@@ -130,7 +130,7 @@ impl std::fmt::Debug for NalgebraSolver {
         }
 
         if self.b_vec.len() <= MAX_ITEMS {
-            writeln!(f, "  b_vec:\n{:?},", &self.b_vec)?;
+            writeln!(f, "  b_vec:\n{:?},", self.b_vec)?;
         } else {
             writeln!(
                 f,
@@ -140,7 +140,7 @@ impl std::fmt::Debug for NalgebraSolver {
         }
 
         if self.cplx_a_mat.nrows() * self.cplx_a_mat.ncols() <= MAX_ITEMS {
-            writeln!(f, "  cplx_a_mat:\n{:?},", &self.cplx_a_mat)?;
+            writeln!(f, "  cplx_a_mat:\n{:?},", self.cplx_a_mat)?;
         } else {
             writeln!(
                 f,
@@ -151,7 +151,7 @@ impl std::fmt::Debug for NalgebraSolver {
         }
 
         if self.cplx_b_vec.len() <= MAX_ITEMS {
-            writeln!(f, "  cplx_b_vec:\n{:?},", &self.cplx_b_vec)?;
+            writeln!(f, "  cplx_b_vec:\n{:?},", self.cplx_b_vec)?;
         } else {
             writeln!(
                 f,

@@ -42,6 +42,7 @@ struct KicadNet {
 #[derive(Debug, Clone)]
 struct KicadGlobalLabel {
     name: String,
+    #[allow(dead_code)] // Parsed for future use
     shape: String, // input, output, bidirectional, tri_state, passive
 }
 
@@ -49,6 +50,7 @@ struct KicadGlobalLabel {
 #[derive(Debug, Clone)]
 struct KicadHierarchicalLabel {
     name: String,
+    #[allow(dead_code)] // Parsed for future use
     shape: String,
 }
 
@@ -56,6 +58,7 @@ struct KicadHierarchicalLabel {
 #[derive(Debug, Clone)]
 struct KicadSheetPin {
     name: String,
+    #[allow(dead_code)] // Parsed for future use
     electrical_type: String,
 }
 
@@ -63,21 +66,27 @@ struct KicadSheetPin {
 #[derive(Debug, Clone)]
 struct KicadHierarchicalSheet {
     name: String,
+    #[allow(dead_code)] // Parsed for future use
     file: String,
+    #[allow(dead_code)] // Parsed for future use
     pins: Vec<KicadSheetPin>,
 }
 
 /// Represents a power flag (power/net tie connection)
 #[derive(Debug, Clone)]
 struct KicadPowerFlag {
+    #[allow(dead_code)] // Parsed for future use
     position: Option<(Numeric, Numeric)>,
+    #[allow(dead_code)] // Parsed for future use
     label: Option<String>,
 }
 
 /// Represents a no-connect marker (intentionally unconnected pin)
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 struct KicadNoConnect {
+    #[allow(dead_code)] // Parsed for future use
     component_ref: String,
+    #[allow(dead_code)] // Parsed for future use
     pin: String,
 }
 
@@ -509,6 +518,7 @@ impl KicadFrontend {
     }
 
     /// Check if a net name corresponds to a global label
+    #[allow(dead_code)] // Utility for future global label resolution
     fn is_global_label(net_name: &str, global_labels: &[KicadGlobalLabel]) -> bool {
         global_labels.iter().any(|gl| gl.name == net_name)
     }
