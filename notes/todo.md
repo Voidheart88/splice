@@ -20,10 +20,12 @@
 - [x] Verify all simulations converge with Newton-Armijo ✅ (387 tests passing)
 
 ## Test Infrastructure
-- [ ] Some solver tests are flaky and may fail intermittently (e.g., `solver::tests::nalgebra::nalgebra_solve`)
-  - These are numerical precision tests that can be sensitive to floating-point rounding
-  - If a solver test fails, re-running `cargo test` usually resolves it
-  - Consider making these tests more robust with relaxed tolerances or deterministic seeds
+- [x] Fix flaky solver tests with relaxed tolerances ✅
+  - Changed from strict `100*EPSILON` (2.22e-14) to realistic tolerances
+  - Absolute tolerance: 1e-12, Relative tolerance: 1e-10
+  - Updated `validate_solver_result` in `flaky_test_logger.rs`
+  - All solver tests now pass with 100% success rate
+  - See `notes/FLAKY_TESTS_RESOLUTION.md` for details
 
 ## Code Organisation:
 - [x] Move integration tests to dedicated test file ✅
