@@ -75,6 +75,90 @@ fn test_kicad_file_not_found() {
 }
 
 #[test]
+fn test_kicad_parse_rc_circuit() {
+    let frontend = KicadFrontend::try_new_from_path("src/frontends/tests/kicad_files/test_rc_circuit.kicad_sch".to_string())
+        .expect("Failed to create KiCad frontend");
+    
+    let simulation = frontend.simulation()
+        .expect("Failed to parse KiCad schematic");
+    
+    assert_eq!(simulation.elements.len(), 2, "Should have 2 elements");
+    
+    let mut resistor_found = false;
+    let mut capacitor_found = false;
+    
+    for ele in &simulation.elements {
+        match ele {
+            crate::frontends::Element::Resistor(r) => {
+                if r.name().as_ref() == "R1" {
+                    resistor_found = true;
+                    assert_eq!(r.value(), 1000.0);
+                }
+            }
+            crate::frontends::Element::Capacitor(c) => {
+                if c.name().as_ref() == "C1" {
+                    capacitor_found = true;
+                    assert_eq!(c.value, 1e-6);
+                }
+            }
+            _ => {}
+        }
+    }
+    
+    assert!(resistor_found, "Should have R1");
+    assert!(capacitor_found, "Should have C1");
+    
+    // Should have 3 nodes: IN, OUT, GND
+    assert_eq!(simulation.variables.len(), 3, "Should have 3 nodes");
+}
+
+#[test]
+fn test_kicad_parse_rlc_circuit() {
+    let frontend = KicadFrontend::try_new_from_path("src/frontends/tests/kicad_files/test_rlc_circuit.kicad_sch".to_string())
+        .expect("Failed to create KiCad frontend");
+    
+    let simulation = frontend.simulation()
+        .expect("Failed to parse KiCad schematic");
+    
+    assert_eq!(simulation.elements.len(), 3, "Should have 3 elements");
+    
+    let mut resistor_found = false;
+    let mut inductor_found = false;
+    let mut capacitor_found = false;
+    
+    for ele in &simulation.elements {
+        match ele {
+            crate::frontends::Element::Resistor(r) => {
+                if r.name().as_ref() == "R1" {
+                    resistor_found = true;
+                    assert_eq!(r.value(), 100.0);
+                }
+            }
+            crate::frontends::Element::Inductor(l) => {
+                if l.name().as_ref() == "L1" {
+                    inductor_found = true;
+                    assert!((l.value - 10e-3).abs() < 10e-3 * 1e-6, "Inductance mismatch: {} != {}", l.value, 10e-3);
+                }
+            }
+            crate::frontends::Element::Capacitor(c) => {
+                if c.name().as_ref() == "C1" {
+                    capacitor_found = true;
+                    assert!((c.value - 100e-9).abs() < 100e-9 * 1e-6, "Capacitance mismatch: {} != {}", c.value, 100e-9);
+                }
+            }
+            _ => {}
+        }
+    }
+    
+    assert!(resistor_found, "Should have R1");
+    assert!(inductor_found, "Should have L1");
+    assert!(capacitor_found, "Should have C1");
+    
+    // Should have 4 nodes: IN, MID, OUT, GND
+    assert_eq!(simulation.variables.len(), 4, "Should have 4 nodes");
+}
+
+#[test]
 fn test_kicad_value_parsing_with_suffixes() {
     // Test various KiCad value formats
     let assert_approx_eq = |actual: f64, expected: f64, msg: &str| {

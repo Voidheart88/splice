@@ -9,7 +9,7 @@ use pest::iterators::Pair;
 use pest_derive::Parser;
 
 use super::{Frontend, FrontendError, Simulation};
-use crate::frontends::{Element, ResistorBundle};
+use crate::frontends::{CapacitorBundle, Element, InductorBundle, ResistorBundle};
 use crate::models::{Unit, Variable};
 
 #[derive(Parser, Debug)]
@@ -233,6 +233,43 @@ impl KicadFrontend {
         let key = format!("{}.{}", ref_name, pin);
         net_map.get(&key).cloned().unwrap_or_else(|| format!("N_{}_{}", ref_name, pin))
     }
+
+    /// Helper to get or create variables for two nodes
+    fn get_or_create_nodes(
+        node_plus_name: &str,
+        node_minus_name: &str,
+        var_map: &mut HashMap<Arc<str>, usize>,
+        variables: &mut Vec<Variable>,
+        node_idx: &mut usize,
+    ) -> (Variable, Variable) {
+        // Get or create node_plus variable
+        let node_plus_arc: Arc<str> = node_plus_name.into();
+        let node_plus_idx = if let Some(&idx) = var_map.get(&node_plus_arc) {
+            idx
+        } else {
+            let idx = *node_idx;
+            let var = Variable::new(node_plus_arc.clone(), Unit::Volt, idx);
+            var_map.insert(node_plus_arc, idx);
+            variables.push(var);
+            *node_idx += 1;
+            idx
+        };
+
+        // Get or create node_minus variable
+        let node_minus_arc: Arc<str> = node_minus_name.into();
+        let node_minus_idx = if let Some(&idx) = var_map.get(&node_minus_arc) {
+            idx
+        } else {
+            let idx = *node_idx;
+            let var = Variable::new(node_minus_arc.clone(), Unit::Volt, idx);
+            var_map.insert(node_minus_arc, idx);
+            variables.push(var);
+            *node_idx += 1;
+            idx
+        };
+
+        (variables[node_plus_idx].clone(), variables[node_minus_idx].clone())
+    }
 }
 
 impl Frontend for KicadFrontend {
@@ -257,34 +294,13 @@ impl Frontend for KicadFrontend {
                     let node_minus_name = Self::get_node_name(&comp.reference, "2", &net_map);
                     let resistance = Self::parse_value(&comp.value)?;
 
-                    // Get or create node_plus variable
-                    let node_plus_arc: Arc<str> = node_plus_name.into();
-                    let node_plus_idx = if let Some(&idx) = var_map.get(&node_plus_arc) {
-                        idx
-                    } else {
-                        let idx = node_idx;
-                        let var = Variable::new(node_plus_arc.clone(), Unit::Volt, idx);
-                        var_map.insert(node_plus_arc, idx);
-                        variables.push(var);
-                        node_idx += 1;
-                        idx
-                    };
-
-                    // Get or create node_minus variable
-                    let node_minus_arc: Arc<str> = node_minus_name.into();
-                    let node_minus_idx = if let Some(&idx) = var_map.get(&node_minus_arc) {
-                        idx
-                    } else {
-                        let idx = node_idx;
-                        let var = Variable::new(node_minus_arc.clone(), Unit::Volt, idx);
-                        var_map.insert(node_minus_arc, idx);
-                        variables.push(var);
-                        node_idx += 1;
-                        idx
-                    };
-
-                    let node_plus = variables[node_plus_idx].clone();
-                    let node_minus = variables[node_minus_idx].clone();
+                    let (node_plus, node_minus) = Self::get_or_create_nodes(
+                        &node_plus_name,
+                        &node_minus_name,
+                        &mut var_map,
+                        &mut variables,
+                        &mut node_idx,
+                    );
 
                     elements.push(Element::Resistor(ResistorBundle::new(
                         comp.reference.clone().into(),
@@ -293,9 +309,45 @@ impl Frontend for KicadFrontend {
                         resistance,
                     )));
                 }
-                'C' | 'L' => {
-                    // Not yet implemented
-                    trace!("Skipping {} (not yet implemented): {}", prefix, comp.reference);
+                'C' => {
+                    let node_plus_name = Self::get_node_name(&comp.reference, "1", &net_map);
+                    let node_minus_name = Self::get_node_name(&comp.reference, "2", &net_map);
+                    let capacitance = Self::parse_value(&comp.value)?;
+
+                    let (node_plus, node_minus) = Self::get_or_create_nodes(
+                        &node_plus_name,
+                        &node_minus_name,
+                        &mut var_map,
+                        &mut variables,
+                        &mut node_idx,
+                    );
+
+                    elements.push(Element::Capacitor(CapacitorBundle::new(
+                        comp.reference.clone().into(),
+                        Some(node_plus),
+                        Some(node_minus),
+                        capacitance,
+                    )));
+                }
+                'L' => {
+                    let node_plus_name = Self::get_node_name(&comp.reference, "1", &net_map);
+                    let node_minus_name = Self::get_node_name(&comp.reference, "2", &net_map);
+                    let inductance = Self::parse_value(&comp.value)?;
+
+                    let (node_plus, node_minus) = Self::get_or_create_nodes(
+                        &node_plus_name,
+                        &node_minus_name,
+                        &mut var_map,
+                        &mut variables,
+                        &mut node_idx,
+                    );
+
+                    elements.push(Element::Inductor(InductorBundle::new(
+                        comp.reference.clone().into(),
+                        Some(node_plus),
+                        Some(node_minus),
+                        inductance,
+                    )));
                 }
                 'V' | 'I' => {
                     // These require additional setup (branch variables for V, etc.) - skip for now

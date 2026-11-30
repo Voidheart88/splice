@@ -78,9 +78,9 @@
 - [x] Add value parsing with unit suffixes ✅
 - [x] Add test infrastructure ✅
 - [x] Fix property parsing for full KiCad compatibility ✅
-- [ ] Implement resistor support (currently parsing but not creating elements)
-- [ ] Implement capacitor support (requires Variable setup)
-- [ ] Implement inductor support (requires Variable setup)
+- [x] Implement resistor element creation ✅
+- [x] Implement capacitor element creation ✅
+- [x] Implement inductor element creation ✅
 - [ ] Implement voltage source support (requires branch variables for MNA)
 - [ ] Implement current source support (requires Variable setup)
 - [ ] Implement BJT and MOSFET support
