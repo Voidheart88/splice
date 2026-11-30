@@ -65,6 +65,29 @@ Run `splice -h` for a full list of options.
 ## Example Output
 Running the example `test/simple_ac.cir` creates a CSV file with columns for frequency, magnitude, and phase. You can plot it with your favourite tool, e.g. `gnuplot` or Python's `matplotlib`.
 
+## Documentation
+
+Splice includes comprehensive documentation with auto-generated element references:
+
+```bash
+# Generate element documentation from Rust docstrings
+cargo run --bin gen_element_docs
+```
+
+This generates Typst documentation for all circuit elements in `doc/en/chapters/`.
+
+**Documentation Files:**
+- `doc/en/PROJECT_STATUS.md` - Current project status and roadmap
+- `doc/en/DOCUMENTATION_GUIDE.md` - Guide for documentation generation
+- `doc/en/chapters/elements_index.typ` - Element reference index
+- `doc/en/chapters/element_*.typ` - Individual element documentation
+- `doc/en/chapters/architecture.typ` - Architecture and design decisions
+
+To compile the full documentation (requires Typst):
+```bash
+typst compile doc/en/splice.typ
+```
+
 ## Tests & Benchmarks
 ```bash
 # Run all unit and integration tests
@@ -122,23 +145,34 @@ This reduces boilerplate in benchmark files and ensures consistency across the b
 - **Documentation**: improve the network mode documentation and add more examples.
 
 ## Todos / Roadmap
+
+### Completed ✅
+- KiCad frontend (R, L, C, V, I sources)
+- Auto-generated element documentation
+- Newton-Armijo solver integration
+- Comprehensive test suite (399+ tests)
+
 ### Frontends
-- Build a KiCad frontend
+- [ ] Complete KiCad semiconductor support (BJT, MOSFET)
+- [ ] Add controlled sources to KiCad frontend
+- [ ] Parse SPICE directives from KiCad schematics
 
 ### Solver
-- Build a CUDA/OpenCL backend
-- Improve adaptive time step control with more sophisticated error estimation
+- [ ] Build a CUDA/OpenCL backend
+- [ ] Improve adaptive time step control with more sophisticated error estimation
 
 ### Outputs
-- Improve the CSV output
-- Improve the plot output
-- Build the raw output
+- [ ] Improve the CSV output
+- [ ] Improve the plot output
+- [ ] Build the raw output
 
 ### Models
-- Implement magnetic simulations
+- [ ] Implement magnetic simulations
 
 ### Features
-- Implement an intelligent solving strategy finder (maybe an AI thingy?)
+- [ ] Implement an intelligent solving strategy finder
+- [ ] Subcircuit support (`.subckt`)
+- [ ] Model library support (`.lib`, `.model`)
 
 ## Project Structure – Quick Overview
 
