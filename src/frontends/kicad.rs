@@ -11,6 +11,7 @@ use pest_derive::Parser;
 use super::{Frontend, FrontendError, Simulation};
 use crate::frontends::{CapacitorBundle, Element, InductorBundle, ResistorBundle};
 use crate::models::bjt::{Bjt0Bundle, Bjt0Options};
+use crate::models::controlled_sources::{VCCSBundle, VCVSBundle, VCCSOptions, VCVSOptions};
 use crate::models::isource::ISourceBundle;
 use crate::models::mosfet::Mos0Bundle;
 use crate::models::vsource::VSourceBundle;
@@ -389,6 +390,23 @@ impl KicadFrontend {
         (node1, node2, node3)
     }
 
+    /// Helper to get or create variables for four nodes (controlled sources)
+    fn get_or_create_nodes_4(
+        node1_name: &str,
+        node2_name: &str,
+        node3_name: &str,
+        node4_name: &str,
+        var_map: &mut HashMap<Arc<str>, usize>,
+        variables: &mut Vec<Variable>,
+        node_idx: &mut usize,
+    ) -> (Variable, Variable, Variable, Variable) {
+        let node1 = Self::get_or_create_node(node1_name, var_map, variables, node_idx);
+        let node2 = Self::get_or_create_node(node2_name, var_map, variables, node_idx);
+        let node3 = Self::get_or_create_node(node3_name, var_map, variables, node_idx);
+        let node4 = Self::get_or_create_node(node4_name, var_map, variables, node_idx);
+        (node1, node2, node3, node4)
+    }
+
     /// Helper to get or create a single variable
     fn get_or_create_node(
         node_name: &str,
@@ -634,6 +652,74 @@ impl Frontend for KicadFrontend {
                         Some(source),
                         Some(mosfet_options),
                     )));
+                }
+                'E' => {
+                    // VCVS - Voltage-Controlled Voltage Source
+                    // KiCad pins: 1=Out+, 2=Out-, 3=Ctrl+, 4=Ctrl-
+                    let out_plus_name = Self::get_node_name(&comp.reference, "1", &net_map);
+                    let out_minus_name = Self::get_node_name(&comp.reference, "2", &net_map);
+                    let ctrl_plus_name = Self::get_node_name(&comp.reference, "3", &net_map);
+                    let ctrl_minus_name = Self::get_node_name(&comp.reference, "4", &net_map);
+                    
+                    let (out_plus, out_minus, ctrl_plus, ctrl_minus) = Self::get_or_create_nodes_4(
+                        &out_plus_name,
+                        &out_minus_name,
+                        &ctrl_plus_name,
+                        &ctrl_minus_name,
+                        &mut var_map,
+                        &mut variables,
+                        &mut node_idx,
+                    );
+                    
+                    let gain = Self::parse_value(&comp.value).unwrap_or(1.0);
+                    
+                    elements.push(Element::VCVS(VCVSBundle::new(
+                        comp.reference.clone().into(),
+                        Some(out_plus),
+                        Some(out_minus),
+                        Some(ctrl_plus),
+                        Some(ctrl_minus),
+                        Some(VCVSOptions { gain }),
+                    )));
+                }
+                'G' => {
+                    // VCCS - Voltage-Controlled Current Source
+                    // KiCad pins: 1=Out+, 2=Out-, 3=Ctrl+, 4=Ctrl-
+                    let out_plus_name = Self::get_node_name(&comp.reference, "1", &net_map);
+                    let out_minus_name = Self::get_node_name(&comp.reference, "2", &net_map);
+                    let ctrl_plus_name = Self::get_node_name(&comp.reference, "3", &net_map);
+                    let ctrl_minus_name = Self::get_node_name(&comp.reference, "4", &net_map);
+                    
+                    let (out_plus, out_minus, ctrl_plus, ctrl_minus) = Self::get_or_create_nodes_4(
+                        &out_plus_name,
+                        &out_minus_name,
+                        &ctrl_plus_name,
+                        &ctrl_minus_name,
+                        &mut var_map,
+                        &mut variables,
+                        &mut node_idx,
+                    );
+                    
+                    let transconductance = Self::parse_value(&comp.value).unwrap_or(1.0);
+                    
+                    elements.push(Element::VCCS(VCCSBundle::new(
+                        comp.reference.clone().into(),
+                        Some(out_plus),
+                        Some(out_minus),
+                        Some(ctrl_plus),
+                        Some(ctrl_minus),
+                        Some(VCCSOptions { transconductance }),
+                    )));
+                }
+                'F' => {
+                    // CCCS - Current-Controlled Current Source
+                    // Requires controlling branch variable (complex - skip for now)
+                    trace!("CCCS ({}) requires branch variable - skipping", comp.reference);
+                }
+                'H' => {
+                    // CCVS - Current-Controlled Voltage Source
+                    // Requires controlling branch variable (complex - skip for now)
+                    trace!("CCVS ({}) requires branch variable - skipping", comp.reference);
                 }
                 _ => {
                     trace!("Skipping unsupported component: {}", comp.reference);

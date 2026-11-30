@@ -83,8 +83,12 @@
 - [x] Implement inductor element creation ✅
 - [x] Implement voltage source support (requires branch variables for MNA) ✅
 - [x] Implement current source support (requires Variable setup) ✅
-- [ ] Implement BJT and MOSFET support
-- [ ] Implement controlled sources (VCVS, VCCS, CCCS, CCVS)
+- [x] Implement BJT support ✅
+- [x] Implement MOSFET support ✅
+- [x] Implement VCVS (Voltage-Controlled Voltage Source) support ✅
+- [x] Implement VCCS (Voltage-Controlled Current Source) support ✅
+- [ ] Implement CCCS (Current-Controlled Current Source) support - requires branch variable handling
+- [ ] Implement CCVS (Current-Controlled Voltage Source) support - requires branch variable handling
 - [ ] Add support for KiCad SPICE directives embedded in schematics
 - [ ] Add support for KiCad global labels and hierarchical sheets
 - [ ] Add support for KiCad power symbols (#PWR)

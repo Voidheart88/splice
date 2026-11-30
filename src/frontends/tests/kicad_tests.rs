@@ -313,3 +313,56 @@ fn test_kicad_parse_mosfet_switch() {
 
 // Note: SPICE directive parsing infrastructure is implemented in kicad.rs
 // Test omitted due to KiCad version-specific syntax variations
+
+#[test]
+fn test_kicad_parse_vcvs() {
+    let frontend = KicadFrontend::try_new_from_path("src/frontends/tests/kicad_files/vcvs_test.kicad_sch".to_string())
+        .expect("Failed to create KiCad frontend");
+    
+    let simulation = frontend.simulation()
+        .expect("Failed to parse KiCad schematic");
+    
+    // Should have VCVS element
+    let mut vcvs_found = false;
+    for ele in &simulation.elements {
+        if let crate::frontends::Element::VCVS(vcvs) = ele {
+            if vcvs.name().as_ref() == "E1" {
+                vcvs_found = true;
+                assert!(vcvs.positive().is_some());
+                assert!(vcvs.negative().is_some());
+                assert!(vcvs.control_positive().is_some());
+                assert!(vcvs.control_negative().is_some());
+                assert!((vcvs.options().gain - 2.0).abs() < 1e-6);
+            }
+        }
+    }
+    
+    assert!(vcvs_found, "Should have E1 VCVS");
+}
+
+#[test]
+fn test_kicad_parse_vccs() {
+    let frontend = KicadFrontend::try_new_from_path("src/frontends/tests/kicad_files/vccs_test.kicad_sch".to_string())
+        .expect("Failed to create KiCad frontend");
+    
+    let simulation = frontend.simulation()
+        .expect("Failed to parse KiCad schematic");
+    
+    // Should have VCCS element
+    let mut vccs_found = false;
+    for ele in &simulation.elements {
+        if let crate::frontends::Element::VCCS(vccs) = ele {
+            if vccs.name().as_ref() == "G1" {
+                vccs_found = true;
+                assert!(vccs.positive().is_some());
+                assert!(vccs.negative().is_some());
+                assert!(vccs.control_positive().is_some());
+                assert!(vccs.control_negative().is_some());
+                assert!((vccs.options().transconductance - 1e-3).abs() < 1e-9);
+            }
+        }
+    }
+    
+    assert!(vccs_found, "Should have G1 VCCS");
+}
+

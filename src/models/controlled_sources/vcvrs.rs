@@ -141,6 +141,31 @@ impl VCVSBundle {
             self.controlling_negative.as_ref().map(|v| v.idx()),
         )
     }
+
+    /// Returns the positive output node
+    pub fn positive(&self) -> Option<Variable> {
+        self.positive.clone()
+    }
+
+    /// Returns the negative output node
+    pub fn negative(&self) -> Option<Variable> {
+        self.negative.clone()
+    }
+
+    /// Returns the positive controlling node
+    pub fn control_positive(&self) -> Option<Variable> {
+        self.controlling_positive.clone()
+    }
+
+    /// Returns the negative controlling node
+    pub fn control_negative(&self) -> Option<Variable> {
+        self.controlling_negative.clone()
+    }
+
+    /// Returns the VCVS options
+    pub fn options(&self) -> &VCVSOptions {
+        &self.options
+    }
 }
 
 impl ProcessSpiceElement for VCVSBundle {

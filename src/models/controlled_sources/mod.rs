@@ -14,8 +14,8 @@ pub mod vcvrs;
 
 pub use cccs::CCCSBundle;
 pub use ccvs::CCVSBundle;
-pub use vccs::VCCSBundle;
-pub use vcvrs::VCVSBundle;
+pub use vccs::{VCCSBundle, VCCSOptions};
+pub use vcvrs::{VCVSBundle, VCVSOptions};
 
 #[cfg(test)]
 mod tests;
