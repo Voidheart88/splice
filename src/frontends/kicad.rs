@@ -10,6 +10,8 @@ use pest_derive::Parser;
 
 use super::{Frontend, FrontendError, Simulation};
 use crate::frontends::{CapacitorBundle, Element, InductorBundle, ResistorBundle};
+use crate::models::isource::ISourceBundle;
+use crate::models::vsource::VSourceBundle;
 use crate::models::{Unit, Variable};
 
 #[derive(Parser, Debug)]
@@ -349,9 +351,61 @@ impl Frontend for KicadFrontend {
                         inductance,
                     )));
                 }
-                'V' | 'I' => {
-                    // These require additional setup (branch variables for V, etc.) - skip for now
-                    trace!("Skipping {} (not yet implemented): {}", prefix, comp.reference);
+                'V' => {
+                    let node_plus_name = Self::get_node_name(&comp.reference, "1", &net_map);
+                    let node_minus_name = Self::get_node_name(&comp.reference, "2", &net_map);
+                    let voltage = Self::parse_value(&comp.value)?;
+
+                    let (node_plus, node_minus) = Self::get_or_create_nodes(
+                        &node_plus_name,
+                        &node_minus_name,
+                        &mut var_map,
+                        &mut variables,
+                        &mut node_idx,
+                    );
+
+                    // Create branch variable for MNA (voltage sources need current variable)
+                    let branch_name = format!("{}#branch", comp.reference);
+                    let branch_arc: Arc<str> = branch_name.into();
+                    let branch_var = if let Some(&idx) = var_map.get(&branch_arc) {
+                        variables[idx].clone()
+                    } else {
+                        let idx = node_idx;
+                        let var = Variable::new(branch_arc.clone(), Unit::Ampere, idx);
+                        var_map.insert(branch_arc, idx);
+                        variables.push(var.clone());
+                        node_idx += 1;
+                        var
+                    };
+
+                    elements.push(Element::VSource(VSourceBundle::new(
+                        comp.reference.clone().into(),
+                        branch_var,
+                        Some(node_plus),
+                        Some(node_minus),
+                        voltage,
+                        None, // ac_value (not typically in KiCad)
+                    )));
+                }
+                'I' => {
+                    let node_plus_name = Self::get_node_name(&comp.reference, "1", &net_map);
+                    let node_minus_name = Self::get_node_name(&comp.reference, "2", &net_map);
+                    let current = Self::parse_value(&comp.value)?;
+
+                    let (node_plus, node_minus) = Self::get_or_create_nodes(
+                        &node_plus_name,
+                        &node_minus_name,
+                        &mut var_map,
+                        &mut variables,
+                        &mut node_idx,
+                    );
+
+                    elements.push(Element::ISource(ISourceBundle::new(
+                        comp.reference.clone().into(),
+                        Some(node_plus),
+                        Some(node_minus),
+                        current,
+                    )));
                 }
                 _ => {
                     trace!("Skipping unsupported component: {}", comp.reference);

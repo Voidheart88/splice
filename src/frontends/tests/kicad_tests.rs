@@ -159,6 +159,89 @@ fn test_kicad_parse_rlc_circuit() {
 }
 
 #[test]
+fn test_kicad_parse_voltage_divider() {
+    let frontend = KicadFrontend::try_new_from_path("src/frontends/tests/kicad_files/test_voltage_divider.kicad_sch".to_string())
+        .expect("Failed to create KiCad frontend");
+    
+    let simulation = frontend.simulation()
+        .expect("Failed to parse KiCad schematic");
+    
+    assert_eq!(simulation.elements.len(), 3, "Should have 3 elements (V1, R1, R2)");
+    
+    let mut voltage_source_found = false;
+    let mut r1_found = false;
+    let mut r2_found = false;
+    
+    for ele in &simulation.elements {
+        match ele {
+            crate::frontends::Element::VSource(v) => {
+                if v.name().as_ref() == "V1" {
+                    voltage_source_found = true;
+                    assert_eq!(v.value(), 5.0);
+                    // Voltage source should have a branch variable
+                    assert!(v.branch_idx() < usize::MAX); // Just verify it exists
+                }
+            }
+            crate::frontends::Element::Resistor(r) => {
+                if r.name().as_ref() == "R1" {
+                    r1_found = true;
+                    assert_eq!(r.value(), 1000.0);
+                } else if r.name().as_ref() == "R2" {
+                    r2_found = true;
+                    assert_eq!(r.value(), 2000.0);
+                }
+            }
+            _ => {}
+        }
+    }
+    
+    assert!(voltage_source_found, "Should have V1");
+    assert!(r1_found, "Should have R1");
+    assert!(r2_found, "Should have R2");
+    
+    // Should have 3 nodes (VCC, OUT, GND) + 1 branch variable for V1
+    assert_eq!(simulation.variables.len(), 4, "Should have 4 variables (3 nodes + 1 branch)");
+}
+
+#[test]
+fn test_kicad_parse_current_source() {
+    let frontend = KicadFrontend::try_new_from_path("src/frontends/tests/kicad_files/test_current_source.kicad_sch".to_string())
+        .expect("Failed to create KiCad frontend");
+    
+    let simulation = frontend.simulation()
+        .expect("Failed to parse KiCad schematic");
+    
+    assert_eq!(simulation.elements.len(), 2, "Should have 2 elements (I1, R1)");
+    
+    let mut current_source_found = false;
+    let mut resistor_found = false;
+    
+    for ele in &simulation.elements {
+        match ele {
+            crate::frontends::Element::ISource(i) => {
+                if i.name().as_ref() == "I1" {
+                    current_source_found = true;
+                    // ISourceBundle doesn't expose value publicly, just verify it exists
+                }
+            }
+            crate::frontends::Element::Resistor(r) => {
+                if r.name().as_ref() == "R1" {
+                    resistor_found = true;
+                    assert_eq!(r.value(), 100.0);
+                }
+            }
+            _ => {}
+        }
+    }
+    
+    assert!(current_source_found, "Should have I1");
+    assert!(resistor_found, "Should have R1");
+    
+    // Should have 2 nodes (N-001, GND)
+    assert_eq!(simulation.variables.len(), 2, "Should have 2 nodes");
+}
+
+#[test]
 fn test_kicad_value_parsing_with_suffixes() {
     // Test various KiCad value formats
     let assert_approx_eq = |actual: f64, expected: f64, msg: &str| {

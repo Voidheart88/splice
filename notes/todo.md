@@ -81,8 +81,8 @@
 - [x] Implement resistor element creation ✅
 - [x] Implement capacitor element creation ✅
 - [x] Implement inductor element creation ✅
-- [ ] Implement voltage source support (requires branch variables for MNA)
-- [ ] Implement current source support (requires Variable setup)
+- [x] Implement voltage source support (requires branch variables for MNA) ✅
+- [x] Implement current source support (requires Variable setup) ✅
 - [ ] Implement BJT and MOSFET support
 - [ ] Implement controlled sources (VCVS, VCCS, CCCS, CCVS)
 - [ ] Add support for KiCad SPICE directives embedded in schematics
