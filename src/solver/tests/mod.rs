@@ -7,6 +7,7 @@ mod nalgebra;
 mod reproduced_failures;
 mod rsparse;
 mod selector;
+mod solver_stability_analysis;
 
 use std::collections::HashMap;
 
