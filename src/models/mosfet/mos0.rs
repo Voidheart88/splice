@@ -23,6 +23,13 @@ pub struct Mos0Options {
     kp: Numeric,
 }
 
+impl Mos0Options {
+    /// Create new MOSFET options with custom parameters
+    pub fn new(kp: Numeric, vt0: Numeric) -> Self {
+        Self { kp, vt0 }
+    }
+}
+
 impl Default for Mos0Options {
     fn default() -> Self {
         Self {
@@ -49,9 +56,29 @@ impl Mos0Bundle {
         }
     }
 
-    /// Returns the name of the diode bundle.
+    /// Returns the name of the MOSFET bundle.
     pub fn name(&self) -> Arc<str> {
         self.name.clone()
+    }
+
+    /// Returns the gate terminal
+    pub fn gate(&self) -> Option<&Variable> {
+        self.gate.as_ref()
+    }
+
+    /// Returns the drain terminal
+    pub fn drain(&self) -> Option<&Variable> {
+        self.drain.as_ref()
+    }
+
+    /// Returns the source terminal
+    pub fn source(&self) -> Option<&Variable> {
+        self.source.as_ref()
+    }
+
+    /// Returns the options
+    pub fn options(&self) -> &Mos0Options {
+        &self.options
     }
 
     /// Returns a reference to the triples representing matrix A.

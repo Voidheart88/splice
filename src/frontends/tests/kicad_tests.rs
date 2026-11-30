@@ -258,5 +258,58 @@ fn test_kicad_value_parsing_with_suffixes() {
     assert_approx_eq(KicadFrontend::parse_value("1f").unwrap(), 1e-15, "1f");
 }
 
+#[test]
+fn test_kicad_parse_bjt_amplifier() {
+    let frontend = KicadFrontend::try_new_from_path("src/frontends/tests/kicad_files/test_bjt_amplifier.kicad_sch".to_string())
+        .expect("Failed to create KiCad frontend");
+    
+    let simulation = frontend.simulation()
+        .expect("Failed to parse KiCad schematic");
+    
+    // Should have 5 elements (Q1, V1, R1, R2, R3)
+    assert_eq!(simulation.elements.len(), 5, "Should have 5 elements");
+    
+    let mut bjt_found = false;
+    for ele in &simulation.elements {
+        if let crate::frontends::Element::Bjt0(bjt) = ele {
+            if bjt.name().as_ref() == "Q1" {
+                bjt_found = true;
+                assert!(bjt.base().is_some());
+                assert!(bjt.collector().is_some());
+                assert!(bjt.emitter().is_some());
+                assert!((bjt.options().beta - 100.0).abs() < 1.0);
+            }
+        }
+    }
+    
+    assert!(bjt_found, "Should have Q1 BJT");
+}
+
+#[test]
+fn test_kicad_parse_mosfet_switch() {
+    let frontend = KicadFrontend::try_new_from_path("src/frontends/tests/kicad_files/test_mosfet_switch.kicad_sch".to_string())
+        .expect("Failed to create KiCad frontend");
+    
+    let simulation = frontend.simulation()
+        .expect("Failed to parse KiCad schematic");
+    
+    // Should have 4 elements (M1, V1, R1, R2)
+    assert_eq!(simulation.elements.len(), 4, "Should have 4 elements");
+    
+    let mut mosfet_found = false;
+    for ele in &simulation.elements {
+        if let crate::frontends::Element::Mos0(mos) = ele {
+            if mos.name().as_ref() == "M1" {
+                mosfet_found = true;
+                assert!(mos.gate().is_some());
+                assert!(mos.drain().is_some());
+                assert!(mos.source().is_some());
+            }
+        }
+    }
+    
+    assert!(mosfet_found, "Should have M1 MOSFET");
+}
+
 // Note: SPICE directive parsing infrastructure is implemented in kicad.rs
 // Test omitted due to KiCad version-specific syntax variations

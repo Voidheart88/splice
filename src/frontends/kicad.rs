@@ -10,7 +10,9 @@ use pest_derive::Parser;
 
 use super::{Frontend, FrontendError, Simulation};
 use crate::frontends::{CapacitorBundle, Element, InductorBundle, ResistorBundle};
+use crate::models::bjt::{Bjt0Bundle, Bjt0Options};
 use crate::models::isource::ISourceBundle;
+use crate::models::mosfet::Mos0Bundle;
 use crate::models::vsource::VSourceBundle;
 use crate::sim::commands::SimulationCommand;
 use crate::models::{Unit, Variable};
@@ -302,9 +304,109 @@ impl KicadFrontend {
         })
     }
 
+    /// Parse BJT model parameters from value string
+    /// Supports: "Q2N2222" (model name) or "beta=100,is=1e-14,n=1" (parameters)
+    fn parse_bjt_model(value: &str) -> Bjt0Options {
+        // Try to parse as parameter list first
+        if value.contains('=') {
+            let mut is_val = 1e-14;
+            let mut n_val = 1.0;
+            let mut beta_val = 100.0;
+            
+            for part in value.split(',') {
+                let parts: Vec<&str> = part.split('=').collect();
+                if parts.len() == 2 {
+                    let key = parts[0].trim().to_lowercase();
+                    if let Ok(val) = parts[1].trim().parse::<Numeric>() {
+                        match key.as_str() {
+                            "is" => is_val = val,
+                            "n" => n_val = val,
+                            "beta" | "bf" => beta_val = val,
+                            _ => {}
+                        }
+                    }
+                }
+            }
+            
+            Bjt0Options {
+                is: is_val,
+                n: n_val,
+                beta: beta_val,
+            }
+        } else {
+            // Model name only - use defaults
+            // In a full implementation, this would look up the model in a library
+            Bjt0Options::default()
+        }
+    }
+
+    /// Parse MOSFET model parameters from value string
+    /// Supports: "IRF540" (model name) or "kp=118e-6,vt0=0.43" (parameters)
+    fn parse_mosfet_model(value: &str) -> crate::models::mosfet::Mos0Options {
+        // Try to parse as parameter list first
+        if value.contains('=') {
+            let mut kp_val = 118e-6;
+            let mut vt0_val = 0.43;
+            
+            for part in value.split(',') {
+                let parts: Vec<&str> = part.split('=').collect();
+                if parts.len() == 2 {
+                    let key = parts[0].trim().to_lowercase();
+                    if let Ok(val) = parts[1].trim().parse::<Numeric>() {
+                        match key.as_str() {
+                            "kp" => kp_val = val,
+                            "vt0" | "vto" | "vt" => vt0_val = val,
+                            _ => {}
+                        }
+                    }
+                }
+            }
+            
+            crate::models::mosfet::Mos0Options::new(kp_val, vt0_val)
+        } else {
+            // Model name only - use defaults
+            crate::models::mosfet::Mos0Options::default()
+        }
+    }
+
     fn get_node_name(ref_name: &str, pin: &str, net_map: &HashMap<String, String>) -> String {
         let key = format!("{}.{}", ref_name, pin);
         net_map.get(&key).cloned().unwrap_or_else(|| format!("N_{}_{}", ref_name, pin))
+    }
+
+    /// Helper to get or create variables for three nodes (BJT, MOSFET)
+    fn get_or_create_nodes_3(
+        node1_name: &str,
+        node2_name: &str,
+        node3_name: &str,
+        var_map: &mut HashMap<Arc<str>, usize>,
+        variables: &mut Vec<Variable>,
+        node_idx: &mut usize,
+    ) -> (Variable, Variable, Variable) {
+        let node1 = Self::get_or_create_node(node1_name, var_map, variables, node_idx);
+        let node2 = Self::get_or_create_node(node2_name, var_map, variables, node_idx);
+        let node3 = Self::get_or_create_node(node3_name, var_map, variables, node_idx);
+        (node1, node2, node3)
+    }
+
+    /// Helper to get or create a single variable
+    fn get_or_create_node(
+        node_name: &str,
+        var_map: &mut HashMap<Arc<str>, usize>,
+        variables: &mut Vec<Variable>,
+        node_idx: &mut usize,
+    ) -> Variable {
+        let node_arc: Arc<str> = node_name.into();
+        if let Some(&idx) = var_map.get(&node_arc) {
+            variables[idx].clone()
+        } else {
+            let idx = *node_idx;
+            let var = Variable::new(node_arc.clone(), Unit::Volt, idx);
+            var_map.insert(node_arc, idx);
+            *node_idx += 1;
+            variables.push(var.clone());
+            var
+        }
     }
 
     /// Helper to get or create variables for two nodes
@@ -476,6 +578,61 @@ impl Frontend for KicadFrontend {
                         Some(node_plus),
                         Some(node_minus),
                         current,
+                    )));
+                }
+                'Q' => {
+                    // BJT - Bipolar Junction Transistor
+                    // KiCad pins: 1=Collector, 2=Base, 3=Emitter (typical)
+                    let collector_name = Self::get_node_name(&comp.reference, "1", &net_map);
+                    let base_name = Self::get_node_name(&comp.reference, "2", &net_map);
+                    let emitter_name = Self::get_node_name(&comp.reference, "3", &net_map);
+                    
+                    let (collector, base, emitter) = Self::get_or_create_nodes_3(
+                        &collector_name,
+                        &base_name,
+                        &emitter_name,
+                        &mut var_map,
+                        &mut variables,
+                        &mut node_idx,
+                    );
+                    
+                    // Parse BJT model parameters from value or use defaults
+                    // Format: "Q2N2222" or model parameters
+                    let bjt_options = Self::parse_bjt_model(&comp.value);
+                    
+                    elements.push(Element::Bjt0(Bjt0Bundle::new(
+                        comp.reference.clone().into(),
+                        Some(base),
+                        Some(collector),
+                        Some(emitter),
+                        Some(bjt_options),
+                    )));
+                }
+                'M' => {
+                    // MOSFET - Metal-Oxide-Semiconductor FET
+                    // KiCad pins: 1=Drain, 2=Gate, 3=Source (typical)
+                    let drain_name = Self::get_node_name(&comp.reference, "1", &net_map);
+                    let gate_name = Self::get_node_name(&comp.reference, "2", &net_map);
+                    let source_name = Self::get_node_name(&comp.reference, "3", &net_map);
+                    
+                    let (drain, gate, source) = Self::get_or_create_nodes_3(
+                        &drain_name,
+                        &gate_name,
+                        &source_name,
+                        &mut var_map,
+                        &mut variables,
+                        &mut node_idx,
+                    );
+                    
+                    // Parse MOSFET model parameters from value or use defaults
+                    let mosfet_options = Self::parse_mosfet_model(&comp.value);
+                    
+                    elements.push(Element::Mos0(Mos0Bundle::new(
+                        comp.reference.clone().into(),
+                        Some(gate),
+                        Some(drain),
+                        Some(source),
+                        Some(mosfet_options),
                     )));
                 }
                 _ => {
