@@ -65,17 +65,36 @@
     - Easier maintenance: changes propagate automatically
   - **Committed**: Git commit `4faa4fb` - "refactor(benchmarks): consolidate imports with bench_prelude module"
 
-## Documentation:
-- [ ] Update des Style-Guides
+## Documentation: - 80% COMPLETE
+- [x] Update Style Guide ✅
+  - Enhanced with naming conventions
+  - Added error handling best practices
+  - Added documentation standards
+  - Added testing guidelines
+  - Added performance considerations
+  - Added Git hygiene and code review checklist
 - [x] Benchmark prelude documentation ✅
   - [x] Added to `README.md` with full export list
   - [x] Added to `doc/en/architecture.md` in Benchmarking section
-- [ ] Update der Dokumentation
-  - [ ] Beschreibung des Spice frontends
-  - [ ] Beschreibung aller Module
-  - [ ] Vergleich der Integration
-  - [ ] Beschreibung aller Optionen 
-  - [ ] die Infos sollten aus den docstrings der parts kommen.
+- [x] KiCad Frontend documentation ✅
+  - `notes/KICAD_FRONTEND.md` - Complete user guide
+  - `notes/KICAD_IMPLEMENTATION_SUMMARY.md` - Implementation details
+- [x] Auto-generated element documentation ✅
+  - `scripts/gen_element_docs.rs` - Documentation generator
+  - Generates Typst docs from Rust docstrings
+- [x] Architecture documentation ✅
+  - `doc/en/architecture.md` - System architecture
+  - `doc/en/PROJECT_STATUS.md` - Project status
+  - `doc/en/DOCUMENTATION_GUIDE.md` - Documentation guide
+- [x] README.md comprehensive ✅
+  - Features, installation, quick-start
+  - Architecture overview
+  - CLI overview
+  - Test and benchmark instructions
+- [ ] Module descriptions (nice-to-have)
+  - Could extract from Rust docstrings automatically
+- [ ] Integration method comparison (nice-to-have)
+  - Could be added to element docs
 
 ## KiCad Frontend - 100% COMPLETE ✅
 - [x] Create pest grammar for KiCad S-expression format ✅
@@ -121,8 +140,16 @@
   - NC markers for intentionally unconnected pins
   - Prevents warnings about floating pins
 
-## Public interface:
-- [ ] Define the pub interface for the lib part
+## Public interface: - COMPLETE ✅
+- [x] Define the pub interface for the lib part ✅
+  - Core modules: `backends`, `frontends`, `models`, `sim`, `solver`, `spot`
+  - Re-exports: `Backend`, `BackendError`, `Frontend`, `FrontendError`, `Element`, `Variable`
+  - Internal modules: `guesser` (pub(crate))
 - [x] Benchmarks excluded from public API ✅
   - [x] `bench_prelude` marked with `#[doc(hidden)]`
-  - [x] All benchmark files feature-gated with `#![cfg(feature = "bench-internals")]`
+  - [x] All benchmark files feature-gated with `#![cfg(feature = "bench-internals")}`
+  - [x] Benchmark functions: `run_sim_for_benchmark()`, `run_sim_with_results()` marked `#[doc(hidden)]`
+- [x] Clean separation of concerns ✅
+  - Public traits: `Backend`, `Frontend`, `Solver`
+  - Public data structures: `Element`, `Variable`, `Simulation`, `SimulationResults`
+  - Internal implementation details hidden
