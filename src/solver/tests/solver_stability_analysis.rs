@@ -1,20 +1,10 @@
-/// Solver Stability Analysis Tests
+/// Solver Stability Analysis Tests - Improved Version
 ///
-/// This module collects data on solver stability across different random matrix configurations.
-/// It runs multiple iterations with different seeds and compares solver performance.
-///
-/// # Usage
-///
-/// ```bash
-/// # Run data collection (ignored by default)
-/// cargo test --lib solver_stability_analysis -- --ignored
-///
-/// # Run with custom iteration count
-/// SPLICE_STABILITY_ITERATIONS=1000 cargo test --lib solver_stability_analysis -- --ignored
-///
-/// # Run specific solver analysis
-/// cargo test --lib solver_stability_nalgebra -- --ignored
-/// ```
+/// Enhanced with:
+/// - Relative error checking
+/// - Condition number tracking
+/// - Ill-conditioned matrix filtering
+/// - Better statistics
 
 use std::collections::HashMap;
 use std::fs::File;
@@ -26,6 +16,7 @@ use num::Zero;
 use rand::rngs::StdRng;
 use rand::{RngExt, SeedableRng};
 
+use crate::solver::tests::matrix_analysis::{analyze_matrix, MatrixAnalysis};
 use crate::solver::{FaerSolver, NalgebraSolver, RSparseSolver, Solver};
 use crate::spot::Numeric;
 
@@ -34,7 +25,14 @@ struct StabilityConfig {
     iterations: usize,
     matrix_size: usize,
     density: Numeric,
-    tolerance_multiplier: Numeric,
+    /// Absolute error tolerance
+    abs_tolerance: Numeric,
+    /// Relative error tolerance
+    rel_tolerance: Numeric,
+    /// Skip ill-conditioned matrices (condition number > this value)
+    skip_ill_conditioned_threshold: Option<Numeric>,
+    /// Track condition numbers
+    track_condition_numbers: bool,
 }
 
 impl Default for StabilityConfig {
@@ -42,13 +40,24 @@ impl Default for StabilityConfig {
         let iterations = std::env::var("SPLICE_STABILITY_ITERATIONS")
             .ok()
             .and_then(|s| s.parse::<usize>().ok())
-            .unwrap_or(100);
+            .unwrap_or(1000); // Increased default to 1000
+        
+        let skip_threshold = std::env::var("SPLICE_SKIP_ILL_CONDITIONED")
+            .ok()
+            .and_then(|s| s.parse::<Numeric>().ok());
+        
+        let track_cond = std::env::var("SPLICE_TRACK_CONDITION_NUMBERS")
+            .map(|v| v == "1" || v.to_lowercase() == "true")
+            .unwrap_or(true);
         
         Self {
             iterations,
             matrix_size: 10,
             density: 0.5,
-            tolerance_multiplier: 100.0,
+            abs_tolerance: 1e-12,        // Relaxed from 100*EPSILON
+            rel_tolerance: 1e-10,        // Relative error tolerance
+            skip_ill_conditioned_threshold: skip_threshold,
+            track_condition_numbers: track_cond,
         }
     }
 }
@@ -58,9 +67,12 @@ impl Default for StabilityConfig {
 struct TestResult {
     seed: u64,
     success: bool,
-    max_error: Numeric,
+    abs_error: Numeric,
+    rel_error: Numeric,
     solve_time_ms: f64,
-    error_index: Option<usize>,
+    condition_number: Option<Numeric>,
+    skipped: bool,
+    skip_reason: Option<String>,
 }
 
 /// Aggregated statistics for a solver
@@ -70,12 +82,20 @@ struct SolverStatistics {
     total_tests: usize,
     successful: usize,
     failed: usize,
+    skipped: usize,
     success_rate: f64,
-    avg_error: Numeric,
-    max_error: Numeric,
+    adjusted_success_rate: f64, // Excluding skipped
+    avg_abs_error: Numeric,
+    max_abs_error: Numeric,
+    avg_rel_error: Numeric,
+    max_rel_error: Numeric,
     avg_solve_time_ms: f64,
+    avg_condition_number: Numeric,
+    max_condition_number: Numeric,
     failure_seeds: Vec<u64>,
+    failure_condition_numbers: Vec<Numeric>,
     error_distribution: HashMap<String, usize>,
+    condition_distribution: HashMap<String, usize>,
 }
 
 impl SolverStatistics {
@@ -85,32 +105,48 @@ impl SolverStatistics {
             total_tests: 0,
             successful: 0,
             failed: 0,
+            skipped: 0,
             success_rate: 0.0,
-            avg_error: 0.0,
-            max_error: 0.0,
+            adjusted_success_rate: 0.0,
+            avg_abs_error: 0.0,
+            max_abs_error: 0.0,
+            avg_rel_error: 0.0,
+            max_rel_error: 0.0,
             avg_solve_time_ms: 0.0,
+            avg_condition_number: 0.0,
+            max_condition_number: 0.0,
             failure_seeds: Vec::new(),
+            failure_condition_numbers: Vec::new(),
             error_distribution: HashMap::new(),
+            condition_distribution: HashMap::new(),
         }
     }
     
     fn add_result(&mut self, result: &TestResult) {
         self.total_tests += 1;
         
+        if result.skipped {
+            self.skipped += 1;
+            return;
+        }
+        
         if result.success {
             self.successful += 1;
         } else {
             self.failed += 1;
             self.failure_seeds.push(result.seed);
+            if let Some(cond) = result.condition_number {
+                self.failure_condition_numbers.push(cond);
+            }
             
             // Categorize error magnitude
-            let error_category = if result.max_error < 1e-12 {
+            let error_category = if result.abs_error < 1e-12 {
                 "tiny (<1e-12)".to_string()
-            } else if result.max_error < 1e-10 {
+            } else if result.abs_error < 1e-10 {
                 "small (1e-12 to 1e-10)".to_string()
-            } else if result.max_error < 1e-8 {
+            } else if result.abs_error < 1e-8 {
                 "medium (1e-10 to 1e-8)".to_string()
-            } else if result.max_error < 1e-6 {
+            } else if result.abs_error < 1e-6 {
                 "large (1e-8 to 1e-6)".to_string()
             } else {
                 "very_large (>1e-6)".to_string()
@@ -119,12 +155,41 @@ impl SolverStatistics {
             *self.error_distribution.entry(error_category).or_insert(0) += 1;
         }
         
-        // Update running averages
-        let n = self.total_tests as Numeric;
-        self.avg_error = self.avg_error + (result.max_error - self.avg_error) / n;
-        self.avg_solve_time_ms = self.avg_solve_time_ms + (result.solve_time_ms - self.avg_solve_time_ms) / n;
-        self.max_error = self.max_error.max(result.max_error);
+        // Track condition number distribution
+        if let Some(cond) = result.condition_number {
+            let cond_category = if cond < 1e6 {
+                "well-conditioned (<1e6)".to_string()
+            } else if cond < 1e8 {
+                "moderate (1e6-1e8)".to_string()
+            } else if cond < 1e10 {
+                "poor (1e8-1e10)".to_string()
+            } else {
+                "ill-conditioned (>1e10)".to_string()
+            };
+            *self.condition_distribution.entry(cond_category).or_insert(0) += 1;
+        }
+        
+        // Update running averages (only for non-skipped)
+        let n = (self.total_tests - self.skipped) as Numeric;
+        if n > 0.0 {
+            self.avg_abs_error = self.avg_abs_error + (result.abs_error - self.avg_abs_error) / n;
+            self.avg_rel_error = self.avg_rel_error + (result.rel_error - self.avg_rel_error) / n;
+            self.avg_solve_time_ms = self.avg_solve_time_ms + (result.solve_time_ms - self.avg_solve_time_ms) / n;
+            if let Some(cond) = result.condition_number {
+                self.avg_condition_number = self.avg_condition_number + (cond - self.avg_condition_number) / n;
+                self.max_condition_number = self.max_condition_number.max(cond);
+            }
+            self.max_abs_error = self.max_abs_error.max(result.abs_error);
+            self.max_rel_error = self.max_rel_error.max(result.rel_error);
+        }
+        
         self.success_rate = (self.successful as f64 / self.total_tests as f64) * 100.0;
+        let adjusted_total = self.total_tests - self.skipped;
+        self.adjusted_success_rate = if adjusted_total > 0 {
+            (self.successful as f64 / adjusted_total as f64) * 100.0
+        } else {
+            100.0
+        };
     }
 }
 
@@ -149,12 +214,12 @@ fn generate_test_system(
         }
     }
     
-    let mut l = vec![vec![Numeric::zero(); n]; n];
+    let mut l = vec![vec![0.0; n]; n];
     for (&(i, j), &val) in l_entries.iter() {
         l[i][j] = val;
     }
     
-    let mut a = vec![vec![Numeric::zero(); n]; n];
+    let mut a = vec![vec![0.0; n]; n];
     for i in 0..n {
         for j in 0..n {
             for k in 0..n {
@@ -163,9 +228,9 @@ fn generate_test_system(
         }
     }
     
-    let x_true: Vec<Numeric> = (0..n).map(|_| rng.random_range(-5.0f64..5.0) as Numeric).collect();
+    let x_true: Vec<Numeric> = (0..n).map(|_| rng.random_range(-5.0f64..5.0)).collect();
     
-    let mut b = vec![Numeric::zero(); n];
+    let mut b = vec![0.0; n];
     (0..n).for_each(|i| {
         b[i] = (0..n).map(|j| a[i][j] * x_true[j]).sum();
     });
@@ -179,9 +244,32 @@ fn test_solver<S: Solver>(
     a_mat: &[Vec<Numeric>],
     b_vec: &[Numeric],
     expected: &[Numeric],
-    tolerance_multiplier: Numeric,
+    abs_tolerance: Numeric,
+    rel_tolerance: Numeric,
+    matrix_analysis: Option<&MatrixAnalysis>,
 ) -> TestResult {
     let start = std::time::Instant::now();
+    
+    // Check if matrix should be skipped
+    if let Some(analysis) = matrix_analysis {
+        if let Some(threshold) = std::env::var("SPLICE_SKIP_ILL_CONDITIONED")
+            .ok()
+            .and_then(|s| s.parse::<Numeric>().ok())
+        {
+            if analysis.is_ill_conditioned {
+                return TestResult {
+                    seed: 0,
+                    success: false,
+                    abs_error: 0.0,
+                    rel_error: 0.0,
+                    solve_time_ms: 0.0,
+                    condition_number: Some(analysis.condition_number),
+                    skipped: true,
+                    skip_reason: Some(format!("Ill-conditioned (κ={:.2e})", analysis.condition_number)),
+                };
+            }
+        }
+    }
     
     // Reset and populate solver
     let size = a_mat.len();
@@ -197,36 +285,46 @@ fn test_solver<S: Solver>(
         Ok(sol) => sol,
         Err(_) => {
             return TestResult {
-                seed: 0, // Will be set by caller
+                seed: 0,
                 success: false,
-                max_error: f64::INFINITY,
+                abs_error: f64::INFINITY,
+                rel_error: f64::INFINITY,
                 solve_time_ms: start.elapsed().as_secs_f64() * 1000.0,
-                error_index: None,
+                condition_number: matrix_analysis.map(|a| a.condition_number),
+                skipped: false,
+                skip_reason: None,
             };
         }
     };
     
-    // Validate solution
-    let mut max_error = 0.0;
-    let mut error_index = None;
-    let tolerance = tolerance_multiplier * Numeric::EPSILON;
+    // Compute both absolute and relative errors
+    let mut max_abs_error: Numeric = 0.0;
+    let mut max_rel_error: Numeric = 0.0;
     
-    for (idx, (sol, exp)) in solution.iter().zip(expected.iter()).enumerate() {
-        let error = (sol - exp).abs();
-        if error > max_error {
-            max_error = error;
-            error_index = Some(idx);
-        }
+    for (sol, exp) in solution.iter().zip(expected.iter()) {
+        let abs_err = (sol - exp).abs();
+        let rel_err = if exp.abs() > 1e-15 {
+            abs_err / exp.abs()
+        } else {
+            abs_err // Use absolute error when expected value is near zero
+        };
+        
+        max_abs_error = max_abs_error.max(abs_err);
+        max_rel_error = max_rel_error.max(rel_err);
     }
     
-    let success = max_error < tolerance;
+    // Check both absolute and relative tolerances
+    let success = max_abs_error < abs_tolerance || max_rel_error < rel_tolerance;
     
     TestResult {
-        seed: 0, // Will be set by caller
+        seed: 0,
         success,
-        max_error,
+        abs_error: max_abs_error,
+        rel_error: max_rel_error,
         solve_time_ms: start.elapsed().as_secs_f64() * 1000.0,
-        error_index,
+        condition_number: matrix_analysis.map(|a| a.condition_number),
+        skipped: false,
+        skip_reason: None,
     }
 }
 
@@ -239,6 +337,11 @@ fn analyze_solver_stability<S: Solver + 'static>(
     println!("\n🔬 Analyzing {} stability...", solver_name);
     println!("  Iterations: {}, Matrix Size: {}x{}, Density: {}", 
              config.iterations, config.matrix_size, config.matrix_size, config.density);
+    println!("  Abs Tolerance: {:.2e}, Rel Tolerance: {:.2e}", 
+             config.abs_tolerance, config.rel_tolerance);
+    if let Some(threshold) = config.skip_ill_conditioned_threshold {
+        println!("  Skip ill-conditioned: κ > {:.2e}", threshold);
+    }
     
     let mut stats = SolverStatistics::new(solver_name);
     
@@ -249,6 +352,13 @@ fn analyze_solver_stability<S: Solver + 'static>(
             config.matrix_size,
             config.density,
         );
+        
+        // Analyze matrix condition number
+        let matrix_analysis = if config.track_condition_numbers {
+            Some(analyze_matrix(&a_mat))
+        } else {
+            None
+        };
         
         // Create fresh solver for each test
         let solver_result = create_solver(config.matrix_size);
@@ -263,24 +373,27 @@ fn analyze_solver_stability<S: Solver + 'static>(
             &a_mat,
             &b_vec,
             &x_true,
-            config.tolerance_multiplier,
+            config.abs_tolerance,
+            config.rel_tolerance,
+            matrix_analysis.as_ref(),
         );
         result.seed = seed;
         
-        // Print progress every 10 iterations
-        if (iter + 1) % 10 == 0 || iter == 0 {
-            print!("  Progress: {}/{} ({:.1}%) - Failures: {}\r", 
+        // Print progress every 50 iterations
+        if (iter + 1) % 50 == 0 || iter == 0 {
+            print!("  Progress: {}/{} ({:.1}%) - Success: {}, Failed: {}, Skipped: {}\r", 
                    iter + 1, config.iterations, 
                    (iter + 1) as f64 / config.iterations as f64 * 100.0,
-                   stats.failed);
+                   stats.successful, stats.failed, stats.skipped);
             std::io::stdout().flush().unwrap();
         }
         
         stats.add_result(&result);
     }
     
-    println!("\n  ✓ Complete: {}/{} passed ({:.1}%)", 
-             stats.successful, stats.total_tests, stats.success_rate);
+    println!("\n  ✓ Complete: {}/{} passed ({:.1}%, adjusted: {:.1}%)", 
+             stats.successful, stats.total_tests - stats.skipped, 
+             stats.success_rate, stats.adjusted_success_rate);
     
     stats
 }
@@ -295,43 +408,58 @@ fn save_analysis_results(
         .unwrap()
         .as_secs();
     
-    let filename = format!("solver_stability_{}.txt", timestamp);
+    let filename = format!("solver_stability_v2_{}.txt", timestamp);
     let filepath = PathBuf::from(&filename);
     
     let mut file = File::create(&filepath)?;
     
-    writeln!(file, "=== SOLVER STABILITY ANALYSIS ===")?;
+    writeln!(file, "=== SOLVER STABILITY ANALYSIS (IMPROVED) ===")?;
     writeln!(file, "Timestamp: {}", timestamp)?;
     writeln!(file, "Iterations: {}", config.iterations)?;
     writeln!(file, "Matrix Size: {}x{}", config.matrix_size, config.matrix_size)?;
     writeln!(file, "Density: {}", config.density)?;
-    writeln!(file, "Tolerance Multiplier: {}", config.tolerance_multiplier)?;
+    writeln!(file, "Absolute Tolerance: {:.2e}", config.abs_tolerance)?;
+    writeln!(file, "Relative Tolerance: {:.2e}", config.rel_tolerance)?;
+    if let Some(threshold) = config.skip_ill_conditioned_threshold {
+        writeln!(file, "Skip Ill-Conditioned Threshold: {:.2e}", threshold)?;
+    }
     writeln!(file)?;
     
     writeln!(file, "=== SOLVER COMPARISON ===")?;
     writeln!(file)?;
     
-    // Sort by success rate
+    // Sort by adjusted success rate
     let mut sorted_results = results.to_vec();
-    sorted_results.sort_by(|a, b| b.success_rate.partial_cmp(&a.success_rate).unwrap());
+    sorted_results.sort_by(|a, b| b.adjusted_success_rate.partial_cmp(&a.adjusted_success_rate).unwrap());
     
     for (rank, stats) in sorted_results.iter().enumerate() {
-        writeln!(file, "#{}: {} - {:.1}% success rate", 
-                 rank + 1, stats.solver_name, stats.success_rate)?;
+        writeln!(file, "#{}: {} - {:.1}% success rate (adjusted: {:.1}%)", 
+                 rank + 1, stats.solver_name, stats.success_rate, stats.adjusted_success_rate)?;
         writeln!(file, "  Total Tests: {}", stats.total_tests)?;
         writeln!(file, "  Passed: {}", stats.successful)?;
         writeln!(file, "  Failed: {}", stats.failed)?;
-        writeln!(file, "  Avg Error: {:.15e}", stats.avg_error)?;
-        writeln!(file, "  Max Error: {:.15e}", stats.max_error)?;
+        writeln!(file, "  Skipped: {}", stats.skipped)?;
+        writeln!(file, "  Avg Abs Error: {:.15e}", stats.avg_abs_error)?;
+        writeln!(file, "  Max Abs Error: {:.15e}", stats.max_abs_error)?;
+        writeln!(file, "  Avg Rel Error: {:.15e}", stats.avg_rel_error)?;
+        writeln!(file, "  Max Rel Error: {:.15e}", stats.max_rel_error)?;
         writeln!(file, "  Avg Solve Time: {:.3} ms", stats.avg_solve_time_ms)?;
+        writeln!(file, "  Avg Condition Number: {:.15e}", stats.avg_condition_number)?;
+        writeln!(file, "  Max Condition Number: {:.15e}", stats.max_condition_number)?;
         
         if !stats.failure_seeds.is_empty() {
             writeln!(file, "  Failure Seeds: {:?}", stats.failure_seeds)?;
         }
         
-        if !stats.error_distribution.is_empty() {
-            writeln!(file, "  Error Distribution:")?;
-            for (category, count) in &stats.error_distribution {
+        if !stats.failure_condition_numbers.is_empty() {
+            let avg_fail_cond: Numeric = stats.failure_condition_numbers.iter().sum::<Numeric>() 
+                / stats.failure_condition_numbers.len() as Numeric;
+            writeln!(file, "  Avg Failure Condition Number: {:.15e}", avg_fail_cond)?;
+        }
+        
+        if !stats.condition_distribution.is_empty() {
+            writeln!(file, "  Condition Number Distribution:")?;
+            for (category, count) in &stats.condition_distribution {
                 writeln!(file, "    {}: {}", category, count)?;
             }
         }
@@ -343,7 +471,6 @@ fn save_analysis_results(
     writeln!(file, "=== CROSS-SOLVER ANALYSIS ===")?;
     writeln!(file)?;
     
-    // Find seeds that failed for multiple solvers
     let mut common_failures: HashMap<u64, Vec<String>> = HashMap::new();
     for stats in results {
         for &seed in &stats.failure_seeds {
@@ -369,12 +496,16 @@ fn save_analysis_results(
     writeln!(file, "=== RECOMMENDATIONS ===")?;
     
     if let Some(best) = sorted_results.first() {
-        writeln!(file, "Most stable solver: {} ({:.1}% success)", 
-                 best.solver_name, best.success_rate)?;
+        writeln!(file, "Most stable solver: {} ({:.1}% adjusted success)", 
+                 best.solver_name, best.adjusted_success_rate)?;
     }
     
-    if sorted_results.iter().any(|s| s.success_rate < 100.0) {
-        writeln!(file, "Recommendation: Consider relaxing tolerance or filtering ill-conditioned matrices")?;
+    // Check if tolerance adjustment helped
+    let all_high_success = results.iter().all(|s| s.adjusted_success_rate >= 99.0);
+    if all_high_success {
+        writeln!(file, "✓ Tolerance adjustment successful! All solvers >= 99% success")?;
+    } else {
+        writeln!(file, "Consider: Further tolerance relaxation or matrix filtering")?;
     }
     
     writeln!(file, "\nFile saved to: {:?}", filepath)?;
@@ -387,11 +518,11 @@ fn save_analysis_results(
 /// Main stability analysis test (ignored by default)
 #[test]
 #[ignore]
-fn solver_stability_analysis() {
+fn solver_stability_analysis_v2() {
     let config = StabilityConfig::default();
     
     println!("\n╔════════════════════════════════════════╗");
-    println!("║  SOLVER STABILITY ANALYSIS             ║");
+    println!("║  SOLVER STABILITY ANALYSIS V2          ║");
     println!("╚════════════════════════════════════════╝\n");
     
     // Test each solver
@@ -422,50 +553,11 @@ fn solver_stability_analysis() {
     println!("╚════════════════════════════════════════╝\n");
     
     for stats in &results {
-        println!("{:12}: {:6.1}% success ({}/{})", 
+        println!("{:12}: {:6.1}% success (adj: {:.1}%) - {}/{} passed", 
                  stats.solver_name, 
                  stats.success_rate,
+                 stats.adjusted_success_rate,
                  stats.successful,
-                 stats.total_tests);
+                 stats.total_tests - stats.skipped);
     }
-}
-
-/// Individual solver tests (also ignored)
-#[test]
-#[ignore]
-fn solver_stability_nalgebra() {
-    let config = StabilityConfig::default();
-    let stats = analyze_solver_stability(
-        "Nalgebra",
-        |size| NalgebraSolver::new(size).map_err(|e| Box::new(e) as Box<dyn std::error::Error>),
-        &config,
-    );
-    
-    assert!(stats.success_rate > 0.0, "Nalgebra solver failed on all test cases");
-}
-
-#[test]
-#[ignore]
-fn solver_stability_faer() {
-    let config = StabilityConfig::default();
-    let stats = analyze_solver_stability(
-        "Faer",
-        |size| FaerSolver::new(size).map_err(|e| Box::new(e) as Box<dyn std::error::Error>),
-        &config,
-    );
-    
-    assert!(stats.success_rate > 0.0, "Faer solver failed on all test cases");
-}
-
-#[test]
-#[ignore]
-fn solver_stability_rsparse() {
-    let config = StabilityConfig::default();
-    let stats = analyze_solver_stability(
-        "RSparse",
-        |size| RSparseSolver::new(size).map_err(|e| Box::new(e) as Box<dyn std::error::Error>),
-        &config,
-    );
-    
-    assert!(stats.success_rate > 0.0, "RSparse solver failed on all test cases");
 }

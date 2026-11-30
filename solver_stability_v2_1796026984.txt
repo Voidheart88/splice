@@ -1,0 +1,64 @@
+=== SOLVER STABILITY ANALYSIS (IMPROVED) ===
+Timestamp: 1796026984
+Iterations: 1000
+Matrix Size: 10x10
+Density: 0.5
+Absolute Tolerance: 1.00e-12
+Relative Tolerance: 1.00e-10
+
+=== SOLVER COMPARISON ===
+
+#1: Nalgebra - 100.0% success rate (adjusted: 100.0%)
+  Total Tests: 1000
+  Passed: 1000
+  Failed: 0
+  Skipped: 0
+  Avg Abs Error: 9.799733940996090e-15
+  Max Abs Error: 2.073896609999792e-13
+  Avg Rel Error: 5.011628687607078e-13
+  Max Rel Error: 4.288832274532821e-10
+  Avg Solve Time: 0.004 ms
+  Avg Condition Number: 2.247555025350731e3
+  Max Condition Number: 6.201731692999832e5
+  Condition Number Distribution:
+    well-conditioned (<1e6): 1000
+
+#2: Faer - 100.0% success rate (adjusted: 100.0%)
+  Total Tests: 1000
+  Passed: 1000
+  Failed: 0
+  Skipped: 0
+  Avg Abs Error: 8.620679690929376e-15
+  Max Abs Error: 1.367794766338193e-13
+  Avg Rel Error: 6.575296282620661e-13
+  Max Rel Error: 5.831961698017300e-10
+  Avg Solve Time: 0.013 ms
+  Avg Condition Number: 2.247555025350731e3
+  Max Condition Number: 6.201731692999832e5
+  Condition Number Distribution:
+    well-conditioned (<1e6): 1000
+
+#3: RSparse - 100.0% success rate (adjusted: 100.0%)
+  Total Tests: 1000
+  Passed: 1000
+  Failed: 0
+  Skipped: 0
+  Avg Abs Error: 7.372499312430213e-15
+  Max Abs Error: 2.153832667772804e-13
+  Avg Rel Error: 6.185754544774724e-13
+  Max Rel Error: 5.497356972006211e-10
+  Avg Solve Time: 0.038 ms
+  Avg Condition Number: 2.247555025350731e3
+  Max Condition Number: 6.201731692999832e5
+  Condition Number Distribution:
+    well-conditioned (<1e6): 1000
+
+=== CROSS-SOLVER ANALYSIS ===
+
+No seeds failed for multiple solvers
+
+=== RECOMMENDATIONS ===
+Most stable solver: Nalgebra (100.0% adjusted success)
+✓ Tolerance adjustment successful! All solvers >= 99% success
+
+File saved to: "solver_stability_v2_1796026984.txt"
