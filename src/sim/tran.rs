@@ -50,15 +50,12 @@ impl<SO: Solver> TranSimulation<SO> for Simulator<SO> {
 
             // Newton-Raphson iteration within each time step with Armijo backtracking
             let armijo_solver = NewtonArmijo::new();
-            
+
             // Get integration method once per timestep
             let integration_method = self.get_integration_method();
-            
-            x_current = armijo_solver.solve_with_strategy(
-                &mut *self,
-                x_current,
-                VECTOL,
-                |sim, x| {
+
+            x_current =
+                armijo_solver.solve_with_strategy(&mut *self, x_current, VECTOL, |sim, x| {
                     // Reset solver and build matrices
                     sim.solver.reset();
                     sim.build_constant_a_mat();
@@ -84,8 +81,7 @@ impl<SO: Solver> TranSimulation<SO> for Simulator<SO> {
                     // Build nonlinear matrices at current x
                     sim.build_nonlinear_a_mat(x);
                     sim.build_nonlinear_b_vec(x);
-                },
-            )?;
+                })?;
 
             // Store results
             tran_results.push((t, self.add_var_name(x_current.clone())));

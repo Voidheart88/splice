@@ -32,7 +32,7 @@ pub fn generate_solvable_system(
     let seed = std::env::var("SPLICE_TEST_SEED")
         .ok()
         .and_then(|s| s.parse::<u64>().ok());
-    
+
     generate_solvable_system_seeded(n, density, seed)
 }
 
@@ -43,9 +43,11 @@ pub fn generate_solvable_system_seeded(
     seed: Option<u64>,
 ) -> (Vec<Vec<Numeric>>, Vec<Numeric>, Vec<Numeric>) {
     // Helper closure to generate system with any RNG
-    fn generate_with_rng<R: Rng>(mut rng: R, n: usize, density: Numeric) 
-        -> (Vec<Vec<Numeric>>, Vec<Numeric>, Vec<Numeric>) 
-    {
+    fn generate_with_rng<R: Rng>(
+        mut rng: R,
+        n: usize,
+        density: Numeric,
+    ) -> (Vec<Vec<Numeric>>, Vec<Numeric>, Vec<Numeric>) {
         let mut l_entries: HashMap<(usize, usize), f64> = HashMap::new();
         for i in 0..n {
             let diag_val = rng.random_range(0.5..2.0);
@@ -82,7 +84,7 @@ pub fn generate_solvable_system_seeded(
 
         (a, b, x_true)
     }
-    
+
     // Use seeded or random RNG
     if let Some(seed_val) = seed {
         generate_with_rng(StdRng::seed_from_u64(seed_val), n, density)

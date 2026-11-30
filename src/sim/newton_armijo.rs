@@ -109,17 +109,12 @@ impl NewtonArmijo {
         tolerance: Numeric,
     ) -> Result<Vec<Numeric>, SimulatorError> {
         // Use the standard matrix building strategy
-        self.solve_with_strategy(
-            simulator,
-            x,
-            tolerance,
-            |sim, x| {
-                sim.build_constant_a_mat();
-                sim.build_constant_b_vec();
-                sim.build_nonlinear_a_mat(x);
-                sim.build_nonlinear_b_vec(x);
-            },
-        )
+        self.solve_with_strategy(simulator, x, tolerance, |sim, x| {
+            sim.build_constant_a_mat();
+            sim.build_constant_b_vec();
+            sim.build_nonlinear_a_mat(x);
+            sim.build_nonlinear_b_vec(x);
+        })
     }
 
     /// Perform Newton-Raphson iteration with step damping for difficult cases
@@ -162,10 +157,11 @@ impl NewtonArmijo {
             };
 
             // Check convergence: has the solution converged?
-            let converged = x.iter()
+            let converged = x
+                .iter()
                 .zip(x_new.iter())
                 .all(|(&old, &new)| (new - old).abs() < tolerance);
-            
+
             if converged {
                 return Ok(x_new);
             }
@@ -177,7 +173,8 @@ impl NewtonArmijo {
             let mut x_final = x_new.clone();
             if difficulty_count > 3 {
                 // Compute delta = x_new - x
-                let delta: Vec<Numeric> = x_new.iter()
+                let delta: Vec<Numeric> = x_new
+                    .iter()
                     .zip(x.iter())
                     .map(|(&new, &old)| new - old)
                     .collect();
@@ -188,16 +185,18 @@ impl NewtonArmijo {
 
                 for _ in 0..self.parameters.max_backtrack {
                     // Try damped step: x_damped = x + alpha * delta
-                    let x_damped: Vec<Numeric> = x.iter()
+                    let x_damped: Vec<Numeric> = x
+                        .iter()
                         .zip(delta.iter())
                         .map(|(&xi, &d)| xi + alpha * d)
                         .collect();
 
                     // Check if damped step is converging
-                    let damped_converged = x_damped.iter()
+                    let damped_converged = x_damped
+                        .iter()
                         .zip(x.iter())
                         .all(|(&new, &old)| (new - old).abs() < tolerance);
-                    
+
                     if damped_converged {
                         x_final = x_damped;
                         found = true;
@@ -213,7 +212,8 @@ impl NewtonArmijo {
 
                 if !found {
                     // Use the damped step even if not fully converged
-                    let x_damped: Vec<Numeric> = x.iter()
+                    let x_damped: Vec<Numeric> = x
+                        .iter()
                         .zip(delta.iter())
                         .map(|(&xi, &d)| xi + alpha.max(self.parameters.alpha_min) * d)
                         .collect();

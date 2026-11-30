@@ -281,14 +281,18 @@ pub fn faer_solve() {
     // Use relaxed tolerances to avoid flaky failures
     const ABS_TOLERANCE: Numeric = 1e-12;
     const REL_TOLERANCE: Numeric = 1e-10;
-    
+
     for (idx, _) in solution.iter().enumerate() {
         let abs_error = (solution[idx] - x_vec[idx]).abs();
         let rel_error = abs_error / x_vec[idx].abs().max(1e-15);
         assert!(
             abs_error < ABS_TOLERANCE || rel_error < REL_TOLERANCE,
             "Index {}: abs_error={:.15e}, rel_error={:.2e} (tolerances: abs={:.15e}, rel={:.15e})",
-            idx, abs_error, rel_error, ABS_TOLERANCE, REL_TOLERANCE
+            idx,
+            abs_error,
+            rel_error,
+            ABS_TOLERANCE,
+            REL_TOLERANCE
         );
     }
 }

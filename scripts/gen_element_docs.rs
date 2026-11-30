@@ -1,10 +1,9 @@
 /// Documentation Generator for Splice Elements
-/// 
+///
 /// This script extracts Rust docstrings from element modules and generates
 /// Typst documentation automatically.
-/// 
+///
 /// Usage: cargo run --bin gen_element_docs
-
 use std::fs;
 use std::io::{self, BufRead, Write};
 use std::path::{Path, PathBuf};
@@ -36,19 +35,19 @@ struct MethodDoc {
 fn main() -> io::Result<()> {
     let models_dir = PathBuf::from("src/models");
     let output_dir = PathBuf::from("doc/en/chapters");
-    
+
     // Ensure output directory exists
     fs::create_dir_all(&output_dir)?;
-    
+
     println!("🔍 Scanning element modules in {:?}...", models_dir);
-    
+
     let mut elements = Vec::new();
-    
+
     // Find all element modules
     for entry in fs::read_dir(&models_dir)? {
         let entry = entry?;
         let path = entry.path();
-        
+
         if path.is_dir() {
             let mod_rs = path.join("mod.rs");
             if mod_rs.exists() {
@@ -59,24 +58,27 @@ fn main() -> io::Result<()> {
             }
         }
     }
-    
+
     println!("\n📝 Generating Typst documentation...");
-    
+
     // Generate individual element documentation files
     for element in &elements {
         let output_path = output_dir.join(format!("element_{}.typ", element.name));
         generate_element_typst(element, &output_path)?;
         println!("  ✓ Generated: {:?}", output_path);
     }
-    
+
     // Generate elements index file
     let index_path = output_dir.join("elements_index.typ");
     generate_elements_index(&elements, &index_path)?;
     println!("  ✓ Generated: {:?}", index_path);
-    
+
     println!("\n✅ Documentation generation complete!");
-    println!("   Generated {} element documentation files", elements.len());
-    
+    println!(
+        "   Generated {} element documentation files",
+        elements.len()
+    );
+
     Ok(())
 }
 
@@ -84,12 +86,12 @@ fn main() -> io::Result<()> {
 fn extract_element_docs(path: &Path) -> io::Result<Option<ElementDoc>> {
     let file = fs::File::open(path)?;
     let reader = io::BufReader::new(file);
-    
+
     let mut module_doc_lines = Vec::new();
     let mut struct_doc_lines = Vec::new();
     let mut struct_name = String::new();
     let mut methods = Vec::new();
-    
+
     let mut in_module_doc = true;
     let mut in_struct_def = false;
     let mut in_impl = false;
@@ -97,15 +99,15 @@ fn extract_element_docs(path: &Path) -> io::Result<Option<ElementDoc>> {
     let mut current_method_name = String::new();
     let mut current_method_sig = String::new();
     let mut collecting_method = false;
-    
+
     let mut lines: Vec<String> = reader.lines().collect::<Result<_, _>>()?;
-    
+
     // Add a blank line at the end to ensure we process the last method
     lines.push(String::new());
-    
+
     for line in lines {
         let trimmed = line.trim();
-        
+
         // Check for module docstrings (/// at the very beginning of file)
         if in_module_doc {
             if trimmed.starts_with("///") {
@@ -118,7 +120,7 @@ fn extract_element_docs(path: &Path) -> io::Result<Option<ElementDoc>> {
                 in_module_doc = false;
             }
         }
-        
+
         // Check for struct definition
         if trimmed.starts_with("pub struct") && trimmed.contains("Bundle") {
             in_struct_def = true;
@@ -132,7 +134,7 @@ fn extract_element_docs(path: &Path) -> io::Result<Option<ElementDoc>> {
                 struct_name = name.to_string();
             }
         }
-        
+
         // Collect struct docstrings
         if in_struct_def && trimmed.starts_with("///") {
             let doc = trimmed.strip_prefix("///").unwrap_or("").trim();
@@ -141,21 +143,21 @@ fn extract_element_docs(path: &Path) -> io::Result<Option<ElementDoc>> {
             }
             continue;
         }
-        
+
         if in_struct_def && trimmed.starts_with('#') {
             // Still in struct attributes
             continue;
         }
-        
+
         if in_struct_def && trimmed.starts_with('}') {
             in_struct_def = false;
         }
-        
+
         // Check for impl block
         if trimmed.starts_with("impl") {
             in_impl = true;
         }
-        
+
         if in_impl {
             // Check for method docstring
             if trimmed.starts_with("///") {
@@ -165,7 +167,7 @@ fn extract_element_docs(path: &Path) -> io::Result<Option<ElementDoc>> {
                 }
                 continue;
             }
-            
+
             // Check for pub fn
             if trimmed.starts_with("pub fn") {
                 if !current_method_doc.is_empty() {
@@ -177,7 +179,7 @@ fn extract_element_docs(path: &Path) -> io::Result<Option<ElementDoc>> {
                         .next()
                         .unwrap_or("")
                         .trim();
-                    
+
                     // Only include getter methods and constructor
                     if name == "new" || !name.starts_with('_') {
                         current_method_name = name.to_string();
@@ -186,10 +188,12 @@ fn extract_element_docs(path: &Path) -> io::Result<Option<ElementDoc>> {
                     }
                 }
             }
-            
+
             // End of method or impl block
-            if (trimmed.starts_with('}') || trimmed.starts_with("pub fn") || trimmed.starts_with("impl")) 
-                && collecting_method 
+            if (trimmed.starts_with('}')
+                || trimmed.starts_with("pub fn")
+                || trimmed.starts_with("impl"))
+                && collecting_method
                 && !current_method_name.is_empty()
             {
                 if !current_method_doc.is_empty() {
@@ -203,7 +207,7 @@ fn extract_element_docs(path: &Path) -> io::Result<Option<ElementDoc>> {
                 current_method_name.clear();
                 current_method_sig.clear();
                 collecting_method = false;
-                
+
                 // If this is a new pub fn, start collecting again
                 if trimmed.starts_with("pub fn") {
                     let name = trimmed
@@ -213,7 +217,7 @@ fn extract_element_docs(path: &Path) -> io::Result<Option<ElementDoc>> {
                         .next()
                         .unwrap_or("")
                         .trim();
-                    
+
                     if name == "new" || !name.starts_with('_') {
                         current_method_name = name.to_string();
                         current_method_sig = trimmed.to_string();
@@ -221,18 +225,18 @@ fn extract_element_docs(path: &Path) -> io::Result<Option<ElementDoc>> {
                     }
                 }
             }
-            
+
             if trimmed.starts_with("impl") && trimmed.contains('{') {
                 // New impl block, reset
             }
         }
     }
-    
+
     // Skip if no meaningful documentation found
     if module_doc_lines.is_empty() && struct_doc_lines.is_empty() {
         return Ok(None);
     }
-    
+
     // Determine element name from directory
     let name = path
         .parent()
@@ -240,7 +244,7 @@ fn extract_element_docs(path: &Path) -> io::Result<Option<ElementDoc>> {
         .and_then(|n| n.to_str())
         .unwrap_or("unknown")
         .to_string();
-    
+
     let name_clone = name.clone();
     Ok(Some(ElementDoc {
         name,
@@ -255,52 +259,58 @@ fn extract_element_docs(path: &Path) -> io::Result<Option<ElementDoc>> {
 /// Generate Typst documentation for a single element
 fn generate_element_typst(element: &ElementDoc, output_path: &Path) -> io::Result<()> {
     let mut content = String::new();
-    
+
     // Header
     content.push_str(&format!("= Element: {}\n\n", capitalize(&element.name)));
-    
+
     // Module description
     if !element.module_doc.is_empty() {
         content.push_str(&format!("{}\n\n", element.module_doc));
     }
-    
+
     // Struct description
     if !element.struct_doc.is_empty() && !element.struct_name.is_empty() {
         content.push_str("== Structure\n\n");
-        content.push_str(&format!("`{}` - {}\n\n", element.struct_name, element.struct_doc));
+        content.push_str(&format!(
+            "`{}` - {}\n\n",
+            element.struct_name, element.struct_doc
+        ));
     }
-    
+
     // Methods
     if !element.methods.is_empty() {
         content.push_str("== Public API\n\n");
-        
+
         for method in &element.methods {
             content.push_str(&format!("### `{}()`\n\n", method.name));
-            
+
             if !method.docstring.is_empty() {
                 // Format the docstring with proper line breaks
-                let formatted_doc = method.docstring
+                let formatted_doc = method
+                    .docstring
                     .replace(" # Arguments ", "\n*Arguments:*\n")
                     .replace(" * ", "\n- ")
                     .replace(" # Returns ", "\n*Returns:*\n");
                 content.push_str(&format!("{}\n\n", formatted_doc));
             }
-            
+
             // Show signature for non-trivial methods
             if method.name != "new" && !method.signature.is_empty() {
                 content.push_str(&format!("[Example]\n```\n{}\n```\n\n", method.signature));
             }
         }
     }
-    
+
     // KiCad/SPICE prefix info (if applicable)
     if let Some(prefix) = element.prefix {
         content.push_str("== Usage in Netlists\n\n");
         content.push_str(&format!("**KiCad/SPICE Prefix:** `{}`\n\n", prefix));
-        content.push_str(&format!("Example: `{}1 1 2 1k` - {} named {}1 with value 1k between nodes 1 and 2\n\n", 
-            prefix, element.name, prefix));
+        content.push_str(&format!(
+            "Example: `{}1 1 2 1k` - {} named {}1 with value 1k between nodes 1 and 2\n\n",
+            prefix, element.name, prefix
+        ));
     }
-    
+
     fs::write(output_path, content)?;
     Ok(())
 }
@@ -308,28 +318,30 @@ fn generate_element_typst(element: &ElementDoc, output_path: &Path) -> io::Resul
 /// Generate index file listing all elements
 fn generate_elements_index(elements: &[ElementDoc], output_path: &Path) -> io::Result<()> {
     let mut content = String::new();
-    
+
     content.push_str("= Circuit Elements Reference\n\n");
-    content.push_str("This chapter provides documentation for all circuit elements supported by Splice.\n\n");
+    content.push_str(
+        "This chapter provides documentation for all circuit elements supported by Splice.\n\n",
+    );
     content.push_str("== Overview\n\n");
-    
+
     // Create a table of elements
     content.push_str("| Element | Structure | Description |\n");
     content.push_str("|---------|-----------|-------------|\n");
-    
+
     for element in elements {
         let desc = if !element.struct_doc.is_empty() {
             truncate(&element.struct_doc, 60)
         } else {
             "No description".to_string()
         };
-        
+
         let struct_name = if !element.struct_name.is_empty() {
             format!("`{}`", element.struct_name)
         } else {
             "N/A".to_string()
         };
-        
+
         content.push_str(&format!(
             "| [[#element_{}|{}]] | {} | {} |\n",
             element.name,
@@ -338,20 +350,24 @@ fn generate_elements_index(elements: &[ElementDoc], output_path: &Path) -> io::R
             desc
         ));
     }
-    
+
     content.push_str("\n== Element Documentation\n\n");
     content.push_str("Detailed documentation for each element:\n\n");
-    
+
     for element in elements {
-        content.push_str(&format!("- [[#element_{}|{} Element]]\n", element.name, capitalize(&element.name)));
+        content.push_str(&format!(
+            "- [[#element_{}|{} Element]]\n",
+            element.name,
+            capitalize(&element.name)
+        ));
     }
-    
+
     // Include all element files
     content.push_str("\n== Detailed Sections\n\n");
     for element in elements {
         content.push_str(&format!("#include \"element_{}.typ\"\n", element.name));
     }
-    
+
     fs::write(output_path, content)?;
     Ok(())
 }
@@ -361,10 +377,10 @@ fn format_docstring(lines: &[String]) -> String {
     if lines.is_empty() {
         return String::new();
     }
-    
+
     let mut result = String::new();
     let mut current_paragraph = String::new();
-    
+
     for line in lines {
         if line.is_empty() {
             // Empty line indicates paragraph break
@@ -383,7 +399,7 @@ fn format_docstring(lines: &[String]) -> String {
             current_paragraph.push_str(line);
         }
     }
-    
+
     // Add final paragraph
     if !current_paragraph.is_empty() {
         if !result.is_empty() {
@@ -391,7 +407,7 @@ fn format_docstring(lines: &[String]) -> String {
         }
         result.push_str(&current_paragraph);
     }
-    
+
     result
 }
 

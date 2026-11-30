@@ -11,12 +11,15 @@ use pest_derive::Parser;
 use super::{Frontend, FrontendError, Simulation};
 use crate::frontends::{CapacitorBundle, Element, InductorBundle, ResistorBundle};
 use crate::models::bjt::{Bjt0Bundle, Bjt0Options};
-use crate::models::controlled_sources::{CCCSBundle, CCVSBundle, VCCSBundle, VCVSBundle, CCCSOptions, CCVSOptions, VCCSOptions, VCVSOptions};
+use crate::models::controlled_sources::{
+    CCCSBundle, CCCSOptions, CCVSBundle, CCVSOptions, VCCSBundle, VCCSOptions, VCVSBundle,
+    VCVSOptions,
+};
 use crate::models::isource::ISourceBundle;
 use crate::models::mosfet::Mos0Bundle;
 use crate::models::vsource::VSourceBundle;
-use crate::sim::commands::SimulationCommand;
 use crate::models::{Unit, Variable};
+use crate::sim::commands::SimulationCommand;
 use crate::spot::Numeric;
 
 #[derive(Parser, Debug)]
@@ -110,20 +113,22 @@ pub struct KicadFrontend {
 
 impl KicadFrontend {
     pub fn new() -> Self {
-        Self {
-            pth: String::new(),
-        }
+        Self { pth: String::new() }
     }
 
     pub fn try_new_from_path(path: String) -> Result<Self, FrontendError> {
         if !path.ends_with(".kicad_sch") {
-            return Err(FrontendError::ParseError(
-                format!("Expected .kicad_sch file, got: {}", path)
-            ));
+            return Err(FrontendError::ParseError(format!(
+                "Expected .kicad_sch file, got: {}",
+                path
+            )));
         }
 
         if !std::path::Path::new(&path).exists() {
-            return Err(FrontendError::FileReadError(format!("File not found: {}", path)));
+            return Err(FrontendError::FileReadError(format!(
+                "File not found: {}",
+                path
+            )));
         }
 
         Ok(Self { pth: path })
@@ -146,19 +151,26 @@ impl KicadFrontend {
             } else {
                 Some(section.clone())
             };
-            
+
             if let Some(item) = inner {
                 match item.as_rule() {
                     Rule::symbol => self.parse_symbol(item, &mut schematic)?,
                     Rule::net => self.parse_net(item, &mut schematic)?,
                     Rule::spice_directive => self.parse_spice_directive(item, &mut schematic)?,
                     Rule::global_label => self.parse_global_label(item, &mut schematic)?,
-                    Rule::hierarchical_label => self.parse_hierarchical_label(item, &mut schematic)?,
+                    Rule::hierarchical_label => {
+                        self.parse_hierarchical_label(item, &mut schematic)?
+                    }
                     Rule::sheet => self.parse_sheet(item, &mut schematic)?,
                     Rule::power_flag => self.parse_power_flag(item, &mut schematic)?,
                     Rule::no_connect => self.parse_no_connect(item, &mut schematic)?,
-                    Rule::version | Rule::generator | Rule::uuid | Rule::lib_symbols |
-                    Rule::wire | Rule::junction | Rule::title_block => {
+                    Rule::version
+                    | Rule::generator
+                    | Rule::uuid
+                    | Rule::lib_symbols
+                    | Rule::wire
+                    | Rule::junction
+                    | Rule::title_block => {
                         // Skip metadata and graphics
                     }
                     _ => {}
@@ -169,7 +181,11 @@ impl KicadFrontend {
         Ok(schematic)
     }
 
-    fn parse_symbol(&self, symbol: Pair<Rule>, schematic: &mut KicadSchematic) -> Result<(), FrontendError> {
+    fn parse_symbol(
+        &self,
+        symbol: Pair<Rule>,
+        schematic: &mut KicadSchematic,
+    ) -> Result<(), FrontendError> {
         let mut reference = String::new();
         let mut value = String::new();
         let mut pins = HashMap::new();
@@ -194,7 +210,8 @@ impl KicadFrontend {
                         let pin_number = pin_parts[0].as_str().trim_matches('"').to_string();
                         for pin_child in pin_parts.into_iter().skip(1) {
                             if pin_child.as_rule() == Rule::net {
-                                let net_name = pin_child.into_inner()
+                                let net_name = pin_child
+                                    .into_inner()
                                     .next()
                                     .map(|n| n.as_str().trim_matches('"').to_string())
                                     .unwrap_or_else(|| format!("N-{}", pin_number));
@@ -208,20 +225,29 @@ impl KicadFrontend {
         }
 
         if !reference.is_empty() {
-            schematic.components.push(KicadComponent { reference, value, pins });
+            schematic.components.push(KicadComponent {
+                reference,
+                value,
+                pins,
+            });
         }
 
         Ok(())
     }
 
-    fn parse_net(&self, net: Pair<Rule>, schematic: &mut KicadSchematic) -> Result<(), FrontendError> {
+    fn parse_net(
+        &self,
+        net: Pair<Rule>,
+        schematic: &mut KicadSchematic,
+    ) -> Result<(), FrontendError> {
         let mut net_name = String::new();
         let mut nodes = Vec::new();
 
         for child in net.into_inner() {
             match child.as_rule() {
                 Rule::name => {
-                    net_name = child.into_inner()
+                    net_name = child
+                        .into_inner()
                         .next()
                         .map(|n| n.as_str().trim_matches('"').to_string())
                         .unwrap_or_default();
@@ -232,13 +258,15 @@ impl KicadFrontend {
                     for node_child in child.into_inner() {
                         match node_child.as_rule() {
                             Rule::comp_ref => {
-                                node_ref = node_child.into_inner()
+                                node_ref = node_child
+                                    .into_inner()
                                     .next()
                                     .map(|r| r.as_str().trim_matches('"').to_string())
                                     .unwrap_or_default();
                             }
                             Rule::pin => {
-                                node_pin = node_child.into_inner()
+                                node_pin = node_child
+                                    .into_inner()
                                     .next()
                                     .map(|p| p.as_str().trim_matches('"').to_string())
                                     .unwrap_or_default();
@@ -255,13 +283,20 @@ impl KicadFrontend {
         }
 
         if !net_name.is_empty() {
-            schematic.nets.push(KicadNet { name: net_name, nodes });
+            schematic.nets.push(KicadNet {
+                name: net_name,
+                nodes,
+            });
         }
 
         Ok(())
     }
 
-    fn parse_global_label(&self, global_label: Pair<Rule>, schematic: &mut KicadSchematic) -> Result<(), FrontendError> {
+    fn parse_global_label(
+        &self,
+        global_label: Pair<Rule>,
+        schematic: &mut KicadSchematic,
+    ) -> Result<(), FrontendError> {
         let mut name = String::new();
         let mut shape = String::from("passive"); // default shape
 
@@ -280,13 +315,19 @@ impl KicadFrontend {
         }
 
         if !name.is_empty() {
-            schematic.global_labels.push(KicadGlobalLabel { name, shape });
+            schematic
+                .global_labels
+                .push(KicadGlobalLabel { name, shape });
         }
 
         Ok(())
     }
 
-    fn parse_hierarchical_label(&self, hier_label: Pair<Rule>, schematic: &mut KicadSchematic) -> Result<(), FrontendError> {
+    fn parse_hierarchical_label(
+        &self,
+        hier_label: Pair<Rule>,
+        schematic: &mut KicadSchematic,
+    ) -> Result<(), FrontendError> {
         let mut name = String::new();
         let mut shape = String::from("passive"); // default shape
 
@@ -305,13 +346,19 @@ impl KicadFrontend {
         }
 
         if !name.is_empty() {
-            schematic.hierarchical_labels.push(KicadHierarchicalLabel { name, shape });
+            schematic
+                .hierarchical_labels
+                .push(KicadHierarchicalLabel { name, shape });
         }
 
         Ok(())
     }
 
-    fn parse_sheet(&self, sheet: Pair<Rule>, schematic: &mut KicadSchematic) -> Result<(), FrontendError> {
+    fn parse_sheet(
+        &self,
+        sheet: Pair<Rule>,
+        schematic: &mut KicadSchematic,
+    ) -> Result<(), FrontendError> {
         let mut name = String::new();
         let mut file = String::new();
         let mut pins = Vec::new();
@@ -347,19 +394,25 @@ impl KicadFrontend {
         }
 
         if !name.is_empty() && !file.is_empty() {
-            schematic.hierarchical_sheets.push(KicadHierarchicalSheet { name, file, pins });
+            schematic
+                .hierarchical_sheets
+                .push(KicadHierarchicalSheet { name, file, pins });
         }
 
         Ok(())
     }
 
-    fn parse_spice_directive(&self, directive: Pair<Rule>, schematic: &mut KicadSchematic) -> Result<(), FrontendError> {
+    fn parse_spice_directive(
+        &self,
+        directive: Pair<Rule>,
+        schematic: &mut KicadSchematic,
+    ) -> Result<(), FrontendError> {
         // Extract the directive string from the property value
         let directive_parts: Vec<_> = directive.into_inner().collect();
         if directive_parts.len() >= 2 {
             let directive_str = directive_parts[1].as_str().trim_matches('"');
             schematic.spice_directives.push(directive_str.to_string());
-            
+
             // Try to parse as simulation command
             if let Ok(cmd) = Self::parse_spice_command(directive_str) {
                 schematic.simulation_commands.push(cmd);
@@ -369,7 +422,11 @@ impl KicadFrontend {
     }
 
     /// Parse a power flag (power/net tie connection)
-    fn parse_power_flag(&self, power_flag: Pair<Rule>, schematic: &mut KicadSchematic) -> Result<(), FrontendError> {
+    fn parse_power_flag(
+        &self,
+        power_flag: Pair<Rule>,
+        schematic: &mut KicadSchematic,
+    ) -> Result<(), FrontendError> {
         let mut position: Option<(Numeric, Numeric)> = None;
         let mut label: Option<String> = None;
 
@@ -395,12 +452,18 @@ impl KicadFrontend {
             }
         }
 
-        schematic.power_flags.push(KicadPowerFlag { position, label });
+        schematic
+            .power_flags
+            .push(KicadPowerFlag { position, label });
         Ok(())
     }
 
     /// Parse a no-connect marker (intentionally unconnected pin)
-    fn parse_no_connect(&self, no_connect: Pair<Rule>, schematic: &mut KicadSchematic) -> Result<(), FrontendError> {
+    fn parse_no_connect(
+        &self,
+        no_connect: Pair<Rule>,
+        schematic: &mut KicadSchematic,
+    ) -> Result<(), FrontendError> {
         let mut component_ref = String::new();
         let mut pin = String::new();
 
@@ -412,7 +475,8 @@ impl KicadFrontend {
                         match inner.as_rule() {
                             Rule::comp_ref => {
                                 if let Some(ref_inner) = inner.into_inner().next() {
-                                    component_ref = ref_inner.as_str().trim_matches('"').to_string();
+                                    component_ref =
+                                        ref_inner.as_str().trim_matches('"').to_string();
                                 }
                             }
                             Rule::pin => {
@@ -430,10 +494,9 @@ impl KicadFrontend {
 
         // Only add if we have both component reference and pin
         if !component_ref.is_empty() && !pin.is_empty() {
-            schematic.no_connects.insert(KicadNoConnect {
-                component_ref,
-                pin,
-            });
+            schematic
+                .no_connects
+                .insert(KicadNoConnect { component_ref, pin });
         }
 
         Ok(())
@@ -444,7 +507,7 @@ impl KicadFrontend {
         if parts.is_empty() {
             return Err(FrontendError::ParseError("Empty SPICE directive".into()));
         }
-        
+
         match parts[0].to_lowercase().as_str() {
             ".op" => Ok(SimulationCommand::Op),
             ".tran" => {
@@ -454,7 +517,9 @@ impl KicadFrontend {
                     let tstop = parts[2].parse::<Numeric>().unwrap_or(1e-3);
                     Ok(SimulationCommand::Tran(tstep, tstop))
                 } else {
-                    Err(FrontendError::ParseError(".tran requires at least 2 parameters".into()))
+                    Err(FrontendError::ParseError(
+                        ".tran requires at least 2 parameters".into(),
+                    ))
                 }
             }
             ".dc" => {
@@ -466,7 +531,9 @@ impl KicadFrontend {
                     let step = parts[4].parse::<Numeric>().unwrap_or(1.0);
                     Ok(SimulationCommand::Dc(src, start, stop, step, None))
                 } else {
-                    Err(FrontendError::ParseError(".dc requires 4 parameters".into()))
+                    Err(FrontendError::ParseError(
+                        ".dc requires 4 parameters".into(),
+                    ))
                 }
             }
             ".ac" => {
@@ -483,23 +550,29 @@ impl KicadFrontend {
                     let fstop = parts[4].parse::<Numeric>().unwrap_or(1e6);
                     Ok(SimulationCommand::Ac(fstart, fstop, npoints, mode))
                 } else {
-                    Err(FrontendError::ParseError(".ac requires 4 parameters".into()))
+                    Err(FrontendError::ParseError(
+                        ".ac requires 4 parameters".into(),
+                    ))
                 }
             }
-            _ => Err(FrontendError::ParseError(format!("Unknown SPICE command: {}", parts[0]))),
+            _ => Err(FrontendError::ParseError(format!(
+                "Unknown SPICE command: {}",
+                parts[0]
+            ))),
         }
     }
 
     fn build_net_map(schematic: &KicadSchematic) -> HashMap<String, String> {
         let mut net_map = HashMap::new();
-        
+
         // Build a set of global label names for quick lookup
         // Global labels ensure nets with the same name share variables across sheets
-        let _global_label_names: HashSet<&str> = schematic.global_labels
+        let _global_label_names: HashSet<&str> = schematic
+            .global_labels
             .iter()
             .map(|gl| gl.name.as_str())
             .collect();
-        
+
         for net in &schematic.nets {
             for (ref_name, pin_num) in &net.nodes {
                 let key = format!("{}.{}", ref_name, pin_num);
@@ -529,9 +602,19 @@ impl KicadFrontend {
             return Ok(val);
         }
 
-        let suffixes = [("meg", 1e6), ("k", 1e3), ("m", 1e-3), ("u", 1e-6), ("µ", 1e-6), 
-                        ("n", 1e-9), ("p", 1e-12), ("f", 1e-15), ("g", 1e9), ("t", 1e12)];
-        
+        let suffixes = [
+            ("meg", 1e6),
+            ("k", 1e3),
+            ("m", 1e-3),
+            ("u", 1e-6),
+            ("µ", 1e-6),
+            ("n", 1e-9),
+            ("p", 1e-12),
+            ("f", 1e-15),
+            ("g", 1e9),
+            ("t", 1e12),
+        ];
+
         for (suffix, multiplier) in &suffixes {
             if value.ends_with(suffix) {
                 let num_str = &value[..value.len() - suffix.len()];
@@ -541,9 +624,9 @@ impl KicadFrontend {
             }
         }
 
-        value.parse::<f64>().map_err(|_| {
-            FrontendError::ParseError(format!("Invalid value: {}", value))
-        })
+        value
+            .parse::<f64>()
+            .map_err(|_| FrontendError::ParseError(format!("Invalid value: {}", value)))
     }
 
     /// Parse BJT model parameters from value string
@@ -554,7 +637,7 @@ impl KicadFrontend {
             let mut is_val = 1e-14;
             let mut n_val = 1.0;
             let mut beta_val = 100.0;
-            
+
             for part in value.split(',') {
                 let parts: Vec<&str> = part.split('=').collect();
                 if parts.len() == 2 {
@@ -569,7 +652,7 @@ impl KicadFrontend {
                     }
                 }
             }
-            
+
             Bjt0Options {
                 is: is_val,
                 n: n_val,
@@ -589,7 +672,7 @@ impl KicadFrontend {
         if value.contains('=') {
             let mut kp_val = 118e-6;
             let mut vt0_val = 0.43;
-            
+
             for part in value.split(',') {
                 let parts: Vec<&str> = part.split('=').collect();
                 if parts.len() == 2 {
@@ -603,7 +686,7 @@ impl KicadFrontend {
                     }
                 }
             }
-            
+
             crate::models::mosfet::Mos0Options::new(kp_val, vt0_val)
         } else {
             // Model name only - use defaults
@@ -613,7 +696,10 @@ impl KicadFrontend {
 
     fn get_node_name(ref_name: &str, pin: &str, net_map: &HashMap<String, String>) -> String {
         let key = format!("{}.{}", ref_name, pin);
-        net_map.get(&key).cloned().unwrap_or_else(|| format!("N_{}_{}", ref_name, pin))
+        net_map
+            .get(&key)
+            .cloned()
+            .unwrap_or_else(|| format!("N_{}_{}", ref_name, pin))
     }
 
     /// Helper to get or create variables for three nodes (BJT, MOSFET)
@@ -702,7 +788,10 @@ impl KicadFrontend {
             idx
         };
 
-        (variables[node_plus_idx].clone(), variables[node_minus_idx].clone())
+        (
+            variables[node_plus_idx].clone(),
+            variables[node_minus_idx].clone(),
+        )
     }
 
     /// Check if a component pin is marked as no-connect
@@ -733,19 +822,22 @@ impl Frontend for KicadFrontend {
         // Process components
         for comp in &schematic.components {
             let prefix = comp.reference.chars().next().unwrap_or('X');
-            
+
             match prefix {
                 'R' => {
                     // Check for no-connect markers on pins
                     let pin1_nc = Self::is_no_connect(&comp.reference, "1", &schematic.no_connects);
                     let pin2_nc = Self::is_no_connect(&comp.reference, "2", &schematic.no_connects);
-                    
+
                     // Skip resistor if both pins are no-connect
                     if pin1_nc && pin2_nc {
-                        trace!("Skipping resistor {} with all pins no-connect", comp.reference);
+                        trace!(
+                            "Skipping resistor {} with all pins no-connect",
+                            comp.reference
+                        );
                         continue;
                     }
-                    
+
                     let node_plus_name = Self::get_node_name(&comp.reference, "1", &net_map);
                     let node_minus_name = Self::get_node_name(&comp.reference, "2", &net_map);
                     let resistance = Self::parse_value(&comp.value)?;
@@ -769,13 +861,16 @@ impl Frontend for KicadFrontend {
                     // Check for no-connect markers on pins
                     let pin1_nc = Self::is_no_connect(&comp.reference, "1", &schematic.no_connects);
                     let pin2_nc = Self::is_no_connect(&comp.reference, "2", &schematic.no_connects);
-                    
+
                     // Skip capacitor if both pins are no-connect
                     if pin1_nc && pin2_nc {
-                        trace!("Skipping capacitor {} with all pins no-connect", comp.reference);
+                        trace!(
+                            "Skipping capacitor {} with all pins no-connect",
+                            comp.reference
+                        );
                         continue;
                     }
-                    
+
                     let node_plus_name = Self::get_node_name(&comp.reference, "1", &net_map);
                     let node_minus_name = Self::get_node_name(&comp.reference, "2", &net_map);
                     let capacitance = Self::parse_value(&comp.value)?;
@@ -799,13 +894,16 @@ impl Frontend for KicadFrontend {
                     // Check for no-connect markers on pins
                     let pin1_nc = Self::is_no_connect(&comp.reference, "1", &schematic.no_connects);
                     let pin2_nc = Self::is_no_connect(&comp.reference, "2", &schematic.no_connects);
-                    
+
                     // Skip inductor if both pins are no-connect
                     if pin1_nc && pin2_nc {
-                        trace!("Skipping inductor {} with all pins no-connect", comp.reference);
+                        trace!(
+                            "Skipping inductor {} with all pins no-connect",
+                            comp.reference
+                        );
                         continue;
                     }
-                    
+
                     let node_plus_name = Self::get_node_name(&comp.reference, "1", &net_map);
                     let node_minus_name = Self::get_node_name(&comp.reference, "2", &net_map);
                     let inductance = Self::parse_value(&comp.value)?;
@@ -887,7 +985,7 @@ impl Frontend for KicadFrontend {
                     let collector_name = Self::get_node_name(&comp.reference, "1", &net_map);
                     let base_name = Self::get_node_name(&comp.reference, "2", &net_map);
                     let emitter_name = Self::get_node_name(&comp.reference, "3", &net_map);
-                    
+
                     let (collector, base, emitter) = Self::get_or_create_nodes_3(
                         &collector_name,
                         &base_name,
@@ -896,11 +994,11 @@ impl Frontend for KicadFrontend {
                         &mut variables,
                         &mut node_idx,
                     );
-                    
+
                     // Parse BJT model parameters from value or use defaults
                     // Format: "Q2N2222" or model parameters
                     let bjt_options = Self::parse_bjt_model(&comp.value);
-                    
+
                     elements.push(Element::Bjt0(Bjt0Bundle::new(
                         comp.reference.clone().into(),
                         Some(base),
@@ -915,7 +1013,7 @@ impl Frontend for KicadFrontend {
                     let drain_name = Self::get_node_name(&comp.reference, "1", &net_map);
                     let gate_name = Self::get_node_name(&comp.reference, "2", &net_map);
                     let source_name = Self::get_node_name(&comp.reference, "3", &net_map);
-                    
+
                     let (drain, gate, source) = Self::get_or_create_nodes_3(
                         &drain_name,
                         &gate_name,
@@ -924,10 +1022,10 @@ impl Frontend for KicadFrontend {
                         &mut variables,
                         &mut node_idx,
                     );
-                    
+
                     // Parse MOSFET model parameters from value or use defaults
                     let mosfet_options = Self::parse_mosfet_model(&comp.value);
-                    
+
                     elements.push(Element::Mos0(Mos0Bundle::new(
                         comp.reference.clone().into(),
                         Some(gate),
@@ -943,7 +1041,7 @@ impl Frontend for KicadFrontend {
                     let out_minus_name = Self::get_node_name(&comp.reference, "2", &net_map);
                     let ctrl_plus_name = Self::get_node_name(&comp.reference, "3", &net_map);
                     let ctrl_minus_name = Self::get_node_name(&comp.reference, "4", &net_map);
-                    
+
                     let (out_plus, out_minus, ctrl_plus, ctrl_minus) = Self::get_or_create_nodes_4(
                         &out_plus_name,
                         &out_minus_name,
@@ -953,9 +1051,9 @@ impl Frontend for KicadFrontend {
                         &mut variables,
                         &mut node_idx,
                     );
-                    
+
                     let gain = Self::parse_value(&comp.value).unwrap_or(1.0);
-                    
+
                     elements.push(Element::VCVS(VCVSBundle::new(
                         comp.reference.clone().into(),
                         Some(out_plus),
@@ -972,7 +1070,7 @@ impl Frontend for KicadFrontend {
                     let out_minus_name = Self::get_node_name(&comp.reference, "2", &net_map);
                     let ctrl_plus_name = Self::get_node_name(&comp.reference, "3", &net_map);
                     let ctrl_minus_name = Self::get_node_name(&comp.reference, "4", &net_map);
-                    
+
                     let (out_plus, out_minus, ctrl_plus, ctrl_minus) = Self::get_or_create_nodes_4(
                         &out_plus_name,
                         &out_minus_name,
@@ -982,9 +1080,9 @@ impl Frontend for KicadFrontend {
                         &mut variables,
                         &mut node_idx,
                     );
-                    
+
                     let transconductance = Self::parse_value(&comp.value).unwrap_or(1.0);
-                    
+
                     elements.push(Element::VCCS(VCCSBundle::new(
                         comp.reference.clone().into(),
                         Some(out_plus),
@@ -1001,12 +1099,14 @@ impl Frontend for KicadFrontend {
                     // The branch variable is constructed as "{ref}#branch" (e.g., "V1#branch")
                     let out_plus_name = Self::get_node_name(&comp.reference, "1", &net_map);
                     let out_minus_name = Self::get_node_name(&comp.reference, "2", &net_map);
-                    
+
                     // Pin 3 contains the reference to the controlling voltage source
-                    let ctrl_source_ref = comp.pins.get("3")
+                    let ctrl_source_ref = comp
+                        .pins
+                        .get("3")
                         .cloned()
                         .unwrap_or_else(|| format!("N-ctrl-{}", comp.reference));
-                    
+
                     let (out_plus, out_minus) = Self::get_or_create_nodes(
                         &out_plus_name,
                         &out_minus_name,
@@ -1014,7 +1114,7 @@ impl Frontend for KicadFrontend {
                         &mut variables,
                         &mut node_idx,
                     );
-                    
+
                     // Create or get the controlling branch variable
                     // The branch variable name follows the pattern: "{source_ref}#branch"
                     let branch_name = format!("{}#branch", ctrl_source_ref);
@@ -1030,9 +1130,9 @@ impl Frontend for KicadFrontend {
                         node_idx += 1;
                         var
                     };
-                    
+
                     let gain = Self::parse_value(&comp.value).unwrap_or(1.0);
-                    
+
                     elements.push(Element::CCCS(CCCSBundle::new(
                         comp.reference.clone().into(),
                         Some(out_plus),
@@ -1048,12 +1148,14 @@ impl Frontend for KicadFrontend {
                     // The branch variable is constructed as "{ref}#branch" (e.g., "V1#branch")
                     let out_plus_name = Self::get_node_name(&comp.reference, "1", &net_map);
                     let out_minus_name = Self::get_node_name(&comp.reference, "2", &net_map);
-                    
+
                     // Pin 3 contains the reference to the controlling voltage source
-                    let ctrl_source_ref = comp.pins.get("3")
+                    let ctrl_source_ref = comp
+                        .pins
+                        .get("3")
                         .cloned()
                         .unwrap_or_else(|| format!("N-ctrl-{}", comp.reference));
-                    
+
                     let (out_plus, out_minus) = Self::get_or_create_nodes(
                         &out_plus_name,
                         &out_minus_name,
@@ -1061,7 +1163,7 @@ impl Frontend for KicadFrontend {
                         &mut variables,
                         &mut node_idx,
                     );
-                    
+
                     // Create branch variable for the CCVS output (voltage sources need current variable)
                     let ccvs_branch_name = format!("{}#branch", comp.reference);
                     let ccvs_branch_arc: Arc<str> = ccvs_branch_name.into();
@@ -1075,7 +1177,7 @@ impl Frontend for KicadFrontend {
                         node_idx += 1;
                         var
                     };
-                    
+
                     // Create or get the controlling branch variable
                     // The branch variable name follows the pattern: "{source_ref}#branch"
                     let branch_name = format!("{}#branch", ctrl_source_ref);
@@ -1091,9 +1193,9 @@ impl Frontend for KicadFrontend {
                         node_idx += 1;
                         var
                     };
-                    
+
                     let gain = Self::parse_value(&comp.value).unwrap_or(1.0);
-                    
+
                     // CCVS is a voltage source, so it needs its own branch variable
                     // The gain relates the controlling current to the output voltage
                     elements.push(Element::CCVS(CCVSBundle::new(
@@ -1103,7 +1205,7 @@ impl Frontend for KicadFrontend {
                         Some(controlling_branch),
                         Some(CCVSOptions { gain }),
                     )));
-                    
+
                     // Note: The CCVS branch variable (ccvs_branch_var) is created above but
                     // CCVSBundle doesn't have a field for it. This is a limitation - CCVS
                     // needs special MNA handling similar to VSource. For now, we create
@@ -1113,7 +1215,10 @@ impl Frontend for KicadFrontend {
                 '#' => {
                     // Power symbol (e.g., #PWR01, #GND)
                     // These represent net ties or power flags and don't need simulation elements
-                    trace!("Recognized power symbol: {} (value: {})", comp.reference, comp.value);
+                    trace!(
+                        "Recognized power symbol: {} (value: {})",
+                        comp.reference, comp.value
+                    );
                     // Power symbols are treated as net connection points, no element created
                 }
                 _ => {
@@ -1152,5 +1257,3 @@ impl Frontend for KicadFrontend {
         })
     }
 }
-
-

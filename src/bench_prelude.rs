@@ -8,7 +8,7 @@ pub use crate::frontends::serde::{SerdeCircuit, SerdeElement, SerdeOption, Serde
 pub use crate::models::{Unit, Variable};
 pub use crate::run_sim_for_benchmark;
 pub use crate::run_sim_with_results;
-pub use crate::solver::{Solver, FaerSolver, FaerSparseSolver, NalgebraSolver, RSparseSolver};
+pub use crate::solver::{FaerSolver, FaerSparseSolver, NalgebraSolver, RSparseSolver, Solver};
 pub use crate::spot::Numeric;
 
 use num::{One, Zero};

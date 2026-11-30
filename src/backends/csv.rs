@@ -23,6 +23,7 @@ impl Backend for CsvBackend {
     /// Returns a `BackendError` if there is a problem with the output.
     fn output(&self, results: SimulationResults) -> Result<(), BackendError> {
         let options = results.options;
+        // FIXME: This should be an iterator
         for res in results.results.iter() {
             match res {
                 Sim::Op(res) => Self::output_op(res),
@@ -51,6 +52,7 @@ impl CsvBackend {
     ///
     /// * `results` - A vector of tuples containing variables and their corresponding values.
     fn output_op(results: &Vec<(Variable, Numeric)>) {
+        // FIXME: This should be an iterator
         for res in results {
             println!("{},{},{}", res.0.name(), res.1, res.0.unit())
         }
@@ -65,9 +67,11 @@ impl CsvBackend {
     fn output_dc(data: &Vec<Vec<(Variable, Numeric)>>, options: Vec<SimulationOption>) {
         // Collect the variable names specified in the options.
         let mut filtered_headers = HashSet::new();
+        // FIXME: This should be an iterator and it also nests too deep
         for option in options {
             // Directly unpack the Out variant since it's irrefutable.
             if let SimulationOption::Out(vars) = option {
+                // FIXME: This should be an iterator
                 for var in vars {
                     filtered_headers.insert(var);
                 }
@@ -76,7 +80,9 @@ impl CsvBackend {
 
         // If no filtering is specified, use all headers.
         if filtered_headers.is_empty() {
+            // FIXME: This should be an iterator
             for step_data in data {
+                // FIXME: This should be an iterator
                 for (var, _) in step_data {
                     filtered_headers.insert(var.name());
                 }
@@ -86,10 +92,13 @@ impl CsvBackend {
         let headers: Vec<_> = filtered_headers.into_iter().collect();
 
         // Iterate over each step data and collect values based on filtered headers.
+        // FIXME: This should be an iterator
         for step_data in data.iter() {
             let mut values = vec![];
+            // FIXME: This should be an iterator
             for header in &headers {
                 let mut value_str = String::new();
+                // FIXME: This should be an iterator
                 for (var, val) in step_data {
                     if &var.name() == header {
                         value_str = format!("{val}");
@@ -109,7 +118,9 @@ impl CsvBackend {
     /// * `data` - A vector of tuples, where each tuple contains a timestep and a vector of tuples with variables and their numeric values.
     fn output_tran(data: &Vec<(Numeric, Vec<(Variable, Numeric)>)>) {
         let mut headers: HashSet<Arc<str>> = HashSet::new();
+        // FIXME: This should be an iterator
         for (_, step_data) in data {
+            // FIXME: This should be an iterator
             for (var, _) in step_data {
                 headers.insert(var.name());
             }
@@ -118,15 +129,18 @@ impl CsvBackend {
         headers.sort();
 
         let mut header_row = vec!["Time".to_string()];
+        // FIXME: This should be an iterator
         for header in &headers {
             header_row.push(format!("{header}"));
         }
         println!("{}", header_row.join(","));
-
+        // FIXME: This should be an iterator
         for (step_time, step_data) in data.iter() {
             let mut values = vec![format!("{}", step_time)];
+            // FIXME: This should be an iterator
             for header in &headers {
                 let mut value_str = String::new();
+                // FIXME: This should be an iterator
                 for (var, val) in step_data {
                     if &var.name() == header {
                         value_str = format!("{}", val);
@@ -146,7 +160,9 @@ impl CsvBackend {
     /// * `data` - A vector of tuples, where each tuple contains a frequency and a vector of tuples with variables and their complex values.
     fn output_ac(data: &Vec<(Numeric, Vec<(Variable, ComplexNumeric)>)>) {
         let mut headers: HashSet<Arc<str>> = HashSet::new();
+        // FIXME: This should be an iterator
         for (_, step_data) in data {
+            // FIXME: This should be an iterator
             for (var, _) in step_data {
                 headers.insert(var.name());
             }
@@ -160,7 +176,7 @@ impl CsvBackend {
             header_row.push(format!("{header} (Imag)"));
         }
         println!("{}", header_row.join(","));
-
+        // FIXME: This should be an iterator
         for (step_time, step_data) in data.iter() {
             let mut values = vec![format!("{}", step_time)];
             for header in &headers {

@@ -8,20 +8,19 @@ use log::{error, info};
 use miette::{Diagnostic, Result};
 use thiserror::Error;
 
-use splice::sim::Simulator;
-use splice::solver::{FaerSolver, FaerSparseSolver, NalgebraSolver, RSparseSolver, Solvers};
-use splice::sim::{SimulatorError, simulation_result::SimulationResults};
-use splice::models::{Element, Variable};
 use splice::frontends::serde::{ProcessSerdeElement, SerdeCircuit, SerdeFormat};
+use splice::models::{Element, Variable};
+use splice::sim::Simulator;
+use splice::sim::{SimulatorError, simulation_result::SimulationResults};
+use splice::solver::{FaerSolver, FaerSparseSolver, NalgebraSolver, RSparseSolver, Solvers};
 
 // Import from modules directly (pub(crate) items accessible within crate)
-use splice::frontends::{
-    Frontend, Frontends, FrontendError,
-    SpiceFrontend, SerdeFrontend, NetworkFrontend, KicadFrontend, SelectFrontend,
-};
 use splice::backends::{
-    Backend, Backends, BackendError,
-    CsvBackend, RawBackend, PlotBackend, NetworkBackend,
+    Backend, BackendError, Backends, CsvBackend, NetworkBackend, PlotBackend, RawBackend,
+};
+use splice::frontends::{
+    Frontend, FrontendError, Frontends, KicadFrontend, NetworkFrontend, SelectFrontend,
+    SerdeFrontend, SpiceFrontend,
 };
 
 /// Splice CLI arguments
@@ -243,8 +242,10 @@ fn main() -> Result<()> {
     // Apply autotune if enabled
     if cli.autotune {
         info!("Autotune mode enabled");
-        let autotune_options =
-            splice::sim::autotune::analyze_circuit_and_suggest_settings(&sim.elements, &sim.commands);
+        let autotune_options = splice::sim::autotune::analyze_circuit_and_suggest_settings(
+            &sim.elements,
+            &sim.commands,
+        );
         sim.options.extend(autotune_options);
     }
 

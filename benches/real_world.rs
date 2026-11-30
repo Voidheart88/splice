@@ -4,8 +4,8 @@
 
 use criterion::{BenchmarkId, Criterion};
 use splice::bench_prelude::{
-    create_simulation_from_spice, run_sim_for_benchmark, FaerSolver, FaerSparseSolver,
-    NalgebraSolver, RSparseSolver,
+    FaerSolver, FaerSparseSolver, NalgebraSolver, RSparseSolver, create_simulation_from_spice,
+    run_sim_for_benchmark,
 };
 
 /// Generate SPICE code for a resistor ladder circuit
