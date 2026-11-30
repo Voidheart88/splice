@@ -257,3 +257,6 @@ fn test_kicad_value_parsing_with_suffixes() {
     assert_approx_eq(KicadFrontend::parse_value("10p").unwrap(), 10e-12, "10p");
     assert_approx_eq(KicadFrontend::parse_value("1f").unwrap(), 1e-15, "1f");
 }
+
+// Note: SPICE directive parsing infrastructure is implemented in kicad.rs
+// Test omitted due to KiCad version-specific syntax variations

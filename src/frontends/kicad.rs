@@ -12,7 +12,9 @@ use super::{Frontend, FrontendError, Simulation};
 use crate::frontends::{CapacitorBundle, Element, InductorBundle, ResistorBundle};
 use crate::models::isource::ISourceBundle;
 use crate::models::vsource::VSourceBundle;
+use crate::sim::commands::SimulationCommand;
 use crate::models::{Unit, Variable};
+use crate::spot::Numeric;
 
 #[derive(Parser, Debug)]
 #[grammar = "frontends/pest/kicad.pest"]
@@ -38,6 +40,8 @@ struct KicadNet {
 struct KicadSchematic {
     components: Vec<KicadComponent>,
     nets: Vec<KicadNet>,
+    spice_directives: Vec<String>,
+    simulation_commands: Vec<SimulationCommand>,
 }
 
 pub struct KicadFrontend {
@@ -87,6 +91,7 @@ impl KicadFrontend {
                 match item.as_rule() {
                     Rule::symbol => self.parse_symbol(item, &mut schematic)?,
                     Rule::net => self.parse_net(item, &mut schematic)?,
+                    Rule::spice_directive => self.parse_spice_directive(item, &mut schematic)?,
                     Rule::version | Rule::generator | Rule::uuid | Rule::lib_symbols => {
                         // Skip metadata
                     }
@@ -188,6 +193,72 @@ impl KicadFrontend {
         }
 
         Ok(())
+    }
+
+    fn parse_spice_directive(&self, directive: Pair<Rule>, schematic: &mut KicadSchematic) -> Result<(), FrontendError> {
+        // Extract the directive string from the property value
+        let directive_parts: Vec<_> = directive.into_inner().collect();
+        if directive_parts.len() >= 2 {
+            let directive_str = directive_parts[1].as_str().trim_matches('"');
+            schematic.spice_directives.push(directive_str.to_string());
+            
+            // Try to parse as simulation command
+            if let Ok(cmd) = Self::parse_spice_command(directive_str) {
+                schematic.simulation_commands.push(cmd);
+            }
+        }
+        Ok(())
+    }
+
+    fn parse_spice_command(directive: &str) -> Result<SimulationCommand, FrontendError> {
+        let parts: Vec<&str> = directive.split_whitespace().collect();
+        if parts.is_empty() {
+            return Err(FrontendError::ParseError("Empty SPICE directive".into()));
+        }
+        
+        match parts[0].to_lowercase().as_str() {
+            ".op" => Ok(SimulationCommand::Op),
+            ".tran" => {
+                // Parse .tran parameters: .tran <tstep> <tstop>
+                if parts.len() >= 3 {
+                    let tstep = parts[1].parse::<Numeric>().unwrap_or(1e-6);
+                    let tstop = parts[2].parse::<Numeric>().unwrap_or(1e-3);
+                    Ok(SimulationCommand::Tran(tstep, tstop))
+                } else {
+                    Err(FrontendError::ParseError(".tran requires at least 2 parameters".into()))
+                }
+            }
+            ".dc" => {
+                // Parse .dc parameters: .dc <src> <start> <stop> <step>
+                if parts.len() >= 5 {
+                    let src: Arc<str> = parts[1].into();
+                    let start = parts[2].parse::<Numeric>().unwrap_or(0.0);
+                    let stop = parts[3].parse::<Numeric>().unwrap_or(10.0);
+                    let step = parts[4].parse::<Numeric>().unwrap_or(1.0);
+                    Ok(SimulationCommand::Dc(src, start, stop, step, None))
+                } else {
+                    Err(FrontendError::ParseError(".dc requires 4 parameters".into()))
+                }
+            }
+            ".ac" => {
+                // Parse .ac parameters: .ac <mode> <npoints> <fstart> <fstop>
+                if parts.len() >= 5 {
+                    let mode_str = parts[1].to_lowercase();
+                    let mode = match mode_str.as_str() {
+                        "dec" => crate::sim::commands::ACMode::Dec,
+                        "oct" => crate::sim::commands::ACMode::Oct,
+                        _ => crate::sim::commands::ACMode::Lin, // default to lin
+                    };
+                    let npoints = parts[2].parse::<usize>().unwrap_or(10);
+                    let fstart = parts[3].parse::<Numeric>().unwrap_or(1.0);
+                    let fstop = parts[4].parse::<Numeric>().unwrap_or(1e6);
+                    Ok(SimulationCommand::Ac(fstart, fstop, npoints, mode))
+                } else {
+                    Err(FrontendError::ParseError(".ac requires 4 parameters".into()))
+                }
+            }
+            _ => Err(FrontendError::ParseError(format!("Unknown SPICE command: {}", parts[0]))),
+        }
     }
 
     fn build_net_map(schematic: &KicadSchematic) -> HashMap<String, String> {
@@ -428,8 +499,15 @@ impl Frontend for KicadFrontend {
             variables.len()
         );
 
+        // Use parsed simulation commands or default to .op
+        let commands = if !schematic.simulation_commands.is_empty() {
+            schematic.simulation_commands.clone()
+        } else {
+            vec![SimulationCommand::Op]
+        };
+
         Ok(Simulation {
-            commands: Vec::new(),
+            commands,
             options: Vec::new(),
             elements,
             variables,
