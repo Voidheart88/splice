@@ -182,3 +182,139 @@ Move magic numbers and configuration values to appropriate central locations:
 ## Versioning
 
 Do not forget to bump the patch version before committing to master.
+
+
+## Naming Conventions
+
+Follow Rust naming conventions consistently:
+
+- **Types/Structs/Enums**: PascalCase (`VSourceBundle`, `SimulationCommand`)
+- **Functions/Methods**: snake_case (`parse_value`, `get_or_create_node`)
+- **Variables**: snake_case (`node_idx`, `var_map`)
+- **Constants**: UPPER_SNAKE_CASE (`ABS_TOLERANCE`, `MAX_ITERATIONS`)
+- **Lifetimes**: Single lowercase letter (`'a`, `'b`) or descriptive (`'ctx`, `'src`)
+
+Use descriptive names that explain intent:
+```rust
+// Bad
+let v = get_val(x);
+
+// Good
+let voltage = get_node_voltage(node_idx);
+```
+
+
+## Error Handling
+
+Use appropriate error types and provide actionable messages:
+
+```rust
+// Bad
+.unwrap() // Panics with generic message
+
+// Good
+.ok_or_else(|| FrontendError::ComponentNotFound(ref.clone()))?
+
+// Better: provide context
+.map_err(|e| FrontendError::ParseError(format!("Failed to parse value '{}': {}", value, e)))?
+```
+
+Prefer `Result` over `panic!()` for recoverable errors.
+
+
+## Documentation Standards
+
+### Module-level docs
+Every module should have a brief description:
+```rust
+//! Voltage source implementations
+//!
+//! Supports DC, AC, transient (pulse, sine, step) sources.
+```
+
+### Function docs
+Public functions need docs explaining purpose, parameters, and return:
+```rust
+/// Parses a KiCad value string with unit suffixes.
+///
+/// # Arguments
+/// * `value` - Value string (e.g., "10k", "100n", "2.2meg")
+///
+/// # Returns
+/// * `Some(f64)` - Parsed value in base units
+/// * `None` - Invalid format
+///
+/// # Examples
+/// ```
+/// assert_eq!(parse_value("10k"), Some(10000.0));
+/// ```
+```
+
+### Examples
+Include examples for non-trivial functions showing common use cases.
+
+
+## Testing Guidelines
+
+### Test Naming
+Use descriptive test names: `test_kicad_parse_global_labels`, not `test_gl`
+
+### Test Organization
+- Unit tests: `src/module/tests.rs`
+- Integration tests: `tests/integration/`
+- Benchmark tests: `benches/` (feature-gated)
+
+### Test Quality
+- Test one thing per test function
+- Use descriptive assertion messages
+- Include edge cases and error conditions
+- Aim for >80% coverage on critical modules
+
+
+## Performance Considerations
+
+### Avoid Unnecessary Allocations
+```rust
+// Bad
+fn process(items: Vec<Item>) { ... }
+
+// Good
+fn process(items: &[Item]) { ... }
+```
+
+### Use Appropriate Data Structures
+- `HashMap` for O(1) lookups by key
+- `Vec` for sequential access
+- `BTreeMap` for ordered iteration
+
+### Profile Before Optimizing
+Use `cargo bench` and profiling tools to identify bottlenecks before optimizing.
+
+
+## Git Hygiene
+
+### Commit Messages
+Follow conventional commits:
+```
+feat(kicad): add global labels support
+fix(solver): relax tolerance in stability tests
+docs: update style guide with naming conventions
+refactor(benchmarks): consolidate imports with prelude
+```
+
+### Worktree Management
+- Use worktrees for parallel feature development
+- Keep worktrees focused on single features
+- Clean up worktrees after merging
+
+
+## Code Review Checklist
+
+Before submitting code, verify:
+- [ ] No FIXME/TODO comments in production code
+- [ ] All tests pass (`cargo test --lib`)
+- [ ] Clippy warnings resolved (`cargo clippy -- -D warnings`)
+- [ ] Code formatted (`cargo fmt`)
+- [ ] Documentation added/updated
+- [ ] Version bumped if applicable
+- [ ] Commit message follows conventions
