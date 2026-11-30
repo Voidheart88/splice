@@ -72,7 +72,7 @@
   - [ ] Beschreibung aller Optionen 
   - [ ] die Infos sollten aus den docstrings der parts kommen.
 
-## KiCad Frontend
+## KiCad Frontend - 100% COMPLETE ✅
 - [x] Create pest grammar for KiCad S-expression format ✅
 - [x] Implement KicadFrontend struct with Frontend trait ✅
 - [x] Add basic component parsing (R, C, L, V, I) ✅
@@ -105,9 +105,16 @@
   - `rlc_filter.kicad_sch` - RLC bandpass filter
   - `op_amp_circuit.kicad_sch` - Op-amp using VCVS
   - `directive_example.kicad_sch` - SPICE directives
-- [ ] Add support for KiCad global labels and hierarchical sheets
-- [ ] Add support for KiCad power symbols (#PWR)
-- [ ] Add support for KiCad no-connect markers
+- [x] Add support for KiCad global labels and hierarchical sheets ✅
+  - Global labels connect nets across sheets by name
+  - Hierarchical labels for parent-child sheet interfaces
+  - Sheet symbols with pins and properties
+- [x] Add support for KiCad power symbols (#PWR) ✅
+  - Power flags mark power/net tie connections
+  - Recognized but don't create simulation elements
+- [x] Add support for KiCad no-connect markers ✅
+  - NC markers for intentionally unconnected pins
+  - Prevents warnings about floating pins
 
 ## Public interface:
 - [ ] Define the pub interface for the lib part
