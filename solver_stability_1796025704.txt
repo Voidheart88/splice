@@ -1,0 +1,58 @@
+=== SOLVER STABILITY ANALYSIS ===
+Timestamp: 1796025704
+Iterations: 100
+Matrix Size: 10x10
+Density: 0.5
+Tolerance Multiplier: 100
+
+=== SOLVER COMPARISON ===
+
+#1: RSparse - 96.0% success rate
+  Total Tests: 100
+  Passed: 96
+  Failed: 4
+  Avg Error: 8.784639682346546e-15
+  Max Error: 1.376676550535194e-13
+  Avg Solve Time: 0.038 ms
+  Failure Seeds: [41, 90, 95, 99]
+  Error Distribution:
+    tiny (<1e-12): 4
+
+#2: Faer - 91.0% success rate
+  Total Tests: 100
+  Passed: 91
+  Failed: 9
+  Avg Error: 9.486578189665807e-15
+  Max Error: 1.367794766338193e-13
+  Avg Solve Time: 0.031 ms
+  Failure Seeds: [10, 23, 30, 34, 41, 54, 85, 90, 95]
+  Error Distribution:
+    tiny (<1e-12): 9
+
+#3: Nalgebra - 89.0% success rate
+  Total Tests: 100
+  Passed: 89
+  Failed: 11
+  Avg Error: 1.078942490906343e-14
+  Max Error: 1.323385845353187e-13
+  Avg Solve Time: 0.004 ms
+  Failure Seeds: [7, 8, 10, 16, 30, 32, 41, 54, 69, 85, 95]
+  Error Distribution:
+    tiny (<1e-12): 11
+
+=== CROSS-SOLVER ANALYSIS ===
+
+Seeds failing for multiple solvers:
+  Seed 30: Failed for Nalgebra, Faer
+  Seed 85: Failed for Nalgebra, Faer
+  Seed 54: Failed for Nalgebra, Faer
+  Seed 90: Failed for Faer, RSparse
+  Seed 41: Failed for Nalgebra, Faer, RSparse
+  Seed 95: Failed for Nalgebra, Faer, RSparse
+  Seed 10: Failed for Nalgebra, Faer
+
+=== RECOMMENDATIONS ===
+Most stable solver: RSparse (96.0% success)
+Recommendation: Consider relaxing tolerance or filtering ill-conditioned matrices
+
+File saved to: "solver_stability_1796025704.txt"

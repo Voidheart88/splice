@@ -17,14 +17,14 @@
 /// ```
 
 use std::collections::HashMap;
-use std::fs::{self, File};
+use std::fs::File;
 use std::io::Write;
 use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use num::Zero;
 use rand::rngs::StdRng;
-use rand::{Rng, RngCore, RngExt, SeedableRng};
+use rand::{RngExt, SeedableRng};
 
 use crate::solver::{FaerSolver, NalgebraSolver, RSparseSolver, Solver};
 use crate::spot::Numeric;
