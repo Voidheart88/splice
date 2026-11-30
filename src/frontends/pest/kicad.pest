@@ -28,13 +28,20 @@ sch_item = {
     lib_symbols |
     symbol |
     net |
-    title_block
+    title_block |
+    global_label |
+    hierarchical_label |
+    sheet |
+    wire |
+    junction |
+    no_connect |
+    power_flag
 }
 
 version = { "(" ~ "version" ~ NUMBER ~ ")" }
 generator = { "(" ~ "generator" ~ ATOM ~ ")" }
 uuid = { "(" ~ "uuid" ~ UUID ~ ")" }
-UUID = { (ASCII_DIGIT | "-" | "a" | "b" | "c" | "d" | "e" | "f")+ }
+UUID = { (ASCII_ALPHANUMERIC | "-")+ }
 
 // Library symbols (component definitions)
 lib_symbols = { "(" ~ "lib_symbols" ~ (symbol_def)* ~ ")" }
@@ -54,10 +61,9 @@ convert = { "(" ~ "convert" ~ NUMBER ~ ")" }
 in_bom = { "(" ~ "in_bom" ~ ("yes" | "no") ~ ")" }
 on_board = { "(" ~ "on_board" ~ ("yes" | "no") ~ ")" }
 fields0 = { "(" ~ "fields" ~ (field)* ~ ")" }
-field = { "(" ~ "field" ~ (name | comp_ref | at | effects0) ~ ")" }
+field = { "(" ~ "field" ~ (name | comp_ref | at | effects) ~ ")" }
 name = { "(" ~ "name" ~ STRING ~ ")" }
 comp_ref = { "(" ~ "ref" ~ STRING ~ ")" }
-effects0 = { "(" ~ "effects" ~ SEXP_CONTENT* ~ ")" }
 
 // Component properties
 property = {
@@ -65,14 +71,6 @@ property = {
     (at | effects | uuid)? ~
     ")"
 }
-effects = { "(" ~ "effects" ~ (font | justify | hide)? ~ ")" }
-font = { "(" ~ "font" ~ (size | thickness | bold | italic)? ~ ")" }
-size = { "(" ~ "size" ~ NUMBER ~ NUMBER ~ ")" }
-thickness = { "(" ~ "thickness" ~ NUMBER ~ ")" }
-bold = { "(" ~ "bold" ~ ("yes" | "no") ~ ")" }
-italic = { "(" ~ "italic" ~ ("yes" | "no") ~ ")" }
-justify = { "(" ~ "justify" ~ ("left" | "right" | "center") ~ ("top" | "bottom" | "center")? ~ ")" }
-hide = { "(" ~ "hide" ~ ("yes" | "no") ~ ")" }
 
 // Pin connections
 pin = {
@@ -107,7 +105,6 @@ wire = {
 }
 pts = { "(" ~ "pts" ~ (xy)+ ~ ")" }
 xy = { "(" ~ "xy" ~ NUMBER ~ NUMBER ~ ")" }
-stroke = { "(" ~ "stroke" ~ SEXP_CONTENT* ~ ")" }
 
 // Junctions
 junction = {
@@ -116,35 +113,93 @@ junction = {
     ")"
 }
 
-// Labels
+// Labels (local net labels)
 label = {
     "(" ~ "label" ~
-    (at |fields1 | uuid)? ~
+    STRING ~
+    (at | fields1 | uuid | effects | shape)* ~
     ")"
 }
 fields1 = { "(" ~ "fields" ~ (field)+ ~ ")" }
 
-// Global labels
+// Global labels - connects nets across all sheets
 global_label = {
     "(" ~ "global_label" ~
-    (text | shape | at | fields2 | uuid)? ~
+    STRING ~
+    (shape | fields_autoplaced | at | effects | uuid | properties)* ~
     ")"
 }
-text = { "(" ~ "text" ~ STRING ~ ")" }
-shape = { "(" ~ "shape" ~ ("input" | "output" | "bidirectional" | "tri_state" | "passive") ~ ")" }
-fields2 = { "(" ~ "fields" ~ (field)+ ~ ")" }
+fields_autoplaced = { "(" ~ "fields_autoplaced" ~ ")" }
+properties = { "(" ~ "properties" ~ (property)+ ~ ")" }
 
-// No connect marker
+// Hierarchical labels - connects parent sheet to child sheet
+hierarchical_label = {
+    "(" ~ "hierarchical_label" ~
+    STRING ~
+    (shape | at | effects | uuid)* ~
+    ")"
+}
+
+// Text effects (shared by labels, properties, etc.)
+effects = { "(" ~ "effects" ~ (font | justify | hide)? ~ ")" }
+font = { "(" ~ "font" ~ (size | thickness | bold | italic)? ~ ")" }
+size = { "(" ~ "size" ~ NUMBER ~ NUMBER ~ ")" }
+thickness = { "(" ~ "thickness" ~ NUMBER ~ ")" }
+bold = { "(" ~ "bold" ~ ("yes" | "no") ~ ")" }
+italic = { "(" ~ "italic" ~ ("yes" | "no") ~ ")" }
+justify = { "(" ~ "justify" ~ ("left" | "right" | "center") ~ ("top" | "bottom" | "center")? ~ ")" }
+hide = { "(" ~ "hide" ~ ("yes" | "no") ~ ")" }
+
+// Label shape
+shape = { "(" ~ "shape" ~ ("input" | "output" | "bidirectional" | "tri_state" | "passive") ~ ")" }
+
+// No connect marker - indicates intentionally unconnected pins
+// Format: (no_connect (at x y) (pin (ref "REF") (pin "NUM")) (uuid ...))
 no_connect = {
     "(" ~ "no_connect" ~
-    (at | uuid)? ~
+    (at | no_connect_pin | uuid)* ~
     ")"
 }
+
+// Pin reference within no_connect: (pin (ref "REF") (pin "NUM"))
+no_connect_pin = { "(" ~ "pin" ~ "(" ~ "ref" ~ STRING ~ ")" ~ "(" ~ "pin" ~ STRING ~ ")" ~ ")" }
+
+// Power flag - indicates power/net tie connection
+power_flag = {
+    "(" ~ "power_flag" ~
+    (at | uuid | global_label_ref)* ~
+    ")"
+}
+
+// Global label reference in power flag
+global_label_ref = { "(" ~ "label" ~ STRING ~ ")" }
 
 // SPICE directives embedded in KiCad
 spice_directive = {
     "(" ~ "property" ~ "\"SPICE_DIRECTIVE\"" ~ STRING ~ ")"
 }
+
+// Hierarchical sheets - references child schematics
+sheet = {
+    "(" ~ "sheet" ~
+    (at | size | fields_autoplaced | stroke | fill | uuid | sheet_property | sheet_pin | instances)* ~
+    ")"
+}
+fill = { "(" ~ "fill" ~ SEXP_CONTENT* ~ ")" }
+stroke = { "(" ~ "stroke" ~ SEXP_CONTENT* ~ ")" }
+sheet_property = {
+    "(" ~ "property" ~ STRING ~ STRING ~
+    (at | effects | uuid)? ~
+    ")"
+}
+// Sheet pins connect parent sheet to child sheet's hierarchical labels
+sheet_pin = {
+    "(" ~ "pin" ~ STRING ~ electrical_type ~
+    (at | effects | uuid)? ~
+    ")"
+}
+electrical_type = { ("input" | "output" | "bidirectional" | "tri_state" | "passive") }
+instances = { "(" ~ "instances" ~ SEXP_CONTENT* ~ ")" }
 
 // Title block (metadata)
 title_block = {

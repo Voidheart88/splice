@@ -51,6 +51,81 @@ F1 CCCS with pin 3 connected to net "V2"
 # The controlling branch variable becomes "V2#branch"
 ```
 
+## Power Symbols and No-Connect Markers
+
+### Power Symbols
+
+Power symbols (references starting with `#PWR`) represent power/net ties in KiCad schematics. They are used to indicate global power connections like VCC, GND, +3.3V, etc.
+
+**KiCad Format:**
+```kicad
+(symbol (lib_id "power:VCC") (at 0 50)
+  (property "Reference" "#PWR01")
+  (property "Value" "VCC")
+  (pin "1" (net "VCC"))
+)
+(power_flag (at 0 50) (label "VCC") (uuid ...))
+```
+
+**Behavior:**
+- Power symbols are recognized and logged during parsing
+- They are NOT converted to simulation elements (treated as net connection points)
+- Nets connected to power symbols are treated as regular nets for simulation
+- Power flags (`power_flag`) are parsed and stored but don't affect simulation behavior
+
+**Example:**
+```kicad
+# VCC power rail
+(symbol (lib_id "power:VCC") (at 0 50)
+  (property "Reference" "#PWR01")
+  (property "Value" "VCC")
+  (pin "1" (net "VCC"))
+)
+# GND power rail
+(symbol (lib_id "power:GND") (at 100 50)
+  (property "Reference" "#PWR02")
+  (property "Value" "GND")
+  (pin "1" (net "GND"))
+)
+```
+
+### No-Connect Markers
+
+No-connect markers (`no_connect`) indicate pins that are intentionally left unconnected. They prevent warnings about unconnected pins during simulation.
+
+**KiCad Format:**
+```kicad
+(no_connect (at 50 125) (pin (ref "C1") (pin "2")) (uuid ...))
+```
+
+**Behavior:**
+- No-connect markers are parsed and stored
+- Pins marked as no-connect are recognized during component processing
+- Components with all pins marked as no-connect are skipped
+- Components with some no-connect pins are still processed (useful for transistors with unused pins)
+
+**Example:**
+```kicad
+# Capacitor with pin 2 intentionally unconnected
+(symbol (lib_id "Device:C") (at 50 100)
+  (property "Reference" "C1")
+  (property "Value" "100n")
+  (pin "1" (net "OUT"))
+  (pin "2" (net "NC_NET"))
+)
+(no_connect (at 50 125) (pin (ref "C1") (pin "2")) (uuid ...))
+
+# BJT with emitter intentionally unconnected
+(symbol (lib_id "Device:Q_NPN_BJT") (at 150 50)
+  (property "Reference" "Q1")
+  (property "Value" "Q2N2222")
+  (pin "1" (net "OUT"))
+  (pin "2" (net "BASE_CTRL"))
+  (pin "3" (net "GND"))
+)
+(no_connect (at 150 75) (pin (ref "Q1") (pin "3")) (uuid ...))
+```
+
 ## Value Format
 
 Component values support standard SPICE suffixes:
@@ -167,6 +242,95 @@ No parameters required.
 )
 ```
 
+## Global Labels and Hierarchical Sheets
+
+### Global Labels
+
+Global labels connect nets across all sheets in a design. All global labels with the same name are electrically connected, regardless of which sheet they appear on.
+
+**KiCad Format:**
+```kicad
+(global_label "PWR"
+  (shape input)  ; input, output, bidirectional, tri_state, passive
+  (at 100 50 0)
+  (effects (font (size 1.27 1.27)))
+  (uuid "unique-id")
+)
+```
+
+**Usage:**
+- Use global labels for power nets (VCC, GND, +3.3V, etc.)
+- Use for signals that need to connect across multiple sheets
+- All global labels with the same name share the same net
+
+**Example:**
+```kicad
+(global_label "GND"
+  (shape passive)
+  (at 50 100 0)
+)
+(global_label "VCC"
+  (shape input)
+  (at 50 80 0)
+)
+```
+
+### Hierarchical Sheets
+
+Hierarchical sheets allow you to organize complex designs into multiple levels. The frontend provides basic support for parsing hierarchical sheet structures.
+
+**KiCad Format:**
+```kicad
+(sheet
+  (at 300 50)
+  (size 100 100)
+  (uuid "sheet-uuid")
+  (property "Sheetname" "ChildSheet"
+    (at 300 49 0)
+    (effects (font (size 1.27 1.27)) (justify left bottom))
+  )
+  (property "Sheetfile" "child_sheet.kicad_sch"
+    (at 300 151 0)
+    (effects (font (size 1.27 1.27)) (justify left top))
+  )
+  (pin "INPUT" input
+    (at 300 75 180)
+    (effects (font (size 1.27 1.27)) (justify right))
+    (uuid "pin-uuid")
+  )
+  (pin "OUTPUT" output
+    (at 300 100 180)
+    (effects (font (size 1.27 1.27)) (justify right))
+    (uuid "pin-uuid")
+  )
+)
+```
+
+**Hierarchical Labels:**
+```kicad
+(hierarchical_label "SIGNAL_OUT"
+  (shape output)
+  (at 150 75 0)
+  (effects (font (size 1.27 1.27)))
+)
+```
+
+**Notes:**
+- Sheet pins define the interface between parent and child sheets
+- Hierarchical labels in child sheets must match sheet pin names in parent
+- Current implementation parses sheet structure but does not recursively load child sheets
+- For full simulation, use global labels to connect across sheets
+
+### Power Flags
+
+Power flags indicate power/net tie connections:
+```kicad
+(power_flag
+  (at 100 50)
+  (label "VCC")
+)
+```
+
 ## Limitations and Unsupported Features
 
 ### Currently Unsupported
@@ -176,6 +340,7 @@ No parameters required.
 - Noise analysis (`.noise`)
 - Distortion analysis (`.disto`)
 - Parameter sweeps (`.step`)
+- Full hierarchical sheet recursion (child sheets not automatically loaded)
 
 ### Component Limitations
 - Diodes: Basic support only
@@ -195,16 +360,25 @@ For critical errors (invalid values, missing files), parsing will fail with a de
 
 Test files are located in `src/frontends/tests/kicad_files/`:
 
+### Basic Components
 - `test_resistor.kicad_sch` - Basic resistor
 - `test_voltage_divider.kicad_sch` - Voltage divider with source
 - `test_rc_circuit.kicad_sch` - RC filter
 - `test_rlc_circuit.kicad_sch` - RLC circuit
 - `test_bjt_amplifier.kicad_sch` - BJT amplifier
 - `test_mosfet_switch.kicad_sch` - MOSFET switch
+
+### Controlled Sources
 - `vcvs_test.kicad_sch` - VCVS example
 - `vccs_test.kicad_sch` - VCCS example
 - `cccs_test.kicad_sch` - CCCS example
 - `ccvs_test.kicad_sch` - CCVS example
+
+### Advanced Features
+- `power_symbols_test.kicad_sch` - Power symbols (#PWR) and power flags
+- `no_connect_test.kicad_sch` - No-connect markers for unconnected pins
+- `global_labels_test.kicad_sch` - Global labels for cross-sheet connections
+- `hierarchical_sheet_test.kicad_sch` - Hierarchical sheet references
 
 Run tests with:
 ```bash

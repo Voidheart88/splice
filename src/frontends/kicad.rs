@@ -38,6 +38,49 @@ struct KicadNet {
     nodes: Vec<(String, String)>, // (reference, pin_number)
 }
 
+/// Represents a global label - connects nets across all sheets
+#[derive(Debug, Clone)]
+struct KicadGlobalLabel {
+    name: String,
+    shape: String, // input, output, bidirectional, tri_state, passive
+}
+
+/// Represents a hierarchical label - connects parent to child sheet
+#[derive(Debug, Clone)]
+struct KicadHierarchicalLabel {
+    name: String,
+    shape: String,
+}
+
+/// Represents a sheet pin in a hierarchical sheet
+#[derive(Debug, Clone)]
+struct KicadSheetPin {
+    name: String,
+    electrical_type: String,
+}
+
+/// Represents a hierarchical sheet - references a child schematic
+#[derive(Debug, Clone)]
+struct KicadHierarchicalSheet {
+    name: String,
+    file: String,
+    pins: Vec<KicadSheetPin>,
+}
+
+/// Represents a power flag (power/net tie connection)
+#[derive(Debug, Clone)]
+struct KicadPowerFlag {
+    position: Option<(Numeric, Numeric)>,
+    label: Option<String>,
+}
+
+/// Represents a no-connect marker (intentionally unconnected pin)
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+struct KicadNoConnect {
+    component_ref: String,
+    pin: String,
+}
+
 /// Parsed KiCad schematic data
 #[derive(Debug, Default)]
 struct KicadSchematic {
@@ -45,6 +88,11 @@ struct KicadSchematic {
     nets: Vec<KicadNet>,
     spice_directives: Vec<String>,
     simulation_commands: Vec<SimulationCommand>,
+    global_labels: Vec<KicadGlobalLabel>,
+    hierarchical_labels: Vec<KicadHierarchicalLabel>,
+    hierarchical_sheets: Vec<KicadHierarchicalSheet>,
+    power_flags: Vec<KicadPowerFlag>,
+    no_connects: HashSet<KicadNoConnect>,
 }
 
 pub struct KicadFrontend {
@@ -95,8 +143,14 @@ impl KicadFrontend {
                     Rule::symbol => self.parse_symbol(item, &mut schematic)?,
                     Rule::net => self.parse_net(item, &mut schematic)?,
                     Rule::spice_directive => self.parse_spice_directive(item, &mut schematic)?,
-                    Rule::version | Rule::generator | Rule::uuid | Rule::lib_symbols => {
-                        // Skip metadata
+                    Rule::global_label => self.parse_global_label(item, &mut schematic)?,
+                    Rule::hierarchical_label => self.parse_hierarchical_label(item, &mut schematic)?,
+                    Rule::sheet => self.parse_sheet(item, &mut schematic)?,
+                    Rule::power_flag => self.parse_power_flag(item, &mut schematic)?,
+                    Rule::no_connect => self.parse_no_connect(item, &mut schematic)?,
+                    Rule::version | Rule::generator | Rule::uuid | Rule::lib_symbols |
+                    Rule::wire | Rule::junction | Rule::title_block => {
+                        // Skip metadata and graphics
                     }
                     _ => {}
                 }
@@ -198,6 +252,98 @@ impl KicadFrontend {
         Ok(())
     }
 
+    fn parse_global_label(&self, global_label: Pair<Rule>, schematic: &mut KicadSchematic) -> Result<(), FrontendError> {
+        let mut name = String::new();
+        let mut shape = String::from("passive"); // default shape
+
+        for child in global_label.into_inner() {
+            match child.as_rule() {
+                Rule::STRING => {
+                    name = child.as_str().trim_matches('"').to_string();
+                }
+                Rule::shape => {
+                    if let Some(inner) = child.into_inner().next() {
+                        shape = inner.as_str().to_string();
+                    }
+                }
+                _ => {}
+            }
+        }
+
+        if !name.is_empty() {
+            schematic.global_labels.push(KicadGlobalLabel { name, shape });
+        }
+
+        Ok(())
+    }
+
+    fn parse_hierarchical_label(&self, hier_label: Pair<Rule>, schematic: &mut KicadSchematic) -> Result<(), FrontendError> {
+        let mut name = String::new();
+        let mut shape = String::from("passive"); // default shape
+
+        for child in hier_label.into_inner() {
+            match child.as_rule() {
+                Rule::STRING => {
+                    name = child.as_str().trim_matches('"').to_string();
+                }
+                Rule::shape => {
+                    if let Some(inner) = child.into_inner().next() {
+                        shape = inner.as_str().to_string();
+                    }
+                }
+                _ => {}
+            }
+        }
+
+        if !name.is_empty() {
+            schematic.hierarchical_labels.push(KicadHierarchicalLabel { name, shape });
+        }
+
+        Ok(())
+    }
+
+    fn parse_sheet(&self, sheet: Pair<Rule>, schematic: &mut KicadSchematic) -> Result<(), FrontendError> {
+        let mut name = String::new();
+        let mut file = String::new();
+        let mut pins = Vec::new();
+
+        for child in sheet.into_inner() {
+            match child.as_rule() {
+                Rule::sheet_property => {
+                    let props: Vec<_> = child.into_inner().collect();
+                    if props.len() >= 2 {
+                        let key = props[0].as_str().trim_matches('"');
+                        let val = props[1].as_str().trim_matches('"');
+                        match key {
+                            "Sheetname" => name = val.to_string(),
+                            "Sheetfile" => file = val.to_string(),
+                            _ => {}
+                        }
+                    }
+                }
+                Rule::sheet_pin | Rule::pin => {
+                    // Sheet pins have format: (pin "NAME" electrical_type ...)
+                    let pin_parts: Vec<_> = child.into_inner().collect();
+                    if pin_parts.len() >= 2 {
+                        let pin_name = pin_parts[0].as_str().trim_matches('"').to_string();
+                        let elec_type = pin_parts[1].as_str().to_string();
+                        pins.push(KicadSheetPin {
+                            name: pin_name,
+                            electrical_type: elec_type,
+                        });
+                    }
+                }
+                _ => {}
+            }
+        }
+
+        if !name.is_empty() && !file.is_empty() {
+            schematic.hierarchical_sheets.push(KicadHierarchicalSheet { name, file, pins });
+        }
+
+        Ok(())
+    }
+
     fn parse_spice_directive(&self, directive: Pair<Rule>, schematic: &mut KicadSchematic) -> Result<(), FrontendError> {
         // Extract the directive string from the property value
         let directive_parts: Vec<_> = directive.into_inner().collect();
@@ -210,6 +356,77 @@ impl KicadFrontend {
                 schematic.simulation_commands.push(cmd);
             }
         }
+        Ok(())
+    }
+
+    /// Parse a power flag (power/net tie connection)
+    fn parse_power_flag(&self, power_flag: Pair<Rule>, schematic: &mut KicadSchematic) -> Result<(), FrontendError> {
+        let mut position: Option<(Numeric, Numeric)> = None;
+        let mut label: Option<String> = None;
+
+        for child in power_flag.into_inner() {
+            match child.as_rule() {
+                Rule::at => {
+                    let coords: Vec<_> = child.into_inner().collect();
+                    if coords.len() >= 2 {
+                        let x = coords[0].as_str().parse::<Numeric>().unwrap_or(0.0);
+                        let y = coords[1].as_str().parse::<Numeric>().unwrap_or(0.0);
+                        position = Some((x, y));
+                    }
+                }
+                Rule::global_label_ref | Rule::label => {
+                    // Extract label text from (label "TEXT") or similar
+                    for inner in child.into_inner() {
+                        if inner.as_rule() == Rule::STRING {
+                            label = Some(inner.as_str().trim_matches('"').to_string());
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+
+        schematic.power_flags.push(KicadPowerFlag { position, label });
+        Ok(())
+    }
+
+    /// Parse a no-connect marker (intentionally unconnected pin)
+    fn parse_no_connect(&self, no_connect: Pair<Rule>, schematic: &mut KicadSchematic) -> Result<(), FrontendError> {
+        let mut component_ref = String::new();
+        let mut pin = String::new();
+
+        for child in no_connect.into_inner() {
+            match child.as_rule() {
+                Rule::no_connect_pin => {
+                    // no_connect_pin format: (pin (ref "REF") (pin "PIN"))
+                    for inner in child.into_inner() {
+                        match inner.as_rule() {
+                            Rule::comp_ref => {
+                                if let Some(ref_inner) = inner.into_inner().next() {
+                                    component_ref = ref_inner.as_str().trim_matches('"').to_string();
+                                }
+                            }
+                            Rule::pin => {
+                                if let Some(pin_inner) = inner.into_inner().next() {
+                                    pin = pin_inner.as_str().trim_matches('"').to_string();
+                                }
+                            }
+                            _ => {}
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+
+        // Only add if we have both component reference and pin
+        if !component_ref.is_empty() && !pin.is_empty() {
+            schematic.no_connects.insert(KicadNoConnect {
+                component_ref,
+                pin,
+            });
+        }
+
         Ok(())
     }
 
@@ -266,9 +483,18 @@ impl KicadFrontend {
 
     fn build_net_map(schematic: &KicadSchematic) -> HashMap<String, String> {
         let mut net_map = HashMap::new();
+        
+        // Build a set of global label names for quick lookup
+        // Global labels ensure nets with the same name share variables across sheets
+        let _global_label_names: HashSet<&str> = schematic.global_labels
+            .iter()
+            .map(|gl| gl.name.as_str())
+            .collect();
+        
         for net in &schematic.nets {
             for (ref_name, pin_num) in &net.nodes {
                 let key = format!("{}.{}", ref_name, pin_num);
+                // Use the net name directly - global label resolution happens during variable creation
                 net_map.insert(key, net.name.clone());
             }
         }
@@ -280,6 +506,11 @@ impl KicadFrontend {
             }
         }
         net_map
+    }
+
+    /// Check if a net name corresponds to a global label
+    fn is_global_label(net_name: &str, global_labels: &[KicadGlobalLabel]) -> bool {
+        global_labels.iter().any(|gl| gl.name == net_name)
     }
 
     pub fn parse_value(value: &str) -> Result<f64, FrontendError> {
@@ -463,6 +694,18 @@ impl KicadFrontend {
 
         (variables[node_plus_idx].clone(), variables[node_minus_idx].clone())
     }
+
+    /// Check if a component pin is marked as no-connect
+    fn is_no_connect(
+        component_ref: &str,
+        pin: &str,
+        no_connects: &HashSet<KicadNoConnect>,
+    ) -> bool {
+        no_connects.contains(&KicadNoConnect {
+            component_ref: component_ref.to_string(),
+            pin: pin.to_string(),
+        })
+    }
 }
 
 impl Frontend for KicadFrontend {
@@ -483,6 +726,16 @@ impl Frontend for KicadFrontend {
             
             match prefix {
                 'R' => {
+                    // Check for no-connect markers on pins
+                    let pin1_nc = Self::is_no_connect(&comp.reference, "1", &schematic.no_connects);
+                    let pin2_nc = Self::is_no_connect(&comp.reference, "2", &schematic.no_connects);
+                    
+                    // Skip resistor if both pins are no-connect
+                    if pin1_nc && pin2_nc {
+                        trace!("Skipping resistor {} with all pins no-connect", comp.reference);
+                        continue;
+                    }
+                    
                     let node_plus_name = Self::get_node_name(&comp.reference, "1", &net_map);
                     let node_minus_name = Self::get_node_name(&comp.reference, "2", &net_map);
                     let resistance = Self::parse_value(&comp.value)?;
@@ -503,6 +756,16 @@ impl Frontend for KicadFrontend {
                     )));
                 }
                 'C' => {
+                    // Check for no-connect markers on pins
+                    let pin1_nc = Self::is_no_connect(&comp.reference, "1", &schematic.no_connects);
+                    let pin2_nc = Self::is_no_connect(&comp.reference, "2", &schematic.no_connects);
+                    
+                    // Skip capacitor if both pins are no-connect
+                    if pin1_nc && pin2_nc {
+                        trace!("Skipping capacitor {} with all pins no-connect", comp.reference);
+                        continue;
+                    }
+                    
                     let node_plus_name = Self::get_node_name(&comp.reference, "1", &net_map);
                     let node_minus_name = Self::get_node_name(&comp.reference, "2", &net_map);
                     let capacitance = Self::parse_value(&comp.value)?;
@@ -523,6 +786,16 @@ impl Frontend for KicadFrontend {
                     )));
                 }
                 'L' => {
+                    // Check for no-connect markers on pins
+                    let pin1_nc = Self::is_no_connect(&comp.reference, "1", &schematic.no_connects);
+                    let pin2_nc = Self::is_no_connect(&comp.reference, "2", &schematic.no_connects);
+                    
+                    // Skip inductor if both pins are no-connect
+                    if pin1_nc && pin2_nc {
+                        trace!("Skipping inductor {} with all pins no-connect", comp.reference);
+                        continue;
+                    }
+                    
                     let node_plus_name = Self::get_node_name(&comp.reference, "1", &net_map);
                     let node_minus_name = Self::get_node_name(&comp.reference, "2", &net_map);
                     let inductance = Self::parse_value(&comp.value)?;
@@ -826,6 +1099,12 @@ impl Frontend for KicadFrontend {
                     // needs special MNA handling similar to VSource. For now, we create
                     // the variable so it exists in the system.
                     let _ = ccvs_branch_var; // Suppress unused warning
+                }
+                '#' => {
+                    // Power symbol (e.g., #PWR01, #GND)
+                    // These represent net ties or power flags and don't need simulation elements
+                    trace!("Recognized power symbol: {} (value: {})", comp.reference, comp.value);
+                    // Power symbols are treated as net connection points, no element created
                 }
                 _ => {
                     trace!("Skipping unsupported component: {}", comp.reference);

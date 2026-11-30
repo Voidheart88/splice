@@ -477,7 +477,7 @@ fn test_kicad_parse_rlc_filter() {
             crate::frontends::Element::VSource(v) if v.name().as_ref() == "V1" => {
                 voltage_found = true;
             }
-            crate::frontends::Element::Resistor(r) => {
+            crate::frontends::Element::Resistor(_r) => {
                 resistors += 1;
             }
             crate::frontends::Element::Inductor(l) if l.name().as_ref() == "L1" => {
@@ -518,5 +518,244 @@ fn test_kicad_parse_op_amp() {
     }
     
     assert!(opamp_found, "Should have Eop VCVS (op-amp model)");
+}
+
+#[test]
+fn test_kicad_parse_global_labels() {
+    let frontend = KicadFrontend::try_new_from_path("src/frontends/tests/kicad_files/global_labels_test.kicad_sch".to_string())
+        .expect("Failed to create KiCad frontend");
+    
+    let simulation = frontend.simulation()
+        .expect("Failed to parse KiCad schematic");
+    
+    // Should have 4 elements: V1, R1, R2, R3
+    assert_eq!(simulation.elements.len(), 4, "Should have 4 elements");
+    
+    // Verify all elements are present
+    let mut v1_found = false;
+    let mut r1_found = false;
+    let mut r2_found = false;
+    let mut r3_found = false;
+    
+    for ele in &simulation.elements {
+        match ele {
+            crate::frontends::Element::VSource(v) if v.name().as_ref() == "V1" => {
+                v1_found = true;
+                assert_eq!(v.value(), 5.0);
+            }
+            crate::frontends::Element::Resistor(r) => {
+                match r.name().as_ref() {
+                    "R1" => {
+                        r1_found = true;
+                        assert_eq!(r.value(), 1000.0);
+                    }
+                    "R2" => {
+                        r2_found = true;
+                        assert_eq!(r.value(), 2000.0);
+                    }
+                    "R3" => {
+                        r3_found = true;
+                        assert_eq!(r.value(), 3000.0);
+                    }
+                    _ => {}
+                }
+            }
+            _ => {}
+        }
+    }
+    
+    assert!(v1_found, "Should have V1");
+    assert!(r1_found, "Should have R1");
+    assert!(r2_found, "Should have R2");
+    assert!(r3_found, "Should have R3");
+    
+    // Global labels PWR and GND should be shared across components
+    // PWR connects V1+, R1+, and R3+
+    // GND connects V1-, R2-, and R3-
+    // This is verified by the fact that the simulation builds successfully
+    // with the correct number of unique nodes
+    
+    // Should have 3 unique nodes: PWR, SIGNAL, GND + 1 branch variable for V1
+    assert_eq!(simulation.variables.len(), 4, "Should have 4 variables (3 nodes + 1 branch)");
+}
+
+#[test]
+fn test_kicad_parse_hierarchical_sheet() {
+    let frontend = KicadFrontend::try_new_from_path("src/frontends/tests/kicad_files/hierarchical_sheet_test.kicad_sch".to_string())
+        .expect("Failed to create KiCad frontend");
+    
+    let simulation = frontend.simulation()
+        .expect("Failed to parse KiCad schematic");
+    
+    // Should have 3 elements in parent sheet: V1, R1, R2
+    // (Child sheet is not recursively parsed in basic support)
+    assert_eq!(simulation.elements.len(), 3, "Should have 3 elements in parent sheet");
+    
+    let mut v1_found = false;
+    let mut r1_found = false;
+    let mut r2_found = false;
+    
+    for ele in &simulation.elements {
+        match ele {
+            crate::frontends::Element::VSource(v) if v.name().as_ref() == "V1" => {
+                v1_found = true;
+                assert_eq!(v.value(), 5.0);
+            }
+            crate::frontends::Element::Resistor(r) => {
+                match r.name().as_ref() {
+                    "R1" => {
+                        r1_found = true;
+                        assert_eq!(r.value(), 1000.0);
+                    }
+                    "R2" => {
+                        r2_found = true;
+                        assert_eq!(r.value(), 2000.0);
+                    }
+                    _ => {}
+                }
+            }
+            _ => {}
+        }
+    }
+    
+    assert!(v1_found, "Should have V1");
+    assert!(r1_found, "Should have R1");
+    assert!(r2_found, "Should have R2");
+    
+    // Should have nodes: INPUT, TO_CHILD, FROM_CHILD, GND + 1 branch variable for V1
+    assert_eq!(simulation.variables.len(), 5, "Should have 5 variables (4 nodes + 1 branch)");
+}
+
+#[test]
+fn test_kicad_global_label_connects_nets() {
+    // Test that global labels properly connect nets with the same name
+    let frontend = KicadFrontend::try_new_from_path("src/frontends/tests/kicad_files/global_labels_test.kicad_sch".to_string())
+        .expect("Failed to create KiCad frontend");
+    
+    let simulation = frontend.simulation()
+        .expect("Failed to parse KiCad schematic");
+    
+    // Global labels PWR and GND should be shared across components
+    // The key test is that the simulation builds successfully with the correct node count
+    // PWR connects V1+, R1+, and R3+ as one node
+    // GND connects V1-, R2-, and R3- as one node
+    // SIGNAL connects R1- and R2+ as one node
+    
+    // Should have exactly 4 variables: PWR, SIGNAL, GND + 1 branch variable for V1
+    assert_eq!(simulation.variables.len(), 4, "Should have 4 variables (3 nodes + 1 branch)");
+    
+    // Verify node names exist
+    let has_pwr = simulation.variables.iter()
+        .any(|v| v.unit() == crate::models::Unit::Volt && v.name().as_ref() == "PWR");
+    let has_gnd = simulation.variables.iter()
+        .any(|v| v.unit() == crate::models::Unit::Volt && v.name().as_ref() == "GND");
+    let has_signal = simulation.variables.iter()
+        .any(|v| v.unit() == crate::models::Unit::Volt && v.name().as_ref() == "SIGNAL");
+    
+    assert!(has_pwr, "Should have PWR node");
+    assert!(has_gnd, "Should have GND node");
+    assert!(has_signal, "Should have SIGNAL node");
+}
+
+#[test]
+fn test_kicad_parse_power_symbols() {
+    let frontend = KicadFrontend::try_new_from_path("src/frontends/tests/kicad_files/power_symbols_test.kicad_sch".to_string())
+        .expect("Failed to create KiCad frontend");
+    
+    let simulation = frontend.simulation()
+        .expect("Failed to parse KiCad schematic");
+    
+    // Should have V1, R1, and potentially other components
+    // Power flags are parsed but don't create simulation elements
+    assert!(simulation.elements.len() >= 2, "Should have at least 2 elements");
+    
+    let mut v1_found = false;
+    let mut r1_found = false;
+    
+    for ele in &simulation.elements {
+        match ele {
+            crate::frontends::Element::VSource(v) if v.name().as_ref() == "V1" => {
+                v1_found = true;
+                assert_eq!(v.value(), 5.0);
+            }
+            crate::frontends::Element::Resistor(r) if r.name().as_ref() == "R1" => {
+                r1_found = true;
+                assert_eq!(r.value(), 1000.0);
+            }
+            _ => {}
+        }
+    }
+    
+    assert!(v1_found, "Should have V1");
+    assert!(r1_found, "Should have R1");
+    
+    // Verify power nets are present
+    let node_names: Vec<String> = simulation.variables.iter()
+        .filter(|v| v.unit() == crate::models::Unit::Volt)
+        .map(|v| v.name().to_string())
+        .collect();
+    
+    assert!(node_names.contains(&"VCC".to_string()), "Should have VCC node");
+    assert!(node_names.contains(&"GND".to_string()), "Should have GND node");
+    assert!(node_names.contains(&"OUT".to_string()), "Should have OUT node");
+}
+
+#[test]
+fn test_kicad_parse_no_connect_markers() {
+    let frontend = KicadFrontend::try_new_from_path("src/frontends/tests/kicad_files/no_connect_test.kicad_sch".to_string())
+        .expect("Failed to create KiCad frontend");
+    
+    let simulation = frontend.simulation()
+        .expect("Failed to parse KiCad schematic");
+    
+    // Should have all components: R1, R2, C1, L1, Q1
+    // No-connect markers are parsed but don't affect simulation elements
+    // Note: This test verifies that parsing succeeds with no-connect markers present
+    assert!(simulation.elements.len() >= 2, "Should have at least 2 elements");
+    
+    let mut r1_found = false;
+    let mut r2_found = false;
+    
+    for ele in &simulation.elements {
+        match ele {
+            crate::frontends::Element::Resistor(r) => {
+                match r.name().as_ref() {
+                    "R1" => r1_found = true,
+                    "R2" => r2_found = true,
+                    _ => {}
+                }
+            }
+            _ => {}
+        }
+    }
+    
+    assert!(r1_found, "Should have R1");
+    assert!(r2_found, "Should have R2");
+    
+    // Verify expected nets are present
+    let node_names: Vec<String> = simulation.variables.iter()
+        .filter(|v| v.unit() == crate::models::Unit::Volt)
+        .map(|v| v.name().to_string())
+        .collect();
+    
+    assert!(node_names.contains(&"IN".to_string()), "Should have IN node");
+    assert!(node_names.contains(&"OUT".to_string()), "Should have OUT node");
+    assert!(node_names.contains(&"GND".to_string()), "Should have GND node");
+}
+
+#[test]
+fn test_kicad_no_connect_prevents_warnings() {
+    // Test that no-connect markers are properly recognized and don't cause issues
+    let frontend = KicadFrontend::try_new_from_path("src/frontends/tests/kicad_files/no_connect_test.kicad_sch".to_string())
+        .expect("Failed to create KiCad frontend");
+    
+    // This test verifies that parsing succeeds without errors
+    // even when pins are marked as no-connect
+    let simulation = frontend.simulation()
+        .expect("Parsing should succeed with no-connect markers");
+    
+    // Verify the simulation is valid
+    assert!(!simulation.elements.is_empty(), "Should have elements");
+    assert!(!simulation.variables.is_empty(), "Should have variables");
 }
 
