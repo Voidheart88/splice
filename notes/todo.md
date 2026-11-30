@@ -33,6 +33,12 @@
   - See `notes/FLAKY_TESTS_RESOLUTION.md` for details
 
 ## Code Organisation:
+- [ ] Make the data flow better visible in code:
+  - the front-end produces data which should be transformed via From(frontend_data) this should go until output is produced.
+  - this can be applied to network loops as well. 
+  - Prio: high
+  - this should also be part of the coding guidelines
+  - this applies to all levels of Processing
 - [x] Move integration tests to dedicated test file ✅
 - [x] Refactor integrator methods into submodules ✅
   - Split `src/sim/integration.rs` (588 lines) into modular structure:
