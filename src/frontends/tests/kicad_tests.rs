@@ -366,3 +366,157 @@ fn test_kicad_parse_vccs() {
     assert!(vccs_found, "Should have G1 VCCS");
 }
 
+#[test]
+fn test_kicad_parse_cccs() {
+    let frontend = KicadFrontend::try_new_from_path("src/frontends/tests/kicad_files/cccs_test.kicad_sch".to_string())
+        .expect("Failed to create KiCad frontend");
+    
+    let simulation = frontend.simulation()
+        .expect("Failed to parse KiCad schematic");
+    
+    // Should have CCCS element
+    let mut cccs_found = false;
+    for ele in &simulation.elements {
+        if let crate::frontends::Element::CCCS(cccs) = ele {
+            if cccs.name().as_ref() == "F1" {
+                cccs_found = true;
+                assert!(cccs.positive().is_some());
+                assert!(cccs.negative().is_some());
+                assert!(cccs.controlling_branch().is_some());
+                assert!((cccs.options().gain - 2.0).abs() < 1e-6);
+            }
+        }
+    }
+    
+    assert!(cccs_found, "Should have F1 CCCS");
+}
+
+#[test]
+fn test_kicad_parse_ccvs() {
+    let frontend = KicadFrontend::try_new_from_path("src/frontends/tests/kicad_files/ccvs_test.kicad_sch".to_string())
+        .expect("Failed to create KiCad frontend");
+    
+    let simulation = frontend.simulation()
+        .expect("Failed to parse KiCad schematic");
+    
+    // Should have CCVS element
+    let mut ccvs_found = false;
+    for ele in &simulation.elements {
+        if let crate::frontends::Element::CCVS(ccvs) = ele {
+            if ccvs.name().as_ref() == "H1" {
+                ccvs_found = true;
+                assert!(ccvs.positive().is_some());
+                assert!(ccvs.negative().is_some());
+                assert!(ccvs.controlling_branch().is_some());
+                assert!((ccvs.options().gain - 100.0).abs() < 1e-6);
+            }
+        }
+    }
+    
+    assert!(ccvs_found, "Should have H1 CCVS");
+}
+
+#[test]
+fn test_kicad_parse_controlled_source_demo() {
+    let frontend = KicadFrontend::try_new_from_path("src/frontends/tests/kicad_files/controlled_source_demo.kicad_sch".to_string())
+        .expect("Failed to create KiCad frontend");
+    
+    let simulation = frontend.simulation()
+        .expect("Failed to parse KiCad schematic");
+    
+    // Should have all four controlled source types
+    let mut vcvs_found = false;
+    let mut vccs_found = false;
+    let mut cccs_found = false;
+    let mut ccvs_found = false;
+    
+    for ele in &simulation.elements {
+        match ele {
+            crate::frontends::Element::VCVS(e) if e.name().as_ref() == "E1" => {
+                vcvs_found = true;
+                assert!((e.options().gain - 2.0).abs() < 1e-6);
+            }
+            crate::frontends::Element::VCCS(g) if g.name().as_ref() == "G1" => {
+                vccs_found = true;
+                assert!((g.options().transconductance - 1e-3).abs() < 1e-9);
+            }
+            crate::frontends::Element::CCCS(f) if f.name().as_ref() == "F1" => {
+                cccs_found = true;
+                assert!((f.options().gain - 100.0).abs() < 1e-6);
+            }
+            crate::frontends::Element::CCVS(h) if h.name().as_ref() == "H1" => {
+                ccvs_found = true;
+                assert!((h.options().gain - 50.0).abs() < 1e-6);
+            }
+            _ => {}
+        }
+    }
+    
+    assert!(vcvs_found, "Should have E1 VCVS");
+    assert!(vccs_found, "Should have G1 VCCS");
+    assert!(cccs_found, "Should have F1 CCCS");
+    assert!(ccvs_found, "Should have H1 CCVS");
+}
+
+#[test]
+fn test_kicad_parse_rlc_filter() {
+    let frontend = KicadFrontend::try_new_from_path("src/frontends/tests/kicad_files/rlc_filter.kicad_sch".to_string())
+        .expect("Failed to create KiCad frontend");
+    
+    let simulation = frontend.simulation()
+        .expect("Failed to parse KiCad schematic");
+    
+    // Should have V, R, L, C elements
+    let mut voltage_found = false;
+    let mut resistors = 0;
+    let mut inductor_found = false;
+    let mut capacitor_found = false;
+    
+    for ele in &simulation.elements {
+        match ele {
+            crate::frontends::Element::VSource(v) if v.name().as_ref() == "V1" => {
+                voltage_found = true;
+            }
+            crate::frontends::Element::Resistor(r) => {
+                resistors += 1;
+            }
+            crate::frontends::Element::Inductor(l) if l.name().as_ref() == "L1" => {
+                inductor_found = true;
+                assert!((l.value - 10e-3).abs() < 10e-3 * 1e-6);
+            }
+            crate::frontends::Element::Capacitor(c) if c.name().as_ref() == "C1" => {
+                capacitor_found = true;
+                assert!((c.value - 100e-9).abs() < 100e-9 * 1e-6);
+            }
+            _ => {}
+        }
+    }
+    
+    assert!(voltage_found, "Should have V1");
+    assert_eq!(resistors, 2, "Should have 2 resistors");
+    assert!(inductor_found, "Should have L1");
+    assert!(capacitor_found, "Should have C1");
+}
+
+#[test]
+fn test_kicad_parse_op_amp() {
+    let frontend = KicadFrontend::try_new_from_path("src/frontends/tests/kicad_files/op_amp_circuit.kicad_sch".to_string())
+        .expect("Failed to create KiCad frontend");
+    
+    let simulation = frontend.simulation()
+        .expect("Failed to parse KiCad schematic");
+    
+    // Should have VCVS modeling op-amp with high gain
+    let mut opamp_found = false;
+    for ele in &simulation.elements {
+        if let crate::frontends::Element::VCVS(e) = ele {
+            if e.name().as_ref() == "Eop" {
+                opamp_found = true;
+                assert!((e.options().gain - 100000.0).abs() < 1.0);
+            }
+        }
+    }
+    
+    assert!(opamp_found, "Should have Eop VCVS (op-amp model)");
+}
+

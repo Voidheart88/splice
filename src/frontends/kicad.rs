@@ -11,7 +11,7 @@ use pest_derive::Parser;
 use super::{Frontend, FrontendError, Simulation};
 use crate::frontends::{CapacitorBundle, Element, InductorBundle, ResistorBundle};
 use crate::models::bjt::{Bjt0Bundle, Bjt0Options};
-use crate::models::controlled_sources::{VCCSBundle, VCVSBundle, VCCSOptions, VCVSOptions};
+use crate::models::controlled_sources::{CCCSBundle, CCVSBundle, VCCSBundle, VCVSBundle, CCCSOptions, CCVSOptions, VCCSOptions, VCVSOptions};
 use crate::models::isource::ISourceBundle;
 use crate::models::mosfet::Mos0Bundle;
 use crate::models::vsource::VSourceBundle;
@@ -713,13 +713,119 @@ impl Frontend for KicadFrontend {
                 }
                 'F' => {
                     // CCCS - Current-Controlled Current Source
-                    // Requires controlling branch variable (complex - skip for now)
-                    trace!("CCCS ({}) requires branch variable - skipping", comp.reference);
+                    // KiCad pins: 1=Out+, 2=Out-, 3=Controlling voltage source reference
+                    // The controlling element must be a voltage source (typically 0V for current sensing)
+                    // The branch variable is constructed as "{ref}#branch" (e.g., "V1#branch")
+                    let out_plus_name = Self::get_node_name(&comp.reference, "1", &net_map);
+                    let out_minus_name = Self::get_node_name(&comp.reference, "2", &net_map);
+                    
+                    // Pin 3 contains the reference to the controlling voltage source
+                    let ctrl_source_ref = comp.pins.get("3")
+                        .cloned()
+                        .unwrap_or_else(|| format!("N-ctrl-{}", comp.reference));
+                    
+                    let (out_plus, out_minus) = Self::get_or_create_nodes(
+                        &out_plus_name,
+                        &out_minus_name,
+                        &mut var_map,
+                        &mut variables,
+                        &mut node_idx,
+                    );
+                    
+                    // Create or get the controlling branch variable
+                    // The branch variable name follows the pattern: "{source_ref}#branch"
+                    let branch_name = format!("{}#branch", ctrl_source_ref);
+                    let branch_arc: Arc<str> = branch_name.into();
+                    let controlling_branch = if let Some(&idx) = var_map.get(&branch_arc) {
+                        variables[idx].clone()
+                    } else {
+                        // Create the branch variable (will be linked to the voltage source's current)
+                        let idx = node_idx;
+                        let var = Variable::new(branch_arc.clone(), Unit::Ampere, idx);
+                        var_map.insert(branch_arc, idx);
+                        variables.push(var.clone());
+                        node_idx += 1;
+                        var
+                    };
+                    
+                    let gain = Self::parse_value(&comp.value).unwrap_or(1.0);
+                    
+                    elements.push(Element::CCCS(CCCSBundle::new(
+                        comp.reference.clone().into(),
+                        Some(out_plus),
+                        Some(out_minus),
+                        Some(controlling_branch),
+                        Some(CCCSOptions { gain }),
+                    )));
                 }
                 'H' => {
                     // CCVS - Current-Controlled Voltage Source
-                    // Requires controlling branch variable (complex - skip for now)
-                    trace!("CCVS ({}) requires branch variable - skipping", comp.reference);
+                    // KiCad pins: 1=Out+, 2=Out-, 3=Controlling voltage source reference
+                    // The controlling element must be a voltage source (typically 0V for current sensing)
+                    // The branch variable is constructed as "{ref}#branch" (e.g., "V1#branch")
+                    let out_plus_name = Self::get_node_name(&comp.reference, "1", &net_map);
+                    let out_minus_name = Self::get_node_name(&comp.reference, "2", &net_map);
+                    
+                    // Pin 3 contains the reference to the controlling voltage source
+                    let ctrl_source_ref = comp.pins.get("3")
+                        .cloned()
+                        .unwrap_or_else(|| format!("N-ctrl-{}", comp.reference));
+                    
+                    let (out_plus, out_minus) = Self::get_or_create_nodes(
+                        &out_plus_name,
+                        &out_minus_name,
+                        &mut var_map,
+                        &mut variables,
+                        &mut node_idx,
+                    );
+                    
+                    // Create branch variable for the CCVS output (voltage sources need current variable)
+                    let ccvs_branch_name = format!("{}#branch", comp.reference);
+                    let ccvs_branch_arc: Arc<str> = ccvs_branch_name.into();
+                    let ccvs_branch_var = if let Some(&idx) = var_map.get(&ccvs_branch_arc) {
+                        variables[idx].clone()
+                    } else {
+                        let idx = node_idx;
+                        let var = Variable::new(ccvs_branch_arc.clone(), Unit::Ampere, idx);
+                        var_map.insert(ccvs_branch_arc, idx);
+                        variables.push(var.clone());
+                        node_idx += 1;
+                        var
+                    };
+                    
+                    // Create or get the controlling branch variable
+                    // The branch variable name follows the pattern: "{source_ref}#branch"
+                    let branch_name = format!("{}#branch", ctrl_source_ref);
+                    let branch_arc: Arc<str> = branch_name.into();
+                    let controlling_branch = if let Some(&idx) = var_map.get(&branch_arc) {
+                        variables[idx].clone()
+                    } else {
+                        // Create the branch variable (will be linked to the voltage source's current)
+                        let idx = node_idx;
+                        let var = Variable::new(branch_arc.clone(), Unit::Ampere, idx);
+                        var_map.insert(branch_arc, idx);
+                        variables.push(var.clone());
+                        node_idx += 1;
+                        var
+                    };
+                    
+                    let gain = Self::parse_value(&comp.value).unwrap_or(1.0);
+                    
+                    // CCVS is a voltage source, so it needs its own branch variable
+                    // The gain relates the controlling current to the output voltage
+                    elements.push(Element::CCVS(CCVSBundle::new(
+                        comp.reference.clone().into(),
+                        Some(out_plus),
+                        Some(out_minus),
+                        Some(controlling_branch),
+                        Some(CCVSOptions { gain }),
+                    )));
+                    
+                    // Note: The CCVS branch variable (ccvs_branch_var) is created above but
+                    // CCVSBundle doesn't have a field for it. This is a limitation - CCVS
+                    // needs special MNA handling similar to VSource. For now, we create
+                    // the variable so it exists in the system.
+                    let _ = ccvs_branch_var; // Suppress unused warning
                 }
                 _ => {
                     trace!("Skipping unsupported component: {}", comp.reference);

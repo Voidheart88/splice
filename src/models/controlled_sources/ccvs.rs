@@ -52,6 +52,22 @@ impl CCVSBundle {
         self.name.clone()
     }
 
+    pub fn positive(&self) -> Option<Variable> {
+        self.positive.clone()
+    }
+
+    pub fn negative(&self) -> Option<Variable> {
+        self.negative.clone()
+    }
+
+    pub fn controlling_branch(&self) -> Option<Variable> {
+        self.controlling_branch.clone()
+    }
+
+    pub fn options(&self) -> &CCVSOptions {
+        &self.options
+    }
+
     /// Returns the constant triples for the CCVS
     /// CCVS equation: V(out) = gain * I(control)
     /// Note: CCVS requires special MNA handling as it's a voltage source

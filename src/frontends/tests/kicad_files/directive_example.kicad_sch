@@ -1,0 +1,62 @@
+(kicad_sch (version 20221101) (generator eeschema)
+  (title_block
+    (title "SPICE Directive Example")
+    (comment 1 "Demonstrates .tran, .dc, and .ac directives")
+  )
+  
+  ; Voltage source for DC sweep
+  (symbol (lib_id "Device:V") (at 0 50)
+    (property "Reference" "V1")
+    (property "Value" "5")
+    (pin "1" (uuid 10000001-0001-0001-0001-000000000001) (net "IN"))
+    (pin "2" (uuid 10000001-0001-0001-0001-000000000002) (net "GND"))
+  )
+  
+  ; Series resistor
+  (symbol (lib_id "Device:R") (at 75 50)
+    (property "Reference" "R1")
+    (property "Value" "1k")
+    (pin "1" (uuid 20000001-0001-0001-0001-000000000001) (net "IN"))
+    (pin "2" (uuid 20000001-0001-0001-0001-000000000002) (net "OUT"))
+  )
+  
+  ; Load resistor
+  (symbol (lib_id "Device:R") (at 150 50)
+    (property "Reference" "R2")
+    (property "Value" "2k")
+    (pin "1" (uuid 30000001-0001-0001-0001-000000000001) (net "OUT"))
+    (pin "2" (uuid 30000001-0001-0001-0001-000000000002) (net "GND"))
+  )
+  
+  ; SPICE directive for transient analysis
+  (symbol (lib_id "spice:directive") (at 0 0)
+    (property "Reference" "#DC")
+    (property "Value" ".dc V1 0 10 0.5")
+  )
+  
+  ; SPICE directive for AC analysis
+  (symbol (lib_id "spice:directive") (at 0 -25)
+    (property "Reference" "#AC")
+    (property "Value" ".ac dec 10 1 1Meg")
+  )
+  
+  ; SPICE directive for operating point
+  (symbol (lib_id "spice:directive") (at 0 -50)
+    (property "Reference" "#OP")
+    (property "Value" ".op")
+  )
+  
+  ; Net definitions
+  (net (code 1) (name "IN")
+    (node (ref "V1") (pin "1"))
+    (node (ref "R1") (pin "1"))
+  )
+  (net (code 2) (name "OUT")
+    (node (ref "R1") (pin "2"))
+    (node (ref "R2") (pin "1"))
+  )
+  (net (code 3) (name "GND")
+    (node (ref "V1") (pin "2"))
+    (node (ref "R2") (pin "2"))
+  )
+)

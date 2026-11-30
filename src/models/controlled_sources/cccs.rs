@@ -52,6 +52,22 @@ impl CCCSBundle {
         self.name.clone()
     }
 
+    pub fn positive(&self) -> Option<Variable> {
+        self.positive.clone()
+    }
+
+    pub fn negative(&self) -> Option<Variable> {
+        self.negative.clone()
+    }
+
+    pub fn controlling_branch(&self) -> Option<Variable> {
+        self.controlling_branch.clone()
+    }
+
+    pub fn options(&self) -> &CCCSOptions {
+        &self.options
+    }
+
     /// Returns the constant triples for the CCCS
     /// CCCS equation: I(out) = gain * I(control)
     /// This contributes to the matrix as:

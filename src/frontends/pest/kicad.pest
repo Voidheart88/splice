@@ -27,7 +27,8 @@ sch_item = {
     uuid |
     lib_symbols |
     symbol |
-    net
+    net |
+    title_block
 }
 
 version = { "(" ~ "version" ~ NUMBER ~ ")" }
@@ -144,3 +145,20 @@ no_connect = {
 spice_directive = {
     "(" ~ "property" ~ "\"SPICE_DIRECTIVE\"" ~ STRING ~ ")"
 }
+
+// Title block (metadata)
+title_block = {
+    "(" ~ "title_block" ~ title_item* ~ ")"
+}
+title_item = {
+    title |
+    date |
+    rev |
+    company |
+    comment
+}
+title = { "(" ~ "title" ~ STRING ~ ")" }
+date = { "(" ~ "date" ~ STRING ~ ")" }
+rev = { "(" ~ "rev" ~ STRING ~ ")" }
+company = { "(" ~ "company" ~ STRING ~ ")" }
+comment = { "(" ~ "comment" ~ NUMBER ~ STRING ~ ")" }

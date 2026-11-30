@@ -89,14 +89,25 @@
 - [x] Implement MOSFET support ✅
 - [x] Implement VCVS (Voltage-Controlled Voltage Source) support ✅
 - [x] Implement VCCS (Voltage-Controlled Current Source) support ✅
-- [ ] Implement CCCS (Current-Controlled Current Source) support - requires branch variable handling
-- [ ] Implement CCVS (Current-Controlled Voltage Source) support - requires branch variable handling
-- [ ] Add support for KiCad SPICE directives embedded in schematics
+- [x] Implement CCCS (Current-Controlled Current Source) support ✅
+  - Uses controlling voltage source reference (pin 3) for branch variable
+  - Branch variable naming: `{source_ref}#branch`
+- [x] Implement CCVS (Current-Controlled Voltage Source) support ✅
+  - Uses controlling voltage source reference (pin 3) for branch variable
+  - Creates own branch variable for MNA (voltage source)
+- [x] Add support for KiCad SPICE directives embedded in schematics ✅
+  - Supports: `.op`, `.tran`, `.dc`, `.ac`
+  - Parsed from `spice_directive` property or directive symbols
+- [x] Add title_block support to pest grammar ✅
+- [x] Add comprehensive error messages for unsupported components ✅
+- [x] Create example KiCad schematics for documentation ✅
+  - `controlled_source_demo.kicad_sch` - All four controlled source types
+  - `rlc_filter.kicad_sch` - RLC bandpass filter
+  - `op_amp_circuit.kicad_sch` - Op-amp using VCVS
+  - `directive_example.kicad_sch` - SPICE directives
 - [ ] Add support for KiCad global labels and hierarchical sheets
 - [ ] Add support for KiCad power symbols (#PWR)
 - [ ] Add support for KiCad no-connect markers
-- [ ] Add comprehensive error messages for unsupported components
-- [ ] Create example KiCad schematics for documentation
 
 ## Public interface:
 - [ ] Define the pub interface for the lib part

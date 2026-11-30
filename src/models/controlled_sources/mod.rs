@@ -12,8 +12,8 @@ pub mod spice;
 pub mod vccs;
 pub mod vcvrs;
 
-pub use cccs::CCCSBundle;
-pub use ccvs::CCVSBundle;
+pub use cccs::{CCCSBundle, CCCSOptions};
+pub use ccvs::{CCVSBundle, CCVSOptions};
 pub use vccs::{VCCSBundle, VCCSOptions};
 pub use vcvrs::{VCVSBundle, VCVSOptions};
 
