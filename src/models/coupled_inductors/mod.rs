@@ -275,13 +275,11 @@ impl CoupledInductorsBundle {
         }
 
         let omega = (Numeric::one() + Numeric::one()) * Numeric::PI() * freq;
-        let _j_omega_m = Complex {
-            re: Numeric::zero(),
-            im: omega * m,
-        };
+        // Mutual inductance impedance: Z_M = jωM
+        // Mutual inductance admittance: Y_M = 1/(jωM) = -j/(ωM)
         let equivalent_admittance = Complex {
             re: Numeric::zero(),
-            im: -omega * m, // 1/(jωM) = -j/(ωM)
+            im: -Numeric::one() / (omega * m), // Y_M = -j/(ωM)
         };
 
         let node0_idx1 = self.node0_idx1.unwrap();
