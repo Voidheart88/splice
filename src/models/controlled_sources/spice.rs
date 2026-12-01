@@ -3,6 +3,7 @@
 
 use super::{CCCSBundle, CCVSBundle, VCCSBundle, VCVSBundle};
 use crate::frontends::spice::Rule;
+use crate::models::variable_utils::VariableBuilder;
 use crate::models::Unit;
 use crate::models::controlled_sources::cccs::CCCSOptions;
 use crate::models::controlled_sources::ccvs::CCVSOptions;
@@ -53,26 +54,17 @@ pub fn process_vcvs(
         .parse()
         .map_err(|_| FrontendError::ParseError("Invalid gain value for VCVS source".into()))?;
 
-    // Create variables and add to var_map
-    let pos_idx = variables.len();
-    let pos_var = Variable::new(Arc::from(pos_node.as_str()), Unit::Volt, pos_idx);
-    variables.push(pos_var.clone());
-    var_map.insert(Arc::from(pos_node.as_str()), pos_idx);
-
-    let neg_idx = variables.len();
-    let neg_var = Variable::new(Arc::from(neg_node.as_str()), Unit::Volt, neg_idx);
-    variables.push(neg_var.clone());
-    var_map.insert(Arc::from(neg_node.as_str()), neg_idx);
-
-    let ctrl_pos_idx = variables.len();
-    let ctrl_pos_var = Variable::new(Arc::from(ctrl_pos_node.as_str()), Unit::Volt, ctrl_pos_idx);
-    variables.push(ctrl_pos_var.clone());
-    var_map.insert(Arc::from(ctrl_pos_node.as_str()), ctrl_pos_idx);
-
-    let ctrl_neg_idx = variables.len();
-    let ctrl_neg_var = Variable::new(Arc::from(ctrl_neg_node.as_str()), Unit::Volt, ctrl_neg_idx);
-    variables.push(ctrl_neg_var.clone());
-    var_map.insert(Arc::from(ctrl_neg_node.as_str()), ctrl_neg_idx);
+    // Use VariableBuilder for clean variable creation
+    let mut builder = VariableBuilder::with_index(variables.len());
+    let (pos_var, neg_var, ctrl_pos_var, ctrl_neg_var) = builder.get_or_create_quad(
+        pos_node.as_str(),
+        neg_node.as_str(),
+        ctrl_pos_node.as_str(),
+        ctrl_neg_node.as_str(),
+        Unit::Volt,
+        var_map,
+        variables,
+    );
 
     // Create VCVS bundle
     let vcvs = VCVSBundle::new(
@@ -127,26 +119,17 @@ pub fn process_vccs(
         FrontendError::ParseError("Invalid transconductance value for VCCS source".into())
     })?;
 
-    // Create variables and add to var_map
-    let pos_idx = variables.len();
-    let pos_var = Variable::new(Arc::from(pos_node.as_str()), Unit::Volt, pos_idx);
-    variables.push(pos_var.clone());
-    var_map.insert(Arc::from(pos_node.as_str()), pos_idx);
-
-    let neg_idx = variables.len();
-    let neg_var = Variable::new(Arc::from(neg_node.as_str()), Unit::Volt, neg_idx);
-    variables.push(neg_var.clone());
-    var_map.insert(Arc::from(neg_node.as_str()), neg_idx);
-
-    let ctrl_pos_idx = variables.len();
-    let ctrl_pos_var = Variable::new(Arc::from(ctrl_pos_node.as_str()), Unit::Volt, ctrl_pos_idx);
-    variables.push(ctrl_pos_var.clone());
-    var_map.insert(Arc::from(ctrl_pos_node.as_str()), ctrl_pos_idx);
-
-    let ctrl_neg_idx = variables.len();
-    let ctrl_neg_var = Variable::new(Arc::from(ctrl_neg_node.as_str()), Unit::Volt, ctrl_neg_idx);
-    variables.push(ctrl_neg_var.clone());
-    var_map.insert(Arc::from(ctrl_neg_node.as_str()), ctrl_neg_idx);
+    // Use VariableBuilder for clean variable creation
+    let mut builder = VariableBuilder::with_index(variables.len());
+    let (pos_var, neg_var, ctrl_pos_var, ctrl_neg_var) = builder.get_or_create_quad(
+        pos_node.as_str(),
+        neg_node.as_str(),
+        ctrl_pos_node.as_str(),
+        ctrl_neg_node.as_str(),
+        Unit::Volt,
+        var_map,
+        variables,
+    );
 
     // Create VCCS bundle
     let vccs = VCCSBundle::new(
@@ -199,21 +182,15 @@ pub fn process_cccs(
         .parse()
         .map_err(|_| FrontendError::ParseError("Invalid gain value for CCCS source".into()))?;
 
-    // Create variables and add to var_map
-    let pos_idx = variables.len();
-    let pos_var = Variable::new(Arc::from(pos_node.as_str()), Unit::Volt, pos_idx);
-    variables.push(pos_var.clone());
-    var_map.insert(Arc::from(pos_node.as_str()), pos_idx);
-
-    let neg_idx = variables.len();
-    let neg_var = Variable::new(Arc::from(neg_node.as_str()), Unit::Volt, neg_idx);
-    variables.push(neg_var.clone());
-    var_map.insert(Arc::from(neg_node.as_str()), neg_idx);
-
-    let ctrl_branch_idx = variables.len();
-    let ctrl_branch_var = Variable::new(Arc::from(ctrl_branch_node.as_str()), Unit::Volt, ctrl_branch_idx);
-    variables.push(ctrl_branch_var.clone());
-    var_map.insert(Arc::from(ctrl_branch_node.as_str()), ctrl_branch_idx);
+    // Use VariableBuilder for clean variable creation
+    let mut builder = VariableBuilder::with_index(variables.len());
+    let (pos_var, neg_var, ctrl_branch_var) = builder.get_or_create_controlled_source(
+        pos_node.as_str(),
+        neg_node.as_str(),
+        ctrl_branch_node.as_str(),
+        var_map,
+        variables,
+    );
 
     // Create CCCS bundle
     let cccs = CCCSBundle::new(
@@ -265,21 +242,15 @@ pub fn process_ccvs(
         .parse()
         .map_err(|_| FrontendError::ParseError("Invalid gain value for CCVS source".into()))?;
 
-    // Create variables and add to var_map
-    let pos_idx = variables.len();
-    let pos_var = Variable::new(Arc::from(pos_node.as_str()), Unit::Volt, pos_idx);
-    variables.push(pos_var.clone());
-    var_map.insert(Arc::from(pos_node.as_str()), pos_idx);
-
-    let neg_idx = variables.len();
-    let neg_var = Variable::new(Arc::from(neg_node.as_str()), Unit::Volt, neg_idx);
-    variables.push(neg_var.clone());
-    var_map.insert(Arc::from(neg_node.as_str()), neg_idx);
-
-    let ctrl_branch_idx = variables.len();
-    let ctrl_branch_var = Variable::new(Arc::from(ctrl_branch_node.as_str()), Unit::Volt, ctrl_branch_idx);
-    variables.push(ctrl_branch_var.clone());
-    var_map.insert(Arc::from(ctrl_branch_node.as_str()), ctrl_branch_idx);
+    // Use VariableBuilder for clean variable creation
+    let mut builder = VariableBuilder::with_index(variables.len());
+    let (pos_var, neg_var, ctrl_branch_var) = builder.get_or_create_controlled_source(
+        pos_node.as_str(),
+        neg_node.as_str(),
+        ctrl_branch_node.as_str(),
+        var_map,
+        variables,
+    );
 
     // Create CCVS bundle
     let ccvs = CCVSBundle::new(

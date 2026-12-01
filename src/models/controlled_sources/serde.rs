@@ -8,6 +8,7 @@ use std::sync::Arc;
 
 use super::{CCCSBundle, CCVSBundle, VCCSBundle, VCVSBundle};
 use crate::frontends::serde::ProcessSerdeElement;
+use crate::models::variable_utils::VariableBuilder;
 use crate::models::Unit;
 use crate::models::controlled_sources::cccs::CCCSOptions;
 use crate::models::controlled_sources::ccvs::CCVSOptions;
@@ -64,27 +65,17 @@ impl ProcessSerdeElement for SerdeVCVS {
         elements: &mut Vec<Element>,
         var_map: &mut HashMap<Arc<str>, usize>,
     ) {
-        // Create variables for output nodes
-        let pos_idx = variables.len();
-        let pos_var = Variable::new(Arc::from(self.positive.as_str()), Unit::Volt, pos_idx);
-        variables.push(pos_var.clone());
-        var_map.insert(Arc::from(self.positive.as_str()), pos_idx);
-
-        let neg_idx = variables.len();
-        let neg_var = Variable::new(Arc::from(self.negative.as_str()), Unit::Volt, neg_idx);
-        variables.push(neg_var.clone());
-        var_map.insert(Arc::from(self.negative.as_str()), neg_idx);
-
-        // Create variables for controlling nodes
-        let ctrl_pos_idx = variables.len();
-        let ctrl_pos_var = Variable::new(Arc::from(self.controlling_positive.as_str()), Unit::Volt, ctrl_pos_idx);
-        variables.push(ctrl_pos_var.clone());
-        var_map.insert(Arc::from(self.controlling_positive.as_str()), ctrl_pos_idx);
-
-        let ctrl_neg_idx = variables.len();
-        let ctrl_neg_var = Variable::new(Arc::from(self.controlling_negative.as_str()), Unit::Volt, ctrl_neg_idx);
-        variables.push(ctrl_neg_var.clone());
-        var_map.insert(Arc::from(self.controlling_negative.as_str()), ctrl_neg_idx);
+        // Use VariableBuilder for clean variable creation
+        let mut builder = VariableBuilder::with_index(variables.len());
+        let (pos_var, neg_var, ctrl_pos_var, ctrl_neg_var) = builder.get_or_create_quad(
+            &self.positive,
+            &self.negative,
+            &self.controlling_positive,
+            &self.controlling_negative,
+            Unit::Volt,
+            var_map,
+            variables,
+        );
 
         // Create VCVS bundle
         let vcvs = VCVSBundle::new(
@@ -107,27 +98,17 @@ impl ProcessSerdeElement for SerdeVCCS {
         elements: &mut Vec<Element>,
         var_map: &mut HashMap<Arc<str>, usize>,
     ) {
-        // Create variables for output nodes
-        let pos_idx = variables.len();
-        let pos_var = Variable::new(Arc::from(self.positive.as_str()), Unit::Volt, pos_idx);
-        variables.push(pos_var.clone());
-        var_map.insert(Arc::from(self.positive.as_str()), pos_idx);
-
-        let neg_idx = variables.len();
-        let neg_var = Variable::new(Arc::from(self.negative.as_str()), Unit::Volt, neg_idx);
-        variables.push(neg_var.clone());
-        var_map.insert(Arc::from(self.negative.as_str()), neg_idx);
-
-        // Create variables for controlling nodes
-        let ctrl_pos_idx = variables.len();
-        let ctrl_pos_var = Variable::new(Arc::from(self.controlling_positive.as_str()), Unit::Volt, ctrl_pos_idx);
-        variables.push(ctrl_pos_var.clone());
-        var_map.insert(Arc::from(self.controlling_positive.as_str()), ctrl_pos_idx);
-
-        let ctrl_neg_idx = variables.len();
-        let ctrl_neg_var = Variable::new(Arc::from(self.controlling_negative.as_str()), Unit::Volt, ctrl_neg_idx);
-        variables.push(ctrl_neg_var.clone());
-        var_map.insert(Arc::from(self.controlling_negative.as_str()), ctrl_neg_idx);
+        // Use VariableBuilder for clean variable creation
+        let mut builder = VariableBuilder::with_index(variables.len());
+        let (pos_var, neg_var, ctrl_pos_var, ctrl_neg_var) = builder.get_or_create_quad(
+            &self.positive,
+            &self.negative,
+            &self.controlling_positive,
+            &self.controlling_negative,
+            Unit::Volt,
+            var_map,
+            variables,
+        );
 
         // Create VCCS bundle
         let vccs = VCCSBundle::new(
@@ -152,22 +133,15 @@ impl ProcessSerdeElement for SerdeCCCS {
         elements: &mut Vec<Element>,
         var_map: &mut HashMap<Arc<str>, usize>,
     ) {
-        // Create variables for output nodes
-        let pos_idx = variables.len();
-        let pos_var = Variable::new(Arc::from(self.positive.as_str()), Unit::Volt, pos_idx);
-        variables.push(pos_var.clone());
-        var_map.insert(Arc::from(self.positive.as_str()), pos_idx);
-
-        let neg_idx = variables.len();
-        let neg_var = Variable::new(Arc::from(self.negative.as_str()), Unit::Volt, neg_idx);
-        variables.push(neg_var.clone());
-        var_map.insert(Arc::from(self.negative.as_str()), neg_idx);
-
-        // Create variable for controlling branch
-        let ctrl_branch_idx = variables.len();
-        let ctrl_branch_var = Variable::new(Arc::from(self.controlling_branch.as_str()), Unit::Volt, ctrl_branch_idx);
-        variables.push(ctrl_branch_var.clone());
-        var_map.insert(Arc::from(self.controlling_branch.as_str()), ctrl_branch_idx);
+        // Use VariableBuilder for clean variable creation
+        let mut builder = VariableBuilder::with_index(variables.len());
+        let (pos_var, neg_var, ctrl_branch_var) = builder.get_or_create_controlled_source(
+            &self.positive,
+            &self.negative,
+            &self.controlling_branch,
+            var_map,
+            variables,
+        );
 
         // Create CCCS bundle
         let cccs = CCCSBundle::new(
@@ -189,22 +163,15 @@ impl ProcessSerdeElement for SerdeCCVS {
         elements: &mut Vec<Element>,
         var_map: &mut HashMap<Arc<str>, usize>,
     ) {
-        // Create variables for output nodes
-        let pos_idx = variables.len();
-        let pos_var = Variable::new(Arc::from(self.positive.as_str()), Unit::Volt, pos_idx);
-        variables.push(pos_var.clone());
-        var_map.insert(Arc::from(self.positive.as_str()), pos_idx);
-
-        let neg_idx = variables.len();
-        let neg_var = Variable::new(Arc::from(self.negative.as_str()), Unit::Volt, neg_idx);
-        variables.push(neg_var.clone());
-        var_map.insert(Arc::from(self.negative.as_str()), neg_idx);
-
-        // Create variable for controlling branch
-        let ctrl_branch_idx = variables.len();
-        let ctrl_branch_var = Variable::new(Arc::from(self.controlling_branch.as_str()), Unit::Volt, ctrl_branch_idx);
-        variables.push(ctrl_branch_var.clone());
-        var_map.insert(Arc::from(self.controlling_branch.as_str()), ctrl_branch_idx);
+        // Use VariableBuilder for clean variable creation
+        let mut builder = VariableBuilder::with_index(variables.len());
+        let (pos_var, neg_var, ctrl_branch_var) = builder.get_or_create_controlled_source(
+            &self.positive,
+            &self.negative,
+            &self.controlling_branch,
+            var_map,
+            variables,
+        );
 
         // Create CCVS bundle
         let ccvs = CCVSBundle::new(
