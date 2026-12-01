@@ -18,6 +18,7 @@ use crate::models::controlled_sources::{
 use crate::models::isource::ISourceBundle;
 use crate::models::mosfet::Mos0Bundle;
 use crate::models::vsource::VSourceBundle;
+use crate::models::variable_utils::VariableBuilder;
 use crate::models::{Unit, Variable};
 use crate::sim::commands::SimulationCommand;
 use crate::spot::Numeric;
@@ -863,13 +864,15 @@ impl KicadFrontend {
         let node_minus_name = Self::get_node_name(&comp.reference, "2", net_map);
         let resistance = Self::parse_value(&comp.value)?;
 
-        let (node_plus, node_minus) = Self::get_or_create_nodes(
+        let mut builder = VariableBuilder::with_index(*node_idx);
+        let (node_plus, node_minus) = builder.get_or_create_pair(
             &node_plus_name,
             &node_minus_name,
+            Unit::Volt,
             var_map,
             variables,
-            node_idx,
         );
+        *node_idx = builder.next_index();
 
         elements.push(Element::Resistor(ResistorBundle::new(
             comp.reference.clone().into(),
@@ -900,13 +903,15 @@ impl KicadFrontend {
         let node_minus_name = Self::get_node_name(&comp.reference, "2", net_map);
         let capacitance = Self::parse_value(&comp.value)?;
 
-        let (node_plus, node_minus) = Self::get_or_create_nodes(
+        let mut builder = VariableBuilder::with_index(*node_idx);
+        let (node_plus, node_minus) = builder.get_or_create_pair(
             &node_plus_name,
             &node_minus_name,
+            Unit::Volt,
             var_map,
             variables,
-            node_idx,
         );
+        *node_idx = builder.next_index();
 
         elements.push(Element::Capacitor(CapacitorBundle::new(
             comp.reference.clone().into(),
@@ -937,13 +942,15 @@ impl KicadFrontend {
         let node_minus_name = Self::get_node_name(&comp.reference, "2", net_map);
         let inductance = Self::parse_value(&comp.value)?;
 
-        let (node_plus, node_minus) = Self::get_or_create_nodes(
+        let mut builder = VariableBuilder::with_index(*node_idx);
+        let (node_plus, node_minus) = builder.get_or_create_pair(
             &node_plus_name,
             &node_minus_name,
+            Unit::Volt,
             var_map,
             variables,
-            node_idx,
         );
+        *node_idx = builder.next_index();
 
         elements.push(Element::Inductor(InductorBundle::new(
             comp.reference.clone().into(),
@@ -966,21 +973,16 @@ impl KicadFrontend {
         let node_minus_name = Self::get_node_name(&comp.reference, "2", net_map);
         let voltage = Self::parse_value(&comp.value)?;
 
-        let (node_plus, node_minus) = Self::get_or_create_nodes(
+        let mut builder = VariableBuilder::with_index(*node_idx);
+        let (node_plus, node_minus) = builder.get_or_create_pair(
             &node_plus_name,
             &node_minus_name,
+            Unit::Volt,
             var_map,
             variables,
-            node_idx,
         );
-
-        let branch_var = Self::create_branch_variable(
-            &comp.reference,
-            Unit::Ampere,
-            var_map,
-            variables,
-            node_idx,
-        );
+        let branch_var = builder.create_branch(&comp.reference, Unit::Ampere, var_map, variables);
+        *node_idx = builder.next_index();
 
         elements.push(Element::VSource(VSourceBundle::new(
             comp.reference.clone().into(),
@@ -1005,13 +1007,15 @@ impl KicadFrontend {
         let node_minus_name = Self::get_node_name(&comp.reference, "2", net_map);
         let current = Self::parse_value(&comp.value)?;
 
-        let (node_plus, node_minus) = Self::get_or_create_nodes(
+        let mut builder = VariableBuilder::with_index(*node_idx);
+        let (node_plus, node_minus) = builder.get_or_create_pair(
             &node_plus_name,
             &node_minus_name,
+            Unit::Volt,
             var_map,
             variables,
-            node_idx,
         );
+        *node_idx = builder.next_index();
 
         elements.push(Element::ISource(ISourceBundle::new(
             comp.reference.clone().into(),
@@ -1034,14 +1038,16 @@ impl KicadFrontend {
         let base_name = Self::get_node_name(&comp.reference, "2", net_map);
         let emitter_name = Self::get_node_name(&comp.reference, "3", net_map);
 
-        let (collector, base, emitter) = Self::get_or_create_nodes_3(
+        let mut builder = VariableBuilder::with_index(*node_idx);
+        let (collector, base, emitter) = builder.get_or_create_triple(
             &collector_name,
             &base_name,
             &emitter_name,
+            Unit::Volt,
             var_map,
             variables,
-            node_idx,
         );
+        *node_idx = builder.next_index();
 
         let bjt_options = Self::parse_bjt_model(&comp.value);
 
@@ -1067,14 +1073,16 @@ impl KicadFrontend {
         let gate_name = Self::get_node_name(&comp.reference, "2", net_map);
         let source_name = Self::get_node_name(&comp.reference, "3", net_map);
 
-        let (drain, gate, source) = Self::get_or_create_nodes_3(
+        let mut builder = VariableBuilder::with_index(*node_idx);
+        let (drain, gate, source) = builder.get_or_create_triple(
             &drain_name,
             &gate_name,
             &source_name,
+            Unit::Volt,
             var_map,
             variables,
-            node_idx,
         );
+        *node_idx = builder.next_index();
 
         let mosfet_options = Self::parse_mosfet_model(&comp.value);
 
@@ -1101,15 +1109,17 @@ impl KicadFrontend {
         let ctrl_plus_name = Self::get_node_name(&comp.reference, "3", net_map);
         let ctrl_minus_name = Self::get_node_name(&comp.reference, "4", net_map);
 
-        let (out_plus, out_minus, ctrl_plus, ctrl_minus) = Self::get_or_create_nodes_4(
+        let mut builder = VariableBuilder::with_index(*node_idx);
+        let (out_plus, out_minus, ctrl_plus, ctrl_minus) = builder.get_or_create_quad(
             &out_plus_name,
             &out_minus_name,
             &ctrl_plus_name,
             &ctrl_minus_name,
+            Unit::Volt,
             var_map,
             variables,
-            node_idx,
         );
+        *node_idx = builder.next_index();
 
         let gain = Self::parse_value(&comp.value).unwrap_or(1.0);
 
@@ -1137,15 +1147,17 @@ impl KicadFrontend {
         let ctrl_plus_name = Self::get_node_name(&comp.reference, "3", net_map);
         let ctrl_minus_name = Self::get_node_name(&comp.reference, "4", net_map);
 
-        let (out_plus, out_minus, ctrl_plus, ctrl_minus) = Self::get_or_create_nodes_4(
+        let mut builder = VariableBuilder::with_index(*node_idx);
+        let (out_plus, out_minus, ctrl_plus, ctrl_minus) = builder.get_or_create_quad(
             &out_plus_name,
             &out_minus_name,
             &ctrl_plus_name,
             &ctrl_minus_name,
+            Unit::Volt,
             var_map,
             variables,
-            node_idx,
         );
+        *node_idx = builder.next_index();
 
         let transconductance = Self::parse_value(&comp.value).unwrap_or(1.0);
 
@@ -1177,21 +1189,16 @@ impl KicadFrontend {
             .cloned()
             .unwrap_or_else(|| format!("N-ctrl-{}", comp.reference));
 
-        let (out_plus, out_minus) = Self::get_or_create_nodes(
-            &out_plus_name,
-            &out_minus_name,
-            var_map,
-            variables,
-            node_idx,
-        );
-
-        let controlling_branch = Self::create_branch_variable(
-            &ctrl_source_ref,
-            Unit::Ampere,
-            var_map,
-            variables,
-            node_idx,
-        );
+        let mut builder = VariableBuilder::with_index(*node_idx);
+        let (out_plus, out_minus, controlling_branch) =
+            builder.get_or_create_controlled_source(
+                &out_plus_name,
+                &out_minus_name,
+                &ctrl_source_ref,
+                var_map,
+                variables,
+            );
+        *node_idx = builder.next_index();
 
         let gain = Self::parse_value(&comp.value).unwrap_or(1.0);
 
@@ -1222,29 +1229,18 @@ impl KicadFrontend {
             .cloned()
             .unwrap_or_else(|| format!("N-ctrl-{}", comp.reference));
 
-        let (out_plus, out_minus) = Self::get_or_create_nodes(
+        let mut builder = VariableBuilder::with_index(*node_idx);
+        let (out_plus, out_minus) = builder.get_or_create_pair(
             &out_plus_name,
             &out_minus_name,
+            Unit::Volt,
             var_map,
             variables,
-            node_idx,
         );
-
-        let ccvs_branch_var = Self::create_branch_variable(
-            &comp.reference,
-            Unit::Ampere,
-            var_map,
-            variables,
-            node_idx,
-        );
-
-        let controlling_branch = Self::create_branch_variable(
-            &ctrl_source_ref,
-            Unit::Ampere,
-            var_map,
-            variables,
-            node_idx,
-        );
+        let _ccvs_branch = builder.create_branch(&comp.reference, Unit::Ampere, var_map, variables);
+        let controlling_branch =
+            builder.create_branch(&ctrl_source_ref, Unit::Ampere, var_map, variables);
+        *node_idx = builder.next_index();
 
         let gain = Self::parse_value(&comp.value).unwrap_or(1.0);
 
@@ -1256,7 +1252,6 @@ impl KicadFrontend {
             Some(CCVSOptions { gain }),
         )));
 
-        let _ = ccvs_branch_var;
         Ok(())
     }
 

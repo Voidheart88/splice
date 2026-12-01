@@ -14,6 +14,7 @@ pub mod mosfet;
 pub mod pairs;
 pub mod resistor;
 pub mod summer;
+pub mod terminal_utils;
 pub mod triples;
 pub mod variable_utils;
 pub mod vsource;
