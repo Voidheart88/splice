@@ -1,0 +1,133 @@
+# Critical Fixes Tracker
+
+## Phase 1: Critical Bug Fixes (10 issues)
+
+### Status Legend
+- ⏳ Pending
+- 🔧 In Progress
+- ✅ Fixed
+- 🧪 Testing
+
+---
+
+## Critical Issues
+
+### 1. 🔴 BUG: NUMERIC_TWO = 10.0 (should be 2.0)
+- **File**: `src/spot.rs` line 10
+- **Impact**: Affects all AC analysis calculations
+- **Status**: ⏳ Pending
+- **Fix**: Change to `pub const NUMERIC_TWO: Numeric = 2.0;`
+- **Fixed in commit**: 
+- **Tested**: 
+
+### 2. 🔴 .unwrap() in CoupledInductorsBundle processing
+- **File**: `src/frontends/spice.rs` lines 582-606
+- **Impact**: Panics on invalid input
+- **Status**: ⏳ Pending
+- **Fix**: Replace with `ok_or_else()` error handling
+- **Fixed in commit**: 
+- **Tested**: 
+
+### 3. 🔴 #![allow(unused)] suppresses all warnings
+- **File**: `src/models/bjt/bjt0.rs` line 1
+- **Impact**: Hides real bugs
+- **Status**: ⏳ Pending
+- **Fix**: Remove and fix specific warnings
+- **Fixed in commit**: 
+- **Tested**: 
+
+### 4. 🔴 Missing feature gate
+- **File**: `src/bench_prelude.rs` lines 6-13
+- **Impact**: Exposes benchmark internals in public API
+- **Status**: ⏳ Pending
+- **Fix**: Add `#[cfg(feature = "bench-internals")]`
+- **Fixed in commit**: 
+- **Tested**: 
+
+### 5. 🔴 Variable index calculation bug
+- **File**: `src/models/controlled_sources/spice.rs` lines 56-86
+- **Impact**: Incorrect simulation results
+- **Status**: ⏳ Pending
+- **Fix**: Fix index calculation logic
+- **Fixed in commit**: 
+- **Tested**: 
+
+### 6. 🔴 Variable index bug (serde)
+- **File**: `src/models/controlled_sources/serde.rs` lines 67-109
+- **Impact**: Incorrect simulation results
+- **Status**: ⏳ Pending
+- **Fix**: Fix index calculation logic
+- **Fixed in commit**: 
+- **Tested**: 
+
+### 7. 🔴 Missing error handling
+- **File**: `src/models/controlled_sources/serde.rs` line 120
+- **Impact**: Cannot report errors, silent failures
+- **Status**: ⏳ Pending
+- **Fix**: Change `process()` to return `Result<(), FrontendError>`
+- **Fixed in commit**: 
+- **Tested**: 
+
+### 8. 🔴 AC admittance formula sign error
+- **File**: `src/models/coupled_inductors/mod.rs` lines 278-281
+- **Impact**: Physics error in AC analysis
+- **Status**: ⏳ Pending
+- **Fix**: Verify and correct formula
+- **Fixed in commit**: 
+- **Tested**: 
+
+### 9. 🔴 Wrong module name
+- **File**: `src/models/inductor/mod.rs` line 1
+- **Impact**: Documentation bug, confusion
+- **Status**: ⏳ Pending
+- **Fix**: Change to "The Inductor Module"
+- **Fixed in commit**: 
+- **Tested**: 
+
+### 10. 🔴 433-line simulation() method
+- **File**: `src/frontends/kicad.rs` lines 721-1154
+- **Impact**: Maintainability crisis, hard to debug
+- **Status**: ⏳ Pending
+- **Fix**: Split into component-specific methods
+- **Fixed in commit**: 
+- **Tested**: 
+
+---
+
+## Progress Summary
+
+| Status | Count | Percentage |
+|--------|-------|------------|
+| ✅ Fixed | 0 | 0% |
+| 🔧 In Progress | 0 | 0% |
+| ⏳ Pending | 10 | 100% |
+| 🧪 Tested | 0 | 0% |
+
+---
+
+## Fix Order
+
+1. **spot.rs** - NUMERIC_TWO constant (5 min fix, critical impact)
+2. **inductor/mod.rs** - Wrong module name (1 min fix)
+3. **bench_prelude.rs** - Feature gate (5 min fix)
+4. **spice.rs** - .unwrap() error handling (15 min fix)
+5. **controlled_sources/serde.rs** - Error handling + index bugs (30 min fix)
+6. **controlled_sources/spice.rs** - Index bugs (30 min fix)
+7. **bjt0.rs** - Remove allow(unused) (15 min + fix warnings)
+8. **coupled_inductors/mod.rs** - AC formula (20 min + verify)
+9. **kicad.rs** - Split simulation() method (2-3 hours)
+
+**Estimated Total Time**: 4-5 hours
+
+---
+
+## Verification Checklist
+
+After all fixes:
+- [ ] `cargo build` succeeds
+- [ ] `cargo test --lib` passes (418+ tests)
+- [ ] `cargo clippy -- -D warnings` has no errors
+- [ ] AC analysis tests pass (verify NUMERIC_TWO fix)
+- [ ] Coupled inductor tests pass
+- [ ] Controlled source tests pass
+- [ ] KiCad frontend tests pass

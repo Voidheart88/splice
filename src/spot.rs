@@ -6,8 +6,8 @@ pub type ComplexNumeric = Complex<Numeric>;
 /// Ten
 pub const NUMERIC_TEN: Numeric = 10.0;
 
-/// TWO
-pub const NUMERIC_TWO: Numeric = 10.0;
+/// Two
+pub const NUMERIC_TWO: Numeric = 2.0;
 
 /// Boltzmann constant J/K
 pub const KB: Numeric = 1.380_649e-23;

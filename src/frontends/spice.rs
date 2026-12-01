@@ -587,10 +587,24 @@ impl ProcessSpiceElement for CoupledInductorsBundle {
         _var_map: &mut HashMap<Arc<str>, usize>,
     ) -> Result<(), FrontendError> {
         let mut inner = element.into_inner();
-        let name = inner.next().unwrap().as_str();
-        let inductor1_name = inner.next().unwrap().as_str();
-        let inductor2_name = inner.next().unwrap().as_str();
-        let coupling_factor = inner.next().unwrap().as_str().parse::<Numeric>()?;
+        
+        let name = inner
+            .next()
+            .ok_or_else(|| FrontendError::ParseError("Missing name in coupled inductor definition".to_string()))?
+            .as_str();
+        let inductor1_name = inner
+            .next()
+            .ok_or_else(|| FrontendError::ParseError("Missing first inductor name in coupled inductor definition".to_string()))?
+            .as_str();
+        let inductor2_name = inner
+            .next()
+            .ok_or_else(|| FrontendError::ParseError("Missing second inductor name in coupled inductor definition".to_string()))?
+            .as_str();
+        let coupling_factor = inner
+            .next()
+            .ok_or_else(|| FrontendError::ParseError("Missing coupling factor in coupled inductor definition".to_string()))?
+            .as_str()
+            .parse::<Numeric>()?;
 
         // Create the coupled inductors bundle
         let coupled_inductors = CoupledInductorsBundle::new(

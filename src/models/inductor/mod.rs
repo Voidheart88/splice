@@ -1,4 +1,4 @@
-/// The Resistor Module. As every module this module encapsulates exerything regarding a resistor bundle
+/// The Inductor Module. As every module this module encapsulates everything regarding an inductor bundle
 /// This includes parsing from various formats as well as the conductance-behaviour.
 pub(crate) mod serde;
 pub(crate) mod spice;

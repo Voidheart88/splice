@@ -54,35 +54,25 @@ pub fn process_vcvs(
         .map_err(|_| FrontendError::ParseError("Invalid gain value for VCVS source".into()))?;
 
     // Create variables and add to var_map
-    let pos_var = Variable::new(Arc::from(pos_node.as_str()), Unit::Volt, variables.len());
-    let neg_var = Variable::new(
-        Arc::from(neg_node.as_str()),
-        Unit::Volt,
-        variables.len() + 1,
-    );
-    let ctrl_pos_var = Variable::new(
-        Arc::from(ctrl_pos_node.as_str()),
-        Unit::Volt,
-        variables.len() + 2,
-    );
-    let ctrl_neg_var = Variable::new(
-        Arc::from(ctrl_neg_node.as_str()),
-        Unit::Volt,
-        variables.len() + 3,
-    );
-
-    // Add variables to vectors and map
+    let pos_idx = variables.len();
+    let pos_var = Variable::new(Arc::from(pos_node.as_str()), Unit::Volt, pos_idx);
     variables.push(pos_var.clone());
-    var_map.insert(Arc::from(pos_node.as_str()), variables.len() - 1);
+    var_map.insert(Arc::from(pos_node.as_str()), pos_idx);
 
+    let neg_idx = variables.len();
+    let neg_var = Variable::new(Arc::from(neg_node.as_str()), Unit::Volt, neg_idx);
     variables.push(neg_var.clone());
-    var_map.insert(Arc::from(neg_node.as_str()), variables.len() - 1);
+    var_map.insert(Arc::from(neg_node.as_str()), neg_idx);
 
+    let ctrl_pos_idx = variables.len();
+    let ctrl_pos_var = Variable::new(Arc::from(ctrl_pos_node.as_str()), Unit::Volt, ctrl_pos_idx);
     variables.push(ctrl_pos_var.clone());
-    var_map.insert(Arc::from(ctrl_pos_node.as_str()), variables.len() - 1);
+    var_map.insert(Arc::from(ctrl_pos_node.as_str()), ctrl_pos_idx);
 
+    let ctrl_neg_idx = variables.len();
+    let ctrl_neg_var = Variable::new(Arc::from(ctrl_neg_node.as_str()), Unit::Volt, ctrl_neg_idx);
     variables.push(ctrl_neg_var.clone());
-    var_map.insert(Arc::from(ctrl_neg_node.as_str()), variables.len() - 1);
+    var_map.insert(Arc::from(ctrl_neg_node.as_str()), ctrl_neg_idx);
 
     // Create VCVS bundle
     let vcvs = VCVSBundle::new(
@@ -138,35 +128,25 @@ pub fn process_vccs(
     })?;
 
     // Create variables and add to var_map
-    let pos_var = Variable::new(Arc::from(pos_node.as_str()), Unit::Volt, variables.len());
-    let neg_var = Variable::new(
-        Arc::from(neg_node.as_str()),
-        Unit::Volt,
-        variables.len() + 1,
-    );
-    let ctrl_pos_var = Variable::new(
-        Arc::from(ctrl_pos_node.as_str()),
-        Unit::Volt,
-        variables.len() + 2,
-    );
-    let ctrl_neg_var = Variable::new(
-        Arc::from(ctrl_neg_node.as_str()),
-        Unit::Volt,
-        variables.len() + 3,
-    );
-
-    // Add variables to vectors and map
+    let pos_idx = variables.len();
+    let pos_var = Variable::new(Arc::from(pos_node.as_str()), Unit::Volt, pos_idx);
     variables.push(pos_var.clone());
-    var_map.insert(Arc::from(pos_node.as_str()), variables.len() - 1);
+    var_map.insert(Arc::from(pos_node.as_str()), pos_idx);
 
+    let neg_idx = variables.len();
+    let neg_var = Variable::new(Arc::from(neg_node.as_str()), Unit::Volt, neg_idx);
     variables.push(neg_var.clone());
-    var_map.insert(Arc::from(neg_node.as_str()), variables.len() - 1);
+    var_map.insert(Arc::from(neg_node.as_str()), neg_idx);
 
+    let ctrl_pos_idx = variables.len();
+    let ctrl_pos_var = Variable::new(Arc::from(ctrl_pos_node.as_str()), Unit::Volt, ctrl_pos_idx);
     variables.push(ctrl_pos_var.clone());
-    var_map.insert(Arc::from(ctrl_pos_node.as_str()), variables.len() - 1);
+    var_map.insert(Arc::from(ctrl_pos_node.as_str()), ctrl_pos_idx);
 
+    let ctrl_neg_idx = variables.len();
+    let ctrl_neg_var = Variable::new(Arc::from(ctrl_neg_node.as_str()), Unit::Volt, ctrl_neg_idx);
     variables.push(ctrl_neg_var.clone());
-    var_map.insert(Arc::from(ctrl_neg_node.as_str()), variables.len() - 1);
+    var_map.insert(Arc::from(ctrl_neg_node.as_str()), ctrl_neg_idx);
 
     // Create VCCS bundle
     let vccs = VCCSBundle::new(
