@@ -1,8 +1,11 @@
+pub(crate) mod frontend_utils;
 pub(crate) mod kicad;
 pub(crate) mod network;
 pub mod serde;
 pub(crate) mod spice;
 pub(crate) mod spice_parser_helpers;
+
+pub use frontend_utils::{VariableBuilder, build_simulation, validate_unique_elements};
 
 use std::collections::HashMap;
 use std::io;
