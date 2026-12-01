@@ -3,6 +3,7 @@ use std::sync::Arc;
 use num::Zero;
 
 use super::super::*;
+use crate::models::terminal_utils::match_two_terminal;
 
 /// A structure representing a Mos0 Mosfet.
 #[derive(Debug, Clone, PartialEq, PartialOrd)]
@@ -98,32 +99,41 @@ impl Mos0Bundle {
 
         let g0 = kp * v_gs_eff * v_gs_eff;
 
-        match (self.d_idx(), self.s_idx()) {
-            (None, None) => Triples::new(&[]),
-            (None, Some(s_idx)) => Triples::new(&[(s_idx, s_idx, g0)]),
-            (Some(d_idx), None) => Triples::new(&[(d_idx, d_idx, g0)]),
-            (Some(d_idx), Some(s_idx)) => Triples::new(&[
-                (d_idx, d_idx, g0),
-                (s_idx, s_idx, g0),
-                (d_idx, s_idx, -g0),
-                (s_idx, d_idx, -g0),
-            ]),
-        }
+        // Use terminal_utils for clean terminal matching
+        match_two_terminal(
+            self.d_idx(),
+            self.s_idx(),
+            |d, s| {
+                Triples::new(&[
+                    (d, d, g0),
+                    (s, s, g0),
+                    (d, s, -g0),
+                    (s, d, -g0),
+                ])
+            },
+            |d| Triples::new(&[(d, d, g0)]),
+            |s| Triples::new(&[(s, s, g0)]),
+            || Triples::new(&[]),
+        )
     }
 
     /// Returns a reference to the triples representing matrix A.
     pub fn triple_idx(&self) -> Option<TripleIdx<4>> {
-        match (self.d_idx(), self.s_idx()) {
-            (None, None) => Some(TripleIdx::new(&[])),
-            (None, Some(s_idx)) => Some(TripleIdx::new(&[(s_idx, s_idx)])),
-            (Some(d_idx), None) => Some(TripleIdx::new(&[(d_idx, d_idx)])),
-            (Some(d_idx), Some(s_idx)) => Some(TripleIdx::new(&[
-                (d_idx, d_idx),
-                (s_idx, s_idx),
-                (d_idx, s_idx),
-                (s_idx, d_idx),
-            ])),
-        }
+        match_two_terminal(
+            self.d_idx(),
+            self.s_idx(),
+            |d, s| {
+                Some(TripleIdx::new(&[
+                    (d, d),
+                    (s, s),
+                    (d, s),
+                    (s, d),
+                ]))
+            },
+            |d| Some(TripleIdx::new(&[(d, d)])),
+            |s| Some(TripleIdx::new(&[(s, s)])),
+            || Some(TripleIdx::new(&[])),
+        )
     }
 
     /// Returns a reference to the pairs representing vector b.
@@ -142,12 +152,15 @@ impl Mos0Bundle {
         let v_gs_eff = v_gs - vt0;
         let i_ds = kp * v_gs_eff;
 
-        match (self.d_idx(), self.s_idx()) {
-            (None, None) => Pairs::new(&[]),
-            (None, Some(s_idx)) => Pairs::new(&[(s_idx, -i_ds)]),
-            (Some(d_idx), None) => Pairs::new(&[(d_idx, i_ds)]),
-            (Some(d_idx), Some(s_idx)) => Pairs::new(&[(d_idx, i_ds), (s_idx, -i_ds)]),
-        }
+        // Use terminal_utils for clean terminal matching
+        match_two_terminal(
+            self.d_idx(),
+            self.s_idx(),
+            |d, s| Pairs::new(&[(d, i_ds), (s, -i_ds)]),
+            |d| Pairs::new(&[(d, i_ds)]),
+            |s| Pairs::new(&[(s, -i_ds)]),
+            || Pairs::new(&[]),
+        )
     }
 
     pub fn g_idx(&self) -> Option<usize> {
