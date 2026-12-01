@@ -14,14 +14,14 @@
 //! Each stage is implemented as a separate function for clarity and testability.
 
 use clap::Parser;
-use log::info;
+use log::{error, info};
 use miette::{Diagnostic, Result};
 use thiserror::Error;
 
 use splice::frontends::serde::{ProcessSerdeElement, SerdeCircuit, SerdeFormat};
-use splice::models::Variable;
+use splice::models::{Element, Variable};
 use splice::sim::Simulator;
-use splice::sim::simulation_result::SimulationResults;
+use splice::sim::{SimulatorError, simulation_result::SimulationResults};
 use splice::solver::{FaerSolver, FaerSparseSolver, NalgebraSolver, RSparseSolver, Solvers};
 
 // Import from modules directly (pub(crate) items accessible within crate)
