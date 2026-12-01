@@ -119,7 +119,7 @@ impl std::fmt::Debug for NalgebraSolver {
         writeln!(f, "NalgebraSolver {{")?;
 
         if self.a_mat.nrows() * self.a_mat.ncols() <= MAX_ITEMS {
-            writeln!(f, "  a_mat:\n{:?},", &self.a_mat)?;
+            writeln!(f, "  a_mat:\n{:?},", self.a_mat)?;
         } else {
             writeln!(
                 f,

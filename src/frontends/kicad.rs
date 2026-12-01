@@ -52,25 +52,25 @@ struct KicadGlobalLabel {
 
 /// Represents a hierarchical label - connects parent to child sheet
 #[derive(Debug, Clone)]
+#[allow(dead_code)]
 struct KicadHierarchicalLabel {
     name: String,
-    #[allow(dead_code)] // Parsed for future use
     shape: String,
 }
 
 /// Represents a sheet pin in a hierarchical sheet
 #[derive(Debug, Clone)]
+#[allow(dead_code)]
 struct KicadSheetPin {
     name: String,
-    #[allow(dead_code)] // Parsed for future use
     electrical_type: String,
 }
 
 /// Represents a hierarchical sheet - references a child schematic
 #[derive(Debug, Clone)]
+#[allow(dead_code)]
 struct KicadHierarchicalSheet {
     name: String,
-    #[allow(dead_code)] // Parsed for future use
     file: String,
     #[allow(dead_code)] // Parsed for future use
     pins: Vec<KicadSheetPin>,
@@ -583,9 +583,8 @@ impl KicadFrontend {
         }
         for comp in &schematic.components {
             for (pin_num, net_name) in &comp.pins {
-                if !net_map.contains_key(&format!("{}.{}", comp.reference, pin_num)) {
-                    net_map.insert(format!("{}.{}", comp.reference, pin_num), net_name.clone());
-                }
+                let key = format!("{}.{}", comp.reference, pin_num);
+                net_map.entry(key).or_insert_with(|| net_name.clone());
             }
         }
         net_map
@@ -701,98 +700,6 @@ impl KicadFrontend {
             .get(&key)
             .cloned()
             .unwrap_or_else(|| format!("N_{}_{}", ref_name, pin))
-    }
-
-    /// Helper to get or create variables for three nodes (BJT, MOSFET)
-    fn get_or_create_nodes_3(
-        node1_name: &str,
-        node2_name: &str,
-        node3_name: &str,
-        var_map: &mut HashMap<Arc<str>, usize>,
-        variables: &mut Vec<Variable>,
-        node_idx: &mut usize,
-    ) -> (Variable, Variable, Variable) {
-        let node1 = Self::get_or_create_node(node1_name, var_map, variables, node_idx);
-        let node2 = Self::get_or_create_node(node2_name, var_map, variables, node_idx);
-        let node3 = Self::get_or_create_node(node3_name, var_map, variables, node_idx);
-        (node1, node2, node3)
-    }
-
-    /// Helper to get or create variables for four nodes (controlled sources)
-    fn get_or_create_nodes_4(
-        node1_name: &str,
-        node2_name: &str,
-        node3_name: &str,
-        node4_name: &str,
-        var_map: &mut HashMap<Arc<str>, usize>,
-        variables: &mut Vec<Variable>,
-        node_idx: &mut usize,
-    ) -> (Variable, Variable, Variable, Variable) {
-        let node1 = Self::get_or_create_node(node1_name, var_map, variables, node_idx);
-        let node2 = Self::get_or_create_node(node2_name, var_map, variables, node_idx);
-        let node3 = Self::get_or_create_node(node3_name, var_map, variables, node_idx);
-        let node4 = Self::get_or_create_node(node4_name, var_map, variables, node_idx);
-        (node1, node2, node3, node4)
-    }
-
-    /// Helper to get or create a single variable
-    fn get_or_create_node(
-        node_name: &str,
-        var_map: &mut HashMap<Arc<str>, usize>,
-        variables: &mut Vec<Variable>,
-        node_idx: &mut usize,
-    ) -> Variable {
-        let node_arc: Arc<str> = node_name.into();
-        if let Some(&idx) = var_map.get(&node_arc) {
-            variables[idx].clone()
-        } else {
-            let idx = *node_idx;
-            let var = Variable::new(node_arc.clone(), Unit::Volt, idx);
-            var_map.insert(node_arc, idx);
-            *node_idx += 1;
-            variables.push(var.clone());
-            var
-        }
-    }
-
-    /// Helper to get or create variables for two nodes
-    fn get_or_create_nodes(
-        node_plus_name: &str,
-        node_minus_name: &str,
-        var_map: &mut HashMap<Arc<str>, usize>,
-        variables: &mut Vec<Variable>,
-        node_idx: &mut usize,
-    ) -> (Variable, Variable) {
-        // Get or create node_plus variable
-        let node_plus_arc: Arc<str> = node_plus_name.into();
-        let node_plus_idx = if let Some(&idx) = var_map.get(&node_plus_arc) {
-            idx
-        } else {
-            let idx = *node_idx;
-            let var = Variable::new(node_plus_arc.clone(), Unit::Volt, idx);
-            var_map.insert(node_plus_arc, idx);
-            variables.push(var);
-            *node_idx += 1;
-            idx
-        };
-
-        // Get or create node_minus variable
-        let node_minus_arc: Arc<str> = node_minus_name.into();
-        let node_minus_idx = if let Some(&idx) = var_map.get(&node_minus_arc) {
-            idx
-        } else {
-            let idx = *node_idx;
-            let var = Variable::new(node_minus_arc.clone(), Unit::Volt, idx);
-            var_map.insert(node_minus_arc, idx);
-            variables.push(var);
-            *node_idx += 1;
-            idx
-        };
-
-        (
-            variables[node_plus_idx].clone(),
-            variables[node_minus_idx].clone(),
-        )
     }
 
     /// Check if a component pin is marked as no-connect
@@ -1254,28 +1161,6 @@ impl KicadFrontend {
 
         Ok(())
     }
-
-    /// Helper to create branch variables for MNA
-    fn create_branch_variable(
-        name: &str,
-        unit: Unit,
-        var_map: &mut HashMap<Arc<str>, usize>,
-        variables: &mut Vec<Variable>,
-        node_idx: &mut usize,
-    ) -> Variable {
-        let branch_name = format!("{}#branch", name);
-        let branch_arc: Arc<str> = branch_name.into();
-        if let Some(&idx) = var_map.get(&branch_arc) {
-            variables[idx].clone()
-        } else {
-            let idx = *node_idx;
-            let var = Variable::new(branch_arc.clone(), unit, idx);
-            var_map.insert(branch_arc, idx);
-            *node_idx += 1;
-            variables.push(var.clone());
-            var
-        }
-    }
 }
 
 impl Frontend for KicadFrontend {
@@ -1285,32 +1170,23 @@ impl Frontend for KicadFrontend {
         let schematic = self.parse_schematic()?;
         let net_map = Self::build_net_map(&schematic);
 
-        // Process all components functionally using fold to carry state
-        let (elements, variables, _var_map, _final_idx) = schematic
-            .components
-            .iter()
-            .fold(
-                Ok::<_, FrontendError>((
-                    Vec::new(),
-                    Vec::new(),
-                    HashMap::new(),
-                    0usize,
-                )),
-                |result, comp| {
-                    result.and_then(|(mut elements, mut variables, mut var_map, mut node_idx)| {
-                        Self::process_component(
-                            comp,
-                            &net_map,
-                            &schematic.no_connects,
-                            &mut elements,
-                            &mut variables,
-                            &mut var_map,
-                            &mut node_idx,
-                        )?;
-                        Ok((elements, variables, var_map, node_idx))
-                    })
-                },
+        // Process all components
+        let mut elements = Vec::new();
+        let mut variables = Vec::new();
+        let mut var_map = HashMap::new();
+        let mut node_idx = 0usize;
+
+        for comp in &schematic.components {
+            Self::process_component(
+                comp,
+                &net_map,
+                &schematic.no_connects,
+                &mut elements,
+                &mut variables,
+                &mut var_map,
+                &mut node_idx,
             )?;
+        }
 
         // Validate unique element names functionally
         let mut seen_names = HashSet::new();

@@ -20,7 +20,7 @@ pub struct Mos0Bundle {
 pub struct Mos0Options {
     /// Vt0 threshold Voltage
     vt0: Numeric,
-    /// Tranceconductance
+    /// Transconductance
     kp: Numeric,
 }
 

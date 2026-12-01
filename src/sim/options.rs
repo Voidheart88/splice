@@ -114,12 +114,12 @@ impl Serialize for SimulationOption {
             .serialize(serializer),
             SimulationOption::GMin(value) => GMinWrapper {
                 r#type: "gmin",
-                value: *value as f64,
+                value: *value,
             }
             .serialize(serializer),
             SimulationOption::RShunt(value) => RShuntWrapper {
                 r#type: "rshunt",
-                value: *value as f64,
+                value: *value,
             }
             .serialize(serializer),
         }

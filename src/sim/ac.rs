@@ -61,10 +61,7 @@ impl<SO: Solver> AcSimulation<SO> for Simulator<SO> {
             self.build_ac_a_mat(freq);
             self.build_ac_b_vec(freq);
 
-            let x_new = match self.solver.solve_cplx().cloned() {
-                Ok(solution) => solution,
-                Err(err) => return Err(err.into()),
-            };
+            let x_new = self.solver.solve_cplx().cloned()?;
 
             let x_new = self.add_complex_var_name(x_new);
 

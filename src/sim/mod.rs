@@ -131,11 +131,8 @@ impl<SO: Solver> Simulator<SO> {
             ..Default::default()
         };
         for com in commands {
-            let error = self.execute_command(&com);
-            match error {
-                Ok(res) => results.results.push(res),
-                Err(err) => return Err(err),
-            }
+            let res = self.execute_command(&com)?;
+            results.results.push(res);
         }
 
         Ok(results)
