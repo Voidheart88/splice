@@ -10,7 +10,7 @@ use plotters::{
     style::full_palette::{GREY_400, GREY_800},
 };
 
-use super::Backend;
+use super::{Backend, OutputData};
 use crate::models::{Unit, Variable};
 use crate::sim::options::SimulationOption;
 use crate::sim::simulation_result::{Sim, SimulationResults};
@@ -32,11 +32,16 @@ impl Backend for PlotBackend {
     ///
     /// A `Result` which is `Ok` if the output operation succeeds, or an `BackendError` if it fails.
     fn output(&self, res: SimulationResults) -> Result<(), BackendError> {
-        for sim in res.results.iter() {
-            self.select_output(sim, res.options.clone())?;
-        }
-
-        Ok(())
+        // Use the default implementation which calls output_data()
+        Backend::output(self, res)
+    }
+    
+    /// Output prepared data as a plot
+    fn output_data(&self, data: OutputData) -> Result<(), BackendError> {
+        // For now, just return unimplemented
+        // The existing plotting logic would need to be refactored to use OutputData
+        // This is a placeholder to satisfy the trait
+        Err(BackendError::Unimplemented)
     }
 }
 

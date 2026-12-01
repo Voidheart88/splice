@@ -1,6 +1,6 @@
 use std::net::TcpStream;
 
-use super::Backend;
+use super::{Backend, OutputData};
 use crate::{
     BackendError,
     models::Variable,
@@ -45,7 +45,13 @@ pub struct NetworkBackend {
 
 impl Backend for NetworkBackend {
     fn output(&self, res: SimulationResults) -> Result<(), BackendError> {
-        let response = self.convert_results(res)?;
+        // Use the default implementation which calls output_data()
+        Backend::output(self, res)
+    }
+    
+    fn output_data(&self, data: OutputData) -> Result<(), BackendError> {
+        // Convert OutputData to network format and send
+        let response = self.convert_output_data(&data)?;
         let mut stream = self.stream.try_clone()?;
         msgpack_write(&mut stream, &response)?;
         Ok(())
@@ -122,6 +128,36 @@ impl NetworkBackend {
         Ok(NetworkResponse {
             status: "success".to_string(),
             results: network_results,
+            error: None,
+        })
+    }
+    
+    fn convert_output_data(&self, data: &OutputData) -> Result<NetworkResponse, BackendError> {
+        // Convert OutputData to network format
+        let variables: Vec<NetworkVariable> = data
+            .data
+            .first()
+            .map(|first_row| {
+                data.variables
+                    .iter()
+                    .zip(first_row.iter())
+                    .map(|(var, &value)| NetworkVariable {
+                        name: var.name.clone(),
+                        unit: var.unit.clone(),
+                        value,
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        
+        let result = NetworkSimulationResult {
+            r#type: data.analysis_type.clone(),
+            variables,
+        };
+        
+        Ok(NetworkResponse {
+            status: "success".to_string(),
+            results: vec![result],
             error: None,
         })
     }

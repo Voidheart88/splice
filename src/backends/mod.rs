@@ -1,17 +1,19 @@
 mod csv;
 mod network;
+mod pipeline;
 mod plot;
 mod raw;
+
+pub use csv::CsvBackend;
+pub use network::NetworkBackend;
+pub use pipeline::{OutputData, prepare_output};
+pub use plot::PlotBackend;
+pub use raw::RawBackend;
 
 use clap::ValueEnum;
 use miette::Diagnostic;
 use plotters::drawing::DrawingAreaErrorKind;
 use thiserror::Error;
-
-pub use csv::CsvBackend;
-pub use network::NetworkBackend;
-pub use plot::PlotBackend;
-pub use raw::RawBackend;
 
 use crate::sim::simulation_result::SimulationResults;
 
@@ -71,17 +73,65 @@ pub enum Backends {
 }
 
 /// Trait for various output types.
+///
+/// # Transformation Pipeline
+///
+/// Backends follow a clear transformation pattern:
+///
+/// ```text
+/// SimulationResults → OutputData → File/Network
+/// ```
+///
+/// Implementations should:
+/// 1. Implement `output_data()` for the actual output logic
+/// 2. Optionally override `output()` for custom preparation
+///
+/// # Example
+///
+/// ```rust
+/// impl Backend for MyBackend {
+///     fn output_data(&self, data: OutputData) -> Result<(), BackendError> {
+///         // Write data to file/network/etc.
+///     }
+/// }
+/// ```
 pub trait Backend {
-    /// Performs the output for the given simulation results.
+    /// Perform output for pre-prepared output data
+    ///
+    /// This is the primary method to implement. It receives
+    /// backend-agnostic output data and writes it to the destination.
     ///
     /// # Parameters
     ///
-    /// - `res`: The simulation results to be output.
+    /// - `data`: Output data to write
     ///
     /// # Returns
     ///
-    /// A `Result` which is `Ok` if the output was successful, or an `BackendError` if an error occurred.
-    fn output(&self, res: SimulationResults) -> Result<(), BackendError>;
+    /// A `Result` which is `Ok` if the output was successful,
+    /// or an `BackendError` if an error occurred.
+    fn output_data(&self, data: OutputData) -> Result<(), BackendError>;
+    
+    /// Perform output for simulation results
+    ///
+    /// This is a convenience method that prepares the output data
+    /// and then calls `output_data()`. Override this if you need
+    /// custom preparation logic.
+    ///
+    /// # Parameters
+    ///
+    /// - `results`: Simulation results to output
+    ///
+    /// # Returns
+    ///
+    /// A `Result` which is `Ok` if the output was successful,
+    /// or an `BackendError` if an error occurred.
+    fn output(&self, results: SimulationResults) -> Result<(), BackendError> {
+        let output_data_list = prepare_output(&results);
+        for data in output_data_list {
+            self.output_data(data)?;
+        }
+        Ok(())
+    }
 }
 
 #[cfg(test)]
