@@ -200,27 +200,20 @@ pub fn process_cccs(
         .map_err(|_| FrontendError::ParseError("Invalid gain value for CCCS source".into()))?;
 
     // Create variables and add to var_map
-    let pos_var = Variable::new(Arc::from(pos_node.as_str()), Unit::Volt, variables.len());
-    let neg_var = Variable::new(
-        Arc::from(neg_node.as_str()),
-        Unit::Volt,
-        variables.len() + 1,
-    );
-    let ctrl_branch_var = Variable::new(
-        Arc::from(ctrl_branch_node.as_str()),
-        Unit::Volt,
-        variables.len() + 2,
-    );
-
-    // Add variables to vectors and map
+    let pos_idx = variables.len();
+    let pos_var = Variable::new(Arc::from(pos_node.as_str()), Unit::Volt, pos_idx);
     variables.push(pos_var.clone());
-    var_map.insert(Arc::from(pos_node.as_str()), variables.len() - 1);
+    var_map.insert(Arc::from(pos_node.as_str()), pos_idx);
 
+    let neg_idx = variables.len();
+    let neg_var = Variable::new(Arc::from(neg_node.as_str()), Unit::Volt, neg_idx);
     variables.push(neg_var.clone());
-    var_map.insert(Arc::from(neg_node.as_str()), variables.len() - 1);
+    var_map.insert(Arc::from(neg_node.as_str()), neg_idx);
 
+    let ctrl_branch_idx = variables.len();
+    let ctrl_branch_var = Variable::new(Arc::from(ctrl_branch_node.as_str()), Unit::Volt, ctrl_branch_idx);
     variables.push(ctrl_branch_var.clone());
-    var_map.insert(Arc::from(ctrl_branch_node.as_str()), variables.len() - 1);
+    var_map.insert(Arc::from(ctrl_branch_node.as_str()), ctrl_branch_idx);
 
     // Create CCCS bundle
     let cccs = CCCSBundle::new(
@@ -273,27 +266,20 @@ pub fn process_ccvs(
         .map_err(|_| FrontendError::ParseError("Invalid gain value for CCVS source".into()))?;
 
     // Create variables and add to var_map
-    let pos_var = Variable::new(Arc::from(pos_node.as_str()), Unit::Volt, variables.len());
-    let neg_var = Variable::new(
-        Arc::from(neg_node.as_str()),
-        Unit::Volt,
-        variables.len() + 1,
-    );
-    let ctrl_branch_var = Variable::new(
-        Arc::from(ctrl_branch_node.as_str()),
-        Unit::Volt,
-        variables.len() + 2,
-    );
-
-    // Add variables to vectors and map
+    let pos_idx = variables.len();
+    let pos_var = Variable::new(Arc::from(pos_node.as_str()), Unit::Volt, pos_idx);
     variables.push(pos_var.clone());
-    var_map.insert(Arc::from(pos_node.as_str()), variables.len() - 1);
+    var_map.insert(Arc::from(pos_node.as_str()), pos_idx);
 
+    let neg_idx = variables.len();
+    let neg_var = Variable::new(Arc::from(neg_node.as_str()), Unit::Volt, neg_idx);
     variables.push(neg_var.clone());
-    var_map.insert(Arc::from(neg_node.as_str()), variables.len() - 1);
+    var_map.insert(Arc::from(neg_node.as_str()), neg_idx);
 
+    let ctrl_branch_idx = variables.len();
+    let ctrl_branch_var = Variable::new(Arc::from(ctrl_branch_node.as_str()), Unit::Volt, ctrl_branch_idx);
     variables.push(ctrl_branch_var.clone());
-    var_map.insert(Arc::from(ctrl_branch_node.as_str()), variables.len() - 1);
+    var_map.insert(Arc::from(ctrl_branch_node.as_str()), ctrl_branch_idx);
 
     // Create CCVS bundle
     let ccvs = CCVSBundle::new(
