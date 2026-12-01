@@ -20,7 +20,6 @@
 //! });
 //! ```
 
-use crate::models::Triples;
 use num::Zero;
 
 /// Configuration for a two-terminal device (diode)

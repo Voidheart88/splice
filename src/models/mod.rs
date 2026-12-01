@@ -13,6 +13,7 @@ pub mod isource_step;
 pub mod mosfet;
 pub mod pairs;
 pub mod resistor;
+pub mod spice_utils;
 pub mod summer;
 pub mod terminal_utils;
 pub mod triples;
