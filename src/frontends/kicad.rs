@@ -1,3 +1,18 @@
+//! KiCad Frontend - Parse KiCad schematics into Simulation
+//!
+//! # Transformation Pipeline
+//!
+//! ```text
+//! File → Schematic → Components → Elements + Variables → Simulation
+//! ```
+//!
+//! # Example
+//!
+//! ```rust
+//! let frontend = KicadFrontend::new();
+//! let simulation = frontend.simulation()?;
+//! ```
+
 use std::collections::{HashMap, HashSet};
 use std::fs::File;
 use std::io::Read;
@@ -8,7 +23,7 @@ use pest::Parser;
 use pest::iterators::Pair;
 use pest_derive::Parser;
 
-use super::{Frontend, FrontendError, Simulation};
+use super::{Frontend, FrontendError, Simulation, validate_unique_elements};
 use crate::frontends::{CapacitorBundle, Element, InductorBundle, ResistorBundle};
 use crate::models::bjt::{Bjt0Bundle, Bjt0Options};
 use crate::models::controlled_sources::{
@@ -1164,13 +1179,58 @@ impl KicadFrontend {
 }
 
 impl Frontend for KicadFrontend {
+    /// Transform KiCad schematic file into Simulation
+    ///
+    /// # Transformation Pipeline
+    ///
+    /// ```text
+    /// File → Schematic → Components → Elements + Variables → Simulation
+    /// ```
     fn simulation(&self) -> Result<Simulation, FrontendError> {
         trace!("Parsing KiCad schematic: {}", self.pth);
 
+        // Stage 1: Parse schematic file
         let schematic = self.parse_schematic()?;
+        
+        // Stage 2: Build net map (net names → node names)
         let net_map = Self::build_net_map(&schematic);
+        
+        // Stage 3: Process components (components → elements + variables)
+        let (elements, variables) = self.process_components(&schematic, &net_map)?;
+        
+        // Stage 4: Validate
+        validate_unique_elements(&elements)?;
+        
+        // Stage 5: Extract commands (or default to .op)
+        let commands = if !schematic.simulation_commands.is_empty() {
+            schematic.simulation_commands.clone()
+        } else {
+            vec![SimulationCommand::Op]
+        };
+        
+        trace!(
+            "KiCad schematic parsed: {} elements, {} nodes",
+            elements.len(),
+            variables.len()
+        );
 
-        // Process all components
+        // Stage 6: Assemble simulation
+        Ok(Simulation {
+            commands,
+            options: Vec::new(),
+            elements,
+            variables,
+        })
+    }
+}
+
+impl KicadFrontend {
+    /// Process all components and extract elements and variables
+    fn process_components(
+        &self,
+        schematic: &KicadSchematic,
+        net_map: &HashMap<String, String>,
+    ) -> Result<(Vec<Element>, Vec<Variable>), FrontendError> {
         let mut elements = Vec::new();
         let mut variables = Vec::new();
         let mut var_map = HashMap::new();
@@ -1179,7 +1239,7 @@ impl Frontend for KicadFrontend {
         for comp in &schematic.components {
             Self::process_component(
                 comp,
-                &net_map,
+                net_map,
                 &schematic.no_connects,
                 &mut elements,
                 &mut variables,
@@ -1187,34 +1247,7 @@ impl Frontend for KicadFrontend {
                 &mut node_idx,
             )?;
         }
-
-        // Validate unique element names functionally
-        let mut seen_names = HashSet::new();
-        for ele in &elements {
-            let name = ele.name();
-            if !seen_names.insert(name.clone()) {
-                return Err(FrontendError::ElementDouble(name.to_string()));
-            }
-        }
-
-        trace!(
-            "KiCad schematic parsed: {} elements, {} nodes",
-            elements.len(),
-            variables.len()
-        );
-
-        // Use parsed simulation commands or default to .op
-        let commands = if !schematic.simulation_commands.is_empty() {
-            schematic.simulation_commands.clone()
-        } else {
-            vec![SimulationCommand::Op]
-        };
-
-        Ok(Simulation {
-            commands,
-            options: Vec::new(),
-            elements,
-            variables,
-        })
+        
+        Ok((elements, variables))
     }
 }

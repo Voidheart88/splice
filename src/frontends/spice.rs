@@ -1,3 +1,18 @@
+//! SPICE Frontend - Parse SPICE netlists into Simulation
+//!
+//! # Transformation Pipeline
+//!
+//! ```text
+//! File → String → Tokens → Elements + Commands + Options → Simulation
+//! ```
+//!
+//! # Example
+//!
+//! ```rust
+//! let frontend = SpiceFrontend::new("circuit.cir".to_string());
+//! let simulation = frontend.simulation()?;
+//! ```
+
 use std::collections::{HashMap, HashSet};
 use std::fs::File;
 use std::io::Read;
@@ -13,7 +28,7 @@ use super::{
     GainBundle, ISourceBundle, InductorBundle, Mos0Bundle, ResistorBundle, Unit, VCCSBundle,
     VCVSBundle, Variable,
 };
-use crate::frontends::{Frontend, FrontendError, Simulation};
+use super::{Frontend, FrontendError, Simulation, validate_unique_elements};
 use crate::models::VSourceBundle;
 use crate::models::vsource_sine::VSourceSinBundle;
 use crate::models::vsource_step::VSourceStepBundle;
@@ -28,18 +43,6 @@ pub struct SpiceParser;
 #[derive(Debug)]
 pub struct SpiceFrontend {
     pth: String,
-}
-
-fn validate_unique_elements(elements: &[Element]) -> Result<(), FrontendError> {
-    let mut names = HashSet::new();
-    elements.iter().try_for_each(|ele| {
-        let ele_name = ele.name();
-        if names.insert(ele_name.clone()) {
-            Ok(())
-        } else {
-            Err(FrontendError::ElementDouble(ele_name.to_string()))
-        }
-    })
 }
 
 impl SpiceFrontend {
@@ -84,21 +87,60 @@ impl SpiceFrontend {
 }
 
 impl Frontend for SpiceFrontend {
+    /// Transform SPICE netlist file into Simulation
+    ///
+    /// # Transformation Pipeline
+    ///
+    /// ```text
+    /// File → String → Tokens → Elements + Commands + Options → Simulation
+    /// ```
     fn simulation(&self) -> Result<Simulation, FrontendError> {
+        // Stage 1: Read file
         let mut circuit_string = String::new();
         File::open(&self.pth)?.read_to_string(&mut circuit_string)?;
+        
+        // Stage 2: Parse tokens
         trace!("Parse Schematic!");
-        let parse_result = SpiceParser::parse(Rule::SPICE, &circuit_string)?
-            .next()
-            .ok_or(FrontendError::ParseError("unexpected file end".into()))?;
+        let tokens = self.parse_tokens(&circuit_string)?;
+        
+        // Stage 3: Process directives (tokens → elements + commands + options)
+        let (elements, variables, commands, options) = 
+            self.process_directives(tokens)?;
+        
+        // Stage 4: Validate
+        trace!("Check Schematic!");
+        validate_unique_elements(&elements)?;
+        
+        // Stage 5: Assemble simulation
+        Ok(Simulation {
+            commands,
+            options,
+            elements,
+            variables,
+        })
+    }
+}
 
+impl SpiceFrontend {
+    /// Parse SPICE string into tokens
+    fn parse_tokens<'a>(&self, circuit_string: &'a str) -> Result<Pair<'a, Rule>, FrontendError> {
+        SpiceParser::parse(Rule::SPICE, circuit_string)?
+            .next()
+            .ok_or(FrontendError::ParseError("unexpected file end".into()))
+    }
+    
+    /// Process all directives and extract components
+    fn process_directives(
+        &self,
+        tokens: Pair<Rule>,
+    ) -> Result<(Vec<Element>, Vec<Variable>, Vec<SimulationCommand>, Vec<SimulationOption>), FrontendError> {
         let mut commands = Vec::new();
         let mut options = Vec::new();
         let mut elements = Vec::new();
         let mut variables = Vec::new();
         let mut var_map = HashMap::new();
-
-        parse_result
+        
+        tokens
             .into_inner()
             .filter(|pair| pair.as_rule() == Rule::DIRECTIVE)
             .try_for_each(|pair| {
@@ -111,21 +153,9 @@ impl Frontend for SpiceFrontend {
                     &mut var_map,
                 )
             })?;
-
-        trace!("Check Schematic!");
-        // Ensure all element names are unique
-        validate_unique_elements(&elements)?;
-
-        Ok(Simulation {
-            commands,
-            options,
-            elements,
-            variables,
-        })
+        
+        Ok((elements, variables, commands, options))
     }
-}
-
-impl SpiceFrontend {
     pub fn new(pth: String) -> Self {
         SpiceFrontend { pth }
     }

@@ -387,9 +387,3 @@ Before merging:
 
 ---
 
-## References
-
-- [TRANSFORMATION_PIPELINE.md](./TRANSFORMATION_PIPELINE.md) - Architecture details
-- [PHASE1_PROGRESS.md](./PHASE1_PROGRESS.md) - Critical fixes completed
-- [PHASE2_PROGRESS.md](./PHASE2_PROGRESS.md) - DRY refactoring completed
-- [CODE_QUALITY_FINDINGS.md](./CODE_QUALITY_FINDINGS.md) - Original audit findings

@@ -1,3 +1,20 @@
+//! Network Frontend - Receive circuits over TCP network connection
+//!
+//! # Transformation Pipeline
+//!
+//! ```text
+//! Network → MessagePack → SerdeCircuit → Simulation
+//! ```
+//!
+//! This frontend accepts TCP connections and receives serialized circuits.
+//!
+//! # Example
+//!
+//! ```rust
+//! let frontend = NetworkFrontend::new(8080)?;
+//! let simulation = frontend.simulation()?; // Blocks until connection received
+//! ```
+
 use std::collections::HashMap;
 use std::net::TcpListener;
 use std::sync::Arc;
@@ -17,14 +34,25 @@ pub struct NetworkFrontend {
 }
 
 impl Frontend for NetworkFrontend {
+    /// Transform network-received circuit into Simulation
+    ///
+    /// # Transformation Pipeline
+    ///
+    /// ```text
+    /// TCP Stream → MessagePack → SerdeCircuit → Simulation
+    /// ```
+    ///
+    /// # Note
+    ///
+    /// This method blocks until a connection is received.
     fn simulation(&self) -> Result<Simulation, FrontendError> {
-        // Accept incoming connection
+        // Stage 1: Accept connection
         let (stream, _) = self.listener.accept()?;
 
-        // Receive MessagePack data
+        // Stage 2: Receive MessagePack data
         let circuit: SerdeCircuit = from_read(&stream)?;
 
-        // Convert to internal simulation format
+        // Stage 3: Convert to internal simulation format
         self.convert_circuit(circuit)
     }
 }

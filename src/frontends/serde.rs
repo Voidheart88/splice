@@ -1,3 +1,21 @@
+//! Serde Frontend - Parse serialized circuit descriptions (YAML/JSON)
+//!
+//! # Transformation Pipeline
+//!
+//! ```text
+//! File → Deserialize → SerdeCircuit → Simulation
+//! ```
+//!
+//! This frontend is simple because the data is already structured.
+//! The heavy lifting is done by serde deserialization.
+//!
+//! # Example
+//!
+//! ```rust
+//! let frontend = SerdeFrontend::try_new_from_path("circuit.yaml", SerdeFormat::Yaml)?;
+//! let simulation = frontend.simulation()?;
+//! ```
+
 use std::collections::HashMap;
 use std::fs::File;
 use std::io::Read;
@@ -335,6 +353,13 @@ impl From<SerdeOption> for SimulationOption {
 }
 
 impl Frontend for SerdeFrontend {
+    /// Transform deserialized circuit into Simulation
+    ///
+    /// # Transformation
+    ///
+    /// `SerdeCircuit → Simulation`
+    ///
+    /// This is a simple pass-through since the data is already structured.
     fn simulation(&self) -> Result<Simulation, FrontendError> {
         Ok(Simulation {
             commands: self.commands.clone(),
