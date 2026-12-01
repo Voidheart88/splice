@@ -13,7 +13,7 @@ use plotters::{
 use super::{Backend, OutputData};
 use crate::models::{Unit, Variable};
 use crate::sim::options::SimulationOption;
-use crate::sim::simulation_result::{Sim, SimulationResults};
+use crate::sim::simulation_result::Sim;
 use crate::{backends::BackendError, spot::*};
 
 /// A struct for handling plot output of simulation results.
@@ -22,22 +22,8 @@ pub struct PlotBackend {
 }
 
 impl Backend for PlotBackend {
-    /// Outputs the simulation results as a plot.
-    ///
-    /// # Parameters
-    ///
-    /// - `res`: The `SimulationResult` to be output.
-    ///
-    /// # Returns
-    ///
-    /// A `Result` which is `Ok` if the output operation succeeds, or an `BackendError` if it fails.
-    fn output(&self, res: SimulationResults) -> Result<(), BackendError> {
-        // Use the default implementation which calls output_data()
-        Backend::output(self, res)
-    }
-    
     /// Output prepared data as a plot
-    fn output_data(&self, data: OutputData) -> Result<(), BackendError> {
+    fn output_data(&self, _data: OutputData) -> Result<(), BackendError> {
         // For now, just return unimplemented
         // The existing plotting logic would need to be refactored to use OutputData
         // This is a placeholder to satisfy the trait

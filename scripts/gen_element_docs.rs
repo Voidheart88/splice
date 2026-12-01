@@ -5,7 +5,7 @@
 ///
 /// Usage: cargo run --bin gen_element_docs
 use std::fs;
-use std::io::{self, BufRead, Write};
+use std::io::{self, BufRead};
 use std::path::{Path, PathBuf};
 
 /// Represents an extracted element documentation
