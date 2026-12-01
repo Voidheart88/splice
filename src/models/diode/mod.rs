@@ -8,6 +8,7 @@ use std::sync::Arc;
 use num::{One, Zero};
 
 use super::*;
+use crate::models::terminal_utils::match_two_terminal;
 use crate::spot::*;
 
 /// A structure representing a Diode with all their options.
@@ -89,46 +90,51 @@ impl DiodeBundle {
         let cond = (self.value.is * (Numeric::exp(v_diode / (self.value.n * UT)) - Numeric::one()))
             / (self.value.n * UT);
 
-        let a_idx = if let Some(idx) = self.a_idx() {
-            idx
-        } else {
-            // If anode doesn't exist, diode is connected to ground through cathode
-            let c_idx = self
-                .c_idx()
-                .expect("Diode must have at least one node connected");
-            return Triples::new(&[(c_idx, c_idx, cond)]);
-        };
-        let c_idx = if let Some(idx) = self.c_idx() {
-            idx
-        } else {
-            // If cathode doesn't exist, diode is connected to ground through anode
-            let a_idx = self
-                .a_idx()
-                .expect("Diode must have at least one node connected");
-            return Triples::new(&[(a_idx, a_idx, cond)]);
-        };
-
-        Triples::new(&[
-            (a_idx, a_idx, cond),
-            (c_idx, c_idx, cond),
-            (a_idx, c_idx, -cond),
-            (c_idx, a_idx, -cond),
-        ])
+        // Use terminal_utils for clean terminal matching
+        match_two_terminal(
+            self.a_idx(),
+            self.c_idx(),
+            |a_idx, c_idx| {
+                // Both terminals connected
+                Triples::new(&[
+                    (a_idx, a_idx, cond),
+                    (c_idx, c_idx, cond),
+                    (a_idx, c_idx, -cond),
+                    (c_idx, a_idx, -cond),
+                ])
+            },
+            |a_idx| {
+                // Only anode connected
+                Triples::new(&[(a_idx, a_idx, cond)])
+            },
+            |c_idx| {
+                // Only cathode connected
+                Triples::new(&[(c_idx, c_idx, cond)])
+            },
+            || {
+                // No terminals connected
+                Triples::new(&[])
+            },
+        )
     }
 
     /// Returns a reference to the triples representing matrix A.
     pub fn triple_idx(&self) -> Option<TripleIdx<4>> {
-        match (self.a_idx(), self.c_idx()) {
-            (None, None) => None,
-            (None, Some(idx_1)) => Some(TripleIdx::new(&[(idx_1, idx_1)])),
-            (Some(idx_0), None) => Some(TripleIdx::new(&[(idx_0, idx_0)])),
-            (Some(idx_0), Some(idx_1)) => Some(TripleIdx::new(&[
-                (idx_0, idx_0),
-                (idx_1, idx_1),
-                (idx_0, idx_1),
-                (idx_1, idx_0),
-            ])),
-        }
+        match_two_terminal(
+            self.a_idx(),
+            self.c_idx(),
+            |a_idx, c_idx| {
+                Some(TripleIdx::new(&[
+                    (a_idx, a_idx),
+                    (c_idx, c_idx),
+                    (a_idx, c_idx),
+                    (c_idx, a_idx),
+                ]))
+            },
+            |a_idx| Some(TripleIdx::new(&[(a_idx, a_idx)])),
+            |c_idx| Some(TripleIdx::new(&[(c_idx, c_idx)])),
+            || None,
+        )
     }
 
     /// Returns a reference to the pairs representing vector b.
@@ -152,27 +158,15 @@ impl DiodeBundle {
         let cc = -cond * v_diode
             - self.value.is * (Numeric::exp(v_diode / (self.value.n * UT)) - Numeric::one());
 
-        let a_idx = if let Some(idx) = self.a_idx() {
-            idx
-        } else {
-            // If anode doesn't exist, diode is connected to ground through cathode
-            let c_idx = self
-                .c_idx()
-                .expect("Diode must have at least one node connected");
-            return Pairs::new(&[(c_idx, cc)]);
-        };
-
-        let c_idx = if let Some(idx) = self.c_idx() {
-            idx
-        } else {
-            // If cathode doesn't exist, diode is connected to ground through anode
-            let a_idx = self
-                .a_idx()
-                .expect("Diode must have at least one node connected");
-            return Pairs::new(&[(a_idx, ca)]);
-        };
-
-        Pairs::new(&[(a_idx, ca), (c_idx, cc)])
+        // Use terminal_utils for clean terminal matching
+        match_two_terminal(
+            self.a_idx(),
+            self.c_idx(),
+            |a_idx, c_idx| Pairs::new(&[(a_idx, ca), (c_idx, cc)]),
+            |a_idx| Pairs::new(&[(a_idx, ca)]),
+            |c_idx| Pairs::new(&[(c_idx, cc)]),
+            || Pairs::new(&[]),
+        )
     }
 
     pub fn a_idx(&self) -> Option<usize> {

@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use super::super::*;
+use crate::models::terminal_utils::match_three_terminal;
 use crate::spot::*;
 
 /// A structure representing a BJT.
@@ -121,78 +122,63 @@ impl Bjt0Bundle {
             Numeric::zero()
         };
 
-        // Get indices for each terminal
-        let b_idx = self.b_idx();
-        let c_idx = self.c_idx();
-        let e_idx = self.e_idx();
-
-        // Build the conductance matrix based on which terminals are connected
-        let mut triples = Vec::new();
-
-        match (b_idx, c_idx, e_idx) {
+        // Use terminal_utils for clean terminal matching
+        match_three_terminal(
+            self.b_idx(),
+            self.c_idx(),
+            self.e_idx(),
             // All three terminals connected
-            (Some(b), Some(c), Some(e)) => {
-                // Base-Emitter diode conductance
-                triples.push((b, b, g_be));
-                triples.push((e, e, g_be));
-                triples.push((b, e, -g_be));
-                triples.push((e, b, -g_be));
-
-                // Base-Collector diode conductance
-                triples.push((b, b, g_bc));
-                triples.push((c, c, g_bc));
-                triples.push((b, c, -g_bc));
-                triples.push((c, b, -g_bc));
-
-                // Transistor action (current gain)
-                triples.push((c, b, g_m));
-                triples.push((b, c, -g_m));
-
-                // Collector-Emitter path
-                triples.push((c, e, -g_m));
-                triples.push((e, c, g_m));
-            }
-
+            |b, c, e| {
+                Triples::new(&[
+                    // Base-Emitter diode conductance
+                    (b, b, g_be),
+                    (e, e, g_be),
+                    (b, e, -g_be),
+                    (e, b, -g_be),
+                    // Base-Collector diode conductance
+                    (b, b, g_bc),
+                    (c, c, g_bc),
+                    (b, c, -g_bc),
+                    (c, b, -g_bc),
+                    // Transistor action (current gain)
+                    (c, b, g_m),
+                    (b, c, -g_m),
+                    // Collector-Emitter path
+                    (c, e, -g_m),
+                    (e, c, g_m),
+                ])
+            },
             // Base and Collector connected, Emitter grounded
-            (Some(b), Some(c), None) => {
-                triples.push((b, b, g_be + g_bc));
-                triples.push((c, c, g_bc));
-                triples.push((b, c, -g_bc));
-                triples.push((c, b, -g_bc - g_m));
-            }
-
+            |b, c| {
+                Triples::new(&[
+                    (b, b, g_be + g_bc),
+                    (c, c, g_bc),
+                    (b, c, -g_bc),
+                    (c, b, -g_bc - g_m),
+                ])
+            },
             // Base and Emitter connected, Collector grounded
-            (Some(b), None, Some(e)) => {
-                triples.push((b, b, g_be));
-                triples.push((e, e, g_be));
-                triples.push((b, e, -g_be));
-                triples.push((e, b, -g_be));
-            }
-
+            |b, e| {
+                Triples::new(&[
+                    (b, b, g_be),
+                    (e, e, g_be),
+                    (b, e, -g_be),
+                    (e, b, -g_be),
+                ])
+            },
             // Collector and Emitter connected, Base grounded
-            (None, Some(c), Some(e)) => {
-                // This configuration doesn't make much sense for BJT
-                // but we handle it for completeness
-                triples.push((c, c, Numeric::zero()));
-                triples.push((e, e, Numeric::zero()));
-            }
-
-            // Only one terminal connected (not useful, but handle gracefully)
-            (Some(b), None, None) => {
-                triples.push((b, b, Numeric::zero()));
-            }
-            (None, Some(c), None) => {
-                triples.push((c, c, Numeric::zero()));
-            }
-            (None, None, Some(e)) => {
-                triples.push((e, e, Numeric::zero()));
-            }
-
+            |c, e| {
+                Triples::new(&[(c, c, Numeric::zero()), (e, e, Numeric::zero())])
+            },
+            // Only Base connected
+            |b| Triples::new(&[(b, b, Numeric::zero())]),
+            // Only Collector connected
+            |c| Triples::new(&[(c, c, Numeric::zero())]),
+            // Only Emitter connected
+            |e| Triples::new(&[(e, e, Numeric::zero())]),
             // No terminals connected
-            (None, None, None) => {}
-        }
-
-        Triples::new(&triples)
+            || Triples::new(&[]),
+        )
     }
 
     /// Returns a reference to the pairs representing vector b.
@@ -247,66 +233,46 @@ impl Bjt0Bundle {
             Numeric::zero()
         };
 
-        // Get indices for each terminal
-        let b_idx = self.b_idx();
-        let c_idx = self.c_idx();
-        let e_idx = self.e_idx();
-
-        // Build the current vector based on which terminals are connected
-        let mut pairs = Vec::new();
-
-        match (b_idx, c_idx, e_idx) {
+        // Use terminal_utils for clean terminal matching
+        match_three_terminal(
+            self.b_idx(),
+            self.c_idx(),
+            self.e_idx(),
             // All three terminals connected
-            (Some(b), Some(c), Some(e)) => {
-                let collector_current = beta * i_be - i_bc; // This flows OUT of collector
-                let base_current = i_be + i_bc - collector_current / beta; // This flows INTO base
-                let emitter_current = i_be + collector_current / beta; // This flows INTO emitter
+            |b, c, e| {
+                let collector_current = beta * i_be - i_bc;
+                let base_current = i_be + i_bc - collector_current / beta;
+                let emitter_current = i_be + collector_current / beta;
 
-                // In MNA, currents flowing INTO nodes are positive
-                pairs.push((b, base_current)); // Positive: flows into base
-                pairs.push((c, -collector_current)); // Negative: flows out of collector
-                pairs.push((e, emitter_current)); // Positive: flows into emitter
-            }
-
+                Pairs::new(&[
+                    (b, base_current),
+                    (c, -collector_current),
+                    (e, emitter_current),
+                ])
+            },
             // Base and Collector connected, Emitter grounded
-            (Some(b), Some(c), None) => {
+            |b, c| {
                 let i_b = i_be + i_bc - i_c / beta;
                 let i_c = -i_bc - i_c;
-                pairs.push((b, i_b));
-                pairs.push((c, i_c));
-            }
-
+                Pairs::new(&[(b, i_b), (c, i_c)])
+            },
             // Base and Emitter connected, Collector grounded
-            (Some(b), None, Some(e)) => {
+            |b, e| {
                 let i_b = i_be;
                 let i_e = -i_be;
-                pairs.push((b, i_b));
-                pairs.push((e, i_e));
-            }
-
+                Pairs::new(&[(b, i_b), (e, i_e)])
+            },
             // Collector and Emitter connected, Base grounded
-            (None, Some(c), Some(e)) => {
-                // This configuration doesn't make much sense for BJT
-                pairs.push((c, Numeric::zero()));
-                pairs.push((e, Numeric::zero()));
-            }
-
-            // Only one terminal connected
-            (Some(b), None, None) => {
-                pairs.push((b, Numeric::zero()));
-            }
-            (None, Some(c), None) => {
-                pairs.push((c, Numeric::zero()));
-            }
-            (None, None, Some(e)) => {
-                pairs.push((e, Numeric::zero()));
-            }
-
+            |c, e| Pairs::new(&[(c, Numeric::zero()), (e, Numeric::zero())]),
+            // Only Base connected
+            |b| Pairs::new(&[(b, Numeric::zero())]),
+            // Only Collector connected
+            |c| Pairs::new(&[(c, Numeric::zero())]),
+            // Only Emitter connected
+            |e| Pairs::new(&[(e, Numeric::zero())]),
             // No terminals connected
-            (None, None, None) => {}
-        }
-
-        Pairs::new(&pairs)
+            || Pairs::new(&[]),
+        )
     }
 
     pub fn b_idx(&self) -> Option<usize> {
