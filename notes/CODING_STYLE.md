@@ -1,0 +1,395 @@
+# Splice Coding Style Guide
+
+## Core Principles
+
+### 1. **Explicit Data Transformation** ⭐
+
+Every function should be a clear transformation from input to output.
+
+```rust
+// ✅ Good: Explicit transformation
+fn into_simulation(self: Box<Self>) -> Result<Simulation>;
+
+// ❌ Bad: Hidden behavior
+fn process(&mut self) -> Result<()>;  // What does this do?
+```
+
+**Rule**: Method names should clearly state what transformation occurs.
+
+### 2. **Functional Core, Imperative Shell**
+
+Keep business logic pure and testable; isolate side effects.
+
+```rust
+// ✅ Good: Pure transformation
+fn build_elements(tokens: &[Token]) -> Result<Vec<Element>>;
+
+// ✅ Good: Side effect isolated to main()
+fn main() -> Result<()> {
+    let data = parse_file()?;      // Side effect
+    let elements = build_elements(&data)?;  // Pure
+    write_output(&elements)?;      // Side effect
+}
+```
+
+### 3. **Pipeline Architecture**
+
+Data flows through explicit stages:
+
+```
+CLI → Frontend → Simulation → Solver → Results → Backend
+```
+
+Each stage:
+- Takes input from previous stage
+- Transforms it
+- Passes to next stage
+
+See [`TRANSFORMATION_PIPELINE.md`](./TRANSFORMATION_PIPELINE.md) for details.
+
+---
+
+## Naming Conventions
+
+### Transformation Methods
+
+| Pattern | Example | When to Use |
+|---------|---------|-------------|
+| `into_X()` | `into_simulation()` | Consumes `self`, transforms to type `X` |
+| `from_X()` | `from_cli()` | Creates instance from type `X` |
+| `build_X()` | `build_elements()` | Constructs `X` from components |
+| `parse_X()` | `parse_resistor()` | Parses `X` from text/tokens |
+| `X_to_Y()` | `token_to_element()` | Transforms `X` into `Y` |
+
+### Types
+
+| Pattern | Example | Purpose |
+|---------|---------|---------|
+| `XBuilder` | `SimulationBuilder` | Builder for complex construction |
+| `XConfig` | `SolverConfig` | Configuration options |
+| `XInput` | `SolverInput` | Input data structure |
+| `XOutput` | `SolverOutput` | Output data structure |
+| `XError` | `FrontendError` | Error type for module |
+
+### Variables
+
+```rust
+// ✅ Good: Descriptive names
+let simulation = frontend.into_simulation()?;
+let solver_results = solver.run(&simulation)?;
+
+// ❌ Bad: Unclear abbreviations
+let sim = f.sim()?;
+let res = s.run(&sim)?;
+```
+
+---
+
+## Code Organization
+
+### Module Structure
+
+```rust
+// lib.rs - Public API
+pub mod frontends;  // Input transformations
+pub mod models;     // Circuit elements
+pub mod solver;     // Matrix solving
+pub mod backends;   // Output transformations
+
+// frontends/mod.rs - Frontend trait
+pub trait Frontend {
+    fn into_simulation(self: Box<Self>) -> Result<Simulation>;
+}
+```
+
+### Function Length
+
+- **Maximum**: 50 lines
+- **Target**: <30 lines
+- **If longer**: Extract sub-transformations
+
+```rust
+// ❌ Bad: Too long
+fn process_circuit(&mut self) -> Result<Output> {
+    // 200 lines of parsing, building, solving...
+}
+
+// ✅ Good: Clear pipeline
+fn process_circuit(&mut self) -> Result<Output> {
+    let sim = self.build_simulation()?;
+    let solution = self.solve(sim)?;
+    let output = self.format_output(solution)?;
+    Ok(output)
+}
+```
+
+### Error Handling
+
+```rust
+// ✅ Good: Contextual errors
+let elements = self.build_elements(tokens)
+    .map_err(|e| FrontendError::ElementBuildFailed(e))?;
+
+// ❌ Bad: Generic errors
+let elements = self.build_elements(tokens)?;  // Where did this fail?
+```
+
+---
+
+## Documentation
+
+### Module-Level Docs
+
+Every module must have `//!` documentation:
+
+```rust
+//! The Resistor Module
+//!
+//! This module handles resistor parsing, modeling, and simulation.
+//!
+//! # Transformation Pipeline
+//!
+//! ```text
+//! SPICE Token → ResistorBundle → MNA Matrix Entry
+//! ```
+//!
+//! # Example
+//!
+//! ```rust
+//! let resistor = ResistorBundle::new("R1", node1, node2, 1000.0);
+//! let triples = resistor.triples(x_vec);
+//! ```
+```
+
+### Function Documentation
+
+Public functions must document:
+- What transformation occurs
+- Input requirements
+- Output guarantees
+- Error conditions
+
+```rust
+/// Transforms SPICE tokens into circuit elements.
+///
+/// # Arguments
+///
+/// * `tokens` - Parsed tokens from SPICE netlist
+///
+/// # Returns
+///
+/// Vector of circuit elements (resistors, capacitors, etc.)
+///
+/// # Errors
+///
+/// Returns `FrontendError::ParseError` if token format is invalid.
+fn build_elements(&self, tokens: Vec<Token>) -> Result<Vec<Element>>;
+```
+
+---
+
+## Testing
+
+### Test Each Transformation
+
+```rust
+#[test]
+fn test_resistor_parsing() {
+    // Test individual transformation
+    let token = Token::new("R1 1 2 10k");
+    let element = frontend.parse_resistor(token)?;
+    assert_eq!(element.name(), "R1");
+    assert_eq!(element.value(), 10000.0);
+}
+
+#[test]
+fn test_simulation_build() {
+    // Test stage transformation
+    let elements = vec![/* ... */];
+    let simulation = build_simulation(elements)?;
+    assert_eq!(simulation.elements.len(), 5);
+    assert_eq!(simulation.variables.len(), 4);
+}
+```
+
+### Test Coverage Target
+
+- **Module level**: >80%
+- **Transformation functions**: >90%
+- **Error paths**: All tested
+
+---
+
+## Performance
+
+### Avoid Unnecessary Allocations
+
+```rust
+// ✅ Good: Borrow when possible
+fn process_elements(elements: &[Element]) -> Result<Vec<Triple>>;
+
+// ❌ Bad: Unnecessary clone
+fn process_elements(elements: Vec<Element>) -> Result<Vec<Triple>>;
+```
+
+### Use Iterators
+
+```rust
+// ✅ Good: Lazy evaluation
+elements.iter().map(|e| e.to_triple()).collect()
+
+// ❌ Bad: Intermediate collections
+let mut triples = Vec::new();
+for e in &elements {
+    triples.push(e.to_triple());
+}
+```
+
+---
+
+## Anti-Patterns
+
+### ❌ Hidden State Changes
+
+```rust
+// Bad: What does this modify?
+processor.process(&mut data);
+
+// Good: Explicit transformation
+let processed = processor.process(data);
+```
+
+### ❌ God Objects
+
+```rust
+// Bad: Does everything
+struct Simulator {
+    // 50 fields, all mutable
+}
+
+// Good: Single responsibility
+struct Frontend { /* parsing */ }
+struct Simulation { /* circuit data */ }
+struct Solver { /* matrix solving */ }
+```
+
+### ❌ Magic Numbers
+
+```rust
+// Bad: What is 1e-12?
+if value < 1e-12 { /* ... */ }
+
+// Good: Named constant
+const MIN_CONDUCTANCE: f64 = 1e-12;
+if value < MIN_CONDUCTANCE { /* ... */ }
+```
+
+---
+
+## Git Commits
+
+### Commit Message Format
+
+```
+type: short description
+
+Longer explanation (if needed)
+
+- Change 1
+- Change 2
+- Change 3
+
+Fixes: #123
+```
+
+### Types
+
+- `feat`: New feature
+- `fix`: Bug fix
+- `refactor`: Code restructuring (no behavior change)
+- `polish`: Style, typos, Clippy fixes
+- `docs`: Documentation only
+- `test`: Test additions/changes
+- `perf`: Performance improvements
+
+### Example
+
+```
+refactor: main() uses transformation pipeline
+
+Refactored main() to follow explicit transformation pipeline:
+
+- Cli → Frontend: Frontend::from_cli()
+- Frontend → Simulation: Frontend::into_simulation()
+- Simulation → Results: Solver::run()
+- Results → Output: Backend::output()
+
+Benefits:
+✅ Clear data flow
+✅ Easier to test
+✅ Better error handling
+✅ Simpler to extend
+
+Test Results:
+✅ All 441 tests passing
+
+See: notes/TRANSFORMATION_PIPELINE.md
+```
+
+---
+
+## Tools
+
+### Required
+
+```bash
+# Format code
+cargo fmt
+
+# Lint code
+cargo clippy -- -D warnings
+
+# Run tests
+cargo test --lib
+
+# Check documentation
+cargo doc --no-deps
+```
+
+### Recommended
+
+```bash
+# Watch mode for development
+cargo watch -x test -x clippy
+
+# Coverage report
+cargo tarpaulin --out Html
+
+# Dependency audit
+cargo audit
+```
+
+---
+
+## Review Checklist
+
+Before merging:
+
+- [ ] Follows transformation pipeline pattern
+- [ ] All public functions documented
+- [ ] All transformations tested
+- [ ] No Clippy warnings
+- [ ] Code formatted with `cargo fmt`
+- [ ] Commit message follows format
+- [ ] No unnecessary allocations
+- [ ] Error messages are contextual
+- [ ] Module has `//!` documentation
+
+---
+
+## References
+
+- [TRANSFORMATION_PIPELINE.md](./TRANSFORMATION_PIPELINE.md) - Architecture details
+- [PHASE1_PROGRESS.md](./PHASE1_PROGRESS.md) - Critical fixes completed
+- [PHASE2_PROGRESS.md](./PHASE2_PROGRESS.md) - DRY refactoring completed
+- [CODE_QUALITY_FINDINGS.md](./CODE_QUALITY_FINDINGS.md) - Original audit findings

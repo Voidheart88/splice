@@ -2,6 +2,16 @@
 //!
 //! This is the main entry point for the Splice circuit simulator CLI.
 //! For library usage, see the `splice` crate documentation.
+//!
+//! # Transformation Pipeline
+//!
+//! The main function follows a clear transformation pipeline:
+//!
+//! ```text
+//! CLI → Frontend → Simulation → Solver → Results → Backend → Output
+//! ```
+//!
+//! Each stage is implemented as a separate function for clarity and testability.
 
 use clap::Parser;
 use log::{error, info};
@@ -190,31 +200,79 @@ fn convert_serde_circuit_to_simulation(
 }
 
 /// Main entry point for the Splice CLI
+///
+/// Follows the transformation pipeline pattern:
+/// CLI → Frontend → Simulation → Solver → Results → Backend → Output
 fn main() -> Result<()> {
+    // Stage 1: Parse CLI arguments
     let cli = Cli::parse();
+    initialize_logging(cli.verbose)?;
 
-    simple_logger::init_with_level(cli.verbose)
-        .expect("Failed to initialize logger. This should not happen and indicates a system configuration issue.");
-
+    // Special case: Network loop mode (bidirectional communication)
     if cli.frontend == Frontends::Network && cli.backend == Backends::Network {
         network_loop(cli.solver);
     }
 
     info!("Splice - a blazingly fast circuit simulator");
-    let pth = match cli.path {
-        Some(pth) => pth,
-        None => return Err(ApplicationError::NoPathGiven.into()),
-    };
+
+    // Stage 2: Create Frontend (CLI + Path → Frontend)
+    let frontend = create_frontend(&cli)?;
+
+    // Stage 3: Build Simulation (Frontend → Simulation)
+    let mut simulation = frontend.simulation()?;
+
+    // Stage 4: Post-process simulation (coupled inductors, autotune)
+    post_process_simulation(&mut simulation, cli.autotune)?;
+
+    // Stage 5: Run Solver (Simulation → Results)
+    let results = run_simulation(simulation, cli.solver)
+        .map_err(|e| miette::miette!(e))?;
+
+    // Stage 6: Create Backend (CLI + Path → Backend)
+    let backend = create_backend(&cli, cli.path.as_deref().unwrap_or(""))?;
+
+    // Stage 7: Output Results (Backend + Results → File/Network)
+    backend.output(results)?;
+
+    info!("Finished without Errors");
+    Ok(())
+}
+
+/// Initialize logging system
+///
+/// Side effect: Initializes global logger
+fn initialize_logging(level: log::Level) -> Result<()> {
+    simple_logger::init_with_level(level)
+        .expect("Failed to initialize logger. This should not happen and indicates a system configuration issue.");
+    Ok(())
+}
+
+/// Stage 2: Create Frontend from CLI arguments
+///
+/// # Transformation
+///
+/// `Cli + Path → Box<dyn Frontend>`
+///
+/// # Frontend Types
+///
+/// - **SPICE**: Parses SPICE netlist files
+/// - **YAML/JSON**: Parses serialized circuit descriptions
+/// - **KiCad**: Parses KiCad schematic files
+/// - **Network**: Receives circuits over TCP
+/// - **Select**: Auto-detects format from file extension
+fn create_frontend(cli: &Cli) -> Result<Box<dyn Frontend>> {
+    let path = cli.path.as_ref().ok_or(ApplicationError::NoPathGiven)?;
 
     info!("Read schematic");
+    
     let frontend: Box<dyn Frontend> = match cli.frontend {
-        Frontends::Spice => Box::new(SpiceFrontend::new(pth.clone())),
+        Frontends::Spice => Box::new(SpiceFrontend::new(path.clone())),
         Frontends::Yaml => Box::new(SerdeFrontend::try_new_from_path(
-            pth.clone(),
+            path.clone(),
             SerdeFormat::Yaml,
         )?),
         Frontends::Json => Box::new(SerdeFrontend::try_new_from_path(
-            pth.clone(),
+            path.clone(),
             SerdeFormat::Json,
         )?),
         Frontends::Network => {
@@ -223,13 +281,30 @@ fn main() -> Result<()> {
             Box::new(frontend)
         }
         Frontends::Kicad => Box::new(KicadFrontend::new()),
-        Frontends::Select => SelectFrontend::try_from_path(pth.clone())?,
+        Frontends::Select => SelectFrontend::try_from_path(path.clone())?,
     };
 
-    let mut sim = frontend.simulation()?;
+    Ok(frontend)
+}
 
+/// Stage 4: Post-process simulation
+///
+/// Applies additional setup that's part of simulation building:
+///
+/// - Setup coupled inductor node indices
+/// - Apply autotune options if enabled
+///
+/// # Side Effects
+///
+/// Modifies the simulation in-place:
+/// - Updates element internal state (coupled inductors)
+/// - Extends options list (autotune)
+fn post_process_simulation(
+    simulation: &mut splice::frontends::Simulation,
+    autotune: bool,
+) -> Result<()> {
     // Setup coupled inductors by setting their node indices
-    let coupling_errors = Element::setup_coupled_inductors(&mut sim.elements);
+    let coupling_errors = Element::setup_coupled_inductors(&mut simulation.elements);
     if !coupling_errors.is_empty() {
         coupling_errors.iter().for_each(|err| error!("{err}"));
         return Err(SimulatorError::CircuitError(format!(
@@ -240,27 +315,61 @@ fn main() -> Result<()> {
     }
 
     // Apply autotune if enabled
-    if cli.autotune {
+    if autotune {
         info!("Autotune mode enabled");
         let autotune_options = splice::sim::autotune::analyze_circuit_and_suggest_settings(
-            &sim.elements,
-            &sim.commands,
+            &simulation.elements,
+            &simulation.commands,
         );
-        sim.options.extend(autotune_options);
+        simulation.options.extend(autotune_options);
     }
 
-    info!("Simulate!");
-    let results = match cli.solver {
-        Solvers::Rsparse => run_sim::<RSparseSolver>(sim)?,
-        Solvers::Nalgebra => run_sim::<NalgebraSolver>(sim)?,
-        Solvers::Faer => run_sim::<FaerSolver>(sim)?,
-        Solvers::FaerSparse => run_sim::<FaerSparseSolver>(sim)?,
-    };
+    Ok(())
+}
 
-    let out: Box<dyn Backend> = match cli.backend {
+/// Stage 5: Run simulation with specified solver
+///
+/// # Transformation
+///
+/// `Simulation + SolverType → SimulationResults`
+///
+/// # Solver Options
+///
+/// - **Rsparse**: Rust sparse matrix solver
+/// - **Nalgebra**: Dense linear algebra library
+/// - **Faer**: Fast Rust linear algebra
+/// - **FaerSparse**: Sparse variant of Faer
+fn run_simulation(
+    simulation: splice::frontends::Simulation,
+    solver_type: Solvers,
+) -> Result<SimulationResults, SimulatorError> {
+    info!("Simulate!");
+    
+    match solver_type {
+        Solvers::Rsparse => run_sim::<RSparseSolver>(simulation),
+        Solvers::Nalgebra => run_sim::<NalgebraSolver>(simulation),
+        Solvers::Faer => run_sim::<FaerSolver>(simulation),
+        Solvers::FaerSparse => run_sim::<FaerSparseSolver>(simulation),
+    }
+}
+
+/// Stage 6: Create Backend from CLI arguments
+///
+/// # Transformation
+///
+/// `Cli + Path → Box<dyn Backend>`
+///
+/// # Backend Types
+///
+/// - **CSV**: Writes results to CSV file
+/// - **Raw**: Writes raw binary data
+/// - **Plot**: Generates plots and saves to file
+/// - **Network**: Sends results over TCP connection
+fn create_backend(cli: &Cli, path: &str) -> Result<Box<dyn Backend>> {
+    let backend: Box<dyn Backend> = match cli.backend {
         Backends::Csv => Box::new(CsvBackend::new()),
         Backends::Raw => Box::new(RawBackend::new()),
-        Backends::Plot => Box::new(PlotBackend::new(pth)),
+        Backends::Plot => Box::new(PlotBackend::new(path.to_string())),
         Backends::Network => {
             // Network backend requires accepting connection from frontend
             // Current implementation uses a temporary listener on port 8081
@@ -273,9 +382,5 @@ fn main() -> Result<()> {
         }
     };
 
-    info!("Output Data");
-    out.output(results)?;
-
-    info!("Finished without Errors");
-    Ok(())
+    Ok(backend)
 }
