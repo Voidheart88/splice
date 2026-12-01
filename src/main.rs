@@ -14,14 +14,14 @@
 //! Each stage is implemented as a separate function for clarity and testability.
 
 use clap::Parser;
-use log::{error, info};
+use log::info;
 use miette::{Diagnostic, Result};
 use thiserror::Error;
 
 use splice::frontends::serde::{ProcessSerdeElement, SerdeCircuit, SerdeFormat};
-use splice::models::{Element, Variable};
+use splice::models::Variable;
 use splice::sim::Simulator;
-use splice::sim::{SimulatorError, simulation_result::SimulationResults};
+use splice::sim::simulation_result::SimulationResults;
 use splice::solver::{FaerSolver, FaerSparseSolver, NalgebraSolver, RSparseSolver, Solvers};
 
 // Import from modules directly (pub(crate) items accessible within crate)
@@ -219,13 +219,13 @@ fn main() -> Result<()> {
     let frontend = create_frontend(&cli)?;
 
     // Stage 3: Build Simulation (Frontend → Simulation)
-    let mut simulation = frontend.simulation()?;
+    let simulation = frontend.simulation()?;
 
-    // Stage 4: Post-process simulation (coupled inductors, autotune)
-    post_process_simulation(&mut simulation, cli.autotune)?;
+    // Stage 4: Prepare Simulation (coupled inductors, autotune)
+    let prepared_sim = splice::sim::prepare_simulation(simulation, cli.autotune)?;
 
     // Stage 5: Run Solver (Simulation → Results)
-    let results = run_simulation(simulation, cli.solver)
+    let results = run_simulation(prepared_sim, cli.solver)
         .map_err(|e| miette::miette!(e))?;
 
     // Stage 6: Create Backend (CLI + Path → Backend)
@@ -285,46 +285,6 @@ fn create_frontend(cli: &Cli) -> Result<Box<dyn Frontend>> {
     };
 
     Ok(frontend)
-}
-
-/// Stage 4: Post-process simulation
-///
-/// Applies additional setup that's part of simulation building:
-///
-/// - Setup coupled inductor node indices
-/// - Apply autotune options if enabled
-///
-/// # Side Effects
-///
-/// Modifies the simulation in-place:
-/// - Updates element internal state (coupled inductors)
-/// - Extends options list (autotune)
-fn post_process_simulation(
-    simulation: &mut splice::frontends::Simulation,
-    autotune: bool,
-) -> Result<()> {
-    // Setup coupled inductors by setting their node indices
-    let coupling_errors = Element::setup_coupled_inductors(&mut simulation.elements);
-    if !coupling_errors.is_empty() {
-        coupling_errors.iter().for_each(|err| error!("{err}"));
-        return Err(SimulatorError::CircuitError(format!(
-            "{} circuit coupling error(s) found. Simulation aborted.",
-            coupling_errors.len()
-        ))
-        .into());
-    }
-
-    // Apply autotune if enabled
-    if autotune {
-        info!("Autotune mode enabled");
-        let autotune_options = splice::sim::autotune::analyze_circuit_and_suggest_settings(
-            &simulation.elements,
-            &simulation.commands,
-        );
-        simulation.options.extend(autotune_options);
-    }
-
-    Ok(())
 }
 
 /// Stage 5: Run simulation with specified solver

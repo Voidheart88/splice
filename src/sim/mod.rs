@@ -2,6 +2,7 @@ pub(crate) mod commands;
 pub mod integration;
 pub(crate) mod newton_armijo;
 pub mod options;
+pub mod preparation;
 pub mod simulation_result;
 
 mod ac;
@@ -22,6 +23,7 @@ use thiserror::Error;
 // Re-export for convenience
 pub use integration::IntegrationMethod;
 pub use options::{IntegrationMethodEnum, SimulationOption};
+pub use preparation::prepare_simulation;
 // Note: NewtonArmijo and ArmijoParameters are now pub(crate) - internal only
 
 use crate::Simulation;
