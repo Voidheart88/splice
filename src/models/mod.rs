@@ -15,6 +15,7 @@ pub mod pairs;
 pub mod resistor;
 pub mod summer;
 pub mod triples;
+pub mod variable_utils;
 pub mod vsource;
 pub mod vsource_pulse;
 pub mod vsource_sine;
