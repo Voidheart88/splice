@@ -55,15 +55,74 @@ When writing benchmarks that need access to internal functions:
    cargo bench --bench your_benchmark --features bench-internals --no-run
    ```
 
+### Benchmark Prelude Module
+
+When using the `bench-internals` feature, you can use the benchmark prelude module:
+
+```rust
+#[cfg(feature = "bench-internals")]
+use splice::bench_prelude::*;
+```
+
+The prelude re-exports commonly used types and utilities:
+- `Numeric` - The numeric type used throughout splice
+- `Solver` - The solver trait
+- `FaerSolver`, `FaerSparseSolver`, `NalgebraSolver`, `RSparseSolver` - Solver implementations
+- `Unit`, `Variable` - Model types
+- `SerdeCircuit`, `SerdeElement`, `SerdeOption`, `SerdeSimulation` - Frontend types
+- `create_simulation_from_spice()` - Parse SPICE netlists
+- `run_sim_for_benchmark()`, `run_sim_with_results()` - Simulation runners
+- `generate_solvable_system()` - Helper function to generate test linear systems
+- `create_simple_rc_circuit()` - Helper function to create a simple RC test circuit
+- `create_medium_circuit(size)` - Helper function to create medium-sized test circuits
+- `create_large_circuit(rows, cols)` - Helper function to create large resistor grid circuits
+- `generate_rc_step_circuit()` - Helper function to create RC step response circuits for error testing
+- `rc_analytical_solution_golden()` - Analytical solution for RC step response
+
+This reduces boilerplate in benchmark files and ensures consistency across the benchmark suite.
+
+**Note:** The `bench_prelude` module is excluded from public documentation (`#[doc(hidden)]`) as it is intended for internal benchmark use only.
+
 ## Code Style
 
-Please follow the style guide in `notes/style-guide.md`. Key points:
+Please follow the style guide in [`notes/CODING_STYLE.md`](notes/CODING_STYLE.md). Key points:
 
-- Prefer functional style (transform over mutate)
-- Keep functions small and focused
-- Minimize cyclomatic complexity
-- Use iterators over for/while loops where possible
-- Follow DRY principle (including tests)
+### Transformation Pipeline Pattern
+
+Splice follows a transformation pipeline architecture where data flows through explicit stages:
+
+```
+CLI → Frontend → Simulation → Solver → Results → Backend → Output
+```
+
+Each function should be a clear transformation from input to output:
+
+```rust
+// ✅ Good: Explicit transformation
+fn into_simulation(self: Box<Self>) -> Result<Simulation>;
+
+// ❌ Bad: Hidden behavior
+fn process(&mut self) -> Result<()>;  // What does this do?
+```
+
+### Naming Conventions
+
+| Pattern | Example | When to Use |
+|---------|---------|-------------|
+| `into_X()` | `into_simulation()` | Consumes `self`, transforms to type `X` |
+| `from_X()` | `from_cli()` | Creates instance from type `X` |
+| `build_X()` | `build_elements()` | Constructs `X` from components |
+| `parse_X()` | `parse_resistor()` | Parses `X` from text/tokens |
+| `X_to_Y()` | `token_to_element()` | Transforms `X` into `Y` |
+
+### Code Organization
+
+- **Function length**: Maximum 50 lines, target <30 lines
+- **Module documentation**: Every module must have `//!` docs
+- **Function documentation**: Public functions must document inputs, outputs, and errors
+- **Error handling**: Use contextual error messages
+
+See [`notes/CODING_STYLE.md`](notes/CODING_STYLE.md) for complete guidelines.
 
 ## Adding New Models
 
@@ -74,12 +133,88 @@ Please follow the style guide in `notes/style-guide.md`. Key points:
 5. Add tests in `tests.rs`
 6. Re-export from `src/models/mod.rs`
 
+Example structure:
+```rust
+//! The Resistor Module
+//!
+//! This module handles resistor parsing, modeling, and simulation.
+
+use super::*;
+
+/// A structure representing a resistor
+#[derive(Debug, Clone, PartialEq)]
+pub struct ResistorBundle {
+    // ...
+}
+
+impl ResistorBundle {
+    pub fn new(name: Arc<str>, /* ... */) -> Self {
+        // ...
+    }
+}
+
+impl Element for ResistorBundle {
+    // ...
+}
+
+#[cfg(test)]
+mod tests {
+    // ...
+}
+```
+
 ## Adding New Frontends/Backends
 
-1. Create module in `src/frontends/` or `src/backends/`
-2. Implement the respective trait
-3. Add tests
-4. Update documentation
+### Frontends
+
+1. Create module in `src/frontends/your_frontend.rs`
+2. Implement the `Frontend` trait:
+   ```rust
+   impl Frontend for YourFrontend {
+       fn simulation(&self) -> Result<Simulation, FrontendError> {
+           // Parse input and build simulation
+       }
+   }
+   ```
+3. Add to `src/frontends/mod.rs`
+4. Add tests
+
+### Backends
+
+1. Create module in `src/backends/your_backend.rs`
+2. Implement the `Backend` trait:
+   ```rust
+   impl Backend for YourBackend {
+       fn output(&self, results: SimulationResults) -> Result<(), BackendError> {
+           // Write results to output
+       }
+   }
+   ```
+3. Add to `src/backends/mod.rs`
+4. Add tests
+
+## Documentation
+
+### Generating Element Documentation
+
+Splice includes auto-generated element documentation:
+
+```bash
+# Generate element docs from Rust docstrings
+cargo run --bin gen_element_docs
+```
+
+This generates Typst documentation in `doc/en/chapters/`.
+
+### Writing Documentation
+
+- **Module docs**: Every module must have `//!` documentation
+- **Function docs**: Public functions must document:
+  - What transformation occurs
+  - Input requirements
+  - Output guarantees
+  - Error conditions
+- **Examples**: Include `# Example` sections where helpful
 
 ## Reporting Bugs
 
@@ -100,6 +235,27 @@ If you encounter performance problems:
    - Integration method (Backward Euler, Trapezoidal, BDF)
    - Time step size in transient simulations
 
+## Current Priorities
+
+### High Priority
+- [ ] Complete transformation pipeline refactoring (see `notes/PHASE4_PIPELINE_REFACTOR.md`)
+- [ ] Add comprehensive integration tests for each pipeline stage
+- [ ] Improve network mode documentation and examples
+
+### Medium Priority
+- [ ] Add more semiconductor models (BJT Gummel-Poon, MOSFET Level 2/3)
+- [ ] Implement subcircuit support (`.subckt`)
+- [ ] Add model library support (`.lib`, `.model`)
+
+### Low Priority
+- [ ] CUDA/OpenCL backend for GPU acceleration
+- [ ] Enhanced plotting backend
+- [ ] Interactive GUI for schematic capture
+
 ## Questions?
 
 Feel free to open an issue for any questions or discussions about the codebase.
+
+## License
+
+By contributing to Splice, you agree that your contributions will be dual-licensed under MIT and Apache-2.0, without any additional terms or conditions.
