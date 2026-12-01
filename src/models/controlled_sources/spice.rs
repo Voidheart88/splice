@@ -3,6 +3,7 @@
 
 use super::{CCCSBundle, CCVSBundle, VCCSBundle, VCVSBundle};
 use crate::frontends::spice::Rule;
+use crate::models::spice_utils::SpiceParser;
 use crate::models::variable_utils::VariableBuilder;
 use crate::models::Unit;
 use crate::models::controlled_sources::cccs::CCCSOptions;
@@ -23,44 +24,23 @@ pub fn process_vcvs(
     elements: &mut Vec<Element>,
     var_map: &mut std::collections::HashMap<Arc<str>, usize>,
 ) -> Result<(), FrontendError> {
-    let mut inner = element.into_inner();
+    let mut parser = SpiceParser::new(element);
 
-    // Parse name
-    let name = inner
-        .next()
-        .ok_or_else(|| FrontendError::ParseError("Missing name for VCVS source".into()))?;
-    let name_str = name.as_str();
-
-    // Parse nodes
-    let pos_node = inner
-        .next()
-        .ok_or_else(|| FrontendError::ParseError("Missing positive node for VCVS source".into()))?;
-    let neg_node = inner
-        .next()
-        .ok_or_else(|| FrontendError::ParseError("Missing negative node for VCVS source".into()))?;
-    let ctrl_pos_node = inner.next().ok_or_else(|| {
-        FrontendError::ParseError("Missing controlling positive node for VCVS source".into())
-    })?;
-    let ctrl_neg_node = inner.next().ok_or_else(|| {
-        FrontendError::ParseError("Missing controlling negative node for VCVS source".into())
-    })?;
-
-    // Parse gain
-    let gain_value = inner
-        .next()
-        .ok_or_else(|| FrontendError::ParseError("Missing gain value for VCVS source".into()))?;
-    let gain: Numeric = gain_value
-        .as_str()
-        .parse()
-        .map_err(|_| FrontendError::ParseError("Invalid gain value for VCVS source".into()))?;
+    // Parse name and nodes
+    let name_str = parser.parse_name("VCVS")?;
+    let pos_node = parser.parse_node("VCVS", "positive")?;
+    let neg_node = parser.parse_node("VCVS", "negative")?;
+    let ctrl_pos_node = parser.parse_node("VCVS", "controlling positive")?;
+    let ctrl_neg_node = parser.parse_node("VCVS", "controlling negative")?;
+    let gain = parser.parse_value("VCVS", "gain")?;
 
     // Use VariableBuilder for clean variable creation
     let mut builder = VariableBuilder::with_index(variables.len());
     let (pos_var, neg_var, ctrl_pos_var, ctrl_neg_var) = builder.get_or_create_quad(
-        pos_node.as_str(),
-        neg_node.as_str(),
-        ctrl_pos_node.as_str(),
-        ctrl_neg_node.as_str(),
+        &pos_node,
+        &neg_node,
+        &ctrl_pos_node,
+        &ctrl_neg_node,
         Unit::Volt,
         var_map,
         variables,
@@ -89,43 +69,23 @@ pub fn process_vccs(
     elements: &mut Vec<Element>,
     var_map: &mut HashMap<Arc<str>, usize>,
 ) -> Result<(), FrontendError> {
-    let mut inner = element.into_inner();
+    let mut parser = SpiceParser::new(element);
 
-    // Parse name
-    let name = inner
-        .next()
-        .ok_or_else(|| FrontendError::ParseError("Missing name for VCCS source".into()))?;
-    let name_str = name.as_str();
-
-    // Parse nodes
-    let pos_node = inner
-        .next()
-        .ok_or_else(|| FrontendError::ParseError("Missing positive node for VCCS source".into()))?;
-    let neg_node = inner
-        .next()
-        .ok_or_else(|| FrontendError::ParseError("Missing negative node for VCCS source".into()))?;
-    let ctrl_pos_node = inner.next().ok_or_else(|| {
-        FrontendError::ParseError("Missing controlling positive node for VCCS source".into())
-    })?;
-    let ctrl_neg_node = inner.next().ok_or_else(|| {
-        FrontendError::ParseError("Missing controlling negative node for VCCS source".into())
-    })?;
-
-    // Parse transconductance
-    let trans_value = inner.next().ok_or_else(|| {
-        FrontendError::ParseError("Missing transconductance value for VCCS source".into())
-    })?;
-    let transconductance: Numeric = trans_value.as_str().parse().map_err(|_| {
-        FrontendError::ParseError("Invalid transconductance value for VCCS source".into())
-    })?;
+    // Parse name and nodes
+    let name_str = parser.parse_name("VCCS")?;
+    let pos_node = parser.parse_node("VCCS", "positive")?;
+    let neg_node = parser.parse_node("VCCS", "negative")?;
+    let ctrl_pos_node = parser.parse_node("VCCS", "controlling positive")?;
+    let ctrl_neg_node = parser.parse_node("VCCS", "controlling negative")?;
+    let transconductance = parser.parse_value("VCCS", "transconductance")?;
 
     // Use VariableBuilder for clean variable creation
     let mut builder = VariableBuilder::with_index(variables.len());
     let (pos_var, neg_var, ctrl_pos_var, ctrl_neg_var) = builder.get_or_create_quad(
-        pos_node.as_str(),
-        neg_node.as_str(),
-        ctrl_pos_node.as_str(),
-        ctrl_neg_node.as_str(),
+        &pos_node,
+        &neg_node,
+        &ctrl_pos_node,
+        &ctrl_neg_node,
         Unit::Volt,
         var_map,
         variables,
@@ -154,40 +114,21 @@ pub fn process_cccs(
     elements: &mut Vec<Element>,
     var_map: &mut HashMap<Arc<str>, usize>,
 ) -> Result<(), FrontendError> {
-    let mut inner = element.into_inner();
+    let mut parser = SpiceParser::new(element);
 
-    // Parse name
-    let name = inner
-        .next()
-        .ok_or_else(|| FrontendError::ParseError("Missing name for CCCS source".into()))?;
-    let name_str = name.as_str();
-
-    // Parse nodes
-    let pos_node = inner
-        .next()
-        .ok_or_else(|| FrontendError::ParseError("Missing positive node for CCCS source".into()))?;
-    let neg_node = inner
-        .next()
-        .ok_or_else(|| FrontendError::ParseError("Missing negative node for CCCS source".into()))?;
-    let ctrl_branch_node = inner.next().ok_or_else(|| {
-        FrontendError::ParseError("Missing controlling branch node for CCCS source".into())
-    })?;
-
-    // Parse gain
-    let gain_value = inner
-        .next()
-        .ok_or_else(|| FrontendError::ParseError("Missing gain value for CCCS source".into()))?;
-    let gain: Numeric = gain_value
-        .as_str()
-        .parse()
-        .map_err(|_| FrontendError::ParseError("Invalid gain value for CCCS source".into()))?;
+    // Parse name and nodes
+    let name_str = parser.parse_name("CCCS")?;
+    let pos_node = parser.parse_node("CCCS", "positive")?;
+    let neg_node = parser.parse_node("CCCS", "negative")?;
+    let ctrl_branch = parser.parse_node("CCCS", "controlling branch")?;
+    let gain = parser.parse_value("CCCS", "gain")?;
 
     // Use VariableBuilder for clean variable creation
     let mut builder = VariableBuilder::with_index(variables.len());
     let (pos_var, neg_var, ctrl_branch_var) = builder.get_or_create_controlled_source(
-        pos_node.as_str(),
-        neg_node.as_str(),
-        ctrl_branch_node.as_str(),
+        &pos_node,
+        &neg_node,
+        &ctrl_branch,
         var_map,
         variables,
     );
@@ -214,40 +155,21 @@ pub fn process_ccvs(
     elements: &mut Vec<Element>,
     var_map: &mut HashMap<Arc<str>, usize>,
 ) -> Result<(), FrontendError> {
-    let mut inner = element.into_inner();
+    let mut parser = SpiceParser::new(element);
 
-    // Parse name
-    let name = inner
-        .next()
-        .ok_or_else(|| FrontendError::ParseError("Missing name for CCVS source".into()))?;
-    let name_str = name.as_str();
-
-    // Parse nodes
-    let pos_node = inner
-        .next()
-        .ok_or_else(|| FrontendError::ParseError("Missing positive node for CCVS source".into()))?;
-    let neg_node = inner
-        .next()
-        .ok_or_else(|| FrontendError::ParseError("Missing negative node for CCVS source".into()))?;
-    let ctrl_branch_node = inner.next().ok_or_else(|| {
-        FrontendError::ParseError("Missing controlling branch node for CCVS source".into())
-    })?;
-
-    // Parse gain
-    let gain_value = inner
-        .next()
-        .ok_or_else(|| FrontendError::ParseError("Missing gain value for CCVS source".into()))?;
-    let gain: Numeric = gain_value
-        .as_str()
-        .parse()
-        .map_err(|_| FrontendError::ParseError("Invalid gain value for CCVS source".into()))?;
+    // Parse name and nodes
+    let name_str = parser.parse_name("CCVS")?;
+    let pos_node = parser.parse_node("CCVS", "positive")?;
+    let neg_node = parser.parse_node("CCVS", "negative")?;
+    let ctrl_branch = parser.parse_node("CCVS", "controlling branch")?;
+    let gain = parser.parse_value("CCVS", "gain")?;
 
     // Use VariableBuilder for clean variable creation
     let mut builder = VariableBuilder::with_index(variables.len());
     let (pos_var, neg_var, ctrl_branch_var) = builder.get_or_create_controlled_source(
-        pos_node.as_str(),
-        neg_node.as_str(),
-        ctrl_branch_node.as_str(),
+        &pos_node,
+        &neg_node,
+        &ctrl_branch,
         var_map,
         variables,
     );
