@@ -1,5 +1,7 @@
 use std::sync::Arc;
 
+mod preparation;
+
 use crate::frontends::Simulation;
 use crate::models::{
     CapacitorBundle, Element, ResistorBundle, Unit, VSourceBundle, VSourceSinBundle,

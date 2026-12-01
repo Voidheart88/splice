@@ -19,8 +19,6 @@
 
 use crate::frontends::Simulation;
 use crate::models::Element;
-use crate::sim::options::SimulationOption;
-use crate::sim::SimulatorError;
 use crate::FrontendError;
 use log::{error, info};
 
@@ -117,40 +115,4 @@ fn apply_autotune(simulation: &mut Simulation) -> Result<(), FrontendError> {
     simulation.options.extend(autotune_options);
     
     Ok(())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    
-    #[test]
-    fn test_prepare_simulation_without_autotune() {
-        // Test basic preparation without autotune
-        let sim = Simulation {
-            elements: vec![],
-            variables: vec![],
-            commands: vec![],
-            options: vec![],
-        };
-        
-        let result = prepare_simulation(sim, false);
-        assert!(result.is_ok());
-    }
-    
-    #[test]
-    fn test_prepare_simulation_with_autotune() {
-        // Test preparation with autotune enabled
-        let sim = Simulation {
-            elements: vec![],
-            variables: vec![],
-            commands: vec![],
-            options: vec![],
-        };
-        
-        let result = prepare_simulation(sim, true);
-        assert!(result.is_ok());
-        // Autotune should add options
-        let sim = result.unwrap();
-        assert!(!sim.options.is_empty());
-    }
 }
