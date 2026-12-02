@@ -504,7 +504,7 @@ impl SpiceFrontend {
         &self,
         command: Pair<Rule>,
         variables: &mut [Variable],
-        var_map: &mut HashMap<Arc<str>, usize>,
+        var_map: &HashMap<Arc<str>, usize>,
     ) -> Result<(), FrontendError> {
         // Get the full text of the directive and parse it manually
         let directive_text = command.as_str();
