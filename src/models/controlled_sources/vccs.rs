@@ -24,10 +24,10 @@ impl Default for VCCSOptions {
     }
 }
 
-/// Voltage-Controlled Current Source (VCCS) - G source
-/// This represents a current source whose output current is proportional
-/// to the voltage across a controlling pair of nodes.
-/// SPICE syntax: G{name} {pos} {neg} {`ctrl_pos`} {`ctrl_neg`} {transconductance}
+/// Voltage-Controlled Current Source (VCCS) - G source.
+///
+/// Output current is proportional to controlling voltage.
+/// SPICE syntax: `G{name} {pos} {neg} {ctrl_pos} {ctrl_neg} {transconductance}`
 #[derive(Debug, Clone, PartialEq, PartialOrd)]
 pub struct VCCSBundle {
     name: Arc<str>,

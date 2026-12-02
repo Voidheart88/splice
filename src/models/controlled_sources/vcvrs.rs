@@ -22,10 +22,10 @@ impl Default for VCVSOptions {
     }
 }
 
-/// Voltage-Controlled Voltage Source (VCVS) - E source
-/// This represents a voltage source whose output voltage is proportional
-/// to the voltage across a controlling pair of nodes.
-/// SPICE syntax: E{name} {pos} {neg} {`ctrl_pos`} {`ctrl_neg`} {gain}
+/// Voltage-Controlled Voltage Source (VCVS) - E source.
+///
+/// Output voltage is proportional to controlling voltage.
+/// SPICE syntax: `E{name} {pos} {neg} {ctrl_pos} {ctrl_neg} {gain}`
 #[derive(Debug, Clone, PartialEq, PartialOrd)]
 pub struct VCVSBundle {
     name: Arc<str>,
