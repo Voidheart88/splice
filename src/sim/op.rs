@@ -23,12 +23,9 @@ impl<SO: Solver> OpSimulation<SO> for Simulator<SO> {
             return Ok(Sim::Op(res));
         }
 
-        // Build the initial guess
-        let guesser = crate::guesser::new_guesser(self.guesser_options.clone());
-        let x = guesser.guess(self)?;
-
         // Use Newton-Raphson with Armijo step size control for global convergence
         let armijo_solver = NewtonArmijo::new();
+        let x = self.generate_initial_guess();
         let x_current = armijo_solver.solve(&mut *self, x, VECTOL)?;
 
         let res = self.add_var_name(x_current);

@@ -38,13 +38,12 @@
 
 pub mod backends;
 pub mod frontends;
-pub(crate) mod guesser;
 pub mod models;
 pub mod sim;
 pub mod solver;
 pub mod spot;
 
-// Re-exports for internal use across modules
+// Re-exports for internal use across modules 
 pub use backends::{Backend, BackendError};
 pub use frontends::{Frontend, FrontendError};
 pub use models::{Element, Variable};

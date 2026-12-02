@@ -73,8 +73,7 @@ pub struct Simulator<SO: Solver> {
     vars: Vec<Variable>,
     /// The backend used for solving the circuit equations.
     pub(crate) solver: SO,
-    /// Options for the guesser implementation.
-    guesser_options: crate::guesser::GuesserOptions,
+
 }
 
 impl<SO: Solver> Simulator<SO> {
@@ -205,11 +204,9 @@ impl<SO: Solver> Simulator<SO> {
             return Ok(res);
         }
 
-        let guesser = crate::guesser::new_guesser(self.guesser_options.clone());
-        let x = guesser.guess(self)?;
-
         // Use Newton-Raphson with Armijo step size control for global convergence
         let armijo_solver = crate::sim::newton_armijo::NewtonArmijo::new();
+        let x = self.generate_initial_guess();
         let x_current = armijo_solver.solve(&mut *self, x, VECTOL)?;
 
         let res = self.add_var_name(x_current);
@@ -520,7 +517,6 @@ impl<SO: Solver> From<Simulation> for Simulator<SO> {
             options,
             solver: backend,
             vars: variables,
-            guesser_options: crate::guesser::GuesserOptions,
         }
     }
 }
