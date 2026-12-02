@@ -76,7 +76,7 @@ impl Display for Unit {
 }
 
 /// A structure representing the name and position of a Variable.
-#[derive(Clone, Debug, PartialEq, PartialOrd)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Variable(Arc<str>, Unit, usize);
 
 impl Serialize for Variable {

@@ -222,7 +222,38 @@ struct MyType {
 
 ---
 
-#### 5. `clippy::unnecessary_lazy_evaluations`
+#### 6. `clippy::too_many_arguments`
+
+Functions should have at most 7 parameters. If more are needed, consider:
+- Extracting parameters into a config struct
+- Using the builder pattern
+- Splitting into multiple functions
+
+**Exception**: Variable creation utilities (`get_quad`, etc.) follow a consistent pattern and are allowed to exceed the limit.
+
+```rust
+// ✅ Good: Extracted into struct
+fn process(config: &Config) { ... }
+
+// ✅ Good: Builder pattern
+Builder::new().field1(v1).field2(v2).build();
+
+// ⚠️ Allowed Exception: Consistent utility pattern
+#[allow(clippy::too_many_arguments)]
+pub fn get_quad(
+    &mut self,
+    name1: &str, name2: &str, name3: &str, name4: &str,
+    unit: Unit,
+    variables: &mut Vec<Variable>,
+    var_map: &mut HashMap<Arc<str>, usize>,
+) { ... }
+```
+
+**Benefits**: Readability, maintainability, easier to test
+
+---
+
+#### 7. `clippy::unnecessary_lazy_evaluations`
 
 Use `map_or_else` instead of `map_or` when the default value requires a function call.
 

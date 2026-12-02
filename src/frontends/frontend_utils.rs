@@ -134,6 +134,7 @@ impl VariableBuilder {
     }
 
     /// Get or create four variables (for 4-terminal devices like MOSFET)
+    #[allow(clippy::too_many_arguments)]
     pub fn get_quad(
         &mut self,
         name1: &str,

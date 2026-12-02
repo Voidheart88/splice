@@ -104,7 +104,7 @@ impl<'a, T, const N: usize> IntoIterator for &'a Triples<T, N> {
 ///
 /// Each triple consists of a row and a col. The struct has a compile-time
 /// fixed capacity `N`, but `length` tracks the actual number of valid elements currently stored.
-#[derive(Clone, Debug, PartialEq, PartialOrd)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct TripleIdx<const N: usize> {
     length: usize,
     data: [(usize, usize); N],
