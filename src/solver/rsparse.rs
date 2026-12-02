@@ -1,4 +1,3 @@
-#![allow(unused)]
 
 use std::collections::HashMap;
 use std::hash::Hash;
@@ -133,7 +132,9 @@ impl Solver for RSparseSolver {
 
     fn solve_cplx(&mut self) -> Result<&Vec<ComplexNumeric>, SolverError> {
         self.update_cplx_from_hashmap();
-        lusol(&self.cplx_sprs, &mut self.cplx_b_vec, 1, 1e-12);
+        if let Err(e) = lusol(&self.cplx_sprs, &mut self.cplx_b_vec, 1, 1e-12) {
+            log::error!("Complex lusol failed: {e:?}");
+        }
         self.cplx_x_vec = self.real_vec_to_complex_vec();
 
         Ok(&self.cplx_x_vec)

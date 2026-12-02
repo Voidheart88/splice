@@ -1,0 +1,144 @@
+//! Network Module - Unified TCP server, frontend, and backend for Splice
+//!
+//! Combines:
+//! - [`NetworkFrontend`] - Receives circuits over TCP (MessagePack)
+//! - [`NetworkBackend`] - Sends simulation results over TCP (MessagePack)
+//! - [`network_loop`] - Request-response server loop
+
+use std::collections::HashMap;
+use std::net::{TcpListener, TcpStream};
+use std::sync::Arc;
+
+use log::{error, info};
+
+use crate::frontends::serde::{ProcessSerdeElement, SerdeCircuit};
+use crate::frontends::{FrontendError, Simulation};
+use crate::models::{Element, Variable};
+use crate::sim::Simulator;
+use crate::sim::SimulatorError;
+use crate::sim::simulation_result::SimulationResults;
+use crate::solver::{FaerSolver, FaerSparseSolver, NalgebraSolver, RSparseSolver, Solvers};
+
+pub use crate::backends::NetworkBackend;
+pub use crate::frontends::NetworkFrontend;
+
+/// Run a simulation with a specific solver
+fn run_sim<T: crate::solver::Solver>(
+    sim: Simulation,
+) -> Result<SimulationResults, SimulatorError> {
+    let mut sim: Simulator<T> = Simulator::from(sim);
+    sim.run()
+}
+
+/// Simple network server that handles circuit simulation requests.
+/// Uses `SPLICE_NETWORK_ADDR` (defaulting to `0.0.0.0:8080`) for receiving circuits and sending results.
+pub fn network_loop(solver: Solvers) {
+    let addr = std::env::var("SPLICE_NETWORK_ADDR")
+        .unwrap_or_else(|_| "0.0.0.0:8080".to_string());
+    let listener = match TcpListener::bind(&addr) {
+        Ok(l) => l,
+        Err(e) => {
+            error!("Failed to bind to {addr}: {e}");
+            return;
+        }
+    };
+
+    info!("Network server listening on {addr}");
+
+    for stream_res in listener.incoming() {
+        let stream = match stream_res {
+            Ok(s) => s,
+            Err(e) => {
+                error!("Accept error: {e}");
+                continue;
+            }
+        };
+
+        if let Err(e) = handle_network_connection(stream, solver) {
+            error!("Connection handling error: {e}");
+        }
+    }
+}
+
+/// Handle a single network connection with request-response pattern
+fn handle_network_connection(
+    mut stream: TcpStream,
+    solver: Solvers,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let circuit: SerdeCircuit = match rmp_serde::decode::from_read(&stream) {
+        Ok(c) => c,
+        Err(e) => {
+            error!("Failed to decode circuit: {e}");
+            let error_response = serde_json::json!({
+                "status": "error",
+                "error": format!("Failed to decode circuit: {e}"),
+            });
+            rmp_serde::encode::write(&mut stream, &error_response)?;
+            return Err(Box::new(e));
+        }
+    };
+
+    info!("Received circuit with {} elements", circuit.elements.len());
+
+    let simulation = match Simulation::try_from(circuit) {
+        Ok(s) => s,
+        Err(e) => {
+            error!("Failed to convert circuit to simulation: {e}");
+            let error_response = serde_json::json!({
+                "status": "error",
+                "error": format!("Failed to convert circuit: {e}"),
+            });
+            rmp_serde::encode::write(&mut stream, &error_response)?;
+            return Err(Box::new(e));
+        }
+    };
+
+    let results = match solver {
+        Solvers::Rsparse => run_sim::<RSparseSolver>(simulation),
+        Solvers::Nalgebra => run_sim::<NalgebraSolver>(simulation),
+        Solvers::Faer => run_sim::<FaerSolver>(simulation),
+        Solvers::FaerSparse => run_sim::<FaerSparseSolver>(simulation),
+    };
+
+    let results = match results {
+        Ok(r) => r,
+        Err(e) => {
+            error!("Simulation failed: {e}");
+            let error_response = serde_json::json!({
+                "status": "error",
+                "error": format!("Simulation failed: {e}"),
+            });
+            rmp_serde::encode::write(&mut stream, &error_response)?;
+            return Err(Box::new(e));
+        }
+    };
+
+    rmp_serde::encode::write(&mut stream, &results)?;
+
+    info!("Successfully processed simulation request");
+    Ok(())
+}
+
+impl TryFrom<SerdeCircuit> for Simulation {
+    type Error = FrontendError;
+
+    fn try_from(circuit: SerdeCircuit) -> Result<Self, Self::Error> {
+        let mut elements: Vec<Element> = Vec::new();
+        let mut variables: Vec<Variable> = Vec::new();
+        let mut var_map: HashMap<Arc<str>, usize> = HashMap::new();
+
+        circuit.elements.iter().for_each(|element| {
+            element.process(&mut variables, &mut elements, &mut var_map);
+        });
+
+        let commands = circuit.simulations.into_iter().map(Into::into).collect();
+        let options = circuit.options.into_iter().map(Into::into).collect();
+
+        Ok(Self {
+            elements,
+            commands,
+            options,
+            variables,
+        })
+    }
+}

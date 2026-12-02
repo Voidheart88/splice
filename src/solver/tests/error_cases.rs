@@ -186,8 +186,6 @@ where
             Ok(())
         }
         Err(SolverError::MatrixNonInvertible) => Ok(()),
-        #[allow(unreachable_patterns)]
-        #[allow(unreachable_patterns)]
         Err(e) => {
             // Accept any other error as indication of a problem
             eprintln!(
@@ -252,7 +250,6 @@ where
             Ok(())
         }
         Err(SolverError::MatrixNonInvertible) => Ok(()),
-        #[allow(unreachable_patterns)]
         Err(e) => {
             eprintln!(
                 "Warning: Solver {} returned unexpected error: {:?}",
@@ -316,7 +313,6 @@ where
             Ok(())
         }
         Err(SolverError::MatrixNonInvertible) => Ok(()),
-        #[allow(unreachable_patterns)]
         Err(e) => {
             eprintln!(
                 "Warning: Solver {} returned unexpected error: {:?}",

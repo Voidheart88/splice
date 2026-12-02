@@ -70,6 +70,16 @@ harness = false
 path = "benches/error.rs"
 required-features = ["bench-internals"]
 
+[[bench]]
+name = "real_world"
+harness = false
+required-features = ["bench-internals"]
+
+[[bench]]
+name = "models"
+harness = false
+required-features = ["bench-internals"]
+
 [features]
 default = []
 bench-internals = []

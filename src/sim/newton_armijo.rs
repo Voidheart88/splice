@@ -195,7 +195,6 @@ impl NewtonArmijo {
 
                 let mut alpha = 0.5; // Start with half step
                 let rho = self.parameters.rho;
-                let mut found = false;
 
                 for _ in 0..self.parameters.max_backtrack {
                     // Try damped step: x_damped = x + alpha * delta

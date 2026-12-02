@@ -645,6 +645,22 @@ Benefits:
 
 ## Anti-Patterns
 
+### Ignore Tests without description why
+```rust
+// Bad: Why?
+/// Main stability analysis test (ignored by default)
+#[test]
+#[ignore]
+fn solver_stability_analysis_v2() { ... }
+
+// Good: Clear description why?
+#[test]
+#[ignore = "RSparse has known overflow issues with singular matrices"]
+fn rsparse_solver_singular_matrix() {
+    test_singular_matrix::<RSparseSolver>().unwrap();
+}
+```
+
 ### ❌ Hidden State Changes
 
 ```rust
@@ -745,22 +761,25 @@ cargo tarpaulin --out Html
 cargo audit
 ```
 
+
+
 ---
 
 ## Review Checklist
 
 Before submitting code, verify:
 
+- [ ] Code Checked (`cargo check --all-targets --all-features`) without warnings
 - [ ] Follows transformation pipeline pattern
 - [ ] All public functions documented
 - [ ] All transformations tested
-- [ ] No Clippy warnings (`cargo clippy -- -D warnings`)
+- [ ] No Clippy warnings (`cargo clippy -- -D warnings -D clippy::nursery`)
 - [ ] Code formatted (`cargo fmt`)
 - [ ] Commit message follows conventions
 - [ ] No unnecessary allocations
 - [ ] Error messages are contextual
 - [ ] Module has `//!` documentation
-- [ ] No FIXME/TODO comments in production code
+- [ ] No FIXME/TODO/CHECK comments in production code
 - [ ] Version bumped if applicable
 - [ ] Nesting depth ≤ 4 levels
 - [ ] Function length ≤ 50 lines

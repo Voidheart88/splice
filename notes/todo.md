@@ -17,3 +17,4 @@
 ## Refactor:
 - Check if every f64 in the Codebase is of Numeric Type, since it can change
 - Refactor the Codebase to a data-transformation pattern
+

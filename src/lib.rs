@@ -38,6 +38,7 @@
 
 pub mod backends;
 pub mod frontends;
+pub mod network;
 pub mod models;
 pub mod sim;
 pub mod solver;
