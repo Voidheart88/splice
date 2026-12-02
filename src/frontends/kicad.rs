@@ -123,6 +123,7 @@ struct KicadSchematic {
     no_connects: HashSet<KicadNoConnect>,
 }
 
+#[derive(Default)]
 pub struct KicadFrontend {
     pth: String,
 }

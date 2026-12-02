@@ -1,6 +1,7 @@
 use super::{Backend, OutputData};
 use crate::BackendError;
 
+#[derive(Default)]
 pub struct RawBackend {}
 
 impl Backend for RawBackend {

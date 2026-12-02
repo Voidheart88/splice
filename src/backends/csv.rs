@@ -2,6 +2,7 @@ use super::{Backend, OutputData};
 use crate::BackendError;
 
 /// A backend for outputting simulation results as CSV.
+#[derive(Default)]
 pub struct CsvBackend {}
 
 impl Backend for CsvBackend {
