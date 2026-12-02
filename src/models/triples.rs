@@ -4,7 +4,7 @@ use std::ops::{Index, IndexMut};
 ///
 /// Each triple consists of a row a col and a value. The struct has a compile-time
 /// fixed capacity `N`, but `length` tracks the actual number of valid elements currently stored.
-#[derive(Clone, Debug, PartialEq, PartialOrd)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Triples<T, const N: usize> {
     length: usize,
     data: [(usize, usize, T); N],

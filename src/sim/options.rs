@@ -30,7 +30,7 @@ pub mod defaults {
 
 /// Integration method enum - this wraps the trait objects
 /// We use this to serialize/deserialize integration methods
-#[derive(Debug, Clone, PartialEq, PartialOrd, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize)]
 pub enum IntegrationMethodEnum {
     #[serde(rename = "be")]
     BackwardEuler,

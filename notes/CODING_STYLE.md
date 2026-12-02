@@ -126,6 +126,140 @@ let value = result.unwrap_or(default_value());  // default_value() always called
 
 ---
 
+## Clippy Lints
+
+This project enforces specific Clippy nursery lints for code quality, performance, and correctness.
+
+### ✅ **Enabled Lints**
+
+#### 1. `clippy::use_self`
+
+Use `Self` instead of repeating the type name inside its own `impl` block.
+
+```rust
+// ✅ Good: Uses Self
+impl BackendError {
+    fn from(err: E) -> Self {
+        Self::PlotError(format!("{err:?}"))
+    }
+}
+
+// ❌ Bad: Repeats type name
+impl BackendError {
+    fn from(err: E) -> Self {
+        BackendError::PlotError(format!("{err:?}"))
+    }
+}
+```
+
+**Benefits**: DRY, refactoring-safe, more concise
+
+---
+
+#### 2. `clippy::option_if_let_else`
+
+Use `Option::map_or()` and `Option::map_or_else()` instead of `if let/else`.
+
+```rust
+// ✅ Good: Idiomatic
+let value = option.map_or(default, |x| x.transform());
+let value = option.map_or_else(compute_default, |x| x.transform());
+
+// ❌ Bad: Verbose
+let value = if let Some(x) = option {
+    x.transform()
+} else {
+    default
+};
+```
+
+**Benefits**: More concise, functional style, reduces nesting
+
+---
+
+#### 3. `clippy::suboptimal_flops`
+
+Use `mul_add()` for fused multiply-add operations for better performance and accuracy.
+
+```rust
+// ✅ Good: Fused multiply-add
+let result = a.mul_add(b, c);  // Computes (a * b) + c
+let contribution = coeff.mul_add(v, contribution);
+
+// ❌ Bad: Separate operations
+let result = (a * b) + c;
+contribution += coeff * v;
+```
+
+**Benefits**: 
+- Better numerical accuracy (one rounding error instead of two)
+- Potentially 5-10% faster on FMA-capable CPUs
+- More stable convergence in numerical algorithms
+
+**See**: [FMA instruction](https://en.wikipedia.org/wiki/Fused_multiply-add)
+
+---
+
+#### 4. `clippy::derive_partial_eq_without_eq`
+
+When deriving `PartialEq`, also derive `Eq` if the type satisfies the `Eq` properties.
+
+```rust
+// ✅ Good: Complete equality traits
+#[derive(PartialEq, Eq)]
+struct MyType {
+    value: i32,
+}
+
+// ❌ Bad: Missing Eq
+#[derive(PartialEq)]
+struct MyType {
+    value: i32,
+}
+```
+
+**Benefits**: Correctness - provides complete equality semantics
+
+---
+
+#### 5. `clippy::unnecessary_lazy_evaluations`
+
+Use `map_or_else` instead of `map_or` when the default value requires a function call.
+
+```rust
+// ✅ Good: Lazy evaluation
+option.map_or_else(expensive_default, |x| x.transform());
+result.unwrap_or_else(|_| default_value());
+
+// ❌ Bad: Eager evaluation (function always called)
+option.map_or(expensive_default(), |x| x.transform());
+result.unwrap_or(default_value());  // default_value() always called
+```
+
+**Benefits**: Performance - avoids unnecessary computations
+
+---
+
+### 🔧 **Clippy Configuration**
+
+The project uses a `clippy.toml` configuration file to enforce these lints:
+
+```toml
+# clippy.toml
+warn-on-all-wildcard-imports = true
+```
+
+Run clippy with:
+```bash
+cargo clippy -- -W clippy::use_self \
+              -W clippy::option_if_let_else \
+              -W clippy::suboptimal_flops \
+              -W clippy::derive_partial_eq_without_eq \
+              -W clippy::unnecessary_lazy_evaluations
+```
+
+---
+
 ## Code Organization
 
 ### Module Structure

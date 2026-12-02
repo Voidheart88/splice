@@ -84,7 +84,7 @@ impl PlotBackend {
 
         // Add the suffix before the extension
         let stem = path.file_stem().and_then(|s| s.to_str()).unwrap_or("");
-        let parent = path.parent().unwrap_or(Path::new(""));
+        let parent = path.parent().unwrap_or_else(|| Path::new(""));
         let new_file_name = format!("{stem}_dc.svg");
         path = parent.join(new_file_name);
 
@@ -231,7 +231,7 @@ impl PlotBackend {
         let mut path = PathBuf::from(&self.pth);
         path.set_extension("svg");
         let stem = path.file_stem().and_then(|s| s.to_str()).unwrap_or("");
-        let parent = path.parent().unwrap_or(Path::new(""));
+        let parent = path.parent().unwrap_or_else(|| Path::new(""));
         let new_file_name = format!("{stem}_tran.svg");
         path = parent.join(new_file_name);
 
@@ -344,7 +344,7 @@ impl PlotBackend {
 
         // Add the suffix before the extension
         let stem = path.file_stem().and_then(|s| s.to_str()).unwrap_or("");
-        let parent = path.parent().unwrap_or(Path::new(""));
+        let parent = path.parent().unwrap_or_else(|| Path::new(""));
         let new_file_name = format!("{stem}_ac.svg");
         path = parent.join(new_file_name);
 

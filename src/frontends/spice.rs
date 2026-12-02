@@ -57,7 +57,7 @@ impl SpiceFrontend {
 
         let parse_result = SpiceParser::parse(Rule::SPICE, spice_code)?
             .next()
-            .ok_or(FrontendError::ParseError("unexpected file end".into()))?;
+            .ok_or_else(|| FrontendError::ParseError("unexpected file end".into()))?;
 
         let dummy_frontend = Self { pth: String::new() };
         parse_result
@@ -125,7 +125,7 @@ impl SpiceFrontend {
     fn parse_tokens<'a>(&self, circuit_string: &'a str) -> Result<Pair<'a, Rule>, FrontendError> {
         SpiceParser::parse(Rule::SPICE, circuit_string)?
             .next()
-            .ok_or(FrontendError::ParseError("unexpected file end".into()))
+            .ok_or_else(|| FrontendError::ParseError("unexpected file end".into()))
     }
 
     /// Process all directives and extract components

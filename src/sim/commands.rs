@@ -22,7 +22,7 @@ pub enum SimulationCommand {
 }
 
 /// Represents the ac simulation options
-#[derive(Debug, Clone, PartialEq, PartialOrd, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Default)]
 pub enum ACMode {
     #[default]
     Lin,

@@ -177,15 +177,18 @@ impl VSourceBundle {
 
     /// Returns a reference to the pair representing vector b.
     pub fn ac_pairs(&self) -> Pairs<ComplexNumeric, 2> {
-        self.ac_value.map_or(Pairs::new(&[]), |ac_val| {
-            Pairs::new(&[(
-                self.branch_idx(),
-                Complex {
-                    re: ac_val,
-                    im: Numeric::zero(),
-                },
-            )])
-        })
+        self.ac_value.map_or_else(
+            || Pairs::new(&[]),
+            |ac_val| {
+                Pairs::new(&[(
+                    self.branch_idx(),
+                    Complex {
+                        re: ac_val,
+                        im: Numeric::zero(),
+                    },
+                )])
+            },
+        )
     }
 
     pub fn set_voltage(&mut self, voltage: Numeric) {

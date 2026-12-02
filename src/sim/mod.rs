@@ -419,13 +419,11 @@ impl<SO: Solver> Simulator<SO> {
                 let v_node0 = cap
                     .node0
                     .as_ref()
-                    .map(|n| x_vec[n.idx()])
-                    .unwrap_or(Numeric::zero());
+                    .map_or_else(Numeric::zero, |n| x_vec[n.idx()]);
                 let v_node1 = cap
                     .node1
                     .as_ref()
-                    .map(|n| x_vec[n.idx()])
-                    .unwrap_or(Numeric::zero());
+                    .map_or_else(Numeric::zero, |n| x_vec[n.idx()]);
                 let voltage_across = v_node0 - v_node1;
 
                 // Always update with the actual voltage across the capacitor
@@ -447,13 +445,11 @@ impl<SO: Solver> Simulator<SO> {
                 let v_node0 = ind
                     .node0
                     .as_ref()
-                    .map(|n| x_vec[n.idx()])
-                    .unwrap_or(Numeric::zero());
+                    .map_or_else(Numeric::zero, |n| x_vec[n.idx()]);
                 let v_node1 = ind
                     .node1
                     .as_ref()
-                    .map(|n| x_vec[n.idx()])
-                    .unwrap_or(Numeric::zero());
+                    .map_or_else(Numeric::zero, |n| x_vec[n.idx()]);
                 let voltage_across = v_node0 - v_node1;
 
                 // The equivalent conductance is Δt/L, so current = (Δt/L) * voltage

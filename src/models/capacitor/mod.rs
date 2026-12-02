@@ -99,7 +99,7 @@ impl CapacitorBundle {
     /// Returns a reference to the triples representing matrix A.
     pub fn triples(&self, delta_t: Option<&Numeric>) -> Triples<Numeric, 4> {
         let equivalent_conductance =
-            delta_t.map_or(Numeric::zero(), |delta_t| self.value / delta_t);
+            delta_t.map_or_else(Numeric::zero, |delta_t| self.value / delta_t);
 
         let node0_idx = if let Some(idx) = self.node0_idx() {
             idx

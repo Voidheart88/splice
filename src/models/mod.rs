@@ -58,7 +58,7 @@ pub use self::bjt::Bjt0Bundle;
 pub use self::bjt::Bjt1Bundle;
 
 /// An Enum representing the Unit of the Value - Necessary for parsing and display.
-#[derive(Copy, Clone, Debug, PartialEq, PartialOrd, Serialize)]
+#[derive(Copy, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize)]
 pub enum Unit {
     None,
     Volt,
