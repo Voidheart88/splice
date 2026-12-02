@@ -160,7 +160,7 @@ pub fn prepare_output(results: &SimulationResults) -> Vec<OutputData> {
 }
 
 /// Transform operating point analysis results
-pub(crate) fn prepare_op_output(data: &[(Variable, Numeric)]) -> OutputData {
+pub fn prepare_op_output(data: &[(Variable, Numeric)]) -> OutputData {
     let variables: Vec<OutputVariable> = data
         .iter()
         .map(|(var, _)| OutputVariable {
@@ -199,7 +199,7 @@ fn prepare_dc_output(data: &[Vec<(Variable, Numeric)>]) -> OutputData {
 }
 
 /// Transform transient analysis results
-pub(crate) fn prepare_tran_output(data: &[(Numeric, Vec<(Variable, Numeric)>)]) -> OutputData {
+pub fn prepare_tran_output(data: &[(Numeric, Vec<(Variable, Numeric)>)]) -> OutputData {
     if data.is_empty() {
         return OutputData::new("tran".to_string(), vec![], vec![], None);
     }

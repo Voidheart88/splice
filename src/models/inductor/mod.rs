@@ -92,10 +92,7 @@ impl InductorBundle {
     /// * `delta_t` - Optional time step for transient simulation.
     pub fn triples(&self, delta_t: Option<&Numeric>) -> Triples<Numeric, 4> {
         // Äquivalenter Leitwert für die Induktivität
-        let equivalent_conductance = match delta_t {
-            Some(dt) => dt / self.value, // L / delta_t → Leitwert = delta_t / L
-            None => DEFAULT_CONDUCTANCE, // Standardwert für DC/AC-Analyse
-        };
+        let equivalent_conductance = delta_t.map_or(DEFAULT_CONDUCTANCE, |dt| dt / self.value);
 
         let node0_idx = if let Some(node) = &self.node0 {
             node.idx()

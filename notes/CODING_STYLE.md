@@ -85,6 +85,47 @@ let res = s.run(&sim)?;
 
 ---
 
+## Option and Result Handling
+
+### Prefer `map_or` and `map_or_else`
+
+Use `Option::map_or()` and `Option::map_or_else()` instead of `if let/else` for cleaner, more idiomatic code.
+
+```rust
+// ✅ Good: Idiomatic with map_or
+let value = option.map_or(default, |x| x.transform());
+
+// ✅ Good: Lazy default with map_or_else
+let value = option.map_or_else(compute_default, |x| x.transform());
+
+// ❌ Bad: Verbose if let/else
+let value = if let Some(x) = option {
+    x.transform()
+} else {
+    default
+};
+```
+
+**Benefits:**
+- More concise and readable
+- Functional style
+- Clearly expresses intent
+- Reduces nesting
+
+### Similarly for `Result`
+
+Use `Result::map_or()` and `Result::unwrap_or_else()` for error handling:
+
+```rust
+// ✅ Good: Lazy error handling
+let value = result.unwrap_or_else(|_| default_value());
+
+// ❌ Bad: Eager evaluation
+let value = result.unwrap_or(default_value());  // default_value() always called
+```
+
+---
+
 ## Code Organization
 
 ### Module Structure

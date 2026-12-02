@@ -80,15 +80,13 @@ impl<'a> SpiceElementParser<'a> {
         default: Numeric,
     ) -> Result<Numeric, FrontendError> {
         // Try to parse the value, return default if not available
-        if let Some(pair) = self.inner.next() {
+        self.inner.next().map_or(Ok(default), |pair| {
             self.span_str(pair.as_span())
                 .parse::<Numeric>()
                 .map_err(|_| {
                     FrontendError::ParseError(format!("Invalid {} - must be a number", _value_name))
                 })
-        } else {
-            Ok(default)
-        }
+        })
     }
 
     /// Parse an optional numeric value

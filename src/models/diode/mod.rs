@@ -76,14 +76,8 @@ impl DiodeBundle {
 
     /// Returns a reference to the triples representing matrix A.
     pub fn triples(&self, x_vec: &[Numeric]) -> Triples<Numeric, 4> {
-        let a_voltage = match self.a_idx() {
-            Some(idx) => x_vec[idx],
-            None => Numeric::zero(),
-        };
-        let c_voltage = match self.c_idx() {
-            Some(idx) => x_vec[idx],
-            None => Numeric::zero(),
-        };
+        let a_voltage = self.a_idx().map_or(Numeric::zero(), |idx| x_vec[idx]);
+        let c_voltage = self.c_idx().map_or(Numeric::zero(), |idx| x_vec[idx]);
         let v_diode = a_voltage - c_voltage;
 
         // Conductance of this diode - Schokley equation
@@ -139,14 +133,8 @@ impl DiodeBundle {
 
     /// Returns a reference to the pairs representing vector b.
     pub fn pairs(&self, x_vec: &[Numeric]) -> Pairs<Numeric, 2> {
-        let a_voltage = match self.a_idx() {
-            Some(idx) => x_vec[idx],
-            None => Numeric::zero(),
-        };
-        let c_voltage = match self.c_idx() {
-            Some(idx) => x_vec[idx],
-            None => Numeric::zero(),
-        };
+        let a_voltage = self.a_idx().map_or(Numeric::zero(), |idx| x_vec[idx]);
+        let c_voltage = self.c_idx().map_or(Numeric::zero(), |idx| x_vec[idx]);
         let v_diode = a_voltage - c_voltage;
 
         // Conductance of this diode - Schokley equation

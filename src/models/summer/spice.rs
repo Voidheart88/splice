@@ -39,16 +39,13 @@ impl ProcessSpiceElement for SummerBundle {
         }
 
         // Check if we have a GAINS keyword
-        let (input_strs, gain_strs) = if let Some(pos) = remaining
+        let (input_strs, gain_strs) = remaining
             .iter()
             .position(|&s| s.eq_ignore_ascii_case("GAINS"))
-        {
-            // Split at GAINS keyword
-            (&remaining[..pos], &remaining[pos + 1..])
-        } else {
-            // No GAINS keyword - all are inputs, use default gains
-            (&remaining[..], &[][..])
-        };
+            .map_or((&remaining[..], &[][..]), |pos| {
+                // Split at GAINS keyword
+                (&remaining[..pos], &remaining[pos + 1..])
+            });
 
         // Create input variables (filter out ground nodes)
         let inputs: Vec<_> = input_strs

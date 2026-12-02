@@ -130,20 +130,14 @@ impl VSourceStepBundle {
 
     /// Returns the pairs representing vector b.
     pub fn pairs(&self, time: Option<&Numeric>) -> Pairs<Numeric, 2> {
-        let value = match time {
-            Some(t) => {
-                // For transient analysis: step function
-                if *t >= self.step_time {
-                    self.final_value
-                } else {
-                    self.initial_value
-                }
-            }
-            None => {
-                // For OP analysis: use initial value
+        let value = time.map_or(self.initial_value, |t| {
+            // For transient analysis: step function
+            if *t >= self.step_time {
+                self.final_value
+            } else {
                 self.initial_value
             }
-        };
+        });
         Pairs::new(&[(self.branch_idx(), value)])
     }
 

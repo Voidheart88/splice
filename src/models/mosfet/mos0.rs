@@ -86,14 +86,8 @@ impl Mos0Bundle {
     pub fn triples(&self, x_vec: &[Numeric]) -> Triples<Numeric, 4> {
         let kp = self.options.kp;
         let vt0 = self.options.vt0;
-        let g_voltage = match self.g_idx() {
-            Some(idx) => x_vec[idx],
-            None => Numeric::zero(),
-        };
-        let s_voltage = match self.s_idx() {
-            Some(idx) => x_vec[idx],
-            None => Numeric::zero(),
-        };
+        let g_voltage = self.g_idx().map_or(Numeric::zero(), |idx| x_vec[idx]);
+        let s_voltage = self.s_idx().map_or(Numeric::zero(), |idx| x_vec[idx]);
         let v_gs = g_voltage - s_voltage;
         let v_gs_eff = v_gs - vt0;
 
@@ -126,14 +120,8 @@ impl Mos0Bundle {
     pub fn pairs(&self, x_vec: &[Numeric]) -> Pairs<Numeric, 2> {
         let kp = self.options.kp;
         let vt0 = self.options.vt0;
-        let g_voltage = match self.g_idx() {
-            Some(idx) => x_vec[idx],
-            None => Numeric::zero(),
-        };
-        let s_voltage = match self.s_idx() {
-            Some(idx) => x_vec[idx],
-            None => Numeric::zero(),
-        };
+        let g_voltage = self.g_idx().map_or(Numeric::zero(), |idx| x_vec[idx]);
+        let s_voltage = self.s_idx().map_or(Numeric::zero(), |idx| x_vec[idx]);
         let v_gs = g_voltage - s_voltage;
         let v_gs_eff = v_gs - vt0;
         let i_ds = kp * v_gs_eff;

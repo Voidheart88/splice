@@ -607,7 +607,7 @@ impl From<pest::error::Error<Rule>> for FrontendError {
     }
 }
 
-pub(crate) trait ProcessSpiceElement {
+pub trait ProcessSpiceElement {
     fn process(
         element: Pair<Rule>,
         variables: &mut Vec<Variable>,

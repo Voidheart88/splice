@@ -176,13 +176,10 @@ impl VSourceSinBundle {
 
     /// Returns the pairs representing vector b.
     pub fn pairs(&self, time: Option<&Numeric>) -> Pairs<Numeric, 2> {
-        let value = if let Some(t) = time {
+        let value = time.map_or(self.dc_offset, |t| {
             // For transient analysis: AC component only (sinusoidal part)
-            self.amplitude * (2.0 * std::f64::consts::PI * self.frequency * t + self.phase).sin()
-        } else {
-            // For OP analysis: only DC offset
-            self.dc_offset
-        };
+            self.amplitude * (2.0 * std::f64::consts::PI * self.frequency * *t + self.phase).sin()
+        });
         Pairs::new(&[(self.branch_idx(), value)])
     }
 

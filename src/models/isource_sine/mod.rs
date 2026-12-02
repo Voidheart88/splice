@@ -81,13 +81,14 @@ impl ISourceSinBundle {
     /// Returns the AC pairs for AC analysis.
     /// Uses the AC value if provided, otherwise uses amplitude with phase.
     pub fn ac_pairs(&self) -> Pairs<ComplexNumeric, 2> {
-        let ac_current = if let Some(ac) = self.ac_value {
-            Complex::new(ac, 0.0)
-        } else {
-            // Convert amplitude and phase to complex phasor
-            let phase_rad = self.phase.to_radians();
-            Complex::from_polar(self.amplitude, phase_rad)
-        };
+        let ac_current = self.ac_value.map_or_else(
+            || {
+                // Convert amplitude and phase to complex phasor
+                let phase_rad = self.phase.to_radians();
+                Complex::from_polar(self.amplitude, phase_rad)
+            },
+            |ac| Complex::new(ac, 0.0),
+        );
 
         match (&self.node0, &self.node1) {
             (None, None) => Pairs::new(&[]),
@@ -102,15 +103,12 @@ impl ISourceSinBundle {
     /// Returns the pairs representing the current source contributions to the vector b.
     /// For transient analysis, uses the sinusoidal current at the given time.
     pub fn pairs_at_time(&self, time: Option<&Numeric>) -> Pairs<Numeric, 2> {
-        let value = match time {
-            Some(t) => {
-                // Calculate sinusoidal current: dc_offset + amplitude * sin(2*pi*frequency*t + phase)
-                let angular_freq = 2.0 * std::f64::consts::PI * self.frequency;
-                let phase_rad = self.phase.to_radians();
-                self.dc_offset + self.amplitude * (angular_freq * *t + phase_rad).sin()
-            }
-            None => self.dc_offset,
-        };
+        let value = time.map_or(self.dc_offset, |t| {
+            // Calculate sinusoidal current: dc_offset + amplitude * sin(2*pi*frequency*t + phase)
+            let angular_freq = 2.0 * std::f64::consts::PI * self.frequency;
+            let phase_rad = self.phase.to_radians();
+            self.dc_offset + self.amplitude * (angular_freq * *t + phase_rad).sin()
+        });
         match (&self.node0, &self.node1) {
             (None, None) => Pairs::new(&[]),
             (Some(node0), None) => Pairs::new(&[(node0.idx(), -value)]),

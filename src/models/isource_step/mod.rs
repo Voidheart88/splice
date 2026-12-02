@@ -83,10 +83,7 @@ impl ISourceStepBundle {
     /// Returns the pairs representing the current source contributions to the vector b.
     /// For transient analysis, uses the current value at the given time.
     pub fn pairs_at_time(&self, time: Option<&Numeric>) -> Pairs<Numeric, 2> {
-        let value = match time {
-            Some(t) => self.current_at_time(*t),
-            None => self.initial_value,
-        };
+        let value = time.map_or(self.initial_value, |t| self.current_at_time(*t));
         match (&self.node0, &self.node1) {
             (None, None) => Pairs::new(&[]),
             (Some(node0), None) => Pairs::new(&[(node0.idx(), -value)]),

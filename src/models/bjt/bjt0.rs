@@ -76,20 +76,9 @@ impl Bjt0Bundle {
         use num::{One, Zero};
 
         // Get voltages at each terminal
-        let v_base = match self.b_idx() {
-            Some(idx) => x_vec[idx],
-            None => Numeric::zero(),
-        };
-
-        let v_collector = match self.c_idx() {
-            Some(idx) => x_vec[idx],
-            None => Numeric::zero(),
-        };
-
-        let v_emitter = match self.e_idx() {
-            Some(idx) => x_vec[idx],
-            None => Numeric::zero(),
-        };
+        let v_base = self.b_idx().map_or(Numeric::zero(), |idx| x_vec[idx]);
+        let v_collector = self.c_idx().map_or(Numeric::zero(), |idx| x_vec[idx]);
+        let v_emitter = self.e_idx().map_or(Numeric::zero(), |idx| x_vec[idx]);
 
         // Calculate junction voltages
         let v_be = v_base - v_emitter; // Base-Emitter voltage
@@ -178,20 +167,9 @@ impl Bjt0Bundle {
         use num::{One, Zero};
 
         // Get voltages at each terminal
-        let v_base = match self.b_idx() {
-            Some(idx) => x_vec[idx],
-            None => Numeric::zero(),
-        };
-
-        let v_collector = match self.c_idx() {
-            Some(idx) => x_vec[idx],
-            None => Numeric::zero(),
-        };
-
-        let v_emitter = match self.e_idx() {
-            Some(idx) => x_vec[idx],
-            None => Numeric::zero(),
-        };
+        let v_base = self.b_idx().map_or(Numeric::zero(), |idx| x_vec[idx]);
+        let v_collector = self.c_idx().map_or(Numeric::zero(), |idx| x_vec[idx]);
+        let v_emitter = self.e_idx().map_or(Numeric::zero(), |idx| x_vec[idx]);
 
         // Calculate junction voltages
         let v_be = v_base - v_emitter; // Base-Emitter voltage

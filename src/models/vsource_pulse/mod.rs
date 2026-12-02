@@ -215,10 +215,7 @@ impl VSourcePulseBundle {
 
     /// Returns the pairs representing vector b.
     pub fn pairs(&self, time: Option<&Numeric>) -> Pairs<Numeric, 2> {
-        let value = match time {
-            Some(t) => self.voltage_at_time(*t),
-            None => self.initial_value,
-        };
+        let value = time.map_or(self.initial_value, |t| self.voltage_at_time(*t));
         Pairs::new(&[(self.branch.idx(), value)])
     }
 
