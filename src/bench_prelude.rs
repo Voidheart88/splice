@@ -57,12 +57,14 @@ pub fn generate_solvable_system(
         l[i][j] = val;
     }
 
-    #[allow(clippy::needless_range_loop)]
     let mut a = vec![vec![Numeric::zero(); n]; n];
+    #[allow(clippy::needless_range_loop)]
     for i in 0..n {
+        #[allow(clippy::needless_range_loop)]
         for j in 0..n {
+            #[allow(clippy::needless_range_loop)]
             for k in 0..n {
-                a[i][j] += l[i][k] * l[j][k];
+                a[i][j] = l[i][k].mul_add(l[j][k], a[i][j]);
             }
         }
     }
@@ -72,8 +74,9 @@ pub fn generate_solvable_system(
     let mut b = vec![Numeric::zero(); n];
     #[allow(clippy::needless_range_loop)]
     for i in 0..n {
+        #[allow(clippy::needless_range_loop)]
         for j in 0..n {
-            b[i] += a[i][j] * x_true[j];
+            b[i] = a[i][j].mul_add(x_true[j], b[i]);
         }
     }
 

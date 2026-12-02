@@ -1,4 +1,5 @@
 #![cfg(feature = "bench-internals")]
+#![allow(clippy::single_match, clippy::let_and_return)]
 
 // Error benchmark for RSparse solver with Trapezoidal integration
 

@@ -48,7 +48,7 @@ fn test_new() {
     let node0 = make_var(0);
     let node1 = make_var(1);
     let value = 1.0;
-    let cap = CapacitorBundle::new(name.clone(), node0.clone(), node1.clone(), value);
+    let cap = CapacitorBundle::new(name.clone(), node0, node1, value);
     assert_eq!(cap.name(), name);
     assert_eq!(cap.node0_idx(), Some(0));
     assert_eq!(cap.node1_idx(), Some(1));

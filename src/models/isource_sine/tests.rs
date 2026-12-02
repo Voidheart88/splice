@@ -16,8 +16,8 @@ fn test_isource_sin_pairs() {
 
     let isource = ISourceSinBundle::new(
         "I1".into(),
-        Some(node0.clone()),
-        Some(node1.clone()),
+        Some(node0),
+        Some(node1),
         5.0, // DC offset
         1.0,
         1000.0,
@@ -42,8 +42,8 @@ fn test_isource_sin_ac_pairs() {
 
     let isource = ISourceSinBundle::new(
         "I1".into(),
-        Some(node0.clone()),
-        Some(node1.clone()),
+        Some(node0),
+        Some(node1),
         0.0,
         2.0, // amplitude
         1000.0,

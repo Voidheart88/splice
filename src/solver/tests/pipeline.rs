@@ -1,7 +1,7 @@
 //! Tests for solver pipeline
 
 use crate::frontends::Simulation;
-use crate::models::{Element, ResistorBundle, Unit, Variable};
+use crate::models::{Unit, Variable};
 use crate::sim::commands::SimulationCommand;
 use crate::sim::simulation_result::Sim;
 use crate::solver::pipeline::{SolverInput, SolverOutput};
@@ -19,7 +19,7 @@ fn test_solver_input_creation() {
 
     let simulation = Simulation {
         elements,
-        variables: variables.clone(),
+        variables,
         commands,
         options,
     };
@@ -34,7 +34,7 @@ fn test_solver_input_creation() {
 #[test]
 fn test_solver_output_creation() {
     let result = Sim::Op(vec![]);
-    let output = SolverOutput::new(result.clone(), 5, true);
+    let output = SolverOutput::new(result, 5, true);
 
     assert_eq!(output.iterations, 5);
     assert!(output.converged);
@@ -61,7 +61,7 @@ fn test_solver_input_with_previous_solution() {
     };
 
     let previous = Some(nalgebra::DVector::from_vec(vec![5.0]));
-    let input = SolverInput::from_simulation(simulation, SimulationCommand::Op, previous.clone());
+    let input = SolverInput::from_simulation(simulation, SimulationCommand::Op, previous);
 
     assert!(input.previous_solution.is_some());
     assert_eq!(input.previous_solution.unwrap().len(), 1);

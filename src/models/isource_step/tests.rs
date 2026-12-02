@@ -16,8 +16,8 @@ fn test_isource_step_pairs() {
 
     let isource = ISourceStepBundle::new(
         "I1".into(),
-        Some(node0.clone()),
-        Some(node1.clone()),
+        Some(node0),
+        Some(node1),
         2.0, // initial_value
         5.0, // final_value
         1.0, // delay_time

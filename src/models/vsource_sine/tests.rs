@@ -66,7 +66,7 @@ fn vsource_sin_pairs_returns_correct_values() {
     let vsource = VSourceSinBundle::new(
         name,
         branch.clone(),
-        node0.clone(),
+        node0,
         None,
         2.0,
         3.0,

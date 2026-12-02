@@ -205,7 +205,7 @@ pub fn nalgebra_solve() {
     let solution = solver.solve().unwrap();
 
     // Validate results with logging on failure
-    validate_solver_result(&logger, "nalgebra_solve", &a_mat, &b_vec, &x_vec, &solution)
+    validate_solver_result(&logger, "nalgebra_solve", &a_mat, &b_vec, &x_vec, solution)
         .expect("Solver solution does not match expected result");
 }
 

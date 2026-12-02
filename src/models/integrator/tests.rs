@@ -29,8 +29,8 @@ fn test_integrator_input_output_idx() {
 
     let integrator = IntegratorBundle::new(
         "INT1".into(),
-        Some(input.clone()),
-        Some(output.clone()),
+        Some(input),
+        Some(output),
         1.0,
         0.0,
     );
@@ -286,6 +286,8 @@ fn test_integrator_simulation_step() {
         // Update previous output for next step
         integrator.previous_output = expected_output;
 
-        assert!((integrator.previous_output() - (step as Numeric + 1.0) * delta_t).abs() < 1e-10);
+        #[allow(clippy::suboptimal_flops)]
+        let diff = integrator.previous_output() - (step as Numeric + 1.0) * delta_t;
+        assert!(diff.abs() < 1e-10);
     }
 }

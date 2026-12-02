@@ -48,14 +48,12 @@ fn main() -> io::Result<()> {
         let entry = entry?;
         let path = entry.path();
 
-        if path.is_dir() {
-            let mod_rs = path.join("mod.rs");
-            if mod_rs.exists() {
-                if let Some(element) = extract_element_docs(&mod_rs)? {
-                    println!("  ✓ Found: {}", element.name);
-                    elements.push(element);
-                }
-            }
+        if path.is_dir()
+            && path.join("mod.rs").exists()
+            && let Some(element) = extract_element_docs(&path.join("mod.rs"))?
+        {
+            println!("  ✓ Found: {}", element.name);
+            elements.push(element);
         }
     }
 
@@ -169,23 +167,21 @@ fn extract_element_docs(path: &Path) -> io::Result<Option<ElementDoc>> {
             }
 
             // Check for pub fn
-            if trimmed.starts_with("pub fn") {
-                if !current_method_doc.is_empty() {
-                    // Extract method name
-                    let name = trimmed
-                        .strip_prefix("pub fn")
-                        .unwrap_or("")
-                        .split('(')
-                        .next()
-                        .unwrap_or("")
-                        .trim();
+            if trimmed.starts_with("pub fn") && !current_method_doc.is_empty() {
+                // Extract method name
+                let name = trimmed
+                    .strip_prefix("pub fn")
+                    .unwrap_or("")
+                    .split('(')
+                    .next()
+                    .unwrap_or("")
+                    .trim();
 
-                    // Only include getter methods and constructor
-                    if name == "new" || !name.starts_with('_') {
-                        current_method_name = name.to_string();
-                        current_method_sig = trimmed.to_string();
-                        collecting_method = true;
-                    }
+                // Only include getter methods and constructor
+                if name == "new" || !name.starts_with('_') {
+                    current_method_name = name.to_string();
+                    current_method_sig = trimmed.to_string();
+                    collecting_method = true;
                 }
             }
 

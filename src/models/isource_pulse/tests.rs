@@ -27,8 +27,8 @@ fn test_isource_pulse_pairs() {
 
     let isource = ISourcePulseBundle::new(
         "I1".into(),
-        Some(node0.clone()),
-        Some(node1.clone()),
+        Some(node0),
+        Some(node1),
         2.0,  // initial_value
         5.0,  // pulsed_value
         1.0,  // delay_time

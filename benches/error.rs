@@ -16,6 +16,7 @@
 // Run with: cargo bench --bench error
 
 #![cfg(feature = "bench-internals")]
+#![allow(clippy::single_match, clippy::let_and_return)]
 
 mod faer_error;
 mod faer_error_forward;

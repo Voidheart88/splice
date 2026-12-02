@@ -11,7 +11,6 @@ use std::io::Write;
 use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use num::Zero;
 use rand::rngs::StdRng;
 use rand::{RngExt, SeedableRng};
 
@@ -63,6 +62,7 @@ impl Default for StabilityConfig {
 
 /// Results from testing a single matrix configuration
 #[derive(Debug, Clone)]
+#[expect(dead_code)]
 struct TestResult {
     seed: u64,
     success: bool,
@@ -224,10 +224,13 @@ fn generate_test_system(
     }
 
     let mut a = vec![vec![0.0; n]; n];
+    #[allow(clippy::needless_range_loop)]
     for i in 0..n {
+        #[allow(clippy::needless_range_loop)]
         for j in 0..n {
+            #[allow(clippy::needless_range_loop)]
             for k in 0..n {
-                a[i][j] += l[i][k] * l[j][k];
+                a[i][j] = l[i][k].mul_add(l[j][k], a[i][j]);
             }
         }
     }
@@ -255,32 +258,31 @@ fn test_solver<S: Solver>(
     let start = std::time::Instant::now();
 
     // Check if matrix should be skipped
-    if let Some(analysis) = matrix_analysis {
-        if let Some(threshold) = std::env::var("SPLICE_SKIP_ILL_CONDITIONED")
-            .ok()
-            .and_then(|s| s.parse::<Numeric>().ok())
-        {
-            if analysis.is_ill_conditioned {
-                return TestResult {
-                    seed: 0,
-                    success: false,
-                    abs_error: 0.0,
-                    rel_error: 0.0,
-                    solve_time_ms: 0.0,
-                    condition_number: Some(analysis.condition_number),
-                    skipped: true,
-                    skip_reason: Some(format!(
-                        "Ill-conditioned (κ={:.2e})",
-                        analysis.condition_number
-                    )),
-                };
-            }
-        }
+    if let Some(analysis) = matrix_analysis
+        && let Ok(threshold_str) = std::env::var("SPLICE_SKIP_ILL_CONDITIONED")
+        && let Ok(threshold) = threshold_str.parse::<Numeric>()
+        && analysis.condition_number > threshold
+    {
+        return TestResult {
+            seed: 0,
+            success: false,
+            abs_error: 0.0,
+            rel_error: 0.0,
+            solve_time_ms: 0.0,
+            condition_number: Some(analysis.condition_number),
+            skipped: true,
+            skip_reason: Some(format!(
+                "Ill-conditioned (κ={:.2e} > threshold={:.2e})",
+                analysis.condition_number, threshold
+            )),
+        };
     }
 
     // Reset and populate solver
     let size = a_mat.len();
+    #[allow(clippy::needless_range_loop)]
     for i in 0..size {
+        #[allow(clippy::needless_range_loop)]
         for j in 0..size {
             solver.insert_a(&(i, j, a_mat[i][j]));
         }
@@ -518,7 +520,7 @@ fn save_analysis_results(
         for &seed in &stats.failure_seeds {
             common_failures
                 .entry(seed)
-                .or_insert_with(Vec::new)
+                .or_default()
                 .push(stats.solver_name.clone());
         }
     }
