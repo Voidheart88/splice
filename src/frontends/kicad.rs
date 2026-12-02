@@ -222,7 +222,7 @@ impl KicadFrontend {
                 }
                 Rule::pin => {
                     let pin_parts: Vec<_> = child.into_inner().collect();
-                    if pin_parts.len() >= 1 {
+                    if !pin_parts.is_empty() {
                         let pin_number = pin_parts[0].as_str().trim_matches('"').to_string();
                         for pin_child in pin_parts.into_iter().skip(1) {
                             if pin_child.as_rule() == Rule::net {
@@ -484,27 +484,23 @@ impl KicadFrontend {
         let mut pin = String::new();
 
         for child in no_connect.into_inner() {
-            match child.as_rule() {
-                Rule::no_connect_pin => {
-                    // no_connect_pin format: (pin (ref "REF") (pin "PIN"))
-                    for inner in child.into_inner() {
-                        match inner.as_rule() {
-                            Rule::comp_ref => {
-                                if let Some(ref_inner) = inner.into_inner().next() {
-                                    component_ref =
-                                        ref_inner.as_str().trim_matches('"').to_string();
-                                }
+            if let Rule::no_connect_pin = child.as_rule() {
+                // no_connect_pin format: (pin (ref "REF") (pin "PIN"))
+                for inner in child.into_inner() {
+                    match inner.as_rule() {
+                        Rule::comp_ref => {
+                            if let Some(ref_inner) = inner.into_inner().next() {
+                                component_ref = ref_inner.as_str().trim_matches('"').to_string();
                             }
-                            Rule::pin => {
-                                if let Some(pin_inner) = inner.into_inner().next() {
-                                    pin = pin_inner.as_str().trim_matches('"').to_string();
-                                }
-                            }
-                            _ => {}
                         }
+                        Rule::pin => {
+                            if let Some(pin_inner) = inner.into_inner().next() {
+                                pin = pin_inner.as_str().trim_matches('"').to_string();
+                            }
+                        }
+                        _ => {}
                     }
                 }
-                _ => {}
             }
         }
 
@@ -631,8 +627,7 @@ impl KicadFrontend {
         ];
 
         for (suffix, multiplier) in &suffixes {
-            if value.ends_with(suffix) {
-                let num_str = &value[..value.len() - suffix.len()];
+            if let Some(num_str) = value.strip_suffix(suffix) {
                 if let Ok(num) = num_str.parse::<f64>() {
                     return Ok(num * multiplier);
                 }

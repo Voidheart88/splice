@@ -4,6 +4,14 @@
 #![warn(clippy::derive_partial_eq_without_eq)]
 #![warn(clippy::or_fun_call)]
 #![warn(clippy::too_many_arguments)]
+#![warn(clippy::len_zero)]
+#![warn(clippy::manual_range_contains)]
+#![warn(clippy::strip_prefix)]
+#![warn(clippy::single_match)]
+#![warn(clippy::derivable_impls)]
+#![warn(clippy::collapsible_if)]
+#![warn(clippy::redundant_clone)]
+#![warn(clippy::ptr_arg)]
 
 //! Splice CLI - Circuit Simulator Command Line Interface
 //!

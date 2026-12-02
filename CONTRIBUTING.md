@@ -119,12 +119,23 @@ fn process(&mut self) -> Result<()>;  // What does this do?
 
 The following Clippy lints are **enforced at compile time** via `#![warn()]` in `lib.rs` and `main.rs`:
 
+**Core Lints:**
 1. **`clippy::use_self`** - Use `Self` instead of repeating type names
 2. **`clippy::option_if_let_else`** - Use `map_or`/`map_or_else` instead of `if let/else`
 3. **`clippy::suboptimal_flops`** - Use `mul_add()` for better FP accuracy
 4. **`clippy::derive_partial_eq_without_eq`** - Derive `Eq` with `PartialEq`
 5. **`clippy::or_fun_call`** - Use lazy evaluation (`_else` variants)
 6. **`clippy::too_many_arguments`** - Max 7 params (exceptions documented)
+
+**Style Lints:**
+7. **`clippy::len_zero`** - Use `.is_empty()` instead of `.len() == 0`
+8. **`clippy::manual_range_contains`** - Use `.contains()` for range checks
+9. **`clippy::strip_prefix`** - Use `.strip_prefix()` instead of manual stripping
+10. **`clippy::single_match`** - Use `if let` for single-arm matches
+11. **`clippy::derivable_impls`** - Use `#[derive]` when possible
+12. **`clippy::collapsible_if`** - Combine nested if statements
+13. **`clippy::redundant_clone`** - Remove unnecessary `.clone()`
+14. **`clippy::ptr_arg`** - Use slices `&[_]` instead of `&Vec`
 
 **Check your code:**
 ```bash

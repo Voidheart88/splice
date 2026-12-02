@@ -43,7 +43,7 @@ impl BDF {
     pub fn new(delta_t: Numeric, order: usize) -> Self {
         // BDF methods are only stable for orders 1-6
         assert!(
-            order >= 1 && order <= 6,
+            (1..=6).contains(&order),
             "BDF order must be between 1 and 6, got {}",
             order
         );
