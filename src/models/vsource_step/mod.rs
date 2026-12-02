@@ -37,7 +37,7 @@ impl VSourceStepBundle {
     ///
     /// A new `VSourceStepBundle` object.
     #[allow(clippy::too_many_arguments)]
-    pub fn new(
+    pub const fn new(
         name: Arc<str>,
         branch: Variable,
         node0: Option<Variable>,
@@ -65,7 +65,7 @@ impl VSourceStepBundle {
     }
 
     /// Returns the index of the branch.
-    pub fn branch_idx(&self) -> usize {
+    pub const fn branch_idx(&self) -> usize {
         self.branch.idx()
     }
 
@@ -156,7 +156,7 @@ impl VSourceStepBundle {
     }
 
     /// Sets the voltage of the step voltage source.
-    pub fn set_voltage(&mut self, voltage: Numeric) {
+    pub const fn set_voltage(&mut self, voltage: Numeric) {
         self.initial_value = voltage;
         self.final_value = voltage;
     }

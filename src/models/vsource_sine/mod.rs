@@ -39,7 +39,7 @@ impl VSourceSinBundle {
     ///
     /// A new `VSourceSinBundle` object.
     #[allow(clippy::too_many_arguments)]
-    pub fn new(
+    pub const fn new(
         name: Arc<str>,
         branch: Variable,
         node0: Option<Variable>,
@@ -69,7 +69,7 @@ impl VSourceSinBundle {
     }
 
     /// Returns the index of the branch.
-    pub fn branch_idx(&self) -> usize {
+    pub const fn branch_idx(&self) -> usize {
         self.branch.idx()
     }
 
@@ -201,7 +201,7 @@ impl VSourceSinBundle {
     }
 
     /// Sets the voltage of the sinusoidal voltage source.
-    pub fn set_voltage(&mut self, voltage: Numeric) {
+    pub const fn set_voltage(&mut self, voltage: Numeric) {
         self.dc_offset = voltage;
     }
 }

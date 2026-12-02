@@ -132,19 +132,19 @@ impl SerdeDC {
         &self.source
     }
 
-    pub fn vstart(&self) -> Numeric {
+    pub const fn vstart(&self) -> Numeric {
         self.vstart
     }
 
-    pub fn vstop(&self) -> Numeric {
+    pub const fn vstop(&self) -> Numeric {
         self.vstop
     }
 
-    pub fn vstep(&self) -> Numeric {
+    pub const fn vstep(&self) -> Numeric {
         self.vstep
     }
 
-    pub fn new(source: String, vstart: Numeric, vstop: Numeric, vstep: Numeric) -> Self {
+    pub const fn new(source: String, vstart: Numeric, vstop: Numeric, vstep: Numeric) -> Self {
         Self {
             source,
             vstart,
@@ -165,15 +165,15 @@ pub struct SerdeAC {
 }
 
 impl SerdeAC {
-    pub fn fstart(&self) -> Numeric {
+    pub const fn fstart(&self) -> Numeric {
         self.fstart
     }
 
-    pub fn fstop(&self) -> Numeric {
+    pub const fn fstop(&self) -> Numeric {
         self.fstop
     }
 
-    pub fn fstep(&self) -> usize {
+    pub const fn fstep(&self) -> usize {
         self.fstep
     }
 }
@@ -188,11 +188,11 @@ pub struct SerdeTran {
 }
 
 impl SerdeTran {
-    pub fn tstep(&self) -> Numeric {
+    pub const fn tstep(&self) -> Numeric {
         self.tstep
     }
 
-    pub fn tend(&self) -> Numeric {
+    pub const fn tend(&self) -> Numeric {
         self.tend
     }
 }

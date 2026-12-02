@@ -103,7 +103,7 @@ pub enum Metadata {
 
 impl OutputData {
     /// Create new output data
-    pub fn new(
+    pub const fn new(
         analysis_type: String,
         variables: Vec<OutputVariable>,
         data: Vec<Vec<Numeric>>,
@@ -118,12 +118,12 @@ impl OutputData {
     }
 
     /// Get the number of data points
-    pub fn num_points(&self) -> usize {
+    pub const fn num_points(&self) -> usize {
         self.data.len()
     }
 
     /// Get the number of variables
-    pub fn num_variables(&self) -> usize {
+    pub const fn num_variables(&self) -> usize {
         self.variables.len()
     }
 }

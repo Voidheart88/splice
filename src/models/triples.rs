@@ -27,7 +27,7 @@ impl<T: Copy + Default, const N: usize> Triples<T, N> {
         }
     }
 
-    pub(crate) fn data(&self) -> [(usize, usize, T); N] {
+    pub(crate) const fn data(&self) -> [(usize, usize, T); N] {
         self.data
     }
 }
@@ -127,7 +127,7 @@ impl<const N: usize> TripleIdx<N> {
         }
     }
 
-    pub fn data(&self) -> [(usize, usize); N] {
+    pub const fn data(&self) -> [(usize, usize); N] {
         self.data
     }
 }

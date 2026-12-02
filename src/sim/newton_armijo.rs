@@ -82,13 +82,13 @@ impl NewtonArmijo {
 
     /// Create a new Newton-Armijo solver with custom parameters
     #[allow(dead_code)]
-    pub fn with_parameters(params: ArmijoParameters) -> Self {
+    pub const fn with_parameters(params: ArmijoParameters) -> Self {
         Self { parameters: params }
     }
 
     /// Returns a reference to the Armijo parameters
     #[cfg(test)]
-    pub fn parameters(&self) -> &ArmijoParameters {
+    pub const fn parameters(&self) -> &ArmijoParameters {
         &self.parameters
     }
 

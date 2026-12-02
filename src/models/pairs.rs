@@ -27,7 +27,7 @@ impl<T: Copy + Default, const N: usize> Pairs<T, N> {
         }
     }
 
-    pub(crate) fn data(&self) -> [(usize, T); N] {
+    pub(crate) const fn data(&self) -> [(usize, T); N] {
         self.data
     }
 }

@@ -73,7 +73,7 @@ impl CapacitorBundle {
     }
 
     /// Returns the previous voltage across the capacitor
-    pub fn previous_voltage(&self) -> Numeric {
+    pub const fn previous_voltage(&self) -> Numeric {
         self.previous_voltage
     }
 

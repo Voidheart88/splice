@@ -26,7 +26,7 @@ pub struct Mos0Options {
 
 impl Mos0Options {
     /// Create new MOSFET options with custom parameters
-    pub fn new(kp: Numeric, vt0: Numeric) -> Self {
+    pub const fn new(kp: Numeric, vt0: Numeric) -> Self {
         Self { kp, vt0 }
     }
 }
@@ -63,22 +63,22 @@ impl Mos0Bundle {
     }
 
     /// Returns the gate terminal
-    pub fn gate(&self) -> Option<&Variable> {
+    pub const fn gate(&self) -> Option<&Variable> {
         self.gate.as_ref()
     }
 
     /// Returns the drain terminal
-    pub fn drain(&self) -> Option<&Variable> {
+    pub const fn drain(&self) -> Option<&Variable> {
         self.drain.as_ref()
     }
 
     /// Returns the source terminal
-    pub fn source(&self) -> Option<&Variable> {
+    pub const fn source(&self) -> Option<&Variable> {
         self.source.as_ref()
     }
 
     /// Returns the options
-    pub fn options(&self) -> &Mos0Options {
+    pub const fn options(&self) -> &Mos0Options {
         &self.options
     }
 

@@ -302,7 +302,7 @@ impl Element {
     }
 
     /// Checks if the element is nonlinear.
-    pub(crate) fn is_nonlinear(&self) -> bool {
+    pub(crate) const fn is_nonlinear(&self) -> bool {
         matches!(
             self,
             Self::Diode(_) | Self::Mos0(_) | Self::CoupledInductors(_)
@@ -580,7 +580,7 @@ fn validate_inductor_connections(
 }
 
 /// Check if an inductor has valid connections (at least one node)
-fn has_valid_connections(node0_idx: Option<usize>, node1_idx: Option<usize>) -> bool {
+const fn has_valid_connections(node0_idx: Option<usize>, node1_idx: Option<usize>) -> bool {
     node0_idx.is_some() || node1_idx.is_some()
 }
 

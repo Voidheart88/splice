@@ -533,7 +533,7 @@ fn is_vsource_with_name(element: &Element, srcnam: &Arc<str>) -> bool {
     }
 }
 
-fn get_vsource_value(element: &mut Element) -> Option<Numeric> {
+const fn get_vsource_value(element: &mut Element) -> Option<Numeric> {
     if let Element::VSource(vs) = element {
         Some(vs.value())
     } else {

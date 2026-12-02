@@ -36,7 +36,7 @@ impl VSourceBundle {
     /// # Returns
     ///
     /// A new `VSourceBundle` object.
-    pub fn new(
+    pub const fn new(
         name: Arc<str>,
         branch: Variable,
         node0: Option<Variable>,
@@ -60,7 +60,7 @@ impl VSourceBundle {
     }
 
     /// Returns the index of node0 if it exists.
-    pub fn branch_idx(&self) -> usize {
+    pub const fn branch_idx(&self) -> usize {
         self.branch.idx()
     }
 
@@ -75,7 +75,7 @@ impl VSourceBundle {
     }
 
     /// Returns the value of the voltage source.
-    pub fn value(&self) -> Numeric {
+    pub const fn value(&self) -> Numeric {
         self.value
     }
 
@@ -191,7 +191,7 @@ impl VSourceBundle {
         )
     }
 
-    pub fn set_voltage(&mut self, voltage: Numeric) {
+    pub const fn set_voltage(&mut self, voltage: Numeric) {
         self.value = voltage;
     }
 }

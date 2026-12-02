@@ -181,7 +181,7 @@ impl VCCSBundle {
     }
 
     /// Returns the VCCS options
-    pub fn options(&self) -> &VCCSOptions {
+    pub const fn options(&self) -> &VCCSOptions {
         &self.options
     }
 }

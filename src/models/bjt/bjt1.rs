@@ -77,7 +77,7 @@ impl Bjt1Bundle {
         // Forward to inner implementation – still returns 16 entries as in Bjt0.
         self.inner.triples(x_vec)
     }
-    pub fn inner(&self) -> &super::bjt0::Bjt0Bundle {
+    pub const fn inner(&self) -> &super::bjt0::Bjt0Bundle {
         &self.inner
     }
 }

@@ -38,7 +38,7 @@ impl Backend for NetworkBackend {
 }
 
 impl NetworkBackend {
-    pub fn new(stream: TcpStream) -> Self {
+    pub const fn new(stream: TcpStream) -> Self {
         Self { stream }
     }
 

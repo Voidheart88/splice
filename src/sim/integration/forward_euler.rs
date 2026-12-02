@@ -11,7 +11,7 @@ pub struct ForwardEuler {
 
 impl ForwardEuler {
     /// Creates a new `ForwardEuler` integrator with the given time step
-    pub fn new(delta_t: Numeric) -> Self {
+    pub const fn new(delta_t: Numeric) -> Self {
         Self { delta_t }
     }
 }

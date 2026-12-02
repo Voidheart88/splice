@@ -79,7 +79,7 @@ impl CoupledInductorsBundle {
         self.inductor2.clone()
     }
 
-    pub fn coupling_factor(&self) -> Numeric {
+    pub const fn coupling_factor(&self) -> Numeric {
         self.coupling_factor
     }
 
@@ -90,13 +90,13 @@ impl CoupledInductorsBundle {
         self.mutual_inductance = k * (l1 * l2).sqrt();
     }
 
-    pub fn mutual_inductance(&self) -> Numeric {
+    pub const fn mutual_inductance(&self) -> Numeric {
         self.mutual_inductance
     }
 
     /// Set the node indices for the coupled inductors
     /// This should be called during simulation setup after all elements are parsed
-    pub fn set_node_indices(
+    pub const fn set_node_indices(
         &mut self,
         node0_idx1: Option<usize>,
         node1_idx1: Option<usize>,
@@ -111,13 +111,13 @@ impl CoupledInductorsBundle {
 
     /// Update the previous currents for transient simulation
     /// This should be called after each time step
-    pub fn update_previous_currents(&mut self, current1: Numeric, current2: Numeric) {
+    pub const fn update_previous_currents(&mut self, current1: Numeric, current2: Numeric) {
         self.previous_current1 = current1;
         self.previous_current2 = current2;
     }
 
     /// Get the previous currents
-    pub fn previous_currents(&self) -> (Numeric, Numeric) {
+    pub const fn previous_currents(&self) -> (Numeric, Numeric) {
         (self.previous_current1, self.previous_current2)
     }
 
@@ -305,7 +305,7 @@ impl CoupledInductorsBundle {
     }
 
     /// Check if the element is nonlinear (coupled inductors are linear)
-    pub fn is_nonlinear(&self) -> bool {
+    pub const fn is_nonlinear(&self) -> bool {
         false
     }
 }

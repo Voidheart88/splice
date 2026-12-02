@@ -171,7 +171,7 @@ impl SpiceFrontend {
             options,
         })
     }
-    pub fn new(pth: String) -> Self {
+    pub const fn new(pth: String) -> Self {
         Self { pth }
     }
 

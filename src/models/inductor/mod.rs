@@ -61,7 +61,7 @@ impl InductorBundle {
     }
 
     /// Returns the previous current through the inductor
-    pub fn previous_current(&self) -> Numeric {
+    pub const fn previous_current(&self) -> Numeric {
         self.previous_current
     }
 

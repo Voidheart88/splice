@@ -172,7 +172,7 @@ pub fn symmetric_conductance_pairs<N: Copy + Zero + std::ops::Neg<Output = N>>(
 ///
 /// # Returns
 /// Array of 1 triple
-pub fn single_conductance<N: Copy>(t: usize, g: N) -> [(usize, usize, N); 1] {
+pub const fn single_conductance<N: Copy>(t: usize, g: N) -> [(usize, usize, N); 1] {
     [(t, t, g)]
 }
 

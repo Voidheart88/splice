@@ -31,7 +31,7 @@ impl ResistorBundle {
     /// # Returns
     ///
     /// A new `ResistorBundle` object.
-    pub fn new(
+    pub const fn new(
         name: Arc<str>,
         node0: Option<Variable>,
         node1: Option<Variable>,

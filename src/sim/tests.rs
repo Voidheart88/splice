@@ -824,7 +824,7 @@ fn test_ac_rc_cutoff_frequency() {
         // Find V2 (node 2) - should be the second variable after branch
         let v2_real = values[2].1.re; // node_2 is index 2 (branch=0, node1=1, node2=2)
         let v2_imag = values[2].1.im;
-        let magnitude = (v2_real.powi(2) + v2_imag.powi(2)).sqrt();
+        let magnitude = v2_real.hypot(v2_imag);
 
         // Check if we crossed the 0.707 threshold
         if prev_mag > 0.707 && magnitude < 0.707 {

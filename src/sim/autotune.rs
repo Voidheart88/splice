@@ -269,14 +269,14 @@ fn suggest_ac_parameters_based_on_circuit(analysis: &CircuitCharacteristics) {
 }
 
 /// Analyzes transient simulation parameters and suggests optimal settings
-pub fn analyze_transient_parameters(tstep: Numeric, tstop: Numeric) -> (Numeric, Numeric) {
+pub const fn analyze_transient_parameters(tstep: Numeric, tstop: Numeric) -> (Numeric, Numeric) {
     // For now, just return the original parameters
     // In the future, we can add more sophisticated analysis
     (tstep, tstop)
 }
 
 /// Analyzes AC simulation parameters and suggests optimal settings
-pub fn analyze_ac_parameters(
+pub const fn analyze_ac_parameters(
     fstart: Numeric,
     fend: Numeric,
     steps: usize,

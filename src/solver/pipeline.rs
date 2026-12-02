@@ -50,7 +50,7 @@ pub struct SolverInput {
 
 impl SolverInput {
     /// Create solver input from simulation and command
-    pub fn from_simulation(
+    pub const fn from_simulation(
         simulation: Simulation,
         command: SimulationCommand,
         previous_solution: Option<DVector<Numeric>>,
@@ -63,7 +63,7 @@ impl SolverInput {
     }
 
     /// Get the number of variables
-    pub fn num_variables(&self) -> usize {
+    pub const fn num_variables(&self) -> usize {
         self.simulation.variables.len()
     }
 }
@@ -103,7 +103,7 @@ impl SolverOutput {
     }
 
     /// Create a new solver output
-    pub fn new(result: Sim, iterations: usize, converged: bool) -> Self {
+    pub const fn new(result: Sim, iterations: usize, converged: bool) -> Self {
         Self {
             result,
             iterations,

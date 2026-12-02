@@ -52,7 +52,7 @@ impl VSourcePulseBundle {
     ///
     /// A new `VSourcePulseBundle` object.
     #[allow(clippy::too_many_arguments)]
-    pub fn new(
+    pub const fn new(
         name: Arc<str>,
         branch: Variable,
         node0: Option<Variable>,
@@ -88,7 +88,7 @@ impl VSourcePulseBundle {
     }
 
     /// Returns the index of the branch.
-    pub fn branch_idx(&self) -> usize {
+    pub const fn branch_idx(&self) -> usize {
         self.branch.idx()
     }
 
@@ -157,7 +157,7 @@ impl VSourcePulseBundle {
     }
 
     /// Returns the AC value for small-signal analysis.
-    pub fn ac_value(&self) -> Option<Numeric> {
+    pub const fn ac_value(&self) -> Option<Numeric> {
         self.ac_value
     }
 

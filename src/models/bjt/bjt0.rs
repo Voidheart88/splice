@@ -52,16 +52,16 @@ impl Bjt0Bundle {
     }
 
     // Accessors for testing and external use
-    pub fn base(&self) -> Option<&Variable> {
+    pub const fn base(&self) -> Option<&Variable> {
         self.base.as_ref()
     }
-    pub fn collector(&self) -> Option<&Variable> {
+    pub const fn collector(&self) -> Option<&Variable> {
         self.collector.as_ref()
     }
-    pub fn emitter(&self) -> Option<&Variable> {
+    pub const fn emitter(&self) -> Option<&Variable> {
         self.emitter.as_ref()
     }
-    pub fn options(&self) -> &Bjt0Options {
+    pub const fn options(&self) -> &Bjt0Options {
         &self.value
     }
 

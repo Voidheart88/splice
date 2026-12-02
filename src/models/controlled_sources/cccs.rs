@@ -64,7 +64,7 @@ impl CCCSBundle {
         self.controlling_branch.clone()
     }
 
-    pub fn options(&self) -> &CCCSOptions {
+    pub const fn options(&self) -> &CCCSOptions {
         &self.options
     }
 

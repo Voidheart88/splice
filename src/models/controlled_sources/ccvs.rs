@@ -64,7 +64,7 @@ impl CCVSBundle {
         self.controlling_branch.clone()
     }
 
-    pub fn options(&self) -> &CCVSOptions {
+    pub const fn options(&self) -> &CCVSOptions {
         &self.options
     }
 

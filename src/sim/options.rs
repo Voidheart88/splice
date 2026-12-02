@@ -54,7 +54,7 @@ impl IntegrationMethodEnum {
     }
 
     /// Get the name of the integration method
-    pub fn name(&self) -> &'static str {
+    pub const fn name(&self) -> &'static str {
         match self {
             Self::BackwardEuler => "Backward Euler",
             Self::ForwardEuler => "Forward Euler",

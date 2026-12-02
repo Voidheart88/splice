@@ -60,7 +60,7 @@ impl BDF {
     }
 
     /// Returns the order of this BDF method
-    pub fn order(&self) -> usize {
+    pub const fn order(&self) -> usize {
         self.order
     }
 

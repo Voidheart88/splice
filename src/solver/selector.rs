@@ -18,7 +18,7 @@ pub struct SolverSelector {
 
 impl SolverSelector {
     /// Create a new solver selector with default strategy
-    pub fn new(strategy: SolverSelectionStrategy) -> Self {
+    pub const fn new(strategy: SolverSelectionStrategy) -> Self {
         Self {
             strategy,
             circuit_size_threshold: crate::spot::SOLVER_SELECTION_THRESHOLD,
@@ -26,7 +26,7 @@ impl SolverSelector {
     }
 
     /// Create a new solver selector with custom threshold
-    pub fn with_threshold(strategy: SolverSelectionStrategy, threshold: usize) -> Self {
+    pub const fn with_threshold(strategy: SolverSelectionStrategy, threshold: usize) -> Self {
         Self {
             strategy,
             circuit_size_threshold: threshold,
@@ -57,7 +57,7 @@ impl SolverSelector {
     }
 
     /// Get a recommendation for solver selection
-    pub fn recommend_solver(&self, vars: usize) -> &'static str {
+    pub const fn recommend_solver(&self, vars: usize) -> &'static str {
         match self.strategy {
             SolverSelectionStrategy::Automatic if vars < 10 => {
                 "NalgebraSolver (best for very small circuits)"

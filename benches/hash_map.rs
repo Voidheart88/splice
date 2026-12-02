@@ -106,7 +106,7 @@ pub fn bench_hashmap_get_mut(c: &mut Criterion) {
 }
 
 // Kombiniert zwei u32 zu einem u64
-fn make_key(row: u32, col: u32) -> u64 {
+const fn make_key(row: u32, col: u32) -> u64 {
     ((row as u64) << 32) | (col as u64)
 }
 

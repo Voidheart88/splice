@@ -32,7 +32,7 @@ impl PlotBackend {
     /// # Returns
     ///
     /// A new `PlotBackend` instance.
-    pub fn new(pth: String) -> Self {
+    pub const fn new(pth: String) -> Self {
         Self { pth }
     }
 }

@@ -163,7 +163,7 @@ impl VCVSBundle {
     }
 
     /// Returns the VCVS options
-    pub fn options(&self) -> &VCVSOptions {
+    pub const fn options(&self) -> &VCVSOptions {
         &self.options
     }
 }

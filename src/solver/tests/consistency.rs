@@ -457,13 +457,11 @@ fn test_performance_consistency() {
         for (i, solver) in solvers.iter_mut().enumerate() {
             // Create a diagonal-dominant system
             let mut a_pattern = Vec::new();
-            let mut b_pattern = Vec::new();
 
             for row in 0..size {
                 for col in 0..size {
                     a_pattern.push((row, col));
                 }
-                b_pattern.push(row);
             }
 
             solver.init(a_pattern, vec![]);

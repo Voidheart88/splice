@@ -158,7 +158,7 @@ impl VariableBuilder {
     }
 
     /// Get the next variable index
-    pub fn next_index(&self) -> usize {
+    pub const fn next_index(&self) -> usize {
         self.next_index
     }
 }
@@ -206,7 +206,7 @@ pub fn validate_unique_elements(elements: &[Element]) -> Result<(), FrontendErro
 /// # Returns
 ///
 /// A complete Simulation object
-pub fn build_simulation(
+pub const fn build_simulation(
     elements: Vec<Element>,
     variables: Vec<Variable>,
     commands: Vec<SimulationCommand>,

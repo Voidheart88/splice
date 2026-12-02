@@ -41,7 +41,7 @@ impl IntegratorBundle {
     ///
     /// A new `IntegratorBundle` object.
     #[allow(clippy::too_many_arguments)]
-    pub fn new(
+    pub const fn new(
         name: Arc<str>,
         input: Option<Variable>,
         output: Option<Variable>,
@@ -175,17 +175,17 @@ impl IntegratorBundle {
     }
 
     /// Returns the current gain value.
-    pub fn gain(&self) -> Numeric {
+    pub const fn gain(&self) -> Numeric {
         self.gain
     }
 
     /// Returns the initial condition.
-    pub fn initial_condition(&self) -> Numeric {
+    pub const fn initial_condition(&self) -> Numeric {
         self.initial_condition
     }
 
     /// Returns the previous output value (history term).
-    pub fn previous_output(&self) -> Numeric {
+    pub const fn previous_output(&self) -> Numeric {
         self.previous_output
     }
 }

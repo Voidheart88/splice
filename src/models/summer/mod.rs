@@ -55,7 +55,7 @@ impl SummerBundle {
     }
 
     /// Returns the number of inputs.
-    pub fn num_inputs(&self) -> usize {
+    pub const fn num_inputs(&self) -> usize {
         self.inputs.len()
     }
 

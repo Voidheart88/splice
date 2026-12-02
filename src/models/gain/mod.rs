@@ -27,7 +27,7 @@ impl GainBundle {
     /// # Returns
     ///
     /// A new `GainBundle` object.
-    pub fn new(
+    pub const fn new(
         name: Arc<str>,
         input: Option<Variable>,
         output: Option<Variable>,
