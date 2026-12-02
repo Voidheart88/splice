@@ -13,7 +13,7 @@ use num::{Complex, Zero};
 use rsparse::data::{Nmrc, Sprs, Symb, Trpl};
 use rsparse::lusol;
 
-/// A Solver implementation using the RSparse library.
+/// A Solver implementation using the `RSparse` library.
 ///
 /// This solver provides sparse matrix support for efficient handling of large,
 /// sparse circuit matrices commonly encountered in electronic circuit simulations.

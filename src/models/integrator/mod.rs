@@ -90,8 +90,8 @@ impl IntegratorBundle {
     /// output[n] - dt * gain * input[n] = output[n-1]
     ///
     /// Matrix form:
-    /// [output_idx, output_idx] = 1
-    /// [output_idx, input_idx] = -dt * gain
+    /// [`output_idx`, `output_idx`] = 1
+    /// [`output_idx`, `input_idx`] = -dt * gain
     pub fn triples(&self, delta_t: Option<&Numeric>) -> Triples<Numeric, 4> {
         let input_idx = match self.input_idx() {
             Some(idx) => idx,

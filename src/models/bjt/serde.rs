@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use crate::frontends::{get_variable, serde::ProcessSerdeElement};
 use crate::models::{Bjt0Bundle, Bjt1Bundle, Element, Unit};
 
-/// BJT0Options for serialization
+/// `BJT0Options` for serialization
 #[derive(Debug, Deserialize, Serialize, Clone)]
 pub struct Bjt0OptionsSerde {
     pub is: f64,
@@ -15,7 +15,7 @@ pub struct Bjt0OptionsSerde {
     pub beta: f64,
 }
 
-/// BJT1Options for serialization
+/// `BJT1Options` for serialization
 #[derive(Debug, Deserialize, Serialize, Clone)]
 pub struct Bjt1OptionsSerde {
     pub is: f64,

@@ -1,6 +1,6 @@
 use crate::frontends::get_variable;
 /// SPICE parsing for sinusoidal current sources
-/// Syntax: Ixxx n+ n- SIN(dc_offset amplitude frequency [phase])
+/// Syntax: Ixxx n+ n- `SIN(dc_offset` amplitude frequency [phase])
 use crate::frontends::spice::{ProcessSpiceElement, Rule};
 use crate::frontends::spice_parser_helpers::SpiceElementParser;
 use crate::models::{Element, ISourceSinBundle, Unit};

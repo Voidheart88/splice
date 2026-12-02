@@ -1,4 +1,4 @@
-//! KiCad Frontend - Parse KiCad schematics into Simulation
+//! `KiCad` Frontend - Parse `KiCad` schematics into Simulation
 //!
 //! # Transformation Pipeline
 //!
@@ -42,7 +42,7 @@ use crate::spot::Numeric;
 #[grammar = "frontends/pest/kicad.pest"]
 pub struct KicadParser;
 
-/// Represents a KiCad component instance
+/// Represents a `KiCad` component instance
 #[derive(Debug, Clone)]
 struct KicadComponent {
     reference: String,
@@ -50,7 +50,7 @@ struct KicadComponent {
     pins: HashMap<String, String>, // pin_number -> net_name
 }
 
-/// Represents a KiCad net
+/// Represents a `KiCad` net
 #[derive(Debug, Clone)]
 struct KicadNet {
     name: String,
@@ -109,7 +109,7 @@ struct KicadNoConnect {
     pin: String,
 }
 
-/// Parsed KiCad schematic data
+/// Parsed `KiCad` schematic data
 #[derive(Debug, Default)]
 struct KicadSchematic {
     components: Vec<KicadComponent>,
@@ -726,7 +726,7 @@ impl KicadFrontend {
     }
 
     /// Process a single component, updating state mutably
-    /// This is called from the functional fold in simulation()
+    /// This is called from the functional fold in `simulation()`
     #[allow(clippy::too_many_arguments)]
     fn process_component(
         comp: &KicadComponent,
@@ -1210,7 +1210,7 @@ impl KicadFrontend {
 }
 
 impl Frontend for KicadFrontend {
-    /// Transform KiCad schematic file into Simulation
+    /// Transform `KiCad` schematic file into Simulation
     ///
     /// # Transformation Pipeline
     ///

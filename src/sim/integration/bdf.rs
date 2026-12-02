@@ -12,8 +12,8 @@ use crate::spot::Numeric;
 /// - etc.
 ///
 /// For circuit simulation, we need to store history values for:
-/// - Capacitor voltages: V_prev[0] = most recent, V_prev[1] = previous, etc.
-/// - Inductor currents: I_prev[0] = most recent, I_prev[1] = previous, etc.
+/// - Capacitor voltages: `V_prev`[0] = most recent, `V_prev`[1] = previous, etc.
+/// - Inductor currents: `I_prev`[0] = most recent, `I_prev`[1] = previous, etc.
 ///
 /// The history array stores values in reverse chronological order:
 /// history[0] = value at t
@@ -67,7 +67,7 @@ impl BDF {
 
     /// Get BDF coefficients for the given order
     /// These are the alpha coefficients for the BDF formula:
-    /// sum(alpha_i * y(t-i*dt)) = beta * dt * f(t, y(t))
+    /// `sum(alpha_i` * y(t-i*dt)) = beta * dt * f(t, y(t))
     /// where beta = 1 for all BDF methods
     pub fn bdf_coefficients(order: usize) -> Vec<Numeric> {
         match order {

@@ -162,7 +162,7 @@ impl CoupledInductorsBundle {
     /// For coupled inductors, the mutual inductance M contributes to both inductor equations:
     /// v1 = L1 * di1/dt + M * di2/dt
     /// v2 = L2 * di2/dt + M * di1/dt
-    /// Using backward Euler: di/dt ≈ (i_current - i_prev) / delta_t
+    /// Using backward Euler: di/dt ≈ (`i_current` - `i_prev`) / `delta_t`
     pub fn get_time_variant_triples(&self, delta_t: &Numeric) -> Triples<Numeric, 4> {
         // If we don't have node indices yet, return empty triples
         // This can happen if setup was not called or if there were validation errors
@@ -205,8 +205,8 @@ impl CoupledInductorsBundle {
     /// Get pairs for current contributions
     /// For coupled inductors, we need to account for the previous currents
     /// in the transient simulation using backward Euler integration:
-    /// i1 = (M/Δt) * (v1 - v2) + i1_prev + (M/Δt) * (v1_prev - v2_prev)
-    /// i2 = (M/Δt) * (v2 - v1) + i2_prev + (M/Δt) * (v2_prev - v1_prev)
+    /// i1 = (M/Δt) * (v1 - v2) + `i1_prev` + (M/Δt) * (`v1_prev` - `v2_prev`)
+    /// i2 = (M/Δt) * (v2 - v1) + `i2_prev` + (M/Δt) * (`v2_prev` - `v1_prev`)
     pub fn get_pairs(&self) -> Pairs<Numeric, 2> {
         // If we don't have node indices yet, return empty pairs
         // This can happen if setup was not called or if there were validation errors

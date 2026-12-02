@@ -164,13 +164,13 @@ pub struct Simulation {
 pub trait Frontend {
     /// The provided circuit method must be implemented by the frontend and returns
     /// a circuit.
-    /// This Simulation consists of a vector with CircuitElements and a vector of commands
+    /// This Simulation consists of a vector with `CircuitElements` and a vector of commands
     fn simulation(&self) -> Result<Simulation, FrontendError>;
 }
 
 /// Looks up or creates a variable in a variable pool.
 ///
-/// This function checks the `var_map` HashMap for a variable with the name `inp`.
+/// This function checks the `var_map` `HashMap` for a variable with the name `inp`.
 /// If the variable exists, it is returned.
 /// If not, a new variable with the name `inp`, the specified `unit`, and a unique ID (based on the current length of `variables`) is created,
 /// added to the `variables` vector and `var_map`, and then returned.
@@ -180,7 +180,7 @@ pub trait Frontend {
 /// * `inp` - The name of the variable to look up or create, as a string slice.
 /// * `unit` - The unit of the variable (type `Unit`).
 /// * `variables` - A mutable reference to the vector storing all variables.
-/// * `var_map` - A mutable reference to the HashMap mapping variable names to their indices in `variables`.
+/// * `var_map` - A mutable reference to the `HashMap` mapping variable names to their indices in `variables`.
 ///
 /// # Returns
 ///

@@ -1,5 +1,5 @@
 /// The Step Source as Spice file:
-/// <Name> <Node0> <Node1> step <initial_value> <final_value> <step_time>
+/// <Name> <Node0> <Node1> step <`initial_value`> <`final_value`> <`step_time`>
 use std::sync::Arc;
 
 use crate::frontends::FrontendError;

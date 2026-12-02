@@ -1,4 +1,4 @@
-/// The ISourceStep Module. This module encapsulates everything regarding a step current source bundle.
+/// The `ISourceStep` Module. This module encapsulates everything regarding a step current source bundle.
 pub(crate) mod serde;
 pub(crate) mod spice;
 
@@ -6,7 +6,7 @@ use super::*;
 use std::sync::Arc;
 
 /// A structure representing a step current source.
-/// The current steps from initial_value to final_value at delay_time.
+/// The current steps from `initial_value` to `final_value` at `delay_time`.
 #[derive(Debug, Clone, PartialEq, PartialOrd)]
 pub struct ISourceStepBundle {
     name: Arc<str>,
@@ -25,8 +25,8 @@ impl ISourceStepBundle {
     /// * `name` - The name of the step current source.
     /// * `node0` - The first node.
     /// * `node1` - The second node.
-    /// * `initial_value` - The initial current value (before delay_time).
-    /// * `final_value` - The final current value (after delay_time).
+    /// * `initial_value` - The initial current value (before `delay_time`).
+    /// * `final_value` - The final current value (after `delay_time`).
     /// * `delay_time` - The time at which the step occurs.
     ///
     /// # Returns
@@ -57,7 +57,7 @@ impl ISourceStepBundle {
     }
 
     /// Returns the pairs representing the current source contributions to the vector b.
-    /// For DC/OP analysis, uses the initial_value.
+    /// For DC/OP analysis, uses the `initial_value`.
     pub fn pairs(&self) -> Pairs<Numeric, 2> {
         let value = self.initial_value;
         match (&self.node0, &self.node1) {
@@ -71,7 +71,7 @@ impl ISourceStepBundle {
     }
 
     /// Returns the current value at a given time.
-    /// For transient analysis, returns initial_value before delay_time, final_value after.
+    /// For transient analysis, returns `initial_value` before `delay_time`, `final_value` after.
     pub fn current_at_time(&self, time: Numeric) -> Numeric {
         if time < self.delay_time {
             self.initial_value

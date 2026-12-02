@@ -26,7 +26,7 @@ use num::Complex;
 use serde::Serialize;
 
 // Type aliases for complex AC and transient data types
-/// AC analysis data: (frequency, [(variable, complex_value), ...])
+/// AC analysis data: (frequency, [(variable, `complex_value`), ...])
 type AcDataPoint = (Variable, Complex<Numeric>);
 type AcDataSlice<'a> = &'a [(Numeric, Vec<AcDataPoint>)];
 

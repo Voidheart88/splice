@@ -146,9 +146,9 @@ impl InductorBundle {
     }
 
     /// Returns the pairs representing the right-hand side (RHS) for transient simulation
-    /// This implements the backward Euler integration: v = L * (i_current - i_prev) / Δt
-    /// Which rearranges to: (L/Δt)*i_current - (L/Δt)*i_prev = v
-    /// In MNA, this becomes part of the RHS vector as: b = (L/Δt) * i_prev
+    /// This implements the backward Euler integration: v = L * (`i_current` - `i_prev`) / Δt
+    /// Which rearranges to: (L/Δt)*`i_current` - (L/Δt)*`i_prev` = v
+    /// In MNA, this becomes part of the RHS vector as: b = (L/Δt) * `i_prev`
     pub fn pairs(&self, delta_t: &Numeric) -> Pairs<Numeric, 2> {
         let r = delta_t / self.value; // Equivalent resistance = Δt/L
         let i_prev = self.previous_current;
@@ -176,9 +176,9 @@ impl InductorBundle {
     }
 
     /// Returns the pairs representing the right-hand side (RHS) for transient simulation using trapezoidal integration
-    /// This implements the trapezoidal rule: v = L * (i_current - i_prev) / (Δt/2)
-    /// Which rearranges to: (2L/Δt)*i_current - (2L/Δt)*i_prev = v
-    /// In MNA, this becomes part of the RHS vector as: b = (2L/Δt) * i_prev
+    /// This implements the trapezoidal rule: v = L * (`i_current` - `i_prev`) / (Δt/2)
+    /// Which rearranges to: (2L/Δt)*`i_current` - (2L/Δt)*`i_prev` = v
+    /// In MNA, this becomes part of the RHS vector as: b = (2L/Δt) * `i_prev`
     pub fn pairs_trapezoidal(&self, delta_t: &Numeric) -> Pairs<Numeric, 2> {
         let r = (delta_t * 2.0) / self.value; // Equivalent resistance for trapezoidal rule = 2Δt/L
         let i_prev = self.previous_current;
@@ -207,8 +207,8 @@ impl InductorBundle {
 
     /// Returns the pairs representing the right-hand side (RHS) for BDF multi-step integration
     /// This implements the BDF method's history contribution to the RHS vector.
-    /// For BDF, the history contribution is: b_hist = (G_eq) * sum(-alpha[i]/alpha[0] * I[i])
-    /// where G_eq = (alpha[0] * delta_t) / L and alpha are the BDF coefficients.
+    /// For BDF, the history contribution is: `b_hist` = (`G_eq`) * sum(-alpha[i]/alpha[0] * I[i])
+    /// where `G_eq` = (alpha[0] * `delta_t`) / L and alpha are the BDF coefficients.
     pub fn pairs_bdf(&self, delta_t: &Numeric) -> Pairs<Numeric, 2> {
         // For BDF, the history contribution is computed using the BDF coefficients
         // Since we don't have access to the BDF order here, we use a simplified approach

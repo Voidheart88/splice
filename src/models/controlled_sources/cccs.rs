@@ -71,8 +71,8 @@ impl CCCSBundle {
     /// Returns the constant triples for the CCCS
     /// CCCS equation: I(out) = gain * I(control)
     /// This contributes to the matrix as:
-    /// pos * gain * ctrl_branch
-    /// neg * -gain * ctrl_branch
+    /// pos * gain * `ctrl_branch`
+    /// neg * -gain * `ctrl_branch`
     pub fn triples(&self) -> Triples<Numeric, 4> {
         if let (Some(pos_idx), Some(neg_idx), Some(ctrl_branch_idx)) = (
             self.positive.as_ref().map(|v| v.idx()),

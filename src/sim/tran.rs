@@ -44,6 +44,7 @@ impl<SO: Solver> TranSimulation<SO> for Simulator<SO> {
         };
 
         // Transient simulation time loop
+        #[allow(clippy::while_float)] // Intentional: time-stepping simulation with fixed step
         while t < *tstop {
             // For subsequent time steps, use the previous solution as initial guess
             x_current = x_prev.clone();

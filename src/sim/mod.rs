@@ -79,7 +79,7 @@ pub struct Simulator<SO: Solver> {
 
 impl<SO: Solver> Simulator<SO> {
     /// Returns the integration method to use for transient simulation
-    /// Defaults to BackwardEuler for stability
+    /// Defaults to `BackwardEuler` for stability
     fn get_integration_method(&self) -> IntegrationMethodEnum {
         self.options
             .iter()

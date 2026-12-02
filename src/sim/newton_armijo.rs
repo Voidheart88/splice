@@ -10,9 +10,9 @@ use crate::solver::Solver;
 ///
 /// # Algorithm
 ///
-/// 1. Compute Newton direction: J(x_k) * Δx = -F(x_k)
+/// 1. Compute Newton direction: `J(x_k)` * Δx = -`F(x_k)`
 /// 2. Start with full step α = 1.0
-/// 3. Check Armijo condition: ||F(x_k + α*Δx)|| ≤ (1 - β*α) * ||F(x_k)||
+/// 3. Check Armijo condition: ||`F(x_k` + α*Δx)|| ≤ (1 - β*α) * ||`F(x_k)`||
 /// 4. If condition fails, reduce α (backtracking): α ← ρ * α
 /// 5. Repeat until condition satisfied or α becomes too small
 ///
@@ -20,7 +20,7 @@ use crate::solver::Solver;
 ///
 /// - β (beta): Armijo parameter (typically 0.1 to 0.5), controls sufficient decrease
 /// - ρ (rho): Reduction factor (typically 0.5 to 0.8), controls step size reduction
-/// - α_min: Minimum step size before giving up
+/// - `α_min`: Minimum step size before giving up
 use crate::spot::Numeric;
 
 /// Armijo line search parameters

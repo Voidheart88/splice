@@ -1,4 +1,4 @@
-/// The VSourceSin Module. This module encapsulates everything regarding a sinusoidal voltage source bundle.
+/// The `VSourceSin` Module. This module encapsulates everything regarding a sinusoidal voltage source bundle.
 pub(crate) mod serde;
 pub(crate) mod spice;
 

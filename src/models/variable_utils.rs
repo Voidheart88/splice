@@ -46,7 +46,7 @@ impl VariableBuilder {
     /// # Arguments
     /// * `name` - Node name (e.g., "Vout", "GND")
     /// * `unit` - Physical unit (Volt or Ampere)
-    /// * `var_map` - HashMap mapping names to indices
+    /// * `var_map` - `HashMap` mapping names to indices
     /// * `variables` - Vector of all variables
     ///
     /// # Returns
@@ -76,11 +76,11 @@ impl VariableBuilder {
     /// # Arguments
     /// * `element_ref` - Element reference (e.g., "V1", "E2")
     /// * `unit` - Physical unit (typically Ampere for branch currents)
-    /// * `var_map` - HashMap mapping names to indices
+    /// * `var_map` - `HashMap` mapping names to indices
     /// * `variables` - Vector of all variables
     ///
     /// # Returns
-    /// Newly created branch variable with name "{element_ref}#branch"
+    /// Newly created branch variable with name "{`element_ref}#branch`"
     pub fn create_branch(
         &mut self,
         element_ref: &str,
@@ -95,7 +95,7 @@ impl VariableBuilder {
     /// Get or create two node variables (for 2-terminal components)
     ///
     /// # Returns
-    /// Tuple of (plus_node, minus_node) variables
+    /// Tuple of (`plus_node`, `minus_node`) variables
     pub fn get_or_create_pair(
         &mut self,
         plus_name: &str,
@@ -156,11 +156,11 @@ impl VariableBuilder {
     /// * `out_plus` - Output positive node name
     /// * `out_minus` - Output negative node name
     /// * `ctrl_name` - Controlling element reference (for branch variable)
-    /// * `var_map` - HashMap mapping names to indices
+    /// * `var_map` - `HashMap` mapping names to indices
     /// * `variables` - Vector of all variables
     ///
     /// # Returns
-    /// Tuple of (out_plus, out_minus, controlling_branch) variables
+    /// Tuple of (`out_plus`, `out_minus`, `controlling_branch`) variables
     pub fn get_or_create_controlled_source(
         &mut self,
         out_plus: &str,

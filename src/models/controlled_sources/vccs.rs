@@ -27,7 +27,7 @@ impl Default for VCCSOptions {
 /// Voltage-Controlled Current Source (VCCS) - G source
 /// This represents a current source whose output current is proportional
 /// to the voltage across a controlling pair of nodes.
-/// SPICE syntax: G{name} {pos} {neg} {ctrl_pos} {ctrl_neg} {transconductance}
+/// SPICE syntax: G{name} {pos} {neg} {`ctrl_pos`} {`ctrl_neg`} {transconductance}
 #[derive(Debug, Clone, PartialEq, PartialOrd)]
 pub struct VCCSBundle {
     name: Arc<str>,
@@ -69,12 +69,12 @@ impl VCCSBundle {
     }
 
     /// Returns the constant triples for the VCCS
-    /// VCCS equation: I(out) = transconductance * (V(ctrl_pos) - V(ctrl_neg))
+    /// VCCS equation: I(out) = transconductance * (`V(ctrl_pos)` - `V(ctrl_neg)`)
     /// This contributes to the matrix as:
-    /// pos * trans * ctrl_pos
-    /// pos * -trans * ctrl_neg
-    /// neg * -trans * ctrl_pos
-    /// neg * trans * ctrl_neg
+    /// pos * trans * `ctrl_pos`
+    /// pos * -trans * `ctrl_neg`
+    /// neg * -trans * `ctrl_pos`
+    /// neg * trans * `ctrl_neg`
     pub fn triples(&self) -> Triples<Numeric, 4> {
         if let (Some(pos_idx), Some(neg_idx), Some(ctrl_pos_idx), Some(ctrl_neg_idx)) = (
             self.positive.as_ref().map(|v| v.idx()),

@@ -103,7 +103,7 @@ impl VariableBuilder {
     ///
     /// # Returns
     ///
-    /// Tuple of (positive_node, negative_node), where each can be None for ground
+    /// Tuple of (`positive_node`, `negative_node`), where each can be None for ground
     pub fn get_pair(
         &mut self,
         name_plus: &str,

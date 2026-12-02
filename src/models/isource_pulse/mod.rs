@@ -1,4 +1,4 @@
-/// The ISourcePulse Module. This module encapsulates everything regarding a pulse current source bundle.
+/// The `ISourcePulse` Module. This module encapsulates everything regarding a pulse current source bundle.
 pub(crate) mod serde;
 pub(crate) mod spice;
 
@@ -8,10 +8,10 @@ use std::sync::Arc;
 /// A structure representing a pulse current source.
 ///
 /// The pulse current source generates a pulsed current waveform with the following parameters:
-/// - Starts at initial_value
-/// - After delay_time, rises to pulsed_value over rise_time
-/// - Stays at pulsed_value for pulse_width
-/// - Falls back to initial_value over fall_time
+/// - Starts at `initial_value`
+/// - After `delay_time`, rises to `pulsed_value` over `rise_time`
+/// - Stays at `pulsed_value` for `pulse_width`
+/// - Falls back to `initial_value` over `fall_time`
 /// - Repeats every period
 #[derive(Debug, Clone, PartialEq, PartialOrd)]
 pub struct ISourcePulseBundle {
@@ -40,7 +40,7 @@ impl ISourcePulseBundle {
     /// * `delay_time` - The time before the pulse starts.
     /// * `rise_time` - The time to rise from initial to pulsed value.
     /// * `fall_time` - The time to fall from pulsed to initial value.
-    /// * `pulse_width` - The duration of the pulse at pulsed_value.
+    /// * `pulse_width` - The duration of the pulse at `pulsed_value`.
     /// * `period` - The total period of the pulse (0 for single pulse).
     ///
     /// # Returns
@@ -79,7 +79,7 @@ impl ISourcePulseBundle {
     }
 
     /// Returns the pairs representing the current source contributions to the vector b.
-    /// For DC/OP analysis, uses the initial_value.
+    /// For DC/OP analysis, uses the `initial_value`.
     pub fn pairs(&self) -> Pairs<Numeric, 2> {
         let value = self.initial_value;
         match (&self.node0, &self.node1) {
@@ -109,11 +109,11 @@ impl ISourcePulseBundle {
     /// Returns the current value at a given time for transient analysis.
     ///
     /// The pulse waveform:
-    /// - t < delay_time: initial_value
-    /// - delay_time <= t < delay_time + rise_time: linear rise to pulsed_value
-    /// - delay_time + rise_time <= t < delay_time + rise_time + pulse_width: pulsed_value
-    /// - delay_time + rise_time + pulse_width <= t < delay_time + rise_time + pulse_width + fall_time: linear fall to initial_value
-    /// - t >= delay_time + rise_time + pulse_width + fall_time: initial_value (or repeats if period > 0)
+    /// - t < `delay_time`: `initial_value`
+    /// - `delay_time` <= t < `delay_time` + `rise_time`: linear rise to `pulsed_value`
+    /// - `delay_time` + `rise_time` <= t < `delay_time` + `rise_time` + `pulse_width`: `pulsed_value`
+    /// - `delay_time` + `rise_time` + `pulse_width` <= t < `delay_time` + `rise_time` + `pulse_width` + `fall_time`: linear fall to `initial_value`
+    /// - t >= `delay_time` + `rise_time` + `pulse_width` + `fall_time`: `initial_value` (or repeats if period > 0)
     pub fn current_at_time(&self, time: Numeric) -> Numeric {
         // Handle periodic pulses
         let effective_time = if self.period > Numeric::zero() {

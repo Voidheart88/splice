@@ -1,4 +1,4 @@
-/// The VSourceStep Module. This module encapsulates everything regarding a step voltage source bundle.
+/// The `VSourceStep` Module. This module encapsulates everything regarding a step voltage source bundle.
 pub(crate) mod serde;
 pub(crate) mod spice;
 

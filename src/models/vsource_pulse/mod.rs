@@ -1,4 +1,4 @@
-/// The VSourcePulse Module. This module encapsulates everything regarding a pulse voltage source bundle.
+/// The `VSourcePulse` Module. This module encapsulates everything regarding a pulse voltage source bundle.
 pub(crate) mod serde;
 pub(crate) mod spice;
 
@@ -9,10 +9,10 @@ use std::sync::Arc;
 /// A structure representing a pulse voltage source.
 ///
 /// The pulse voltage source generates a pulsed voltage waveform with the following parameters:
-/// - Starts at initial_value
-/// - After delay_time, rises to pulsed_value over rise_time
-/// - Stays at pulsed_value for pulse_width
-/// - Falls back to initial_value over fall_time
+/// - Starts at `initial_value`
+/// - After `delay_time`, rises to `pulsed_value` over `rise_time`
+/// - Stays at `pulsed_value` for `pulse_width`
+/// - Falls back to `initial_value` over `fall_time`
 /// - Repeats every period
 #[derive(Debug, Clone, PartialEq, PartialOrd)]
 pub struct VSourcePulseBundle {
@@ -44,7 +44,7 @@ impl VSourcePulseBundle {
     /// * `delay_time` - The time before the pulse starts.
     /// * `rise_time` - The time to rise from initial to pulsed value.
     /// * `fall_time` - The time to fall from pulsed to initial value.
-    /// * `pulse_width` - The duration of the pulse at pulsed_value.
+    /// * `pulse_width` - The duration of the pulse at `pulsed_value`.
     /// * `period` - The total period of the pulse (0 for single pulse).
     /// * `ac_value` - The AC value for small-signal analysis.
     ///
@@ -105,11 +105,11 @@ impl VSourcePulseBundle {
     /// Returns the voltage value at a given time for transient analysis.
     ///
     /// The pulse waveform:
-    /// - t < delay_time: initial_value
-    /// - delay_time <= t < delay_time + rise_time: linear rise to pulsed_value
-    /// - delay_time + rise_time <= t < delay_time + rise_time + pulse_width: pulsed_value
-    /// - delay_time + rise_time + pulse_width <= t < delay_time + rise_time + pulse_width + fall_time: linear fall to initial_value
-    /// - t >= delay_time + rise_time + pulse_width + fall_time: initial_value (or repeats if period > 0)
+    /// - t < `delay_time`: `initial_value`
+    /// - `delay_time` <= t < `delay_time` + `rise_time`: linear rise to `pulsed_value`
+    /// - `delay_time` + `rise_time` <= t < `delay_time` + `rise_time` + `pulse_width`: `pulsed_value`
+    /// - `delay_time` + `rise_time` + `pulse_width` <= t < `delay_time` + `rise_time` + `pulse_width` + `fall_time`: linear fall to `initial_value`
+    /// - t >= `delay_time` + `rise_time` + `pulse_width` + `fall_time`: `initial_value` (or repeats if period > 0)
     pub fn voltage_at_time(&self, time: Numeric) -> Numeric {
         // Handle periodic pulses
         let effective_time = if self.period > Numeric::zero() {

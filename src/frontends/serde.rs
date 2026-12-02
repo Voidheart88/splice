@@ -205,7 +205,7 @@ impl SerdeTran {
 pub struct SerdeOption {
     /// The output variable or node to save.
     pub out: Option<String>,
-    /// Integration method: "be", "forward_euler", "trapezoidal", or "gear"
+    /// Integration method: "be", "`forward_euler`", "trapezoidal", or "gear"
     pub integration: Option<String>,
     /// Minimum conductance to ground (default: 1e-12 S)
     pub gmin: Option<f64>,

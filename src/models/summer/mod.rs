@@ -89,8 +89,8 @@ impl SummerBundle {
     /// For a summer: output - sum(gain[i] * input[i]) = 0
     ///
     /// Matrix form:
-    /// [output_idx, output_idx] = 1
-    /// [output_idx, input_idx[i]] = -gain[i] for each input
+    /// [`output_idx`, `output_idx`] = 1
+    /// [`output_idx`, `input_idx`[i]] = -gain[i] for each input
     pub fn triples(&self) -> Triples<Numeric, 4> {
         let output_idx = match self.output_idx() {
             Some(idx) => idx,

@@ -174,25 +174,25 @@ impl CapacitorBundle {
     }
 
     /// Returns the pairs representing the right-hand side (RHS) for transient simulation
-    /// This implements the backward Euler integration: i = C * (v_current - v_prev) / Δt
-    /// Which rearranges to: (C/Δt)*v_current - (C/Δt)*v_prev = i
-    /// In MNA, this becomes part of the RHS vector as: b = (C/Δt) * v_prev
+    /// This implements the backward Euler integration: i = C * (`v_current` - `v_prev`) / Δt
+    /// Which rearranges to: (C/Δt)*`v_current` - (C/Δt)*`v_prev` = i
+    /// In MNA, this becomes part of the RHS vector as: b = (C/Δt) * `v_prev`
     pub fn pairs(&self, delta_t: &Numeric) -> Pairs<Numeric, 2> {
         self.compute_pairs(self.value / delta_t)
     }
 
     /// Returns the pairs representing the right-hand side (RHS) for transient simulation using trapezoidal integration
-    /// This implements the trapezoidal rule: i = C * (v_current - v_prev) / (Δt/2)
-    /// Which rearranges to: (2C/Δt)*v_current - (2C/Δt)*v_prev = i
-    /// In MNA, this becomes part of the RHS vector as: b = (2C/Δt) * v_prev
+    /// This implements the trapezoidal rule: i = C * (`v_current` - `v_prev`) / (Δt/2)
+    /// Which rearranges to: (2C/Δt)*`v_current` - (2C/Δt)*`v_prev` = i
+    /// In MNA, this becomes part of the RHS vector as: b = (2C/Δt) * `v_prev`
     pub fn pairs_trapezoidal(&self, delta_t: &Numeric) -> Pairs<Numeric, 2> {
         self.compute_pairs((self.value * 2.0) / delta_t)
     }
 
     /// Returns the pairs representing the right-hand side (RHS) for BDF multi-step integration
     /// This implements the BDF method's history contribution to the RHS vector.
-    /// For BDF, the history contribution is: b_hist = (G_eq) * sum(-alpha[i]/alpha[0] * V[i])
-    /// where G_eq = (alpha[0] * C) / delta_t and alpha are the BDF coefficients.
+    /// For BDF, the history contribution is: `b_hist` = (`G_eq`) * sum(-alpha[i]/alpha[0] * V[i])
+    /// where `G_eq` = (alpha[0] * C) / `delta_t` and alpha are the BDF coefficients.
     pub fn pairs_bdf(&self, delta_t: &Numeric) -> Pairs<Numeric, 2> {
         // For BDF, the history contribution is computed using the BDF coefficients
         // Since we don't have access to the BDF order here, we use a simplified approach
