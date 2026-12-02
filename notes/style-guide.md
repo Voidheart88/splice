@@ -1,156 +1,363 @@
-## Nesting
+# Splice Coding Style Guide
 
-If you want to nest your loops and matches try to keep the nesting as lean as possible
+## Core Principles
 
-Bad:
-``` rust
-for simulation in circuit.simulations {
-    match simulation {
-        SerdeSimulation::OP => {
-            commands.push(SimulationCommand::Op);
-        }
-        SerdeSimulation::DC(dc) => {
-            commands.push(SimulationCommand::Dc(
-                Arc::from(dc.source()),
-                dc.vstart(),
-                dc.vstop(),
-                dc.vstep(),
-                None,
-            ));
-        }
-        SerdeSimulation::AC(ac) => {
-            commands.push(SimulationCommand::Ac(
-                ac.fstart(),
-                ac.fstop(),
-                ac.fstep(),
-                ACMode::default(),
-            ));
-        }
-        SerdeSimulation::Tran(tran) => {
-            commands.push(SimulationCommand::Tran(tran.tstep(), tran.tend()));
-        }
-    }
-}
-```
+### 1. **Explicit Data Transformation** ⭐
 
-This is bad because the reader has to follow the nests 4 indendations deep.
-
-Good:
-```
-for simulation in circuit.simulations {
-    commands.push(simulation.into())
-}
-```
-
-Even better:
-```
-let commands: Vec<SimulationCommand> = circuit.simulations
-    .into_iter()
-    .map(|simulation| simulation.into())
-    .collect();
-```
-
-## Borrow Checker bracketing
-
-consider the folloing pattern:
-``` rust
-while voltage <= *vstop {
-    {
-        let source = match &mut self.elements[vsource1_idx] {
-            Element::VSource(ref mut vs) => vs,
-            _ => unreachable!(),
-        };
-        source.set_voltage(voltage);
-    }
-    dc_results.push(self.find_op()?);
-    voltage += vstep;
-}
-```
-
-The borrow checker would be unhappy as source borrows a reference to vs. To fix this an additional block is 
-needed. I consider this as an anti pattern, since this can be written as:
-
-``` rust
-fn set_voltage_on_source(elements: &mut [Element], vsource1_idx: usize, voltage: Numeric) {
-    if let Element::VSource(ref mut vs) = elements[vsource1_idx] {
-        vs.set_voltage(voltage);
-    } else {
-        unreachable!();
-    }
-}
-
-while voltage <= *vstop {
-    set_voltage_on_source(&mut self.elements, vsource1_idx, voltage);
-    dc_results.push(self.find_op()?);
-    voltage += vstep;
-}
-```
-which is more readable and serves the same purpose.
-
-
-## Use cargo clippy and cargo fmt
-use `cargo clippy --all-targets --all-features -- -D warnings` after you created code since it prevents you
-to use commonly used anti-patterns.
-use `cargo fmt` after you created code since it formats the code to a known standard. 
-use `cargo fmt` before you check for nesting depth.
-
-## Use extra module files for tests
-
-Test code should be placed in dedicated test files rather than inline test modules:
-- `src/module/tests.rs` - Main test file for a module
-- `src/module/tests/submodule.rs` - Organized test submodules when needed
-
-This keeps production code focused and makes tests easier to navigate.
-
-
-## TODO and FIXME Comments
-
-**Avoid using TODO/FIXME comments in production code.** Instead:
-
-1. **For bugs**: Fix them immediately or create a GitHub issue
-2. **For improvements**: Track in project backlog (e.g., `notes/todo.md`)
-3. **For incomplete features**: Either complete them or remove the comment if the code works as-is
-
-Inline TODOs create technical debt and clutter the codebase. If something needs attention, make it trackable and actionable.
-
-
-## Use `unreachable!()` vs `todo!()` Appropriately
-
-Choose the right macro for unreachable code paths:
-
-- **`unreachable!()`** - For code paths that should never be reached logically
-  ```rust
-  match result {
-      Sim::Op(items) => items,
-      Sim::Dc(_) => unreachable!("init_sim tests only run OP commands"),
-  }
-  ```
-
-- **`todo!()`** - Only during active development, never commit with `todo!()`
-  
-Always add a descriptive message explaining why the path is unreachable.
-
-
-## Prefer Iterator Patterns
-
-Convert loops to iterator-based code where it improves clarity:
+Every function should be a clear transformation from input to output.
 
 ```rust
-// Before
-for (i, item) in items.iter().enumerate() {
-    // use i and item
-}
+// ✅ Good: Explicit transformation
+fn into_simulation(self: Box<Self>) -> Result<Simulation>;
 
-// After (when possible)
-items.iter().enumerate().for_each(|(i, item)| {
-    // use i and item
-});
+// ❌ Bad: Hidden behavior
+fn process(&mut self) -> Result<()>;  // What does this do?
 ```
 
-However, prioritize readability over cleverness. You might implement new iterators if they sevr.
+**Rule**: Method names should clearly state what transformation occurs.
 
+### 2. **Functional Core, Imperative Shell**
 
-## Limit Nesting Depth
+Keep business logic pure and testable; isolate side effects.
+
+```rust
+// ✅ Good: Pure transformation
+fn build_elements(tokens: &[Token]) -> Result<Vec<Element>>;
+
+// ✅ Good: Side effect isolated to main()
+fn main() -> Result<()> {
+    let data = parse_file()?;      // Side effect
+    let elements = build_elements(&data)?;  // Pure
+    write_output(&elements)?;      // Side effect
+}
+```
+
+### 3. **Pipeline Architecture**
+
+Data flows through explicit stages:
+
+```
+CLI → Frontend → Simulation → Solver → Results → Backend
+```
+
+Each stage:
+- Takes input from previous stage
+- Transforms it
+- Passes to next stage
+
+See [`TRANSFORMATION_PIPELINE.md`](./TRANSFORMATION_PIPELINE.md) for details.
+
+---
+
+## Naming Conventions
+
+### Transformation Methods
+
+| Pattern | Example | When to Use |
+|---------|---------|-------------|
+| `into_X()` | `into_simulation()` | Consumes `self`, transforms to type `X` |
+| `from_X()` | `from_cli()` | Creates instance from type `X` |
+| `build_X()` | `build_elements()` | Constructs `X` from components |
+| `parse_X()` | `parse_resistor()` | Parses `X` from text/tokens |
+| `X_to_Y()` | `token_to_element()` | Transforms `X` into `Y` |
+
+### Types
+
+| Pattern | Example | Purpose |
+|---------|---------|---------|
+| `XBuilder` | `SimulationBuilder` | Builder for complex construction |
+| `XConfig` | `SolverConfig` | Configuration options |
+| `XInput` | `SolverInput` | Input data structure |
+| `XOutput` | `SolverOutput` | Output data structure |
+| `XError` | `FrontendError` | Error type for module |
+
+### General Naming
+
+- **Types/Structs/Enums**: PascalCase (`VSourceBundle`, `SimulationCommand`)
+- **Functions/Methods**: snake_case (`parse_value`, `get_or_create_node`)
+- **Variables**: snake_case (`node_idx`, `var_map`)
+- **Constants**: UPPER_SNAKE_CASE (`ABS_TOLERANCE`, `MAX_ITERATIONS`)
+- **Lifetimes**: Single lowercase letter (`'a`, `'b`) or descriptive (`'ctx`, `'src`)
+
+Use descriptive names that explain intent:
+```rust
+// Bad
+let v = get_val(x);
+
+// Good
+let voltage = get_node_voltage(node_idx);
+```
+
+---
+
+## Option and Result Handling
+
+### Prefer `map_or` and `map_or_else`
+
+Use `Option::map_or()` and `Option::map_or_else()` instead of `if let/else` for cleaner, more idiomatic code.
+
+```rust
+// ✅ Good: Idiomatic with map_or
+let value = option.map_or(default, |x| x.transform());
+
+// ✅ Good: Lazy default with map_or_else
+let value = option.map_or_else(compute_default, |x| x.transform());
+
+// ❌ Bad: Verbose if let/else
+let value = if let Some(x) = option {
+    x.transform()
+} else {
+    default
+};
+```
+
+**Benefits:**
+- More concise and readable
+- Functional style
+- Clearly expresses intent
+- Reduces nesting
+
+### Similarly for `Result`
+
+Use `Result::map_or()` and `Result::unwrap_or_else()` for error handling:
+
+```rust
+// ✅ Good: Lazy error handling
+let value = result.unwrap_or_else(|_| default_value());
+
+// ❌ Bad: Eager evaluation
+let value = result.unwrap_or(default_value());  // default_value() always called
+```
+
+---
+
+## Clippy Lints
+
+This project enforces specific Clippy nursery lints for code quality, performance, and correctness.
+
+### ✅ **Enabled Lints**
+
+#### 1. `clippy::use_self`
+
+Use `Self` instead of repeating the type name inside its own `impl` block.
+
+```rust
+// ✅ Good: Uses Self
+impl BackendError {
+    fn from(err: E) -> Self {
+        Self::PlotError(format!("{err:?}"))
+    }
+}
+
+// ❌ Bad: Repeats type name
+impl BackendError {
+    fn from(err: E) -> Self {
+        BackendError::PlotError(format!("{err:?}"))
+    }
+}
+```
+
+**Benefits**: DRY, refactoring-safe, more concise
+
+---
+
+#### 2. `clippy::option_if_let_else`
+
+Use `Option::map_or()` and `Option::map_or_else()` instead of `if let/else`.
+
+```rust
+// ✅ Good: Idiomatic
+let value = option.map_or(default, |x| x.transform());
+let value = option.map_or_else(compute_default, |x| x.transform());
+
+// ❌ Bad: Verbose
+let value = if let Some(x) = option {
+    x.transform()
+} else {
+    default
+};
+```
+
+**Benefits**: More concise, functional style, reduces nesting
+
+---
+
+#### 3. `clippy::suboptimal_flops`
+
+Use `mul_add()` for fused multiply-add operations for better performance and accuracy.
+
+```rust
+// ✅ Good: Fused multiply-add
+let result = a.mul_add(b, c);  // Computes (a * b) + c
+let contribution = coeff.mul_add(v, contribution);
+
+// ❌ Bad: Separate operations
+let result = (a * b) + c;
+contribution += coeff * v;
+```
+
+**Benefits:** 
+- Better numerical accuracy (one rounding error instead of two)
+- Potentially 5-10% faster on FMA-capable CPUs
+- More stable convergence in numerical algorithms
+
+**See**: [FMA instruction](https://en.wikipedia.org/wiki/Fused_multiply-add)
+
+---
+
+#### 4. `clippy::derive_partial_eq_without_eq`
+
+When deriving `PartialEq`, also derive `Eq` if the type satisfies the `Eq` properties.
+
+```rust
+// ✅ Good: Complete equality traits
+#[derive(PartialEq, Eq)]
+struct MyType {
+    value: i32,
+}
+
+// ❌ Bad: Missing Eq
+#[derive(PartialEq)]
+struct MyType {
+    value: i32,
+}
+```
+
+**Benefits**: Correctness - provides complete equality semantics
+
+---
+
+#### 5. `clippy::too_many_arguments`
+
+Functions should have at most 7 parameters. If more are needed, consider:
+- Extracting parameters into a config struct
+- Using the builder pattern
+- Splitting into multiple functions
+
+**Exception**: Variable creation utilities (`get_quad`, etc.) follow a consistent pattern and are allowed to exceed the limit.
+
+```rust
+// ✅ Good: Extracted into struct
+fn process(config: &Config) { ... }
+
+// ✅ Good: Builder pattern
+Builder::new().field1(v1).field2(v2).build();
+
+// ⚠️ Allowed Exception: Consistent utility pattern
+#[allow(clippy::too_many_arguments)]
+pub fn get_quad(
+    &mut self,
+    name1: &str, name2: &str, name3: &str, name4: &str,
+    unit: Unit,
+    variables: &mut Vec<Variable>,
+    var_map: &mut HashMap<Arc<str>, usize>,
+) { ... }
+```
+
+**Benefits**: Readability, maintainability, easier to test
+
+---
+
+#### 6. `clippy::unnecessary_lazy_evaluations`
+
+Use `map_or_else` instead of `map_or` when the default value requires a function call.
+
+```rust
+// ✅ Good: Lazy evaluation
+option.map_or_else(expensive_default, |x| x.transform());
+result.unwrap_or_else(|_| default_value());
+
+// ❌ Bad: Eager evaluation (function always called)
+option.map_or(expensive_default(), |x| x.transform());
+result.unwrap_or(default_value());  // default_value() always called
+```
+
+**Benefits**: Performance - avoids unnecessary computations
+
+---
+
+#### 7. `clippy::missing_const_for_fn` (Nursery)
+
+Mark functions as `const` when they can be evaluated at compile-time.
+
+```rust
+// ✅ Good: Compile-time evaluation
+pub const fn new(value: i32) -> Self {
+    Self { value }
+}
+
+pub const fn get_value(&self) -> i32 {
+    self.value
+}
+```
+
+**Benefits**: Enables compile-time evaluation, better optimization
+
+---
+
+#### 8. `clippy::imprecise_flops` (Nursery)
+
+Use `hypot()` for hypotenuse calculations for better numerical stability.
+
+```rust
+// ✅ Good: Numerically stable
+let magnitude = real.hypot(imag);
+
+// ❌ Bad: Potential overflow/underflow
+let magnitude = (real.powi(2) + imag.powi(2)).sqrt();
+```
+
+**Benefits**: Better numerical stability, avoids overflow/underflow
+
+---
+
+### 🔧 **Clippy Configuration**
+
+Run clippy with:
+```bash
+# Standard lints (treat warnings as errors)
+cargo clippy --all-targets --all-features -- -D warnings
+
+# Include nursery lints
+cargo clippy --all-targets --all-features -- -D warnings -W clippy::nursery
+```
+
+---
+
+## Code Organization
+
+### Module Structure
+
+```rust
+// lib.rs - Public API
+pub mod frontends;  // Input transformations
+pub mod models;     // Circuit elements
+pub mod solver;     // Matrix solving
+pub mod backends;   // Output transformations
+```
+
+### Function Length
+
+- **Maximum**: 50 lines
+- **Target**: <30 lines
+- **If longer**: Extract sub-transformations
+
+```rust
+// ❌ Bad: Too long
+fn process_circuit(&mut self) -> Result<Output> {
+    // 200 lines of parsing, building, solving...
+}
+
+// ✅ Good: Clear pipeline
+fn process_circuit(&mut self) -> Result<Output> {
+    let sim = self.build_simulation()?;
+    let solution = self.solve(sim)?;
+    let output = self.format_output(solution)?;
+    Ok(output)
+}
+```
+
+### Nesting Depth
 
 Keep nesting to **maximum 3-4 levels**. Use early returns and guard clauses:
 
@@ -171,38 +378,41 @@ if !inner.valid() { return; }
 // do something
 ```
 
+### Borrow Checker Bracketing
 
-## Centralize Constants
+Avoid artificial blocks for borrow checker. Extract to helper functions instead:
 
-Move magic numbers and configuration values to appropriate central locations:
-- Solver thresholds → `src/spot.rs`
-- Simulation limits → `src/spot.rs`
-- Model-specific constants → respective model modules
-
-## Versioning
-
-Do not forget to bump the patch version before committing to master.
-
-
-## Naming Conventions
-
-Follow Rust naming conventions consistently:
-
-- **Types/Structs/Enums**: PascalCase (`VSourceBundle`, `SimulationCommand`)
-- **Functions/Methods**: snake_case (`parse_value`, `get_or_create_node`)
-- **Variables**: snake_case (`node_idx`, `var_map`)
-- **Constants**: UPPER_SNAKE_CASE (`ABS_TOLERANCE`, `MAX_ITERATIONS`)
-- **Lifetimes**: Single lowercase letter (`'a`, `'b`) or descriptive (`'ctx`, `'src`)
-
-Use descriptive names that explain intent:
 ```rust
-// Bad
-let v = get_val(x);
+// ❌ Bad: Artificial block
+while voltage <= *vstop {
+    {
+        let source = match &mut self.elements[vsource1_idx] {
+            Element::VSource(ref mut vs) => vs,
+            _ => unreachable!(),
+        };
+        source.set_voltage(voltage);
+    }
+    dc_results.push(self.find_op()?);
+    voltage += vstep;
+}
 
-// Good
-let voltage = get_node_voltage(node_idx);
+// ✅ Good: Helper function
+fn set_voltage_on_source(elements: &mut [Element], vsource1_idx: usize, voltage: Numeric) {
+    if let Element::VSource(ref mut vs) = elements[vsource1_idx] {
+        vs.set_voltage(voltage);
+    } else {
+        unreachable!();
+    }
+}
+
+while voltage <= *vstop {
+    set_voltage_on_source(&mut self.elements, vsource1_idx, voltage);
+    dc_results.push(self.find_op()?);
+    voltage += vstep;
+}
 ```
 
+---
 
 ## Error Handling
 
@@ -221,6 +431,23 @@ Use appropriate error types and provide actionable messages:
 
 Prefer `Result` over `panic!()` for recoverable errors.
 
+### Use `unreachable!()` vs `todo!()` Appropriately
+
+Choose the right macro for unreachable code paths:
+
+- **`unreachable!()`** - For code paths that should never be reached logically
+  ```rust
+  match result {
+      Sim::Op(items) => items,
+      Sim::Dc(_) => unreachable!("init_sim tests only run OP commands"),
+  }
+  ```
+
+- **`todo!()`** - Only during active development, never commit with `todo!()`
+
+Always add a descriptive message explaining why the path is unreachable.
+
+---
 
 ## Documentation Standards
 
@@ -230,6 +457,12 @@ Every module should have a brief description:
 //! Voltage source implementations
 //!
 //! Supports DC, AC, transient (pulse, sine, step) sources.
+//!
+//! # Transformation Pipeline
+//!
+//! ```text
+//! SPICE Token → VSourceBundle → MNA Matrix Entry
+//! ```
 ```
 
 ### Function docs
@@ -253,16 +486,19 @@ Public functions need docs explaining purpose, parameters, and return:
 ### Examples
 Include examples for non-trivial functions showing common use cases.
 
+---
 
 ## Testing Guidelines
 
-### Test Naming
-Use descriptive test names: `test_kicad_parse_global_labels`, not `test_gl`
-
 ### Test Organization
-- Unit tests: `src/module/tests.rs`
+- Unit tests: `src/module/tests.rs` (dedicated test files, not inline modules)
 - Integration tests: `tests/integration/`
 - Benchmark tests: `benches/` (feature-gated)
+
+This keeps production code focused and makes tests easier to navigate.
+
+### Test Naming
+Use descriptive test names: `test_kicad_parse_global_labels`, not `test_gl`
 
 ### Test Quality
 - Test one thing per test function
@@ -270,6 +506,29 @@ Use descriptive test names: `test_kicad_parse_global_labels`, not `test_gl`
 - Include edge cases and error conditions
 - Aim for >80% coverage on critical modules
 
+### Test Each Transformation
+
+```rust
+#[test]
+fn test_resistor_parsing() {
+    // Test individual transformation
+    let token = Token::new("R1 1 2 10k");
+    let element = frontend.parse_resistor(token)?;
+    assert_eq!(element.name(), "R1");
+    assert_eq!(element.value(), 10000.0);
+}
+
+#[test]
+fn test_simulation_build() {
+    // Test stage transformation
+    let elements = vec![/* ... */];
+    let simulation = build_simulation(elements)?;
+    assert_eq!(simulation.elements.len(), 5);
+    assert_eq!(simulation.variables.len(), 4);
+}
+```
+
+---
 
 ## Performance Considerations
 
@@ -282,6 +541,19 @@ fn process(items: Vec<Item>) { ... }
 fn process(items: &[Item]) { ... }
 ```
 
+### Use Iterators
+
+```rust
+// ✅ Good: Lazy evaluation
+elements.iter().map(|e| e.to_triple()).collect()
+
+// ❌ Bad: Intermediate collections
+let mut triples = Vec::new();
+for e in &elements {
+    triples.push(e.to_triple());
+}
+```
+
 ### Use Appropriate Data Structures
 - `HashMap` for O(1) lookups by key
 - `Vec` for sequential access
@@ -290,16 +562,84 @@ fn process(items: &[Item]) { ... }
 ### Profile Before Optimizing
 Use `cargo bench` and profiling tools to identify bottlenecks before optimizing.
 
+---
+
+## TODO and FIXME Comments
+
+**Avoid using TODO/FIXME comments in production code.** Instead:
+
+1. **For bugs**: Fix them immediately or create a GitHub issue
+2. **For improvements**: Track in project backlog (e.g., `notes/todo.md`)
+3. **For incomplete features**: Either complete them or remove the comment if the code works as-is
+
+Inline TODOs create technical debt and clutter the codebase. If something needs attention, make it trackable and actionable.
+
+---
+
+## Centralize Constants
+
+Move magic numbers and configuration values to appropriate central locations:
+- Solver thresholds → `src/spot.rs`
+- Simulation limits → `src/spot.rs`
+- Model-specific constants → respective model modules
+
+---
+
+## Versioning
+
+Do not forget to bump the patch version before committing to master.
+
+---
 
 ## Git Hygiene
 
-### Commit Messages
-Follow conventional commits:
+### Commit Message Format
+
+```
+type: short description
+
+Longer explanation (if needed)
+
+- Change 1
+- Change 2
+- Change 3
+
+Fixes: #123
+```
+
+### Types
+
+- `feat`: New feature
+- `fix`: Bug fix
+- `refactor`: Code restructuring (no behavior change)
+- `polish`: Style, typos, Clippy fixes
+- `docs`: Documentation only
+- `test`: Test additions/changes
+- `perf`: Performance improvements
+
+### Commit Message Examples
+
 ```
 feat(kicad): add global labels support
+
 fix(solver): relax tolerance in stability tests
+
 docs: update style guide with naming conventions
-refactor(benchmarks): consolidate imports with prelude
+
+refactor: main() uses transformation pipeline
+
+Refactored main() to follow explicit transformation pipeline:
+
+- Cli → Frontend: Frontend::from_cli()
+- Frontend → Simulation: Frontend::into_simulation()
+- Simulation → Results: Solver::run()
+- Results → Output: Backend::output()
+
+Benefits:
+✅ Clear data flow
+✅ Easier to test
+✅ Better error handling
+✅ Simpler to extend
 ```
 
 ### Worktree Management
@@ -307,14 +647,128 @@ refactor(benchmarks): consolidate imports with prelude
 - Keep worktrees focused on single features
 - Clean up worktrees after merging
 
+---
 
-## Code Review Checklist
+## Anti-Patterns
+
+### ❌ Hidden State Changes
+
+```rust
+// Bad: What does this modify?
+processor.process(&mut data);
+
+// Good: Explicit transformation
+let processed = processor.process(data);
+```
+
+### ❌ God Objects
+
+```rust
+// Bad: Does everything
+struct Simulator {
+    // 50 fields, all mutable
+}
+
+// Good: Single responsibility
+struct Frontend { /* parsing */ }
+struct Simulation { /* circuit data */ }
+struct Solver { /* matrix solving */ }
+```
+
+### ❌ Magic Numbers
+
+```rust
+// Bad: What is 1e-12?
+if value < 1e-12 { /* ... */ }
+
+// Good: Named constant
+const MIN_CONDUCTANCE: f64 = 1e-12;
+if value < MIN_CONDUCTANCE { /* ... */ }
+```
+
+### ❌ Deep Nesting
+
+```rust
+// Bad: Hard to follow
+for simulation in circuit.simulations {
+    match simulation {
+        SerdeSimulation::OP => {
+            commands.push(SimulationCommand::Op);
+        }
+        SerdeSimulation::DC(dc) => {
+            commands.push(SimulationCommand::Dc(
+                Arc::from(dc.source()),
+                dc.vstart(),
+                dc.vstop(),
+                dc.vstep(),
+                None,
+            ));
+        }
+        // ... more nested matches
+    }
+}
+
+// Good: Flat and clear
+let commands: Vec<SimulationCommand> = circuit.simulations
+    .into_iter()
+    .map(|simulation| simulation.into())
+    .collect();
+```
+
+---
+
+## Tools
+
+### Required
+
+```bash
+# Format code
+cargo fmt
+
+# Lint code (standard lints)
+cargo clippy --all-targets --all-features -- -D warnings
+
+# Lint code (including nursery lints)
+cargo clippy --all-targets --all-features -- -D warnings -W clippy::nursery
+
+# Run tests
+cargo test --lib
+
+# Check documentation
+cargo doc --no-deps
+```
+
+### Recommended
+
+```bash
+# Watch mode for development
+cargo watch -x test -x clippy
+
+# Coverage report
+cargo tarpaulin --out Html
+
+# Dependency audit
+cargo audit
+```
+
+---
+
+## Review Checklist
 
 Before submitting code, verify:
-- [ ] No FIXME/TODO comments in production code
-- [ ] All tests pass (`cargo test --lib`)
-- [ ] Clippy warnings resolved (`cargo clippy -- -D warnings`)
+
+- [ ] Follows transformation pipeline pattern
+- [ ] All public functions documented
+- [ ] All transformations tested
+- [ ] No Clippy warnings (`cargo clippy -- -D warnings`)
 - [ ] Code formatted (`cargo fmt`)
-- [ ] Documentation added/updated
-- [ ] Version bumped if applicable
 - [ ] Commit message follows conventions
+- [ ] No unnecessary allocations
+- [ ] Error messages are contextual
+- [ ] Module has `//!` documentation
+- [ ] No FIXME/TODO comments in production code
+- [ ] Version bumped if applicable
+- [ ] Nesting depth ≤ 4 levels
+- [ ] Function length ≤ 50 lines
+
+---
