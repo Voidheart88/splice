@@ -111,7 +111,7 @@ impl BDF {
         for (i, &v) in self.capacitor_history.iter().enumerate() {
             if i < coeffs.len() - 1 {
                 let coeff = -coeffs[i + 1] / alpha0;
-                contribution += coeff * v;
+                contribution = coeff.mul_add(v, contribution);
             }
         }
 
@@ -133,7 +133,7 @@ impl BDF {
         for (i, &i_val) in self.inductor_history.iter().enumerate() {
             if i < coeffs.len() - 1 {
                 let coeff = -coeffs[i + 1] / alpha0;
-                contribution += coeff * i_val;
+                contribution = coeff.mul_add(i_val, contribution);
             }
         }
 
@@ -227,7 +227,7 @@ impl MultiStepMethod for BDF {
         for (i, &v) in history.iter().enumerate() {
             if i < coeffs.len() - 1 {
                 let coeff = -coeffs[i + 1] / alpha0;
-                contribution += coeff * v;
+                contribution = coeff.mul_add(v, contribution);
             }
         }
 
@@ -247,7 +247,7 @@ impl MultiStepMethod for BDF {
         for (i, &i_val) in history.iter().enumerate() {
             if i < coeffs.len() - 1 {
                 let coeff = -coeffs[i + 1] / alpha0;
-                contribution += coeff * i_val;
+                contribution = coeff.mul_add(i_val, contribution);
             }
         }
 

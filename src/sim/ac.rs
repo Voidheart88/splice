@@ -41,7 +41,7 @@ impl<SO: Solver> AcSimulation<SO> for Simulator<SO> {
                 let log_fend = fend.log10();
                 let step_size = (log_fend - log_fstart) / (*steps as Numeric);
                 (0..=*steps)
-                    .map(|i| NUMERIC_TEN.powf(log_fstart + i as Numeric * step_size))
+                    .map(|i| NUMERIC_TEN.powf((i as Numeric).mul_add(step_size, log_fstart)))
                     .collect()
             }
             ACMode::Oct => {
@@ -49,7 +49,7 @@ impl<SO: Solver> AcSimulation<SO> for Simulator<SO> {
                 let oct_fend = fend.log2();
                 let step_size = (oct_fend - oct_fstart) / (*steps as Numeric);
                 (0..=*steps)
-                    .map(|i| NUMERIC_TWO.powf(oct_fstart + i as Numeric * step_size))
+                    .map(|i| (i as Numeric).mul_add(step_size, oct_fstart).exp2())
                     .collect()
             }
         };

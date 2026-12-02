@@ -209,7 +209,7 @@ impl Bjt0Bundle {
             self.e_idx(),
             // All three terminals connected
             |b, c, e| {
-                let collector_current = beta * i_be - i_bc;
+                let collector_current = beta.mul_add(i_be, -i_bc);
                 let base_current = i_be + i_bc - collector_current / beta;
                 let emitter_current = i_be + collector_current / beta;
 

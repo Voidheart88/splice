@@ -141,10 +141,14 @@ impl DiodeBundle {
         let cond = (self.value.is * (Numeric::exp(v_diode / (self.value.n * UT)) - Numeric::one()))
             / (self.value.n * UT);
 
-        let ca = cond * v_diode
-            - self.value.is * (Numeric::exp(v_diode / (self.value.n * UT)) - Numeric::one());
-        let cc = -cond * v_diode
-            - self.value.is * (Numeric::exp(v_diode / (self.value.n * UT)) - Numeric::one());
+        let ca = self.value.is.mul_add(
+            -(Numeric::exp(v_diode / (self.value.n * UT)) - Numeric::one()),
+            cond * v_diode,
+        );
+        let cc = self.value.is.mul_add(
+            -(Numeric::exp(v_diode / (self.value.n * UT)) - Numeric::one()),
+            -cond * v_diode,
+        );
 
         // Use terminal_utils for clean terminal matching
         match_two_terminal(

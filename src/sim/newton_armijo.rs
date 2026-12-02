@@ -188,7 +188,7 @@ impl NewtonArmijo {
                     let x_damped: Vec<Numeric> = x
                         .iter()
                         .zip(delta.iter())
-                        .map(|(&xi, &d)| xi + alpha * d)
+                        .map(|(&xi, &d)| f64::mul_add(alpha, d, xi))
                         .collect();
 
                     // Check if damped step is converging
@@ -215,7 +215,7 @@ impl NewtonArmijo {
                     let x_damped: Vec<Numeric> = x
                         .iter()
                         .zip(delta.iter())
-                        .map(|(&xi, &d)| xi + alpha.max(self.parameters.alpha_min) * d)
+                        .map(|(&xi, &d)| f64::mul_add(alpha.max(self.parameters.alpha_min), d, xi))
                         .collect();
                     x_final = x_damped;
                 }

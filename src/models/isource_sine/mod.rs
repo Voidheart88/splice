@@ -107,7 +107,8 @@ impl ISourceSinBundle {
             // Calculate sinusoidal current: dc_offset + amplitude * sin(2*pi*frequency*t + phase)
             let angular_freq = 2.0 * std::f64::consts::PI * self.frequency;
             let phase_rad = self.phase.to_radians();
-            self.dc_offset + self.amplitude * (angular_freq * *t + phase_rad).sin()
+            self.amplitude
+                .mul_add(angular_freq.mul_add(*t, phase_rad).sin(), self.dc_offset)
         });
         match (&self.node0, &self.node1) {
             (None, None) => Pairs::new(&[]),
