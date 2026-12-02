@@ -96,7 +96,7 @@ impl SolverOutput {
             .into_iter()
             .map(|result| SolverOutput {
                 result,
-                iterations: 0, // Placeholder - would need to track in Simulator
+                iterations: 0,   // Placeholder - would need to track in Simulator
                 converged: true, // Placeholder - would need to track in Simulator
             })
             .collect()

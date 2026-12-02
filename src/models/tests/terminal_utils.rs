@@ -1,8 +1,7 @@
 //! Tests for terminal utility functions
 
 use crate::models::terminal_utils::{
-    match_two_terminal, match_three_terminal,
-    single_conductance, combine_triples,
+    combine_triples, match_three_terminal, match_two_terminal, single_conductance,
 };
 
 #[test]

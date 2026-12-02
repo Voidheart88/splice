@@ -17,9 +17,9 @@
 //! let results = solver.run(prepared_sim)?;
 //! ```
 
+use crate::FrontendError;
 use crate::frontends::Simulation;
 use crate::models::Element;
-use crate::FrontendError;
 use log::{error, info};
 
 /// Prepare a simulation for execution
@@ -54,15 +54,15 @@ pub fn prepare_simulation(
 ) -> Result<Simulation, FrontendError> {
     // Stage 1: Setup coupled inductors
     setup_coupled_inductors(&mut simulation)?;
-    
+
     // Stage 2: Apply autotune (if enabled)
     if autotune {
         apply_autotune(&mut simulation)?;
     }
-    
+
     // Stage 3: Validate (already done by validate_unique_elements in frontends)
     // Additional validation can be added here
-    
+
     Ok(simulation)
 }
 
@@ -80,7 +80,7 @@ pub fn prepare_simulation(
 /// Returns `FrontendError` if any coupled inductor has invalid configuration
 fn setup_coupled_inductors(simulation: &mut Simulation) -> Result<(), FrontendError> {
     let coupling_errors = Element::setup_coupled_inductors(&mut simulation.elements);
-    
+
     if !coupling_errors.is_empty() {
         coupling_errors.iter().for_each(|err| error!("{err}"));
         return Err(FrontendError::ParseError(format!(
@@ -88,7 +88,7 @@ fn setup_coupled_inductors(simulation: &mut Simulation) -> Result<(), FrontendEr
             coupling_errors.len()
         )));
     }
-    
+
     Ok(())
 }
 
@@ -106,13 +106,13 @@ fn setup_coupled_inductors(simulation: &mut Simulation) -> Result<(), FrontendEr
 /// Returns error if autotune analysis fails
 fn apply_autotune(simulation: &mut Simulation) -> Result<(), FrontendError> {
     info!("Autotune mode enabled");
-    
+
     let autotune_options = crate::sim::autotune::analyze_circuit_and_suggest_settings(
         &simulation.elements,
         &simulation.commands,
     );
-    
+
     simulation.options.extend(autotune_options);
-    
+
     Ok(())
 }

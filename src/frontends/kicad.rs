@@ -32,8 +32,8 @@ use crate::models::controlled_sources::{
 };
 use crate::models::isource::ISourceBundle;
 use crate::models::mosfet::Mos0Bundle;
-use crate::models::vsource::VSourceBundle;
 use crate::models::variable_utils::VariableBuilder;
+use crate::models::vsource::VSourceBundle;
 use crate::models::{Unit, Variable};
 use crate::sim::commands::SimulationCommand;
 use crate::spot::Numeric;
@@ -744,9 +744,33 @@ impl KicadFrontend {
         let prefix = comp.reference.chars().next().unwrap_or('X');
 
         match prefix {
-            'R' => Self::process_resistor(comp, net_map, no_connects, elements, variables, var_map, node_idx),
-            'C' => Self::process_capacitor(comp, net_map, no_connects, elements, variables, var_map, node_idx),
-            'L' => Self::process_inductor(comp, net_map, no_connects, elements, variables, var_map, node_idx),
+            'R' => Self::process_resistor(
+                comp,
+                net_map,
+                no_connects,
+                elements,
+                variables,
+                var_map,
+                node_idx,
+            ),
+            'C' => Self::process_capacitor(
+                comp,
+                net_map,
+                no_connects,
+                elements,
+                variables,
+                var_map,
+                node_idx,
+            ),
+            'L' => Self::process_inductor(
+                comp,
+                net_map,
+                no_connects,
+                elements,
+                variables,
+                var_map,
+                node_idx,
+            ),
             'V' => Self::process_vsource(comp, net_map, elements, variables, var_map, node_idx),
             'I' => Self::process_isource(comp, net_map, elements, variables, var_map, node_idx),
             'Q' => Self::process_bjt(comp, net_map, elements, variables, var_map, node_idx),
@@ -756,7 +780,10 @@ impl KicadFrontend {
             'F' => Self::process_cccs(comp, net_map, elements, variables, var_map, node_idx),
             'H' => Self::process_ccvs(comp, net_map, elements, variables, var_map, node_idx),
             '#' => {
-                trace!("Recognized power symbol: {} (value: {})", comp.reference, comp.value);
+                trace!(
+                    "Recognized power symbol: {} (value: {})",
+                    comp.reference, comp.value
+                );
                 Ok(())
             }
             _ => {
@@ -778,7 +805,10 @@ impl KicadFrontend {
         if Self::is_no_connect(&comp.reference, "1", no_connects)
             && Self::is_no_connect(&comp.reference, "2", no_connects)
         {
-            trace!("Skipping resistor {} with all pins no-connect", comp.reference);
+            trace!(
+                "Skipping resistor {} with all pins no-connect",
+                comp.reference
+            );
             return Ok(());
         }
 
@@ -817,7 +847,10 @@ impl KicadFrontend {
         if Self::is_no_connect(&comp.reference, "1", no_connects)
             && Self::is_no_connect(&comp.reference, "2", no_connects)
         {
-            trace!("Skipping capacitor {} with all pins no-connect", comp.reference);
+            trace!(
+                "Skipping capacitor {} with all pins no-connect",
+                comp.reference
+            );
             return Ok(());
         }
 
@@ -856,7 +889,10 @@ impl KicadFrontend {
         if Self::is_no_connect(&comp.reference, "1", no_connects)
             && Self::is_no_connect(&comp.reference, "2", no_connects)
         {
-            trace!("Skipping inductor {} with all pins no-connect", comp.reference);
+            trace!(
+                "Skipping inductor {} with all pins no-connect",
+                comp.reference
+            );
             return Ok(());
         }
 
@@ -1112,14 +1148,13 @@ impl KicadFrontend {
             .unwrap_or_else(|| format!("N-ctrl-{}", comp.reference));
 
         let mut builder = VariableBuilder::with_index(*node_idx);
-        let (out_plus, out_minus, controlling_branch) =
-            builder.get_or_create_controlled_source(
-                &out_plus_name,
-                &out_minus_name,
-                &ctrl_source_ref,
-                var_map,
-                variables,
-            );
+        let (out_plus, out_minus, controlling_branch) = builder.get_or_create_controlled_source(
+            &out_plus_name,
+            &out_minus_name,
+            &ctrl_source_ref,
+            var_map,
+            variables,
+        );
         *node_idx = builder.next_index();
 
         let gain = Self::parse_value(&comp.value).unwrap_or(1.0);
@@ -1191,23 +1226,23 @@ impl Frontend for KicadFrontend {
 
         // Stage 1: Parse schematic file
         let schematic = self.parse_schematic()?;
-        
+
         // Stage 2: Build net map (net names → node names)
         let net_map = Self::build_net_map(&schematic);
-        
+
         // Stage 3: Process components (components → elements + variables)
         let (elements, variables) = self.process_components(&schematic, &net_map)?;
-        
+
         // Stage 4: Validate
         validate_unique_elements(&elements)?;
-        
+
         // Stage 5: Extract commands (or default to .op)
         let commands = if !schematic.simulation_commands.is_empty() {
             schematic.simulation_commands.clone()
         } else {
             vec![SimulationCommand::Op]
         };
-        
+
         trace!(
             "KiCad schematic parsed: {} elements, {} nodes",
             elements.len(),
@@ -1247,7 +1282,7 @@ impl KicadFrontend {
                 &mut node_idx,
             )?;
         }
-        
+
         Ok((elements, variables))
     }
 }

@@ -12,7 +12,7 @@ fn test_prepare_simulation_without_autotune() {
         commands: vec![],
         options: vec![],
     };
-    
+
     let result = prepare_simulation(sim, false);
     assert!(result.is_ok());
 }
@@ -26,7 +26,7 @@ fn test_prepare_simulation_with_autotune() {
         commands: vec![],
         options: vec![],
     };
-    
+
     let result = prepare_simulation(sim, true);
     assert!(result.is_ok());
     // Autotune should add options

@@ -110,7 +110,7 @@ pub trait Backend {
     /// A `Result` which is `Ok` if the output was successful,
     /// or an `BackendError` if an error occurred.
     fn output_data(&self, data: OutputData) -> Result<(), BackendError>;
-    
+
     /// Perform output for simulation results
     ///
     /// This is a convenience method that prepares the output data

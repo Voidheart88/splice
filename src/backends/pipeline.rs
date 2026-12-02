@@ -40,13 +40,13 @@ use serde::Serialize;
 pub struct OutputData {
     /// Type of analysis: "op", "dc", "tran", or "ac"
     pub analysis_type: String,
-    
+
     /// Variables being output (with their units)
     pub variables: Vec<OutputVariable>,
-    
+
     /// Data points (2D array: [point][variable])
     pub data: Vec<Vec<Numeric>>,
-    
+
     /// Optional metadata (frequencies for AC, time points for TRAN, etc.)
     pub metadata: Option<Metadata>,
 }
@@ -58,7 +58,7 @@ pub struct OutputData {
 pub struct OutputVariable {
     /// Variable name (e.g., "V(1)", "I(R1)")
     pub name: String,
-    
+
     /// Unit (e.g., "V", "A", "Ω")
     pub unit: String,
 }
@@ -76,13 +76,13 @@ pub enum Metadata {
         /// Frequency points in Hz
         frequencies: Vec<Numeric>,
     },
-    
+
     /// Transient analysis metadata
     Tran {
         /// Time points in seconds
         time_points: Vec<Numeric>,
     },
-    
+
     /// DC sweep metadata
     Dc {
         /// Sweep parameter name
@@ -107,12 +107,12 @@ impl OutputData {
             metadata,
         }
     }
-    
+
     /// Get the number of data points
     pub fn num_points(&self) -> usize {
         self.data.len()
     }
-    
+
     /// Get the number of variables
     pub fn num_variables(&self) -> usize {
         self.variables.len()
@@ -168,15 +168,10 @@ pub(crate) fn prepare_op_output(data: &[(Variable, Numeric)]) -> OutputData {
             unit: unit_to_string(var.unit()),
         })
         .collect();
-    
+
     let data_point: Vec<Numeric> = data.iter().map(|(_, value)| *value).collect();
-    
-    OutputData::new(
-        "op".to_string(),
-        variables,
-        vec![data_point],
-        None,
-    )
+
+    OutputData::new("op".to_string(), variables, vec![data_point], None)
 }
 
 /// Transform DC sweep analysis results
@@ -184,7 +179,7 @@ fn prepare_dc_output(data: &[Vec<(Variable, Numeric)>]) -> OutputData {
     if data.is_empty() {
         return OutputData::new("dc".to_string(), vec![], vec![], None);
     }
-    
+
     // Extract variables from first data point
     let variables: Vec<OutputVariable> = data[0]
         .iter()
@@ -193,13 +188,13 @@ fn prepare_dc_output(data: &[Vec<(Variable, Numeric)>]) -> OutputData {
             unit: unit_to_string(var.unit()),
         })
         .collect();
-    
+
     // Convert to 2D data array
     let output_data: Vec<Vec<Numeric>> = data
         .iter()
         .map(|point| point.iter().map(|(_, value)| *value).collect())
         .collect();
-    
+
     OutputData::new("dc".to_string(), variables, output_data, None)
 }
 
@@ -208,10 +203,10 @@ pub(crate) fn prepare_tran_output(data: &[(Numeric, Vec<(Variable, Numeric)>)]) 
     if data.is_empty() {
         return OutputData::new("tran".to_string(), vec![], vec![], None);
     }
-    
+
     // Extract time points for metadata
     let time_points: Vec<Numeric> = data.iter().map(|(time, _)| *time).collect();
-    
+
     // Extract variables from first data point
     let variables: Vec<OutputVariable> = data[0]
         .1
@@ -221,13 +216,13 @@ pub(crate) fn prepare_tran_output(data: &[(Numeric, Vec<(Variable, Numeric)>)]) 
             unit: unit_to_string(var.unit()),
         })
         .collect();
-    
+
     // Convert to 2D data array (time is in metadata, not data)
     let output_data: Vec<Vec<Numeric>> = data
         .iter()
         .map(|(_, point)| point.iter().map(|(_, value)| *value).collect())
         .collect();
-    
+
     OutputData::new(
         "tran".to_string(),
         variables,
@@ -241,10 +236,10 @@ fn prepare_ac_output(data: &[(Numeric, Vec<(Variable, Complex<Numeric>)>)]) -> O
     if data.is_empty() {
         return OutputData::new("ac".to_string(), vec![], vec![], None);
     }
-    
+
     // Extract frequency points for metadata
     let frequencies: Vec<Numeric> = data.iter().map(|(freq, _)| *freq).collect();
-    
+
     // Extract variables from first data point
     let variables: Vec<OutputVariable> = data[0]
         .1
@@ -254,19 +249,14 @@ fn prepare_ac_output(data: &[(Numeric, Vec<(Variable, Complex<Numeric>)>)]) -> O
             unit: unit_to_string(var.unit()),
         })
         .collect();
-    
+
     // Convert complex values to magnitude (or could be magnitude/phase)
     // For now, we'll output magnitude
     let output_data: Vec<Vec<Numeric>> = data
         .iter()
-        .map(|(_, point)| {
-            point
-                .iter()
-                .map(|(_, complex)| complex.norm())
-                .collect()
-        })
+        .map(|(_, point)| point.iter().map(|(_, complex)| complex.norm()).collect())
         .collect();
-    
+
     OutputData::new(
         "ac".to_string(),
         variables,

@@ -1,8 +1,7 @@
 //! Tests for SPICE utility functions
 
 use crate::models::spice_utils::{
-    parse_spice_value, parse_spice_value_or_default,
-    validate_token_count, validate_min_token_count,
+    parse_spice_value, parse_spice_value_or_default, validate_min_token_count, validate_token_count,
 };
 
 #[test]

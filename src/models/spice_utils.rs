@@ -14,9 +14,9 @@
 //! let value = parser.parse_value()?;
 //! ```
 
-use pest::iterators::Pair;
-use crate::spot::Numeric;
 use crate::FrontendError;
+use crate::spot::Numeric;
+use pest::iterators::Pair;
 
 /// Helper for parsing SPICE element tokens
 ///
@@ -41,10 +41,7 @@ impl<'a> SpiceParser<'a> {
         self.inner
             .next()
             .ok_or_else(|| {
-                FrontendError::ParseError(format!(
-                    "Missing name for {} element",
-                    element_type
-                ))
+                FrontendError::ParseError(format!("Missing name for {} element", element_type))
             })
             .map(|p| p.as_str().to_string())
     }
@@ -53,14 +50,17 @@ impl<'a> SpiceParser<'a> {
     ///
     /// # Errors
     /// Returns `FrontendError::ParseError` if no token is available
-    pub fn parse_node(&mut self, element_type: &str, node_desc: &str) -> Result<String, FrontendError> {
+    pub fn parse_node(
+        &mut self,
+        element_type: &str,
+        node_desc: &str,
+    ) -> Result<String, FrontendError> {
         self.inner
             .next()
             .ok_or_else(|| {
                 FrontendError::ParseError(format!(
                     "Missing {} node for {} element",
-                    node_desc,
-                    element_type
+                    node_desc, element_type
                 ))
             })
             .map(|p| p.as_str().to_string())
@@ -70,26 +70,26 @@ impl<'a> SpiceParser<'a> {
     ///
     /// # Errors
     /// Returns `FrontendError::ParseError` if no token is available or parsing fails
-    pub fn parse_value(&mut self, element_type: &str, value_desc: &str) -> Result<Numeric, FrontendError> {
+    pub fn parse_value(
+        &mut self,
+        element_type: &str,
+        value_desc: &str,
+    ) -> Result<Numeric, FrontendError> {
         let token = self.inner.next().ok_or_else(|| {
             FrontendError::ParseError(format!(
                 "Missing {} value for {} element",
-                value_desc,
-                element_type
+                value_desc, element_type
             ))
         })?;
 
-        token
-            .as_str()
-            .parse::<Numeric>()
-            .map_err(|_| {
-                FrontendError::ParseError(format!(
-                    "Invalid {} value '{}' for {} element",
-                    value_desc,
-                    token.as_str(),
-                    element_type
-                ))
-            })
+        token.as_str().parse::<Numeric>().map_err(|_| {
+            FrontendError::ParseError(format!(
+                "Invalid {} value '{}' for {} element",
+                value_desc,
+                token.as_str(),
+                element_type
+            ))
+        })
     }
 
     /// Parse the next token as an optional numeric value with default
@@ -117,7 +117,7 @@ impl<'a> SpiceParser<'a> {
 /// Parsed numeric value, or None if parsing fails
 pub fn parse_spice_value(value: &str) -> Option<Numeric> {
     let value = value.trim();
-    
+
     // Handle empty string
     if value.is_empty() {
         return None;
@@ -131,11 +131,11 @@ pub fn parse_spice_value(value: &str) -> Option<Numeric> {
     // Try to parse with suffix
     let suffix = value.chars().last()?;
     let num_str = &value[..value.len() - 1];
-    
+
     let multiplier = match suffix {
-        'f' | 'F' => 1e-15, // femto
-        'p' | 'P' => 1e-12, // pico
-        'n' | 'N' => 1e-9,  // nano
+        'f' | 'F' => 1e-15,      // femto
+        'p' | 'P' => 1e-12,      // pico
+        'n' | 'N' => 1e-9,       // nano
         'u' | 'U' | 'µ' => 1e-6, // micro
         'm' | 'M' => {
             // Check if it's mega (M) or milli (m)
@@ -145,16 +145,13 @@ pub fn parse_spice_value(value: &str) -> Option<Numeric> {
                 1e-3 // milli
             }
         }
-        'k' | 'K' => 1e3,   // kilo
-        'g' | 'G' => 1e9,   // giga
-        't' | 'T' => 1e12,  // tera
+        'k' | 'K' => 1e3,  // kilo
+        'g' | 'G' => 1e9,  // giga
+        't' | 'T' => 1e12, // tera
         _ => return None,
     };
 
-    num_str
-        .parse::<Numeric>()
-        .ok()
-        .map(|num| num * multiplier)
+    num_str.parse::<Numeric>().ok().map(|num| num * multiplier)
 }
 
 /// Parse a SPICE value or return default
@@ -186,9 +183,7 @@ pub fn validate_token_count(
     if actual != expected {
         Err(FrontendError::ParseError(format!(
             "Expected {} tokens for {} element, got {}",
-            expected,
-            element_type,
-            actual
+            expected, element_type, actual
         )))
     } else {
         Ok(())
@@ -212,9 +207,7 @@ pub fn validate_min_token_count(
     if actual < minimum {
         Err(FrontendError::ParseError(format!(
             "Expected at least {} tokens for {} element, got {}",
-            minimum,
-            element_type,
-            actual
+            minimum, element_type, actual
         )))
     } else {
         Ok(())

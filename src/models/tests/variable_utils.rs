@@ -2,9 +2,9 @@
 
 use std::collections::HashMap;
 
+use crate::models::resistor::ResistorBundle;
 use crate::models::variable_utils::{VariableBuilder, validate_unique_elements};
 use crate::models::{Element, Unit};
-use crate::models::resistor::ResistorBundle;
 use std::sync::Arc;
 
 #[test]
@@ -53,18 +53,8 @@ fn test_branch_variable() {
 #[test]
 fn test_validate_unique_elements() {
     let elements = vec![
-        Element::Resistor(ResistorBundle::new(
-            Arc::from("R1"),
-            None,
-            None,
-            1000.0,
-        )),
-        Element::Resistor(ResistorBundle::new(
-            Arc::from("R2"),
-            None,
-            None,
-            2000.0,
-        )),
+        Element::Resistor(ResistorBundle::new(Arc::from("R1"), None, None, 1000.0)),
+        Element::Resistor(ResistorBundle::new(Arc::from("R2"), None, None, 2000.0)),
     ];
 
     assert!(validate_unique_elements(&elements).is_ok());
@@ -73,12 +63,7 @@ fn test_validate_unique_elements() {
 #[test]
 fn test_validate_duplicate_elements() {
     let elements = vec![
-        Element::Resistor(ResistorBundle::new(
-            Arc::from("R1"),
-            None,
-            None,
-            1000.0,
-        )),
+        Element::Resistor(ResistorBundle::new(Arc::from("R1"), None, None, 1000.0)),
         Element::Resistor(ResistorBundle::new(
             Arc::from("R1"), // Duplicate name
             None,

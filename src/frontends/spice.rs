@@ -98,19 +98,18 @@ impl Frontend for SpiceFrontend {
         // Stage 1: Read file
         let mut circuit_string = String::new();
         File::open(&self.pth)?.read_to_string(&mut circuit_string)?;
-        
+
         // Stage 2: Parse tokens
         trace!("Parse Schematic!");
         let tokens = self.parse_tokens(&circuit_string)?;
-        
+
         // Stage 3: Process directives (tokens → elements + commands + options)
-        let (elements, variables, commands, options) = 
-            self.process_directives(tokens)?;
-        
+        let (elements, variables, commands, options) = self.process_directives(tokens)?;
+
         // Stage 4: Validate
         trace!("Check Schematic!");
         validate_unique_elements(&elements)?;
-        
+
         // Stage 5: Assemble simulation
         Ok(Simulation {
             commands,
@@ -128,18 +127,26 @@ impl SpiceFrontend {
             .next()
             .ok_or(FrontendError::ParseError("unexpected file end".into()))
     }
-    
+
     /// Process all directives and extract components
     fn process_directives(
         &self,
         tokens: Pair<Rule>,
-    ) -> Result<(Vec<Element>, Vec<Variable>, Vec<SimulationCommand>, Vec<SimulationOption>), FrontendError> {
+    ) -> Result<
+        (
+            Vec<Element>,
+            Vec<Variable>,
+            Vec<SimulationCommand>,
+            Vec<SimulationOption>,
+        ),
+        FrontendError,
+    > {
         let mut commands = Vec::new();
         let mut options = Vec::new();
         let mut elements = Vec::new();
         let mut variables = Vec::new();
         let mut var_map = HashMap::new();
-        
+
         tokens
             .into_inner()
             .filter(|pair| pair.as_rule() == Rule::DIRECTIVE)
@@ -153,7 +160,7 @@ impl SpiceFrontend {
                     &mut var_map,
                 )
             })?;
-        
+
         Ok((elements, variables, commands, options))
     }
     pub fn new(pth: String) -> Self {
@@ -617,22 +624,36 @@ impl ProcessSpiceElement for CoupledInductorsBundle {
         _var_map: &mut HashMap<Arc<str>, usize>,
     ) -> Result<(), FrontendError> {
         let mut inner = element.into_inner();
-        
+
         let name = inner
             .next()
-            .ok_or_else(|| FrontendError::ParseError("Missing name in coupled inductor definition".to_string()))?
+            .ok_or_else(|| {
+                FrontendError::ParseError("Missing name in coupled inductor definition".to_string())
+            })?
             .as_str();
         let inductor1_name = inner
             .next()
-            .ok_or_else(|| FrontendError::ParseError("Missing first inductor name in coupled inductor definition".to_string()))?
+            .ok_or_else(|| {
+                FrontendError::ParseError(
+                    "Missing first inductor name in coupled inductor definition".to_string(),
+                )
+            })?
             .as_str();
         let inductor2_name = inner
             .next()
-            .ok_or_else(|| FrontendError::ParseError("Missing second inductor name in coupled inductor definition".to_string()))?
+            .ok_or_else(|| {
+                FrontendError::ParseError(
+                    "Missing second inductor name in coupled inductor definition".to_string(),
+                )
+            })?
             .as_str();
         let coupling_factor = inner
             .next()
-            .ok_or_else(|| FrontendError::ParseError("Missing coupling factor in coupled inductor definition".to_string()))?
+            .ok_or_else(|| {
+                FrontendError::ParseError(
+                    "Missing coupling factor in coupled inductor definition".to_string(),
+                )
+            })?
             .as_str()
             .parse::<Numeric>()?;
 

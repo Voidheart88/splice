@@ -158,18 +158,9 @@ impl Bjt0Bundle {
                 ])
             },
             // Base and Emitter connected, Collector grounded
-            |b, e| {
-                Triples::new(&[
-                    (b, b, g_be),
-                    (e, e, g_be),
-                    (b, e, -g_be),
-                    (e, b, -g_be),
-                ])
-            },
+            |b, e| Triples::new(&[(b, b, g_be), (e, e, g_be), (b, e, -g_be), (e, b, -g_be)]),
             // Collector and Emitter connected, Base grounded
-            |c, e| {
-                Triples::new(&[(c, c, Numeric::zero()), (e, e, Numeric::zero())])
-            },
+            |c, e| Triples::new(&[(c, c, Numeric::zero()), (e, e, Numeric::zero())]),
             // Only Base connected
             |b| Triples::new(&[(b, b, Numeric::zero())]),
             // Only Collector connected

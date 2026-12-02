@@ -103,14 +103,7 @@ impl Mos0Bundle {
         match_two_terminal(
             self.d_idx(),
             self.s_idx(),
-            |d, s| {
-                Triples::new(&[
-                    (d, d, g0),
-                    (s, s, g0),
-                    (d, s, -g0),
-                    (s, d, -g0),
-                ])
-            },
+            |d, s| Triples::new(&[(d, d, g0), (s, s, g0), (d, s, -g0), (s, d, -g0)]),
             |d| Triples::new(&[(d, d, g0)]),
             |s| Triples::new(&[(s, s, g0)]),
             || Triples::new(&[]),
@@ -122,14 +115,7 @@ impl Mos0Bundle {
         match_two_terminal(
             self.d_idx(),
             self.s_idx(),
-            |d, s| {
-                Some(TripleIdx::new(&[
-                    (d, d),
-                    (s, s),
-                    (d, s),
-                    (s, d),
-                ]))
-            },
+            |d, s| Some(TripleIdx::new(&[(d, d), (s, s), (d, s), (s, d)])),
             |d| Some(TripleIdx::new(&[(d, d)])),
             |s| Some(TripleIdx::new(&[(s, s)])),
             || Some(TripleIdx::new(&[])),

@@ -10,9 +10,9 @@ fn test_prepare_op_output() {
         (Variable::new("V1".into(), Unit::Volt, 0), 5.0),
         (Variable::new("V2".into(), Unit::Volt, 1), 3.3),
     ];
-    
+
     let output = prepare_op_output(&data);
-    
+
     assert_eq!(output.analysis_type, "op");
     assert_eq!(output.num_variables(), 2);
     assert_eq!(output.num_points(), 1);
@@ -22,20 +22,16 @@ fn test_prepare_op_output() {
 fn test_prepare_tran_output() {
     // Test transient output preparation
     let data = vec![
-        (0.0, vec![
-            (Variable::new("V1".into(), Unit::Volt, 0), 0.0),
-        ]),
-        (1.0, vec![
-            (Variable::new("V1".into(), Unit::Volt, 0), 1.0),
-        ]),
+        (0.0, vec![(Variable::new("V1".into(), Unit::Volt, 0), 0.0)]),
+        (1.0, vec![(Variable::new("V1".into(), Unit::Volt, 0), 1.0)]),
     ];
-    
+
     let output = prepare_tran_output(&data);
-    
+
     assert_eq!(output.analysis_type, "tran");
     assert_eq!(output.num_variables(), 1);
     assert_eq!(output.num_points(), 2);
-    
+
     // Check metadata
     if let Some(Metadata::Tran { time_points }) = output.metadata {
         assert_eq!(time_points.len(), 2);
@@ -57,7 +53,7 @@ fn test_output_data_structure() {
         vec![vec![1.0, 2.0, 3.0]],
         None,
     );
-    
+
     assert_eq!(output.analysis_type, "test");
     assert_eq!(output.num_variables(), 1);
     assert_eq!(output.num_points(), 1);

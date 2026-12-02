@@ -159,12 +159,7 @@ pub fn symmetric_conductance_pairs<N: Copy + Zero + std::ops::Neg<Output = N>>(
     t2: usize,
     g: N,
 ) -> [(usize, usize, N); 4] {
-    [
-        (t1, t1, g),
-        (t2, t2, g),
-        (t1, t2, -g),
-        (t2, t1, -g),
-    ]
+    [(t1, t1, g), (t2, t2, g), (t1, t2, -g), (t2, t1, -g)]
 }
 
 /// Helper to create a single-terminal conductance

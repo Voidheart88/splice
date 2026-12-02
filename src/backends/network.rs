@@ -41,7 +41,7 @@ impl NetworkBackend {
     pub fn new(stream: TcpStream) -> Self {
         Self { stream }
     }
-    
+
     fn convert_output_data(&self, data: &OutputData) -> Result<NetworkResponse, BackendError> {
         // Convert OutputData to network format
         let variables: Vec<NetworkVariable> = data
@@ -59,12 +59,12 @@ impl NetworkBackend {
                     .collect()
             })
             .unwrap_or_default();
-        
+
         let result = NetworkSimulationResult {
             r#type: data.analysis_type.clone(),
             variables,
         };
-        
+
         Ok(NetworkResponse {
             status: "success".to_string(),
             results: vec![result],
@@ -74,5 +74,6 @@ impl NetworkBackend {
 }
 
 fn msgpack_write(stream: &mut TcpStream, value: &impl Serialize) -> Result<(), BackendError> {
-    rmp_serde::encode::write(stream, value).map_err(|e| BackendError::MessagePackEncodeError(e.to_string()))
+    rmp_serde::encode::write(stream, value)
+        .map_err(|e| BackendError::MessagePackEncodeError(e.to_string()))
 }

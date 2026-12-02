@@ -21,9 +21,9 @@ use thiserror::Error;
 use splice::frontends::serde::{ProcessSerdeElement, SerdeCircuit, SerdeFormat};
 use splice::models::{Element, Variable};
 use splice::sim::Simulator;
-use splice::sim::{SimulatorError, SimulationCommand, simulation_result::SimulationResults};
-use splice::solver::{FaerSolver, FaerSparseSolver, NalgebraSolver, RSparseSolver, Solvers};
+use splice::sim::{SimulationCommand, SimulatorError, simulation_result::SimulationResults};
 use splice::solver::pipeline::{SolverInput, SolverOutput};
+use splice::solver::{FaerSolver, FaerSparseSolver, NalgebraSolver, RSparseSolver, Solvers};
 
 // Import from modules directly (pub(crate) items accessible within crate)
 use splice::backends::{
@@ -210,7 +210,7 @@ fn convert_serde_circuit_to_simulation(
 fn main() -> Result<()> {
     let cli = Cli::parse();
     initialize_logging(cli.verbose)?;
-    
+
     if cli.frontend == Frontends::Network && cli.backend == Backends::Network {
         network_loop(cli.solver);
     }
@@ -219,8 +219,7 @@ fn main() -> Result<()> {
     let frontend = create_frontend(&cli)?;
     let simulation = frontend.simulation()?;
     let prepared_sim = splice::sim::prepare_simulation(simulation, cli.autotune)?;
-    let results = run_simulation(prepared_sim, cli.solver)
-        .map_err(|e| miette::miette!(e))?;
+    let results = run_simulation(prepared_sim, cli.solver).map_err(|e| miette::miette!(e))?;
 
     // Stage 6: Create Backend (CLI + Path → Backend)
     let backend = create_backend(&cli, cli.path.as_deref().unwrap_or(""))?;
@@ -258,7 +257,7 @@ fn create_frontend(cli: &Cli) -> Result<Box<dyn Frontend>> {
     let path = cli.path.as_ref().ok_or(ApplicationError::NoPathGiven)?;
 
     info!("Read schematic");
-    
+
     let frontend: Box<dyn Frontend> = match cli.frontend {
         Frontends::Spice => Box::new(SpiceFrontend::new(path.clone())),
         Frontends::Yaml => Box::new(SerdeFrontend::try_new_from_path(
@@ -300,19 +299,23 @@ fn run_simulation(
     solver_type: Solvers,
 ) -> Result<SimulationResults, SimulatorError> {
     info!("Simulate!");
-    
+
     // Use first command from simulation (or default to Op)
-    let command = simulation.commands.first().cloned().unwrap_or(SimulationCommand::Op);
-    
+    let command = simulation
+        .commands
+        .first()
+        .cloned()
+        .unwrap_or(SimulationCommand::Op);
+
     // Stage 5a: Build solver input
     let input = SolverInput::from_simulation(simulation.clone(), command, None);
-    
+
     // Stage 5b: Run solver pipeline
     let output = run_solver_pipeline(input, solver_type)?;
-    
+
     // Stage 5c: Convert output to results
     let sim_result = output.into_simulation_result();
-    
+
     Ok(SimulationResults {
         results: vec![sim_result],
         options: simulation.options,
@@ -341,21 +344,20 @@ fn run_sim_pipeline<T: splice::solver::Solver + 'static>(
     input: SolverInput,
 ) -> Result<SolverOutput, SimulatorError> {
     use splice::sim::Simulator;
-    
+
     // Create simulator from input with specific solver type
     let mut simulator: Simulator<T> = Simulator::from(input.simulation);
-    
+
     // Run simulation
     let results = simulator.run()?;
-    
+
     // Convert to solver output
     let mut outputs = SolverOutput::from_results(results);
-    
+
     // Return first output (for single command execution)
-    Ok(outputs.pop().unwrap_or_else(|| SolverOutput::failed(
-        input.command,
-        0,
-    )))
+    Ok(outputs
+        .pop()
+        .unwrap_or_else(|| SolverOutput::failed(input.command, 0)))
 }
 
 /// Stage 6: Create Backend from CLI arguments

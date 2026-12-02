@@ -8,12 +8,12 @@ use std::sync::Arc;
 
 use super::{CCCSBundle, CCVSBundle, VCCSBundle, VCVSBundle};
 use crate::frontends::serde::ProcessSerdeElement;
-use crate::models::variable_utils::VariableBuilder;
 use crate::models::Unit;
 use crate::models::controlled_sources::cccs::CCCSOptions;
 use crate::models::controlled_sources::ccvs::CCVSOptions;
 use crate::models::controlled_sources::vccs::VCCSOptions;
 use crate::models::controlled_sources::vcvrs::VCVSOptions;
+use crate::models::variable_utils::VariableBuilder;
 use crate::{Element, Variable};
 
 /// Serde representation of a VCVS source

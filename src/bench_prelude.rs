@@ -57,6 +57,7 @@ pub fn generate_solvable_system(
         l[i][j] = val;
     }
 
+    #[allow(clippy::needless_range_loop)]
     let mut a = vec![vec![Numeric::zero(); n]; n];
     for i in 0..n {
         for j in 0..n {
@@ -69,9 +70,10 @@ pub fn generate_solvable_system(
     let x_true: Vec<Numeric> = (0..n).map(|_| rng.random_range(-5.0..5.0)).collect();
 
     let mut b = vec![Numeric::zero(); n];
+    #[allow(clippy::needless_range_loop)]
     for i in 0..n {
-        for (j, val) in x_true.iter().enumerate().take(n) {
-            b[i] += a[i][j] * val;
+        for j in 0..n {
+            b[i] += a[i][j] * x_true[j];
         }
     }
 

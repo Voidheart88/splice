@@ -53,12 +53,12 @@ impl VariableBuilder {
     pub fn new() -> Self {
         Self { next_index: 0 }
     }
-    
+
     /// Create a new variable builder with a starting index
     pub fn with_index(start: usize) -> Self {
         Self { next_index: start }
     }
-    
+
     /// Get or create a single variable
     ///
     /// # Arguments
@@ -82,23 +82,23 @@ impl VariableBuilder {
         if name == "0" {
             return None;
         }
-        
+
         let name_arc = Arc::from(name);
-        
+
         // Check if variable already exists
         if let Some(&index) = var_map.get(&name_arc) {
             return Some(variables[index].clone());
         }
-        
+
         // Create new variable
         let new_variable = Variable::new(name_arc.clone(), unit, self.next_index);
         var_map.insert(name_arc, self.next_index);
         variables.push(new_variable.clone());
         self.next_index += 1;
-        
+
         Some(new_variable)
     }
-    
+
     /// Get or create a pair of variables (for 2-terminal devices)
     ///
     /// # Returns
@@ -116,7 +116,7 @@ impl VariableBuilder {
         let var_minus = self.get_or_create(name_minus, unit, variables, var_map);
         (var_plus, var_minus)
     }
-    
+
     /// Get or create three variables (for 3-terminal devices like BJT)
     pub fn get_triple(
         &mut self,
@@ -132,7 +132,7 @@ impl VariableBuilder {
         let var3 = self.get_or_create(name3, unit, variables, var_map);
         (var1, var2, var3)
     }
-    
+
     /// Get or create four variables (for 4-terminal devices like MOSFET)
     pub fn get_quad(
         &mut self,
@@ -155,7 +155,7 @@ impl VariableBuilder {
         let var4 = self.get_or_create(name4, unit, variables, var_map);
         (var1, var2, var3, var4)
     }
-    
+
     /// Get the next variable index
     pub fn next_index(&self) -> usize {
         self.next_index
@@ -179,7 +179,7 @@ impl Default for VariableBuilder {
 /// Returns `FrontendError::ElementDouble` if duplicate names are found
 pub fn validate_unique_elements(elements: &[Element]) -> Result<(), FrontendError> {
     use std::collections::HashSet;
-    
+
     let mut names = HashSet::new();
     for element in elements {
         let name = element.name();
