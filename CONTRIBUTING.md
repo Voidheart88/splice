@@ -117,7 +117,7 @@ fn process(&mut self) -> Result<()>;  // What does this do?
 
 ### Clippy Lints (Enforced)
 
-The following Clippy lints are enforced for all code:
+The following Clippy lints are **enforced at compile time** via `#![warn()]` in `lib.rs` and `main.rs`:
 
 1. **`clippy::use_self`** - Use `Self` instead of repeating type names
 2. **`clippy::option_if_let_else`** - Use `map_or`/`map_or_else` instead of `if let/else`
@@ -126,20 +126,17 @@ The following Clippy lints are enforced for all code:
 5. **`clippy::or_fun_call`** - Use lazy evaluation (`_else` variants)
 6. **`clippy::too_many_arguments`** - Max 7 params (exceptions documented)
 
-**Run all checks:**
+**Check your code:**
 ```bash
 cargo clippy-check
 ```
 
-**Or manually:**
+**Or simply:**
 ```bash
-cargo clippy -- -W clippy::use_self \
-              -W clippy::option_if_let_else \
-              -W clippy::suboptimal_flops \
-              -W clippy::derive_partial_eq_without_eq \
-              -W clippy::or_fun_call \
-              -W clippy::too_many_arguments
+cargo build  # Lints are checked automatically!
 ```
+
+The lints will fail the build if violated, ensuring consistent code quality across the project.
 
 ### Code Organization
 

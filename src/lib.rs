@@ -1,4 +1,10 @@
 #![deny(unsafe_code)]
+#![warn(clippy::use_self)]
+#![warn(clippy::option_if_let_else)]
+#![warn(clippy::suboptimal_flops)]
+#![warn(clippy::derive_partial_eq_without_eq)]
+#![warn(clippy::or_fun_call)]
+#![warn(clippy::too_many_arguments)]
 
 //! Splice - A blazingly fast circuit simulator
 //!
