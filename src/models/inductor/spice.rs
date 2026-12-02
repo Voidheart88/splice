@@ -22,7 +22,7 @@ impl ProcessSpiceElement for InductorBundle {
         let value = parser.parse_value("inductor", name, "value")?;
 
         // Create the inductor element
-        let ind = InductorBundle::new(
+        let ind = Self::new(
             Arc::from(name),
             get_variable(node0, Unit::Volt, variables, var_map),
             get_variable(node1, Unit::Volt, variables, var_map),

@@ -46,20 +46,20 @@ impl IntegrationMethodEnum {
     /// Convert the enum to an integration method trait object
     pub fn to_integration_method(&self, delta_t: f64) -> Box<dyn IntegrationMethod> {
         match self {
-            IntegrationMethodEnum::BackwardEuler => Box::new(BackwardEuler::new(delta_t)),
-            IntegrationMethodEnum::ForwardEuler => Box::new(ForwardEuler::new(delta_t)),
-            IntegrationMethodEnum::Trapezoidal => Box::new(Trapezoidal::new(delta_t)),
-            IntegrationMethodEnum::GearBdf { order } => Box::new(BDF::new(delta_t, *order)),
+            Self::BackwardEuler => Box::new(BackwardEuler::new(delta_t)),
+            Self::ForwardEuler => Box::new(ForwardEuler::new(delta_t)),
+            Self::Trapezoidal => Box::new(Trapezoidal::new(delta_t)),
+            Self::GearBdf { order } => Box::new(BDF::new(delta_t, *order)),
         }
     }
 
     /// Get the name of the integration method
     pub fn name(&self) -> &'static str {
         match self {
-            IntegrationMethodEnum::BackwardEuler => "Backward Euler",
-            IntegrationMethodEnum::ForwardEuler => "Forward Euler",
-            IntegrationMethodEnum::Trapezoidal => "Trapezoidal",
-            IntegrationMethodEnum::GearBdf { order } => match order {
+            Self::BackwardEuler => "Backward Euler",
+            Self::ForwardEuler => "Forward Euler",
+            Self::Trapezoidal => "Trapezoidal",
+            Self::GearBdf { order } => match order {
                 1 => "BDF1",
                 2 => "BDF2",
                 3 => "BDF3",
@@ -102,22 +102,22 @@ impl Serialize for SimulationOption {
         S: serde::Serializer,
     {
         match self {
-            SimulationOption::Out(vars) => OutWrapper {
+            Self::Out(vars) => OutWrapper {
                 r#type: "out",
                 variables: vars.iter().map(|v| v.as_ref()).collect(),
             }
             .serialize(serializer),
-            SimulationOption::IntegrationMethod(method) => IntegrationMethodWrapper {
+            Self::IntegrationMethod(method) => IntegrationMethodWrapper {
                 r#type: "integration",
                 method,
             }
             .serialize(serializer),
-            SimulationOption::GMin(value) => GMinWrapper {
+            Self::GMin(value) => GMinWrapper {
                 r#type: "gmin",
                 value: *value,
             }
             .serialize(serializer),
-            SimulationOption::RShunt(value) => RShuntWrapper {
+            Self::RShunt(value) => RShuntWrapper {
                 r#type: "rshunt",
                 value: *value,
             }

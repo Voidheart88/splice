@@ -27,7 +27,7 @@ pub struct NalgebraSolver {
 
 impl Solver for NalgebraSolver {
     /// Creates a new instance of the Nalgebra Solver with the given number of variables.
-    fn new(vars: usize) -> Result<NalgebraSolver, SolverError> {
+    fn new(vars: usize) -> Result<Self, SolverError> {
         let a = na::DMatrix::zeros(vars, vars);
         let b = na::DVector::zeros(vars);
         let x = na::DVector::zeros(vars);

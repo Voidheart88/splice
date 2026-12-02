@@ -44,8 +44,8 @@ impl InductorBundle {
         node0: Option<Variable>,
         node1: Option<Variable>,
         value: Numeric,
-    ) -> InductorBundle {
-        InductorBundle {
+    ) -> Self {
+        Self {
             name,
             node0,
             node1,

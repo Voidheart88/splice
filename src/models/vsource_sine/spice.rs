@@ -97,7 +97,7 @@ impl ProcessSpiceElement for VSourceSinBundle {
         let node0_var = get_variable(node0_str, Unit::Volt, variables, var_map);
         let node1_var = get_variable(node1_str, Unit::Volt, variables, var_map);
 
-        let vsource_sin = VSourceSinBundle::new(
+        let vsource_sin = Self::new(
             Arc::from(name),
             branch,
             node0_var,

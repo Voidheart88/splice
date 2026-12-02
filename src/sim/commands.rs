@@ -35,9 +35,9 @@ impl TryFrom<&str> for ACMode {
 
     fn try_from(value: &str) -> Result<Self, FrontendError> {
         match value.to_lowercase().as_str() {
-            "dec" => Ok(ACMode::Dec),
-            "lin" => Ok(ACMode::Lin),
-            "oct" => Ok(ACMode::Oct),
+            "dec" => Ok(Self::Dec),
+            "lin" => Ok(Self::Lin),
+            "oct" => Ok(Self::Oct),
             _ => Err(FrontendError::ParseError(value.into())),
         }
     }

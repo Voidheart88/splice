@@ -46,8 +46,8 @@ impl CapacitorBundle {
         node0: Option<Variable>,
         node1: Option<Variable>,
         value: Numeric,
-    ) -> CapacitorBundle {
-        CapacitorBundle {
+    ) -> Self {
+        Self {
             name,
             node0,
             node1,

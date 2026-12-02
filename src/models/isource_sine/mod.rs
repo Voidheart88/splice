@@ -47,7 +47,7 @@ impl ISourceSinBundle {
         phase: Numeric,
         ac_value: Option<Numeric>,
     ) -> Self {
-        ISourceSinBundle {
+        Self {
             name,
             node0,
             node1,

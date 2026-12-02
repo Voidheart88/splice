@@ -24,7 +24,7 @@ impl CsvBackend {
     ///
     /// A new instance of `CsvBackend`.
     pub fn new() -> Self {
-        CsvBackend {}
+        Self {}
     }
 
     /// Output operating point data in CSV format

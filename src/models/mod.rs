@@ -68,9 +68,9 @@ pub enum Unit {
 impl Display for Unit {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Unit::Volt => write!(f, "V"),
-            Unit::Ampere => write!(f, "A"),
-            Unit::None => write!(f, " "),
+            Self::Volt => write!(f, "V"),
+            Self::Ampere => write!(f, "A"),
+            Self::None => write!(f, " "),
         }
     }
 }
@@ -102,7 +102,7 @@ impl Serialize for Variable {
 impl Variable {
     /// Creates a new `Variable` object.
     pub fn new(name: Arc<str>, unit: Unit, index: usize) -> Self {
-        Variable(name, unit, index)
+        Self(name, unit, index)
     }
 
     pub fn name(&self) -> Arc<str> {
@@ -119,7 +119,7 @@ impl Variable {
 
     /// Creates a new Variable with an updated unit
     pub fn with_unit(&self, unit: Unit) -> Self {
-        Variable(self.0.clone(), unit, self.2)
+        Self(self.0.clone(), unit, self.2)
     }
 }
 
@@ -161,16 +161,16 @@ impl Element {
     /// Returns the constant triples of the element, if applicable.
     pub(crate) fn get_constant_triples(&self) -> Option<Triples<Numeric, 4>> {
         match self {
-            Element::VSourceSin(ele) => Some(ele.triples()),
-            Element::VSource(ele) => Some(ele.triples()),
-            Element::VSourceStep(ele) => Some(ele.triples()),
-            Element::Resistor(ele) => Some(ele.triples()),
-            Element::Gain(ele) => Some(ele.triples()), // Gain ist linear und konstant
-            Element::Summer(ele) => Some(ele.triples()), // Summer ist linear und konstant
-            Element::VCVS(ele) => Some(ele.triples()),
-            Element::VCCS(ele) => Some(ele.triples()),
-            Element::CCCS(ele) => Some(ele.triples()),
-            Element::CCVS(ele) => Some(ele.triples()),
+            Self::VSourceSin(ele) => Some(ele.triples()),
+            Self::VSource(ele) => Some(ele.triples()),
+            Self::VSourceStep(ele) => Some(ele.triples()),
+            Self::Resistor(ele) => Some(ele.triples()),
+            Self::Gain(ele) => Some(ele.triples()), // Gain ist linear und konstant
+            Self::Summer(ele) => Some(ele.triples()), // Summer ist linear und konstant
+            Self::VCVS(ele) => Some(ele.triples()),
+            Self::VCCS(ele) => Some(ele.triples()),
+            Self::CCCS(ele) => Some(ele.triples()),
+            Self::CCVS(ele) => Some(ele.triples()),
             _ => None,
         }
     }
@@ -178,10 +178,10 @@ impl Element {
     /// Returns the constant pairs of the element, if applicable.
     pub(crate) fn get_constant_pairs(&self) -> Option<Pairs<Numeric, 2>> {
         match self {
-            Element::VSourceSin(ele) => Some(ele.pairs(None)),
-            Element::VSource(ele) => Some(ele.pairs()),
-            Element::ISource(ele) => Some(ele.pairs()),
-            Element::ISourcePulse(ele) => Some(ele.pairs()),
+            Self::VSourceSin(ele) => Some(ele.pairs(None)),
+            Self::VSource(ele) => Some(ele.pairs()),
+            Self::ISource(ele) => Some(ele.pairs()),
+            Self::ISourcePulse(ele) => Some(ele.pairs()),
             _ => None,
         }
     }
@@ -192,10 +192,10 @@ impl Element {
         delta_t: &Numeric,
     ) -> Option<Triples<Numeric, 4>> {
         match self {
-            Element::Capacitor(ele) => Some(ele.triples(Some(delta_t))),
-            Element::Inductor(ele) => Some(ele.triples(Some(delta_t))),
-            Element::CoupledInductors(ele) => Some(ele.get_time_variant_triples(delta_t)),
-            Element::Integrator(ele) => Some(ele.triples(Some(delta_t))),
+            Self::Capacitor(ele) => Some(ele.triples(Some(delta_t))),
+            Self::Inductor(ele) => Some(ele.triples(Some(delta_t))),
+            Self::CoupledInductors(ele) => Some(ele.get_time_variant_triples(delta_t)),
+            Self::Integrator(ele) => Some(ele.triples(Some(delta_t))),
             _ => None,
         }
     }
@@ -207,20 +207,20 @@ impl Element {
         delta_t: &Numeric,
     ) -> Option<Pairs<Numeric, 2>> {
         match self {
-            Element::VSourceSin(ele) => Some(ele.pairs(time)),
-            Element::VSourceStep(ele) => Some(ele.pairs(time)),
-            Element::VSourcePulse(ele) => Some(ele.pairs(time)),
-            Element::ISourceSin(ele) => Some(ele.pairs_at_time(time)),
-            Element::ISourceStep(ele) => Some(ele.pairs_at_time(time)),
-            Element::ISourcePulse(ele) => Some(ele.pairs_at_time(time)),
-            Element::Capacitor(ele) => Some(ele.pairs(delta_t)),
-            Element::Inductor(ele) => Some(ele.pairs(delta_t)),
-            Element::CoupledInductors(ele) => Some(ele.get_pairs()),
-            Element::Integrator(_) => None, // Integrator pairs handled separately with x_vec
-            Element::VCVS(_) => None,
-            Element::VCCS(_) => None,
-            Element::CCCS(_) => None,
-            Element::CCVS(_) => None,
+            Self::VSourceSin(ele) => Some(ele.pairs(time)),
+            Self::VSourceStep(ele) => Some(ele.pairs(time)),
+            Self::VSourcePulse(ele) => Some(ele.pairs(time)),
+            Self::ISourceSin(ele) => Some(ele.pairs_at_time(time)),
+            Self::ISourceStep(ele) => Some(ele.pairs_at_time(time)),
+            Self::ISourcePulse(ele) => Some(ele.pairs_at_time(time)),
+            Self::Capacitor(ele) => Some(ele.pairs(delta_t)),
+            Self::Inductor(ele) => Some(ele.pairs(delta_t)),
+            Self::CoupledInductors(ele) => Some(ele.get_pairs()),
+            Self::Integrator(_) => None, // Integrator pairs handled separately with x_vec
+            Self::VCVS(_) => None,
+            Self::VCCS(_) => None,
+            Self::CCCS(_) => None,
+            Self::CCVS(_) => None,
             _ => None,
         }
     }
@@ -234,19 +234,19 @@ impl Element {
         delta_t: &Numeric,
     ) -> Option<Pairs<Numeric, 2>> {
         match self {
-            Element::VSourceSin(ele) => Some(ele.pairs(time)), // Time sources use same method
-            Element::VSourceStep(ele) => Some(ele.pairs(time)), // Time sources use same method
-            Element::VSourcePulse(ele) => Some(ele.pairs(time)),
-            Element::ISourceSin(ele) => Some(ele.pairs_at_time(time)),
-            Element::ISourceStep(ele) => Some(ele.pairs_at_time(time)),
-            Element::ISourcePulse(ele) => Some(ele.pairs_at_time(time)),
-            Element::Capacitor(ele) => Some(ele.pairs_bdf(delta_t)),
-            Element::Inductor(ele) => Some(ele.pairs_bdf(delta_t)),
-            Element::CoupledInductors(ele) => Some(ele.get_pairs()), // Same as Euler for now
-            Element::VCVS(_) => None,
-            Element::VCCS(_) => None,
-            Element::CCCS(_) => None,
-            Element::CCVS(_) => None,
+            Self::VSourceSin(ele) => Some(ele.pairs(time)), // Time sources use same method
+            Self::VSourceStep(ele) => Some(ele.pairs(time)), // Time sources use same method
+            Self::VSourcePulse(ele) => Some(ele.pairs(time)),
+            Self::ISourceSin(ele) => Some(ele.pairs_at_time(time)),
+            Self::ISourceStep(ele) => Some(ele.pairs_at_time(time)),
+            Self::ISourcePulse(ele) => Some(ele.pairs_at_time(time)),
+            Self::Capacitor(ele) => Some(ele.pairs_bdf(delta_t)),
+            Self::Inductor(ele) => Some(ele.pairs_bdf(delta_t)),
+            Self::CoupledInductors(ele) => Some(ele.get_pairs()), // Same as Euler for now
+            Self::VCVS(_) => None,
+            Self::VCCS(_) => None,
+            Self::CCCS(_) => None,
+            Self::CCVS(_) => None,
             _ => None,
         }
     }
@@ -258,19 +258,19 @@ impl Element {
         delta_t: &Numeric,
     ) -> Option<Pairs<Numeric, 2>> {
         match self {
-            Element::VSourceSin(ele) => Some(ele.pairs(time)), // Time sources use same method
-            Element::VSourceStep(ele) => Some(ele.pairs(time)), // Time sources use same method
-            Element::VSourcePulse(ele) => Some(ele.pairs(time)),
-            Element::ISourceSin(ele) => Some(ele.pairs_at_time(time)),
-            Element::ISourceStep(ele) => Some(ele.pairs_at_time(time)),
-            Element::ISourcePulse(ele) => Some(ele.pairs_at_time(time)),
-            Element::Capacitor(ele) => Some(ele.pairs_trapezoidal(delta_t)),
-            Element::Inductor(ele) => Some(ele.pairs_trapezoidal(delta_t)),
-            Element::CoupledInductors(ele) => Some(ele.get_pairs()), // Same as Euler for now
-            Element::VCVS(_) => None,
-            Element::VCCS(_) => None,
-            Element::CCCS(_) => None,
-            Element::CCVS(_) => None,
+            Self::VSourceSin(ele) => Some(ele.pairs(time)), // Time sources use same method
+            Self::VSourceStep(ele) => Some(ele.pairs(time)), // Time sources use same method
+            Self::VSourcePulse(ele) => Some(ele.pairs(time)),
+            Self::ISourceSin(ele) => Some(ele.pairs_at_time(time)),
+            Self::ISourceStep(ele) => Some(ele.pairs_at_time(time)),
+            Self::ISourcePulse(ele) => Some(ele.pairs_at_time(time)),
+            Self::Capacitor(ele) => Some(ele.pairs_trapezoidal(delta_t)),
+            Self::Inductor(ele) => Some(ele.pairs_trapezoidal(delta_t)),
+            Self::CoupledInductors(ele) => Some(ele.get_pairs()), // Same as Euler for now
+            Self::VCVS(_) => None,
+            Self::VCCS(_) => None,
+            Self::CCCS(_) => None,
+            Self::CCVS(_) => None,
             _ => None,
         }
     }
@@ -278,12 +278,12 @@ impl Element {
     /// Returns the nonlinear triples. Nonlinear Triples are dependent on Vector x.
     pub(crate) fn get_nonlinear_triples(&self, x_vec: &[Numeric]) -> Option<Triples<Numeric, 4>> {
         match self {
-            Element::Diode(ele) => Some(ele.triples(x_vec)),
-            Element::Mos0(ele) => Some(ele.triples(x_vec)),
-            Element::VCVS(_) => None,
-            Element::VCCS(_) => None,
-            Element::CCCS(_) => None,
-            Element::CCVS(_) => None,
+            Self::Diode(ele) => Some(ele.triples(x_vec)),
+            Self::Mos0(ele) => Some(ele.triples(x_vec)),
+            Self::VCVS(_) => None,
+            Self::VCCS(_) => None,
+            Self::CCCS(_) => None,
+            Self::CCVS(_) => None,
             _ => None,
         }
     }
@@ -291,12 +291,12 @@ impl Element {
     /// Returns the nonlinear pairs of the element, if applicable.
     pub(crate) fn get_nonlinear_pairs(&self, x_vec: &[Numeric]) -> Option<Pairs<Numeric, 2>> {
         match self {
-            Element::Diode(ele) => Some(ele.pairs(x_vec)),
-            Element::Mos0(ele) => Some(ele.pairs(x_vec)),
-            Element::VCVS(_) => None,
-            Element::VCCS(_) => None,
-            Element::CCCS(_) => None,
-            Element::CCVS(_) => None,
+            Self::Diode(ele) => Some(ele.pairs(x_vec)),
+            Self::Mos0(ele) => Some(ele.pairs(x_vec)),
+            Self::VCVS(_) => None,
+            Self::VCCS(_) => None,
+            Self::CCCS(_) => None,
+            Self::CCVS(_) => None,
             _ => None,
         }
     }
@@ -305,172 +305,172 @@ impl Element {
     pub(crate) fn is_nonlinear(&self) -> bool {
         matches!(
             self,
-            Element::Diode(_) | Element::Mos0(_) | Element::CoupledInductors(_)
+            Self::Diode(_) | Self::Mos0(_) | Self::CoupledInductors(_)
         )
     }
 
     /// Returns the AC triples. AC Triples are dependent on frequency f.
     pub(crate) fn get_ac_triples(&self, freq: Numeric) -> Option<Triples<ComplexNumeric, 4>> {
         match self {
-            Element::Diode(_) => None,
-            Element::Mos0(_) => None,
-            Element::Bjt0(_) => None,
-            Element::Bjt1(_) => None,
-            Element::Capacitor(cap) => Some(cap.ac_triples(freq)),
-            Element::Inductor(ind) => Some(ind.ac_triples(freq)),
-            Element::CoupledInductors(coupled) => Some(coupled.get_ac_triples(freq)),
-            Element::Resistor(res) => Some(res.ac_triples()),
-            Element::VSource(vsource) => Some(vsource.ac_triples()),
-            Element::VSourceStep(_) => None,
-            Element::VSourcePulse(_) => None,
-            Element::VSourceSin(_) => None,
-            Element::ISource(_) => None,
-            Element::ISourcePulse(_) => None,
-            Element::ISourceSin(_) => None,
-            Element::ISourceStep(_) => None,
-            Element::Gain(gain) => Some(gain.ac_triples()),
-            Element::Integrator(ele) => Some(ele.ac_triples(freq)),
-            Element::Summer(ele) => Some(ele.ac_triples()),
-            Element::VCVS(vcvs) => Some(vcvs.ac_triples()),
-            Element::VCCS(vccs) => Some(vccs.ac_triples()),
-            Element::CCCS(cccs) => Some(cccs.ac_triples()),
-            Element::CCVS(ccvs) => Some(ccvs.ac_triples()),
+            Self::Diode(_) => None,
+            Self::Mos0(_) => None,
+            Self::Bjt0(_) => None,
+            Self::Bjt1(_) => None,
+            Self::Capacitor(cap) => Some(cap.ac_triples(freq)),
+            Self::Inductor(ind) => Some(ind.ac_triples(freq)),
+            Self::CoupledInductors(coupled) => Some(coupled.get_ac_triples(freq)),
+            Self::Resistor(res) => Some(res.ac_triples()),
+            Self::VSource(vsource) => Some(vsource.ac_triples()),
+            Self::VSourceStep(_) => None,
+            Self::VSourcePulse(_) => None,
+            Self::VSourceSin(_) => None,
+            Self::ISource(_) => None,
+            Self::ISourcePulse(_) => None,
+            Self::ISourceSin(_) => None,
+            Self::ISourceStep(_) => None,
+            Self::Gain(gain) => Some(gain.ac_triples()),
+            Self::Integrator(ele) => Some(ele.ac_triples(freq)),
+            Self::Summer(ele) => Some(ele.ac_triples()),
+            Self::VCVS(vcvs) => Some(vcvs.ac_triples()),
+            Self::VCCS(vccs) => Some(vccs.ac_triples()),
+            Self::CCCS(cccs) => Some(cccs.ac_triples()),
+            Self::CCVS(ccvs) => Some(ccvs.ac_triples()),
         }
     }
 
     /// Returns the AC pairs of the element, if applicable.
     pub(crate) fn get_ac_pairs(&self, _freq: Numeric) -> Option<Pairs<ComplexNumeric, 2>> {
         match self {
-            Element::Diode(_) => None,
-            Element::Mos0(_) => None,
-            Element::Bjt0(_) => None,
-            Element::Bjt1(_) => None,
-            Element::Capacitor(_) => None,
-            Element::Inductor(_) => None,
-            Element::Resistor(_) => None,
-            Element::VSource(ele) => Some(ele.ac_pairs()),
-            Element::VSourceStep(ele) => Some(ele.ac_pairs()),
-            Element::VSourcePulse(_) => None,
-            Element::VSourceSin(_) => None,
-            Element::CoupledInductors(_) => None,
-            Element::VCVS(_) => None,
-            Element::VCCS(_) => None,
-            Element::CCCS(_) => None,
-            Element::CCVS(_) => None,
-            Element::ISource(_) => None,
-            Element::ISourcePulse(_) => None,
-            Element::ISourceSin(_) => None,
-            Element::ISourceStep(_) => None,
-            Element::Gain(_) => None,
-            Element::Integrator(_) => None,
-            Element::Summer(_) => None,
+            Self::Diode(_) => None,
+            Self::Mos0(_) => None,
+            Self::Bjt0(_) => None,
+            Self::Bjt1(_) => None,
+            Self::Capacitor(_) => None,
+            Self::Inductor(_) => None,
+            Self::Resistor(_) => None,
+            Self::VSource(ele) => Some(ele.ac_pairs()),
+            Self::VSourceStep(ele) => Some(ele.ac_pairs()),
+            Self::VSourcePulse(_) => None,
+            Self::VSourceSin(_) => None,
+            Self::CoupledInductors(_) => None,
+            Self::VCVS(_) => None,
+            Self::VCCS(_) => None,
+            Self::CCCS(_) => None,
+            Self::CCVS(_) => None,
+            Self::ISource(_) => None,
+            Self::ISourcePulse(_) => None,
+            Self::ISourceSin(_) => None,
+            Self::ISourceStep(_) => None,
+            Self::Gain(_) => None,
+            Self::Integrator(_) => None,
+            Self::Summer(_) => None,
         }
     }
 
     /// Returns the name of the element.
     pub(crate) fn name(&self) -> Arc<str> {
         match self {
-            Element::Capacitor(ele) => ele.name(),
-            Element::Inductor(ele) => ele.name(),
-            Element::Resistor(ele) => ele.name(),
-            Element::Diode(ele) => ele.name(),
-            Element::Mos0(ele) => ele.name(),
-            Element::Bjt0(ele) => ele.name(),
-            Element::Bjt1(ele) => ele.name(),
-            Element::VSource(ele) => ele.name(),
-            Element::VSourceStep(ele) => ele.name(),
-            Element::VSourcePulse(ele) => ele.name(),
-            Element::VSourceSin(ele) => ele.name(),
-            Element::ISource(ele) => ele.name(),
-            Element::ISourcePulse(ele) => ele.name(),
-            Element::ISourceSin(ele) => ele.name(),
-            Element::ISourceStep(ele) => ele.name(),
-            Element::Gain(ele) => ele.name(),
-            Element::Integrator(ele) => ele.name(),
-            Element::Summer(ele) => ele.name(),
-            Element::VCVS(ele) => ele.name(),
-            Element::VCCS(ele) => ele.name(),
-            Element::CCCS(ele) => ele.name(),
-            Element::CCVS(ele) => ele.name(),
-            Element::CoupledInductors(ele) => ele.name(),
+            Self::Capacitor(ele) => ele.name(),
+            Self::Inductor(ele) => ele.name(),
+            Self::Resistor(ele) => ele.name(),
+            Self::Diode(ele) => ele.name(),
+            Self::Mos0(ele) => ele.name(),
+            Self::Bjt0(ele) => ele.name(),
+            Self::Bjt1(ele) => ele.name(),
+            Self::VSource(ele) => ele.name(),
+            Self::VSourceStep(ele) => ele.name(),
+            Self::VSourcePulse(ele) => ele.name(),
+            Self::VSourceSin(ele) => ele.name(),
+            Self::ISource(ele) => ele.name(),
+            Self::ISourcePulse(ele) => ele.name(),
+            Self::ISourceSin(ele) => ele.name(),
+            Self::ISourceStep(ele) => ele.name(),
+            Self::Gain(ele) => ele.name(),
+            Self::Integrator(ele) => ele.name(),
+            Self::Summer(ele) => ele.name(),
+            Self::VCVS(ele) => ele.name(),
+            Self::VCCS(ele) => ele.name(),
+            Self::CCCS(ele) => ele.name(),
+            Self::CCVS(ele) => ele.name(),
+            Self::CoupledInductors(ele) => ele.name(),
         }
     }
 
     /// Returns the indices of the triples for the element.
     pub(crate) fn get_triple_indices(&self) -> Option<TripleIdx<4>> {
         match self {
-            Element::Capacitor(ele) => ele.triple_idx(),
-            Element::Inductor(ele) => ele.triple_idx(),
-            Element::CoupledInductors(ele) => ele.get_triple_indices(),
-            Element::Resistor(ele) => ele.triple_idx(),
-            Element::Diode(ele) => ele.triple_idx(),
-            Element::Mos0(ele) => ele.triple_idx(),
-            Element::Bjt0(_) => None, // BJT uses TripleIdx<12>
-            Element::Bjt1(_) => None, // BJT uses TripleIdx<12>
-            Element::VSource(ele) => ele.triple_idx(),
-            Element::VSourceStep(ele) => ele.triple_idx(),
-            Element::VSourcePulse(ele) => ele.triple_idx(),
-            Element::VSourceSin(ele) => ele.triple_idx(),
-            Element::Gain(ele) => ele.triple_idx(),
-            Element::Integrator(ele) => ele.triple_idx(),
-            Element::Summer(ele) => ele.triple_idx(),
-            Element::VCVS(ele) => ele.triple_idx(),
-            Element::VCCS(ele) => ele.triple_idx(),
-            Element::CCCS(ele) => ele.triple_idx(),
-            Element::CCVS(ele) => ele.triple_idx(),
-            Element::ISource(_) => None,
-            Element::ISourcePulse(_) => None,
-            Element::ISourceSin(_) => None,
-            Element::ISourceStep(_) => None,
+            Self::Capacitor(ele) => ele.triple_idx(),
+            Self::Inductor(ele) => ele.triple_idx(),
+            Self::CoupledInductors(ele) => ele.get_triple_indices(),
+            Self::Resistor(ele) => ele.triple_idx(),
+            Self::Diode(ele) => ele.triple_idx(),
+            Self::Mos0(ele) => ele.triple_idx(),
+            Self::Bjt0(_) => None, // BJT uses TripleIdx<12>
+            Self::Bjt1(_) => None, // BJT uses TripleIdx<12>
+            Self::VSource(ele) => ele.triple_idx(),
+            Self::VSourceStep(ele) => ele.triple_idx(),
+            Self::VSourcePulse(ele) => ele.triple_idx(),
+            Self::VSourceSin(ele) => ele.triple_idx(),
+            Self::Gain(ele) => ele.triple_idx(),
+            Self::Integrator(ele) => ele.triple_idx(),
+            Self::Summer(ele) => ele.triple_idx(),
+            Self::VCVS(ele) => ele.triple_idx(),
+            Self::VCCS(ele) => ele.triple_idx(),
+            Self::CCCS(ele) => ele.triple_idx(),
+            Self::CCVS(ele) => ele.triple_idx(),
+            Self::ISource(_) => None,
+            Self::ISourcePulse(_) => None,
+            Self::ISourceSin(_) => None,
+            Self::ISourceStep(_) => None,
         }
     }
     /// Returns the indices of the complex triples for the element.
     pub(crate) fn get_cplx_triple_indices(&self) -> Option<TripleIdx<4>> {
         match self {
-            Element::Diode(_) => None,
-            Element::Mos0(_) => None,
-            Element::Bjt0(_) => None,
-            Element::Bjt1(_) => None,
-            Element::Capacitor(cap) => cap.triple_idx(),
-            Element::Inductor(ind) => ind.triple_idx(),
-            Element::CoupledInductors(coupled) => coupled.get_cplx_triple_indices(),
-            Element::Resistor(res) => res.triple_idx(),
-            Element::VSource(vsource) => vsource.triple_idx(),
-            Element::VSourceStep(vsource) => vsource.triple_idx(),
-            Element::VSourcePulse(vsource) => vsource.triple_idx(),
-            Element::VSourceSin(vsource) => vsource.triple_idx(),
-            Element::Gain(ele) => ele.triple_idx(),
-            Element::Integrator(ele) => ele.triple_idx(),
-            Element::Summer(ele) => ele.triple_idx(),
-            Element::VCVS(ele) => ele.triple_idx(),
-            Element::VCCS(ele) => ele.triple_idx(),
-            Element::CCCS(ele) => ele.triple_idx(),
-            Element::CCVS(ele) => ele.triple_idx(),
-            Element::ISource(_) => None,
-            Element::ISourcePulse(_) => None,
-            Element::ISourceSin(_) => None,
-            Element::ISourceStep(_) => None,
+            Self::Diode(_) => None,
+            Self::Mos0(_) => None,
+            Self::Bjt0(_) => None,
+            Self::Bjt1(_) => None,
+            Self::Capacitor(cap) => cap.triple_idx(),
+            Self::Inductor(ind) => ind.triple_idx(),
+            Self::CoupledInductors(coupled) => coupled.get_cplx_triple_indices(),
+            Self::Resistor(res) => res.triple_idx(),
+            Self::VSource(vsource) => vsource.triple_idx(),
+            Self::VSourceStep(vsource) => vsource.triple_idx(),
+            Self::VSourcePulse(vsource) => vsource.triple_idx(),
+            Self::VSourceSin(vsource) => vsource.triple_idx(),
+            Self::Gain(ele) => ele.triple_idx(),
+            Self::Integrator(ele) => ele.triple_idx(),
+            Self::Summer(ele) => ele.triple_idx(),
+            Self::VCVS(ele) => ele.triple_idx(),
+            Self::VCCS(ele) => ele.triple_idx(),
+            Self::CCCS(ele) => ele.triple_idx(),
+            Self::CCVS(ele) => ele.triple_idx(),
+            Self::ISource(_) => None,
+            Self::ISourcePulse(_) => None,
+            Self::ISourceSin(_) => None,
+            Self::ISourceStep(_) => None,
         }
     }
 
     /// Setup coupled inductors by setting their node indices
     /// This should be called after all elements are parsed and before simulation
     /// Returns a list of validation errors, if any
-    pub fn setup_coupled_inductors(elements: &mut [Element]) -> Vec<String> {
+    pub fn setup_coupled_inductors(elements: &mut [Self]) -> Vec<String> {
         let mut errors = Vec::new();
 
         // First, collect all inductor names and their node indices
         let mut inductor_map: HashMap<Arc<str>, (Option<usize>, Option<usize>)> = HashMap::new();
 
         for element in elements.iter() {
-            if let Element::Inductor(ind) = element {
+            if let Self::Inductor(ind) = element {
                 inductor_map.insert(ind.name.clone(), (ind.node0_idx(), ind.node1_idx()));
             }
         }
 
         // Then, set up the coupled inductors with the node indices
         for element in elements.iter_mut() {
-            if let Element::CoupledInductors(coupled) = element {
+            if let Self::CoupledInductors(coupled) = element {
                 validate_and_setup_coupled_inductor(coupled, &inductor_map, &mut errors);
             }
         }

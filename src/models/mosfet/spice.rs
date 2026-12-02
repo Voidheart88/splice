@@ -22,7 +22,7 @@ impl ProcessSpiceElement for Mos0Bundle {
         let source_node = parser.parse_node("MOSFET", name, "source node")?;
 
         // Create the MOSFET element
-        let mosfet = Mos0Bundle::new(
+        let mosfet = Self::new(
             Arc::from(name),
             get_variable(gate_node, Unit::Volt, variables, var_map),
             get_variable(drain_node, Unit::Volt, variables, var_map),

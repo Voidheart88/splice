@@ -58,10 +58,10 @@ impl DiodeBundle {
         anode: Option<Variable>,
         cathode: Option<Variable>,
         value: Option<DiodeOptions>,
-    ) -> DiodeBundle {
+    ) -> Self {
         let value = value.unwrap_or_default();
 
-        DiodeBundle {
+        Self {
             name,
             anode,
             cathode,

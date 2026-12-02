@@ -50,7 +50,7 @@ impl VSourceSinBundle {
         phase: Numeric,
         ac_value: Option<Numeric>,
     ) -> Self {
-        VSourceSinBundle {
+        Self {
             name,
             branch,
             node0,

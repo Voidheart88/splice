@@ -59,7 +59,7 @@ impl SpiceFrontend {
             .next()
             .ok_or(FrontendError::ParseError("unexpected file end".into()))?;
 
-        let dummy_frontend = SpiceFrontend { pth: String::new() };
+        let dummy_frontend = Self { pth: String::new() };
         parse_result
             .into_inner()
             .filter(|pair| pair.as_rule() == Rule::DIRECTIVE)
@@ -164,7 +164,7 @@ impl SpiceFrontend {
         Ok((elements, variables, commands, options))
     }
     pub fn new(pth: String) -> Self {
-        SpiceFrontend { pth }
+        Self { pth }
     }
 
     fn process_directive(
@@ -603,7 +603,7 @@ impl SpiceFrontend {
 
 impl From<pest::error::Error<Rule>> for FrontendError {
     fn from(value: pest::error::Error<Rule>) -> Self {
-        FrontendError::PestError(format!("{value}"))
+        Self::PestError(format!("{value}"))
     }
 }
 
@@ -658,7 +658,7 @@ impl ProcessSpiceElement for CoupledInductorsBundle {
             .parse::<Numeric>()?;
 
         // Create the coupled inductors bundle
-        let coupled_inductors = CoupledInductorsBundle::new(
+        let coupled_inductors = Self::new(
             Arc::from(name),
             Arc::from(inductor1_name),
             Arc::from(inductor2_name),

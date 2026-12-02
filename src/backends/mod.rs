@@ -43,19 +43,19 @@ pub enum BackendError {
 
 impl From<DrawingAreaErrorKind<std::io::Error>> for BackendError {
     fn from(err: DrawingAreaErrorKind<std::io::Error>) -> Self {
-        BackendError::PlotError(format!("{err:?}"))
+        Self::PlotError(format!("{err:?}"))
     }
 }
 
 impl From<rmp_serde::encode::Error> for BackendError {
     fn from(err: rmp_serde::encode::Error) -> Self {
-        BackendError::MessagePackEncodeError(err.to_string())
+        Self::MessagePackEncodeError(err.to_string())
     }
 }
 
 impl From<std::io::Error> for BackendError {
     fn from(err: std::io::Error) -> Self {
-        BackendError::IoError(err.to_string())
+        Self::IoError(err.to_string())
     }
 }
 

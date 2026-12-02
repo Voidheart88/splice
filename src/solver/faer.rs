@@ -50,7 +50,7 @@ impl Solver for FaerSolver {
         // # Returns
         //
         // A new `FaerSolver` instance.
-        Ok(FaerSolver {
+        Ok(Self {
             a_mat: Mat::zeros(vars, vars),
             b_vec: Mat::full(vars, 1, 0.0),
             x_vec: vec![0.0; vars],

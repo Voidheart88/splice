@@ -44,7 +44,7 @@ impl VSourceBundle {
         value: Numeric,
         ac_value: Option<Numeric>,
     ) -> Self {
-        VSourceBundle {
+        Self {
             name,
             branch,
             node0,

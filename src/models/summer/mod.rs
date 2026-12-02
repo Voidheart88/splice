@@ -41,7 +41,7 @@ impl SummerBundle {
     ) -> Self {
         let gains = gains.unwrap_or_else(|| vec![Numeric::one(); inputs.len()]);
 
-        SummerBundle {
+        Self {
             name,
             inputs,
             output,

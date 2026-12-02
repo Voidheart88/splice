@@ -41,7 +41,7 @@ impl ISourceStepBundle {
         final_value: Numeric,
         delay_time: Numeric,
     ) -> Self {
-        ISourceStepBundle {
+        Self {
             name,
             node0,
             node1,

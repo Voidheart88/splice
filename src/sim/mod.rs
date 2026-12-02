@@ -58,7 +58,7 @@ pub enum SimulatorError {
 
 impl From<SolverError> for SimulatorError {
     fn from(error: SolverError) -> Self {
-        SimulatorError::BackendError(error)
+        Self::BackendError(error)
     }
 }
 
@@ -518,7 +518,7 @@ impl<SO: Solver> From<Simulation> for Simulator<SO> {
         let backend = SO::new(variables.len())
             .expect("Failed to create solver backend. This indicates a system resource limitation or invalid configuration.");
 
-        Simulator {
+        Self {
             elements,
             commands,
             options,

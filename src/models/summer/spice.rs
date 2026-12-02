@@ -83,7 +83,7 @@ impl ProcessSpiceElement for SummerBundle {
         };
 
         // Create the summer block
-        let summer = SummerBundle::new(Arc::from(name), inputs, output, Some(gains));
+        let summer = Self::new(Arc::from(name), inputs, output, Some(gains));
 
         elements.push(Element::Summer(summer));
         Ok(())

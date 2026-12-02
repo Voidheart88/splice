@@ -48,7 +48,7 @@ impl IntegratorBundle {
         gain: Numeric,
         initial_condition: Numeric,
     ) -> Self {
-        IntegratorBundle {
+        Self {
             name,
             input,
             output,

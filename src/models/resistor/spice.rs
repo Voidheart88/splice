@@ -22,7 +22,7 @@ impl ProcessSpiceElement for ResistorBundle {
         let value = parser.parse_value("resistor", name, "value")?;
 
         // Create the resistor element
-        let res = ResistorBundle::new(
+        let res = Self::new(
             Arc::from(name),
             get_variable(node0, Unit::Volt, variables, var_map),
             get_variable(node1, Unit::Volt, variables, var_map),

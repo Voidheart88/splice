@@ -49,7 +49,7 @@ impl ProcessSpiceElement for VSourceBundle {
                 ))
             })?;
 
-        let src = VSourceBundle::new(
+        let src = Self::new(
             Arc::from(name),
             branch_var,
             get_variable(node0, Unit::Volt, variables, var_map),

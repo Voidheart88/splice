@@ -59,7 +59,7 @@ impl ISourcePulseBundle {
         pulse_width: Numeric,
         period: Numeric,
     ) -> Self {
-        ISourcePulseBundle {
+        Self {
             name,
             node0,
             node1,

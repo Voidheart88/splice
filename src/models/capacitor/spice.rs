@@ -22,7 +22,7 @@ impl ProcessSpiceElement for CapacitorBundle {
         let value = parser.parse_value("capacitor", name, "value")?;
 
         // Create the capacitor element
-        let cap = CapacitorBundle::new(
+        let cap = Self::new(
             Arc::from(name),
             get_variable(node0, Unit::Volt, variables, var_map),
             get_variable(node1, Unit::Volt, variables, var_map),

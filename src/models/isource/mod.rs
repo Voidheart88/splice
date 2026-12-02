@@ -35,7 +35,7 @@ impl ISourceBundle {
         node1: Option<Variable>,
         value: Numeric,
     ) -> Self {
-        ISourceBundle {
+        Self {
             name,
             node0,
             node1,

@@ -32,7 +32,7 @@ impl From<SerdeVSourceStep> for Element {
             .node1
             .map(|n| Variable::new(Arc::from(n), Unit::Volt, 0));
 
-        Element::VSourceStep(VSourceStepBundle::new(
+        Self::VSourceStep(VSourceStepBundle::new(
             Arc::from(value.name),
             branch,
             node0,
@@ -47,7 +47,7 @@ impl From<SerdeVSourceStep> for Element {
 
 impl From<VSourceStepBundle> for SerdeVSourceStep {
     fn from(value: VSourceStepBundle) -> Self {
-        SerdeVSourceStep {
+        Self {
             name: value.name().to_string(),
             node0: value.node0.map(|v| v.name().to_string()),
             node1: value.node1.map(|v| v.name().to_string()),

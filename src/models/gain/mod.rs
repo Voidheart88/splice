@@ -33,7 +33,7 @@ impl GainBundle {
         output: Option<Variable>,
         value: Numeric,
     ) -> Self {
-        GainBundle {
+        Self {
             name,
             input,
             output,

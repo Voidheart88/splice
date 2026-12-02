@@ -90,11 +90,11 @@ pub struct SolverOutput {
 
 impl SolverOutput {
     /// Create solver output from simulation results
-    pub fn from_results(results: SimulationResults) -> Vec<SolverOutput> {
+    pub fn from_results(results: SimulationResults) -> Vec<Self> {
         results
             .results
             .into_iter()
-            .map(|result| SolverOutput {
+            .map(|result| Self {
                 result,
                 iterations: 0,   // Placeholder - would need to track in Simulator
                 converged: true, // Placeholder - would need to track in Simulator

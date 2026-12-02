@@ -34,7 +34,7 @@ impl ProcessSpiceElement for ISourceStepBundle {
         let node1 = get_variable(node1_str, Unit::Ampere, variables, var_map);
 
         // Create the step current source
-        let isource = ISourceStepBundle::new(
+        let isource = Self::new(
             Arc::from(name),
             node0,
             node1,

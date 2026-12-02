@@ -47,7 +47,7 @@ impl VSourceStepBundle {
         step_time: Numeric,
         ac_value: Option<Numeric>,
     ) -> Self {
-        VSourceStepBundle {
+        Self {
             name,
             branch,
             node0,

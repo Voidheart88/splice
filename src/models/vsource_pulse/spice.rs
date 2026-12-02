@@ -45,7 +45,7 @@ impl ProcessSpiceElement for VSourcePulseBundle {
         let node1 = get_variable(node1_str, Unit::Volt, variables, var_map);
 
         // Create the pulse voltage source (ac_value not parsed from SPICE)
-        let vsource = VSourcePulseBundle::new(
+        let vsource = Self::new(
             Arc::from(name),
             branch,
             node0,

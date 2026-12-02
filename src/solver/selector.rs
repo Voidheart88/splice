@@ -19,7 +19,7 @@ pub struct SolverSelector {
 impl SolverSelector {
     /// Create a new solver selector with default strategy
     pub fn new(strategy: SolverSelectionStrategy) -> Self {
-        SolverSelector {
+        Self {
             strategy,
             circuit_size_threshold: crate::spot::SOLVER_SELECTION_THRESHOLD,
         }
@@ -27,7 +27,7 @@ impl SolverSelector {
 
     /// Create a new solver selector with custom threshold
     pub fn with_threshold(strategy: SolverSelectionStrategy, threshold: usize) -> Self {
-        SolverSelector {
+        Self {
             strategy,
             circuit_size_threshold: threshold,
         }

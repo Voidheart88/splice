@@ -36,7 +36,7 @@ impl Solver for FaerSparseSolver {
     where
         Self: Sized,
     {
-        Ok(FaerSparseSolver {
+        Ok(Self {
             a_mat: Vec::new(),
             b_vec: Mat::full(vars, 1, 0.0),
             x_vec: vec![0.0; vars],
@@ -132,8 +132,8 @@ impl Solver for FaerSparseSolver {
 impl From<LuError> for SolverError {
     fn from(value: LuError) -> Self {
         match value {
-            LuError::Generic(_) => SolverError::MatrixNonInvertible,
-            LuError::SymbolicSingular { index: _ } => SolverError::MatrixNonInvertible,
+            LuError::Generic(_) => Self::MatrixNonInvertible,
+            LuError::SymbolicSingular { index: _ } => Self::MatrixNonInvertible,
         }
     }
 }

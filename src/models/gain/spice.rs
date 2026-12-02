@@ -45,7 +45,7 @@ impl ProcessSpiceElement for GainBundle {
         let output_var = get_variable(output_node_str, Unit::Volt, variables, var_map);
 
         // Create the GainBundle
-        let gain = GainBundle::new(Arc::from(name), input_var, output_var, value);
+        let gain = Self::new(Arc::from(name), input_var, output_var, value);
 
         // Add the GainBundle as element
         elements.push(Element::Gain(gain));

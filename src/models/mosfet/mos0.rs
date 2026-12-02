@@ -47,8 +47,8 @@ impl Mos0Bundle {
         drain: Option<Variable>,
         source: Option<Variable>,
         options: Option<Mos0Options>,
-    ) -> Mos0Bundle {
-        Mos0Bundle {
+    ) -> Self {
+        Self {
             name,
             gate,
             drain,

@@ -36,8 +36,8 @@ impl ResistorBundle {
         node0: Option<Variable>,
         node1: Option<Variable>,
         value: Numeric,
-    ) -> ResistorBundle {
-        ResistorBundle {
+    ) -> Self {
+        Self {
             name,
             node0,
             node1,

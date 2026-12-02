@@ -35,8 +35,7 @@ impl ProcessSpiceElement for IntegratorBundle {
         let output = get_variable(output_str, Unit::Volt, variables, var_map);
 
         // Create the integrator block
-        let integrator =
-            IntegratorBundle::new(Arc::from(name), input, output, gain, initial_condition);
+        let integrator = Self::new(Arc::from(name), input, output, gain, initial_condition);
 
         elements.push(Element::Integrator(integrator));
         Ok(())

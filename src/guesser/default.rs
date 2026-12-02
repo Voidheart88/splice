@@ -13,7 +13,7 @@ pub struct StandardGuesser {
 impl StandardGuesser {
     /// Creates a new `StandardGuesser`.
     pub fn new() -> Self {
-        StandardGuesser {}
+        Self {}
     }
 }
 

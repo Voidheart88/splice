@@ -81,43 +81,43 @@ pub enum FrontendError {
 
 impl From<io::Error> for FrontendError {
     fn from(error: io::Error) -> Self {
-        FrontendError::IoError(format!("{error}"))
+        Self::IoError(format!("{error}"))
     }
 }
 
 impl From<rmp_serde::decode::Error> for FrontendError {
     fn from(error: rmp_serde::decode::Error) -> Self {
-        FrontendError::MessagePackDecodeError(error.to_string())
+        Self::MessagePackDecodeError(error.to_string())
     }
 }
 
 impl From<rmp_serde::encode::Error> for FrontendError {
     fn from(error: rmp_serde::encode::Error) -> Self {
-        FrontendError::MessagePackEncodeError(error.to_string())
+        Self::MessagePackEncodeError(error.to_string())
     }
 }
 
 impl From<std::num::ParseFloatError> for FrontendError {
     fn from(error: std::num::ParseFloatError) -> Self {
-        FrontendError::ParseCommandError(format!("{error}"))
+        Self::ParseCommandError(format!("{error}"))
     }
 }
 
 impl From<std::num::ParseIntError> for FrontendError {
     fn from(error: std::num::ParseIntError) -> Self {
-        FrontendError::ParseCommandError(format!("{error}"))
+        Self::ParseCommandError(format!("{error}"))
     }
 }
 
 impl From<serde_json::Error> for FrontendError {
     fn from(error: serde_json::Error) -> Self {
-        FrontendError::ParseCommandError(format!("{error}"))
+        Self::ParseCommandError(format!("{error}"))
     }
 }
 
 impl From<serde_yml::Error> for FrontendError {
     fn from(error: serde_yml::Error) -> Self {
-        FrontendError::ParseCommandError(format!("{error}"))
+        Self::ParseCommandError(format!("{error}"))
     }
 }
 

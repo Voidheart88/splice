@@ -66,7 +66,7 @@ impl VSourcePulseBundle {
         period: Numeric,
         ac_value: Option<Numeric>,
     ) -> Self {
-        VSourcePulseBundle {
+        Self {
             name,
             branch,
             node0,

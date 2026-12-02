@@ -51,22 +51,22 @@ impl Serialize for Sim {
         S: serde::Serializer,
     {
         match self {
-            Sim::Op(vars) => OpWrapper {
+            Self::Op(vars) => OpWrapper {
                 r#type: "op",
                 variables: vars,
             }
             .serialize(serializer),
-            Sim::Dc(steps) => DcWrapper {
+            Self::Dc(steps) => DcWrapper {
                 r#type: "dc",
                 steps,
             }
             .serialize(serializer),
-            Sim::Tran(points) => TranWrapper {
+            Self::Tran(points) => TranWrapper {
                 r#type: "tran",
                 points,
             }
             .serialize(serializer),
-            Sim::Ac(bode_values) => {
+            Self::Ac(bode_values) => {
                 let bode_values = bode_values
                     .iter()
                     .map(|(freq, vars)| {

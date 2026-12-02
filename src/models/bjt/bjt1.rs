@@ -44,7 +44,7 @@ impl Bjt1Bundle {
         collector: Option<Variable>,
         emitter: Option<Variable>,
         value: Option<Bjt1Options>,
-    ) -> Bjt1Bundle {
+    ) -> Self {
         // Convert Bjt1Options to Bjt0Options (they have the same fields).
         let opts0 = value.map(|v| super::bjt0::Bjt0Options {
             is: v.is,
@@ -52,7 +52,7 @@ impl Bjt1Bundle {
             beta: v.beta,
         });
         let inner = super::bjt0::Bjt0Bundle::new(name, base, collector, emitter, opts0);
-        Bjt1Bundle { inner }
+        Self { inner }
     }
 
     // ---------------------------------------------------------------------

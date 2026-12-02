@@ -52,7 +52,7 @@ impl BDF {
         // history[0] = current, history[1] = previous, ..., history[k-1] = k-1 steps back
         let capacity = order;
 
-        BDF {
+        Self {
             delta_t,
             order,
             capacitor_history: Vec::with_capacity(capacity),

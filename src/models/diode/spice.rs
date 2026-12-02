@@ -20,7 +20,7 @@ impl ProcessSpiceElement for DiodeBundle {
         let node1 = parser.parse_node("diode", name, "node1")?;
 
         // Create the diode element
-        let dio = DiodeBundle::new(
+        let dio = Self::new(
             Arc::from(name),
             get_variable(node0, Unit::Volt, variables, var_map),
             get_variable(node1, Unit::Volt, variables, var_map),

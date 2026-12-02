@@ -7,7 +7,7 @@ pub struct GuesserOptions;
 
 impl Default for GuesserOptions {
     fn default() -> Self {
-        GuesserOptions
+        Self
     }
 }
 

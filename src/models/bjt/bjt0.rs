@@ -39,10 +39,10 @@ impl Bjt0Bundle {
         collector: Option<Variable>,
         emitter: Option<Variable>,
         value: Option<Bjt0Options>,
-    ) -> Bjt0Bundle {
+    ) -> Self {
         let value = value.unwrap_or_default();
 
-        Bjt0Bundle {
+        Self {
             name,
             base,
             collector,

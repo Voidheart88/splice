@@ -304,8 +304,8 @@ impl SerdeFrontend {
 impl From<SerdeSimulation> for SimulationCommand {
     fn from(simulation: SerdeSimulation) -> Self {
         match simulation {
-            SerdeSimulation::OP => SimulationCommand::Op,
-            SerdeSimulation::DC(serdedc) => SimulationCommand::Dc(
+            SerdeSimulation::OP => Self::Op,
+            SerdeSimulation::DC(serdedc) => Self::Dc(
                 Arc::from(serdedc.source),
                 serdedc.vstart,
                 serdedc.vstop,
@@ -313,11 +313,9 @@ impl From<SerdeSimulation> for SimulationCommand {
                 None,
             ),
             SerdeSimulation::AC(serdeac) => {
-                SimulationCommand::Ac(serdeac.fstart, serdeac.fstop, serdeac.fstep, ACMode::Dec)
+                Self::Ac(serdeac.fstart, serdeac.fstop, serdeac.fstep, ACMode::Dec)
             }
-            SerdeSimulation::Tran(serdetran) => {
-                SimulationCommand::Tran(serdetran.tstep, serdetran.tend)
-            }
+            SerdeSimulation::Tran(serdetran) => Self::Tran(serdetran.tstep, serdetran.tend),
         }
     }
 }
@@ -326,12 +324,12 @@ impl From<SerdeOption> for SimulationOption {
     fn from(option: SerdeOption) -> Self {
         // Check for GMIN first
         if let Some(gmin) = option.gmin {
-            return SimulationOption::GMin(gmin);
+            return Self::GMin(gmin);
         }
 
         // Check for RSHUNT
         if let Some(rshunt) = option.rshunt {
-            return SimulationOption::RShunt(rshunt);
+            return Self::RShunt(rshunt);
         }
 
         // Check for integration method
@@ -343,12 +341,12 @@ impl From<SerdeOption> for SimulationOption {
                 "gear" | "bdf" => IntegrationMethodEnum::GearBdf { order: 2 },
                 _ => IntegrationMethodEnum::BackwardEuler,
             };
-            return SimulationOption::IntegrationMethod(integration_method);
+            return Self::IntegrationMethod(integration_method);
         }
 
         // Default to OUT (backward compatibility)
         let out_name = option.out.unwrap_or_default();
-        SimulationOption::Out(vec![Arc::from(out_name.as_str())])
+        Self::Out(vec![Arc::from(out_name.as_str())])
     }
 }
 
@@ -395,29 +393,29 @@ impl ProcessSerdeElement for SerdeElement {
         var_map: &mut HashMap<Arc<str>, usize>,
     ) {
         match self {
-            SerdeElement::Resistor(ele) => ele.process(variables, elements, var_map),
-            SerdeElement::Inductor(ele) => ele.process(variables, elements, var_map),
-            SerdeElement::CoupledInductors(ele) => ele.process(variables, elements, var_map),
-            SerdeElement::Capacitor(ele) => ele.process(variables, elements, var_map),
-            SerdeElement::VSource(ele) => ele.process(variables, elements, var_map),
-            SerdeElement::VSourceSin(ele) => ele.process(variables, elements, var_map),
-            SerdeElement::VSourceStep(ele) => ele.process(variables, elements, var_map),
-            SerdeElement::VSourcePulse(ele) => ele.process(variables, elements, var_map),
-            SerdeElement::ISource(ele) => ele.process(variables, elements, var_map),
-            SerdeElement::ISourceSin(ele) => ele.process(variables, elements, var_map),
-            SerdeElement::ISourceStep(ele) => ele.process(variables, elements, var_map),
-            SerdeElement::ISourcePulse(ele) => ele.process(variables, elements, var_map),
-            SerdeElement::Diode(ele) => ele.process(variables, elements, var_map),
-            SerdeElement::Bjt0(ele) => ele.process(variables, elements, var_map),
-            SerdeElement::Bjt1(ele) => ele.process(variables, elements, var_map),
-            SerdeElement::Mosfet(ele) => ele.process(variables, elements, var_map),
-            SerdeElement::Gain(ele) => ele.process(variables, elements, var_map),
-            SerdeElement::Integrator(ele) => ele.process(variables, elements, var_map),
-            SerdeElement::Summer(ele) => ele.process(variables, elements, var_map),
-            SerdeElement::VCVS(ele) => ele.process(variables, elements, var_map),
-            SerdeElement::VCCS(ele) => ele.process(variables, elements, var_map),
-            SerdeElement::CCCS(ele) => ele.process(variables, elements, var_map),
-            SerdeElement::CCVS(ele) => ele.process(variables, elements, var_map),
+            Self::Resistor(ele) => ele.process(variables, elements, var_map),
+            Self::Inductor(ele) => ele.process(variables, elements, var_map),
+            Self::CoupledInductors(ele) => ele.process(variables, elements, var_map),
+            Self::Capacitor(ele) => ele.process(variables, elements, var_map),
+            Self::VSource(ele) => ele.process(variables, elements, var_map),
+            Self::VSourceSin(ele) => ele.process(variables, elements, var_map),
+            Self::VSourceStep(ele) => ele.process(variables, elements, var_map),
+            Self::VSourcePulse(ele) => ele.process(variables, elements, var_map),
+            Self::ISource(ele) => ele.process(variables, elements, var_map),
+            Self::ISourceSin(ele) => ele.process(variables, elements, var_map),
+            Self::ISourceStep(ele) => ele.process(variables, elements, var_map),
+            Self::ISourcePulse(ele) => ele.process(variables, elements, var_map),
+            Self::Diode(ele) => ele.process(variables, elements, var_map),
+            Self::Bjt0(ele) => ele.process(variables, elements, var_map),
+            Self::Bjt1(ele) => ele.process(variables, elements, var_map),
+            Self::Mosfet(ele) => ele.process(variables, elements, var_map),
+            Self::Gain(ele) => ele.process(variables, elements, var_map),
+            Self::Integrator(ele) => ele.process(variables, elements, var_map),
+            Self::Summer(ele) => ele.process(variables, elements, var_map),
+            Self::VCVS(ele) => ele.process(variables, elements, var_map),
+            Self::VCCS(ele) => ele.process(variables, elements, var_map),
+            Self::CCCS(ele) => ele.process(variables, elements, var_map),
+            Self::CCVS(ele) => ele.process(variables, elements, var_map),
         }
     }
 }
