@@ -136,15 +136,13 @@ impl KicadFrontend {
     pub fn try_new_from_path(path: String) -> Result<Self, FrontendError> {
         if !path.ends_with(".kicad_sch") {
             return Err(FrontendError::ParseError(format!(
-                "Expected .kicad_sch file, got: {}",
-                path
+                "Expected .kicad_sch file, got: {path}"
             )));
         }
 
         if !std::path::Path::new(&path).exists() {
             return Err(FrontendError::FileReadError(format!(
-                "File not found: {}",
-                path
+                "File not found: {path}"
             )));
         }
 
@@ -231,7 +229,7 @@ impl KicadFrontend {
                                     .into_inner()
                                     .next()
                                     .map(|n| n.as_str().trim_matches('"').to_string())
-                                    .unwrap_or_else(|| format!("N-{}", pin_number));
+                                    .unwrap_or_else(|| format!("N-{pin_number}"));
                                 pins.insert(pin_number.clone(), net_name);
                             }
                         }
@@ -584,7 +582,7 @@ impl KicadFrontend {
 
         for net in &schematic.nets {
             for (ref_name, pin_num) in &net.nodes {
-                let key = format!("{}.{}", ref_name, pin_num);
+                let key = format!("{ref_name}.{pin_num}");
                 // Use the net name directly - global label resolution happens during variable creation
                 net_map.insert(key, net.name.clone());
             }
@@ -633,7 +631,7 @@ impl KicadFrontend {
 
         value
             .parse::<f64>()
-            .map_err(|_| FrontendError::ParseError(format!("Invalid value: {}", value)))
+            .map_err(|_| FrontendError::ParseError(format!("Invalid value: {value}")))
     }
 
     /// Parse BJT model parameters from value string
@@ -702,11 +700,11 @@ impl KicadFrontend {
     }
 
     fn get_node_name(ref_name: &str, pin: &str, net_map: &HashMap<String, String>) -> String {
-        let key = format!("{}.{}", ref_name, pin);
+        let key = format!("{ref_name}.{pin}");
         net_map
             .get(&key)
             .cloned()
-            .unwrap_or_else(|| format!("N_{}_{}", ref_name, pin))
+            .unwrap_or_else(|| format!("N_{ref_name}_{pin}"))
     }
 
     /// Check if a component pin is marked as no-connect

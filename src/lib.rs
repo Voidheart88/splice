@@ -75,7 +75,7 @@ pub fn run_sim_for_benchmark<T: Solver>(sim: Simulation) -> Result<(), String> {
     let mut sim: Simulator<T> = Simulator::from(sim);
     match sim.run() {
         Ok(_) => Ok(()),
-        Err(e) => Err(format!("{:?}", e)),
+        Err(e) => Err(format!("{e:?}")),
     }
 }
 
@@ -101,7 +101,7 @@ pub fn run_sim_with_results<T: Solver>(sim: Simulation) -> Result<SimulationResu
     let mut sim: Simulator<T> = Simulator::from(sim);
     match sim.run() {
         Ok(results) => Ok(results),
-        Err(e) => Err(format!("{:?}", e)),
+        Err(e) => Err(format!("{e:?}")),
     }
 }
 

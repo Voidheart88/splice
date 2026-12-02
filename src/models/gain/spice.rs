@@ -27,16 +27,14 @@ impl ProcessSpiceElement for GainBundle {
         // Parse remaining values manually since we already consumed them
         if remaining.len() < 3 {
             return Err(crate::frontends::FrontendError::ParseError(format!(
-                "Insufficient values in gain block '{}': expected input_node, output_node, value",
-                name
+                "Insufficient values in gain block '{name}': expected input_node, output_node, value"
             )));
         }
         let input_node_str = remaining[1];
         let output_node_str = remaining[2];
         let value = remaining[3].parse::<f64>().map_err(|_| {
             crate::frontends::FrontendError::ParseError(format!(
-                "Invalid gain value in gain block '{}': must be a number",
-                name
+                "Invalid gain value in gain block '{name}': must be a number"
             ))
         })?;
 

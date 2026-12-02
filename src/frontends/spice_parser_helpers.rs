@@ -61,8 +61,7 @@ impl<'a> SpiceElementParser<'a> {
     ) -> Result<Numeric, FrontendError> {
         let pair = self.inner.next().ok_or_else(|| {
             FrontendError::ParseError(format!(
-                "Missing {} in {} '{}'",
-                value_name, element_type, element_name
+                "Missing {value_name} in {element_type} '{element_name}'"
             ))
         })?;
 
@@ -84,7 +83,7 @@ impl<'a> SpiceElementParser<'a> {
             self.span_str(pair.as_span())
                 .parse::<Numeric>()
                 .map_err(|_| {
-                    FrontendError::ParseError(format!("Invalid {} - must be a number", _value_name))
+                    FrontendError::ParseError(format!("Invalid {_value_name} - must be a number"))
                 })
         })
     }
@@ -125,7 +124,7 @@ impl<'a> SpiceElementParser<'a> {
 
 /// Helper function to create a standard error message for missing elements
 pub fn missing_element_error(element_type: &str, ele: &str) -> FrontendError {
-    FrontendError::ParseError(format!("Missing name in {}: {}", element_type, ele))
+    FrontendError::ParseError(format!("Missing name in {element_type}: {ele}"))
 }
 
 /// Helper function to create a standard error message for missing nodes
@@ -135,8 +134,7 @@ pub fn missing_node_error(
     node_name: &str,
 ) -> FrontendError {
     FrontendError::ParseError(format!(
-        "Missing {} in {} '{}'",
-        node_name, element_type, element_name
+        "Missing {node_name} in {element_type} '{element_name}'"
     ))
 }
 
@@ -147,7 +145,6 @@ pub fn invalid_value_error(
     value_name: &str,
 ) -> FrontendError {
     FrontendError::ParseError(format!(
-        "Invalid {} in {} '{}': must be a number",
-        value_name, element_type, element_name
+        "Invalid {value_name} in {element_type} '{element_name}': must be a number"
     ))
 }

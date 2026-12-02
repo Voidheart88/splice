@@ -59,7 +59,7 @@ impl Frontend for NetworkFrontend {
 
 impl NetworkFrontend {
     pub fn new(port: u16) -> Result<Self, FrontendError> {
-        let listener = TcpListener::bind(format!("0.0.0.0:{}", port))?;
+        let listener = TcpListener::bind(format!("0.0.0.0:{port}"))?;
         Ok(Self { listener, port })
     }
 

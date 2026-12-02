@@ -95,7 +95,7 @@ impl<SO: Solver> TranSimulation<SO> for Simulator<SO> {
             // Adaptive timestep control
             if use_adaptive {
                 current_timestep = self.adjust_timestep(&x_prev, &x_current, current_timestep);
-                debug!("Adaptive timestep: {} at t = {}", current_timestep, t);
+                debug!("Adaptive timestep: {current_timestep} at t = {t}");
             }
 
             t += current_timestep;

@@ -40,7 +40,7 @@ impl CsvBackend {
 
         // Print data
         for row in &data.data {
-            let values: Vec<String> = row.iter().map(|v| format!("{}", v)).collect();
+            let values: Vec<String> = row.iter().map(|v| format!("{v}")).collect();
             println!("{}", values.join(","));
         }
 
@@ -59,7 +59,7 @@ impl CsvBackend {
 
         // Print data
         for row in &data.data {
-            let values: Vec<String> = row.iter().map(|v| format!("{}", v)).collect();
+            let values: Vec<String> = row.iter().map(|v| format!("{v}")).collect();
             println!("{}", values.join(","));
         }
 
@@ -86,7 +86,7 @@ impl CsvBackend {
         // Print data
         for (i, row) in data.data.iter().enumerate() {
             let mut values = vec![format!("{}", frequencies[i])];
-            values.extend(row.iter().map(|v| format!("{}", v)));
+            values.extend(row.iter().map(|v| format!("{v}")));
             println!("{}", values.join(","));
         }
 
@@ -113,7 +113,7 @@ impl CsvBackend {
         // Print data
         for (i, row) in data.data.iter().enumerate() {
             let mut values = vec![format!("{}", time_points[i])];
-            values.extend(row.iter().map(|v| format!("{}", v)));
+            values.extend(row.iter().map(|v| format!("{v}")));
             println!("{}", values.join(","));
         }
 

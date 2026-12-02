@@ -22,14 +22,14 @@ impl ProcessSpiceElement for VSourceStepBundle {
         let name = inner
             .next()
             .ok_or_else(|| {
-                FrontendError::ParseError(format!("Missing name in step voltage source: {}", ele))
+                FrontendError::ParseError(format!("Missing name in step voltage source: {ele}"))
             })?
             .as_str();
 
         let node0 = inner
             .next()
             .ok_or_else(|| {
-                FrontendError::ParseError(format!("Missing node0 in step voltage source: {}", name))
+                FrontendError::ParseError(format!("Missing node0 in step voltage source: {name}"))
             })?
             .as_span();
         let node0_str = &ele[node0.start() - offset..node0.end() - offset];
@@ -37,7 +37,7 @@ impl ProcessSpiceElement for VSourceStepBundle {
         let node1 = inner
             .next()
             .ok_or_else(|| {
-                FrontendError::ParseError(format!("Missing node1 in step voltage source: {}", name))
+                FrontendError::ParseError(format!("Missing node1 in step voltage source: {name}"))
             })?
             .as_span();
         let node1_str = &ele[node1.start() - offset..node1.end() - offset];
@@ -51,34 +51,30 @@ impl ProcessSpiceElement for VSourceStepBundle {
         // Ensure we have exactly 3 values
         if values.len() < 3 {
             return Err(FrontendError::ParseError(format!(
-                "Insufficient values for step voltage source '{}': expected 3 values (initial_value, final_value, step_time)",
-                name
+                "Insufficient values for step voltage source '{name}': expected 3 values (initial_value, final_value, step_time)"
             )));
         }
 
         let initial_value = values[0].parse::<f64>().map_err(|_| {
             FrontendError::ParseError(format!(
-                "Invalid initial value in step voltage source '{}': must be a number",
-                name
+                "Invalid initial value in step voltage source '{name}': must be a number"
             ))
         })?;
 
         let final_value = values[1].parse::<f64>().map_err(|_| {
             FrontendError::ParseError(format!(
-                "Invalid final value in step voltage source '{}': must be a number",
-                name
+                "Invalid final value in step voltage source '{name}': must be a number"
             ))
         })?;
 
         let step_time = values[2].parse::<f64>().map_err(|_| {
             FrontendError::ParseError(format!(
-                "Invalid step time in step voltage source '{}': must be a number",
-                name
+                "Invalid step time in step voltage source '{name}': must be a number"
             ))
         })?;
 
         let branch = Variable::new(
-            Arc::from(format!("branch_{}", name)),
+            Arc::from(format!("branch_{name}")),
             Unit::Ampere,
             variables.len(),
         );

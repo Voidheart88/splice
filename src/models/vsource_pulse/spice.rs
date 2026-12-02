@@ -34,13 +34,8 @@ impl ProcessSpiceElement for VSourcePulseBundle {
         let period = parser.parse_value("pulse voltage source", name, "period")?;
 
         // Create branch and node variables
-        let branch = get_variable(
-            &format!("{}#branch", name),
-            Unit::Ampere,
-            variables,
-            var_map,
-        )
-        .expect("Failed to create branch variable for VSourcePulse");
+        let branch = get_variable(&format!("{name}#branch"), Unit::Ampere, variables, var_map)
+            .expect("Failed to create branch variable for VSourcePulse");
         let node0 = get_variable(node0_str, Unit::Volt, variables, var_map);
         let node1 = get_variable(node1_str, Unit::Volt, variables, var_map);
 

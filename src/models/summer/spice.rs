@@ -33,8 +33,7 @@ impl ProcessSpiceElement for SummerBundle {
 
         if remaining.is_empty() {
             return Err(FrontendError::ParseError(format!(
-                "Summer block '{}' requires at least one input",
-                name
+                "Summer block '{name}' requires at least one input"
             )));
         }
 
@@ -68,8 +67,7 @@ impl ProcessSpiceElement for SummerBundle {
                 .map(|s| {
                     s.parse::<Numeric>().map_err(|_| {
                         FrontendError::ParseError(format!(
-                            "Invalid gain '{}' in summer block '{}'",
-                            s, name
+                            "Invalid gain '{s}' in summer block '{name}'"
                         ))
                     })
                 })

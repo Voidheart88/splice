@@ -21,14 +21,14 @@ impl ProcessSpiceElement for VSourceSinBundle {
         let name = inner
             .next()
             .ok_or_else(|| {
-                FrontendError::ParseError(format!("Missing name in sine voltage source: {}", ele))
+                FrontendError::ParseError(format!("Missing name in sine voltage source: {ele}"))
             })?
             .as_str();
 
         let node0 = inner
             .next()
             .ok_or_else(|| {
-                FrontendError::ParseError(format!("Missing node0 in sine voltage source: {}", name))
+                FrontendError::ParseError(format!("Missing node0 in sine voltage source: {name}"))
             })?
             .as_span();
         let node0_str = &ele[node0.start() - offset..node0.end() - offset];
@@ -36,7 +36,7 @@ impl ProcessSpiceElement for VSourceSinBundle {
         let node1 = inner
             .next()
             .ok_or_else(|| {
-                FrontendError::ParseError(format!("Missing node1 in sine voltage source: {}", name))
+                FrontendError::ParseError(format!("Missing node1 in sine voltage source: {name}"))
             })?
             .as_span();
         let node1_str = &ele[node1.start() - offset..node1.end() - offset];
@@ -50,29 +50,25 @@ impl ProcessSpiceElement for VSourceSinBundle {
         // Ensure we have at least 3 values
         if values.len() < 3 {
             return Err(FrontendError::ParseError(format!(
-                "Insufficient values for sine voltage source '{}': expected at least 3 values (offset, amplitude, frequency)",
-                name
+                "Insufficient values for sine voltage source '{name}': expected at least 3 values (offset, amplitude, frequency)"
             )));
         }
 
         let dc_offset = values[0].parse::<f64>().map_err(|_| {
             FrontendError::ParseError(format!(
-                "Invalid DC offset in sine voltage source '{}': must be a number",
-                name
+                "Invalid DC offset in sine voltage source '{name}': must be a number"
             ))
         })?;
 
         let amplitude = values[1].parse::<f64>().map_err(|_| {
             FrontendError::ParseError(format!(
-                "Invalid amplitude in sine voltage source '{}': must be a number",
-                name
+                "Invalid amplitude in sine voltage source '{name}': must be a number"
             ))
         })?;
 
         let frequency = values[2].parse::<f64>().map_err(|_| {
             FrontendError::ParseError(format!(
-                "Invalid frequency in sine voltage source '{}': must be a number",
-                name
+                "Invalid frequency in sine voltage source '{name}': must be a number"
             ))
         })?;
 
@@ -80,15 +76,14 @@ impl ProcessSpiceElement for VSourceSinBundle {
         let phase = match values.get(3) {
             Some(phase_str) => phase_str.parse::<f64>().map_err(|_| {
                 FrontendError::ParseError(format!(
-                    "Invalid phase in sine voltage source '{}': must be a number",
-                    name
+                    "Invalid phase in sine voltage source '{name}': must be a number"
                 ))
             })?,
             None => 0.0, // Default value when not specified
         };
 
         let branch = Variable::new(
-            Arc::from(format!("branch_{}", name)),
+            Arc::from(format!("branch_{name}")),
             Unit::Ampere,
             variables.len(),
         );

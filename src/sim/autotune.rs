@@ -57,17 +57,14 @@ pub fn analyze_circuit_and_suggest_settings(
     info!("  Inductors: {}", circuit_analysis.has_inductors);
     info!("  Diodes: {}", circuit_analysis.has_diodes);
     info!("  MOSFETs: {}", circuit_analysis.has_mosfets);
-    info!(
-        "  Simulation types - Transient: {}, AC: {}, DC: {}",
-        has_transient, has_ac, has_dc
-    );
+    info!("  Simulation types - Transient: {has_transient}, AC: {has_ac}, DC: {has_dc}");
 
     // Display time constant analysis
     if let Some(min_tc) = circuit_analysis.time_constants.min_time_constant {
-        info!("  Min time constant: {:.2e} s", min_tc);
+        info!("  Min time constant: {min_tc:.2e} s");
     }
     if let Some(max_tc) = circuit_analysis.time_constants.max_time_constant {
-        info!("  Max time constant: {:.2e} s", max_tc);
+        info!("  Max time constant: {max_tc:.2e} s");
     }
 
     // Suggest integration method based on circuit characteristics
@@ -84,10 +81,7 @@ pub fn analyze_circuit_and_suggest_settings(
     if let Some(suggested_timestep) = suggest_optimal_timestep(&circuit_analysis)
         && has_transient
     {
-        info!(
-            "  -> Suggested max timestep: {:.2e} s for transient analysis",
-            suggested_timestep
-        );
+        info!("  -> Suggested max timestep: {suggested_timestep:.2e} s for transient analysis");
         // Note: Time step suggestions for transient analysis
         // Current limitation: Time step is part of Tran command structure
     }
@@ -98,7 +92,7 @@ pub fn analyze_circuit_and_suggest_settings(
     }
 
     info!("Autotune suggestions applied:");
-    info!("  Integration method: {:?}", integration_method);
+    info!("  Integration method: {integration_method:?}");
 
     options
 }
@@ -265,10 +259,7 @@ fn suggest_ac_parameters_based_on_circuit(analysis: &CircuitCharacteristics) {
         let f_min = 1.0 / (2.0 * std::f64::consts::PI * max_tc);
         let f_max = 1.0 / (2.0 * std::f64::consts::PI * min_tc);
 
-        info!(
-            "  -> Suggested AC frequency range: {:.2e} Hz to {:.2e} Hz",
-            f_min, f_max
-        );
+        info!("  -> Suggested AC frequency range: {f_min:.2e} Hz to {f_max:.2e} Hz");
 
         // Suggest logarithmic scale for wide frequency ranges
         if f_max / f_min > 100.0 {

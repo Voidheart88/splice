@@ -29,12 +29,11 @@ impl ProcessSpiceElement for VSourceBundle {
             None
         } else {
             let ac_val_str = remaining[0].split(" ").nth(1).ok_or_else(|| {
-                FrontendError::ParseError(format!("Missing AC value in voltage source: {}", name))
+                FrontendError::ParseError(format!("Missing AC value in voltage source: {name}"))
             })?;
             let ac_val = ac_val_str.parse::<Numeric>().map_err(|_| {
                 FrontendError::ParseError(format!(
-                    "Invalid AC value in voltage source '{}': must be a number",
-                    name
+                    "Invalid AC value in voltage source '{name}': must be a number"
                 ))
             })?;
             Some(ac_val)
@@ -44,8 +43,7 @@ impl ProcessSpiceElement for VSourceBundle {
         let branch_var = get_variable(&format!("{name}#branch"), Unit::Ampere, variables, var_map)
             .ok_or_else(|| {
                 FrontendError::ParseError(format!(
-                    "Failed to create branch variable for voltage source: {}",
-                    name
+                    "Failed to create branch variable for voltage source: {name}"
                 ))
             })?;
 

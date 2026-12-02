@@ -88,7 +88,7 @@ impl VariableBuilder {
         var_map: &mut HashMap<Arc<str>, usize>,
         variables: &mut Vec<Variable>,
     ) -> Variable {
-        let branch_name = format!("{}#branch", element_ref);
+        let branch_name = format!("{element_ref}#branch");
         self.get_or_create(&branch_name, unit, var_map, variables)
     }
 
@@ -191,7 +191,7 @@ pub fn validate_unique_elements(elements: &[crate::models::Element]) -> Result<(
     for element in elements {
         let name = element.name();
         if !seen.insert(name.clone()) {
-            return Err(format!("Duplicate element name: {}", name));
+            return Err(format!("Duplicate element name: {name}"));
         }
     }
     Ok(())

@@ -41,7 +41,7 @@ impl<'a> SpiceParser<'a> {
         self.inner
             .next()
             .ok_or_else(|| {
-                FrontendError::ParseError(format!("Missing name for {} element", element_type))
+                FrontendError::ParseError(format!("Missing name for {element_type} element"))
             })
             .map(|p| p.as_str().to_string())
     }
@@ -59,8 +59,7 @@ impl<'a> SpiceParser<'a> {
             .next()
             .ok_or_else(|| {
                 FrontendError::ParseError(format!(
-                    "Missing {} node for {} element",
-                    node_desc, element_type
+                    "Missing {node_desc} node for {element_type} element"
                 ))
             })
             .map(|p| p.as_str().to_string())
@@ -77,8 +76,7 @@ impl<'a> SpiceParser<'a> {
     ) -> Result<Numeric, FrontendError> {
         let token = self.inner.next().ok_or_else(|| {
             FrontendError::ParseError(format!(
-                "Missing {} value for {} element",
-                value_desc, element_type
+                "Missing {value_desc} value for {element_type} element"
             ))
         })?;
 
@@ -182,8 +180,7 @@ pub fn validate_token_count(
 ) -> Result<(), FrontendError> {
     if actual != expected {
         Err(FrontendError::ParseError(format!(
-            "Expected {} tokens for {} element, got {}",
-            expected, element_type, actual
+            "Expected {expected} tokens for {element_type} element, got {actual}"
         )))
     } else {
         Ok(())
@@ -206,8 +203,7 @@ pub fn validate_min_token_count(
 ) -> Result<(), FrontendError> {
     if actual < minimum {
         Err(FrontendError::ParseError(format!(
-            "Expected at least {} tokens for {} element, got {}",
-            minimum, element_type, actual
+            "Expected at least {minimum} tokens for {element_type} element, got {actual}"
         )))
     } else {
         Ok(())

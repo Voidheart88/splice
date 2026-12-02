@@ -477,8 +477,7 @@ impl SpiceFrontend {
                         options.push(SimulationOption::GMin(value));
                     } else {
                         return Err(FrontendError::ParseError(format!(
-                            "Invalid GMIN value: {}",
-                            value_str
+                            "Invalid GMIN value: {value_str}"
                         )));
                     }
                 }
@@ -490,8 +489,7 @@ impl SpiceFrontend {
                         options.push(SimulationOption::RShunt(value));
                     } else {
                         return Err(FrontendError::ParseError(format!(
-                            "Invalid RSHUNT value: {}",
-                            value_str
+                            "Invalid RSHUNT value: {value_str}"
                         )));
                     }
                 }
@@ -532,8 +530,7 @@ impl SpiceFrontend {
 
             if parts.len() != 2 {
                 return Err(FrontendError::ParseError(format!(
-                    "Invalid assignment format '{}'. Expected 'node=unit'",
-                    assignment
+                    "Invalid assignment format '{assignment}'. Expected 'node=unit'"
                 )));
             }
 
@@ -546,8 +543,7 @@ impl SpiceFrontend {
                 "A" => Unit::Ampere,
                 _ => {
                     return Err(FrontendError::ParseError(format!(
-                        "Unknown unit '{}' in .node_units. Supported units: V, A",
-                        unit_str
+                        "Unknown unit '{unit_str}' in .node_units. Supported units: V, A"
                     )));
                 }
             };
@@ -556,8 +552,7 @@ impl SpiceFrontend {
             let node_arc = Arc::from(node_name);
             let node_idx = var_map.get(&node_arc).copied().ok_or_else(|| {
                 FrontendError::ParseError(format!(
-                    "Node '{}' in .node_units does not exist in the circuit",
-                    node_name
+                    "Node '{node_name}' in .node_units does not exist in the circuit"
                 ))
             })?;
 

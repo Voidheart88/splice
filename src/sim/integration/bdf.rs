@@ -44,8 +44,7 @@ impl BDF {
         // BDF methods are only stable for orders 1-6
         assert!(
             (1..=6).contains(&order),
-            "BDF order must be between 1 and 6, got {}",
-            order
+            "BDF order must be between 1 and 6, got {order}"
         );
 
         // For order k, we need k previous values (including current)
