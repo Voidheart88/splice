@@ -5,6 +5,7 @@ mod faer_sparse;
 mod flaky_test_logger;
 mod matrix_analysis;
 mod nalgebra;
+mod pipeline;
 mod reproduced_failures;
 mod rsparse;
 mod selector;

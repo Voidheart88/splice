@@ -5,6 +5,7 @@
 pub mod faer;
 pub mod faer_sparse;
 pub mod nalgebra;
+pub mod pipeline;
 pub mod rsparse;
 pub mod selector;
 
@@ -15,6 +16,7 @@ use thiserror::Error;
 pub use faer::FaerSolver;
 pub use faer_sparse::FaerSparseSolver;
 pub use nalgebra::NalgebraSolver;
+pub use pipeline::{SolverInput, SolverOutput};
 pub use rsparse::RSparseSolver;
 pub use selector::{SolverSelectionStrategy, SolverSelector};
 
