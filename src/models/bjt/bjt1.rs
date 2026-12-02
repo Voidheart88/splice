@@ -9,7 +9,6 @@ use std::sync::Arc; // for UT constant
 /// Options for the extended BJT model. At the moment they are identical to `Bjt0Options`
 /// but can be extended with additional parameters (Early voltage, base resistance, ...).
 #[derive(Debug, Clone, PartialEq, PartialOrd)]
-#[allow(dead_code)]
 pub struct Bjt1Options {
     pub is: Numeric, // Saturation current
     pub n: Numeric,  // Emission coefficient

@@ -43,12 +43,13 @@ pub mod sim;
 pub mod solver;
 pub mod spot;
 
-// Re-exports for internal use across modules 
+// Re-exports for internal use across modules
 pub use backends::{Backend, BackendError};
 pub use frontends::{Frontend, FrontendError};
 pub use models::{Element, Variable};
 
 use frontends::Simulation;
+use sim::Simulator;
 use sim::simulation_result::SimulationResults;
 use solver::Solver;
 
@@ -105,8 +106,6 @@ pub fn run_sim_with_results<T: Solver>(sim: Simulation) -> Result<SimulationResu
 }
 
 // Internal helper - not part of public API
-use sim::Simulator;
-
 #[cfg(feature = "bench-internals")]
 #[doc(hidden)]
 pub mod bench_prelude;

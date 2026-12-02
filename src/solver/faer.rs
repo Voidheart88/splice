@@ -121,6 +121,9 @@ impl Solver for FaerSolver {
             self.x_vec[idx] = *val;
         }
 
+        // Set every Value to zero
+        // TODO: Since setting the values to zero is expensive -- Find a way to reduce this computational costs
+        // Or if the Compiler compiles this away: Find a way to express this better.
         self.a_mat
             .row_iter_mut()
             .flat_map(|row| row.iter_mut())
@@ -154,6 +157,9 @@ impl Solver for FaerSolver {
             .enumerate()
             .for_each(|(idx, &val)| self.cplx_x_vec[idx] = val);
 
+        // Set every Value to zero
+        // TODO: Since setting the values to zero is expensive -- Find a way to reduce this computational costs
+        // Or if the Compiler compiles this away: Find a way to express this better.
         self.cplx_a_mat
             .row_iter_mut()
             .flat_map(|row| row.iter_mut())
@@ -174,6 +180,8 @@ impl Solver for FaerSolver {
         // This method is called between simulations to ensure that no old values
         // affect the new calculations. It is particularly important for transient
         // simulations where the matrices and vectors are rebuilt in each time step.
+        // TODO: Since setting the values to zero is expensive -- Find a way to reduce these computational costs
+        // Or if the Compiler compiles this away: Find a way to express this better.
         self.a_mat
             .row_iter_mut()
             .flat_map(|row| row.iter_mut())

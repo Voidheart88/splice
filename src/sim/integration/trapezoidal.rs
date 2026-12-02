@@ -27,12 +27,12 @@ impl IntegrationMethod for Trapezoidal {
 
     fn capacitor_equivalent_conductance(&self, capacitance: Numeric) -> Numeric {
         // For Trapezoidal: G_eq = (2C) / delta_t
-        (2.0 * capacitance) / self.delta_t
+        (2.0 * capacitance) / self.delta_t // FIXME: Again - the 2,0 should be of numeric type 
     }
 
     fn inductor_equivalent_conductance(&self, inductance: Numeric) -> Numeric {
         // For Trapezoidal: G_eq = (2 * delta_t) / L
-        (2.0 * self.delta_t) / inductance
+        (2.0 * self.delta_t) / inductance // FIXME: Again - the 2,0 should be of numeric type 
     }
 
     fn capacitor_history_current(
@@ -41,12 +41,12 @@ impl IntegrationMethod for Trapezoidal {
         previous_voltage: Numeric,
     ) -> Numeric {
         // For Trapezoidal: I_hist = (2C / delta_t) * V_prev
-        (2.0 * capacitance / self.delta_t) * previous_voltage
+        (2.0 * capacitance / self.delta_t) * previous_voltage // FIXME: Again - the 2,0 should be of numeric type 
     }
 
     fn inductor_history_current(&self, inductance: Numeric, previous_current: Numeric) -> Numeric {
         // For Trapezoidal: I_hist = (2 * delta_t / L) * I_prev
-        (2.0 * self.delta_t / inductance) * previous_current
+        (2.0 * self.delta_t / inductance) * previous_current // FIXME: Again - the 2,0 should be of numeric type 
     }
 
     fn is_implicit(&self) -> bool {

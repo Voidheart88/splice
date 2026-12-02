@@ -7,6 +7,7 @@ use crate::frontends::get_variable;
 use crate::frontends::spice::ProcessSpiceElement;
 use crate::models::vsource_step::VSourceStepBundle;
 use crate::models::{Element, Unit, Variable};
+use crate::spot::Numeric;
 
 impl ProcessSpiceElement for VSourceStepBundle {
     fn process(
@@ -55,19 +56,19 @@ impl ProcessSpiceElement for VSourceStepBundle {
             )));
         }
 
-        let initial_value = values[0].parse::<f64>().map_err(|_| {
+        let initial_value = values[0].parse::<Numeric>().map_err(|_| {
             FrontendError::ParseError(format!(
                 "Invalid initial value in step voltage source '{name}': must be a number"
             ))
         })?;
 
-        let final_value = values[1].parse::<f64>().map_err(|_| {
+        let final_value = values[1].parse::<Numeric>().map_err(|_| {
             FrontendError::ParseError(format!(
                 "Invalid final value in step voltage source '{name}': must be a number"
             ))
         })?;
 
-        let step_time = values[2].parse::<f64>().map_err(|_| {
+        let step_time = values[2].parse::<Numeric>().map_err(|_| {
             FrontendError::ParseError(format!(
                 "Invalid step time in step voltage source '{name}': must be a number"
             ))

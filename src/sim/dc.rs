@@ -51,7 +51,7 @@ impl<SO: Solver> DcSimulation<SO> for Simulator<SO> {
         let mut voltage = *vstart;
 
         // DC sweep voltage loop
-        #[allow(clippy::while_float)] // Intentional: controlled voltage sweep with fixed step
+        // FIXME: Find a way to fix this without allow: clippy lint
         while voltage <= *vstop {
             if let Element::VSource(source) = &mut self.elements[vsource1_idx] {
                 source.set_voltage(voltage);

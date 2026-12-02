@@ -24,7 +24,6 @@ use crate::solver::Solver;
 use crate::spot::Numeric;
 
 /// Armijo line search parameters
-#[allow(dead_code)]
 pub struct ArmijoParameters {
     /// Armijo parameter (0 < beta < 0.5), typically 0.1 to 0.3
     /// Controls the required decrease in residual norm
@@ -56,7 +55,6 @@ impl Default for ArmijoParameters {
 /// Kept for future Armijo implementation
 pub trait ResidualNorm {
     /// Computes a metric for convergence
-    #[allow(dead_code)]
     fn compute_residual_norm(&self) -> Numeric;
 }
 
@@ -81,7 +79,6 @@ impl NewtonArmijo {
     }
 
     /// Create a new Newton-Armijo solver with custom parameters
-    #[allow(dead_code)]
     pub const fn with_parameters(params: ArmijoParameters) -> Self {
         Self { parameters: params }
     }
@@ -131,6 +128,8 @@ impl NewtonArmijo {
     pub fn solve_with_strategy<SO: Solver, F>(
         &self,
         simulator: &mut Simulator<SO>,
+        // FIXME: mut is a marker for a non-pure function.
+        // If we refactor to a transformation pipeline, we might want to get rid of this
         mut x: Vec<Numeric>,
         tolerance: Numeric,
         build_matrices: F,
@@ -141,6 +140,7 @@ impl NewtonArmijo {
         let mut iteration = 0;
         let mut difficulty_count = 0;
 
+        // FIXME: Refactor to iterator. Maybe create a specialized one
         while iteration < MAXITER {
             // Build system matrices at current x using the provided strategy
             build_matrices(simulator, &x);
@@ -171,6 +171,7 @@ impl NewtonArmijo {
 
             // Apply damping for difficult cases
             let mut x_final = x_new.clone();
+            // FIXME: This nests far too deep
             if difficulty_count > 3 {
                 // Compute delta = x_new - x
                 let delta: Vec<Numeric> = x_new
@@ -188,7 +189,7 @@ impl NewtonArmijo {
                     let x_damped: Vec<Numeric> = x
                         .iter()
                         .zip(delta.iter())
-                        .map(|(&xi, &d)| f64::mul_add(alpha, d, xi))
+                        .map(|(&xi, &d)| Numeric::mul_add(alpha, d, xi))
                         .collect();
 
                     // Check if damped step is converging
@@ -215,7 +216,7 @@ impl NewtonArmijo {
                     let x_damped: Vec<Numeric> = x
                         .iter()
                         .zip(delta.iter())
-                        .map(|(&xi, &d)| f64::mul_add(alpha.max(self.parameters.alpha_min), d, xi))
+                        .map(|(&xi, &d)| Numeric::mul_add(alpha.max(self.parameters.alpha_min), d, xi))
                         .collect();
                     x_final = x_damped;
                 }
@@ -232,8 +233,8 @@ impl NewtonArmijo {
         })
     }
 
+    // FIXME: This should be removed if it is dead code
     /// Check convergence based on step size
-    #[allow(dead_code)]
     fn has_converged_step(&self, delta_x: &[Numeric], alpha: Numeric, tolerance: Numeric) -> bool {
         delta_x.iter().all(|&dxi| (alpha * dxi).abs() < tolerance)
     }

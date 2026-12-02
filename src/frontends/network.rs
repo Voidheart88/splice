@@ -46,13 +46,8 @@ impl Frontend for NetworkFrontend {
     ///
     /// This method blocks until a connection is received.
     fn simulation(&self) -> Result<Simulation, FrontendError> {
-        // Stage 1: Accept connection
         let (stream, _) = self.listener.accept()?;
-
-        // Stage 2: Receive MessagePack data
         let circuit: SerdeCircuit = from_read(&stream)?;
-
-        // Stage 3: Convert to internal simulation format
         self.convert_circuit(circuit)
     }
 }

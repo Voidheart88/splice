@@ -36,7 +36,6 @@ impl ISourceSinBundle {
     /// # Returns
     ///
     /// A new `ISourceSinBundle` object.
-    #[allow(clippy::too_many_arguments)]
     pub const fn new(
         name: Arc<str>,
         node0: Option<Variable>,

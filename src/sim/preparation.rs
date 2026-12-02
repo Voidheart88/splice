@@ -53,7 +53,7 @@ pub fn prepare_simulation(
     autotune: bool,
 ) -> Result<Simulation, FrontendError> {
     // Stage 1: Setup coupled inductors
-    setup_coupled_inductors(&mut simulation)?;
+    setup_coupled_inductors(&mut simulation)?; // CHECK: Why the extra step? Should'nt this be done in the sim setup? 
 
     // Stage 2: Apply autotune (if enabled)
     if autotune {
@@ -84,7 +84,7 @@ fn setup_coupled_inductors(simulation: &mut Simulation) -> Result<(), FrontendEr
     if !coupling_errors.is_empty() {
         coupling_errors.iter().for_each(|err| error!("{err}"));
         return Err(FrontendError::ParseError(format!(
-            "{} circuit coupling error(s) found. Simulation aborted.",
+            "{} circuit coupling error(s) found. Simulation aborted.", // FIXME: This is not really expressive. Whats wrong when this is triggered??
             coupling_errors.len()
         )));
     }

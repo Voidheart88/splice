@@ -27,13 +27,7 @@ fn test_integrator_input_output_idx() {
     let input = Variable::new("in".into(), Unit::Volt, 0);
     let output = Variable::new("out".into(), Unit::Volt, 1);
 
-    let integrator = IntegratorBundle::new(
-        "INT1".into(),
-        Some(input),
-        Some(output),
-        1.0,
-        0.0,
-    );
+    let integrator = IntegratorBundle::new("INT1".into(), Some(input), Some(output), 1.0, 0.0);
 
     assert_eq!(integrator.input_idx(), Some(0));
     assert_eq!(integrator.output_idx(), Some(1));
@@ -286,7 +280,7 @@ fn test_integrator_simulation_step() {
         // Update previous output for next step
         integrator.previous_output = expected_output;
 
-        #[allow(clippy::suboptimal_flops)]
+        // FIXME: refactor this please! #[allow(clippy::suboptimal_flops)] is not allowed!
         let diff = integrator.previous_output() - (step as Numeric + 1.0) * delta_t;
         assert!(diff.abs() < 1e-10);
     }

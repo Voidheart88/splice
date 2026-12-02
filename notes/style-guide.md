@@ -90,6 +90,10 @@ let voltage = get_node_voltage(node_idx);
 
 ---
 
+## Numeric Data Type
+All floating point data must be of Type "Numeric" (in spot.rs) to be able to set f32/f64/f128 or even Rational
+
+
 ## Option and Result Handling
 
 ### Prefer `map_or` and `map_or_else`
@@ -242,16 +246,6 @@ fn process(config: &Config) { ... }
 
 // ✅ Good: Builder pattern
 Builder::new().field1(v1).field2(v2).build();
-
-// ⚠️ Allowed Exception: Consistent utility pattern
-#[allow(clippy::too_many_arguments)]
-pub fn get_quad(
-    &mut self,
-    name1: &str, name2: &str, name3: &str, name4: &str,
-    unit: Unit,
-    variables: &mut Vec<Variable>,
-    var_map: &mut HashMap<Arc<str>, usize>,
-) { ... }
 ```
 
 **Benefits**: Readability, maintainability, easier to test

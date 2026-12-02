@@ -40,7 +40,6 @@ impl IntegratorBundle {
     /// # Returns
     ///
     /// A new `IntegratorBundle` object.
-    #[allow(clippy::too_many_arguments)]
     pub const fn new(
         name: Arc<str>,
         input: Option<Variable>,

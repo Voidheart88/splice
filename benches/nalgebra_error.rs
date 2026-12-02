@@ -1,5 +1,13 @@
 #![cfg(feature = "bench-internals")]
-#![allow(clippy::single_match, clippy::let_and_return, clippy::missing_const_for_fn, clippy::suboptimal_flops, clippy::too_long_first_doc_paragraph, clippy::literal_string_with_formatting_args, clippy::option_if_let_else)]
+#![allow(
+    clippy::single_match,
+    clippy::let_and_return,
+    clippy::missing_const_for_fn,
+    clippy::suboptimal_flops,
+    clippy::too_long_first_doc_paragraph,
+    clippy::literal_string_with_formatting_args,
+    clippy::option_if_let_else
+)]
 
 // Error benchmark for Nalgebra solver
 
@@ -49,7 +57,6 @@ fn calculate_sse(results: &SimulationResults, r: f64, c: f64, v_final: f64) -> O
 /// This circuit has a known analytical solution
 /// Using STEP modifier for voltage source (matches test_step.cir format)
 /// Note: Constants are defined in error.rs (RESISTANCE=1000, CAPACITANCE=100e-9, V_FINAL=10)
-#[allow(dead_code)]
 pub fn generate_rc_step_circuit(
     resistance: f64,
     capacitance: f64,

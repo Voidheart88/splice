@@ -4,6 +4,7 @@ use crate::frontends::get_variable;
 use crate::frontends::spice::ProcessSpiceElement;
 use crate::frontends::spice_parser_helpers::SpiceElementParser;
 use crate::models::{Element, GainBundle, Unit};
+use crate::spot::Numeric;
 
 impl ProcessSpiceElement for GainBundle {
     fn process(
@@ -32,7 +33,7 @@ impl ProcessSpiceElement for GainBundle {
         }
         let input_node_str = remaining[1];
         let output_node_str = remaining[2];
-        let value = remaining[3].parse::<f64>().map_err(|_| {
+        let value = remaining[3].parse::<Numeric>().map_err(|_| {
             crate::frontends::FrontendError::ParseError(format!(
                 "Invalid gain value in gain block '{name}': must be a number"
             ))

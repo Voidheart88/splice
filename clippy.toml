@@ -1,42 +1,8 @@
 # Clippy Configuration for Splice
 # See: https://doc.rust-lang.org/nightly/clippy/configuration.html
-
-# === Code Style ===
-# Warn on wildcard imports (e.g., `use std::*;`)
 warn-on-all-wildcard-imports = true
-
-# === Thresholds ===
-# Maximum number of arguments before triggering too_many_arguments lint
-# Note: Some functions are allowed via #[allow] attribute (see CODING_STYLE.md)
 too-many-arguments-threshold = 7
-
-# Maximum lines in a function before triggering too_many_lines lint
 too-many-lines-threshold = 50
 
-# === Performance ===
-# Detect suboptimal floating-point operations
-# Suggests mul_add() for (a * b) + c patterns
-# This is enforced via command line: -W clippy::suboptimal_flops
 
-# === Notes ===
-# 
-# The following lints are enforced via command line in CI:
-# - clippy::use_self
-# - clippy::option_if_let_else
-# - clippy::suboptimal_flops
-# - clippy::derive_partial_eq_without_eq
-# - clippy::or_fun_call
-# - clippy::too_many_arguments
-#
-# To run all checks:
-#   cargo clippy-check
-#
-# Or manually:
-#   cargo clippy -- -W clippy::use_self \
-#                 -W clippy::option_if_let_else \
-#                 -W clippy::suboptimal_flops \
-#                 -W clippy::derive_partial_eq_without_eq \
-#                 -W clippy::or_fun_call \
-#                 -W clippy::too_many_arguments
-#
 # See: notes/CODING_STYLE.md for detailed guidelines

@@ -89,7 +89,6 @@ impl<'a> SpiceElementParser<'a> {
     }
 
     /// Parse an optional numeric value
-    #[allow(dead_code)]
     pub fn parse_optional_value(&mut self) -> Option<Result<Numeric, FrontendError>> {
         self.inner.next().map(|pair| {
             self.span_str(pair.as_span())
@@ -116,7 +115,6 @@ impl<'a> SpiceElementParser<'a> {
     }
 
     /// Check if there are more values to parse
-    #[allow(dead_code)]
     pub fn has_more(&mut self) -> bool {
         self.inner.peek().is_some()
     }

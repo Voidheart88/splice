@@ -269,7 +269,7 @@ fn test_kicad_parse_current_source() {
 #[test]
 fn test_kicad_value_parsing_with_suffixes() {
     // Test various KiCad value formats
-    let assert_approx_eq = |actual: f64, expected: f64, msg: &str| {
+    let assert_approx_eq = |actual: Numeric, expected: Numeric, msg: &str| {
         assert!(
             (actual - expected).abs() < expected * 1e-6,
             "{}: {} != {}",

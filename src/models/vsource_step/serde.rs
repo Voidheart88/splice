@@ -11,10 +11,10 @@ pub struct SerdeVSourceStep {
     pub name: String,
     pub node0: Option<String>,
     pub node1: Option<String>,
-    pub initial_value: f64,
-    pub final_value: f64,
-    pub step_time: f64,
-    pub ac_value: Option<f64>,
+    pub initial_value: Numeric,
+    pub final_value: Numeric,
+    pub step_time: Numeric,
+    pub ac_value: Option<Numeric>,
 }
 
 impl From<SerdeVSourceStep> for Element {
@@ -61,6 +61,7 @@ impl From<VSourceStepBundle> for SerdeVSourceStep {
 
 use crate::frontends::get_variable;
 use crate::frontends::serde::ProcessSerdeElement;
+use crate::spot::Numeric;
 use std::collections::HashMap;
 
 impl ProcessSerdeElement for SerdeVSourceStep {

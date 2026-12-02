@@ -132,7 +132,6 @@ impl VariableBuilder {
     ///
     /// # Returns
     /// Tuple of (node1, node2, node3, node4) variables
-    #[allow(clippy::too_many_arguments)]
     pub fn get_or_create_quad(
         &mut self,
         name1: &str,

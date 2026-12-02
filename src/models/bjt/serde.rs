@@ -6,21 +6,22 @@ use serde::{Deserialize, Serialize};
 
 use crate::frontends::{get_variable, serde::ProcessSerdeElement};
 use crate::models::{Bjt0Bundle, Bjt1Bundle, Element, Unit};
+use crate::spot::Numeric;
 
 /// `BJT0Options` for serialization
 #[derive(Debug, Deserialize, Serialize, Clone)]
 pub struct Bjt0OptionsSerde {
-    pub is: f64,
-    pub n: f64,
-    pub beta: f64,
+    pub is: Numeric,
+    pub n: Numeric,
+    pub beta: Numeric,
 }
 
 /// `BJT1Options` for serialization
 #[derive(Debug, Deserialize, Serialize, Clone)]
 pub struct Bjt1OptionsSerde {
-    pub is: f64,
-    pub n: f64,
-    pub beta: f64,
+    pub is: Numeric,
+    pub n: Numeric,
+    pub beta: Numeric,
 }
 
 #[derive(Debug, Deserialize, Serialize)]

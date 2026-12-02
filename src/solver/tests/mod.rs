@@ -68,11 +68,9 @@ pub fn generate_solvable_system_seeded(
         }
 
         let mut a = vec![vec![Numeric::zero(); n]; n];
-        #[allow(clippy::needless_range_loop)]
+        // FIXME: needless range loop
         for i in 0..n {
-            #[allow(clippy::needless_range_loop)]
             for j in 0..n {
-                #[allow(clippy::needless_range_loop)]
                 for k in 0..n {
                     a[i][j] = l[i][k].mul_add(l[j][k], a[i][j]);
                 }
@@ -100,9 +98,9 @@ fn calculate_f(x: &[Numeric]) -> Vec<Numeric> {
     let x0 = x[0];
     let x1 = x[1];
 
-    #[allow(clippy::suboptimal_flops)]
+    // FIXME: use mul_add
     let f0 = x0.powi(2) + x1.powi(2) - 4.0;
-    #[allow(clippy::suboptimal_flops)]
+    // FIXME: use mul_add
     let f1 = x0 - x1.powi(2) - 1.0;
 
     vec![f0, f1]

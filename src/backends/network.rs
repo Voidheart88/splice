@@ -44,6 +44,7 @@ impl NetworkBackend {
 
     fn convert_output_data(&self, data: &OutputData) -> Result<NetworkResponse, BackendError> {
         // Convert OutputData to network format
+        // FIXME: This map is too convoluted 
         let variables: Vec<NetworkVariable> = data
             .data
             .first()

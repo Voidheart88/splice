@@ -184,14 +184,14 @@ pub fn generate_test_matrix_with_condition(
     let mut matrix = vec![vec![0.0; n]; n];
 
     // Diagonal elements from 1 to target_condition
-    #[allow(clippy::needless_range_loop)]
+    // FIXME: needless range loop
     for i in 0..n {
         let ratio = (i as Numeric) / ((n - 1) as Numeric).max(1.0);
         let diag_val = 1.0 * (target_condition / 1.0).powf(ratio);
         matrix[i][i] = diag_val;
 
         // Add small off-diagonal elements
-        #[allow(clippy::needless_range_loop)]
+        // FIXME: needless range loop
         for j in 0..i {
             let val = rng.random_range(-0.1..0.1);
             matrix[i][j] = val;

@@ -51,7 +51,6 @@ impl VSourcePulseBundle {
     /// # Returns
     ///
     /// A new `VSourcePulseBundle` object.
-    #[allow(clippy::too_many_arguments)]
     pub const fn new(
         name: Arc<str>,
         branch: Variable,

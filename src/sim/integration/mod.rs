@@ -67,7 +67,7 @@ pub trait IntegrationMethod {
     /// Returns the order of the integration method
     /// For BDF methods: BDF1=1, BDF2=2, etc.
     /// For single-step methods: returns 1
-    fn order(&self) -> usize;
+    fn order(&self) -> usize; // FIXME: This should be an enum, since it holds only a finite range of values 
 
     /// Indicates whether this method is a multi-step method
     /// Multi-step methods require history from multiple previous time steps
@@ -122,5 +122,5 @@ pub trait MultiStepMethod: IntegrationMethod {
 /// Default integration method used when none is specified
 /// This is typically Backward Euler for stability
 pub fn default_integration_method() -> impl IntegrationMethod {
-    BackwardEuler::new(1e-6) // Default time step
+    BackwardEuler::new(1e-6) // Default time step FIXME: which schould be of numeric type 
 }

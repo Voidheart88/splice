@@ -44,7 +44,7 @@ pub enum IntegrationMethodEnum {
 
 impl IntegrationMethodEnum {
     /// Convert the enum to an integration method trait object
-    pub fn to_integration_method(&self, delta_t: f64) -> Box<dyn IntegrationMethod> {
+    pub fn to_integration_method(&self, delta_t: Numeric) -> Box<dyn IntegrationMethod> {
         match self {
             Self::BackwardEuler => Box::new(BackwardEuler::new(delta_t)),
             Self::ForwardEuler => Box::new(ForwardEuler::new(delta_t)),
@@ -87,13 +87,13 @@ struct IntegrationMethodWrapper<'a> {
 #[derive(Serialize)]
 struct GMinWrapper {
     r#type: &'static str,
-    value: f64,
+    value: Numeric,
 }
 
 #[derive(Serialize)]
 struct RShuntWrapper {
     r#type: &'static str,
-    value: f64,
+    value: Numeric,
 }
 
 impl Serialize for SimulationOption {

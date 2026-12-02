@@ -1,3 +1,5 @@
+// FIXME: There is a tests folder -> why is here a test module?!
+
 use std::sync::Arc;
 
 mod preparation;
@@ -572,7 +574,6 @@ fn test_rc_sinusoidal_tran() {
     let omega_rc = omega * rc;
 
     // Attenuation factor and phase shift
-    #[allow(clippy::suboptimal_flops)]
     let attenuation = 1.0 / (1.0 + omega_rc.powi(2)).sqrt();
     let phase_shift = -omega_rc.atan();
 
@@ -588,9 +589,9 @@ fn test_rc_sinusoidal_tran() {
 
     // Test at t = 0.025s (1/4 period at 100Hz)
     let test_time = 0.025; // 25ms = 1/4 of 100Hz period (10ms)
-    #[allow(clippy::suboptimal_flops)]
+    // FIXME: use mul_add
     let expected_input = dc_offset + amplitude * (omega * test_time).sin();
-    #[allow(clippy::suboptimal_flops)]
+    // FIXME: use mul_add
     let expected_output =
         dc_offset + amplitude * attenuation * (omega * test_time + phase_shift).sin();
 
@@ -830,7 +831,7 @@ fn test_ac_rc_cutoff_frequency() {
         if prev_mag > 0.707 && magnitude < 0.707 {
             // Linear interpolation to find exact cutoff frequency
             let ratio = (0.707 - prev_mag) / (magnitude - prev_mag);
-            #[allow(clippy::suboptimal_flops)]
+            // FIXME: use mul_add
             let cutoff_freq = prev_freq + ratio * (freq - prev_freq);
 
             println!("Measured cutoff frequency: {:.2} Hz", cutoff_freq);
@@ -1170,7 +1171,6 @@ fn test_adaptive_timestep_detection() {
 }
 
 #[test]
-#[allow(clippy::assertions_on_constants)]
 fn test_adaptive_timestep_constants_are_positive() {
     // Test that all constants are positive and have reasonable relationships
     // These assertions document the expected relationships between constants
@@ -1188,7 +1188,6 @@ fn test_adaptive_timestep_constants_are_positive() {
 }
 
 #[test]
-#[allow(clippy::assertions_on_constants)]
 fn test_adaptive_timestep_clamping() {
     // Test that the constants define a reasonable range
     // These assertions document the expected relationships between constants

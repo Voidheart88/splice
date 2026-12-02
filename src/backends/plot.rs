@@ -10,7 +10,6 @@ use crate::backends::BackendError;
 /// the `OutputData` type from the transformation pipeline.
 ///
 /// Currently returns `BackendError::Unimplemented` for all operations.
-#[allow(dead_code)] // `pth` stored for future plotting implementation
 pub struct PlotBackend {
     pth: String,
 }

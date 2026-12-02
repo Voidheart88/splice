@@ -61,13 +61,11 @@ struct KicadNet {
 #[derive(Debug, Clone)]
 struct KicadGlobalLabel {
     name: String,
-    #[allow(dead_code)] // Parsed for future use
     shape: String, // input, output, bidirectional, tri_state, passive
 }
 
 /// Represents a hierarchical label - connects parent to child sheet
 #[derive(Debug, Clone)]
-#[allow(dead_code)]
 struct KicadHierarchicalLabel {
     name: String,
     shape: String,
@@ -75,7 +73,6 @@ struct KicadHierarchicalLabel {
 
 /// Represents a sheet pin in a hierarchical sheet
 #[derive(Debug, Clone)]
-#[allow(dead_code)]
 struct KicadSheetPin {
     name: String,
     electrical_type: String,
@@ -83,29 +80,23 @@ struct KicadSheetPin {
 
 /// Represents a hierarchical sheet - references a child schematic
 #[derive(Debug, Clone)]
-#[allow(dead_code)]
 struct KicadHierarchicalSheet {
     name: String,
     file: String,
-    #[allow(dead_code)] // Parsed for future use
     pins: Vec<KicadSheetPin>,
 }
 
 /// Represents a power flag (power/net tie connection)
 #[derive(Debug, Clone)]
 struct KicadPowerFlag {
-    #[allow(dead_code)] // Parsed for future use
     position: Option<(Numeric, Numeric)>,
-    #[allow(dead_code)] // Parsed for future use
     label: Option<String>,
 }
 
 /// Represents a no-connect marker (intentionally unconnected pin)
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 struct KicadNoConnect {
-    #[allow(dead_code)] // Parsed for future use
     component_ref: String,
-    #[allow(dead_code)] // Parsed for future use
     pin: String,
 }
 
@@ -597,14 +588,13 @@ impl KicadFrontend {
     }
 
     /// Check if a net name corresponds to a global label
-    #[allow(dead_code)] // Utility for future global label resolution
     fn is_global_label(net_name: &str, global_labels: &[KicadGlobalLabel]) -> bool {
         global_labels.iter().any(|gl| gl.name == net_name)
     }
 
-    pub fn parse_value(value: &str) -> Result<f64, FrontendError> {
+    pub fn parse_value(value: &str) -> Result<Numeric, FrontendError> {
         let value = value.trim();
-        if let Ok(val) = value.parse::<f64>() {
+        if let Ok(val) = value.parse::<Numeric>() {
             return Ok(val);
         }
 
@@ -623,14 +613,14 @@ impl KicadFrontend {
 
         for (suffix, multiplier) in &suffixes {
             if let Some(num_str) = value.strip_suffix(suffix)
-                && let Ok(num) = num_str.parse::<f64>()
+                && let Ok(num) = num_str.parse::<Numeric>()
             {
                 return Ok(num * multiplier);
             }
         }
 
         value
-            .parse::<f64>()
+            .parse::<Numeric>()
             .map_err(|_| FrontendError::ParseError(format!("Invalid value: {value}")))
     }
 
@@ -721,7 +711,6 @@ impl KicadFrontend {
 
     /// Process a single component, updating state mutably
     /// This is called from the functional fold in `simulation()`
-    #[allow(clippy::too_many_arguments)]
     fn process_component(
         comp: &KicadComponent,
         net_map: &HashMap<String, String>,

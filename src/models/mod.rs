@@ -227,7 +227,6 @@ impl Element {
 
     /// Returns the time variant pairs of the element using BDF multi-step integration, if applicable.
     /// This includes the history contribution from previous time steps.
-    #[allow(dead_code)]
     pub(crate) fn get_time_variant_pairs_bdf(
         &self,
         time: Option<&Numeric>,

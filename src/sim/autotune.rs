@@ -240,7 +240,7 @@ fn suggest_optimal_timestep(analysis: &CircuitCharacteristics) -> Option<Numeric
     analysis.time_constants.min_time_constant.map(|min_tc| {
         // Use 1/20 to 1/50 of the smallest time constant as a good starting point
         // This ensures we capture the fastest dynamics in the circuit
-        let suggested_timestep = min_tc / 20.0;
+        let suggested_timestep = min_tc / 20.0; // FIXME: This is a magic value that should be derived from the numeric type
 
         // Apply reasonable bounds
         suggested_timestep.clamp(1e-12, 1e-6)
@@ -256,13 +256,14 @@ fn suggest_ac_parameters_based_on_circuit(analysis: &CircuitCharacteristics) {
         // Calculate frequency range based on time constants
         // f_min = 1/(2π * max_time_constant)
         // f_max = 1/(2π * min_time_constant)
-        let f_min = 1.0 / (2.0 * std::f64::consts::PI * max_tc);
-        let f_max = 1.0 / (2.0 * std::f64::consts::PI * min_tc);
+        let f_min = 1.0 / (2.0 * std::f64::consts::PI * max_tc); // FIXME: These should be constants from SPOT
+        let f_max = 1.0 / (2.0 * std::f64::consts::PI * min_tc); // FIXME: These should be constants from SPOT
 
         info!("  -> Suggested AC frequency range: {f_min:.2e} Hz to {f_max:.2e} Hz");
 
         // Suggest logarithmic scale for wide frequency ranges
         if f_max / f_min > 100.0 {
+            // FIXME: this should be a constant derived from the numeric type
             info!("  -> Suggested AC mode: Decade (logarithmic scale) for wide frequency range");
         }
     }

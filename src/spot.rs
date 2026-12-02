@@ -3,6 +3,8 @@ use num::Complex;
 pub type Numeric = f64;
 pub type ComplexNumeric = Complex<Numeric>;
 
+// FIXME: Are these pub const really necessary to be pub?
+
 /// Ten
 pub const NUMERIC_TEN: Numeric = 10.0;
 

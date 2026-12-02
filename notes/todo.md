@@ -13,3 +13,6 @@
   - Could extract from Rust docstrings automatically
 - [ ] Integration method comparison (nice-to-have)
   - Could be added to element docs
+
+## Refactor:
+- Check if every f64 in the Codebase is of Numeric Type, since it can change

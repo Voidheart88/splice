@@ -54,7 +54,7 @@ impl IntegrationMethod for ForwardEuler {
     }
 
     fn order(&self) -> usize {
-        1
+        1 // FIXME: 
     }
 
     fn is_multistep(&self) -> bool {

@@ -115,7 +115,7 @@ fn test_bdf2() {
     let c = 1e-9;
     let g = method.capacitor_equivalent_conductance(c);
     // (4/3) * 1e-9 / 1e-6 = (4/3) * 1e-3 ≈ 1.333e-3
-    #[allow(clippy::suboptimal_flops)]
+    // FIXME: use mul_add
     let diff = g - 4.0 / 3.0 * 1e-3;
     assert!(diff.abs() < 1e-10);
 }

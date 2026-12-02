@@ -29,6 +29,7 @@ impl<SO: Solver> AcSimulation<SO> for Simulator<SO> {
         self.find_op()?;
 
         // Calculate frequencies in the range from [fstart;fend]
+        // FIXME: Refactor this -> it nests too deep
         let freqs: Vec<Numeric> = match ac_option {
             ACMode::Lin => {
                 let step_size = (fend - fstart) / (*steps as Numeric);
@@ -57,6 +58,7 @@ impl<SO: Solver> AcSimulation<SO> for Simulator<SO> {
         info!("Run analysis");
 
         let mut ac_results = Vec::new();
+        // FIXME: This should be an Iterator
         for freq in freqs {
             self.build_ac_a_mat(freq);
             self.build_ac_b_vec(freq);

@@ -73,14 +73,13 @@ pub struct Simulator<SO: Solver> {
     vars: Vec<Variable>,
     /// The backend used for solving the circuit equations.
     pub(crate) solver: SO,
-
 }
 
 impl<SO: Solver> Simulator<SO> {
     /// Returns the integration method to use for transient simulation
     /// Defaults to `BackwardEuler` for stability
     fn get_integration_method(&self) -> IntegrationMethodEnum {
-        self.options
+        self.options // FIXME: Is it realy necessary to iter throug options? Would'nt a HashMap be better here?
             .iter()
             .find_map(|opt| {
                 if let SimulationOption::IntegrationMethod(method) = opt {
@@ -95,7 +94,7 @@ impl<SO: Solver> Simulator<SO> {
     /// Returns the GMIN value (minimum conductance to ground)
     /// Defaults to 1e-12 S if not specified
     fn get_gmin(&self) -> Numeric {
-        self.options
+        self.options // FIXME: Is it realy necessary to iter throug options? Would'nt a HashMap be better here?
             .iter()
             .find_map(|opt| {
                 if let SimulationOption::GMin(value) = opt {
@@ -110,7 +109,7 @@ impl<SO: Solver> Simulator<SO> {
     /// Returns the RSHUNT value (shunt resistance to ground)
     /// Defaults to 1e9 Ω if not specified
     fn get_rshunt(&self) -> Numeric {
-        self.options
+        self.options // FIXME: Is it realy necessary to iter throug options? Would'nt a HashMap be better here?
             .iter()
             .find_map(|opt| {
                 if let SimulationOption::RShunt(value) = opt {
@@ -131,6 +130,7 @@ impl<SO: Solver> Simulator<SO> {
             options: self.options.clone(),
             ..Default::default()
         };
+        // FIXME: This hould be a functional Iterator
         for com in commands {
             let res = self.execute_command(&com)?;
             results.results.push(res);
@@ -307,6 +307,7 @@ impl<SO: Solver> Simulator<SO> {
 
         // Add conductance from each node to ground (node 0)
         // We iterate over all variables (nodes) and add g_total to the diagonal
+        // FIXME: This should be a functional Iterator
         for (idx, _var) in self.vars.iter().enumerate() {
             // Skip ground node (index 0)
             if idx > 0 {
@@ -318,7 +319,7 @@ impl<SO: Solver> Simulator<SO> {
     pub(crate) fn generate_initial_guess(&self) -> Vec<Numeric> {
         let len = self.vars.len();
         let mut acc = vec![0.0; len];
-
+        // FIXME: This nests too deep
         self.elements.iter().for_each(|element| {
             let mut local_guess = vec![0.0; len];
             match element {
@@ -359,7 +360,6 @@ impl<SO: Solver> Simulator<SO> {
         acc
     }
 
-    #[allow(dead_code)]
     fn has_converged(&self, x_old: &[Numeric], x_new: &[Numeric], tolerance: Numeric) -> bool {
         x_old
             .iter()
@@ -410,6 +410,7 @@ impl<SO: Solver> Simulator<SO> {
     /// Updates capacitor voltages after each time step for proper transient simulation
     /// This is crucial for correct integration of capacitor behavior
     fn update_capacitor_voltages(&mut self, x_vec: &[Numeric]) {
+        // FIXME: This should be a functional Iterator
         for element in &mut self.elements {
             if let Element::Capacitor(cap) = element {
                 // Calculate voltage across capacitor: V = V(node0) - V(node1)
@@ -435,6 +436,7 @@ impl<SO: Solver> Simulator<SO> {
         // First, collect all inductor currents
         let mut inductor_currents: HashMap<Arc<str>, Numeric> = HashMap::new();
 
+        // FIXME: This should be a functional Iterator
         for element in &self.elements {
             if let Element::Inductor(ind) = element {
                 // Calculate current through inductor using the equivalent conductance
@@ -467,6 +469,7 @@ impl<SO: Solver> Simulator<SO> {
             }
         }
 
+        // FIXME: This should be a functional Iterator
         // Update inductor currents
         for element in &mut self.elements {
             if let Element::Inductor(ind) = element
@@ -476,6 +479,7 @@ impl<SO: Solver> Simulator<SO> {
             }
         }
 
+        // FIXME: This should be a functional Iterator
         // Update coupled inductor currents
         for element in &mut self.elements {
             if let Element::CoupledInductors(coupled) = element {

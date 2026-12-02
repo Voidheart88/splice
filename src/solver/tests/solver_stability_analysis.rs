@@ -224,11 +224,9 @@ fn generate_test_system(
     }
 
     let mut a = vec![vec![0.0; n]; n];
-    #[allow(clippy::needless_range_loop)]
+    // FIXME: this should be an iter pattern
     for i in 0..n {
-        #[allow(clippy::needless_range_loop)]
         for j in 0..n {
-            #[allow(clippy::needless_range_loop)]
             for k in 0..n {
                 a[i][j] = l[i][k].mul_add(l[j][k], a[i][j]);
             }
@@ -280,9 +278,8 @@ fn test_solver<S: Solver>(
 
     // Reset and populate solver
     let size = a_mat.len();
-    #[allow(clippy::needless_range_loop)]
+    // FIXME: this should be an iterator pattern
     for i in 0..size {
-        #[allow(clippy::needless_range_loop)]
         for j in 0..size {
             solver.insert_a(&(i, j, a_mat[i][j]));
         }

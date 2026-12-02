@@ -64,8 +64,10 @@ pub trait Solver {
     /// Inserts a Value into the  known values Vector (`a`) of the Solver.
     fn insert_cplx_b(&mut self, b_pair: &(usize, ComplexNumeric));
 
+    /// Solves the system
     fn solve(&mut self) -> Result<&Vec<Numeric>, SolverError>;
 
+    /// Solves the complex valued system
     fn solve_cplx(&mut self) -> Result<&Vec<ComplexNumeric>, SolverError>;
 
     /// Resets the solver to a clean state, clearing all matrices and vectors.

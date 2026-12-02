@@ -11,7 +11,7 @@ use log::warn;
 use num::complex::ComplexFloat;
 use num::{Complex, Zero};
 use rsparse::data::{Nmrc, Sprs, Symb, Trpl};
-use rsparse::lusol;
+use rsparse::{lsolve, lusol, usolve};
 
 /// A Solver implementation using the `RSparse` library.
 ///
@@ -121,8 +121,8 @@ impl Solver for RSparseSolver {
         );
 
         ipvec(self.sprs.n, &self.lu.pinv, &self.b_vec, &mut self.x_vec[..]);
-        rsparse::lsolve(&self.lu.l, &mut self.x_vec);
-        rsparse::usolve(&self.lu.u, &mut self.x_vec[..]);
+        lsolve(&self.lu.l, &mut self.x_vec);
+        usolve(&self.lu.u, &mut self.x_vec[..]);
         ipvec(self.sprs.n, &symb.q, &self.x_vec[..], &mut self.b_vec[..]);
 
         self.a_mat.clear();
@@ -133,7 +133,7 @@ impl Solver for RSparseSolver {
 
     fn solve_cplx(&mut self) -> Result<&Vec<ComplexNumeric>, SolverError> {
         self.update_cplx_from_hashmap();
-        rsparse::lusol(&self.cplx_sprs, &mut self.cplx_b_vec, 1, 1e-12);
+        lusol(&self.cplx_sprs, &mut self.cplx_b_vec, 1, 1e-12);
         self.cplx_x_vec = self.real_vec_to_complex_vec();
 
         Ok(&self.cplx_x_vec)
@@ -363,7 +363,7 @@ impl RSparseSolver {
         &self.sprs
     }
 
-    pub fn print_matrix_from_trpl(triple: Trpl<f64>) {
+    pub fn print_matrix_from_trpl(triple: Trpl<Numeric>) {
         let m = triple.m;
         let n = triple.n;
         let p = triple.p;
@@ -380,6 +380,7 @@ impl RSparseSolver {
                     matrix[row][col as usize] = val;
                 } else {
                     warn!(
+                        // FIXME: Should this be a warning? Index out of bound sounds like a serious bug
                         "Warning: Index out of bounds detected for element at index {k}. Skipping.",
                     );
                 }

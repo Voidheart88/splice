@@ -33,21 +33,19 @@ use log::{error, info};
 use miette::{Diagnostic, Result};
 use thiserror::Error;
 
+use splice::backends::{
+    Backend, BackendError, Backends, CsvBackend, NetworkBackend, PlotBackend, RawBackend,
+};
 use splice::frontends::serde::{ProcessSerdeElement, SerdeCircuit, SerdeFormat};
+use splice::frontends::{
+    Frontend, FrontendError, Frontends, KicadFrontend, NetworkFrontend, SelectFrontend,
+    SerdeFrontend, SpiceFrontend,
+};
 use splice::models::{Element, Variable};
 use splice::sim::Simulator;
 use splice::sim::{SimulationCommand, SimulatorError, simulation_result::SimulationResults};
 use splice::solver::pipeline::{SolverInput, SolverOutput};
 use splice::solver::{FaerSolver, FaerSparseSolver, NalgebraSolver, RSparseSolver, Solvers};
-
-// Import from modules directly (pub(crate) items accessible within crate)
-use splice::backends::{
-    Backend, BackendError, Backends, CsvBackend, NetworkBackend, PlotBackend, RawBackend,
-};
-use splice::frontends::{
-    Frontend, FrontendError, Frontends, KicadFrontend, NetworkFrontend, SelectFrontend,
-    SerdeFrontend, SpiceFrontend,
-};
 
 /// Splice CLI arguments
 #[derive(Parser)]
@@ -92,6 +90,7 @@ fn run_sim<T: splice::solver::Solver>(
 /// Uses a single port (8080) for both receiving circuits and sending results
 fn network_loop(solver: Solvers) {
     // Start listener on port 8080
+    // TODO: This should be either be set by env variables or by parameters at start
     let listener = match std::net::TcpListener::bind("0.0.0.0:8080") {
         Ok(l) => l,
         Err(e) => {
@@ -113,8 +112,6 @@ fn network_loop(solver: Solvers) {
         };
 
         info!("New connection from {}", addr);
-
-        // Handle the connection in a simple request-response manner
         if let Err(e) = handle_network_connection(stream, solver) {
             error!("Connection handling error: {}", e);
         }
@@ -235,11 +232,7 @@ fn main() -> Result<()> {
     let simulation = frontend.simulation()?;
     let prepared_sim = splice::sim::prepare_simulation(simulation, cli.autotune)?;
     let results = run_simulation(prepared_sim, cli.solver).map_err(|e| miette::miette!(e))?;
-
-    // Stage 6: Create Backend (CLI + Path → Backend)
     let backend = create_backend(&cli, cli.path.as_deref().unwrap_or(""))?;
-
-    // Stage 7: Output Results (Backend + Results → File/Network)
     backend.output(results)?;
 
     info!("Finished without Errors");
@@ -255,7 +248,7 @@ fn initialize_logging(level: log::Level) -> Result<()> {
     Ok(())
 }
 
-/// Stage 2: Create Frontend from CLI arguments
+/// Create Frontend from CLI arguments
 ///
 /// # Transformation
 ///
@@ -284,6 +277,7 @@ fn create_frontend(cli: &Cli) -> Result<Box<dyn Frontend>> {
             SerdeFormat::Json,
         )?),
         Frontends::Network => {
+            //TODO: The Port should be set at least by an env variable
             let frontend = NetworkFrontend::new(8080)?;
             info!("Network frontend started on port {}", frontend.get_port());
             Box::new(frontend)
@@ -295,7 +289,7 @@ fn create_frontend(cli: &Cli) -> Result<Box<dyn Frontend>> {
     Ok(frontend)
 }
 
-/// Stage 5: Run simulation with specified solver
+/// Run simulation with specified solver
 ///
 /// # Transformation Pipeline
 ///
@@ -315,20 +309,13 @@ fn run_simulation(
 ) -> Result<SimulationResults, SimulatorError> {
     info!("Simulate!");
 
-    // Use first command from simulation (or default to Op)
     let command = simulation
         .commands
         .first()
         .cloned()
         .unwrap_or(SimulationCommand::Op);
-
-    // Stage 5a: Build solver input
     let input = SolverInput::from_simulation(simulation.clone(), command, None);
-
-    // Stage 5b: Run solver pipeline
-    let output = run_solver_pipeline(input, solver_type)?;
-
-    // Stage 5c: Convert output to results
+    let output = run_solver_pipeline(input, solver_type)?; // FIXME: This could be a Try_Into, could'nt it?
     let sim_result = output.into_simulation_result();
 
     Ok(SimulationResults {
@@ -359,23 +346,15 @@ fn run_sim_pipeline<T: splice::solver::Solver + 'static>(
     input: SolverInput,
 ) -> Result<SolverOutput, SimulatorError> {
     use splice::sim::Simulator;
-
-    // Create simulator from input with specific solver type
     let mut simulator: Simulator<T> = Simulator::from(input.simulation);
-
-    // Run simulation
-    let results = simulator.run()?;
-
-    // Convert to solver output
+    let results = simulator.run()?; // FIXME: This could be a Try_Into<Result> or a Result::From(), could'nt it?
     let mut outputs = SolverOutput::from_results(results);
-
-    // Return first output (for single command execution)
     Ok(outputs
         .pop()
         .unwrap_or_else(|| SolverOutput::failed(input.command, 0)))
 }
 
-/// Stage 6: Create Backend from CLI arguments
+/// Create Backend from CLI arguments
 ///
 /// # Transformation
 ///
@@ -394,7 +373,7 @@ fn create_backend(cli: &Cli, path: &str) -> Result<Box<dyn Backend>> {
         Backends::Plot => Box::new(PlotBackend::new(path.to_string())),
         Backends::Network => {
             // Network backend requires accepting connection from frontend
-            // Current implementation uses a temporary listener on port 8081
+            // Current implementation uses a temporary listener on port 8081 - FIXME
             let listener = std::net::TcpListener::bind("0.0.0.0:8081")
                 .map_err(|e| BackendError::IoError(e.to_string()))?;
             let (stream, _) = listener

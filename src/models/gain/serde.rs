@@ -1,5 +1,6 @@
 use crate::frontends::{get_variable, serde::ProcessSerdeElement};
 use crate::models::{Element, GainBundle, Unit};
+use crate::spot::Numeric;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -10,7 +11,7 @@ pub struct SerdeGain {
     pub name: String,
     pub input: String,
     pub output: String,
-    pub value: f64,
+    pub value: Numeric,
 }
 
 impl ProcessSerdeElement for SerdeGain {

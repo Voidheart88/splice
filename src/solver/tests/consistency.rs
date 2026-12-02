@@ -1,7 +1,7 @@
 // Consistency tests between different solvers
 // These tests verify that all solvers produce similar results for the same problems
 
-use crate::solver::{FaerSolver, NalgebraSolver, Solver, SolverError};
+use crate::{solver::{FaerSolver, NalgebraSolver, Solver, SolverError}, spot::Numeric};
 
 /// Test that all solvers produce consistent results for a simple 2x2 system
 fn test_simple_2x2_system() -> Result<(), String> {
@@ -201,7 +201,6 @@ fn test_ill_conditioned_consistency_helper() -> Result<(), String> {
                 println!("Solver {} detected matrix as non-invertible", i);
                 results.push(vec![f64::NAN, f64::NAN]); // Mark as failed
             }
-            #[allow(unreachable_patterns)]
             Err(e) => {
                 return Err(format!("Solver {} returned unexpected error: {:?}", i, e));
             }
@@ -491,17 +490,17 @@ fn test_performance_consistency() {
                 for row in 0..size {
                     for col in 0..size {
                         if row == col {
-                            solver.insert_a(&(row, col, (size as f64) + 1.0));
+                            solver.insert_a(&(row, col, (size as Numeric) + 1.0));
                         } else {
                             solver.insert_a(&(row, col, 1.0));
                         }
                     }
-                    solver.insert_b(&(row, (size as f64) + 2.0));
+                    solver.insert_b(&(row, (size as Numeric) + 2.0));
                 }
             }
 
             let duration = start.elapsed();
-            let avg_time = duration.as_secs_f64() / iterations as f64;
+            let avg_time = duration.as_secs_f64() / iterations as Numeric;
 
             println!(
                 "Solver {}: {:.6}s average for {}x{} system",

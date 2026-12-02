@@ -1,5 +1,6 @@
 use crate::frontends::{get_variable, serde::ProcessSerdeElement};
 use crate::models::{Element, Unit, VSourceSinBundle, Variable};
+use crate::spot::Numeric;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -14,16 +15,16 @@ pub struct SerdeVSourceSin {
     pub node1: String,
     /// DC offset of the sinusoidal voltage source.
     #[serde(rename = "dc-offset")]
-    pub dc_offset: f64,
+    pub dc_offset: Numeric,
     /// Amplitude of the sinusoidal voltage source.
-    pub amplitude: f64,
+    pub amplitude: Numeric,
     /// Frequency of the sinusoidal voltage source.
-    pub frequency: f64,
+    pub frequency: Numeric,
     /// Phase of the sinusoidal voltage source.
-    pub phase: f64,
+    pub phase: Numeric,
     /// AC value of the sinusoidal voltage source.
     #[serde(rename = "ac-value")]
-    pub ac_value: Option<f64>,
+    pub ac_value: Option<Numeric>,
 }
 
 impl ProcessSerdeElement for SerdeVSourceSin {

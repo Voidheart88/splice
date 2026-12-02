@@ -58,11 +58,9 @@ pub fn generate_solvable_system(
     }
 
     let mut a = vec![vec![Numeric::zero(); n]; n];
-    #[allow(clippy::needless_range_loop)]
+    // FIXME: NO! THIS IS NOT OK!!!
     for i in 0..n {
-        #[allow(clippy::needless_range_loop)]
         for j in 0..n {
-            #[allow(clippy::needless_range_loop)]
             for k in 0..n {
                 a[i][j] = l[i][k].mul_add(l[j][k], a[i][j]);
             }
@@ -72,9 +70,8 @@ pub fn generate_solvable_system(
     let x_true: Vec<Numeric> = (0..n).map(|_| rng.random_range(-5.0..5.0)).collect();
 
     let mut b = vec![Numeric::zero(); n];
-    #[allow(clippy::needless_range_loop)]
+    // FIXME: This should be an iterator
     for i in 0..n {
-        #[allow(clippy::needless_range_loop)]
         for j in 0..n {
             b[i] = a[i][j].mul_add(x_true[j], b[i]);
         }

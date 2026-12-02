@@ -382,14 +382,14 @@ impl SpiceFrontend {
             .next()
             .ok_or_else(|| FrontendError::ParseError("Missing fstart in .ac command".into()))?
             .as_str()
-            .parse::<f64>()
+            .parse::<Numeric>()
             .map_err(|_| FrontendError::ParseError("Invalid fstart value".into()))?;
 
         let fend = values
             .next()
             .ok_or_else(|| FrontendError::ParseError("Missing fend in .ac command".into()))?
             .as_str()
-            .parse::<f64>()
+            .parse::<Numeric>()
             .map_err(|_| FrontendError::ParseError("Invalid fend value".into()))?;
 
         let step = values
@@ -473,7 +473,7 @@ impl SpiceFrontend {
                 // Extract value after '='
                 if let Some(eq_pos) = param_str.find('=') {
                     let value_str = param_str[eq_pos + 1..].trim();
-                    if let Ok(value) = value_str.parse::<f64>() {
+                    if let Ok(value) = value_str.parse::<Numeric>() {
                         options.push(SimulationOption::GMin(value));
                     } else {
                         return Err(FrontendError::ParseError(format!(
@@ -485,7 +485,7 @@ impl SpiceFrontend {
                 // Extract value after '='
                 if let Some(eq_pos) = param_str.find('=') {
                     let value_str = param_str[eq_pos + 1..].trim();
-                    if let Ok(value) = value_str.parse::<f64>() {
+                    if let Ok(value) = value_str.parse::<Numeric>() {
                         options.push(SimulationOption::RShunt(value));
                     } else {
                         return Err(FrontendError::ParseError(format!(
@@ -499,7 +499,6 @@ impl SpiceFrontend {
         Ok(())
     }
 
-    #[allow(unused_mut)] // False positive: variables is mutated via indexing
     fn process_node_units(
         &self,
         command: Pair<Rule>,

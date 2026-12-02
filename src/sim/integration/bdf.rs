@@ -41,7 +41,9 @@ impl BDF {
     /// # Panics
     /// Panics if order is 0 or greater than 6 (BDF stability limit)
     pub fn new(delta_t: Numeric, order: usize) -> Self {
+        // FIXME: Use an enum rather than usize for the BDF nr
         // BDF methods are only stable for orders 1-6
+        // FIXME: This could panic
         assert!(
             (1..=6).contains(&order),
             "BDF order must be between 1 and 6, got {order}"
@@ -70,6 +72,7 @@ impl BDF {
     /// where beta = 1 for all BDF methods
     pub fn bdf_coefficients(order: usize) -> Vec<Numeric> {
         match order {
+            // FIXME: These are semi-magic numbers and there Datatype should be Numeric rather than fxx
             1 => vec![1.0, -1.0], // y(t+dt) - y(t) = dt*f
             2 => vec![4.0 / 3.0, -1.0 / 3.0, -1.0],
             3 => vec![18.0 / 11.0, -9.0 / 11.0, 2.0 / 11.0, -1.0],
@@ -91,7 +94,7 @@ impl BDF {
                 -10.0 / 147.0,
                 -1.0,
             ],
-            _ => panic!("BDF order must be between 1 and 6"),
+            _ => panic!("BDF order must be between 1 and 6"), // FIXME: panic is not allowed!
         }
     }
 
@@ -99,7 +102,7 @@ impl BDF {
     /// Uses all stored history values with appropriate coefficients
     pub fn capacitor_history_contribution(&self, capacitance: Numeric) -> Numeric {
         if self.capacitor_history.is_empty() {
-            return 0.0;
+            return 0.0; // FIXME: This should be of numeric type
         }
 
         let coeffs = Self::bdf_coefficients(self.order);
@@ -215,14 +218,14 @@ impl MultiStepMethod for BDF {
         // History contribution: sum(-alpha[i]/alpha0 * V[i]) * (alpha0 * C/dt)
 
         if history.is_empty() {
-            return 0.0;
+            return 0.0; // FIXME: This should be of numeric type
         }
 
         let coeffs = Self::bdf_coefficients(self.order);
         let alpha0 = coeffs[0];
         let g_eq = (alpha0 * capacitance) / self.delta_t;
 
-        let mut contribution = 0.0;
+        let mut contribution = 0.0; // FIXME: This should be of numeric type
         for (i, &v) in history.iter().enumerate() {
             if i < coeffs.len() - 1 {
                 let coeff = -coeffs[i + 1] / alpha0;
@@ -235,14 +238,14 @@ impl MultiStepMethod for BDF {
 
     fn inductor_history_contribution(&self, inductance: Numeric, history: &[Numeric]) -> Numeric {
         if history.is_empty() {
-            return 0.0;
+            return 0.0; // FIXME: This should be of numeric type
         }
 
         let coeffs = Self::bdf_coefficients(self.order);
         let alpha0 = coeffs[0];
         let g_eq = (alpha0 * self.delta_t) / inductance;
 
-        let mut contribution = 0.0;
+        let mut contribution = 0.0; // FIXME: This should be of numeric type
         for (i, &i_val) in history.iter().enumerate() {
             if i < coeffs.len() - 1 {
                 let coeff = -coeffs[i + 1] / alpha0;

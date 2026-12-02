@@ -16,7 +16,15 @@
 // Run with: cargo bench --bench error
 
 #![cfg(feature = "bench-internals")]
-#![allow(clippy::single_match, clippy::let_and_return, clippy::missing_const_for_fn, clippy::suboptimal_flops, clippy::too_long_first_doc_paragraph, clippy::literal_string_with_formatting_args, clippy::option_if_let_else)]
+#![allow(
+    clippy::single_match,
+    clippy::let_and_return,
+    clippy::missing_const_for_fn,
+    clippy::suboptimal_flops,
+    clippy::too_long_first_doc_paragraph,
+    clippy::literal_string_with_formatting_args,
+    clippy::option_if_let_else
+)]
 
 mod faer_error;
 mod faer_error_forward;

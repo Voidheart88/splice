@@ -208,9 +208,9 @@ pub struct SerdeOption {
     /// Integration method: "be", "`forward_euler`", "trapezoidal", or "gear"
     pub integration: Option<String>,
     /// Minimum conductance to ground (default: 1e-12 S)
-    pub gmin: Option<f64>,
+    pub gmin: Option<Numeric>,
     /// Shunt resistance to ground (default: 1e9 Ω)
-    pub rshunt: Option<f64>,
+    pub rshunt: Option<Numeric>,
 }
 
 /// Represents a circuit defined in a serialization format (e.g., YAML or JSON).
@@ -337,7 +337,7 @@ impl From<SerdeOption> for SimulationOption {
             let integration_method = match method.as_str() {
                 "be" | "backward_euler" => IntegrationMethodEnum::BackwardEuler,
                 "forward_euler" => IntegrationMethodEnum::ForwardEuler,
-                "trapezoidal" => IntegrationMethodEnum::Trapezoidal,
+                "trapezoidal" => IntegrationMethodEnum::Trapezoidal, // CHECK: Maybe add "TRAPS" as a solver?
                 "gear" | "bdf" => IntegrationMethodEnum::GearBdf { order: 2 },
                 _ => IntegrationMethodEnum::BackwardEuler,
             };

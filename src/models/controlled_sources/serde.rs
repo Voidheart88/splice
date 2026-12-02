@@ -14,6 +14,7 @@ use crate::models::controlled_sources::ccvs::CCVSOptions;
 use crate::models::controlled_sources::vccs::VCCSOptions;
 use crate::models::controlled_sources::vcvrs::VCVSOptions;
 use crate::models::variable_utils::VariableBuilder;
+use crate::spot::Numeric;
 use crate::{Element, Variable};
 
 /// Serde representation of a VCVS source
@@ -24,7 +25,7 @@ pub struct SerdeVCVS {
     pub negative: String,
     pub controlling_positive: String,
     pub controlling_negative: String,
-    pub gain: f64,
+    pub gain: Numeric,
 }
 
 /// Serde representation of a VCCS source
@@ -35,7 +36,7 @@ pub struct SerdeVCCS {
     pub negative: String,
     pub controlling_positive: String,
     pub controlling_negative: String,
-    pub transconductance: f64,
+    pub transconductance: Numeric,
 }
 
 /// Serde representation of a CCCS source
@@ -45,7 +46,7 @@ pub struct SerdeCCCS {
     pub positive: String,
     pub negative: String,
     pub controlling_branch: String,
-    pub gain: f64,
+    pub gain: Numeric,
 }
 
 /// Serde representation of a CCVS source
@@ -55,7 +56,7 @@ pub struct SerdeCCVS {
     pub positive: String,
     pub negative: String,
     pub controlling_branch: String,
-    pub gain: f64,
+    pub gain: Numeric,
 }
 
 impl ProcessSerdeElement for SerdeVCVS {

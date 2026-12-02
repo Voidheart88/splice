@@ -6,6 +6,7 @@ use crate::frontends::FrontendError;
 use crate::frontends::get_variable;
 use crate::frontends::spice::ProcessSpiceElement;
 use crate::models::{Element, Unit, VSourceSinBundle, Variable};
+use crate::spot::Numeric;
 
 impl ProcessSpiceElement for VSourceSinBundle {
     fn process(
@@ -54,19 +55,19 @@ impl ProcessSpiceElement for VSourceSinBundle {
             )));
         }
 
-        let dc_offset = values[0].parse::<f64>().map_err(|_| {
+        let dc_offset = values[0].parse::<Numeric>().map_err(|_| {
             FrontendError::ParseError(format!(
                 "Invalid DC offset in sine voltage source '{name}': must be a number"
             ))
         })?;
 
-        let amplitude = values[1].parse::<f64>().map_err(|_| {
+        let amplitude = values[1].parse::<Numeric>().map_err(|_| {
             FrontendError::ParseError(format!(
                 "Invalid amplitude in sine voltage source '{name}': must be a number"
             ))
         })?;
 
-        let frequency = values[2].parse::<f64>().map_err(|_| {
+        let frequency = values[2].parse::<Numeric>().map_err(|_| {
             FrontendError::ParseError(format!(
                 "Invalid frequency in sine voltage source '{name}': must be a number"
             ))
@@ -74,7 +75,7 @@ impl ProcessSpiceElement for VSourceSinBundle {
 
         // Optional phase value
         let phase = match values.get(3) {
-            Some(phase_str) => phase_str.parse::<f64>().map_err(|_| {
+            Some(phase_str) => phase_str.parse::<Numeric>().map_err(|_| {
                 FrontendError::ParseError(format!(
                     "Invalid phase in sine voltage source '{name}': must be a number"
                 ))

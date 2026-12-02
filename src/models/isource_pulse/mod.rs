@@ -46,7 +46,6 @@ impl ISourcePulseBundle {
     /// # Returns
     ///
     /// A new `ISourcePulseBundle` object.
-    #[allow(clippy::too_many_arguments)]
     pub const fn new(
         name: Arc<str>,
         node0: Option<Variable>,

@@ -107,7 +107,6 @@ where
 ///
 /// # Returns
 /// Result from the matched closure
-#[allow(clippy::too_many_arguments)]
 pub fn match_three_terminal<T, F1, F2, F3, F4, F5, F6, F7, F8>(
     term1: Option<usize>,
     term2: Option<usize>,
