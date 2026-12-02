@@ -21,6 +21,7 @@ use num::{Complex, One, Zero};
 use thiserror::Error;
 
 // Re-export for convenience
+pub use commands::SimulationCommand;
 pub use integration::IntegrationMethod;
 pub use options::{IntegrationMethodEnum, SimulationOption};
 pub use preparation::prepare_simulation;
@@ -34,7 +35,6 @@ use crate::sim::op::OpSimulation;
 use crate::sim::tran::TranSimulation;
 use crate::solver::{Solver, SolverError};
 use crate::spot::*;
-use commands::SimulationCommand;
 use simulation_result::Sim;
 use simulation_result::SimulationResults;
 

@@ -21,8 +21,9 @@ use thiserror::Error;
 use splice::frontends::serde::{ProcessSerdeElement, SerdeCircuit, SerdeFormat};
 use splice::models::{Element, Variable};
 use splice::sim::Simulator;
-use splice::sim::{SimulatorError, simulation_result::SimulationResults};
+use splice::sim::{SimulatorError, SimulationCommand, simulation_result::SimulationResults};
 use splice::solver::{FaerSolver, FaerSparseSolver, NalgebraSolver, RSparseSolver, Solvers};
+use splice::solver::pipeline::{SolverInput, SolverOutput};
 
 // Import from modules directly (pub(crate) items accessible within crate)
 use splice::backends::{
@@ -71,6 +72,7 @@ fn run_sim<T: splice::solver::Solver>(
     sim.run()
 }
 
+// FIXME: This belongs to the network or Frontend
 /// Simple network server that handles circuit simulation requests
 /// Uses a single port (8080) for both receiving circuits and sending results
 fn network_loop(solver: Solvers) {
@@ -104,6 +106,7 @@ fn network_loop(solver: Solvers) {
     }
 }
 
+// FIXME: This belongs to the network or Frontend. It also does not follow the pipeline Style
 /// Handle a single network connection with request-response pattern
 fn handle_network_connection(
     stream: std::net::TcpStream,
@@ -173,6 +176,7 @@ fn handle_network_connection(
     Ok(())
 }
 
+// FIXME: This belongs to the SERDE F/E
 /// Convert SerdeCircuit to Simulation (extracted from NetworkFrontend)
 fn convert_serde_circuit_to_simulation(
     circuit: SerdeCircuit,
@@ -204,27 +208,17 @@ fn convert_serde_circuit_to_simulation(
 /// Follows the transformation pipeline pattern:
 /// CLI → Frontend → Simulation → Solver → Results → Backend → Output
 fn main() -> Result<()> {
-    // Stage 1: Parse CLI arguments
     let cli = Cli::parse();
     initialize_logging(cli.verbose)?;
-
-    // Special case: Network loop mode (bidirectional communication)
+    
     if cli.frontend == Frontends::Network && cli.backend == Backends::Network {
         network_loop(cli.solver);
     }
 
     info!("Splice - a blazingly fast circuit simulator");
-
-    // Stage 2: Create Frontend (CLI + Path → Frontend)
     let frontend = create_frontend(&cli)?;
-
-    // Stage 3: Build Simulation (Frontend → Simulation)
     let simulation = frontend.simulation()?;
-
-    // Stage 4: Prepare Simulation (coupled inductors, autotune)
     let prepared_sim = splice::sim::prepare_simulation(simulation, cli.autotune)?;
-
-    // Stage 5: Run Solver (Simulation → Results)
     let results = run_simulation(prepared_sim, cli.solver)
         .map_err(|e| miette::miette!(e))?;
 
@@ -289,9 +283,11 @@ fn create_frontend(cli: &Cli) -> Result<Box<dyn Frontend>> {
 
 /// Stage 5: Run simulation with specified solver
 ///
-/// # Transformation
+/// # Transformation Pipeline
 ///
-/// `Simulation + SolverType → SimulationResults`
+/// ```text
+/// Simulation → SolverInput → Simulator → SolverOutput → SimulationResults
+/// ```
 ///
 /// # Solver Options
 ///
@@ -305,12 +301,61 @@ fn run_simulation(
 ) -> Result<SimulationResults, SimulatorError> {
     info!("Simulate!");
     
+    // Use first command from simulation (or default to Op)
+    let command = simulation.commands.first().cloned().unwrap_or(SimulationCommand::Op);
+    
+    // Stage 5a: Build solver input
+    let input = SolverInput::from_simulation(simulation.clone(), command, None);
+    
+    // Stage 5b: Run solver pipeline
+    let output = run_solver_pipeline(input, solver_type)?;
+    
+    // Stage 5c: Convert output to results
+    let sim_result = output.into_simulation_result();
+    
+    Ok(SimulationResults {
+        results: vec![sim_result],
+        options: simulation.options,
+    })
+}
+
+/// Run solver using pipeline interface
+///
+/// # Transformation
+///
+/// `SolverInput + SolverType → SolverOutput`
+fn run_solver_pipeline(
+    input: SolverInput,
+    solver_type: Solvers,
+) -> Result<SolverOutput, SimulatorError> {
     match solver_type {
-        Solvers::Rsparse => run_sim::<RSparseSolver>(simulation),
-        Solvers::Nalgebra => run_sim::<NalgebraSolver>(simulation),
-        Solvers::Faer => run_sim::<FaerSolver>(simulation),
-        Solvers::FaerSparse => run_sim::<FaerSparseSolver>(simulation),
+        Solvers::Rsparse => run_sim_pipeline::<RSparseSolver>(input),
+        Solvers::Nalgebra => run_sim_pipeline::<NalgebraSolver>(input),
+        Solvers::Faer => run_sim_pipeline::<FaerSolver>(input),
+        Solvers::FaerSparse => run_sim_pipeline::<FaerSparseSolver>(input),
     }
+}
+
+/// Generic solver pipeline runner
+fn run_sim_pipeline<T: splice::solver::Solver + 'static>(
+    input: SolverInput,
+) -> Result<SolverOutput, SimulatorError> {
+    use splice::sim::Simulator;
+    
+    // Create simulator from input with specific solver type
+    let mut simulator: Simulator<T> = Simulator::from(input.simulation);
+    
+    // Run simulation
+    let results = simulator.run()?;
+    
+    // Convert to solver output
+    let mut outputs = SolverOutput::from_results(results);
+    
+    // Return first output (for single command execution)
+    Ok(outputs.pop().unwrap_or_else(|| SolverOutput::failed(
+        input.command,
+        0,
+    )))
 }
 
 /// Stage 6: Create Backend from CLI arguments
