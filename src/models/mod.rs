@@ -101,7 +101,7 @@ impl Serialize for Variable {
 
 impl Variable {
     /// Creates a new `Variable` object.
-    pub fn new(name: Arc<str>, unit: Unit, index: usize) -> Self {
+    pub const fn new(name: Arc<str>, unit: Unit, index: usize) -> Self {
         Self(name, unit, index)
     }
 
@@ -109,11 +109,11 @@ impl Variable {
         self.0.clone()
     }
 
-    pub fn unit(&self) -> Unit {
+    pub const fn unit(&self) -> Unit {
         self.1
     }
 
-    pub fn idx(&self) -> usize {
+    pub const fn idx(&self) -> usize {
         self.2
     }
 

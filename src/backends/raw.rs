@@ -11,7 +11,7 @@ impl Backend for RawBackend {
 }
 
 impl RawBackend {
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         Self {}
     }
 }

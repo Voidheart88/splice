@@ -50,12 +50,12 @@ pub struct VariableBuilder {
 
 impl VariableBuilder {
     /// Create a new variable builder
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         Self { next_index: 0 }
     }
 
     /// Create a new variable builder with a starting index
-    pub fn with_index(start: usize) -> Self {
+    pub const fn with_index(start: usize) -> Self {
         Self { next_index: start }
     }
 

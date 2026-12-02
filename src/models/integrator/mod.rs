@@ -170,7 +170,7 @@ impl IntegratorBundle {
     }
 
     /// Resets the integrator to its initial condition.
-    pub fn reset(&mut self) {
+    pub const fn reset(&mut self) {
         self.previous_output = self.initial_condition;
     }
 

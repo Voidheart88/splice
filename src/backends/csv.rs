@@ -24,7 +24,7 @@ impl CsvBackend {
     /// # Returns
     ///
     /// A new instance of `CsvBackend`.
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         Self {}
     }
 

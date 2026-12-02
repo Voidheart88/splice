@@ -27,17 +27,17 @@ pub struct VariableBuilder {
 
 impl VariableBuilder {
     /// Create a new variable builder
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         Self { next_index: 0 }
     }
 
     /// Create a new variable builder with existing state
-    pub fn with_index(next_index: usize) -> Self {
+    pub const fn with_index(next_index: usize) -> Self {
         Self { next_index }
     }
 
     /// Get the next available index
-    pub fn next_index(&self) -> usize {
+    pub const fn next_index(&self) -> usize {
         self.next_index
     }
 

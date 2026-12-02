@@ -60,7 +60,7 @@ impl ResistorBundle {
     }
 
     /// Returns the value of the resistor.
-    pub fn value(&self) -> Numeric {
+    pub const fn value(&self) -> Numeric {
         self.value
     }
 

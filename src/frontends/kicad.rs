@@ -129,7 +129,7 @@ pub struct KicadFrontend {
 }
 
 impl KicadFrontend {
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         Self { pth: String::new() }
     }
 
