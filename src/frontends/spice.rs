@@ -40,6 +40,15 @@ use crate::spot::*;
 #[grammar = "frontends/pest/spice.pest"]
 pub struct SpiceParser;
 
+/// Result of processing SPICE directives
+/// Contains all components extracted from the netlist
+pub struct SpiceComponents {
+    pub elements: Vec<Element>,
+    pub variables: Vec<Variable>,
+    pub commands: Vec<SimulationCommand>,
+    pub options: Vec<SimulationOption>,
+}
+
 #[derive(Debug)]
 pub struct SpiceFrontend {
     pth: String,
@@ -104,7 +113,12 @@ impl Frontend for SpiceFrontend {
         let tokens = self.parse_tokens(&circuit_string)?;
 
         // Stage 3: Process directives (tokens → elements + commands + options)
-        let (elements, variables, commands, options) = self.process_directives(tokens)?;
+        let SpiceComponents {
+            elements,
+            variables,
+            commands,
+            options,
+        } = self.process_directives(tokens)?;
 
         // Stage 4: Validate
         trace!("Check Schematic!");
@@ -129,18 +143,7 @@ impl SpiceFrontend {
     }
 
     /// Process all directives and extract components
-    fn process_directives(
-        &self,
-        tokens: Pair<Rule>,
-    ) -> Result<
-        (
-            Vec<Element>,
-            Vec<Variable>,
-            Vec<SimulationCommand>,
-            Vec<SimulationOption>,
-        ),
-        FrontendError,
-    > {
+    fn process_directives(&self, tokens: Pair<Rule>) -> Result<SpiceComponents, FrontendError> {
         let mut commands = Vec::new();
         let mut options = Vec::new();
         let mut elements = Vec::new();
@@ -161,7 +164,12 @@ impl SpiceFrontend {
                 )
             })?;
 
-        Ok((elements, variables, commands, options))
+        Ok(SpiceComponents {
+            elements,
+            variables,
+            commands,
+            options,
+        })
     }
     pub fn new(pth: String) -> Self {
         Self { pth }

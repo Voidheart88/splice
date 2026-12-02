@@ -25,6 +25,15 @@ use crate::spot::Numeric;
 use num::Complex;
 use serde::Serialize;
 
+// Type aliases for complex AC and transient data types
+/// AC analysis data: (frequency, [(variable, complex_value), ...])
+type AcDataPoint = (Variable, Complex<Numeric>);
+type AcDataSlice<'a> = &'a [(Numeric, Vec<AcDataPoint>)];
+
+/// Transient analysis data: (time, [(variable, value), ...])
+type TranDataPoint = (Variable, Numeric);
+type TranDataSlice<'a> = &'a [(Numeric, Vec<TranDataPoint>)];
+
 /// Backend-agnostic output data structure
 ///
 /// This is the intermediate representation between simulation results
@@ -199,7 +208,7 @@ fn prepare_dc_output(data: &[Vec<(Variable, Numeric)>]) -> OutputData {
 }
 
 /// Transform transient analysis results
-pub fn prepare_tran_output(data: &[(Numeric, Vec<(Variable, Numeric)>)]) -> OutputData {
+pub fn prepare_tran_output(data: TranDataSlice) -> OutputData {
     if data.is_empty() {
         return OutputData::new("tran".to_string(), vec![], vec![], None);
     }
@@ -232,7 +241,7 @@ pub fn prepare_tran_output(data: &[(Numeric, Vec<(Variable, Numeric)>)]) -> Outp
 }
 
 /// Transform AC analysis results
-fn prepare_ac_output(data: &[(Numeric, Vec<(Variable, Complex<Numeric>)>)]) -> OutputData {
+fn prepare_ac_output(data: AcDataSlice) -> OutputData {
     if data.is_empty() {
         return OutputData::new("ac".to_string(), vec![], vec![], None);
     }
