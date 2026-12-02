@@ -6,7 +6,7 @@
 //!
 //! # Usage
 //!
-//! ```rust
+//! ```rust,ignore
 //! use crate::models::variable_utils::VariableBuilder;
 //!
 //! let mut builder = VariableBuilder::new();

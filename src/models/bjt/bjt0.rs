@@ -90,16 +90,14 @@ impl Bjt0Bundle {
         let beta = self.value.beta; // Current gain
 
         // Calculate diode conductances for BE and BC junctions
-        // FIXME: Magic Numbers of specific types must come from SPOT since their type can change
-        let g_be = if v_be > -100.0 {
+        let g_be = if v_be > crate::spot::BJT_MIN_JUNCTION_VOLTAGE {
             // Avoid numerical overflow
             (is * (Numeric::exp(v_be / (n * UT)) - Numeric::one())) / (n * UT)
         } else {
             Numeric::zero()
         };
 
-        // FIXME: Magic Numbers of specific types must come from SPOT since their type can change
-        let g_bc = if v_bc > -100.0 {
+        let g_bc = if v_bc > crate::spot::BJT_MIN_JUNCTION_VOLTAGE {
             // Avoid numerical overflow
             (is * (Numeric::exp(v_bc / (n * UT)) - Numeric::one())) / (n * UT)
         } else {
@@ -107,15 +105,13 @@ impl Bjt0Bundle {
         };
 
         // Calculate transistor action components
-        // FIXME: Magic Numbers of specific types must come from SPOT since their type can change
-        let g_m = if v_be > -100.0 {
+        let g_m = if v_be > crate::spot::BJT_MIN_JUNCTION_VOLTAGE {
             (is * Numeric::exp(v_be / (n * UT))) / (n * UT) * beta
         } else {
             Numeric::zero()
         };
 
         // Use terminal_utils for clean terminal matching
-        // FIXME: please make types for functions like this -> thats horrible to read and someone tryed to not use match here
         match_three_terminal(
             self.b_idx(),
             self.c_idx(),
@@ -185,16 +181,14 @@ impl Bjt0Bundle {
         let beta = self.value.beta; // Current gain
 
         // Calculate diode currents for BE and BC junctions
-        // FIXME: Magic Numbers of specific types must come from SPOT since their type can change
-        let i_be = if v_be > -100.0 {
+        let i_be = if v_be > crate::spot::BJT_MIN_JUNCTION_VOLTAGE {
             // Avoid numerical overflow
             is * (Numeric::exp(v_be / (n * UT)) - Numeric::one())
         } else {
             Numeric::zero()
         };
 
-        // FIXME: Magic Numbers of specific types must come from SPOT since their type can change
-        let i_bc = if v_bc > -100.0 {
+        let i_bc = if v_bc > crate::spot::BJT_MIN_JUNCTION_VOLTAGE {
             // Avoid numerical overflow
             is * (Numeric::exp(v_bc / (n * UT)) - Numeric::one())
         } else {
@@ -202,8 +196,7 @@ impl Bjt0Bundle {
         };
 
         // Calculate transistor action current
-        // FIXME: Magic Numbers of specific types must come from SPOT since their type can change
-        let i_c = if v_be > -100.0 {
+        let i_c = if v_be > crate::spot::BJT_MIN_JUNCTION_VOLTAGE {
             is * Numeric::exp(v_be / (n * UT)) * beta
         } else {
             Numeric::zero()

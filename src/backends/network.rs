@@ -42,24 +42,26 @@ impl NetworkBackend {
         Self { stream }
     }
 
+    fn build_network_variables(
+        variables: &[crate::backends::pipeline::OutputVariable],
+        row: &[crate::spot::Numeric],
+    ) -> Vec<NetworkVariable> {
+        variables
+            .iter()
+            .zip(row.iter())
+            .map(|(var, &value)| NetworkVariable {
+                name: var.name.clone(),
+                unit: var.unit.clone(),
+                value,
+            })
+            .collect()
+    }
+
     fn convert_output_data(&self, data: &OutputData) -> Result<NetworkResponse, BackendError> {
-        // Convert OutputData to network format
-        // FIXME: This map is too convoluted 
-        let variables: Vec<NetworkVariable> = data
+        let variables = data
             .data
             .first()
-            .map(|first_row| {
-                data.variables
-                    .iter()
-                    .zip(first_row.iter())
-                    .map(|(var, &value)| NetworkVariable {
-                        name: var.name.clone(),
-                        unit: var.unit.clone(),
-                        value,
-                    })
-                    .collect()
-            })
-            .unwrap_or_default();
+            .map_or_else(Vec::new, |row| Self::build_network_variables(&data.variables, row));
 
         let result = NetworkSimulationResult {
             r#type: data.analysis_type.clone(),

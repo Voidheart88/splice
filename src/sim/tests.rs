@@ -1,4 +1,4 @@
-// FIXME: There is a tests folder -> why is here a test module?!
+//! Simulation tests
 
 use std::sync::Arc;
 
@@ -589,11 +589,9 @@ fn test_rc_sinusoidal_tran() {
 
     // Test at t = 0.025s (1/4 period at 100Hz)
     let test_time = 0.025; // 25ms = 1/4 of 100Hz period (10ms)
-    // FIXME: use mul_add
-    let expected_input = dc_offset + amplitude * (omega * test_time).sin();
-    // FIXME: use mul_add
-    let expected_output =
-        dc_offset + amplitude * attenuation * (omega * test_time + phase_shift).sin();
+    let expected_input = (amplitude as Numeric).mul_add((omega * test_time).sin(), dc_offset);
+    let expected_output = (amplitude * attenuation)
+        .mul_add(omega.mul_add(test_time, phase_shift).sin(), dc_offset);
 
     // Find the result closest to the test time
     if let Some(&(time, ref values)) = tran_results
@@ -831,8 +829,7 @@ fn test_ac_rc_cutoff_frequency() {
         if prev_mag > 0.707 && magnitude < 0.707 {
             // Linear interpolation to find exact cutoff frequency
             let ratio = (0.707 - prev_mag) / (magnitude - prev_mag);
-            // FIXME: use mul_add
-            let cutoff_freq = prev_freq + ratio * (freq - prev_freq);
+            let cutoff_freq = ratio.mul_add(freq - prev_freq, prev_freq);
 
             println!("Measured cutoff frequency: {:.2} Hz", cutoff_freq);
             println!("Magnitude at cutoff: {:.4}", magnitude);

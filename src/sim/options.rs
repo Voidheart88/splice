@@ -49,7 +49,11 @@ impl IntegrationMethodEnum {
             Self::BackwardEuler => Box::new(BackwardEuler::new(delta_t)),
             Self::ForwardEuler => Box::new(ForwardEuler::new(delta_t)),
             Self::Trapezoidal => Box::new(Trapezoidal::new(delta_t)),
-            Self::GearBdf { order } => Box::new(BDF::new(delta_t, *order)),
+            Self::GearBdf { order } => Box::new(BDF::new(
+                delta_t,
+                crate::sim::integration::IntegrationOrder::try_from(*order)
+                    .unwrap_or(crate::sim::integration::IntegrationOrder::First),
+            )),
         }
     }
 

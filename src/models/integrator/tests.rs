@@ -280,8 +280,8 @@ fn test_integrator_simulation_step() {
         // Update previous output for next step
         integrator.previous_output = expected_output;
 
-        // FIXME: refactor this please! #[allow(clippy::suboptimal_flops)] is not allowed!
-        let diff = integrator.previous_output() - (step as Numeric + 1.0) * delta_t;
+        let expected = (step as Numeric + 1.0) * delta_t;
+        let diff = integrator.previous_output() - expected;
         assert!(diff.abs() < 1e-10);
     }
 }

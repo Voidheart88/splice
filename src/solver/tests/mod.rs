@@ -67,15 +67,19 @@ pub fn generate_solvable_system_seeded(
             l[i][j] = val;
         }
 
-        let mut a = vec![vec![Numeric::zero(); n]; n];
-        // FIXME: needless range loop
-        for i in 0..n {
-            for j in 0..n {
-                for k in 0..n {
-                    a[i][j] = l[i][k].mul_add(l[j][k], a[i][j]);
-                }
-            }
-        }
+        let a: Vec<Vec<Numeric>> = (0..n)
+            .map(|i| {
+                (0..n)
+                    .map(|j| {
+                        l[i].iter()
+                            .zip(l[j].iter())
+                            .fold(Numeric::zero(), |acc, (&lik, &ljk)| {
+                                lik.mul_add(ljk, acc)
+                            })
+                    })
+                    .collect()
+            })
+            .collect();
 
         let x_true: Vec<Numeric> = (0..n).map(|_| rng.random_range(-5.0..5.0)).collect();
 
@@ -98,10 +102,8 @@ fn calculate_f(x: &[Numeric]) -> Vec<Numeric> {
     let x0 = x[0];
     let x1 = x[1];
 
-    // FIXME: use mul_add
-    let f0 = x0.powi(2) + x1.powi(2) - 4.0;
-    // FIXME: use mul_add
-    let f1 = x0 - x1.powi(2) - 1.0;
+    let f0 = x0.mul_add(x0, x1.mul_add(x1, -4.0));
+    let f1 = (-x1).mul_add(x1, x0 - 1.0);
 
     vec![f0, f1]
 }

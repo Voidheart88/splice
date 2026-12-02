@@ -79,7 +79,7 @@ impl<SO: Solver> Simulator<SO> {
     /// Returns the integration method to use for transient simulation
     /// Defaults to `BackwardEuler` for stability
     fn get_integration_method(&self) -> IntegrationMethodEnum {
-        self.options // FIXME: Is it realy necessary to iter throug options? Would'nt a HashMap be better here?
+        self.options
             .iter()
             .find_map(|opt| {
                 if let SimulationOption::IntegrationMethod(method) = opt {
@@ -94,7 +94,7 @@ impl<SO: Solver> Simulator<SO> {
     /// Returns the GMIN value (minimum conductance to ground)
     /// Defaults to 1e-12 S if not specified
     fn get_gmin(&self) -> Numeric {
-        self.options // FIXME: Is it realy necessary to iter throug options? Would'nt a HashMap be better here?
+        self.options
             .iter()
             .find_map(|opt| {
                 if let SimulationOption::GMin(value) = opt {
@@ -109,7 +109,7 @@ impl<SO: Solver> Simulator<SO> {
     /// Returns the RSHUNT value (shunt resistance to ground)
     /// Defaults to 1e9 Ω if not specified
     fn get_rshunt(&self) -> Numeric {
-        self.options // FIXME: Is it realy necessary to iter throug options? Would'nt a HashMap be better here?
+        self.options
             .iter()
             .find_map(|opt| {
                 if let SimulationOption::RShunt(value) = opt {
@@ -126,17 +126,15 @@ impl<SO: Solver> Simulator<SO> {
         self.init_solver();
 
         let commands = self.commands.clone();
-        let mut results = SimulationResults {
-            options: self.options.clone(),
-            ..Default::default()
-        };
-        // FIXME: This hould be a functional Iterator
-        for com in commands {
-            let res = self.execute_command(&com)?;
-            results.results.push(res);
-        }
+        let results_vec = commands
+            .iter()
+            .map(|com| self.execute_command(com))
+            .collect::<Result<Vec<_>, _>>()?;
 
-        Ok(results)
+        Ok(SimulationResults {
+            results: results_vec,
+            options: self.options.clone(),
+        })
     }
 
     fn init_solver(&mut self) {
@@ -306,20 +304,15 @@ impl<SO: Solver> Simulator<SO> {
         }
 
         // Add conductance from each node to ground (node 0)
-        // We iterate over all variables (nodes) and add g_total to the diagonal
-        // FIXME: This should be a functional Iterator
-        for (idx, _var) in self.vars.iter().enumerate() {
-            // Skip ground node (index 0)
-            if idx > 0 {
-                self.solver.insert_a(&(idx, idx, g_total));
-            }
-        }
+        // Skip ground node (index 0)
+        (1..self.vars.len()).for_each(|idx| {
+            self.solver.insert_a(&(idx, idx, g_total));
+        });
     }
 
     pub(crate) fn generate_initial_guess(&self) -> Vec<Numeric> {
         let len = self.vars.len();
         let mut acc = vec![0.0; len];
-        // FIXME: This nests too deep
         self.elements.iter().for_each(|element| {
             let mut local_guess = vec![0.0; len];
             match element {
@@ -410,9 +403,13 @@ impl<SO: Solver> Simulator<SO> {
     /// Updates capacitor voltages after each time step for proper transient simulation
     /// This is crucial for correct integration of capacitor behavior
     fn update_capacitor_voltages(&mut self, x_vec: &[Numeric]) {
-        // FIXME: This should be a functional Iterator
-        for element in &mut self.elements {
-            if let Element::Capacitor(cap) = element {
+        self.elements
+            .iter_mut()
+            .filter_map(|element| match element {
+                Element::Capacitor(cap) => Some(cap),
+                _ => None,
+            })
+            .for_each(|cap| {
                 // Calculate voltage across capacitor: V = V(node0) - V(node1)
                 let v_node0 = cap
                     .node0
@@ -427,62 +424,55 @@ impl<SO: Solver> Simulator<SO> {
                 // Always update with the actual voltage across the capacitor
                 // This works for both OP initialization and transient steps
                 cap.update_previous_voltage(voltage_across);
-            }
-        }
+            });
     }
 
     /// This is crucial for correct integration of inductor behavior
     fn update_inductor_currents(&mut self, x_vec: &[Numeric], delta_t: &Numeric) {
         // First, collect all inductor currents
-        let mut inductor_currents: HashMap<Arc<str>, Numeric> = HashMap::new();
+        let inductor_currents: HashMap<Arc<str>, Numeric> = self
+            .elements
+            .iter()
+            .filter_map(|element| match element {
+                Element::Inductor(ind) => {
+                    let v_node0 = ind
+                        .node0
+                        .as_ref()
+                        .map_or_else(Numeric::zero, |n| x_vec[n.idx()]);
+                    let v_node1 = ind
+                        .node1
+                        .as_ref()
+                        .map_or_else(Numeric::zero, |n| x_vec[n.idx()]);
+                    let voltage_across = v_node0 - v_node1;
+                    let equivalent_conductance = delta_t / ind.value;
+                    let current = voltage_across * equivalent_conductance;
+                    Some((ind.name.clone(), current))
+                }
+                _ => None,
+            })
+            .collect();
 
-        // FIXME: This should be a functional Iterator
-        for element in &self.elements {
-            if let Element::Inductor(ind) = element {
-                // Calculate current through inductor using the equivalent conductance
-                // I = G * (V(node0) - V(node1)), where G = Δt/L
-                let v_node0 = ind
-                    .node0
-                    .as_ref()
-                    .map_or_else(Numeric::zero, |n| x_vec[n.idx()]);
-                let v_node1 = ind
-                    .node1
-                    .as_ref()
-                    .map_or_else(Numeric::zero, |n| x_vec[n.idx()]);
-                let voltage_across = v_node0 - v_node1;
-
-                // The equivalent conductance is Δt/L, so current = (Δt/L) * voltage
-                // But we need to extract the actual current from the solution
-                // In MNA, the current through the inductor is related to the voltage difference
-                // For a transient simulation, we can calculate the current as:
-                // I = (V(node0) - V(node1)) * (Δt / L)
-                // However, since we're using backward Euler, the current is actually:
-                // I_current = I_prev + (Δt / L) * (V_current - V_prev)
-                // But for updating, we just need the current through the inductor
-
-                // For now, we'll use a simplified approach and calculate current from voltage
-                // This is an approximation and may need refinement
-                let equivalent_conductance = delta_t / ind.value;
-                let current = voltage_across * equivalent_conductance;
-
-                inductor_currents.insert(ind.name.clone(), current);
-            }
-        }
-
-        // FIXME: This should be a functional Iterator
         // Update inductor currents
-        for element in &mut self.elements {
-            if let Element::Inductor(ind) = element
-                && let Some(&current) = inductor_currents.get(&ind.name)
-            {
-                ind.update_previous_current(current);
-            }
-        }
+        self.elements
+            .iter_mut()
+            .filter_map(|element| match element {
+                Element::Inductor(ind) => Some(ind),
+                _ => None,
+            })
+            .for_each(|ind| {
+                if let Some(&current) = inductor_currents.get(&ind.name) {
+                    ind.update_previous_current(current);
+                }
+            });
 
-        // FIXME: This should be a functional Iterator
         // Update coupled inductor currents
-        for element in &mut self.elements {
-            if let Element::CoupledInductors(coupled) = element {
+        self.elements
+            .iter_mut()
+            .filter_map(|element| match element {
+                Element::CoupledInductors(coupled) => Some(coupled),
+                _ => None,
+            })
+            .for_each(|coupled| {
                 let inductor1_name = coupled.inductor1();
                 let inductor2_name = coupled.inductor2();
 
@@ -492,8 +482,7 @@ impl<SO: Solver> Simulator<SO> {
                 ) {
                     coupled.update_previous_currents(current1, current2);
                 }
-            }
-        }
+            });
     }
 }
 

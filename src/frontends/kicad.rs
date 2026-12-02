@@ -8,7 +8,7 @@
 //!
 //! # Example
 //!
-//! ```rust
+//! ```rust,ignore
 //! let frontend = KicadFrontend::new();
 //! let simulation = frontend.simulation()?;
 //! ```

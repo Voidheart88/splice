@@ -47,18 +47,17 @@ impl<SO: Solver> DcSimulation<SO> for Simulator<SO> {
             .and_then(get_vsource_value)
             .expect("Element should be a VSource");
 
-        let mut dc_results = Vec::new();
-        let mut voltage = *vstart;
-
         // DC sweep voltage loop
-        // FIXME: Find a way to fix this without allow: clippy lint
-        while voltage <= *vstop {
-            if let Element::VSource(source) = &mut self.elements[vsource1_idx] {
-                source.set_voltage(voltage);
-            }
-            dc_results.push(self.find_op()?);
-            voltage += vstep;
-        }
+        let steps = ((*vstop - *vstart) / *vstep).floor() as usize;
+        let dc_results = (0..=steps)
+            .map(|i| {
+                let voltage = (i as Numeric).mul_add(*vstep, *vstart);
+                if let Element::VSource(source) = &mut self.elements[vsource1_idx] {
+                    source.set_voltage(voltage);
+                }
+                self.find_op()
+            })
+            .collect::<Result<Vec<_>, _>>()?;
 
         // Reset source voltage after sweep
         if let Element::VSource(source) = &mut self.elements[vsource1_idx] {

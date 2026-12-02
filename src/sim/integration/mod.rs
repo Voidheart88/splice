@@ -25,6 +25,41 @@ pub use trapezoidal::Trapezoidal;
 
 use crate::spot::Numeric;
 
+/// Order of an integration method (1 through 6)
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum IntegrationOrder {
+    First = 1,
+    Second = 2,
+    Third = 3,
+    Fourth = 4,
+    Fifth = 5,
+    Sixth = 6,
+}
+
+impl IntegrationOrder {
+    /// Returns the numeric order as `usize`
+    #[must_use]
+    pub const fn as_usize(self) -> usize {
+        self as usize
+    }
+}
+
+impl TryFrom<usize> for IntegrationOrder {
+    type Error = ();
+
+    fn try_from(value: usize) -> Result<Self, Self::Error> {
+        match value {
+            1 => Ok(Self::First),
+            2 => Ok(Self::Second),
+            3 => Ok(Self::Third),
+            4 => Ok(Self::Fourth),
+            5 => Ok(Self::Fifth),
+            6 => Ok(Self::Sixth),
+            _ => Err(()),
+        }
+    }
+}
+
 /// Trait for integration methods used in transient simulation
 /// This trait abstracts the mathematical operations needed for different
 /// numerical integration methods
@@ -65,9 +100,7 @@ pub trait IntegrationMethod {
     fn is_implicit(&self) -> bool;
 
     /// Returns the order of the integration method
-    /// For BDF methods: BDF1=1, BDF2=2, etc.
-    /// For single-step methods: returns 1
-    fn order(&self) -> usize; // FIXME: This should be an enum, since it holds only a finite range of values 
+    fn order(&self) -> IntegrationOrder;
 
     /// Indicates whether this method is a multi-step method
     /// Multi-step methods require history from multiple previous time steps
@@ -122,5 +155,5 @@ pub trait MultiStepMethod: IntegrationMethod {
 /// Default integration method used when none is specified
 /// This is typically Backward Euler for stability
 pub fn default_integration_method() -> impl IntegrationMethod {
-    BackwardEuler::new(1e-6) // Default time step FIXME: which schould be of numeric type 
+    BackwardEuler::new(crate::spot::DEFAULT_TIMESTEP)
 }

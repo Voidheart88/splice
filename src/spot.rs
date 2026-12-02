@@ -3,13 +3,32 @@ use num::Complex;
 pub type Numeric = f64;
 pub type ComplexNumeric = Complex<Numeric>;
 
-// FIXME: Are these pub const really necessary to be pub?
+/// Zero
+pub const NUMERIC_ZERO: Numeric = 0.0;
+
+/// One
+pub const NUMERIC_ONE: Numeric = 1.0;
+
+/// Two
+pub const NUMERIC_TWO: Numeric = 2.0;
 
 /// Ten
 pub const NUMERIC_TEN: Numeric = 10.0;
 
-/// Two
-pub const NUMERIC_TWO: Numeric = 2.0;
+/// Pi
+pub const NUMERIC_PI: Numeric = std::f64::consts::PI;
+
+/// Default timestep for transient simulation
+pub const DEFAULT_TIMESTEP: Numeric = 1e-6;
+
+/// Autotune timestep divisor (fraction of smallest time constant)
+pub(crate) const AUTOTUNE_TIMESTEP_DIVISOR: Numeric = 20.0;
+
+/// Autotune wide frequency ratio threshold for decade sweep
+pub(crate) const AUTOTUNE_WIDE_FREQ_RATIO: Numeric = 100.0;
+
+/// Minimum junction voltage threshold for BJT Ebers-Moll overflow guard
+pub(crate) const BJT_MIN_JUNCTION_VOLTAGE: Numeric = -100.0;
 
 /// Boltzmann constant J/K
 pub const KB: Numeric = 1.380_649e-23;

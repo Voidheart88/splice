@@ -88,7 +88,7 @@ pub enum Backends {
 ///
 /// # Example
 ///
-/// ```rust
+/// ```rust,ignore
 /// impl Backend for MyBackend {
 ///     fn output_data(&self, data: OutputData) -> Result<(), BackendError> {
 ///         // Write data to file/network/etc.

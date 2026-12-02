@@ -53,8 +53,8 @@ impl IntegrationMethod for ForwardEuler {
         false
     }
 
-    fn order(&self) -> usize {
-        1 // FIXME: should be an enum
+    fn order(&self) -> super::IntegrationOrder {
+        super::IntegrationOrder::First
     }
 
     fn is_multistep(&self) -> bool {

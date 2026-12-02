@@ -1,6 +1,7 @@
 // Integration tests for different integration methods
 use crate::sim::integration::{
-    BDF, BackwardEuler, ForwardEuler, IntegrationMethod, MultiStepMethod, Trapezoidal,
+    BDF, BackwardEuler, ForwardEuler, IntegrationMethod, IntegrationOrder, MultiStepMethod,
+    Trapezoidal,
 };
 
 #[test]
@@ -62,7 +63,7 @@ fn test_backward_euler_implicit() {
 #[test]
 fn test_backward_euler_order() {
     let method = BackwardEuler::new(1e-6);
-    assert_eq!(method.order(), 1);
+    assert_eq!(method.order(), IntegrationOrder::First);
 }
 
 #[test]
@@ -76,7 +77,7 @@ fn test_forward_euler() {
     let method = ForwardEuler::new(1e-6);
     assert_eq!(method.name(), "Forward Euler");
     assert!(!method.is_implicit());
-    assert_eq!(method.order(), 1);
+    assert_eq!(method.order(), IntegrationOrder::First);
     assert!(!method.is_multistep());
 }
 
@@ -85,7 +86,7 @@ fn test_trapezoidal() {
     let method = Trapezoidal::new(1e-6);
     assert_eq!(method.name(), "Trapezoidal");
     assert!(method.is_implicit());
-    assert_eq!(method.order(), 2);
+    assert_eq!(method.order(), IntegrationOrder::Second);
     assert!(!method.is_multistep());
 
     // For Trapezoidal: G_eq = 2C/delta_t
@@ -96,18 +97,18 @@ fn test_trapezoidal() {
 
 #[test]
 fn test_bdf1() {
-    let method = BDF::new(1e-6, 1);
+    let method = BDF::new(1e-6, IntegrationOrder::First);
     assert_eq!(method.name(), "BDF1");
-    assert_eq!(method.order(), 1);
+    assert_eq!(method.order(), IntegrationOrder::First);
     assert!(method.is_implicit());
     assert!(method.is_multistep());
 }
 
 #[test]
 fn test_bdf2() {
-    let method = BDF::new(1e-6, 2);
+    let method = BDF::new(1e-6, IntegrationOrder::Second);
     assert_eq!(method.name(), "BDF2");
-    assert_eq!(method.order(), 2);
+    assert_eq!(method.order(), IntegrationOrder::Second);
     assert!(method.is_implicit());
     assert!(method.is_multistep());
 
@@ -115,23 +116,22 @@ fn test_bdf2() {
     let c = 1e-9;
     let g = method.capacitor_equivalent_conductance(c);
     // (4/3) * 1e-9 / 1e-6 = (4/3) * 1e-3 ≈ 1.333e-3
-    // FIXME: use mul_add
-    let diff = g - 4.0 / 3.0 * 1e-3;
+    let diff = (-4.0_f64 / 3.0).mul_add(1e-3, g);
     assert!(diff.abs() < 1e-10);
 }
 
 #[test]
 fn test_bdf3() {
-    let method = BDF::new(1e-6, 3);
+    let method = BDF::new(1e-6, IntegrationOrder::Third);
     assert_eq!(method.name(), "BDF3");
-    assert_eq!(method.order(), 3);
+    assert_eq!(method.order(), IntegrationOrder::Third);
     assert!(method.is_implicit());
     assert!(method.is_multistep());
 }
 
 #[test]
 fn test_bdf_history() {
-    let mut method = BDF::new(1e-6, 3);
+    let mut method = BDF::new(1e-6, IntegrationOrder::Third);
 
     // Push history values
     // Note: push_capacitor_history inserts at position 0 (most recent first)
@@ -165,7 +165,7 @@ fn test_bdf_history() {
 
 #[test]
 fn test_bdf_truncation() {
-    let mut method = BDF::new(1e-6, 2);
+    let mut method = BDF::new(1e-6, IntegrationOrder::Second);
 
     // Push more history values than order
     method.push_capacitor_history(1.0);
@@ -190,7 +190,7 @@ fn test_bdf_truncation() {
 
 #[test]
 fn test_bdf_clear_history() {
-    let mut method = BDF::new(1e-6, 2);
+    let mut method = BDF::new(1e-6, IntegrationOrder::Second);
     method.push_capacitor_history(1.0);
     method.push_capacitor_history(0.9);
     assert_eq!(method.capacitor_history().len(), 2);
@@ -202,18 +202,18 @@ fn test_bdf_clear_history() {
 #[test]
 fn test_bdf_coefficients() {
     // BDF1: y(t+dt) - y(t) = dt*f
-    let coeffs1 = BDF::bdf_coefficients(1);
+    let coeffs1 = BDF::bdf_coefficients(IntegrationOrder::First);
     assert!((coeffs1[0] - 1.0).abs() < 1e-10);
     assert!((coeffs1[1] - (-1.0)).abs() < 1e-10);
 
     // BDF2: (4/3)*y(t+dt) - (1/3)*y(t) = (2/3)*dt*f
-    let coeffs2 = BDF::bdf_coefficients(2);
+    let coeffs2 = BDF::bdf_coefficients(IntegrationOrder::Second);
     assert!((coeffs2[0] - 4.0 / 3.0).abs() < 1e-10);
     assert!((coeffs2[1] - (-1.0 / 3.0)).abs() < 1e-10);
     assert!((coeffs2[2] - (-1.0)).abs() < 1e-10);
 
     // BDF3: (18/11)*y(t+dt) - (9/11)*y(t) + (2/11)*y(t-dt) = (6/11)*dt*f
-    let coeffs3 = BDF::bdf_coefficients(3);
+    let coeffs3 = BDF::bdf_coefficients(IntegrationOrder::Third);
     assert!((coeffs3[0] - 18.0 / 11.0).abs() < 1e-10);
     assert!((coeffs3[1] - (-9.0 / 11.0)).abs() < 1e-10);
     assert!((coeffs3[2] - 2.0 / 11.0).abs() < 1e-10);
@@ -228,7 +228,7 @@ fn test_integration_method_default() {
 
 #[test]
 fn test_bdf_history_contribution() {
-    let method = BDF::new(1e-6, 2);
+    let method = BDF::new(1e-6, IntegrationOrder::Second);
     let c = 1e-9;
 
     let contribution = method.capacitor_history_contribution(c);

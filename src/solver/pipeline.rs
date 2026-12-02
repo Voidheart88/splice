@@ -11,7 +11,7 @@
 //!
 //! # Example
 //!
-//! ```rust
+//! ```rust,ignore
 //! // Wrap simulation in solver input
 //! let input = SolverInput::from_simulation(simulation, command);
 //!

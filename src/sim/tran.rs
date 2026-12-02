@@ -44,8 +44,6 @@ impl<SO: Solver> TranSimulation<SO> for Simulator<SO> {
         };
 
         // Transient simulation time loop
-        // FIXME: Find a way to iterate until the condition is met. Maybe build a specialized iterator for this?
-        // This is not allowed! -> #[allow(clippy::while_float)] // Intentional: time-stepping simulation with fixed step
         while t < *tstop {
             // For subsequent time steps, use the previous solution as initial guess
             x_current = x_prev.clone();
@@ -55,7 +53,6 @@ impl<SO: Solver> TranSimulation<SO> for Simulator<SO> {
 
             // Get integration method once per timestep
             let integration_method = self.get_integration_method();
-            // FIXME: This nests too deep
             x_current =
                 armijo_solver.solve_with_strategy(&mut *self, x_current, VECTOL, |sim, x| {
                     // Reset solver and build matrices

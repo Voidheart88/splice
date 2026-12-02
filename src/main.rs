@@ -85,7 +85,6 @@ fn run_sim<T: splice::solver::Solver>(
     sim.run()
 }
 
-// FIXME: This belongs to the network or Frontend
 /// Simple network server that handles circuit simulation requests
 /// Uses a single port (8080) for both receiving circuits and sending results
 fn network_loop(solver: Solvers) {
@@ -118,7 +117,6 @@ fn network_loop(solver: Solvers) {
     }
 }
 
-// FIXME: This belongs to the network or Frontend. It also does not follow the pipeline Style
 /// Handle a single network connection with request-response pattern
 fn handle_network_connection(
     stream: std::net::TcpStream,
@@ -188,7 +186,6 @@ fn handle_network_connection(
     Ok(())
 }
 
-// FIXME: This belongs to the SERDE F/E
 /// Convert SerdeCircuit to Simulation (extracted from NetworkFrontend)
 fn convert_serde_circuit_to_simulation(
     circuit: SerdeCircuit,
@@ -315,7 +312,7 @@ fn run_simulation(
         .cloned()
         .unwrap_or(SimulationCommand::Op);
     let input = SolverInput::from_simulation(simulation.clone(), command, None);
-    let output = run_solver_pipeline(input, solver_type)?; // FIXME: This could be a Try_Into, could'nt it?
+    let output = run_solver_pipeline(input, solver_type)?;
     let sim_result = output.into_simulation_result();
 
     Ok(SimulationResults {
@@ -347,7 +344,7 @@ fn run_sim_pipeline<T: splice::solver::Solver + 'static>(
 ) -> Result<SolverOutput, SimulatorError> {
     use splice::sim::Simulator;
     let mut simulator: Simulator<T> = Simulator::from(input.simulation);
-    let results = simulator.run()?; // FIXME: This could be a Try_Into<Result> or a Result::From(), could'nt it?
+    let results = simulator.run()?;
     let mut outputs = SolverOutput::from_results(results);
     Ok(outputs
         .pop()
@@ -372,9 +369,9 @@ fn create_backend(cli: &Cli, path: &str) -> Result<Box<dyn Backend>> {
         Backends::Raw => Box::new(RawBackend::new()),
         Backends::Plot => Box::new(PlotBackend::new(path.to_string())),
         Backends::Network => {
-            // Network backend requires accepting connection from frontend
-            // Current implementation uses a temporary listener on port 8081 - FIXME
-            let listener = std::net::TcpListener::bind("0.0.0.0:8081")
+            let addr = std::env::var("SPLICE_NETWORK_ADDR")
+                .unwrap_or_else(|_| "0.0.0.0:8081".to_string());
+            let listener = std::net::TcpListener::bind(&addr)
                 .map_err(|e| BackendError::IoError(e.to_string()))?;
             let (stream, _) = listener
                 .accept()

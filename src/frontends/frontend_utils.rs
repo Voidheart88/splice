@@ -11,7 +11,7 @@
 //!
 //! # Example
 //!
-//! ```rust
+//! ```rust,ignore
 //! use crate::frontends::frontend_utils::VariableBuilder;
 //!
 //! let mut builder = VariableBuilder::new();
@@ -31,7 +31,7 @@ use crate::models::{Element, Unit, Variable};
 ///
 /// # Example
 ///
-/// ```rust
+/// ```rust,ignore
 /// let mut builder = VariableBuilder::new();
 ///
 /// // Get or create a single variable

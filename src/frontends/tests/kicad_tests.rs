@@ -1,5 +1,6 @@
 use super::super::Frontend;
 use super::super::kicad::KicadFrontend;
+use crate::spot::Numeric;
 
 #[test]
 fn test_kicad_parse_resistor() {

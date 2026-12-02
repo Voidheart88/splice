@@ -128,20 +128,17 @@ impl NewtonArmijo {
     pub fn solve_with_strategy<SO: Solver, F>(
         &self,
         simulator: &mut Simulator<SO>,
-        // FIXME: mut is a marker for a non-pure function.
-        // If we refactor to a transformation pipeline, we might want to get rid of this
-        mut x: Vec<Numeric>,
+        x: Vec<Numeric>,
         tolerance: Numeric,
         build_matrices: F,
     ) -> Result<Vec<Numeric>, SimulatorError>
     where
         F: Fn(&mut Simulator<SO>, &[Numeric]),
     {
-        let mut iteration = 0;
+        let mut x = x;
         let mut difficulty_count = 0;
 
-        // FIXME: Refactor to iterator. Maybe create a specialized one
-        while iteration < MAXITER {
+        for _ in 0..MAXITER {
             // Build system matrices at current x using the provided strategy
             build_matrices(simulator, &x);
 
@@ -170,9 +167,25 @@ impl NewtonArmijo {
             difficulty_count += 1;
 
             // Apply damping for difficult cases
-            let mut x_final = x_new.clone();
-            // FIXME: This nests far too deep
-            if difficulty_count > 3 {
+            x = if difficulty_count > 3 {
+                self.apply_armijo_damping(&x, &x_new, tolerance)
+            } else {
+                x_new
+            };
+        }
+
+        Err(SimulatorError::NonConvergentMaxIter {
+            max_iter: MAXITER,
+            tol: tolerance,
+        })
+    }
+
+    fn apply_armijo_damping(
+        &self,
+        x: &[Numeric],
+        x_new: &[Numeric],
+        tolerance: Numeric,
+    ) -> Vec<Numeric> {
                 // Compute delta = x_new - x
                 let delta: Vec<Numeric> = x_new
                     .iter()
@@ -199,10 +212,7 @@ impl NewtonArmijo {
                         .all(|(&new, &old)| (new - old).abs() < tolerance);
 
                     if damped_converged {
-                        x_final = x_damped;
-                        found = true;
-                        difficulty_count = 0;
-                        break;
+                        return x_damped;
                     }
 
                     alpha *= rho;
@@ -211,32 +221,11 @@ impl NewtonArmijo {
                     }
                 }
 
-                if !found {
-                    // Use the damped step even if not fully converged
-                    let x_damped: Vec<Numeric> = x
-                        .iter()
-                        .zip(delta.iter())
-                        .map(|(&xi, &d)| Numeric::mul_add(alpha.max(self.parameters.alpha_min), d, xi))
-                        .collect();
-                    x_final = x_damped;
-                }
-            }
-
-            x = x_final;
-            iteration += 1;
-        }
-
-        // Max iterations reached
-        Err(SimulatorError::NonConvergentMaxIter {
-            max_iter: MAXITER,
-            tol: tolerance,
-        })
-    }
-
-    // FIXME: This should be removed if it is dead code
-    /// Check convergence based on step size
-    fn has_converged_step(&self, delta_x: &[Numeric], alpha: Numeric, tolerance: Numeric) -> bool {
-        delta_x.iter().all(|&dxi| (alpha * dxi).abs() < tolerance)
+                // Use the damped step even if not fully converged
+                x.iter()
+                    .zip(delta.iter())
+                    .map(|(&xi, &d)| Numeric::mul_add(alpha.max(self.parameters.alpha_min), d, xi))
+                    .collect()
     }
 }
 

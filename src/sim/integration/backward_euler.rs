@@ -53,8 +53,8 @@ impl IntegrationMethod for BackwardEuler {
         true
     }
 
-    fn order(&self) -> usize {
-        1
+    fn order(&self) -> super::IntegrationOrder {
+        super::IntegrationOrder::First
     }
 
     fn is_multistep(&self) -> bool {

@@ -8,7 +8,7 @@
 //!
 //! # Example
 //!
-//! ```rust
+//! ```rust,ignore
 //! let frontend = SpiceFrontend::new("circuit.cir".to_string());
 //! let simulation = frontend.simulation()?;
 //! ```

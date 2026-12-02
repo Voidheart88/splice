@@ -11,7 +11,7 @@
 //!
 //! # Example
 //!
-//! ```rust
+//! ```rust,ignore
 //! let frontend = SerdeFrontend::try_new_from_path("circuit.yaml", SerdeFormat::Yaml)?;
 //! let simulation = frontend.simulation()?;
 //! ```

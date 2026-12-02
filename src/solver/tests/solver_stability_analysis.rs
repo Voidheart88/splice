@@ -223,15 +223,17 @@ fn generate_test_system(
         l[i][j] = val;
     }
 
-    let mut a = vec![vec![0.0; n]; n];
-    // FIXME: this should be an iter pattern
-    for i in 0..n {
-        for j in 0..n {
-            for k in 0..n {
-                a[i][j] = l[i][k].mul_add(l[j][k], a[i][j]);
-            }
-        }
-    }
+    let a: Vec<Vec<Numeric>> = (0..n)
+        .map(|i| {
+            (0..n)
+                .map(|j| {
+                    l[i].iter()
+                        .zip(l[j].iter())
+                        .fold(0.0, |acc, (&lik, &ljk)| lik.mul_add(ljk, acc))
+                })
+                .collect()
+        })
+        .collect();
 
     let x_true: Vec<Numeric> = (0..n).map(|_| rng.random_range(-5.0f64..5.0)).collect();
 
@@ -277,14 +279,12 @@ fn test_solver<S: Solver>(
     }
 
     // Reset and populate solver
-    let size = a_mat.len();
-    // FIXME: this should be an iterator pattern
-    for i in 0..size {
-        for j in 0..size {
-            solver.insert_a(&(i, j, a_mat[i][j]));
-        }
+    a_mat.iter().enumerate().for_each(|(i, row)| {
+        row.iter().enumerate().for_each(|(j, &val)| {
+            solver.insert_a(&(i, j, val));
+        });
         solver.insert_b(&(i, b_vec[i]));
-    }
+    });
 
     // Solve
     let solution = match solver.solve() {

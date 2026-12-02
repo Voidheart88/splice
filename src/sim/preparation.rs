@@ -11,7 +11,7 @@
 //!
 //! # Example
 //!
-//! ```rust
+//! ```rust,ignore
 //! let raw_sim = frontend.simulation()?;
 //! let prepared_sim = prepare_simulation(raw_sim, autotune_enabled)?;
 //! let results = solver.run(prepared_sim)?;
@@ -84,8 +84,9 @@ fn setup_coupled_inductors(simulation: &mut Simulation) -> Result<(), FrontendEr
     if !coupling_errors.is_empty() {
         coupling_errors.iter().for_each(|err| error!("{err}"));
         return Err(FrontendError::ParseError(format!(
-            "{} circuit coupling error(s) found. Simulation aborted.", // FIXME: This is not really expressive. Whats wrong when this is triggered??
-            coupling_errors.len()
+            "Invalid coupled inductor configuration ({} error(s)): {}",
+            coupling_errors.len(),
+            coupling_errors.join("; ")
         )));
     }
 

@@ -379,9 +379,8 @@ impl RSparseSolver {
                 if row < m && col < n as isize {
                     matrix[row][col as usize] = val;
                 } else {
-                    warn!(
-                        // FIXME: Should this be a warning? Index out of bound sounds like a serious bug
-                        "Warning: Index out of bounds detected for element at index {k}. Skipping.",
+                    log::error!(
+                        "Index out of bounds detected for element at index {k} (row={row}, col={col}, dims={m}x{n}). Skipping.",
                     );
                 }
             });

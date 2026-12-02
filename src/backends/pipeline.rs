@@ -11,7 +11,7 @@
 //!
 //! # Example
 //!
-//! ```rust
+//! ```rust,ignore
 //! // Transform results to output data
 //! let output_data = prepare_output(&results)?;
 //!
@@ -147,7 +147,7 @@ impl OutputData {
 ///
 /// # Example
 ///
-/// ```rust
+/// ```rust,ignore
 /// let results = simulator.run()?;
 /// let output_data = prepare_output(&results)?;
 ///

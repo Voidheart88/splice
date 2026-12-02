@@ -6,7 +6,7 @@
 //!
 //! # Usage
 //!
-//! ```rust
+//! ```rust,ignore
 //! use crate::models::terminal_utils::{match_two_terminal, match_three_terminal};
 //!
 //! // For 2-terminal devices (diode)

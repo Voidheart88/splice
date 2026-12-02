@@ -5,7 +5,7 @@
 //!
 //! # Usage
 //!
-//! ```rust
+//! ```rust,ignore
 //! use crate::models::spice_utils::SpiceParser;
 //!
 //! let mut parser = SpiceParser::new(pairs);

@@ -57,25 +57,30 @@ pub fn generate_solvable_system(
         l[i][j] = val;
     }
 
-    let mut a = vec![vec![Numeric::zero(); n]; n];
-    // FIXME: NO! THIS IS NOT OK!!!
-    for i in 0..n {
-        for j in 0..n {
-            for k in 0..n {
-                a[i][j] = l[i][k].mul_add(l[j][k], a[i][j]);
-            }
-        }
-    }
+    let a: Vec<Vec<Numeric>> = (0..n)
+        .map(|i| {
+            (0..n)
+                .map(|j| {
+                    l[i].iter()
+                        .zip(l[j].iter())
+                        .fold(Numeric::zero(), |acc, (&lik, &ljk)| {
+                            lik.mul_add(ljk, acc)
+                        })
+                })
+                .collect()
+        })
+        .collect();
 
     let x_true: Vec<Numeric> = (0..n).map(|_| rng.random_range(-5.0..5.0)).collect();
 
-    let mut b = vec![Numeric::zero(); n];
-    // FIXME: This should be an iterator
-    for i in 0..n {
-        for j in 0..n {
-            b[i] = a[i][j].mul_add(x_true[j], b[i]);
-        }
-    }
+    let b: Vec<Numeric> = a
+        .iter()
+        .map(|row| {
+            row.iter()
+                .zip(x_true.iter())
+                .fold(Numeric::zero(), |acc, (&aij, &xj)| aij.mul_add(xj, acc))
+        })
+        .collect();
 
     (a, b, x_true)
 }

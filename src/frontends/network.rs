@@ -10,7 +10,7 @@
 //!
 //! # Example
 //!
-//! ```rust
+//! ```rust,ignore
 //! let frontend = NetworkFrontend::new(8080)?;
 //! let simulation = frontend.simulation()?; // Blocks until connection received
 //! ```

@@ -1,8 +1,8 @@
 //! Tests for integration methods
 
 use crate::sim::integration::{
-    BDF, BackwardEuler, ForwardEuler, IntegrationMethod, MultiStepMethod, Trapezoidal,
-    default_integration_method,
+    BDF, BackwardEuler, ForwardEuler, IntegrationMethod, IntegrationOrder, MultiStepMethod,
+    Trapezoidal, default_integration_method,
 };
 
 #[test]
@@ -10,7 +10,7 @@ fn test_backward_euler() {
     let method = BackwardEuler::new(1e-6);
     assert_eq!(method.name(), "Backward Euler");
     assert_eq!(method.delta_t(), 1e-6);
-    assert_eq!(method.order(), 1);
+    assert_eq!(method.order(), IntegrationOrder::First);
     assert!(!method.is_multistep());
 }
 
@@ -19,7 +19,7 @@ fn test_forward_euler() {
     let method = ForwardEuler::new(1e-6);
     assert_eq!(method.name(), "Forward Euler");
     assert_eq!(method.delta_t(), 1e-6);
-    assert_eq!(method.order(), 1);
+    assert_eq!(method.order(), IntegrationOrder::First);
     assert!(!method.is_multistep());
 }
 
@@ -28,55 +28,53 @@ fn test_trapezoidal() {
     let method = Trapezoidal::new(1e-6);
     assert_eq!(method.name(), "Trapezoidal");
     assert_eq!(method.delta_t(), 1e-6);
-    assert_eq!(method.order(), 2);
+    assert_eq!(method.order(), IntegrationOrder::Second);
     assert!(!method.is_multistep());
 }
 
 #[test]
 fn test_bdf1() {
-    let method = BDF::new(1e-6, 1);
+    let method = BDF::new(1e-6, IntegrationOrder::First);
     assert_eq!(method.name(), "BDF1");
     assert_eq!(method.delta_t(), 1e-6);
-    assert_eq!(method.order(), 1);
+    assert_eq!(method.order(), IntegrationOrder::First);
     assert!(method.is_multistep());
 }
 
 #[test]
 fn test_bdf2() {
-    let method = BDF::new(1e-6, 2);
+    let method = BDF::new(1e-6, IntegrationOrder::Second);
     assert_eq!(method.name(), "BDF2");
-    assert_eq!(method.order(), 2);
+    assert_eq!(method.order(), IntegrationOrder::Second);
     assert!(method.is_multistep());
 }
 
 #[test]
 fn test_bdf3() {
-    let method = BDF::new(1e-6, 3);
+    let method = BDF::new(1e-6, IntegrationOrder::Third);
     assert_eq!(method.name(), "BDF3");
-    assert_eq!(method.order(), 3);
+    assert_eq!(method.order(), IntegrationOrder::Third);
 }
 
 #[test]
-#[should_panic(expected = "BDF order must be between 1 and 6")]
 fn test_bdf_invalid_order_zero() {
-    BDF::new(1e-6, 0);
+    assert!(IntegrationOrder::try_from(0).is_err());
 }
 
 #[test]
-#[should_panic(expected = "BDF order must be between 1 and 6")]
 fn test_bdf_invalid_order_too_high() {
-    BDF::new(1e-6, 7);
+    assert!(IntegrationOrder::try_from(7).is_err());
 }
 
 #[test]
 fn test_bdf_coefficients() {
     // BDF1: y(t+dt) - y(t) = dt*f
-    let coeffs1 = BDF::bdf_coefficients(1);
+    let coeffs1 = BDF::bdf_coefficients(IntegrationOrder::First);
     assert!((coeffs1[0] - 1.0).abs() < 1e-10);
     assert!((coeffs1[1] - (-1.0)).abs() < 1e-10);
 
     // BDF2: (4/3)*y(t+dt) - (1/3)*y(t) = (2/3)*dt*f
-    let coeffs2 = BDF::bdf_coefficients(2);
+    let coeffs2 = BDF::bdf_coefficients(IntegrationOrder::Second);
     assert!((coeffs2[0] - 4.0 / 3.0).abs() < 1e-10);
     assert!((coeffs2[1] - (-1.0 / 3.0)).abs() < 1e-10);
     assert!((coeffs2[2] - (-1.0)).abs() < 1e-10);
@@ -84,7 +82,7 @@ fn test_bdf_coefficients() {
 
 #[test]
 fn test_capacitor_history() {
-    let mut method = BDF::new(1e-6, 3);
+    let mut method = BDF::new(1e-6, IntegrationOrder::Third);
 
     // Push history values
     // Note: push_capacitor_history inserts at position 0 (most recent first)
@@ -116,7 +114,7 @@ fn test_capacitor_history() {
 
 #[test]
 fn test_history_clearing() {
-    let mut method = BDF::new(1e-6, 2);
+    let mut method = BDF::new(1e-6, IntegrationOrder::Second);
     method.push_capacitor_history(1.0);
     method.push_capacitor_history(0.9);
     assert_eq!(method.capacitor_history().len(), 2);
@@ -127,7 +125,7 @@ fn test_history_clearing() {
 
 #[test]
 fn test_capacitor_history_contribution() {
-    let method = BDF::new(1e-6, 2);
+    let method = BDF::new(1e-6, IntegrationOrder::Second);
     let c = 1e-9; // 1 nF
 
     // With BDF2: (4/3)*V_current - (1/3)*V_prev = (2/3)*dt * I
