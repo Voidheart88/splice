@@ -485,21 +485,17 @@ impl KicadFrontend {
         let mut pin = String::new();
 
         for child in no_connect.into_inner() {
-            if let Rule::no_connect_pin = child.as_rule() {
+            if child.as_rule() == Rule::no_connect_pin {
                 // no_connect_pin format: (pin (ref "REF") (pin "PIN"))
                 for inner in child.into_inner() {
-                    match inner.as_rule() {
-                        Rule::comp_ref => {
-                            if let Some(ref_inner) = inner.into_inner().next() {
-                                component_ref = ref_inner.as_str().trim_matches('"').to_string();
-                            }
+                    if inner.as_rule() == Rule::comp_ref {
+                        if let Some(ref_inner) = inner.into_inner().next() {
+                            component_ref = ref_inner.as_str().trim_matches('"').to_string();
                         }
-                        Rule::pin => {
-                            if let Some(pin_inner) = inner.into_inner().next() {
-                                pin = pin_inner.as_str().trim_matches('"').to_string();
-                            }
-                        }
-                        _ => {}
+                    } else if inner.as_rule() == Rule::pin
+                        && let Some(pin_inner) = inner.into_inner().next()
+                    {
+                        pin = pin_inner.as_str().trim_matches('"').to_string();
                     }
                 }
             }

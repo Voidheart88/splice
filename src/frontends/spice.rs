@@ -501,6 +501,7 @@ impl SpiceFrontend {
         Ok(())
     }
 
+    #[allow(unused_mut)] // False positive: variables is mutated via indexing
     fn process_node_units(
         &self,
         command: Pair<Rule>,
