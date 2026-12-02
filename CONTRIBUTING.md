@@ -115,6 +115,32 @@ fn process(&mut self) -> Result<()>;  // What does this do?
 | `parse_X()` | `parse_resistor()` | Parses `X` from text/tokens |
 | `X_to_Y()` | `token_to_element()` | Transforms `X` into `Y` |
 
+### Clippy Lints (Enforced)
+
+The following Clippy lints are enforced for all code:
+
+1. **`clippy::use_self`** - Use `Self` instead of repeating type names
+2. **`clippy::option_if_let_else`** - Use `map_or`/`map_or_else` instead of `if let/else`
+3. **`clippy::suboptimal_flops`** - Use `mul_add()` for better FP accuracy
+4. **`clippy::derive_partial_eq_without_eq`** - Derive `Eq` with `PartialEq`
+5. **`clippy::or_fun_call`** - Use lazy evaluation (`_else` variants)
+6. **`clippy::too_many_arguments`** - Max 7 params (exceptions documented)
+
+**Run all checks:**
+```bash
+cargo clippy-check
+```
+
+**Or manually:**
+```bash
+cargo clippy -- -W clippy::use_self \
+              -W clippy::option_if_let_else \
+              -W clippy::suboptimal_flops \
+              -W clippy::derive_partial_eq_without_eq \
+              -W clippy::or_fun_call \
+              -W clippy::too_many_arguments
+```
+
 ### Code Organization
 
 - **Function length**: Maximum 50 lines, target <30 lines
@@ -122,7 +148,7 @@ fn process(&mut self) -> Result<()>;  // What does this do?
 - **Function documentation**: Public functions must document inputs, outputs, and errors
 - **Error handling**: Use contextual error messages
 
-See [`notes/CODING_STYLE.md`](notes/CODING_STYLE.md) for complete guidelines.
+See [`notes/CODING_STYLE.md`](notes/CODING_STYLE.md) for complete guidelines with examples.
 
 ## Adding New Models
 
