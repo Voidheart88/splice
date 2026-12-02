@@ -627,10 +627,10 @@ impl KicadFrontend {
         ];
 
         for (suffix, multiplier) in &suffixes {
-            if let Some(num_str) = value.strip_suffix(suffix) {
-                if let Ok(num) = num_str.parse::<f64>() {
-                    return Ok(num * multiplier);
-                }
+            if let Some(num_str) = value.strip_suffix(suffix)
+                && let Ok(num) = num_str.parse::<f64>()
+            {
+                return Ok(num * multiplier);
             }
         }
 
@@ -1233,7 +1233,7 @@ impl Frontend for KicadFrontend {
 
         // Stage 5: Extract commands (or default to .op)
         let commands = if !schematic.simulation_commands.is_empty() {
-            schematic.simulation_commands.clone()
+            schematic.simulation_commands
         } else {
             vec![SimulationCommand::Op]
         };

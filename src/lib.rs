@@ -7,7 +7,7 @@
 #![warn(clippy::too_many_arguments)]
 #![warn(clippy::len_zero)]
 #![warn(clippy::manual_range_contains)]
-#![warn(clippy::strip_prefix)]
+#![warn(clippy::manual_strip)]
 #![warn(clippy::single_match)]
 #![warn(clippy::derivable_impls)]
 #![warn(clippy::collapsible_if)]

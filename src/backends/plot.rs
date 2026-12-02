@@ -76,7 +76,7 @@ impl PlotBackend {
     /// A `Result` which is `Ok` if the plotting operation succeeds, or an `BackendError` if it fails.
     fn plot_dc(
         &self,
-        data: &Vec<Vec<(Variable, Numeric)>>,
+        data: &[Vec<(Variable, Numeric)>],
         options: Vec<SimulationOption>,
     ) -> Result<(), BackendError> {
         let mut path = PathBuf::from(&self.pth);

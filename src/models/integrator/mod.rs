@@ -162,10 +162,10 @@ impl IntegratorBundle {
     ///
     /// * `x_vec` - The current solution vector.
     pub fn update_previous_output(&mut self, x_vec: &[Numeric]) {
-        if let Some(output_idx) = self.output_idx() {
-            if output_idx < x_vec.len() {
-                self.previous_output = x_vec[output_idx];
-            }
+        if let Some(output_idx) = self.output_idx()
+            && output_idx < x_vec.len()
+        {
+            self.previous_output = x_vec[output_idx];
         }
     }
 

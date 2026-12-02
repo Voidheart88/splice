@@ -130,10 +130,10 @@ The following Clippy lints are **enforced at compile time** via `#![warn()]` in 
 **Style Lints:**
 7. **`clippy::len_zero`** - Use `.is_empty()` instead of `.len() == 0`
 8. **`clippy::manual_range_contains`** - Use `.contains()` for range checks
-9. **`clippy::strip_prefix`** - Use `.strip_prefix()` instead of manual stripping
+9. **`clippy::manual_strip`** - Use `.strip_prefix()`/.`strip_suffix()` instead of manual
 10. **`clippy::single_match`** - Use `if let` for single-arm matches
 11. **`clippy::derivable_impls`** - Use `#[derive]` when possible
-12. **`clippy::collapsible_if`** - Combine nested if statements
+12. **`clippy::collapsible_if`** - Combine nested if statements with `&&`
 13. **`clippy::redundant_clone`** - Remove unnecessary `.clone()`
 14. **`clippy::ptr_arg`** - Use slices `&[_]` instead of `&Vec`
 

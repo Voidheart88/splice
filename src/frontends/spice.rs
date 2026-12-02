@@ -496,7 +496,7 @@ impl SpiceFrontend {
     fn process_node_units(
         &self,
         command: Pair<Rule>,
-        variables: &mut Vec<Variable>,
+        variables: &mut [Variable],
         var_map: &mut HashMap<Arc<str>, usize>,
     ) -> Result<(), FrontendError> {
         // Get the full text of the directive and parse it manually
