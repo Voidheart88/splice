@@ -31,8 +31,8 @@ impl Backend for NetworkBackend {
     fn output_data(&self, data: OutputData) -> Result<(), BackendError> {
         // Convert OutputData to network format and send
         let response = self.convert_output_data(&data)?;
-        let mut stream = self.stream.try_clone()?;
-        msgpack_write(&mut stream, &response)?;
+        let mut stream = self.stream.try_clone()?; // Todo - mut should not happen in a data transformation pattern codebase
+        msgpack_write(&mut stream, &response)?; // Todo - mut should not happen in a data transformation pattern codebase
         Ok(())
     }
 }

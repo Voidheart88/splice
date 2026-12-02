@@ -79,13 +79,13 @@ impl CsvBackend {
         };
 
         // Print header
-        let mut headers = vec!["frequency".to_string()];
+        let mut headers = vec!["frequency".to_string()]; // Todo - mut should not happen in a data transformation pattern codebase
         headers.extend(data.variables.iter().map(|v| v.name.clone()));
         println!("{}", headers.join(","));
 
         // Print data
         for (i, row) in data.data.iter().enumerate() {
-            let mut values = vec![format!("{}", frequencies[i])];
+            let mut values = vec![format!("{}", frequencies[i])]; // Todo - mut should not happen in a data transformation pattern codebase
             values.extend(row.iter().map(|v| format!("{v}")));
             println!("{}", values.join(","));
         }
@@ -106,13 +106,13 @@ impl CsvBackend {
         };
 
         // Print header
-        let mut headers = vec!["time".to_string()];
+        let mut headers = vec!["time".to_string()]; // Todo - mut should not happen in a data transformation pattern codebase
         headers.extend(data.variables.iter().map(|v| v.name.clone()));
         println!("{}", headers.join(","));
 
         // Print data
         for (i, row) in data.data.iter().enumerate() {
-            let mut values = vec![format!("{}", time_points[i])];
+            let mut values = vec![format!("{}", time_points[i])]; // Todo - mut should not happen in a data transformation pattern codebase
             values.extend(row.iter().map(|v| format!("{v}")));
             println!("{}", values.join(","));
         }
