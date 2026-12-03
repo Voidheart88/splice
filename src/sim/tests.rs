@@ -1049,16 +1049,14 @@ fn test_rc_step_response() {
     let branch_1 = Variable::new(Arc::from("V1#branch"), Unit::Ampere, 0);
 
     // Step voltage source: 0V to 10V at t=0
-    let vsource = Element::VSourceStep(VSourceStepBundle::new(
-        Arc::from("V1"),
-        branch_1.clone(),
-        None,
-        Some(node_1.clone()),
-        0.0,  // initial value
-        10.0, // final value
-        0.0,  // step time (immediately)
-        None,
-    ));
+    let vsource = Element::VSourceStep(
+        VSourceStepBundle::builder("V1".into(), branch_1.clone())
+            .nodes(None, Some(node_1.clone()))
+            .initial_value(0.0)
+            .final_value(10.0)
+            .step_time(0.0)
+            .build(),
+    );
 
     // R = 1kΩ
     let resistor = Element::Resistor(ResistorBundle::new(

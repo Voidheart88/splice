@@ -32,16 +32,15 @@ impl From<SerdeVSourceStep> for Element {
             .node1
             .map(|n| Variable::new(Arc::from(n), Unit::Volt, 0));
 
-        Self::VSourceStep(VSourceStepBundle::new(
-            Arc::from(value.name),
-            branch,
-            node0,
-            node1,
-            value.initial_value,
-            value.final_value,
-            value.step_time,
-            value.ac_value,
-        ))
+        Self::VSourceStep(
+            VSourceStepBundle::builder(Arc::from(value.name), branch)
+                .nodes(node0, node1)
+                .initial_value(value.initial_value)
+                .final_value(value.final_value)
+                .step_time(value.step_time)
+                .ac_value(value.ac_value)
+                .build(),
+        )
     }
 }
 
@@ -91,16 +90,13 @@ impl ProcessSerdeElement for SerdeVSourceStep {
             var_map,
         );
 
-        let vsource_step = VSourceStepBundle::new(
-            Arc::from(self.name.as_str()),
-            branch,
-            node0,
-            node1,
-            self.initial_value,
-            self.final_value,
-            self.step_time,
-            self.ac_value,
-        );
+        let vsource_step = VSourceStepBundle::builder(Arc::from(self.name.as_str()), branch)
+            .nodes(node0, node1)
+            .initial_value(self.initial_value)
+            .final_value(self.final_value)
+            .step_time(self.step_time)
+            .ac_value(self.ac_value)
+            .build();
 
         elements.push(Element::VSourceStep(vsource_step));
     }
