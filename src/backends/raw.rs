@@ -57,8 +57,8 @@
 //! ```
 
 use super::{Backend, OutputData};
-use crate::backends::pipeline::Metadata;
 use crate::BackendError;
+use crate::backends::pipeline::Metadata;
 use std::fs::File;
 use std::io::{BufWriter, Write};
 use std::path::PathBuf;
@@ -128,7 +128,7 @@ impl RawBackend {
     /// # Returns
     ///
     /// A new `RawBackend` instance.
-    #[allow(clippy::missing_const_for_fn)]
+    // Cannot be const: takes ownership of String parameters (not const in stable Rust)
     pub fn new(output_dir: String, prefix: String) -> Self {
         Self { output_dir, prefix }
     }
@@ -151,7 +151,7 @@ impl RawBackend {
                 return Err(BackendError::ValidationError(format!(
                     "Unknown analysis type: {}",
                     other
-                )))
+                )));
             }
         };
         writer.write_all(&[analysis_type])?;

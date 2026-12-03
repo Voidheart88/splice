@@ -95,14 +95,10 @@ impl<'a> SpiceElementParser<'a> {
             let token = self.span_str(pair.as_span());
             // Extract the last whitespace-separated part (the actual value)
             let value_str = token.split_whitespace().last().ok_or_else(|| {
-                FrontendError::ParseError(
-                    "Invalid optional value: empty token".to_string(),
-                )
+                FrontendError::ParseError("Invalid optional value: empty token".to_string())
             })?;
             value_str.parse::<Numeric>().map_err(|_| {
-                FrontendError::ParseError(
-                    "Invalid optional value: must be a number".to_string(),
-                )
+                FrontendError::ParseError("Invalid optional value: must be a number".to_string())
             })
         })
     }

@@ -44,6 +44,8 @@ impl<SO: Solver> TranSimulation<SO> for Simulator<SO> {
         };
 
         // Transient simulation time loop
+        // Clippy suggests avoiding float comparisons in while conditions,
+        // but this is necessary for time-stepping in transient simulation
         #[allow(clippy::while_float)]
         while t < *tstop {
             // For subsequent time steps, use the previous solution as initial guess

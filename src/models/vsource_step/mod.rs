@@ -33,7 +33,7 @@ pub struct VSourceStepBuilder {
 
 impl VSourceStepBundle {
     /// Creates a new VSourceStepBuilder with required parameters
-    #[allow(clippy::missing_const_for_fn)]
+    // Cannot be const: takes Arc<str> and Variable parameters (not const-constructible)
     pub fn builder(name: Arc<str>, branch: Variable) -> VSourceStepBuilder {
         VSourceStepBuilder {
             name,
@@ -151,7 +151,7 @@ impl VSourceStepBundle {
 }
 
 impl VSourceStepBuilder {
-    #[allow(clippy::missing_const_for_fn)]
+    // Cannot be const: Option<Variable> cannot be dropped in const contexts (Variable contains Arc)
     pub fn nodes(mut self, node0: Option<Variable>, node1: Option<Variable>) -> Self {
         self.node0 = node0;
         self.node1 = node1;

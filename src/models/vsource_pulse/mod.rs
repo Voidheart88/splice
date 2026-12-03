@@ -48,7 +48,7 @@ pub struct VSourcePulseBuilder {
 
 impl VSourcePulseBundle {
     /// Creates a new VSourcePulseBuilder with required parameters
-    #[allow(clippy::missing_const_for_fn)]
+    // Cannot be const: takes Arc<str> and Variable parameters (not const-constructible)
     pub fn builder(name: Arc<str>, branch: Variable) -> VSourcePulseBuilder {
         VSourcePulseBuilder {
             name,
@@ -247,7 +247,7 @@ impl VSourcePulseBundle {
 }
 
 impl VSourcePulseBuilder {
-    #[allow(clippy::missing_const_for_fn)]
+    // Cannot be const: Option<Variable> cannot be dropped in const contexts (Variable contains Arc)
     pub fn nodes(mut self, node0: Option<Variable>, node1: Option<Variable>) -> Self {
         self.node0 = node0;
         self.node1 = node1;

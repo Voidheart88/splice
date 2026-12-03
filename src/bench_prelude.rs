@@ -62,15 +62,15 @@ pub fn generate_solvable_system(
                 .map(|j| {
                     l[i].iter()
                         .zip(l[j].iter())
-                        .fold(Numeric::zero(), |acc, (&lik, &ljk)| {
-                            lik.mul_add(ljk, acc)
-                        })
+                        .fold(Numeric::zero(), |acc, (&lik, &ljk)| lik.mul_add(ljk, acc))
                 })
                 .collect()
         })
         .collect();
 
-    let x_true: Vec<Numeric> = (0..n).map(|_| rng.random_range(-Numeric::from(5.0)..Numeric::from(5.0))).collect();
+    let x_true: Vec<Numeric> = (0..n)
+        .map(|_| rng.random_range(-Numeric::from(5.0)..Numeric::from(5.0)))
+        .collect();
 
     let b: Vec<Numeric> = a
         .iter()
@@ -279,7 +279,12 @@ pub fn generate_rc_step_circuit(r: Numeric, c: Numeric, v_final: Numeric) -> Str
 /// * `r` - Resistance in Ohms
 /// * `c` - Capacitance in Farads
 /// * `v_final` - Final voltage in Volts
-pub fn rc_analytical_solution_golden(t: Numeric, r: Numeric, c: Numeric, v_final: Numeric) -> Numeric {
+pub fn rc_analytical_solution_golden(
+    t: Numeric,
+    r: Numeric,
+    c: Numeric,
+    v_final: Numeric,
+) -> Numeric {
     let tau = r * c;
     v_final * (Numeric::one() - (-t / tau).exp())
 }

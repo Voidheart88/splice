@@ -237,7 +237,9 @@ fn generate_test_system(
         })
         .collect();
 
-    let x_true: Vec<Numeric> = (0..n).map(|_| rng.random_range(-Numeric::from(5.0)..Numeric::from(5.0))).collect();
+    let x_true: Vec<Numeric> = (0..n)
+        .map(|_| rng.random_range(-Numeric::from(5.0)..Numeric::from(5.0)))
+        .collect();
 
     let mut b = vec![Numeric::zero(); n];
     (0..n).for_each(|i| {

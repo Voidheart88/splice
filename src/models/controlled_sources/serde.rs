@@ -69,7 +69,12 @@ impl ProcessSerdeElement for SerdeVCVS {
         // Use VariableBuilder for clean variable creation
         let mut builder = VariableBuilder::with_index(variables.len());
         let (pos_var, neg_var, ctrl_pos_var, ctrl_neg_var) = builder.get_or_create_quad(
-            [&self.positive, &self.negative, &self.controlling_positive, &self.controlling_negative],
+            [
+                &self.positive,
+                &self.negative,
+                &self.controlling_positive,
+                &self.controlling_negative,
+            ],
             Unit::Volt,
             var_map,
             variables,
@@ -99,7 +104,12 @@ impl ProcessSerdeElement for SerdeVCCS {
         // Use VariableBuilder for clean variable creation
         let mut builder = VariableBuilder::with_index(variables.len());
         let (pos_var, neg_var, ctrl_pos_var, ctrl_neg_var) = builder.get_or_create_quad(
-            [&self.positive, &self.negative, &self.controlling_positive, &self.controlling_negative],
+            [
+                &self.positive,
+                &self.negative,
+                &self.controlling_positive,
+                &self.controlling_negative,
+            ],
             Unit::Volt,
             var_map,
             variables,

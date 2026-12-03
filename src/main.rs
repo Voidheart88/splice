@@ -76,7 +76,6 @@ enum ApplicationError {
     NoPathGiven,
 }
 
-
 /// Main entry point for the Splice CLI
 ///
 /// Follows the transformation pipeline pattern:
@@ -96,7 +95,8 @@ fn main() -> Result<()> {
     let results: SimulationResults = SimulationRequest(prepared_sim, cli.solver)
         .try_into()
         .map_err(|e: SimulatorError| miette::miette!(e))?;
-    let backend: Box<dyn Backend> = BackendRequest(&cli, cli.path.as_deref().unwrap_or("")).try_into()?;
+    let backend: Box<dyn Backend> =
+        BackendRequest(&cli, cli.path.as_deref().unwrap_or("")).try_into()?;
     backend.output(results)?;
 
     info!("Finished without Errors");

@@ -443,7 +443,12 @@ impl<SO: Solver> Simulator<SO> {
 
     /// Check if the Newton iteration has converged
     /// Returns true if all components changed by less than tolerance
-    pub(crate) fn has_converged(&self, x_old: &[Numeric], x_new: &[Numeric], tolerance: Numeric) -> bool {
+    pub(crate) fn has_converged(
+        &self,
+        x_old: &[Numeric],
+        x_new: &[Numeric],
+        tolerance: Numeric,
+    ) -> bool {
         x_old
             .iter()
             .zip(x_new.iter())

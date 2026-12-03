@@ -105,7 +105,12 @@ impl Schematic {
         let element_name = element.name();
 
         // Check for duplicate
-        if self.simulation.elements.iter().any(|e| e.name() == element_name) {
+        if self
+            .simulation
+            .elements
+            .iter()
+            .any(|e| e.name() == element_name)
+        {
             return Err(SchematicError::DuplicateElement(element_name.to_string()));
         }
 
@@ -169,8 +174,7 @@ impl SimOptions {
 
     /// Enable operating point analysis
     pub fn op(&mut self) -> &mut Self {
-        self.commands
-            .push(sim::commands::SimulationCommand::Op);
+        self.commands.push(sim::commands::SimulationCommand::Op);
         self
     }
 
@@ -193,12 +197,7 @@ impl SimOptions {
     /// * `fstart` - Start frequency
     /// * `fstop` - Stop frequency
     /// * `steps` - Number of frequency points
-    pub fn ac(
-        &mut self,
-        fstart: Numeric,
-        fstop: Numeric,
-        steps: usize,
-    ) -> &mut Self {
+    pub fn ac(&mut self, fstart: Numeric, fstop: Numeric, steps: usize) -> &mut Self {
         self.commands.push(sim::commands::SimulationCommand::Ac(
             fstart,
             fstop,
@@ -216,13 +215,7 @@ impl SimOptions {
     /// * `start` - Start value
     /// * `stop` - Stop value
     /// * `step` - Step size
-    pub fn dc(
-        &mut self,
-        source: &str,
-        start: Numeric,
-        stop: Numeric,
-        step: Numeric,
-    ) -> &mut Self {
+    pub fn dc(&mut self, source: &str, start: Numeric, stop: Numeric, step: Numeric) -> &mut Self {
         self.commands.push(sim::commands::SimulationCommand::Dc(
             Arc::from(source),
             start,
@@ -247,29 +240,29 @@ impl SimOptions {
     }
 
     /// Set integration method
-    pub fn integration_method(
-        &mut self,
-        method: IntegrationMethod,
-    ) -> &mut Self {
-        self.options.push(sim::options::SimulationOption::IntegrationMethod(
-            match method {
-                IntegrationMethod::Gear => sim::options::IntegrationMethodEnum::GearBdf { order: 2 },
-                IntegrationMethod::Trapezoidal => {
-                    sim::options::IntegrationMethodEnum::Trapezoidal
-                }
-                IntegrationMethod::ForwardEuler => {
-                    sim::options::IntegrationMethodEnum::ForwardEuler
-                }
-                IntegrationMethod::BackwardEuler => {
-                    sim::options::IntegrationMethodEnum::BackwardEuler
-                }
-            },
-        ));
+    pub fn integration_method(&mut self, method: IntegrationMethod) -> &mut Self {
+        self.options
+            .push(sim::options::SimulationOption::IntegrationMethod(
+                match method {
+                    IntegrationMethod::Gear => {
+                        sim::options::IntegrationMethodEnum::GearBdf { order: 2 }
+                    }
+                    IntegrationMethod::Trapezoidal => {
+                        sim::options::IntegrationMethodEnum::Trapezoidal
+                    }
+                    IntegrationMethod::ForwardEuler => {
+                        sim::options::IntegrationMethodEnum::ForwardEuler
+                    }
+                    IntegrationMethod::BackwardEuler => {
+                        sim::options::IntegrationMethodEnum::BackwardEuler
+                    }
+                },
+            ));
         self
     }
 
     /// Set relative tolerance
-    #[allow(clippy::missing_const_for_fn)]
+    // Cannot be const: takes &mut self for builder pattern chaining
     pub fn reltol(&mut self, _tol: Numeric) -> &mut Self {
         // Note: reltol is handled internally by the solver
         // This is a placeholder for API compatibility
@@ -277,7 +270,7 @@ impl SimOptions {
     }
 
     /// Set absolute tolerance
-    #[allow(clippy::missing_const_for_fn)]
+    // Cannot be const: takes &mut self for builder pattern chaining
     pub fn abstol(&mut self, _tol: Numeric) -> &mut Self {
         // Note: abstol is handled internally by the solver
         // This is a placeholder for API compatibility
@@ -285,7 +278,7 @@ impl SimOptions {
     }
 
     /// Set maximum iterations
-    #[allow(clippy::missing_const_for_fn)]
+    // Cannot be const: takes &mut self for builder pattern chaining
     pub fn maxiter(&mut self, _iter: usize) -> &mut Self {
         // Note: maxiter is handled internally by the Newton-Raphson solver
         // This is a placeholder for API compatibility
@@ -357,8 +350,9 @@ impl SimResults {
             sim::simulation_result::Sim::Op(op_results) => {
                 op_results.iter().find_map(|(var, value)| {
                     let var_name = var.name();
-                    if var_name.as_ref().starts_with(&format!("I({})", element)) || 
-                       var_name.as_ref().starts_with(&format!("i({})", element)) {
+                    if var_name.as_ref().starts_with(&format!("I({})", element))
+                        || var_name.as_ref().starts_with(&format!("i({})", element))
+                    {
                         Some(*value)
                     } else {
                         None
@@ -372,10 +366,7 @@ impl SimResults {
     /// Get transient analysis waveform for a node
     ///
     /// Returns iterator of (time, voltage) pairs
-    pub fn transient(
-        &self,
-        node: &str,
-    ) -> Option<impl Iterator<Item = (Numeric, Numeric)> + '_> {
+    pub fn transient(&self, node: &str) -> Option<impl Iterator<Item = (Numeric, Numeric)> + '_> {
         match &self.results.results.first()? {
             sim::simulation_result::Sim::Tran(tran_data) => {
                 let node_name = node.to_string();
@@ -396,10 +387,7 @@ impl SimResults {
     /// Get AC analysis data for a node
     ///
     /// Returns iterator of (frequency, complex_voltage) pairs
-    pub fn ac(
-        &self,
-        node: &str,
-    ) -> Option<impl Iterator<Item = (Numeric, Complex<Numeric>)> + '_> {
+    pub fn ac(&self, node: &str) -> Option<impl Iterator<Item = (Numeric, Complex<Numeric>)> + '_> {
         match &self.results.results.first()? {
             sim::simulation_result::Sim::Ac(ac_data) => {
                 let node_name = node.to_string();
@@ -527,10 +515,7 @@ pub use crate::spot::Numeric;
 /// println!("V(out) = {} V", results.voltage("out").unwrap_or(0.0));
 /// # Ok::<(), splice::api::SimError>(())
 /// ```
-pub fn simulate(
-    schematic: &Schematic,
-    options: &SimOptions,
-) -> Result<SimResults, SimError> {
+pub fn simulate(schematic: &Schematic, options: &SimOptions) -> Result<SimResults, SimError> {
     // Clone the simulation to avoid borrowing issues
     let mut simulation = schematic.simulation.clone();
 
@@ -543,7 +528,7 @@ pub fn simulate(
 
     // Add simulation commands
     simulation.commands = options.commands.clone();
-    
+
     // Add simulation options
     simulation.options.extend(options.options.clone());
 
@@ -586,14 +571,12 @@ mod tests {
     fn test_schematic_add_element() {
         let mut schematic = Schematic::new();
         // Use Element::Resistor with proper ResistorBundle structure
-        let resistor = Element::Resistor(
-            crate::models::resistor::ResistorBundle::new(
-                Arc::from("R1"),
-                None,  // node0
-                None,  // node1
-                1000.0, // value
-            )
-        );
+        let resistor = Element::Resistor(crate::models::resistor::ResistorBundle::new(
+            Arc::from("R1"),
+            None,   // node0
+            None,   // node1
+            1000.0, // value
+        ));
         let result = schematic.add_element(resistor);
         assert!(result.is_ok());
         assert_eq!(schematic.simulation.elements.len(), 1);
@@ -602,23 +585,19 @@ mod tests {
     #[test]
     fn test_schematic_duplicate_element() {
         let mut schematic = Schematic::new();
-        let resistor1 = Element::Resistor(
-            crate::models::resistor::ResistorBundle::new(
-                Arc::from("R1"),
-                None,
-                None,
-                1000.0,
-            )
-        );
-        let resistor2 = Element::Resistor(
-            crate::models::resistor::ResistorBundle::new(
-                Arc::from("R1"),
-                None,
-                None,
-                500.0,
-            )
-        );
-        
+        let resistor1 = Element::Resistor(crate::models::resistor::ResistorBundle::new(
+            Arc::from("R1"),
+            None,
+            None,
+            1000.0,
+        ));
+        let resistor2 = Element::Resistor(crate::models::resistor::ResistorBundle::new(
+            Arc::from("R1"),
+            None,
+            None,
+            500.0,
+        ));
+
         schematic.add_element(resistor1).unwrap();
         let result = schematic.add_element(resistor2);
         assert!(matches!(result, Err(SchematicError::DuplicateElement(name)) if name == "R1"));
@@ -637,7 +616,10 @@ mod tests {
         let mut options = SimOptions::new();
         options.op();
         assert_eq!(options.commands.len(), 1);
-        assert!(matches!(options.commands[0], sim::commands::SimulationCommand::Op));
+        assert!(matches!(
+            options.commands[0],
+            sim::commands::SimulationCommand::Op
+        ));
     }
 
     #[test]
@@ -645,7 +627,10 @@ mod tests {
         let mut options = SimOptions::new();
         options.tran(1e-6, 1e-3);
         assert_eq!(options.commands.len(), 1);
-        assert!(matches!(options.commands[0], sim::commands::SimulationCommand::Tran(_, _)));
+        assert!(matches!(
+            options.commands[0],
+            sim::commands::SimulationCommand::Tran(_, _)
+        ));
     }
 
     #[test]
@@ -653,7 +638,10 @@ mod tests {
         let mut options = SimOptions::new();
         options.ac(1.0, 1e6, 100);
         assert_eq!(options.commands.len(), 1);
-        assert!(matches!(options.commands[0], sim::commands::SimulationCommand::Ac(_, _, _, _)));
+        assert!(matches!(
+            options.commands[0],
+            sim::commands::SimulationCommand::Ac(_, _, _, _)
+        ));
     }
 
     #[test]
@@ -661,7 +649,10 @@ mod tests {
         let mut options = SimOptions::new();
         options.dc("V1", 0.0, 5.0, 0.1);
         assert_eq!(options.commands.len(), 1);
-        assert!(matches!(options.commands[0], sim::commands::SimulationCommand::Dc(_, _, _, _, _)));
+        assert!(matches!(
+            options.commands[0],
+            sim::commands::SimulationCommand::Dc(_, _, _, _, _)
+        ));
     }
 
     #[test]
@@ -723,4 +714,3 @@ mod tests {
         assert_eq!(format!("{}", err), "Solver error: test error");
     }
 }
-

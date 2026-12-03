@@ -23,9 +23,7 @@ pub use crate::backends::NetworkBackend;
 pub use crate::frontends::NetworkFrontend;
 
 /// Run a simulation with a specific solver
-fn run_sim<T: crate::solver::Solver>(
-    sim: Simulation,
-) -> Result<SimulationResults, SimulatorError> {
+fn run_sim<T: crate::solver::Solver>(sim: Simulation) -> Result<SimulationResults, SimulatorError> {
     let mut sim: Simulator<T> = Simulator::from(sim);
     sim.run()
 }
@@ -33,8 +31,7 @@ fn run_sim<T: crate::solver::Solver>(
 /// Simple network server that handles circuit simulation requests.
 /// Uses `SPLICE_NETWORK_ADDR` (defaulting to `0.0.0.0:8080`) for receiving circuits and sending results.
 pub fn network_loop(solver: Solvers) {
-    let addr = std::env::var("SPLICE_NETWORK_ADDR")
-        .unwrap_or_else(|_| "0.0.0.0:8080".to_string());
+    let addr = std::env::var("SPLICE_NETWORK_ADDR").unwrap_or_else(|_| "0.0.0.0:8080".to_string());
     let listener = match TcpListener::bind(&addr) {
         Ok(l) => l,
         Err(e) => {

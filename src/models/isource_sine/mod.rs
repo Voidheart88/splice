@@ -34,7 +34,7 @@ pub struct ISourceSinBuilder {
 
 impl ISourceSinBundle {
     /// Creates a new ISourceSinBuilder with required parameters
-    #[allow(clippy::missing_const_for_fn)]
+    // Cannot be const: takes Arc<str> parameter (not const-constructible in stable Rust)
     pub fn builder(name: Arc<str>) -> ISourceSinBuilder {
         ISourceSinBuilder {
             name,
@@ -111,7 +111,7 @@ impl ISourceSinBundle {
 }
 
 impl ISourceSinBuilder {
-    #[allow(clippy::missing_const_for_fn)]
+    // Cannot be const: Option<Variable> cannot be dropped in const contexts (Variable contains Arc)
     pub fn nodes(mut self, node0: Option<Variable>, node1: Option<Variable>) -> Self {
         self.node0 = node0;
         self.node1 = node1;

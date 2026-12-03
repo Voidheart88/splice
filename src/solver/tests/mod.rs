@@ -73,9 +73,7 @@ pub fn generate_solvable_system_seeded(
                     .map(|j| {
                         l[i].iter()
                             .zip(l[j].iter())
-                            .fold(Numeric::zero(), |acc, (&lik, &ljk)| {
-                                lik.mul_add(ljk, acc)
-                            })
+                            .fold(Numeric::zero(), |acc, (&lik, &ljk)| lik.mul_add(ljk, acc))
                     })
                     .collect()
             })

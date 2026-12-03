@@ -144,7 +144,9 @@ impl Bjt0Bundle {
             .first_third(move |b, e| {
                 Triples::new(&[(b, b, g_be), (e, e, g_be), (b, e, -g_be), (e, b, -g_be)])
             })
-            .second_third(move |c, e| Triples::new(&[(c, c, Numeric::zero()), (e, e, Numeric::zero())]))
+            .second_third(move |c, e| {
+                Triples::new(&[(c, c, Numeric::zero()), (e, e, Numeric::zero())])
+            })
             .first_only(move |b| Triples::new(&[(b, b, Numeric::zero())]))
             .second_only(move |c| Triples::new(&[(c, c, Numeric::zero())]))
             .third_only(move |e| Triples::new(&[(e, e, Numeric::zero())]))

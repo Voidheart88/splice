@@ -594,7 +594,10 @@ impl KicadFrontend {
                 // Power flags create implicit connections to global nets
                 // The position is used for UI rendering, but the label defines the net
                 if let Some(pos) = power_flag.position {
-                    trace!("Power flag at ({}, {}) connected to global net: {}", pos.0, pos.1, label);
+                    trace!(
+                        "Power flag at ({}, {}) connected to global net: {}",
+                        pos.0, pos.1, label
+                    );
                 } else {
                     trace!("Power flag connected to global net: {}", label);
                 }
@@ -616,8 +619,7 @@ impl KicadFrontend {
             for pin in &sheet.pins {
                 trace!(
                     "  Sheet pin '{}' with electrical type '{}'",
-                    pin.name,
-                    pin.electrical_type
+                    pin.name, pin.electrical_type
                 );
             }
         }
@@ -626,8 +628,7 @@ impl KicadFrontend {
         for hier_label in &schematic.hierarchical_labels {
             trace!(
                 "Hierarchical label '{}' with shape '{}'",
-                hier_label.name,
-                hier_label.shape
+                hier_label.name, hier_label.shape
             );
         }
 
@@ -1095,7 +1096,12 @@ impl KicadFrontend {
 
         let mut builder = VariableBuilder::with_index(*node_idx);
         let (out_plus, out_minus, ctrl_plus, ctrl_minus) = builder.get_or_create_quad(
-            [&out_plus_name, &out_minus_name, &ctrl_plus_name, &ctrl_minus_name],
+            [
+                &out_plus_name,
+                &out_minus_name,
+                &ctrl_plus_name,
+                &ctrl_minus_name,
+            ],
             Unit::Volt,
             var_map,
             variables,
@@ -1130,7 +1136,12 @@ impl KicadFrontend {
 
         let mut builder = VariableBuilder::with_index(*node_idx);
         let (out_plus, out_minus, ctrl_plus, ctrl_minus) = builder.get_or_create_quad(
-            [&out_plus_name, &out_minus_name, &ctrl_plus_name, &ctrl_minus_name],
+            [
+                &out_plus_name,
+                &out_minus_name,
+                &ctrl_plus_name,
+                &ctrl_minus_name,
+            ],
             Unit::Volt,
             var_map,
             variables,

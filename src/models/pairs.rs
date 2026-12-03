@@ -17,7 +17,10 @@ impl<T: Copy + Default, const N: usize> Pairs<T, N> {
             "Initial data length exceeds the capacity N."
         );
         let mut data_array: [(usize, T); N] = [(0, T::default()); N];
-        initial_data.iter().enumerate().for_each(|(i, &item)| data_array[i] = item);
+        initial_data
+            .iter()
+            .enumerate()
+            .for_each(|(i, &item)| data_array[i] = item);
 
         Self {
             length: initial_data.len(),

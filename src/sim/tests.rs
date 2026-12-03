@@ -585,8 +585,8 @@ fn test_rc_sinusoidal_tran() {
     // Test at t = 0.025s (1/4 period at 100Hz)
     let test_time = 0.025; // 25ms = 1/4 of 100Hz period (10ms)
     let expected_input = (amplitude as Numeric).mul_add((omega * test_time).sin(), dc_offset);
-    let expected_output = (amplitude * attenuation)
-        .mul_add(omega.mul_add(test_time, phase_shift).sin(), dc_offset);
+    let expected_output =
+        (amplitude * attenuation).mul_add(omega.mul_add(test_time, phase_shift).sin(), dc_offset);
 
     // Find the result closest to the test time
     if let Some(&(time, ref values)) = tran_results
@@ -1178,9 +1178,9 @@ fn test_rc_bdf_transient() {
     // Input: 10V step, Output: capacitor voltage
 
     let commands = vec![SimulationCommand::Tran(0.0001, 0.005)]; // 100µs step, 5ms total
-    let options = vec![SimulationOption::IntegrationMethod(IntegrationMethodEnum::GearBdf {
-        order: 2,
-    })];
+    let options = vec![SimulationOption::IntegrationMethod(
+        IntegrationMethodEnum::GearBdf { order: 2 },
+    )];
 
     let node_1 = Variable::new(Arc::from("1"), Unit::Volt, 1);
     let node_2 = Variable::new(Arc::from("2"), Unit::Volt, 2);
@@ -1228,7 +1228,10 @@ fn test_rc_bdf_transient() {
     };
 
     // Check that simulation produced results
-    assert!(!tran_results.is_empty(), "BDF transient produced no results");
+    assert!(
+        !tran_results.is_empty(),
+        "BDF transient produced no results"
+    );
 
     // Check initial condition (capacitor starts at 0V)
     let initial_output = tran_results[0]

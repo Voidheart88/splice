@@ -60,7 +60,7 @@ impl PlotBackend {
     /// # Returns
     ///
     /// A new `PlotBackend` instance.
-    #[allow(clippy::missing_const_for_fn)]
+    // Cannot be const: takes ownership of String parameters (not const in stable Rust)
     pub fn new(output_dir: String, prefix: String) -> Self {
         Self { output_dir, prefix }
     }
@@ -87,10 +87,7 @@ impl PlotBackend {
 
         let y_max = self.get_max_value(&data.data[0]);
         let mut chart = ChartBuilder::on(&root)
-            .caption(
-                "Operating Point Analysis",
-                ("sans-serif", 30).into_font(),
-            )
+            .caption("Operating Point Analysis", ("sans-serif", 30).into_font())
             .x_label_area_size(80)
             .y_label_area_size(60)
             .build_cartesian_2d(0..data.variables.len(), 0.0..y_max)?;
@@ -135,7 +132,7 @@ impl PlotBackend {
             _ => {
                 return Err(BackendError::ValidationError(
                     "DC analysis requires Dc metadata".into(),
-                ))
+                ));
             }
         };
 
@@ -208,7 +205,7 @@ impl PlotBackend {
             _ => {
                 return Err(BackendError::ValidationError(
                     "AC analysis requires Ac metadata".into(),
-                ))
+                ));
             }
         };
 
@@ -225,7 +222,10 @@ impl PlotBackend {
         // Convert to log scale for x-axis
         // Plotters uses f64 internally - these are crate boundary conversions
         let freq_min = frequencies.iter().cloned().fold(f64::INFINITY, f64::min);
-        let freq_max = frequencies.iter().cloned().fold(f64::NEG_INFINITY, f64::max);
+        let freq_max = frequencies
+            .iter()
+            .cloned()
+            .fold(f64::NEG_INFINITY, f64::max);
 
         // Convert magnitude to dB - plotters data format requires f64
         let data_db: Vec<Vec<f64>> = data
@@ -242,10 +242,7 @@ impl PlotBackend {
         let db_min = -100.0;
 
         let mut chart = ChartBuilder::on(&root)
-            .caption(
-                "AC Analysis (Bode Plot)",
-                ("sans-serif", 30).into_font(),
-            )
+            .caption("AC Analysis (Bode Plot)", ("sans-serif", 30).into_font())
             .x_label_area_size(50)
             .y_label_area_size(60)
             .build_cartesian_2d(
@@ -301,7 +298,7 @@ impl PlotBackend {
             _ => {
                 return Err(BackendError::ValidationError(
                     "TRAN analysis requires Tran metadata".into(),
-                ))
+                ));
             }
         };
 
@@ -319,10 +316,7 @@ impl PlotBackend {
         let y_max = self.get_max_value_for_all_vars(&data.data);
 
         let mut chart = ChartBuilder::on(&root)
-            .caption(
-                "Transient Analysis",
-                ("sans-serif", 30).into_font(),
-            )
+            .caption("Transient Analysis", ("sans-serif", 30).into_font())
             .x_label_area_size(50)
             .y_label_area_size(60)
             .build_cartesian_2d(time_min..time_max, 0.0..y_max)?;
@@ -368,7 +362,11 @@ impl PlotBackend {
 
     /// Helper: Get maximum value from a data row
     fn get_max_value(&self, values: &[f64]) -> f64 {
-        values.iter().cloned().fold(f64::NEG_INFINITY, f64::max).max(1.0)
+        values
+            .iter()
+            .cloned()
+            .fold(f64::NEG_INFINITY, f64::max)
+            .max(1.0)
     }
 
     /// Helper: Get maximum value across all variables and data points

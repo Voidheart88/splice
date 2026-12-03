@@ -1,7 +1,6 @@
 use crate::sim::SimulatorError;
 use crate::sim::{MAXITER, Simulator};
 use crate::solver::Solver;
-use num::{One, Zero};
 /// Newton-Raphson method with Armijo step size control for global convergence
 ///
 /// This module provides a globally convergent Newton-Raphson implementation
@@ -23,6 +22,7 @@ use num::{One, Zero};
 /// - ρ (rho): Reduction factor (typically 0.5 to 0.8), controls step size reduction
 /// - `α_min`: Minimum step size before giving up
 use crate::spot::Numeric;
+use num::{One, Zero};
 
 /// Armijo line search parameters
 pub struct ArmijoParameters {
@@ -65,9 +65,9 @@ impl<SO: Solver> ResidualNorm for Simulator<SO> {
         // Compute ||F(x)||₂ = sqrt(sum(F_i(x)^2))
         // F(x) = A(x)*x - b(x), the residual of the nonlinear system
         // We compute this by evaluating the residual at each node
-        
+
         let mut residual_sq = 0.0;
-        
+
         // For each variable, compute the residual contribution
         for (i, _) in x.iter().enumerate() {
             // Accumulate residual from elements connected to this node
@@ -90,7 +90,7 @@ impl<SO: Solver> ResidualNorm for Simulator<SO> {
                 }
             }
         }
-        
+
         residual_sq.sqrt()
     }
 }
@@ -202,7 +202,14 @@ impl NewtonArmijo {
 
             // Apply Armijo backtracking for difficult cases or when residual doesn't decrease
             x = if difficulty_count > 2 {
-                self.armijo_backtrack(simulator, &x, &delta, residual_norm, tolerance, &build_matrices)
+                self.armijo_backtrack(
+                    simulator,
+                    &x,
+                    &delta,
+                    residual_norm,
+                    tolerance,
+                    &build_matrices,
+                )
             } else {
                 x_new
             };
@@ -264,8 +271,9 @@ impl NewtonArmijo {
             let new_residual_norm = simulator.compute_residual_norm(&x_new);
 
             // Check Armijo condition: ||F(x_new)|| ≤ (1 - β*α) * ||F(x)||
-            let armijo_threshold = beta.mul_add(-alpha, Numeric::one()).max(Numeric::zero()) * residual_norm;
-            
+            let armijo_threshold =
+                beta.mul_add(-alpha, Numeric::one()).max(Numeric::zero()) * residual_norm;
+
             if new_residual_norm <= armijo_threshold {
                 // Armijo condition satisfied - accept this step
                 return x_new;
@@ -273,7 +281,7 @@ impl NewtonArmijo {
 
             // Backtrack: reduce step size
             alpha *= rho;
-            
+
             if alpha < alpha_min {
                 break;
             }

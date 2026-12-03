@@ -1,6 +1,6 @@
 use super::{Backend, OutputData};
-use crate::backends::plot::PlotBackend;
 use crate::BackendError;
+use crate::backends::plot::PlotBackend;
 
 /// A backend for generating HTML reports with embedded plots.
 ///
@@ -51,7 +51,7 @@ impl HtmlBackend {
     /// # Returns
     ///
     /// A new `HtmlBackend` instance.
-    #[allow(clippy::missing_const_for_fn)]
+    // Cannot be const: takes ownership of String parameters (not const in stable Rust)
     pub fn new(output_dir: String, title: String) -> Self {
         Self { output_dir, title }
     }
@@ -121,12 +121,7 @@ impl HtmlBackend {
 </body>
 </html>
 "#,
-            self.title,
-            self.title,
-            data.analysis_type,
-            plot_filename,
-            headers_row,
-            data_rows
+            self.title, self.title, data.analysis_type, plot_filename, headers_row, data_rows
         );
 
         // Write HTML file

@@ -1,7 +1,10 @@
 // Consistency tests between different solvers
 // These tests verify that all solvers produce similar results for the same problems
 
-use crate::{solver::{FaerSolver, NalgebraSolver, Solver, SolverError}, spot::Numeric};
+use crate::{
+    solver::{FaerSolver, NalgebraSolver, Solver, SolverError},
+    spot::Numeric,
+};
 
 /// Test that all solvers produce consistent results for a simple 2x2 system
 fn test_simple_2x2_system() -> Result<(), String> {

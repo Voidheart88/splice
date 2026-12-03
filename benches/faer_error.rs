@@ -10,7 +10,12 @@ use splice::sim::simulation_result::{Sim, SimulationResults};
 /// Calculate Sum of Squared Errors (SSE) between numerical and analytical solution
 /// over the entire time series
 /// Note: This measures the error at node 2 (capacitor voltage), not node 1 (input voltage)
-fn calculate_sse(results: &SimulationResults, r: Numeric, c: Numeric, v_final: Numeric) -> Option<Numeric> {
+fn calculate_sse(
+    results: &SimulationResults,
+    r: Numeric,
+    c: Numeric,
+    v_final: Numeric,
+) -> Option<Numeric> {
     for result in &results.results {
         if let Sim::Tran(data) = result {
             let mut sse = Numeric::zero();
@@ -22,8 +27,7 @@ fn calculate_sse(results: &SimulationResults, r: Numeric, c: Numeric, v_final: N
 
                 // Find voltage at node 2 (capacitor voltage)
                 for (var, val) in vars {
-                    if var.name() == Arc::from("2") && var.unit() == splice::models::Unit::Volt
-                    {
+                    if var.name() == Arc::from("2") && var.unit() == splice::models::Unit::Volt {
                         let error = val - analytical;
                         sse = error.mul_add(error, sse);
                         count += 1;
@@ -43,7 +47,12 @@ fn calculate_sse(results: &SimulationResults, r: Numeric, c: Numeric, v_final: N
 
 /// Run exactness test for Faer solver
 /// Returns the Sum of Squared Errors (SSE) between numerical and analytical solution
-pub fn run_faer_error_test(spice_code: &str, r: Numeric, c: Numeric, v_final: Numeric) -> Result<Numeric, String> {
+pub fn run_faer_error_test(
+    spice_code: &str,
+    r: Numeric,
+    c: Numeric,
+    v_final: Numeric,
+) -> Result<Numeric, String> {
     let network = create_simulation_from_spice(spice_code)
         .map_err(|e| format!("Faer: Failed to parse RC circuit: {:?}", e))?;
 

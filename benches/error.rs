@@ -39,12 +39,12 @@ use faer_sparse_error::run_faer_sparse_error_test;
 use faer_sparse_error_forward::run_faer_sparse_error_test_forward;
 use faer_sparse_error_trapezoidal::run_faer_sparse_error_test_trapezoidal;
 use nalgebra_error::run_nalgebra_error_test;
-use splice::bench_prelude::{generate_rc_step_circuit, Numeric};
 use nalgebra_error_forward::run_nalgebra_error_test_forward;
 use nalgebra_error_trapezoidal::run_nalgebra_error_test_trapezoidal;
 use rsparse_error::run_rsparse_error_test;
 use rsparse_error_forward::run_rsparse_error_test_forward;
 use rsparse_error_trapezoidal::run_rsparse_error_test_trapezoidal;
+use splice::bench_prelude::{Numeric, generate_rc_step_circuit};
 
 use splice::bench_prelude::rc_analytical_solution_golden;
 

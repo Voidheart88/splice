@@ -43,7 +43,7 @@ pub struct ISourcePulseBuilder {
 
 impl ISourcePulseBundle {
     /// Creates a new ISourcePulseBuilder with required parameters
-    #[allow(clippy::missing_const_for_fn)]
+    // Cannot be const: takes Arc<str> parameter (not const-constructible in stable Rust)
     pub fn builder(name: Arc<str>) -> ISourcePulseBuilder {
         ISourcePulseBuilder {
             name,
@@ -66,7 +66,7 @@ impl ISourcePulseBundle {
 }
 
 impl ISourcePulseBuilder {
-    #[allow(clippy::missing_const_for_fn)]
+    // Cannot be const: Option<Variable> cannot be dropped in const contexts (Variable contains Arc)
     pub fn nodes(mut self, node0: Option<Variable>, node1: Option<Variable>) -> Self {
         self.node0 = node0;
         self.node1 = node1;
@@ -125,7 +125,6 @@ impl ISourcePulseBuilder {
 }
 
 impl ISourcePulseBundle {
-
     /// Returns the pairs representing the current source contributions to the vector b.
     /// For DC/OP analysis, uses the `initial_value`.
     pub fn pairs(&self) -> Pairs<Numeric, 2> {

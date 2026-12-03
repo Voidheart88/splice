@@ -1,6 +1,6 @@
 use super::{Backend, OutputData};
-use crate::spot::Numeric;
 use crate::BackendError;
+use crate::spot::Numeric;
 use serde::{Deserialize, Serialize};
 use std::net::TcpStream;
 
@@ -59,10 +59,9 @@ impl NetworkBackend {
     }
 
     fn convert_output_data(&self, data: &OutputData) -> Result<NetworkResponse, BackendError> {
-        let variables = data
-            .data
-            .first()
-            .map_or_else(Vec::new, |row| Self::build_network_variables(&data.variables, row));
+        let variables = data.data.first().map_or_else(Vec::new, |row| {
+            Self::build_network_variables(&data.variables, row)
+        });
 
         let result = NetworkSimulationResult {
             r#type: data.analysis_type.clone(),

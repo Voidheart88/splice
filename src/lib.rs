@@ -1,4 +1,5 @@
 #![deny(unsafe_code)]
+#![allow(clippy::missing_const_for_fn)]
 #![warn(clippy::use_self)]
 #![warn(clippy::option_if_let_else)]
 #![warn(clippy::suboptimal_flops)]
@@ -45,9 +46,9 @@ pub mod backends;
 #[doc(hidden)]
 pub mod frontends;
 #[doc(hidden)]
-pub mod network;
-#[doc(hidden)]
 pub mod models;
+#[doc(hidden)]
+pub mod network;
 #[doc(hidden)]
 pub mod sim;
 #[doc(hidden)]
@@ -57,10 +58,10 @@ pub mod spot;
 // Re-export the minimal public API
 pub use api::*;
 pub use models::Element;
-pub use spot::Numeric;
 pub use spot::ComplexNumeric;
-pub use spot::{NUMERIC_ZERO, NUMERIC_ONE, NUMERIC_PI, NUMERIC_TWO, NUMERIC_TEN};
-pub use spot::{KB, ELE_CHRG, TEMP, UT};
+pub use spot::Numeric;
+pub use spot::{ELE_CHRG, KB, TEMP, UT};
+pub use spot::{NUMERIC_ONE, NUMERIC_PI, NUMERIC_TEN, NUMERIC_TWO, NUMERIC_ZERO};
 
 // Internal re-exports - hidden from docs
 #[doc(hidden)]

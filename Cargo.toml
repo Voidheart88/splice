@@ -73,3 +73,6 @@ required-features = ["bench-internals"]
 [features]
 default = []
 bench-internals = []
+
+[lints.clippy]
+missing_const_for_fn = "allow"

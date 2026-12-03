@@ -106,7 +106,10 @@ impl Solver for FaerSparseSolver {
         };
 
         let res = lu.solve(&self.cplx_b_vec);
-        self.cplx_x_vec.iter_mut().zip(res.col_as_slice(0).iter()).for_each(|(dest, &src)| *dest = src);
+        self.cplx_x_vec
+            .iter_mut()
+            .zip(res.col_as_slice(0).iter())
+            .for_each(|(dest, &src)| *dest = src);
 
         Ok(&self.cplx_x_vec)
     }

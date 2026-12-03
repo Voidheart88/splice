@@ -10,7 +10,12 @@ use splice::sim::simulation_result::{Sim, SimulationResults};
 /// Calculate Sum of Squared Errors (SSE) between numerical and analytical solution
 /// over the entire time series
 /// Note: This measures the error at node 2 (capacitor voltage), not node 1 (input voltage)
-fn calculate_sse(results: &SimulationResults, r: Numeric, c: Numeric, v_final: Numeric) -> Option<Numeric> {
+fn calculate_sse(
+    results: &SimulationResults,
+    r: Numeric,
+    c: Numeric,
+    v_final: Numeric,
+) -> Option<Numeric> {
     for result in &results.results {
         if let Sim::Tran(data) = result {
             let mut sse = Numeric::zero();
@@ -22,8 +27,7 @@ fn calculate_sse(results: &SimulationResults, r: Numeric, c: Numeric, v_final: N
 
                 // Find voltage at node 2 (capacitor voltage)
                 for (var, val) in vars {
-                    if var.name() == Arc::from("2") && var.unit() == splice::models::Unit::Volt
-                    {
+                    if var.name() == Arc::from("2") && var.unit() == splice::models::Unit::Volt {
                         let error = val - analytical;
                         sse = error.mul_add(error, sse);
                         count += 1;
@@ -63,6 +67,8 @@ pub fn run_faer_sparse_error_test_trapezoidal(
         .map_err(|e| format!("FaerSparse: Simulation failed: {:?}", e))?;
 
     // Calculate SSE over the entire time series
-    calculate_sse(&results, r, c, v_final)
-        .map_or_else(|| Err("FaerSparse: Could not calculate SSE".to_string()), Ok)
+    calculate_sse(&results, r, c, v_final).map_or_else(
+        || Err("FaerSparse: Could not calculate SSE".to_string()),
+        Ok,
+    )
 }
