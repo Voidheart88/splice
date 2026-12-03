@@ -1,3 +1,54 @@
+## 0.6.0
+**BREAKING CHANGES - New Minimal Public API**
+
+### Added
+- **New `api` module** - Clean, minimal public API for library users
+  - `Schematic` - Circuit definition with fluent builder interface
+  - `SimOptions` - Simulation configuration (OP, DC, AC, TRAN)
+  - `SimResults` - Type-safe result accessors
+  - `simulate()` - Main entry point function
+- **Numeric type flexibility** - All benches and tests now use `Numeric` type alias
+  - Switch precision by changing `pub type Numeric = f64` in `src/spot.rs`
+  - Supports future f32, f128, or fixed-point backends
+- **HtmlBackend** - HTML reports with embedded SVG plots
+- **PlotBackend** - Visual plots for all analysis types (OP, DC, AC, TRAN)
+- **RawBackend** - Compact binary output format (SPLC format)
+
+### Changed
+- **Minimal public API** - Only ~20 public items (down from ~150!)
+  - All internal modules hidden: `backends`, `frontends`, `solvers`, `sim`
+  - Only `Element`, `Numeric`, and physical constants exposed
+- **`Element` enum marked `#[non_exhaustive]`** - Future additions won't break user code
+- **Improved error handling** - User-friendly error types in `api` module
+
+### Migration Guide
+**Old API (no longer available):**
+```rust
+use splice::backends::CsvBackend;
+use splice::frontends::SpiceFrontend;
+use splice::solver::FaerSolver;
+```
+
+**New API:**
+```rust
+use splice::api::{Schematic, SimOptions, simulate};
+use splice::Element;
+
+let mut schematic = Schematic::new();
+schematic.add_element(Element::resistor("R1", "in", "out", 1000.0))?;
+
+let mut options = SimOptions::new();
+options.op();
+
+let results = simulate(&schematic, &options)?;
+println!("V(out) = {} V", results.voltage("out"));
+```
+
+### Fixed
+- All doc tests now compile (converted from `ignore` to `no_run`)
+- Zero hardcoded `f64` in benches and tests - all use `Numeric` type
+
+---
 
 ## 0.4.4
 Changelog:

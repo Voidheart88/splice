@@ -129,8 +129,9 @@ impl From<(Arc<str>, Unit, usize)> for Variable {
     }
 }
 
-/// An enum representing different types of circuit elements.
-#[derive(Debug, Clone, PartialEq, PartialOrd)]
+/// An enum representing different types of circuit elements.`n///`n/// This enum is marked as `#[non_exhaustive]` to allow future additions`n/// without breaking user code. When matching on `Element`, always include`n/// a wildcard arm:`n///`n/// ```ignore`n/// match element {`n///     Element::Resistor(r) => { /* ... */ }`n///     Element::Capacitor(c) => { /* ... */ }`n///     _ => { /* handle other or future element types */ }`n/// }`n/// ```
+#[non_exhaustive]
+#[derive(Debug, Clone, PartialEq)]
 pub enum Element {
     Capacitor(CapacitorBundle),
     Inductor(InductorBundle),

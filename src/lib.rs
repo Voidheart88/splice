@@ -36,18 +36,39 @@
 //!
 //! - `bench-internals` - Enables benchmark utilities via [`bench_prelude`]
 
+// Public API module
+pub mod api;
+
+// Internal modules - public for CLI but hidden from docs
+#[doc(hidden)]
 pub mod backends;
+#[doc(hidden)]
 pub mod frontends;
+#[doc(hidden)]
 pub mod network;
+#[doc(hidden)]
 pub mod models;
+#[doc(hidden)]
 pub mod sim;
+#[doc(hidden)]
 pub mod solver;
 pub mod spot;
 
-// Re-exports for internal use across modules
+// Re-export the minimal public API
+pub use api::*;
+pub use models::Element;
+pub use spot::Numeric;
+pub use spot::ComplexNumeric;
+pub use spot::{NUMERIC_ZERO, NUMERIC_ONE, NUMERIC_PI, NUMERIC_TWO, NUMERIC_TEN};
+pub use spot::{KB, ELE_CHRG, TEMP, UT};
+
+// Internal re-exports - hidden from docs
+#[doc(hidden)]
 pub use backends::{Backend, BackendError};
+#[doc(hidden)]
 pub use frontends::{Frontend, FrontendError};
-pub use models::{Element, Variable};
+#[doc(hidden)]
+pub use models::Variable;
 
 use frontends::Simulation;
 use sim::Simulator;

@@ -19,15 +19,19 @@ pub const NUMERIC_TEN: Numeric = 10.0;
 pub const NUMERIC_PI: Numeric = std::f64::consts::PI;
 
 /// Default timestep for transient simulation
+#[doc(hidden)]
 pub const DEFAULT_TIMESTEP: Numeric = 1e-6;
 
 /// Autotune timestep divisor (fraction of smallest time constant)
+#[doc(hidden)]
 pub(crate) const AUTOTUNE_TIMESTEP_DIVISOR: Numeric = 20.0;
 
 /// Autotune wide frequency ratio threshold for decade sweep
+#[doc(hidden)]
 pub(crate) const AUTOTUNE_WIDE_FREQ_RATIO: Numeric = 100.0;
 
 /// Minimum junction voltage threshold for BJT Ebers-Moll overflow guard
+#[doc(hidden)]
 pub(crate) const BJT_MIN_JUNCTION_VOLTAGE: Numeric = -100.0;
 
 /// Boltzmann constant J/K
@@ -40,25 +44,37 @@ pub const ELE_CHRG: Numeric = 1.602_176_634e-19;
 pub const TEMP: Numeric = 293.15;
 
 /// The default conductance for inductors in S
+#[doc(hidden)]
 pub const DEFAULT_CONDUCTANCE: Numeric = 1e24;
 
 /// The dfault temperature voltage
 pub const UT: Numeric = KB * TEMP / ELE_CHRG;
 
+#[doc(hidden)]
 pub const DIO_GUESS: Numeric = 0.4;
 
 /// Define tolerance and maximum number of iterations
+#[doc(hidden)]
 pub const VECTOL: Numeric = 1e-3;
+#[doc(hidden)]
 pub const MAXITER: usize = 1000;
 
 /// Constants for adaptive timestep control
+#[doc(hidden)]
 pub(crate) const ADAPTIVE_MIN_TIMESTEP: Numeric = 1e-9;
+#[doc(hidden)]
 pub(crate) const ADAPTIVE_MAX_TIMESTEP: Numeric = 1e-3;
+#[doc(hidden)]
 pub(crate) const ADAPTIVE_INITIAL_TIMESTEP: Numeric = 1e-6;
+#[doc(hidden)]
 pub(crate) const ADAPTIVE_TOLERANCE: Numeric = 1e-4;
+#[doc(hidden)]
 pub(crate) const ADAPTIVE_SAFETY_FACTOR: Numeric = 0.9;
+#[doc(hidden)]
 pub(crate) const ADAPTIVE_MAX_GROWTH_FACTOR: Numeric = 2.0;
+#[doc(hidden)]
 pub(crate) const ADAPTIVE_MIN_GROWTH_FACTOR: Numeric = 0.5;
 
 /// Default threshold for solver selection (number of variables)
+#[doc(hidden)]
 pub const SOLVER_SELECTION_THRESHOLD: usize = 50;

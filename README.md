@@ -2,7 +2,45 @@
 
 Splice is a modern, high-performance circuit simulator written in Rust. It provides accurate simulation with excellent error diagnostics and minimal resource usage.
 
-## Quick Start
+## Library Usage (v0.6.0+)
+
+Splice provides a clean, minimal API for circuit simulation:
+
+```rust
+use splice::api::{Schematic, SimOptions, simulate};
+use splice::Element;
+
+// Create a circuit
+let mut schematic = Schematic::new();
+schematic
+    .resistor("R1", "in", "out", 1000.0)?
+    .capacitor("C1", "out", "gnd", 1e-6)?
+    .vsource("V1", "gnd", "in", 5.0)?;
+
+// Configure simulation
+let mut options = SimOptions::new();
+options
+    .op()  // Operating point
+    .tran(1e-6, 1e-3)  // Transient: 1µs step, 1ms stop
+    .output_node("out");
+
+// Run simulation
+let results = simulate(&schematic, &options)?;
+
+// Get results
+println!("V(out) = {} V", results.voltage("out"));
+
+// Get transient waveform
+if let Some(waveform) = results.transient("out") {
+    for (time, voltage) in waveform {
+        println!("t={:.6}s, V={:.6}V", time, voltage);
+    }
+}
+```
+
+## Command-Line Usage
+
+For quick simulations from the command line:
 
 ```bash
 # Build for best performance
