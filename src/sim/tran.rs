@@ -3,7 +3,7 @@ use log::{debug, info};
 use crate::Simulator;
 use crate::models::Element;
 use crate::sim::SimulatorError;
-use crate::sim::newton_armijo::NewtonArmijo;
+use crate::sim::newton_armijo::{ArmijoParameters, NewtonArmijo};
 use crate::sim::options::IntegrationMethodEnum;
 use crate::sim::simulation_result::Sim;
 use crate::solver::Solver;
@@ -49,7 +49,7 @@ impl<SO: Solver> TranSimulation<SO> for Simulator<SO> {
             x_current = x_prev.clone();
 
             // Newton-Raphson iteration within each time step with Armijo backtracking
-            let armijo_solver = NewtonArmijo::new();
+            let armijo_solver = NewtonArmijo::with_parameters(ArmijoParameters::default());
 
             // Get integration method once per timestep
             let integration_method = self.get_integration_method();
@@ -73,7 +73,7 @@ impl<SO: Solver> TranSimulation<SO> for Simulator<SO> {
                             sim.build_time_variant_b_vec_trapezoidal(&t, &current_timestep);
                         }
                         IntegrationMethodEnum::GearBdf { order: _ } => {
-                            sim.build_time_variant_b_vec(&t, &current_timestep);
+                            sim.build_time_variant_b_vec_bdf(&t, &current_timestep);
                         }
                     }
 

@@ -46,31 +46,6 @@ impl ISourceSinBundle {
         }
     }
 
-    /// Creates a new `ISourceSinBundle` object with all parameters
-    #[deprecated(since = "0.5.2", note = "Use the builder pattern instead")]
-    #[allow(clippy::too_many_arguments)]
-    pub const fn new(
-        name: Arc<str>,
-        node0: Option<Variable>,
-        node1: Option<Variable>,
-        dc_offset: Numeric,
-        amplitude: Numeric,
-        frequency: Numeric,
-        phase: Numeric,
-        ac_value: Option<Numeric>,
-    ) -> Self {
-        Self {
-            name,
-            node0,
-            node1,
-            dc_offset,
-            amplitude,
-            frequency,
-            phase,
-            ac_value,
-        }
-    }
-
     /// Returns the name of the sinusoidal current source.
     pub fn name(&self) -> Arc<str> {
         self.name.clone()

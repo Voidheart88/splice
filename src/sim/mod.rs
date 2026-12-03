@@ -254,6 +254,14 @@ impl<SO: Solver> Simulator<SO> {
             .for_each(|pair| self.solver.insert_b(&pair));
     }
 
+    fn build_time_variant_b_vec_bdf(&mut self, time: &Numeric, delta_t: &Numeric) {
+        self.elements
+            .iter()
+            .filter_map(|ele| ele.get_time_variant_pairs_bdf(Some(time), delta_t))
+            .flat_map(|pairs| pairs.data())
+            .for_each(|pair| self.solver.insert_b(&pair));
+    }
+
     fn build_nonlinear_a_mat(&mut self, x_vec: &[Numeric]) {
         self.elements
             .iter()
@@ -353,7 +361,9 @@ impl<SO: Solver> Simulator<SO> {
         acc
     }
 
-    fn has_converged(&self, x_old: &[Numeric], x_new: &[Numeric], tolerance: Numeric) -> bool {
+    /// Check if the Newton iteration has converged
+    /// Returns true if all components changed by less than tolerance
+    pub(crate) fn has_converged(&self, x_old: &[Numeric], x_new: &[Numeric], tolerance: Numeric) -> bool {
         x_old
             .iter()
             .zip(x_new.iter())

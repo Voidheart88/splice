@@ -45,45 +45,6 @@ impl VSourceStepBundle {
             ac_value: None,
         }
     }
-    /// Creates a new `VSourceStepBundle` object.
-    ///
-    /// # Arguments
-    ///
-    /// * `name` - The name of the step voltage source.
-    /// * `branch` - The branch variable.
-    /// * `node0` - The first node.
-    /// * `node1` - The second node.
-    /// * `initial_value` - The initial voltage value before the step.
-    /// * `final_value` - The final voltage value after the step.
-    /// * `step_time` - The time at which the step occurs.
-    /// * `ac_value` - The AC value of the step voltage source.
-    ///
-    /// # Returns
-    ///
-    /// A new `VSourceStepBundle` object.
-    #[deprecated(since = "0.5.2", note = "Use the builder pattern instead")]
-    #[allow(clippy::too_many_arguments)]
-    pub const fn new(
-        name: Arc<str>,
-        branch: Variable,
-        node0: Option<Variable>,
-        node1: Option<Variable>,
-        initial_value: Numeric,
-        final_value: Numeric,
-        step_time: Numeric,
-        ac_value: Option<Numeric>,
-    ) -> Self {
-        Self {
-            name,
-            branch,
-            node0,
-            node1,
-            initial_value,
-            final_value,
-            step_time,
-            ac_value,
-        }
-    }
 
     /// Returns the name of the step voltage source.
     pub fn name(&self) -> Arc<str> {

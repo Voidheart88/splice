@@ -2,7 +2,7 @@ use log::info;
 
 use crate::Simulator;
 use crate::sim::SimulatorError;
-use crate::sim::newton_armijo::NewtonArmijo;
+use crate::sim::newton_armijo::{ArmijoParameters, NewtonArmijo};
 use crate::sim::simulation_result::Sim;
 use crate::solver::Solver;
 use crate::spot::*;
@@ -24,7 +24,7 @@ impl<SO: Solver> OpSimulation<SO> for Simulator<SO> {
         }
 
         // Use Newton-Raphson with Armijo step size control for global convergence
-        let armijo_solver = NewtonArmijo::new();
+        let armijo_solver = NewtonArmijo::with_parameters(ArmijoParameters::default());
         let x = self.generate_initial_guess();
         let x_current = armijo_solver.solve(&mut *self, x, VECTOL)?;
 

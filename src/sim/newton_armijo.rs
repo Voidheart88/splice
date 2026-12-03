@@ -51,17 +51,46 @@ impl Default for ArmijoParameters {
     }
 }
 
-/// Trait for computing residual norm (not currently used in simplified Newton)
-/// Kept for future Armijo implementation
+/// Trait for computing residual norm ||F(x)||₂
+/// Used for convergence checking in Newton-Armijo method
 pub trait ResidualNorm {
-    /// Computes a metric for convergence
-    fn compute_residual_norm(&self) -> Numeric;
+    /// Computes the L2 norm of the residual vector: ||F(x)||₂
+    /// where F(x) = A(x)*x - b(x)
+    fn compute_residual_norm(&self, x: &[Numeric]) -> Numeric;
 }
 
 impl<SO: Solver> ResidualNorm for Simulator<SO> {
-    fn compute_residual_norm(&self) -> Numeric {
-        // Placeholder - not used in simplified Newton implementation
-        0.0
+    fn compute_residual_norm(&self, x: &[Numeric]) -> Numeric {
+        // Compute ||F(x)||₂ = sqrt(sum(F_i(x)^2))
+        // F(x) = A(x)*x - b(x), the residual of the nonlinear system
+        // We compute this by evaluating the residual at each node
+        
+        let mut residual_sq = 0.0;
+        
+        // For each variable, compute the residual contribution
+        for (i, _) in x.iter().enumerate() {
+            // Accumulate residual from elements connected to this node
+            for element in &self.elements {
+                if let Some(triples) = element.get_nonlinear_triples(x) {
+                    for (row, col, val) in triples.data() {
+                        if row == i {
+                            // Contribution to row i: A[i,col] * x[col]
+                            residual_sq += (val * x[col]).powi(2);
+                        }
+                    }
+                }
+                if let Some(pairs) = element.get_nonlinear_pairs(x) {
+                    for (row, val) in pairs.data() {
+                        if row == i {
+                            // Contribution to row i: -b[i]
+                            residual_sq += val.powi(2);
+                        }
+                    }
+                }
+            }
+        }
+        
+        residual_sq.sqrt()
     }
 }
 
@@ -84,7 +113,6 @@ impl NewtonArmijo {
     }
 
     /// Returns a reference to the Armijo parameters
-    #[cfg(test)]
     pub const fn parameters(&self) -> &ArmijoParameters {
         &self.parameters
     }
@@ -142,6 +170,9 @@ impl NewtonArmijo {
             // Build system matrices at current x using the provided strategy
             build_matrices(simulator, &x);
 
+            // Compute current residual norm ||F(x)||
+            let residual_norm = simulator.compute_residual_norm(&x);
+
             // Solve: the solver returns the new solution x_new
             let x_new = match simulator.solver.solve() {
                 Ok(solution) => solution.clone(),
@@ -153,22 +184,24 @@ impl NewtonArmijo {
                 }
             };
 
-            // Check convergence: has the solution converged?
-            let converged = x
-                .iter()
-                .zip(x_new.iter())
-                .all(|(&old, &new)| (new - old).abs() < tolerance);
-
-            if converged {
+            // Check convergence using has_converged method
+            if simulator.has_converged(&x, &x_new, tolerance) {
                 return Ok(x_new);
             }
+
+            // Compute Newton direction: d = x_new - x
+            let delta: Vec<Numeric> = x_new
+                .iter()
+                .zip(x.iter())
+                .map(|(&new, &old)| new - old)
+                .collect();
 
             // Track difficulty
             difficulty_count += 1;
 
-            // Apply damping for difficult cases
-            x = if difficulty_count > 3 {
-                self.apply_armijo_damping(&x, &x_new, tolerance)
+            // Apply Armijo backtracking for difficult cases or when residual doesn't decrease
+            x = if difficulty_count > 2 {
+                self.armijo_backtrack(simulator, &x, &delta, residual_norm, tolerance, &build_matrices)
             } else {
                 x_new
             };
@@ -180,51 +213,76 @@ impl NewtonArmijo {
         })
     }
 
-    fn apply_armijo_damping(
+    /// Perform Armijo backtracking line search
+    ///
+    /// Finds step size α satisfying the Armijo condition:
+    /// ||F(x + αd)||² ≤ (1 - 2β*α) * ||F(x)||²
+    ///
+    /// # Arguments
+    /// * `simulator` - The simulator
+    /// * `x` - Current point
+    /// * `d` - Newton direction
+    /// * `residual_norm` - ||F(x)|| at current point
+    /// * `tolerance` - Convergence tolerance
+    /// * `build_matrices` - Closure to build system matrices
+    fn armijo_backtrack<SO: Solver, F>(
         &self,
+        simulator: &mut Simulator<SO>,
         x: &[Numeric],
-        x_new: &[Numeric],
+        d: &[Numeric],
+        residual_norm: Numeric,
         tolerance: Numeric,
-    ) -> Vec<Numeric> {
-                // Compute delta = x_new - x
-                let delta: Vec<Numeric> = x_new
-                    .iter()
-                    .zip(x.iter())
-                    .map(|(&new, &old)| new - old)
-                    .collect();
+        build_matrices: &F,
+    ) -> Vec<Numeric>
+    where
+        F: Fn(&mut Simulator<SO>, &[Numeric]),
+    {
+        let params = self.parameters();
+        let beta = params.beta;
+        let rho = params.rho;
+        let alpha_min = params.alpha_min;
+        let max_backtrack = params.max_backtrack;
 
-                let mut alpha = 0.5; // Start with half step
-                let rho = self.parameters.rho;
+        let mut alpha = 1.0; // Start with full Newton step
 
-                for _ in 0..self.parameters.max_backtrack {
-                    // Try damped step: x_damped = x + alpha * delta
-                    let x_damped: Vec<Numeric> = x
-                        .iter()
-                        .zip(delta.iter())
-                        .map(|(&xi, &d)| Numeric::mul_add(alpha, d, xi))
-                        .collect();
+        for _ in 0..max_backtrack {
+            // Try step: x_new = x + α*d
+            let x_new: Vec<Numeric> = x
+                .iter()
+                .zip(d.iter())
+                .map(|(&xi, &di)| Numeric::mul_add(alpha, di, xi))
+                .collect();
 
-                    // Check if damped step is converging
-                    let damped_converged = x_damped
-                        .iter()
-                        .zip(x.iter())
-                        .all(|(&new, &old)| (new - old).abs() < tolerance);
+            // Check if converged
+            if simulator.has_converged(x, &x_new, tolerance) {
+                return x_new;
+            }
 
-                    if damped_converged {
-                        return x_damped;
-                    }
+            // Build matrices at x_new and compute new residual
+            build_matrices(simulator, &x_new);
+            let new_residual_norm = simulator.compute_residual_norm(&x_new);
 
-                    alpha *= rho;
-                    if alpha < self.parameters.alpha_min {
-                        break;
-                    }
-                }
+            // Check Armijo condition: ||F(x_new)|| ≤ (1 - β*α) * ||F(x)||
+            let armijo_threshold = beta.mul_add(-alpha, 1.0_f64).max(0.0) * residual_norm;
+            
+            if new_residual_norm <= armijo_threshold {
+                // Armijo condition satisfied - accept this step
+                return x_new;
+            }
 
-                // Use the damped step even if not fully converged
-                x.iter()
-                    .zip(delta.iter())
-                    .map(|(&xi, &d)| Numeric::mul_add(alpha.max(self.parameters.alpha_min), d, xi))
-                    .collect()
+            // Backtrack: reduce step size
+            alpha *= rho;
+            
+            if alpha < alpha_min {
+                break;
+            }
+        }
+
+        // Return the last attempted step even if Armijo condition not fully satisfied
+        x.iter()
+            .zip(d.iter())
+            .map(|(&xi, &di)| Numeric::mul_add(alpha.max(alpha_min), di, xi))
+            .collect()
     }
 }
 

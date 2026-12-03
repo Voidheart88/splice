@@ -11,20 +11,6 @@ use std::sync::Arc;
 
 pub mod serde;
 
-/// Options for coupled inductors
-#[derive(Debug, Clone)]
-pub struct CoupledInductorsOptions {
-    coupling_factor: Numeric, // Coupling factor k (0 < k < 1)
-}
-
-impl Default for CoupledInductorsOptions {
-    fn default() -> Self {
-        Self {
-            coupling_factor: 0.999, // Default high coupling
-        }
-    }
-}
-
 /// Bundle containing two inductors and their mutual coupling
 #[derive(Debug, Clone, PartialEq, PartialOrd)]
 pub struct CoupledInductorsBundle {

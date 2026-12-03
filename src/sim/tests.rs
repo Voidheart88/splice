@@ -11,6 +11,7 @@ use crate::models::{
 };
 use crate::sim::Simulator;
 use crate::sim::commands::{ACMode, SimulationCommand};
+use crate::sim::options::{IntegrationMethodEnum, SimulationOption};
 use crate::sim::simulation_result::Sim;
 use crate::solver::{FaerSolver, NalgebraSolver, RSparseSolver};
 use crate::spot::*;
@@ -1167,6 +1168,103 @@ fn test_adaptive_timestep_detection() {
 // - ADAPTIVE_SAFETY_FACTOR is between 0.0 and 1.0
 // - ADAPTIVE_MAX_GROWTH_FACTOR > 1.0
 // - ADAPTIVE_MIN_GROWTH_FACTOR is between 0.0 and 1.0
+
+#[test]
+fn test_rc_bdf_transient() {
+    // Test RC circuit with BDF (Backward Differentiation Formula) integration
+    // BDF should be stable for stiff circuits and produce results similar to Backward Euler
+    //
+    // RC circuit: R=1kΩ, C=1µF, τ=1ms
+    // Input: 10V step, Output: capacitor voltage
+
+    let commands = vec![SimulationCommand::Tran(0.0001, 0.005)]; // 100µs step, 5ms total
+    let options = vec![SimulationOption::IntegrationMethod(IntegrationMethodEnum::GearBdf {
+        order: 2,
+    })];
+
+    let node_1 = Variable::new(Arc::from("1"), Unit::Volt, 1);
+    let node_2 = Variable::new(Arc::from("2"), Unit::Volt, 2);
+    let branch_1 = Variable::new(Arc::from("V1#branch"), Unit::Ampere, 0);
+
+    let vsource = Element::VSourceStep(
+        VSourceStepBundle::builder("V1".into(), branch_1.clone())
+            .nodes(None, Some(node_1.clone()))
+            .initial_value(0.0)
+            .final_value(10.0)
+            .step_time(0.0)
+            .build(),
+    );
+
+    let resistor = Element::Resistor(ResistorBundle::new(
+        Arc::from("R1"),
+        Some(node_1.clone()),
+        Some(node_2.clone()),
+        1000.0,
+    ));
+
+    let capacitor = Element::Capacitor(CapacitorBundle::new(
+        Arc::from("C1"),
+        Some(node_2.clone()),
+        None,
+        0.000_001,
+    ));
+
+    let elements = vec![vsource, resistor, capacitor];
+    let variables = vec![branch_1, node_1, node_2];
+
+    let sim = Simulation {
+        commands,
+        options,
+        elements,
+        variables,
+    };
+
+    let mut simulator: Simulator<NalgebraSolver> = Simulator::from(sim);
+    let result = simulator.run().unwrap();
+
+    let tran_results = match &result.results[0] {
+        Sim::Tran(results) => results,
+        _ => panic!("Expected transient results"),
+    };
+
+    // Check that simulation produced results
+    assert!(!tran_results.is_empty(), "BDF transient produced no results");
+
+    // Check initial condition (capacitor starts at 0V)
+    let initial_output = tran_results[0]
+        .1
+        .iter()
+        .find(|(var, _)| var.name() == Arc::from("2"))
+        .map(|(_, val)| *val)
+        .unwrap_or(0.0);
+
+    // Check final condition (after 5ms = 5τ, capacitor should be nearly charged to 10V)
+    let final_output = tran_results
+        .last()
+        .unwrap()
+        .1
+        .iter()
+        .find(|(var, _)| var.name() == Arc::from("2"))
+        .map(|(_, val)| *val)
+        .unwrap_or(0.0);
+
+    println!("BDF2 RC transient test:");
+    println!("  R = 1kΩ, C = 1µF, τ = 1ms");
+    println!("  Initial output: {}V", initial_output);
+    println!("  Final output:   {}V", final_output);
+
+    // After 5 time constants, capacitor should be >99% charged
+    assert!(
+        initial_output < 1.0,
+        "Initial voltage should be near 0V, got {}V",
+        initial_output
+    );
+    assert!(
+        final_output > 9.5,
+        "Final voltage should be >9.5V after 5τ, got {}V",
+        final_output
+    );
+}
 
 #[cfg(test)]
 mod options_tests {
