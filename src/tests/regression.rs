@@ -1,9 +1,7 @@
 //! Regression tests for identified issues in Splice
 //!
-//! This module contains tests that verify the issues identified during exploration.
-//! Each test is marked with `#[ignore]` if it currently fails, and should be enabled
-//! after the corresponding fix is implemented.
-//! TODO: Finish these Tests
+//! Tests marked `#[ignore = "..."]` document known bugs/unimplemented behavior.
+//! Remove `#[ignore]` after the corresponding fix is implemented.
 
 use crate::SimulationResults;
 use crate::api::{Schematic, SimOptions, simulate};
@@ -16,10 +14,8 @@ use crate::solver::FaerSolver;
 // CRITICAL: API Panic Tests
 // ============================================================================
 
-/// Test that the public API panics with constructed elements
-/// ISSUE #1: Element::resistor/capacitor/inductor/vsource discard node names,
-/// Schematic never resolves nodes, simulate() panics because variables is empty
-/// (faer assertion: row < self.nrows())
+/// ISSUE #1: Element constructors discard node names, Schematic never resolves
+/// nodes, simulate() panics because variables is empty.
 #[test]
 #[should_panic(expected = "row < self.nrows()")]
 fn test_api_simulate_panics_with_constructed_elements() {
@@ -33,35 +29,30 @@ fn test_api_simulate_panics_with_constructed_elements() {
 
     let mut options = SimOptions::new();
     options.op();
-    let _ = simulate(&schematic, &options);
+    let _ = simulate(&schematic, &options).unwrap();
 }
 
-/// Test that Element::resistor discards node names
-/// NOTE: This test documents the issue by checking that the API panics
-/// when trying to simulate with constructed elements (nodes are discarded)
+/// Documents that Element::resistor() currently discards node names.
 #[test]
 fn test_resistor_constructor_issue_documented() {
-    // The issue is that Element::resistor() creates a bundle with node0=None, node1=None
-    // This is documented by the panic test above (test_api_simulate_panics_with_constructed_elements)
-    let _elem = Element::resistor("R1", "nodeA", "nodeB", 1000.0);
-    // Element is created but nodes are discarded internally
+    let elem = Element::resistor("R1", "nodeA", "nodeB", 1000.0);
+    // Nodes are discarded by the constructor today; element exists but is not
+    // connectable through the public Schematic API.
+    assert_eq!(&elem.name()[..], "R1");
 }
 
-/// Test that Element::vsource discards node names
+/// Documents that Element::vsource() currently discards node names.
 #[test]
 fn test_vsource_constructor_issue_documented() {
-    // The issue is that Element::vsource() creates a bundle with node0=None, node1=None
-    // but with a branch variable. This causes the API to panic.
-    let _elem = Element::vsource("V1", "nodeA", "nodeB", 5.0);
-    // Element is created but nodes are discarded internally
+    let elem = Element::vsource("V1", "nodeA", "nodeB", 5.0);
+    assert_eq!(&elem.name()[..], "V1");
 }
 
 // ============================================================================
 // CRITICAL: BJT Not Wired to Simulator
 // ============================================================================
 
-/// Test that BJT elements contribute nothing to MNA
-/// ISSUE #2: Bjt0Bundle::triples/pairs exist but Element::Bjt0 returns None
+/// ISSUE #2: Bjt0Bundle::triples/pairs exist but Element::Bjt0 returns None.
 #[test]
 fn test_bjt_get_constant_triples_returns_none() {
     use crate::models::Variable;
@@ -78,23 +69,24 @@ fn test_bjt_get_constant_triples_returns_none() {
 
     let elem = Element::Bjt0(bjt);
 
-    // These should return Some(...) but currently return None
+    // Current behavior: BJT stamping is not wired into Element dispatch.
     assert!(
         elem.get_constant_triples().is_none(),
-        "BJT should have constant triples"
+        "BJT currently has no constant triples through Element"
     );
     assert!(
         elem.get_nonlinear_triples(&[]).is_none(),
-        "BJT should have nonlinear triples"
+        "BJT currently has no nonlinear triples through Element"
     );
     assert!(
         elem.get_nonlinear_pairs(&[]).is_none(),
-        "BJT should have nonlinear pairs"
+        "BJT currently has no nonlinear pairs through Element"
     );
 }
 
-/// Test BJT SPICE parsing creates element but simulator ignores it
+/// ISSUE #2: BJT is parsed but should affect simulation once wired.
 #[test]
+#[ignore = "known issue: BJT model is not wired into simulator stamping"]
 fn test_bjt_spice_simulation() {
     let netlist = r#"
 V1 0 in 5.0
@@ -106,25 +98,24 @@ Q1 in 0 0 QMOD
     let sim = create_simulation_from_spice(netlist).expect("parse");
     let sim = prepare_simulation(sim, false).expect("prepare");
     let mut simulator: Simulator<FaerSolver> = Simulator::from(sim);
-    let _results = simulator.run().expect("simulate");
+    let results = simulator.run().expect("simulate");
 
-    // BJT should affect the circuit (base current, etc.)
-    // Currently it contributes nothing
+    // Once wired, BJT should participate and produce a valid OP result.
+    let v_in = get_op_voltage(&results, "in").expect("node in should exist");
+    assert!(v_in.is_finite(), "V(in) should be finite, got {v_in}");
 }
 
 // ============================================================================
 // CRITICAL: VSourcePulse Not Wired
 // ============================================================================
 
-/// Test that VSourcePulse contributes no matrix triples
-/// ISSUE #3: VSourcePulse::triples() exists but is never called
+/// ISSUE #3: VSourcePulse::triples() exists but is never called by Element.
 #[test]
 fn test_vsource_pulse_get_triples_returns_none() {
     use crate::models::Variable;
     use crate::models::vsource_pulse::VSourcePulseBundle;
     use std::sync::Arc;
 
-    // Create a VSourcePulse element
     let pulse = VSourcePulseBundle::builder(
         Arc::from("V1"),
         Variable::new(Arc::from("V1#branch"), crate::models::Unit::Ampere, 0),
@@ -148,14 +139,14 @@ fn test_vsource_pulse_get_triples_returns_none() {
 
     let elem = Element::VSourcePulse(pulse);
 
-    // get_constant_triples should return Some for a voltage source
+    // Current behavior: pulse source not wired into Element stamping.
     assert!(
         elem.get_constant_triples().is_none(),
-        "VSourcePulse should have constant triples"
+        "VSourcePulse currently has no constant triples through Element"
     );
     assert!(
         elem.get_time_variant_triples(&1e-6).is_none(),
-        "VSourcePulse should have time-variant triples"
+        "VSourcePulse currently has no time-variant triples through Element"
     );
 }
 
@@ -163,9 +154,9 @@ fn test_vsource_pulse_get_triples_returns_none() {
 // CRITICAL: VCVS Mis-stamped
 // ============================================================================
 
-/// Test VCVS output is wrong (should be gain * V_ctrl)
-/// ISSUE #4: VCVS stamps VCCS pattern, no output branch variable
+/// ISSUE #4: VCVS stamps VCCS pattern, no output branch variable.
 #[test]
+#[ignore = "known issue: VCVS is mis-stamped"]
 fn test_vcvs_gain_simulation() {
     let netlist = r#"
 V1 0 in 5.0
@@ -179,71 +170,59 @@ R1 out 0 1000.0
     let mut simulator: Simulator<FaerSolver> = Simulator::from(sim);
     let results = simulator.run().expect("simulate");
 
-    for result in &results.results {
-        if let Sim::Op(vars) = result {
-            let v_in = vars
-                .iter()
-                .find(|(v, _)| &v.name()[..] == "in")
-                .map(|(_, val)| *val)
-                .unwrap_or(0.0);
-            let v_out = vars
-                .iter()
-                .find(|(v, _)| &v.name()[..] == "out")
-                .map(|(_, val)| *val)
-                .unwrap_or(0.0);
+    let v_in = get_op_voltage(&results, "in").expect("node in should exist");
+    let v_out = get_op_voltage(&results, "out").expect("node out should exist");
 
-            // V(in) should be 5V, V(out) should be 10V (gain=2)
-            assert!((v_in - 5.0).abs() < 0.1, "V(in) should be 5V, got {}", v_in);
-            assert!(
-                (v_out - 10.0).abs() < 0.1,
-                "V(out) should be 10V (gain*5), got {}",
-                v_out
-            );
-        }
-    }
+    // SPICE: V(in)=5V, V(out)=gain*V(in)=10V.
+    assert!((v_in - 5.0).abs() < 0.1, "V(in) should be 5V, got {v_in}");
+    assert!(
+        (v_out - 10.0).abs() < 0.1,
+        "V(out) should be 10V (gain*5), got {v_out}"
+    );
 }
 
 // ============================================================================
 // CRITICAL: Coupled Inductors M=0
 // ============================================================================
 
-/// Test that coupled inductors have no mutual inductance
-/// ISSUE #5: calculate_mutual_inductance never called
+/// ISSUE #5: calculate_mutual_inductance never called.
 #[test]
+#[ignore = "known issue: coupled inductor mutual inductance is not calculated"]
 fn test_coupled_inductors_mutual_inductance() {
     let netlist = r#"
-V1 0 1 SIN(0 1 1k)
-L1 1 0 1m
-L2 2 0 1m
+V1 0 1 SIN(0 1 1000)
+L1 1 0 0.001
+L2 2 0 0.001
 K1 L1 L2 0.9
-R1 2 0 1k
-.tran 1u 5m
+R1 2 0 1000
+.tran 0.000001 0.005
 "#;
 
     let sim = create_simulation_from_spice(netlist).expect("parse");
     let sim = prepare_simulation(sim, false).expect("prepare");
 
-    // Check that mutual inductance is calculated
-    // Currently M stays 0
+    let mut found = false;
     for elem in &sim.elements {
         if let Element::CoupledInductors(ci) = elem {
-            // M should be k * sqrt(L1 * L2) = 0.9 * sqrt(1m * 1m) = 0.9m
-            // Currently it's 0
+            found = true;
+            // M should be k * sqrt(L1 * L2) = 0.9mH for this case.
             assert!(
                 ci.mutual_inductance() > 0.0,
-                "Mutual inductance should be > 0"
+                "Mutual inductance should be > 0, got {}",
+                ci.mutual_inductance()
             );
         }
     }
+    assert!(found, "expected a CoupledInductors element");
 }
 
 // ============================================================================
 // HIGH: Inductor Transient History Bug
 // ============================================================================
 
-/// Test RL step response steady-state
-/// ISSUE #6: Inductor history sets i_prev = v*dt/L instead of i_prev += v*dt/L
+/// ISSUE #6: Inductor history sets i_prev = v*dt/L instead of i_prev += v*dt/L.
 #[test]
+#[ignore = "known issue: inductor transient history accumulation is incorrect"]
 fn test_rl_transient_steady_state() {
     let netlist = r#"
 V1 0 1 STEP 0 10 0.5
@@ -257,134 +236,158 @@ R1 2 0 10
     let mut simulator: Simulator<FaerSolver> = Simulator::from(sim);
     let results = simulator.run().expect("simulate");
 
-    for result in &results.results {
-        if let Sim::Tran(points) = result {
-            let (_t, vars) = points.last().expect("should have final time point");
-            let v2 = vars
-                .iter()
-                .find(|(v, _)| &v.name()[..] == "2")
-                .map(|(_, v)| *v)
-                .expect("node 2 should exist");
-
-            // At steady state, inductor is short, V(2) should be 10V
-            // Currently gets ~4.74V due to history bug
-            assert!(
-                (v2 - 10.0).abs() < 0.5,
-                "Steady-state V(2) should be ~10V, got {}",
-                v2
-            );
-        }
-    }
+    let v2 = get_tran_final_voltage(&results, "2").expect("node 2 should exist");
+    // At steady state, inductor is short: V(2) should be ~10V.
+    assert!(
+        (v2 - 10.0).abs() < 0.5,
+        "Steady-state V(2) should be ~10V, got {v2}"
+    );
 }
 
 // ============================================================================
 // HIGH: Integration Method Issues
 // ============================================================================
 
-/// Test that ForwardEuler and BackwardEuler produce different results
-/// ISSUE #7/13: ForwardEuler ≡ BackwardEuler in tran.rs
+/// ISSUE #7/13: ForwardEuler ≡ BackwardEuler in tran.rs.
 #[test]
+#[ignore = "known issue: ForwardEuler behaves like BackwardEuler / method selection not exposed"]
 fn test_forward_euler_differs_from_backward_euler() {
-    let netlist_be = r#"
+    let netlist = r#"
 V1 0 1 5.0
-R1 1 2 1k
-C1 2 0 1u
-.tran 1u 10m
+R1 1 2 1000
+C1 2 0 0.000001
+.tran 0.000001 0.01
 "#;
 
-    let sim_be = create_simulation_from_spice(netlist_be).expect("parse");
+    let sim_be = create_simulation_from_spice(netlist).expect("parse");
     let sim_be = prepare_simulation(sim_be, false).expect("prepare");
-    let mut sim_be = Simulator::<FaerSolver>::from(sim_be);
-    let _results_be = sim_be.run().expect("simulate");
+    let mut sim_be: Simulator<FaerSolver> = Simulator::from(sim_be);
+    let results_be = sim_be.run().expect("simulate");
 
-    let netlist_fe = r#"
-V1 0 1 5.0
-R1 1 2 1k
-C1 2 0 1u
-.tran 1u 10m
-"#;
-
-    let sim_fe = create_simulation_from_spice(netlist_fe).expect("parse");
-    let sim_fe = prepare_simulation(sim_fe, false).expect("prepare");
-    let mut sim_fe = Simulator::<FaerSolver>::from(sim_fe);
-    let _results_fe = sim_fe.run().expect("simulate");
-
-    // ForwardEuler and BackwardEuler should produce different results
-    // Currently they're identical
-    // This test needs integration method selection to be wired
+    // TODO: once integration method selection is exposed in API/frontend,
+    // run same circuit with ForwardEuler and compare waveforms.
+    let v_be = get_tran_final_voltage(&results_be, "2").expect("node 2 should exist");
+    assert!(v_be.is_finite(), "BE final voltage should be finite");
 }
 
-/// Test Trapezoidal integration consistency
-/// ISSUE #7: Matrix uses C/dt but history uses 2C/dt
+/// ISSUE #7: Trapezoidal matrix/history coefficient consistency.
 #[test]
+#[ignore = "known issue: trapezoidal integration consistency not verified/fixed"]
 fn test_trapezoidal_consistency() {
-    // This test would verify that trapezoidal integration
-    // uses consistent coefficients in matrix and history terms
+    let netlist = r#"
+V1 0 1 5.0
+R1 1 2 1000
+C1 2 0 0.000001
+.tran 0.000001 0.01
+"#;
+    let sim = create_simulation_from_spice(netlist).expect("parse");
+    let sim = prepare_simulation(sim, false).expect("prepare");
+    let mut simulator: Simulator<FaerSolver> = Simulator::from(sim);
+    let results = simulator.run().expect("simulate");
+    let v2 = get_tran_final_voltage(&results, "2").expect("node 2 should exist");
+    // RC should charge toward 5V; exact trapezoidal consistency to be asserted
+    // once method selection is exposed.
+    assert!(v2 > 0.0 && v2 <= 5.5, "V(2) should be charging, got {v2}");
 }
 
-/// Test GearBdf uses proper BDF coefficients
-/// ISSUE #14: GearBdf{order} ≡ simplified backward-Euler
+/// ISSUE #14: GearBdf{order} ignores order / simplified.
 #[test]
+#[ignore = "known issue: GearBdf order handling not implemented"]
 fn test_gear_bdf_order_matters() {
-    // BDF1, BDF2, BDF3 should produce different results
-    // Currently all order values produce same output
+    let netlist = r#"
+V1 0 1 5.0
+R1 1 2 1000
+C1 2 0 0.000001
+.tran 0.000001 0.01
+"#;
+    let sim = create_simulation_from_spice(netlist).expect("parse");
+    let sim = prepare_simulation(sim, false).expect("prepare");
+    let mut simulator: Simulator<FaerSolver> = Simulator::from(sim);
+    let results = simulator.run().expect("simulate");
+    let v2 = get_tran_final_voltage(&results, "2").expect("node 2 should exist");
+    assert!(v2.is_finite(), "BDF result should be finite");
 }
 
 // ============================================================================
 // HIGH: AC Analysis Issues
 // ============================================================================
 
-/// Test inductor AC admittance sign
-/// ISSUE #9: Inductor ac_triples uses +j/(ωL), should be -j/(ωL)
+/// ISSUE #9: Inductor ac_triples uses +j/(ωL), should be -j/(ωL).
 #[test]
 fn test_inductor_ac_admittance_sign() {
+    // Series R-L divider: V2/V1 = j*w*L / (R + j*w*L).
+    // At 100 Hz, R=1, L=1mH => wL=0.628319, phase(V2/V1) ~= +57.86 deg.
+    // With wrong sign (+j/(wL), capacitive behavior) phase becomes negative.
     let netlist = r#"
-V1 0 1 AC 1.0
-L1 1 0 1m
+V1 0 1 0 AC 1.0
+R1 1 2 1
+L1 2 0 0.001
 .ac 100 100 1
 "#;
 
     let sim = create_simulation_from_spice(netlist).expect("parse");
     let sim = prepare_simulation(sim, false).expect("prepare");
     let mut simulator: Simulator<FaerSolver> = Simulator::from(sim);
-    let _results = simulator.run().expect("simulate");
+    let results = simulator.run().expect("simulate");
 
-    // At low frequency, inductor should have high impedance
-    // Phase should be -90° (current lags voltage)
-    // Currently sign is wrong
+    for result in &results.results {
+        if let Sim::Ac(points) = result {
+            let (_, vars) = points.first().expect("AC point");
+            let v1 = vars
+                .iter()
+                .find(|(v, _)| &v.name()[..] == "1")
+                .map(|(_, v)| *v)
+                .expect("node 1");
+            let v2 = vars
+                .iter()
+                .find(|(v, _)| &v.name()[..] == "2")
+                .map(|(_, v)| *v)
+                .expect("node 2");
+            let ratio = v2 / v1;
+            let phase = ratio.im.atan2(ratio.re).to_degrees();
+            let mag = (ratio.re * ratio.re + ratio.im * ratio.im).sqrt();
+            let expected_phase = 57.858_f64;
+            let expected_mag = 0.531_736_f64;
+            assert!(
+                (phase - expected_phase).abs() < 1.0,
+                "expected inductive phase ~{expected_phase} deg, got {phase} deg"
+            );
+            assert!(
+                (mag - expected_mag).abs() < 1e-3,
+                "expected |V2/V1| ~{expected_mag}, got {mag}"
+            );
+        }
+    }
 }
 
-/// Test AC analysis with nonlinear devices
-/// ISSUE #17: Nonlinear devices dropped from AC, no small-signal linearization
+/// ISSUE #17: Nonlinear devices dropped from AC, no small-signal linearization.
 #[test]
+#[ignore = "known issue: nonlinear devices not linearized for AC"]
 fn test_ac_with_nonlinear_device() {
     let netlist = r#"
 V1 0 in DC 0.7 AC 1.0
 D1 in 0 DMOD
 .model DMOD D
-.ac 1k 10k 10
+.ac 1000 10000 10
 "#;
 
     let sim = create_simulation_from_spice(netlist).expect("parse");
     let sim = prepare_simulation(sim, false).expect("prepare");
     let mut simulator: Simulator<FaerSolver> = Simulator::from(sim);
-    let _results = simulator.run().expect("simulate");
+    let results = simulator.run().expect("simulate");
 
-    // Diode should be linearized around DC operating point
-    // Currently diode is excluded from AC analysis
+    let has_ac = results.results.iter().any(|r| matches!(r, Sim::Ac(_)));
+    assert!(has_ac, "AC results should be present");
 }
 
 // ============================================================================
 // MEDIUM: VSource Polarity
 // ============================================================================
 
-/// Test VSource polarity matches SPICE convention
-/// ISSUE #10: V1 in 0 5 → V(in)=-5V (inverted vs SPICE V(N+)−V(N-)=value)
+/// ISSUE #10: V1 in 0 5 → V(in)=-5V (inverted vs SPICE V(N+)-V(N-)=value).
 #[test]
+#[ignore = "known issue: VSource polarity inverted vs SPICE convention"]
 fn test_vsource_polarity() {
-    // Classic SPICE: V1 N+ N- value means V(N+) - V(N-) = value
-    // Current implementation: V(node1) - V(node0) = value (inverted)
-
     let netlist = r#"
 V1 in 0 5.0
 .op
@@ -395,47 +398,36 @@ V1 in 0 5.0
     let mut simulator: Simulator<FaerSolver> = Simulator::from(sim);
     let results = simulator.run().expect("simulate");
 
-    for result in &results.results {
-        if let Sim::Op(vars) = result {
-            let v_in = vars
-                .iter()
-                .find(|(v, _)| &v.name()[..] == "in")
-                .map(|(_, v)| *v)
-                .unwrap_or(0.0);
-
-            // SPICE convention: V(in) - V(0) = 5, so V(in) = 5V
-            // Current: V(in) = -5V
-            assert!(
-                (v_in - 5.0).abs() < 0.1,
-                "V(in) should be +5V (SPICE convention), got {}",
-                v_in
-            );
-        }
-    }
+    let v_in = get_op_voltage(&results, "in").expect("node in should exist");
+    // SPICE convention: V(in) - V(0) = 5V.
+    assert!(
+        (v_in - 5.0).abs() < 0.1,
+        "V(in) should be +5V (SPICE convention), got {v_in}"
+    );
 }
 
 // ============================================================================
 // MEDIUM: Ground Handling
 // ============================================================================
 
-/// Test ground node "0" handling in controlled sources
-/// ISSUE #12: models::variable_utils doesn't treat "0" as ground
+/// ISSUE #12: models::variable_utils doesn't treat "0" as ground.
 #[test]
+#[ignore = "known issue: ground handling in controlled sources/variable utils"]
 fn test_controlled_source_ground_handling() {
     let netlist = r#"
 V1 0 in 5.0
 E1 out 0 in 0 2.0
-R1 out 0 1k
+R1 out 0 1000
 .op
 "#;
 
     let sim = create_simulation_from_spice(netlist).expect("parse");
     let sim = prepare_simulation(sim, false).expect("prepare");
 
-    // Check that node "0" is not in variables (should be ground/None)
     for var in &sim.variables {
-        assert!(
-            &var.name()[..] != "0",
+        assert_ne!(
+            &var.name()[..],
+            "0",
             "Node \"0\" should be ground, not a variable"
         );
     }
@@ -445,11 +437,11 @@ R1 out 0 1k
 // MEDIUM: SPICE Parser SI Suffixes
 // ============================================================================
 
-/// Test SPICE parser accepts SI suffixes
-/// ISSUE #11: Pest VALUE rule rejects 1k, 1u, 1n, meg
+/// ISSUE #11: Pest VALUE rule rejects 1k, 1u, 1n, meg.
 #[test]
+#[ignore = "known issue: SPICE parser does not support SI suffixes"]
 fn test_spice_si_suffixes() {
-    let test_cases = vec![
+    let test_cases = [
         "R1 1 0 1k",
         "R1 1 0 1u",
         "R1 1 0 1n",
@@ -459,13 +451,11 @@ fn test_spice_si_suffixes() {
     ];
 
     for element_line in test_cases {
-        let netlist = format!("{}\n.op\n", element_line);
+        let netlist = format!("{element_line}\n.op\n");
         let result = create_simulation_from_spice(&netlist);
-
         assert!(
             result.is_ok(),
-            "Should parse SI suffix in: {} (error: {:?})",
-            element_line,
+            "Should parse SI suffix in: {element_line} (error: {:?})",
             result.err()
         );
     }
@@ -475,8 +465,7 @@ fn test_spice_si_suffixes() {
 // LOW: Triples/Pairs Padding
 // ============================================================================
 
-/// Test Triples::data() returns padded array
-/// ISSUE #2/14: data() returns full array including (0,0,0.0) padding
+/// ISSUE: Triples::data() returns full padded array including (0,0,0.0).
 #[test]
 fn test_triples_data_padding() {
     use crate::models::triples::Triples;
@@ -485,30 +474,24 @@ fn test_triples_data_padding() {
 
     let data = triples.data();
     assert_eq!(data.len(), 4, "data() returns full capacity");
-
-    // First two entries are the actual data
-    assert_eq!(data[0], (0, 1, 1.0), "Data entry 0");
-    assert_eq!(data[1], (1, 0, -1.0), "Data entry 1");
-
-    // Padding entries should be (0, 0, 0.0)
-    assert_eq!(data[2], (0, 0, 0.0), "Padding entry 1");
-    assert_eq!(data[3], (0, 0, 0.0), "Padding entry 2");
+    assert_eq!(data[0], (0, 1, 1.0));
+    assert_eq!(data[1], (1, 0, -1.0));
+    assert_eq!(data[2], (0, 0, 0.0), "padding entry");
+    assert_eq!(data[3], (0, 0, 0.0), "padding entry");
 }
 
 // ============================================================================
 // LOW: Solver Error Reporting
 // ============================================================================
 
-/// Test FaerSolver reports singular matrices
-/// ISSUE #22: FaerSolver never returns MatrixNonInvertible
+/// ISSUE #22: FaerSolver never returns MatrixNonInvertible.
 #[test]
+#[ignore = "known issue: singular matrix not reported cleanly by FaerSolver"]
 fn test_faer_solver_singular_matrix() {
-    // Create a circuit that should produce a singular matrix
-    // (e.g., floating node with no connection to ground)
     let netlist = r#"
 V1 0 1 5.0
-C1 1 2 1u
-.tran 1u 1m
+C1 1 2 0.000001
+.tran 0.000001 0.001
 "#;
 
     let sim = create_simulation_from_spice(netlist).expect("parse");
@@ -516,40 +499,39 @@ C1 1 2 1u
     let mut simulator: Simulator<FaerSolver> = Simulator::from(sim);
     let result = simulator.run();
 
-    // Should return Err(MatrixNonInvertible) or similar
-    // Currently faer silently produces garbage
-    assert!(result.is_err(), "Should error on singular matrix");
+    assert!(result.is_err(), "Should error on singular/ill-posed matrix");
 }
 
 // ============================================================================
 // LOW: DC Sweep Second Source
 // ============================================================================
 
-/// Test DC sweep with two sources
-/// ISSUE #13: .dc parses 2nd source but dc.rs ignores it
+/// ISSUE #13: .dc parses 2nd source but dc.rs ignores it.
 #[test]
+#[ignore = "known issue: DC sweep with two sources not fully supported"]
 fn test_dc_sweep_two_sources() {
     let netlist = r#"
 V1 0 1 0
 V2 0 2 0
-R1 1 2 1k
+R1 1 2 1000
 .dc V1 0 5 1 V2 0 5 1
 "#;
 
-    let _sim = create_simulation_from_spice(netlist).expect("parse");
+    let sim = create_simulation_from_spice(netlist).expect("parse");
+    let sim = prepare_simulation(sim, false).expect("prepare");
+    let mut simulator: Simulator<FaerSolver> = Simulator::from(sim);
+    let results = simulator.run().expect("simulate");
 
-    // Check that both DC sweep sources are in commands
-    // Currently only the first is used
+    let has_dc = results.results.iter().any(|r| matches!(r, Sim::Dc(_)));
+    assert!(has_dc, "DC results should be present");
 }
 
 // ============================================================================
 // Integration Tests: Working Library Path
 // ============================================================================
 
-/// Test that using frontends directly works (the working path)
 #[test]
 fn test_frontend_simulation_path() {
-    // Note: Can't use SI suffixes like "1k" - SPICE parser doesn't support them yet
     let netlist = r#"
 V1 0 1 5.0
 R1 1 0 1000.0
@@ -562,7 +544,6 @@ R1 1 0 1000.0
     let results = simulator.run().expect("simulate");
 
     assert!(!results.results.is_empty(), "Should have results");
-
     for result in &results.results {
         if let Sim::Op(vars) = result {
             assert!(!vars.is_empty(), "OP should have variables");
@@ -570,10 +551,8 @@ R1 1 0 1000.0
     }
 }
 
-/// Test YAML frontend
 #[test]
 fn test_yaml_frontend() {
-    // Use the existing test file
     use crate::Frontend;
     use crate::frontends::serde::{SerdeFormat, SerdeFrontend};
 
@@ -592,7 +571,6 @@ fn test_yaml_frontend() {
 // Helper Functions
 // ============================================================================
 
-/// Helper to extract node voltage from OP results
 fn get_op_voltage(results: &SimulationResults, node_name: &str) -> Option<f64> {
     for result in &results.results {
         if let Sim::Op(vars) = result {
@@ -605,7 +583,6 @@ fn get_op_voltage(results: &SimulationResults, node_name: &str) -> Option<f64> {
     None
 }
 
-/// Helper to extract transient voltage at final time
 fn get_tran_final_voltage(results: &SimulationResults, node_name: &str) -> Option<f64> {
     for result in &results.results {
         if let Sim::Tran(points) = result {

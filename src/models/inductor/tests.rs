@@ -62,8 +62,8 @@ fn test_ac_triples_both_nodes() {
         InductorBundle::new(Arc::from("InductorBundle6"), Some(node0), Some(node1), 2.0);
     let freq = 50.0;
     let triples = inductor_bundle.ac_triples(freq);
-    let expected_im = Numeric::from(1.0)
-        / (Numeric::from(2.0) * Numeric::from(2.0) * NUMERIC_PI * Numeric::from(freq)); // 1/(jωL)
+    let expected_im = -Numeric::from(1.0)
+        / (Numeric::from(2.0) * Numeric::from(2.0) * NUMERIC_PI * Numeric::from(freq)); // -j/(ωL)
     assert_eq!(triples.len(), 4);
     assert_eq!(triples[0].2.im, expected_im);
     assert_eq!(triples[1].2.im, expected_im);
@@ -77,7 +77,7 @@ fn test_ac_triples_node0_none() {
     let inductor_bundle = InductorBundle::new(Arc::from("InductorBundle7"), None, Some(node1), 2.0);
     let freq = 50.0;
     let triples = inductor_bundle.ac_triples(freq);
-    let expected_im = Numeric::from(1.0)
+    let expected_im = -Numeric::from(1.0)
         / (Numeric::from(2.0) * Numeric::from(2.0) * NUMERIC_PI * Numeric::from(freq));
     assert_eq!(triples.len(), 1);
     assert_eq!(triples[0].2.im, expected_im);
@@ -89,7 +89,7 @@ fn test_ac_triples_node1_none() {
     let inductor_bundle = InductorBundle::new(Arc::from("InductorBundle8"), Some(node0), None, 2.0);
     let freq = 50.0;
     let triples = inductor_bundle.ac_triples(freq);
-    let expected_im = Numeric::from(1.0)
+    let expected_im = -Numeric::from(1.0)
         / (Numeric::from(2.0) * Numeric::from(2.0) * NUMERIC_PI * Numeric::from(freq));
     assert_eq!(triples.len(), 1);
     assert_eq!(triples[0].2.im, expected_im);

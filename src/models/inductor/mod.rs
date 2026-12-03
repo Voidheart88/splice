@@ -247,6 +247,12 @@ impl InductorBundle {
 
     /// Returns the triples representing the inductor's contribution to matrix A.
     pub fn ac_triples(&self, freq: Numeric) -> Triples<ComplexNumeric, 4> {
+        let admittance = Complex {
+            re: Numeric::zero(),
+            im: -Numeric::one()
+                / ((Numeric::one() + Numeric::one()) * Numeric::PI() * freq * self.value),
+        };
+
         let node0_idx = if let Some(node) = &self.node0 {
             node.idx()
         } else {
@@ -256,68 +262,20 @@ impl InductorBundle {
                 .as_ref()
                 .expect("Inductor must have at least one node connected")
                 .idx();
-            return Triples::new(&[(
-                node1_idx,
-                node1_idx,
-                Complex {
-                    re: Numeric::zero(),
-                    im: Numeric::one()
-                        / ((Numeric::one() + Numeric::one()) * Numeric::PI() * freq * self.value),
-                },
-            )]);
+            return Triples::new(&[(node1_idx, node1_idx, admittance)]);
         };
 
         let node1_idx = if let Some(node) = &self.node1 {
             node.idx()
         } else {
-            return Triples::new(&[(
-                node0_idx,
-                node0_idx,
-                Complex {
-                    re: Numeric::zero(),
-                    im: Numeric::one()
-                        / ((Numeric::one() + Numeric::one()) * Numeric::PI() * freq * self.value),
-                },
-            )]);
+            return Triples::new(&[(node0_idx, node0_idx, admittance)]);
         };
 
         Triples::new(&[
-            (
-                node0_idx,
-                node0_idx,
-                Complex {
-                    re: Numeric::zero(),
-                    im: Numeric::one()
-                        / ((Numeric::one() + Numeric::one()) * Numeric::PI() * freq * self.value),
-                },
-            ),
-            (
-                node1_idx,
-                node1_idx,
-                Complex {
-                    re: Numeric::zero(),
-                    im: Numeric::one()
-                        / ((Numeric::one() + Numeric::one()) * Numeric::PI() * freq * self.value),
-                },
-            ),
-            (
-                node0_idx,
-                node1_idx,
-                -Complex {
-                    re: Numeric::zero(),
-                    im: Numeric::one()
-                        / ((Numeric::one() + Numeric::one()) * Numeric::PI() * freq * self.value),
-                },
-            ),
-            (
-                node1_idx,
-                node0_idx,
-                -Complex {
-                    re: Numeric::zero(),
-                    im: Numeric::one()
-                        / ((Numeric::one() + Numeric::one()) * Numeric::PI() * freq * self.value),
-                },
-            ),
+            (node0_idx, node0_idx, admittance),
+            (node1_idx, node1_idx, admittance),
+            (node0_idx, node1_idx, -admittance),
+            (node1_idx, node0_idx, -admittance),
         ])
     }
 }

@@ -1,101 +1,56 @@
 # Regression Tests for Splice
 
-This document summarizes the regression tests created to verify issues identified during the codebase exploration.
+Regression tests for issues identified during codebase exploration live in `src/tests/regression.rs`.
 
-## Test Location
-
-All regression tests are in `src/tests/regression.rs`.
-
-## Test Categories
-
-### Critical Issues (Must Fix)
-
-| Test | Issue | Status |
-|------|-------|--------|
-| `test_api_simulate_panics_with_constructed_elements` | `Element::*` constructors discard node names; `Schematic` never resolves nodes; `simulate()` panics with `vars=0` | ✅ Test written (panics as expected) |
-| `test_bjt_get_constant_triples_returns_none` | BJT `triples/pairs` exist but `Element::Bjt0` returns `None` for all stamping methods | ✅ Test written (ignored) |
-| `test_vsource_pulse_get_triples_returns_none` | `VSourcePulse::triples()` exists but is never called by `Element` | ✅ Test written |
-| `test_vcvs_gain_simulation` | VCVS stamps VCCS pattern, no output branch variable, wrong output | 🔴 Test written (ignored, fails) |
-| `test_coupled_inductors_mutual_inductance` | `calculate_mutual_inductance` never called → `M=0` | 🔴 Test written (ignored, fails) |
-
-### High Priority (Wrong Results)
-
-| Test | Issue | Status |
-|------|-------|--------|
-| `test_rl_transient_steady_state` | Inductor history sets `i_prev = v·dt/L` instead of `i_prev += v·dt/L`; steady-state ~4.74V instead of 10V | 🔴 Test written (ignored, fails) |
-| `test_trapezoidal_consistency` | Matrix uses `C/dt` but history uses `2C/dt` | 🔴 Test written (ignored) |
-| `test_forward_euler_differs_from_backward_euler` | `ForwardEuler` ≡ `BackwardEuler` in `tran.rs` | 🔴 Test written (ignored) |
-| `test_gear_bdf_order_matters` | `GearBdf{order}` ignores order, uses simplified BE | 🔴 Test written (ignored) |
-| `test_inductor_ac_admittance_sign` | Inductor `ac_triples` uses `+j/(ωL)`, should be `-j/(ωL)` | 🔴 Test written (ignored) |
-| `test_ac_with_nonlinear_device` | AC drops nonlinear devices (diode, MOSFET, BJT) | 🔴 Test written (ignored) |
-
-### Medium Priority (Parser/Frontend)
-
-| Test | Issue | Status |
-|------|-------|--------|
-| `test_vsource_polarity` | `V1 in 0 5` → `V(in)=-5V` (inverted vs SPICE `V(N+)−V(N-)=value`) | 🔴 Test written (ignored, fails) |
-| `test_controlled_source_ground_handling` | `models::variable_utils` doesn't treat `"0"` as ground | 🔴 Test written (ignored) |
-| `test_spice_si_suffixes` | Pest `VALUE` rule rejects `1k`, `1u`, `1n`, `meg` | 🔴 Test written (ignored) |
-| `test_dc_sweep_two_sources` | `.dc` parses 2nd source but `dc.rs` ignores it | 🔴 Test written (ignored) |
-
-### Low Priority (Technical Debt)
-
-| Test | Issue | Status |
-|------|-------|--------|
-| `test_triples_data_padding` | `Triples::data()` returns full padded array including `(0,0,0.0)` | ✅ Test written (passes, documents behavior) |
-| `test_faer_solver_singular_matrix` | `FaerSolver` never returns `MatrixNonInvertible` | 🔴 Test written (ignored) |
-
-## Passing Tests (Document Current Behavior)
-
-These tests pass and document the current (sometimes broken) behavior:
-
-1. **`test_api_simulate_panics_with_constructed_elements`** - Verifies the API panic with `vars=0`
-2. **`test_resistor_constructor_issue_documented`** - Documents that `Element::resistor()` discards node names
-3. **`test_vsource_constructor_issue_documented`** - Documents that `Element::vsource()` discards node names
-4. **`test_bjt_get_constant_triples_returns_none`** - Documents that BJT returns `None` for stamping
-5. **`test_vsource_pulse_get_triples_returns_none`** - Documents that `VSourcePulse` returns `None`
-6. **`test_triples_data_padding`** - Documents that `data()` returns padded arrays
-7. **`test_frontend_simulation_path`** - Verifies that using frontends directly works
-8. **`test_yaml_frontend`** - Verifies YAML frontend works
-
-## Running the Tests
+## Running
 
 ```bash
-# Run all regression tests
+# Passing/documenting tests
 cargo test --lib regression
 
-# Run only failing/ignored tests (need fixes)
+# Known-issue tests (expected to fail until fixed)
 cargo test --lib regression -- --ignored
-
-# Run all tests including regression
-cargo test --lib
 ```
 
-## Next Steps
+## Status
 
-1. **Fix Critical Issues First**:
-   - Fix `splice::api::simulate()` to resolve nodes and create variables
-   - Wire BJT models to simulator
-   - Wire `VSourcePulse` matrix contributions
-   - Fix VCVS stamping
-   - Call `calculate_mutual_inductance` for coupled inductors
+- **Total**: 24 tests
+- **Passing**: 11 (document current behavior / working paths)
+- **Ignored**: 13 (known bugs/unimplemented behavior, with `#[ignore = "..."]` reason)
 
-2. **Fix High Priority Issues**:
-   - Fix inductor transient history accumulation
-   - Fix integration method handling in `tran.rs`
-   - Fix inductor AC admittance sign
-   - Add small-signal linearization for AC
+## Known-issue tests (`#[ignore]`)
 
-3. **Enable Tests**:
-   - After each fix, remove `#[ignore]` from the corresponding test
-   - Verify the test passes
-   - Ensure no other tests regress
+| Test | Issue |
+|------|-------|
+| `test_bjt_spice_simulation` | BJT model not wired into simulator stamping |
+| `test_vcvs_gain_simulation` | VCVS mis-stamped (wrong pattern/no output branch behavior) |
+| `test_coupled_inductors_mutual_inductance` | Coupled inductor mutual inductance not calculated |
+| `test_rl_transient_steady_state` | Inductor transient history accumulation incorrect |
+| `test_forward_euler_differs_from_backward_euler` | ForwardEuler behaves like BackwardEuler / method selection not exposed |
+| `test_trapezoidal_consistency` | Trapezoidal integration consistency not verified/fixed |
+| `test_gear_bdf_order_matters` | Gear/BDF order handling not implemented |
+| `test_ac_with_nonlinear_device` | Nonlinear devices not linearized for AC |
+| `test_vsource_polarity` | VSource polarity inverted vs SPICE convention |
+| `test_controlled_source_ground_handling` | Ground handling in controlled sources/variable utils |
+| `test_spice_si_suffixes` | SPICE parser does not support SI suffixes |
+| `test_faer_solver_singular_matrix` | Singular matrix not reported cleanly by FaerSolver |
+| `test_dc_sweep_two_sources` | DC sweep with two sources not fully supported |
 
-## Test Count Summary
+## Passing/documenting tests
 
-- **Total regression tests**: 24
-- **Passing**: 10
-- **Ignored (need fixes)**: 14
-- **Failing**: 0
+| Test | Purpose |
+|------|---------|
+| `test_api_simulate_panics_with_constructed_elements` | Documents current API panic when constructed elements/nodes are unresolved (`vars=0`) |
+| `test_resistor_constructor_issue_documented` | Documents resistor constructor node-name handling issue |
+| `test_vsource_constructor_issue_documented` | Documents vsource constructor node-name handling issue |
+| `test_bjt_get_constant_triples_returns_none` | Documents BJT stamping not wired through `Element` |
+| `test_vsource_pulse_get_triples_returns_none` | Documents VSourcePulse stamping not wired through `Element` |
+| `test_inductor_ac_admittance_sign` | Verifies inductor AC admittance sign/phase behavior |
+| `test_triples_data_padding` | Documents `Triples::data()` padded-array behavior |
+| `test_frontend_simulation_path` | Verifies frontend→prepare→simulate OP path works |
+| `test_yaml_frontend` | Verifies YAML frontend path works |
 
-All tests are tracked in this file and should be enabled after their corresponding fixes are implemented.
+## Notes
+
+- These tests intentionally encode known behavior. Remove `#[ignore]` only after the corresponding fix lands and the assertion reflects correct behavior.
+- Some ignored tests use SI-suffix-free netlists to avoid parser limitations unrelated to the specific issue under test.
