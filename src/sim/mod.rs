@@ -52,10 +52,9 @@
 //!
 //! // Build circuit
 //! let mut schematic = Schematic::new();
-//! schematic
-//!     .add_element(Element::vsource("V1", "gnd", "in", 5.0))?
-//!     .add_element(Element::resistor("R1", "in", "out", 1000.0))?
-//!     .add_element(Element::capacitor("C1", "out", "gnd", 1e-6))?;
+//! schematic.add_element(Element::vsource("V1", "gnd", "in", 5.0))?;
+//! schematic.add_element(Element::resistor("R1", "in", "out", 1000.0))?;
+//! schematic.add_element(Element::capacitor("C1", "out", "gnd", 1e-6))?;
 //!
 //! // Configure transient simulation
 //! let mut options = SimOptions::new();
