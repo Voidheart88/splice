@@ -231,11 +231,11 @@ struct BackendRequest<'a>(&'a Cli, &'a str);
 impl TryFrom<BackendRequest<'_>> for Box<dyn Backend> {
     type Error = miette::Report;
 
-    fn try_from(BackendRequest(cli, path): BackendRequest<'_>) -> Result<Self> {
+    fn try_from(BackendRequest(cli, _path): BackendRequest<'_>) -> Result<Self> {
         let backend: Self = match cli.backend {
             Backends::Csv => Box::new(CsvBackend::new()),
             Backends::Raw => Box::new(RawBackend::new()),
-            Backends::Plot => Box::new(PlotBackend::new(path.to_string())),
+            Backends::Plot => Box::new(PlotBackend::new()),
             Backends::Network => {
                 let addr = std::env::var("SPLICE_NETWORK_ADDR")
                     .unwrap_or_else(|_| "0.0.0.0:8081".to_string());
