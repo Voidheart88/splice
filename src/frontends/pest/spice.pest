@@ -43,7 +43,8 @@ DIRECTIVE_NODE_UNITS = {
     ^".node_units" ~ WHITE_SPACE+ ~ NODE_UNIT_ASSIGNMENT ~ (WHITE_SPACE+ ~ NODE_UNIT_ASSIGNMENT)*
 }
 
-VALUE = { ASCII_DIGIT+ ~ ("." ~ ASCII_DIGIT+)? ~ (^"e" ~ ("+" | "-")? ~ ASCII_DIGIT+)? }
+VALUE = { ASCII_DIGIT+ ~ ("." ~ ASCII_DIGIT+)? ~ (^"e" ~ ("+" | "-")? ~ ASCII_DIGIT+)? ~ SUFFIX? }
+SUFFIX = { ^"meg" | ^"mil" | ^"g" | ^"t" | ^"k" | ^"m" | ^"u" | ^"µ" | ^"n" | ^"p" | ^"f" }
 
 // AC option for voltage sources
 SOURCE_AC_OPTION = { ^"ac" ~ WHITE_SPACE+ ~ VALUE }

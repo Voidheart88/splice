@@ -65,9 +65,8 @@ impl<'a> SpiceElementParser<'a> {
             ))
         })?;
 
-        self.span_str(pair.as_span())
-            .parse::<Numeric>()
-            .map_err(|_| invalid_value_error(element_type, element_name, value_name))
+        crate::models::spice_utils::parse_spice_value(self.span_str(pair.as_span()))
+            .ok_or_else(|| invalid_value_error(element_type, element_name, value_name))
     }
 
     /// Parse a numeric value with a default if not present
@@ -80,11 +79,9 @@ impl<'a> SpiceElementParser<'a> {
     ) -> Result<Numeric, FrontendError> {
         // Try to parse the value, return default if not available
         self.inner.next().map_or(Ok(default), |pair| {
-            self.span_str(pair.as_span())
-                .parse::<Numeric>()
-                .map_err(|_| {
-                    FrontendError::ParseError(format!("Invalid {_value_name} - must be a number"))
-                })
+            crate::models::spice_utils::parse_spice_value(self.span_str(pair.as_span())).ok_or_else(
+                || FrontendError::ParseError(format!("Invalid {_value_name} - must be a number")),
+            )
         })
     }
 
@@ -97,7 +94,7 @@ impl<'a> SpiceElementParser<'a> {
             let value_str = token.split_whitespace().last().ok_or_else(|| {
                 FrontendError::ParseError("Invalid optional value: empty token".to_string())
             })?;
-            value_str.parse::<Numeric>().map_err(|_| {
+            crate::models::spice_utils::parse_spice_value(value_str).ok_or_else(|| {
                 FrontendError::ParseError("Invalid optional value: must be a number".to_string())
             })
         })

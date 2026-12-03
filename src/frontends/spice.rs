@@ -340,26 +340,29 @@ impl SpiceFrontend {
             .ok_or_else(|| FrontendError::ParseError("Missing source in .dc command".into()))?
             .as_str();
 
-        let vstart = inner
-            .next()
-            .ok_or_else(|| FrontendError::ParseError("Missing vstart in .dc command".into()))?
-            .as_str()
-            .parse::<Numeric>()
-            .map_err(|_| FrontendError::ParseError("Invalid vstart value".into()))?;
+        let vstart = crate::models::spice_utils::parse_spice_value(
+            inner
+                .next()
+                .ok_or_else(|| FrontendError::ParseError("Missing vstart in .dc command".into()))?
+                .as_str(),
+        )
+        .ok_or_else(|| FrontendError::ParseError("Invalid vstart value".into()))?;
 
-        let vend = inner
-            .next()
-            .ok_or_else(|| FrontendError::ParseError("Missing vend in .dc command".into()))?
-            .as_str()
-            .parse::<Numeric>()
-            .map_err(|_| FrontendError::ParseError("Invalid vend value".into()))?;
+        let vend = crate::models::spice_utils::parse_spice_value(
+            inner
+                .next()
+                .ok_or_else(|| FrontendError::ParseError("Missing vend in .dc command".into()))?
+                .as_str(),
+        )
+        .ok_or_else(|| FrontendError::ParseError("Invalid vend value".into()))?;
 
-        let vstep = inner
-            .next()
-            .ok_or_else(|| FrontendError::ParseError("Missing vstep in .dc command".into()))?
-            .as_str()
-            .parse::<Numeric>()
-            .map_err(|_| FrontendError::ParseError("Invalid vstep value".into()))?;
+        let vstep = crate::models::spice_utils::parse_spice_value(
+            inner
+                .next()
+                .ok_or_else(|| FrontendError::ParseError("Missing vstep in .dc command".into()))?
+                .as_str(),
+        )
+        .ok_or_else(|| FrontendError::ParseError("Invalid vstep value".into()))?;
 
         let second_source = inner.next().map(Self::parse_second_dc_source).transpose()?;
 
@@ -380,19 +383,21 @@ impl SpiceFrontend {
     ) -> Result<(), FrontendError> {
         let mut values = command.into_inner();
 
-        let fstart = values
-            .next()
-            .ok_or_else(|| FrontendError::ParseError("Missing fstart in .ac command".into()))?
-            .as_str()
-            .parse::<Numeric>()
-            .map_err(|_| FrontendError::ParseError("Invalid fstart value".into()))?;
+        let fstart = crate::models::spice_utils::parse_spice_value(
+            values
+                .next()
+                .ok_or_else(|| FrontendError::ParseError("Missing fstart in .ac command".into()))?
+                .as_str(),
+        )
+        .ok_or_else(|| FrontendError::ParseError("Invalid fstart value".into()))?;
 
-        let fend = values
-            .next()
-            .ok_or_else(|| FrontendError::ParseError("Missing fend in .ac command".into()))?
-            .as_str()
-            .parse::<Numeric>()
-            .map_err(|_| FrontendError::ParseError("Invalid fend value".into()))?;
+        let fend = crate::models::spice_utils::parse_spice_value(
+            values
+                .next()
+                .ok_or_else(|| FrontendError::ParseError("Missing fend in .ac command".into()))?
+                .as_str(),
+        )
+        .ok_or_else(|| FrontendError::ParseError("Invalid fend value".into()))?;
 
         let step = values
             .next()
@@ -422,19 +427,21 @@ impl SpiceFrontend {
     ) -> Result<(), FrontendError> {
         let mut inner = command.into_inner();
 
-        let tstep = inner
-            .next()
-            .ok_or_else(|| FrontendError::ParseError("Missing tstep in .tran command".into()))?
-            .as_str()
-            .parse::<Numeric>()
-            .map_err(|_| FrontendError::ParseError("Invalid tstep value".into()))?;
+        let tstep = crate::models::spice_utils::parse_spice_value(
+            inner
+                .next()
+                .ok_or_else(|| FrontendError::ParseError("Missing tstep in .tran command".into()))?
+                .as_str(),
+        )
+        .ok_or_else(|| FrontendError::ParseError("Invalid tstep value".into()))?;
 
-        let tstop = inner
-            .next()
-            .ok_or_else(|| FrontendError::ParseError("Missing tstop in .tran command".into()))?
-            .as_str()
-            .parse::<Numeric>()
-            .map_err(|_| FrontendError::ParseError("Invalid tstop value".into()))?;
+        let tstop = crate::models::spice_utils::parse_spice_value(
+            inner
+                .next()
+                .ok_or_else(|| FrontendError::ParseError("Missing tstop in .tran command".into()))?
+                .as_str(),
+        )
+        .ok_or_else(|| FrontendError::ParseError("Invalid tstop value".into()))?;
 
         commands.push(SimulationCommand::Tran(tstep, tstop));
         Ok(())
@@ -475,7 +482,7 @@ impl SpiceFrontend {
                 // Extract value after '='
                 if let Some(eq_pos) = param_str.find('=') {
                     let value_str = param_str[eq_pos + 1..].trim();
-                    if let Ok(value) = value_str.parse::<Numeric>() {
+                    if let Some(value) = crate::models::spice_utils::parse_spice_value(value_str) {
                         options.push(SimulationOption::GMin(value));
                     } else {
                         return Err(FrontendError::ParseError(format!(
@@ -487,7 +494,7 @@ impl SpiceFrontend {
                 // Extract value after '='
                 if let Some(eq_pos) = param_str.find('=') {
                     let value_str = param_str[eq_pos + 1..].trim();
-                    if let Ok(value) = value_str.parse::<Numeric>() {
+                    if let Some(value) = crate::models::spice_utils::parse_spice_value(value_str) {
                         options.push(SimulationOption::RShunt(value));
                     } else {
                         return Err(FrontendError::ParseError(format!(

@@ -15,8 +15,8 @@ cargo test --lib regression -- --ignored
 ## Status
 
 - **Total**: 24 tests
-- **Passing**: 12 (document current behavior / working paths)
-- **Ignored**: 12 (known bugs/unimplemented behavior, with `#[ignore = "..."]` reason)
+- **Passing**: 13 (document current behavior / working paths)
+- **Ignored**: 11 (known bugs/unimplemented behavior, with `#[ignore = "..."]` reason)
 
 ## Known-issue tests (`#[ignore]`)
 
@@ -31,7 +31,6 @@ cargo test --lib regression -- --ignored
 | `test_ac_with_nonlinear_device` | Nonlinear devices not linearized for AC |
 | `test_vsource_polarity` | VSource polarity inverted vs SPICE convention |
 | `test_controlled_source_ground_handling` | Ground handling in controlled sources/variable utils |
-| `test_spice_si_suffixes` | SPICE parser does not support SI suffixes |
 | `test_faer_solver_singular_matrix` | Singular matrix not reported cleanly by FaerSolver |
 | `test_dc_sweep_two_sources` | DC sweep with two sources not fully supported |
 
@@ -46,6 +45,7 @@ cargo test --lib regression -- --ignored
 | `test_vsource_pulse_get_triples_returns_none` | Documents VSourcePulse stamping not wired through `Element` |
 | `test_inductor_ac_admittance_sign` | Verifies inductor AC admittance sign/phase behavior |
 | `test_coupled_inductors_mutual_inductance` | Verifies coupled inductors get computed mutual inductance during setup |
+| `test_spice_si_suffixes` | Verifies SPICE parser handles SI suffixes (k,u,n,meg,m) |
 | `test_triples_data_padding` | Documents `Triples::data()` padded-array behavior |
 | `test_frontend_simulation_path` | Verifies frontend→prepare→simulate OP path works |
 | `test_yaml_frontend` | Verifies YAML frontend path works |

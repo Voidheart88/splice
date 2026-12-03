@@ -438,24 +438,29 @@ R1 out 0 1000
 
 /// ISSUE #11: Pest VALUE rule rejects 1k, 1u, 1n, meg.
 #[test]
-#[ignore = "known issue: SPICE parser does not support SI suffixes"]
 fn test_spice_si_suffixes() {
     let test_cases = [
-        "R1 1 0 1k",
-        "R1 1 0 1u",
-        "R1 1 0 1n",
-        "R1 1 0 1meg",
-        "C1 1 0 1u",
-        "L1 1 0 1m",
+        ("R1 1 0 1k", 1_000.0),
+        ("R1 1 0 1u", 1e-6),
+        ("R1 1 0 1n", 1e-9),
+        ("R1 1 0 1meg", 1_000_000.0),
+        ("C1 1 0 1u", 1e-6),
+        ("L1 1 0 1m", 1e-3),
     ];
 
-    for element_line in test_cases {
+    for (element_line, expected) in test_cases {
         let netlist = format!("{element_line}\n.op\n");
-        let result = create_simulation_from_spice(&netlist);
+        let sim = create_simulation_from_spice(&netlist)
+            .unwrap_or_else(|e| panic!("Should parse SI suffix in: {element_line} (error: {e:?})"));
+        let value = match &sim.elements[0] {
+            Element::Resistor(r) => r.value(),
+            Element::Capacitor(c) => c.value,
+            Element::Inductor(l) => l.value,
+            other => panic!("unexpected element for {element_line}: {other:?}"),
+        };
         assert!(
-            result.is_ok(),
-            "Should parse SI suffix in: {element_line} (error: {:?})",
-            result.err()
+            (value - expected).abs() < 1e-18_f64.max(expected.abs() * 1e-12_f64),
+            "wrong value for {element_line}: got {value}, expected {expected}"
         );
     }
 }

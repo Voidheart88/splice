@@ -117,36 +117,38 @@ impl<'a> SpiceParser<'a> {
 pub fn parse_spice_value(value: &str) -> Option<Numeric> {
     let value = value.trim();
 
-    // Handle empty string
     if value.is_empty() {
         return None;
     }
 
-    // Try to parse as plain number first
+    // Plain number
     if let Ok(num) = value.parse::<Numeric>() {
         return Some(num);
     }
 
-    // Try to parse with suffix
-    let suffix = value.chars().last()?;
-    let num_str = &value[..value.len() - 1];
-
-    let multiplier = match suffix {
-        'f' | 'F' => 1e-15,      // femto
-        'p' | 'P' => 1e-12,      // pico
-        'n' | 'N' => 1e-9,       // nano
-        'u' | 'U' | 'µ' => 1e-6, // micro
-        'm' | 'M' => {
-            // Check if it's mega (M) or milli (m)
-            if suffix == 'M' {
-                1e6 // mega
-            } else {
-                1e-3 // milli
-            }
+    // Multi-char suffixes (case-insensitive)
+    let lower = value.to_ascii_lowercase();
+    for (suffix, multiplier) in [("meg", 1e6), ("mil", 25.4e-6), ("g", 1e9), ("t", 1e12)] {
+        if let Some(num_str) = lower.strip_suffix(suffix) {
+            let original_num = &value[..num_str.len()];
+            return original_num
+                .parse::<Numeric>()
+                .ok()
+                .map(|num| num * multiplier);
         }
-        'k' | 'K' => 1e3,  // kilo
-        'g' | 'G' => 1e9,  // giga
-        't' | 'T' => 1e12, // tera
+    }
+
+    // Single-char suffixes
+    let suffix = value.chars().last()?;
+    let num_str = &value[..value.len() - suffix.len_utf8()];
+    let multiplier = match suffix {
+        'f' | 'F' => 1e-15,
+        'p' | 'P' => 1e-12,
+        'n' | 'N' => 1e-9,
+        'u' | 'U' | 'µ' => 1e-6,
+        'm' => 1e-3,
+        'M' => 1e6, // SPICE: M is mega (milli is m)
+        'k' | 'K' => 1e3,
         _ => return None,
     };
 
