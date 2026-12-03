@@ -29,6 +29,10 @@ pub enum BackendError {
     #[error("An error occurred during plotting: {0}")]
     PlotError(String),
 
+    /// Error that occurs when data validation fails.
+    #[error("Data validation error: {0}")]
+    ValidationError(String),
+
     #[error("Cant find Max or Min value für plotting")]
     #[diagnostic(help("This is an Error and should be reportet on Github"))]
     CantFindMaxMin,
