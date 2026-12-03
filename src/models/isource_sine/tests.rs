@@ -3,7 +3,12 @@ use super::*;
 
 #[test]
 fn test_isource_sin_creation() {
-    let isource = ISourceSinBundle::new("I1".into(), None, None, 0.0, 1.0, 1000.0, 0.0, None);
+    let isource = ISourceSinBundle::builder("I1".into())
+        .dc_offset(0.0)
+        .amplitude(1.0)
+        .frequency(1000.0)
+        .phase(0.0)
+        .build();
     assert_eq!(isource.name(), "I1".into());
 }
 
@@ -14,16 +19,13 @@ fn test_isource_sin_pairs() {
     let node0 = Variable::new("1".into(), Unit::Ampere, 0);
     let node1 = Variable::new("2".into(), Unit::Ampere, 1);
 
-    let isource = ISourceSinBundle::new(
-        "I1".into(),
-        Some(node0),
-        Some(node1),
-        5.0, // DC offset
-        1.0,
-        1000.0,
-        0.0,
-        None,
-    );
+    let isource = ISourceSinBundle::builder("I1".into())
+        .nodes(Some(node0), Some(node1))
+        .dc_offset(5.0)
+        .amplitude(1.0)
+        .frequency(1000.0)
+        .phase(0.0)
+        .build();
 
     let pairs = isource.pairs();
     assert_eq!(pairs.len(), 2);
@@ -40,16 +42,14 @@ fn test_isource_sin_ac_pairs() {
     let node0 = Variable::new("1".into(), Unit::Ampere, 0);
     let node1 = Variable::new("2".into(), Unit::Ampere, 1);
 
-    let isource = ISourceSinBundle::new(
-        "I1".into(),
-        Some(node0),
-        Some(node1),
-        0.0,
-        2.0, // amplitude
-        1000.0,
-        0.0,       // phase
-        Some(3.0), // AC value
-    );
+    let isource = ISourceSinBundle::builder("I1".into())
+        .nodes(Some(node0), Some(node1))
+        .dc_offset(0.0)
+        .amplitude(2.0)
+        .frequency(1000.0)
+        .phase(0.0)
+        .ac_value(Some(3.0))
+        .build();
 
     let ac_pairs = isource.ac_pairs();
     assert_eq!(ac_pairs.len(), 2);

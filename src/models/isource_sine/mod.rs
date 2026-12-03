@@ -19,23 +19,36 @@ pub struct ISourceSinBundle {
     ac_value: Option<Numeric>,
 }
 
+/// Builder for ISourceSinBundle
+pub struct ISourceSinBuilder {
+    name: Arc<str>,
+    node0: Option<Variable>,
+    node1: Option<Variable>,
+    dc_offset: Numeric,
+    amplitude: Numeric,
+    frequency: Numeric,
+    phase: Numeric,
+    ac_value: Option<Numeric>,
+}
+
 impl ISourceSinBundle {
-    /// Creates a new `ISourceSinBundle` object.
-    ///
-    /// # Arguments
-    ///
-    /// * `name` - The name of the sinusoidal current source.
-    /// * `node0` - The first node.
-    /// * `node1` - The second node.
-    /// * `dc_offset` - The DC offset of the sinusoidal current source.
-    /// * `amplitude` - The amplitude of the sinusoidal current source.
-    /// * `frequency` - The frequency of the sinusoidal current source.
-    /// * `phase` - The phase of the sinusoidal current source.
-    /// * `ac_value` - The AC value of the sinusoidal current source.
-    ///
-    /// # Returns
-    ///
-    /// A new `ISourceSinBundle` object.
+    /// Creates a new ISourceSinBuilder with required parameters
+    pub fn builder(name: Arc<str>) -> ISourceSinBuilder {
+        ISourceSinBuilder {
+            name,
+            node0: None,
+            node1: None,
+            dc_offset: 0.0,
+            amplitude: 0.0,
+            frequency: 0.0,
+            phase: 0.0,
+            ac_value: None,
+        }
+    }
+
+    /// Creates a new `ISourceSinBundle` object with all parameters
+    #[deprecated(since = "0.5.2", note = "Use the builder pattern instead")]
+    #[allow(clippy::too_many_arguments)]
     pub const fn new(
         name: Arc<str>,
         node0: Option<Variable>,
@@ -116,6 +129,52 @@ impl ISourceSinBundle {
             (Some(node0), Some(node1)) => {
                 Pairs::new(&[(node0.idx(), -value), (node1.idx(), value)])
             }
+        }
+    }
+}
+
+impl ISourceSinBuilder {
+    pub fn nodes(mut self, node0: Option<Variable>, node1: Option<Variable>) -> Self {
+        self.node0 = node0;
+        self.node1 = node1;
+        self
+    }
+
+    pub fn dc_offset(mut self, val: Numeric) -> Self {
+        self.dc_offset = val;
+        self
+    }
+
+    pub fn amplitude(mut self, val: Numeric) -> Self {
+        self.amplitude = val;
+        self
+    }
+
+    pub fn frequency(mut self, val: Numeric) -> Self {
+        self.frequency = val;
+        self
+    }
+
+    pub fn phase(mut self, val: Numeric) -> Self {
+        self.phase = val;
+        self
+    }
+
+    pub fn ac_value(mut self, val: Option<Numeric>) -> Self {
+        self.ac_value = val;
+        self
+    }
+
+    pub fn build(self) -> ISourceSinBundle {
+        ISourceSinBundle {
+            name: self.name,
+            node0: self.node0,
+            node1: self.node1,
+            dc_offset: self.dc_offset,
+            amplitude: self.amplitude,
+            frequency: self.frequency,
+            phase: self.phase,
+            ac_value: self.ac_value,
         }
     }
 }

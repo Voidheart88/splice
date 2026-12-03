@@ -31,16 +31,14 @@ impl ProcessSerdeElement for SerdeISourceSin {
         let node0 = get_variable(&self.node0, Unit::Ampere, variables, var_map);
         let node1 = get_variable(&self.node1, Unit::Ampere, variables, var_map);
 
-        let isource = ISourceSinBundle::new(
-            name,
-            node0,
-            node1,
-            self.dc_offset,
-            self.amplitude,
-            self.frequency,
-            self.phase,
-            self.ac_value,
-        );
+        let isource = ISourceSinBundle::builder(name)
+            .nodes(node0, node1)
+            .dc_offset(self.dc_offset)
+            .amplitude(self.amplitude)
+            .frequency(self.frequency)
+            .phase(self.phase)
+            .ac_value(self.ac_value)
+            .build();
 
         elements.push(Element::ISourceSin(isource));
     }
