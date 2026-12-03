@@ -272,19 +272,50 @@ If you encounter performance problems:
 ## Current Priorities
 
 ### High Priority
-- [ ] Complete transformation pipeline refactoring (see `notes/PHASE4_PIPELINE_REFACTOR.md`)
-- [ ] Add comprehensive integration tests for each pipeline stage
+- [~] Add end-to-end pipeline integration tests
+  - ✅ Component-level tests exist for individual stages (solver, sim, frontends, backends)
+  - ❌ Missing: Cross-stage integration tests covering full pipeline:
+    `CLI → Frontend → Simulation → Solver → Results → Backend → Output`
+  - See: `src/models/tests/integration_tests.rs`, `src/solver/tests/`
+
 - [ ] Improve network mode documentation and examples
+  - ✅ `NetworkBackend` implemented in `src/backends/network.rs`
+  - ✅ Network tests exist in `src/frontends/tests/network_tests.rs`
+  - ❌ No user-facing documentation or usage examples
+  - Note: `docs/integration.md` covers numerical integration methods, not network mode
 
 ### Medium Priority
-- [ ] Add more semiconductor models (BJT Gummel-Poon, MOSFET Level 2/3)
+- [~] Add more semiconductor models
+  - ✅ **Implemented:** BJT Ebers-Moll (`bjt0.rs`), MOSFET Level 1 (`mos0.rs`)
+  - ❌ **TODO:** BJT Gummel-Poon (`bjt1.rs` is placeholder), MOSFET Level 2/3
+  - See: `src/models/bjt/`, `src/models/mosfet/`
+
 - [ ] Implement subcircuit support (`.subckt`)
+  - SPICE subcircuit definition and instantiation
+  - Hierarchical circuit simulation
+  - ❌ Not yet implemented (zero matches in codebase)
+
 - [ ] Add model library support (`.lib`, `.model`)
+  - SPICE model library loading (`.lib` directive)
+  - Model parameter definitions (`.model` directive)
+  - ❌ Not yet implemented (zero matches in codebase)
 
 ### Low Priority
 - [ ] CUDA/OpenCL backend for GPU acceleration
-- [ ] Enhanced plotting backend
+  - GPU-accelerated matrix solvers
+  - Parallel transient simulation
+  - ❌ Not yet implemented (zero matches in codebase)
+
+- [x] Enhanced plotting backend
+  - ✅ **Implemented:** SVG plots for all analysis types (OP, DC, AC, TRAN)
+  - ✅ **Location:** `src/backends/plot.rs` (462 lines, 7 tests)
+  - ✅ **Features:** Bar charts (OP), line plots (DC, TRAN), Bode plots (AC)
+  - 💡 **Future enhancements:** PNG/PDF export, interactive plots, styling options
+
 - [ ] Interactive GUI for schematic capture
+  - Visual circuit editor
+  - Real-time simulation feedback
+  - ❌ Not yet implemented (no GUI framework dependencies)
 
 ## Questions?
 
