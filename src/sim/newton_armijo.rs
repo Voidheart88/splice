@@ -1,6 +1,7 @@
 use crate::sim::SimulatorError;
 use crate::sim::{MAXITER, Simulator};
 use crate::solver::Solver;
+use num::{One, Zero};
 /// Newton-Raphson method with Armijo step size control for global convergence
 ///
 /// This module provides a globally convergent Newton-Raphson implementation
@@ -263,7 +264,7 @@ impl NewtonArmijo {
             let new_residual_norm = simulator.compute_residual_norm(&x_new);
 
             // Check Armijo condition: ||F(x_new)|| ≤ (1 - β*α) * ||F(x)||
-            let armijo_threshold = beta.mul_add(-alpha, 1.0_f64).max(0.0) * residual_norm;
+            let armijo_threshold = beta.mul_add(-alpha, Numeric::one()).max(Numeric::zero()) * residual_norm;
             
             if new_residual_norm <= armijo_threshold {
                 // Armijo condition satisfied - accept this step
