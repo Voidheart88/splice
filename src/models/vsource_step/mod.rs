@@ -19,7 +19,32 @@ pub struct VSourceStepBundle {
     ac_value: Option<Numeric>,
 }
 
+/// Builder for VSourceStepBundle
+pub struct VSourceStepBuilder {
+    name: Arc<str>,
+    branch: Variable,
+    node0: Option<Variable>,
+    node1: Option<Variable>,
+    initial_value: Numeric,
+    final_value: Numeric,
+    step_time: Numeric,
+    ac_value: Option<Numeric>,
+}
+
 impl VSourceStepBundle {
+    /// Creates a new VSourceStepBuilder with required parameters
+    pub fn builder(name: Arc<str>, branch: Variable) -> VSourceStepBuilder {
+        VSourceStepBuilder {
+            name,
+            branch,
+            node0: None,
+            node1: None,
+            initial_value: 0.0,
+            final_value: 0.0,
+            step_time: 0.0,
+            ac_value: None,
+        }
+    }
     /// Creates a new `VSourceStepBundle` object.
     ///
     /// # Arguments
@@ -160,6 +185,47 @@ impl VSourceStepBundle {
     pub const fn set_voltage(&mut self, voltage: Numeric) {
         self.initial_value = voltage;
         self.final_value = voltage;
+    }
+}
+
+impl VSourceStepBuilder {
+    pub fn nodes(mut self, node0: Option<Variable>, node1: Option<Variable>) -> Self {
+        self.node0 = node0;
+        self.node1 = node1;
+        self
+    }
+
+    pub fn initial_value(mut self, val: Numeric) -> Self {
+        self.initial_value = val;
+        self
+    }
+
+    pub fn final_value(mut self, val: Numeric) -> Self {
+        self.final_value = val;
+        self
+    }
+
+    pub fn step_time(mut self, val: Numeric) -> Self {
+        self.step_time = val;
+        self
+    }
+
+    pub fn ac_value(mut self, val: Option<Numeric>) -> Self {
+        self.ac_value = val;
+        self
+    }
+
+    pub fn build(self) -> VSourceStepBundle {
+        VSourceStepBundle {
+            name: self.name,
+            branch: self.branch,
+            node0: self.node0,
+            node1: self.node1,
+            initial_value: self.initial_value,
+            final_value: self.final_value,
+            step_time: self.step_time,
+            ac_value: self.ac_value,
+        }
     }
 }
 

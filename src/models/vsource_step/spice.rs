@@ -84,16 +84,12 @@ impl ProcessSpiceElement for VSourceStepBundle {
         let node0_var = get_variable(node0_str, Unit::Volt, variables, var_map);
         let node1_var = get_variable(node1_str, Unit::Volt, variables, var_map);
 
-        let vsource_step = Self::new(
-            Arc::from(name),
-            branch,
-            node0_var,
-            node1_var,
-            initial_value,
-            final_value,
-            step_time,
-            None,
-        );
+        let vsource_step = Self::builder(Arc::from(name), branch)
+            .nodes(node0_var, node1_var)
+            .initial_value(initial_value)
+            .final_value(final_value)
+            .step_time(step_time)
+            .build();
 
         elements.push(Element::VSourceStep(vsource_step));
         Ok(())

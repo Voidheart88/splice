@@ -40,20 +40,16 @@ impl ProcessSpiceElement for VSourcePulseBundle {
         let node1 = get_variable(node1_str, Unit::Volt, variables, var_map);
 
         // Create the pulse voltage source (ac_value not parsed from SPICE)
-        let vsource = Self::new(
-            Arc::from(name),
-            branch,
-            node0,
-            node1,
-            initial_value,
-            pulsed_value,
-            delay_time,
-            rise_time,
-            fall_time,
-            pulse_width,
-            period,
-            None,
-        );
+        let vsource = Self::builder(Arc::from(name), branch)
+            .nodes(node0, node1)
+            .initial_value(initial_value)
+            .pulsed_value(pulsed_value)
+            .delay_time(delay_time)
+            .rise_time(rise_time)
+            .fall_time(fall_time)
+            .pulse_width(pulse_width)
+            .period(period)
+            .build();
 
         elements.push(Element::VSourcePulse(vsource));
         Ok(())

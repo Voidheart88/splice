@@ -93,17 +93,13 @@ impl ProcessSpiceElement for VSourceSinBundle {
         let node0_var = get_variable(node0_str, Unit::Volt, variables, var_map);
         let node1_var = get_variable(node1_str, Unit::Volt, variables, var_map);
 
-        let vsource_sin = Self::new(
-            Arc::from(name),
-            branch,
-            node0_var,
-            node1_var,
-            dc_offset,
-            amplitude,
-            frequency,
-            phase,
-            None,
-        );
+        let vsource_sin = Self::builder(Arc::from(name), branch)
+            .nodes(node0_var, node1_var)
+            .dc_offset(dc_offset)
+            .amplitude(amplitude)
+            .frequency(frequency)
+            .phase(phase)
+            .build();
 
         elements.push(Element::VSourceSin(vsource_sin));
         Ok(())

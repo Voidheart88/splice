@@ -20,7 +20,34 @@ pub struct VSourceSinBundle {
     ac_value: Option<Numeric>,
 }
 
+/// Builder for VSourceSinBundle
+pub struct VSourceSinBuilder {
+    name: Arc<str>,
+    branch: Variable,
+    node0: Option<Variable>,
+    node1: Option<Variable>,
+    dc_offset: Numeric,
+    amplitude: Numeric,
+    frequency: Numeric,
+    phase: Numeric,
+    ac_value: Option<Numeric>,
+}
+
 impl VSourceSinBundle {
+    /// Creates a new VSourceSinBuilder with required parameters
+    pub fn builder(name: Arc<str>, branch: Variable) -> VSourceSinBuilder {
+        VSourceSinBuilder {
+            name,
+            branch,
+            node0: None,
+            node1: None,
+            dc_offset: 0.0,
+            amplitude: 0.0,
+            frequency: 0.0,
+            phase: 0.0,
+            ac_value: None,
+        }
+    }
     /// Creates a new `VSourceSinBundle` object.
     ///
     /// # Arguments
@@ -204,6 +231,53 @@ impl VSourceSinBundle {
     /// Sets the voltage of the sinusoidal voltage source.
     pub const fn set_voltage(&mut self, voltage: Numeric) {
         self.dc_offset = voltage;
+    }
+}
+
+impl VSourceSinBuilder {
+    pub fn nodes(mut self, node0: Option<Variable>, node1: Option<Variable>) -> Self {
+        self.node0 = node0;
+        self.node1 = node1;
+        self
+    }
+
+    pub fn dc_offset(mut self, val: Numeric) -> Self {
+        self.dc_offset = val;
+        self
+    }
+
+    pub fn amplitude(mut self, val: Numeric) -> Self {
+        self.amplitude = val;
+        self
+    }
+
+    pub fn frequency(mut self, val: Numeric) -> Self {
+        self.frequency = val;
+        self
+    }
+
+    pub fn phase(mut self, val: Numeric) -> Self {
+        self.phase = val;
+        self
+    }
+
+    pub fn ac_value(mut self, val: Option<Numeric>) -> Self {
+        self.ac_value = val;
+        self
+    }
+
+    pub fn build(self) -> VSourceSinBundle {
+        VSourceSinBundle {
+            name: self.name,
+            branch: self.branch,
+            node0: self.node0,
+            node1: self.node1,
+            dc_offset: self.dc_offset,
+            amplitude: self.amplitude,
+            frequency: self.frequency,
+            phase: self.phase,
+            ac_value: self.ac_value,
+        }
     }
 }
 

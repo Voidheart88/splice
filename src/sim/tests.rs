@@ -295,17 +295,15 @@ fn test_vsource_sin_op() {
     let branch_1 = Variable::new(Arc::from("V1#branch"), Unit::Ampere, 0);
 
     // Create a sinusoidal voltage source with DC offset
-    let vsource_sin = Element::VSourceSin(VSourceSinBundle::new(
-        Arc::from("V1"),
-        branch_1.clone(),
-        None,
-        Some(node_1.clone()),
-        10.0, // dc_offset
-        1.0,  // amplitude (not used in OP simulation)
-        1.0,  // frequency (not used in OP simulation)
-        0.0,  // phase (not used in OP simulation)
-        None, // ac_value
-    ));
+    let vsource_sin = Element::VSourceSin(
+        VSourceSinBundle::builder("V1".into(), branch_1.clone())
+            .nodes(None, Some(node_1.clone()))
+            .dc_offset(10.0)
+            .amplitude(1.0)
+            .frequency(1.0)
+            .phase(0.0)
+            .build(),
+    );
 
     let resistor = Element::Resistor(ResistorBundle::new(
         Arc::from("R1"),
@@ -384,17 +382,15 @@ fn test_vsource_sin_tran() {
 
     // Create a sinusoidal voltage source
     // V(t) = DC_offset + amplitude * sin(2π * frequency * t + phase)
-    let vsource_sin = Element::VSourceSin(VSourceSinBundle::new(
-        Arc::from("V1"),
-        branch_1.clone(),
-        None,
-        Some(node_1.clone()),
-        10.0, // dc_offset
-        1.0,  // amplitude
-        1.0,  // frequency (Hz)
-        0.0,  // phase
-        None, // ac_value
-    ));
+    let vsource_sin = Element::VSourceSin(
+        VSourceSinBundle::builder("V1".into(), branch_1.clone())
+            .nodes(None, Some(node_1.clone()))
+            .dc_offset(10.0)
+            .amplitude(1.0)
+            .frequency(1.0)
+            .phase(0.0)
+            .build(),
+    );
 
     let resistor = Element::Resistor(ResistorBundle::new(
         Arc::from("R1"),
@@ -513,17 +509,15 @@ fn test_rc_sinusoidal_tran() {
     let branch_1 = Variable::new(Arc::from("V1#branch"), Unit::Ampere, 0);
 
     // Sinusoidal voltage source: V(t) = 10 + 1*sin(2π*100*t)
-    let vsource_sin = Element::VSourceSin(VSourceSinBundle::new(
-        Arc::from("V1"),
-        branch_1.clone(),
-        None,
-        Some(node_1.clone()),
-        10.0,  // DC offset
-        1.0,   // amplitude
-        100.0, // frequency (100 Hz)
-        0.0,   // phase
-        None,  // ac_value
-    ));
+    let vsource_sin = Element::VSourceSin(
+        VSourceSinBundle::builder("V1".into(), branch_1.clone())
+            .nodes(None, Some(node_1.clone()))
+            .dc_offset(10.0)
+            .amplitude(1.0)
+            .frequency(100.0)
+            .phase(0.0)
+            .build(),
+    );
 
     // R = 1kΩ
     let resistor = Element::Resistor(ResistorBundle::new(

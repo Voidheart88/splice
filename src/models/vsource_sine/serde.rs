@@ -44,17 +44,14 @@ impl ProcessSerdeElement for SerdeVSourceSin {
         let node0 = get_variable(self.node0.as_str(), Unit::Volt, variables, var_map);
         let node1 = get_variable(self.node1.as_str(), Unit::Volt, variables, var_map);
 
-        let vsource_sin = VSourceSinBundle::new(
-            Arc::from(self.name.as_str()),
-            branch,
-            node0,
-            node1,
-            self.dc_offset,
-            self.amplitude,
-            self.frequency,
-            self.phase,
-            self.ac_value,
-        );
+        let vsource_sin = VSourceSinBundle::builder(Arc::from(self.name.as_str()), branch)
+            .nodes(node0, node1)
+            .dc_offset(self.dc_offset)
+            .amplitude(self.amplitude)
+            .frequency(self.frequency)
+            .phase(self.phase)
+            .ac_value(self.ac_value)
+            .build();
 
         elements.push(Element::VSourceSin(vsource_sin));
     }
