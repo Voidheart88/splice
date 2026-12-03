@@ -563,18 +563,19 @@ impl KicadFrontend {
     fn build_net_map(schematic: &KicadSchematic) -> HashMap<String, String> {
         let mut net_map = HashMap::new();
 
-        // Build a set of global label names for quick lookup
-        // Global labels ensure nets with the same name share variables across sheets
-        let _global_label_names: HashSet<&str> = schematic
-            .global_labels
-            .iter()
-            .map(|gl| gl.name.as_str())
-            .collect();
-
         for net in &schematic.nets {
             for (ref_name, pin_num) in &net.nodes {
                 let key = format!("{ref_name}.{pin_num}");
-                // Use the net name directly - global label resolution happens during variable creation
+                // Check if this net is a global label and log its shape for debugging
+                if Self::is_global_label(&net.name, &schematic.global_labels) {
+                    let shape = schematic
+                        .global_labels
+                        .iter()
+                        .find(|gl| gl.name == net.name)
+                        .map(|gl| gl.shape.as_str())
+                        .unwrap_or("passive");
+                    trace!("Global net '{}' with shape '{}'", net.name, shape);
+                }
                 net_map.insert(key, net.name.clone());
             }
         }
@@ -584,6 +585,50 @@ impl KicadFrontend {
                 net_map.entry(key).or_insert_with(|| net_name.clone());
             }
         }
+
+        // Process power flags as net connections (power symbols connect to global nets)
+        for power_flag in &schematic.power_flags {
+            if let Some(ref label) = power_flag.label {
+                // Power flags create implicit connections to global nets
+                // The position is used for UI rendering, but the label defines the net
+                if let Some(pos) = power_flag.position {
+                    trace!("Power flag at ({}, {}) connected to global net: {}", pos.0, pos.1, label);
+                } else {
+                    trace!("Power flag connected to global net: {}", label);
+                }
+                // Mark this as a global net by ensuring it exists in the map
+                let key = format!("PWR_{}", label);
+                net_map.entry(key).or_insert_with(|| label.clone());
+            }
+        }
+
+        // Log hierarchical sheet information for debugging
+        // Full hierarchical support would recursively load child schematics here
+        for sheet in &schematic.hierarchical_sheets {
+            trace!(
+                "Hierarchical sheet '{}': file='{}', pins={}",
+                sheet.name,
+                sheet.file,
+                sheet.pins.len()
+            );
+            for pin in &sheet.pins {
+                trace!(
+                    "  Sheet pin '{}' with electrical type '{}'",
+                    pin.name,
+                    pin.electrical_type
+                );
+            }
+        }
+
+        // Log hierarchical labels for debugging
+        for hier_label in &schematic.hierarchical_labels {
+            trace!(
+                "Hierarchical label '{}' with shape '{}'",
+                hier_label.name,
+                hier_label.shape
+            );
+        }
+
         net_map
     }
 
