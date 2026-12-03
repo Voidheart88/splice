@@ -346,7 +346,7 @@ impl<SO: Solver> Simulator<SO> {
         self.elements
             .iter()
             .filter_map(|ele| ele.get_nonlinear_triples(x_vec))
-            .flat_map(|triples| triples.data())
+            .flatten()
             .for_each(|triplet| self.solver.insert_a(&triplet));
     }
 
@@ -354,7 +354,7 @@ impl<SO: Solver> Simulator<SO> {
         self.elements
             .iter()
             .filter_map(|ele| ele.get_nonlinear_pairs(x_vec))
-            .flat_map(|pairs| pairs.data())
+            .flatten()
             .for_each(|pair| self.solver.insert_b(&pair));
     }
 

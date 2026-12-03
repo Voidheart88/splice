@@ -60,6 +60,7 @@ ELEMENT = {
   | ELE_INDUCTOR
   | ELE_COUPLED_INDUCTORS
   | ELE_MOSFET
+  | ELE_BJT
   | ELE_GAIN
   | ELE_VSOURCE_STEP
   | ELE_VCVS
@@ -179,6 +180,17 @@ ELE_MOSFET = {
     ~ NODE ~ WHITE_SPACE+ 
     ~ NODE ~ WHITE_SPACE+ 
     ~ NODE ~ WHITE_SPACE*
+}
+
+// -------------------------------------------------------------------------------------------------
+// BJT – collector, base, emitter, optional model name
+// -------------------------------------------------------------------------------------------------
+ELE_BJT = {
+    ^"q"
+    ~ ELEMENT_NAME ~ WHITE_SPACE+
+    ~ NODE ~ WHITE_SPACE+
+    ~ NODE ~ WHITE_SPACE+
+    ~ NODE ~ (WHITE_SPACE+ ~ ELEMENT_NAME)? ~ WHITE_SPACE*
 }
 
 // -------------------------------------------------------------------------------------------------

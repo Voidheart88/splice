@@ -26,9 +26,9 @@ use pest::{Parser, iterators::Pair};
 use pest_derive::Parser;
 
 use super::{
-    CCCSBundle, CCVSBundle, CapacitorBundle, CoupledInductorsBundle, DiodeBundle, Element,
-    GainBundle, ISourceBundle, InductorBundle, Mos0Bundle, ResistorBundle, Unit, VCCSBundle,
-    VCVSBundle, Variable,
+    Bjt0Bundle, CCCSBundle, CCVSBundle, CapacitorBundle, CoupledInductorsBundle, DiodeBundle,
+    Element, GainBundle, ISourceBundle, InductorBundle, Mos0Bundle, ResistorBundle, Unit,
+    VCCSBundle, VCVSBundle, Variable,
 };
 use super::{Frontend, FrontendError, Simulation, validate_unique_elements};
 use crate::models::VSourceBundle;
@@ -602,6 +602,7 @@ impl SpiceFrontend {
             }
             Rule::ELE_DIODE => DiodeBundle::process(element, variables, elements, var_map)?,
             Rule::ELE_MOSFET => Mos0Bundle::process(element, variables, elements, var_map)?,
+            Rule::ELE_BJT => Bjt0Bundle::process(element, variables, elements, var_map)?,
             Rule::ELE_GAIN => GainBundle::process(element, variables, elements, var_map)?,
             Rule::ELE_VCVS => VCVSBundle::process(element, variables, elements, var_map)?,
             Rule::ELE_VCCS => VCCSBundle::process(element, variables, elements, var_map)?,

@@ -73,7 +73,7 @@ impl<SO: Solver> ResidualNorm for Simulator<SO> {
             // Accumulate residual from elements connected to this node
             for element in &self.elements {
                 if let Some(triples) = element.get_nonlinear_triples(x) {
-                    for (row, col, val) in triples.data() {
+                    for (row, col, val) in triples {
                         if row == i {
                             // Contribution to row i: A[i,col] * x[col]
                             residual_sq += (val * x[col]).powi(2);
@@ -81,7 +81,7 @@ impl<SO: Solver> ResidualNorm for Simulator<SO> {
                     }
                 }
                 if let Some(pairs) = element.get_nonlinear_pairs(x) {
-                    for (row, val) in pairs.data() {
+                    for (row, val) in pairs {
                         if row == i {
                             // Contribution to row i: -b[i]
                             residual_sq += val.powi(2);

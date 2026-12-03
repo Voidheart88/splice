@@ -1,6 +1,7 @@
 mod bjt0;
 mod bjt1;
 pub(crate) mod serde;
+pub(crate) mod spice;
 
 pub use bjt0::{Bjt0Bundle, Bjt0Options};
 pub use bjt1::Bjt1Bundle;

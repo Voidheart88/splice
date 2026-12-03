@@ -52,9 +52,9 @@ fn test_vsource_constructor_issue_documented() {
 // CRITICAL: BJT Not Wired to Simulator
 // ============================================================================
 
-/// ISSUE #2: Bjt0Bundle::triples/pairs exist but Element::Bjt0 returns None.
+/// ISSUE #2: BJT is wired into Element dispatch for nonlinear stamping.
 #[test]
-fn test_bjt_get_constant_triples_returns_none() {
+fn test_bjt_nonlinear_stamping_wired() {
     use crate::models::Variable;
     use crate::models::bjt::{Bjt0Bundle, Bjt0Options};
     use std::sync::Arc;
@@ -68,30 +68,20 @@ fn test_bjt_get_constant_triples_returns_none() {
     );
 
     let elem = Element::Bjt0(bjt);
-
-    // Current behavior: BJT stamping is not wired into Element dispatch.
-    assert!(
-        elem.get_constant_triples().is_none(),
-        "BJT currently has no constant triples through Element"
-    );
-    assert!(
-        elem.get_nonlinear_triples(&[]).is_none(),
-        "BJT currently has no nonlinear triples through Element"
-    );
-    assert!(
-        elem.get_nonlinear_pairs(&[]).is_none(),
-        "BJT currently has no nonlinear pairs through Element"
-    );
+    assert!(elem.is_nonlinear(), "BJT should be nonlinear");
+    assert!(elem.get_triple_indices().is_some(), "BJT should expose triple indices");
+    assert!(elem.get_nonlinear_triples(&[0.0, 0.0, 0.0]).is_some());
+    assert!(elem.get_nonlinear_pairs(&[0.0, 0.0, 0.0]).is_some());
 }
 
-/// ISSUE #2: BJT is parsed but should affect simulation once wired.
+/// ISSUE #2: BJT is parsed and participates in simulation.
 #[test]
-#[ignore = "known issue: BJT model is not wired into simulator stamping"]
 fn test_bjt_spice_simulation() {
     let netlist = r#"
-V1 0 in 5.0
-Q1 in 0 0 QMOD
-.model QMOD NPN(BF=100)
+V1 in 0 5.0
+Rb in b 100k
+Q1 c b 0 QMOD
+Rc in c 1k
 .op
 "#;
 
@@ -100,9 +90,10 @@ Q1 in 0 0 QMOD
     let mut simulator: Simulator<FaerSolver> = Simulator::from(sim);
     let results = simulator.run().expect("simulate");
 
-    // Once wired, BJT should participate and produce a valid OP result.
     let v_in = get_op_voltage(&results, "in").expect("node in should exist");
+    let v_c = get_op_voltage(&results, "c").expect("node c should exist");
     assert!(v_in.is_finite(), "V(in) should be finite, got {v_in}");
+    assert!(v_c.is_finite(), "V(c) should be finite, got {v_c}");
 }
 
 // ============================================================================

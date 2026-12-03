@@ -76,6 +76,9 @@ impl Bjt1Bundle {
         // Forward to inner implementation – still returns 16 entries as in Bjt0.
         self.inner.triples(x_vec)
     }
+    pub fn pairs(&self, x_vec: &[Numeric]) -> Pairs<Numeric, 3> {
+        self.inner.pairs(x_vec)
+    }
     pub const fn inner(&self) -> &super::bjt0::Bjt0Bundle {
         &self.inner
     }

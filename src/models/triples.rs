@@ -31,6 +31,14 @@ impl<T: Copy + Default, const N: usize> Triples<T, N> {
     pub(crate) const fn data(&self) -> [(usize, usize, T); N] {
         self.data
     }
+
+    pub fn len(&self) -> usize {
+        self.length
+    }
+
+    pub fn as_slice(&self) -> &[(usize, usize, T)] {
+        &self.data[..self.length]
+    }
 }
 
 impl<T: Copy + Default, const N: usize> Index<usize> for Triples<T, N> {
@@ -143,11 +151,7 @@ impl<const N: usize> TripleIdx<N> {
 }
 
 #[cfg(test)]
-//Some Methods solely for Testing
 impl<T, const N: usize> Triples<T, N> {
-    pub fn len(&self) -> usize {
-        self.length
-    }
     pub fn is_empty(&self) -> bool {
         self.length == 0
     }

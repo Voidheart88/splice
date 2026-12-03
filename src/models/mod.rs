@@ -403,10 +403,15 @@ impl Element {
     }
 
     /// Returns the nonlinear triples. Nonlinear Triples are dependent on Vector x.
-    pub(crate) fn get_nonlinear_triples(&self, x_vec: &[Numeric]) -> Option<Triples<Numeric, 4>> {
+    pub(crate) fn get_nonlinear_triples(&self, x_vec: &[Numeric]) -> Option<Vec<(usize, usize, Numeric)>> {
+        fn to_vec<const N: usize>(t: Triples<Numeric, N>) -> Vec<(usize, usize, Numeric)> {
+            t.as_slice().to_vec()
+        }
         match self {
-            Self::Diode(ele) => Some(ele.triples(x_vec)),
-            Self::Mos0(ele) => Some(ele.triples(x_vec)),
+            Self::Diode(ele) => Some(to_vec(ele.triples(x_vec))),
+            Self::Mos0(ele) => Some(to_vec(ele.triples(x_vec))),
+            Self::Bjt0(ele) => Some(to_vec(ele.triples(x_vec))),
+            Self::Bjt1(ele) => Some(to_vec(ele.triples(x_vec))),
             Self::VCVS(_) => None,
             Self::VCCS(_) => None,
             Self::CCCS(_) => None,
@@ -416,10 +421,15 @@ impl Element {
     }
 
     /// Returns the nonlinear pairs of the element, if applicable.
-    pub(crate) fn get_nonlinear_pairs(&self, x_vec: &[Numeric]) -> Option<Pairs<Numeric, 2>> {
+    pub(crate) fn get_nonlinear_pairs(&self, x_vec: &[Numeric]) -> Option<Vec<(usize, Numeric)>> {
+        fn to_vec<const N: usize>(p: Pairs<Numeric, N>) -> Vec<(usize, Numeric)> {
+            p.as_slice().to_vec()
+        }
         match self {
-            Self::Diode(ele) => Some(ele.pairs(x_vec)),
-            Self::Mos0(ele) => Some(ele.pairs(x_vec)),
+            Self::Diode(ele) => Some(to_vec(ele.pairs(x_vec))),
+            Self::Mos0(ele) => Some(to_vec(ele.pairs(x_vec))),
+            Self::Bjt0(ele) => Some(to_vec(ele.pairs(x_vec))),
+            Self::Bjt1(ele) => Some(to_vec(ele.pairs(x_vec))),
             Self::VCVS(_) => None,
             Self::VCCS(_) => None,
             Self::CCCS(_) => None,
@@ -432,7 +442,7 @@ impl Element {
     pub(crate) const fn is_nonlinear(&self) -> bool {
         matches!(
             self,
-            Self::Diode(_) | Self::Mos0(_) | Self::CoupledInductors(_)
+            Self::Diode(_) | Self::Mos0(_) | Self::Bjt0(_) | Self::Bjt1(_) | Self::CoupledInductors(_)
         )
     }
 
@@ -535,8 +545,8 @@ impl Element {
             Self::Resistor(ele) => ele.triple_idx().map(to_vec),
             Self::Diode(ele) => ele.triple_idx().map(to_vec),
             Self::Mos0(ele) => ele.triple_idx().map(to_vec),
-            Self::Bjt0(_) => None, // BJT uses TripleIdx<12>
-            Self::Bjt1(_) => None, // BJT uses TripleIdx<12>
+            Self::Bjt0(ele) => ele.triple_idx().map(to_vec),
+            Self::Bjt1(ele) => ele.triple_idx().map(to_vec),
             Self::VSource(ele) => ele.triple_idx().map(to_vec),
             Self::VSourceStep(ele) => ele.triple_idx().map(to_vec),
             Self::VSourcePulse(ele) => ele.triple_idx().map(to_vec),
