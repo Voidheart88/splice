@@ -127,6 +127,8 @@ enum IntegrationMethod {
 }
 ```
 
+For detailed comparison and selection guidance, see [`docs/integration.md`](../docs/integration.md).
+
 #### Example
 
 ```rust
