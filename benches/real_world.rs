@@ -1,3 +1,5 @@
+#![cfg(feature = "bench-internals")]
+
 // Real-world circuit benchmarks
 // This module contains performance benchmarks for realistic electronic circuits
 // The Benchmarks are ran in the performance.rs module

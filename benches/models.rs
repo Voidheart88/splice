@@ -1,3 +1,5 @@
+#![cfg(feature = "bench-internals")]
+
 use criterion::Criterion;
 use splice::bench_prelude::{Unit, Variable};
 use splice::models::diode::{DiodeBundle, DiodeOptions};
