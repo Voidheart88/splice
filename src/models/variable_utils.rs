@@ -46,46 +46,35 @@ impl VariableBuilder {
         self.next_index
     }
 
-    /// Get or create a node variable
+    /// Get or create a node variable.
     ///
-    /// # Arguments
-    /// * `name` - Node name (e.g., "Vout", "GND")
-    /// * `unit` - Physical unit (Volt or Ampere)
-    /// * `var_map` - `HashMap` mapping names to indices
-    /// * `variables` - Vector of all variables
-    ///
-    /// # Returns
-    /// Cloned variable (either existing or newly created)
+    /// Returns `None` for the SPICE ground node "0".
     pub fn get_or_create(
         &mut self,
         name: &str,
         unit: Unit,
         var_map: &mut HashMap<Arc<str>, usize>,
         variables: &mut Vec<Variable>,
-    ) -> Variable {
+    ) -> Option<Variable> {
+        if name == "0" {
+            return None;
+        }
         let name_arc: Arc<str> = name.into();
         if let Some(&idx) = var_map.get(&name_arc) {
-            variables[idx].clone()
+            Some(variables[idx].clone())
         } else {
             let idx = self.next_index;
             let var = Variable::new(name_arc.clone(), unit, idx);
             var_map.insert(name_arc, idx);
             self.next_index += 1;
             variables.push(var.clone());
-            var
+            Some(var)
         }
     }
 
-    /// Create a branch variable for MNA (used by voltage sources, controlled sources)
+    /// Create a branch variable for MNA (used by voltage sources, controlled sources).
     ///
-    /// # Arguments
-    /// * `element_ref` - Element reference (e.g., "V1", "E2")
-    /// * `unit` - Physical unit (typically Ampere for branch currents)
-    /// * `var_map` - `HashMap` mapping names to indices
-    /// * `variables` - Vector of all variables
-    ///
-    /// # Returns
-    /// Newly created branch variable with name "{`element_ref}#branch`"
+    /// Branch variables are never ground nodes.
     pub fn create_branch(
         &mut self,
         element_ref: &str,
@@ -95,12 +84,10 @@ impl VariableBuilder {
     ) -> Variable {
         let branch_name = format!("{element_ref}#branch");
         self.get_or_create(&branch_name, unit, var_map, variables)
+            .expect("branch variable must not be ground")
     }
 
-    /// Get or create two node variables (for 2-terminal components)
-    ///
-    /// # Returns
-    /// Tuple of (`plus_node`, `minus_node`) variables
+    /// Get or create two node variables (for 2-terminal components).
     pub fn get_or_create_pair(
         &mut self,
         plus_name: &str,
@@ -108,16 +95,13 @@ impl VariableBuilder {
         unit: Unit,
         var_map: &mut HashMap<Arc<str>, usize>,
         variables: &mut Vec<Variable>,
-    ) -> (Variable, Variable) {
+    ) -> (Option<Variable>, Option<Variable>) {
         let plus = self.get_or_create(plus_name, unit, var_map, variables);
         let minus = self.get_or_create(minus_name, unit, var_map, variables);
         (plus, minus)
     }
 
-    /// Get or create three node variables (for 3-terminal components like BJT, MOSFET)
-    ///
-    /// # Returns
-    /// Tuple of (node1, node2, node3) variables
+    /// Get or create three node variables (for 3-terminal components like BJT, MOSFET).
     pub fn get_or_create_triple(
         &mut self,
         name1: &str,
@@ -126,24 +110,26 @@ impl VariableBuilder {
         unit: Unit,
         var_map: &mut HashMap<Arc<str>, usize>,
         variables: &mut Vec<Variable>,
-    ) -> (Variable, Variable, Variable) {
+    ) -> (Option<Variable>, Option<Variable>, Option<Variable>) {
         let var1 = self.get_or_create(name1, unit, var_map, variables);
         let var2 = self.get_or_create(name2, unit, var_map, variables);
         let var3 = self.get_or_create(name3, unit, var_map, variables);
         (var1, var2, var3)
     }
 
-    /// Get or create four node variables (for 4-terminal components like VCVS, VCCS)
-    ///
-    /// # Returns
-    /// Tuple of (node1, node2, node3, node4) variables
+    /// Get or create four node variables (for 4-terminal components like VCVS, VCCS).
     pub fn get_or_create_quad(
         &mut self,
         names: [&str; 4],
         unit: Unit,
         var_map: &mut HashMap<Arc<str>, usize>,
         variables: &mut Vec<Variable>,
-    ) -> (Variable, Variable, Variable, Variable) {
+    ) -> (
+        Option<Variable>,
+        Option<Variable>,
+        Option<Variable>,
+        Option<Variable>,
+    ) {
         let var1 = self.get_or_create(names[0], unit, var_map, variables);
         let var2 = self.get_or_create(names[1], unit, var_map, variables);
         let var3 = self.get_or_create(names[2], unit, var_map, variables);
@@ -151,17 +137,10 @@ impl VariableBuilder {
         (var1, var2, var3, var4)
     }
 
-    /// Get or create nodes for a controlled source
-    ///
-    /// # Arguments
-    /// * `out_plus` - Output positive node name
-    /// * `out_minus` - Output negative node name
-    /// * `ctrl_name` - Controlling element reference (for branch variable)
-    /// * `var_map` - `HashMap` mapping names to indices
-    /// * `variables` - Vector of all variables
+    /// Get or create nodes for a controlled source.
     ///
     /// # Returns
-    /// Tuple of (`out_plus`, `out_minus`, `controlling_branch`) variables
+    /// Tuple of (`out_plus`, `out_minus`, `controlling_branch`) variables.
     pub fn get_or_create_controlled_source(
         &mut self,
         out_plus: &str,
@@ -169,7 +148,7 @@ impl VariableBuilder {
         ctrl_name: &str,
         var_map: &mut HashMap<Arc<str>, usize>,
         variables: &mut Vec<Variable>,
-    ) -> (Variable, Variable, Variable) {
+    ) -> (Option<Variable>, Option<Variable>, Variable) {
         let out_plus_var = self.get_or_create(out_plus, Unit::Volt, var_map, variables);
         let out_minus_var = self.get_or_create(out_minus, Unit::Volt, var_map, variables);
         let ctrl_branch = self.create_branch(ctrl_name, Unit::Ampere, var_map, variables);

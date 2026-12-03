@@ -15,11 +15,11 @@ fn test_variable_builder_new() {
     let mut var_map = HashMap::new();
     let mut variables = Vec::new();
 
-    let var1 = builder.get_or_create("Vout", Unit::Volt, &mut var_map, &mut variables);
+    let var1 = builder.get_or_create("Vout", Unit::Volt, &mut var_map, &mut variables).unwrap();
     assert_eq!(var1.idx(), 0);
     assert_eq!(builder.next_index(), 1);
 
-    let var2 = builder.get_or_create("Vin", Unit::Volt, &mut var_map, &mut variables);
+    let var2 = builder.get_or_create("Vin", Unit::Volt, &mut var_map, &mut variables).unwrap();
     assert_eq!(var2.idx(), 1);
     assert_eq!(builder.next_index(), 2);
 }
@@ -30,8 +30,8 @@ fn test_variable_builder_reuse() {
     let mut var_map = HashMap::new();
     let mut variables = Vec::new();
 
-    let var1 = builder.get_or_create("GND", Unit::Volt, &mut var_map, &mut variables);
-    let var2 = builder.get_or_create("GND", Unit::Volt, &mut var_map, &mut variables);
+    let var1 = builder.get_or_create("GND", Unit::Volt, &mut var_map, &mut variables).unwrap();
+    let var2 = builder.get_or_create("GND", Unit::Volt, &mut var_map, &mut variables).unwrap();
 
     assert_eq!(var1.idx(), var2.idx());
     assert_eq!(variables.len(), 1);

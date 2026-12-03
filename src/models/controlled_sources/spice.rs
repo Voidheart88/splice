@@ -35,6 +35,7 @@ pub fn process_vcvs(
 
     // Use VariableBuilder for clean variable creation
     let mut builder = VariableBuilder::with_index(variables.len());
+    let branch_var = builder.create_branch(&name_str, Unit::Ampere, var_map, variables);
     let (pos_var, neg_var, ctrl_pos_var, ctrl_neg_var) = builder.get_or_create_quad(
         [&pos_node, &neg_node, &ctrl_pos_node, &ctrl_neg_node],
         Unit::Volt,
@@ -45,10 +46,11 @@ pub fn process_vcvs(
     // Create VCVS bundle
     let vcvs = VCVSBundle::new(
         Arc::from(name_str),
-        Some(pos_var),
-        Some(neg_var),
-        Some(ctrl_pos_var),
-        Some(ctrl_neg_var),
+        branch_var,
+        pos_var,
+        neg_var,
+        ctrl_pos_var,
+        ctrl_neg_var,
         Some(VCVSOptions { gain }),
     );
 
@@ -87,10 +89,10 @@ pub fn process_vccs(
     // Create VCCS bundle
     let vccs = VCCSBundle::new(
         Arc::from(name_str),
-        Some(pos_var),
-        Some(neg_var),
-        Some(ctrl_pos_var),
-        Some(ctrl_neg_var),
+        pos_var,
+        neg_var,
+        ctrl_pos_var,
+        ctrl_neg_var,
         Some(VCCSOptions { transconductance }),
     );
 
@@ -129,8 +131,8 @@ pub fn process_cccs(
     // Create CCCS bundle
     let cccs = CCCSBundle::new(
         Arc::from(name_str),
-        Some(pos_var),
-        Some(neg_var),
+        pos_var,
+        neg_var,
         Some(ctrl_branch_var),
         Some(CCCSOptions { gain }),
     );
@@ -170,8 +172,8 @@ pub fn process_ccvs(
     // Create CCVS bundle
     let ccvs = CCVSBundle::new(
         Arc::from(name_str),
-        Some(pos_var),
-        Some(neg_var),
+        pos_var,
+        neg_var,
         Some(ctrl_branch_var),
         Some(CCVSOptions { gain }),
     );

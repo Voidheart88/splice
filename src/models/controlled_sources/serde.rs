@@ -68,6 +68,7 @@ impl ProcessSerdeElement for SerdeVCVS {
     ) {
         // Use VariableBuilder for clean variable creation
         let mut builder = VariableBuilder::with_index(variables.len());
+        let branch_var = builder.create_branch(&self.name, Unit::Ampere, var_map, variables);
         let (pos_var, neg_var, ctrl_pos_var, ctrl_neg_var) = builder.get_or_create_quad(
             [
                 &self.positive,
@@ -83,10 +84,11 @@ impl ProcessSerdeElement for SerdeVCVS {
         // Create VCVS bundle
         let vcvs = VCVSBundle::new(
             Arc::from(self.name.as_str()),
-            Some(pos_var),
-            Some(neg_var),
-            Some(ctrl_pos_var),
-            Some(ctrl_neg_var),
+            branch_var,
+            pos_var,
+            neg_var,
+            ctrl_pos_var,
+            ctrl_neg_var,
             Some(VCVSOptions { gain: self.gain }),
         );
 
@@ -118,10 +120,10 @@ impl ProcessSerdeElement for SerdeVCCS {
         // Create VCCS bundle
         let vccs = VCCSBundle::new(
             Arc::from(self.name.as_str()),
-            Some(pos_var),
-            Some(neg_var),
-            Some(ctrl_pos_var),
-            Some(ctrl_neg_var),
+            pos_var,
+            neg_var,
+            ctrl_pos_var,
+            ctrl_neg_var,
             Some(VCCSOptions {
                 transconductance: self.transconductance,
             }),
@@ -151,8 +153,8 @@ impl ProcessSerdeElement for SerdeCCCS {
         // Create CCCS bundle
         let cccs = CCCSBundle::new(
             Arc::from(self.name.as_str()),
-            Some(pos_var),
-            Some(neg_var),
+            pos_var,
+            neg_var,
             Some(ctrl_branch_var),
             Some(CCCSOptions { gain: self.gain }),
         );
@@ -181,8 +183,8 @@ impl ProcessSerdeElement for SerdeCCVS {
         // Create CCVS bundle
         let ccvs = CCVSBundle::new(
             Arc::from(self.name.as_str()),
-            Some(pos_var),
-            Some(neg_var),
+            pos_var,
+            neg_var,
             Some(ctrl_branch_var),
             Some(CCVSOptions { gain: self.gain }),
         );

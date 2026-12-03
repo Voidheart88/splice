@@ -156,7 +156,6 @@ fn test_vsource_pulse_get_triples_returns_none() {
 
 /// ISSUE #4: VCVS stamps VCCS pattern, no output branch variable.
 #[test]
-#[ignore = "known issue: VCVS is mis-stamped"]
 fn test_vcvs_gain_simulation() {
     let netlist = r#"
 V1 0 in 5.0

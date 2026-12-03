@@ -222,14 +222,14 @@ impl<SO: Solver> Simulator<SO> {
             .elements
             .iter()
             .filter_map(|ele| ele.get_triple_indices())
-            .flat_map(|ele| ele.data())
+            .flatten()
             .collect();
 
         let cplx_a_mat: Vec<(usize, usize)> = self
             .elements
             .iter()
             .filter_map(|ele| ele.get_cplx_triple_indices())
-            .flat_map(|ele| ele.data())
+            .flatten()
             .collect();
 
         self.solver.init(a_mat, cplx_a_mat);

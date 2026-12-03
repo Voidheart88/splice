@@ -855,8 +855,8 @@ impl KicadFrontend {
 
         elements.push(Element::Resistor(ResistorBundle::new(
             comp.reference.clone().into(),
-            Some(node_plus),
-            Some(node_minus),
+            node_plus,
+            node_minus,
             resistance,
         )));
         Ok(())
@@ -897,8 +897,8 @@ impl KicadFrontend {
 
         elements.push(Element::Capacitor(CapacitorBundle::new(
             comp.reference.clone().into(),
-            Some(node_plus),
-            Some(node_minus),
+            node_plus,
+            node_minus,
             capacitance,
         )));
         Ok(())
@@ -939,8 +939,8 @@ impl KicadFrontend {
 
         elements.push(Element::Inductor(InductorBundle::new(
             comp.reference.clone().into(),
-            Some(node_plus),
-            Some(node_minus),
+            node_plus,
+            node_minus,
             inductance,
         )));
         Ok(())
@@ -972,8 +972,8 @@ impl KicadFrontend {
         elements.push(Element::VSource(VSourceBundle::new(
             comp.reference.clone().into(),
             branch_var,
-            Some(node_plus),
-            Some(node_minus),
+            node_plus,
+            node_minus,
             voltage,
             None,
         )));
@@ -1004,8 +1004,8 @@ impl KicadFrontend {
 
         elements.push(Element::ISource(ISourceBundle::new(
             comp.reference.clone().into(),
-            Some(node_plus),
-            Some(node_minus),
+            node_plus,
+            node_minus,
             current,
         )));
         Ok(())
@@ -1038,9 +1038,9 @@ impl KicadFrontend {
 
         elements.push(Element::Bjt0(Bjt0Bundle::new(
             comp.reference.clone().into(),
-            Some(base),
-            Some(collector),
-            Some(emitter),
+            base,
+            collector,
+            emitter,
             Some(bjt_options),
         )));
         Ok(())
@@ -1073,9 +1073,9 @@ impl KicadFrontend {
 
         elements.push(Element::Mos0(Mos0Bundle::new(
             comp.reference.clone().into(),
-            Some(gate),
-            Some(drain),
-            Some(source),
+            gate,
+            drain,
+            source,
             Some(mosfet_options),
         )));
         Ok(())
@@ -1110,12 +1110,15 @@ impl KicadFrontend {
 
         let gain = Self::parse_value(&comp.value).unwrap_or(1.0);
 
+        let branch_var = builder.create_branch(&comp.reference, Unit::Ampere, var_map, variables);
+        *node_idx = builder.next_index();
         elements.push(Element::VCVS(VCVSBundle::new(
             comp.reference.clone().into(),
-            Some(out_plus),
-            Some(out_minus),
-            Some(ctrl_plus),
-            Some(ctrl_minus),
+            branch_var,
+            out_plus,
+            out_minus,
+            ctrl_plus,
+            ctrl_minus,
             Some(VCVSOptions { gain }),
         )));
         Ok(())
@@ -1152,10 +1155,10 @@ impl KicadFrontend {
 
         elements.push(Element::VCCS(VCCSBundle::new(
             comp.reference.clone().into(),
-            Some(out_plus),
-            Some(out_minus),
-            Some(ctrl_plus),
-            Some(ctrl_minus),
+            out_plus,
+            out_minus,
+            ctrl_plus,
+            ctrl_minus,
             Some(VCCSOptions { transconductance }),
         )));
         Ok(())
@@ -1192,8 +1195,8 @@ impl KicadFrontend {
 
         elements.push(Element::CCCS(CCCSBundle::new(
             comp.reference.clone().into(),
-            Some(out_plus),
-            Some(out_minus),
+            out_plus,
+            out_minus,
             Some(controlling_branch),
             Some(CCCSOptions { gain }),
         )));
@@ -1234,8 +1237,8 @@ impl KicadFrontend {
 
         elements.push(Element::CCVS(CCVSBundle::new(
             comp.reference.clone().into(),
-            Some(out_plus),
-            Some(out_minus),
+            out_plus,
+            out_minus,
             Some(controlling_branch),
             Some(CCVSOptions { gain }),
         )));

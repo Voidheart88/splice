@@ -280,20 +280,25 @@ pub enum Element {
     CCVS(CCVSBundle),
 }
 
+fn triples4_to_6<T: Copy + Default>(t: Triples<T, 4>) -> Triples<T, 6> {
+    let d = t.data();
+    Triples::new(&[d[0], d[1], d[2], d[3]])
+}
+
 impl Element {
     /// Returns the constant triples of the element, if applicable.
-    pub(crate) fn get_constant_triples(&self) -> Option<Triples<Numeric, 4>> {
+    pub(crate) fn get_constant_triples(&self) -> Option<Triples<Numeric, 6>> {
         match self {
-            Self::VSourceSin(ele) => Some(ele.triples()),
-            Self::VSource(ele) => Some(ele.triples()),
-            Self::VSourceStep(ele) => Some(ele.triples()),
-            Self::Resistor(ele) => Some(ele.triples()),
-            Self::Gain(ele) => Some(ele.triples()), // Gain ist linear und konstant
-            Self::Summer(ele) => Some(ele.triples()), // Summer ist linear und konstant
+            Self::VSourceSin(ele) => Some(triples4_to_6(ele.triples())),
+            Self::VSource(ele) => Some(triples4_to_6(ele.triples())),
+            Self::VSourceStep(ele) => Some(triples4_to_6(ele.triples())),
+            Self::Resistor(ele) => Some(triples4_to_6(ele.triples())),
+            Self::Gain(ele) => Some(triples4_to_6(ele.triples())), // Gain ist linear und konstant
+            Self::Summer(ele) => Some(triples4_to_6(ele.triples())), // Summer ist linear und konstant
             Self::VCVS(ele) => Some(ele.triples()),
-            Self::VCCS(ele) => Some(ele.triples()),
-            Self::CCCS(ele) => Some(ele.triples()),
-            Self::CCVS(ele) => Some(ele.triples()),
+            Self::VCCS(ele) => Some(triples4_to_6(ele.triples())),
+            Self::CCCS(ele) => Some(triples4_to_6(ele.triples())),
+            Self::CCVS(ele) => Some(triples4_to_6(ele.triples())),
             _ => None,
         }
     }
@@ -432,17 +437,17 @@ impl Element {
     }
 
     /// Returns the AC triples. AC Triples are dependent on frequency f.
-    pub(crate) fn get_ac_triples(&self, freq: Numeric) -> Option<Triples<ComplexNumeric, 4>> {
+    pub(crate) fn get_ac_triples(&self, freq: Numeric) -> Option<Triples<ComplexNumeric, 6>> {
         match self {
             Self::Diode(_) => None,
             Self::Mos0(_) => None,
             Self::Bjt0(_) => None,
             Self::Bjt1(_) => None,
-            Self::Capacitor(cap) => Some(cap.ac_triples(freq)),
-            Self::Inductor(ind) => Some(ind.ac_triples(freq)),
-            Self::CoupledInductors(coupled) => Some(coupled.get_ac_triples(freq)),
-            Self::Resistor(res) => Some(res.ac_triples()),
-            Self::VSource(vsource) => Some(vsource.ac_triples()),
+            Self::Capacitor(cap) => Some(triples4_to_6(cap.ac_triples(freq))),
+            Self::Inductor(ind) => Some(triples4_to_6(ind.ac_triples(freq))),
+            Self::CoupledInductors(coupled) => Some(triples4_to_6(coupled.get_ac_triples(freq))),
+            Self::Resistor(res) => Some(triples4_to_6(res.ac_triples())),
+            Self::VSource(vsource) => Some(triples4_to_6(vsource.ac_triples())),
             Self::VSourceStep(_) => None,
             Self::VSourcePulse(_) => None,
             Self::VSourceSin(_) => None,
@@ -450,13 +455,13 @@ impl Element {
             Self::ISourcePulse(_) => None,
             Self::ISourceSin(_) => None,
             Self::ISourceStep(_) => None,
-            Self::Gain(gain) => Some(gain.ac_triples()),
-            Self::Integrator(ele) => Some(ele.ac_triples(freq)),
-            Self::Summer(ele) => Some(ele.ac_triples()),
+            Self::Gain(gain) => Some(triples4_to_6(gain.ac_triples())),
+            Self::Integrator(ele) => Some(triples4_to_6(ele.ac_triples(freq))),
+            Self::Summer(ele) => Some(triples4_to_6(ele.ac_triples())),
             Self::VCVS(vcvs) => Some(vcvs.ac_triples()),
-            Self::VCCS(vccs) => Some(vccs.ac_triples()),
-            Self::CCCS(cccs) => Some(cccs.ac_triples()),
-            Self::CCVS(ccvs) => Some(ccvs.ac_triples()),
+            Self::VCCS(vccs) => Some(triples4_to_6(vccs.ac_triples())),
+            Self::CCCS(cccs) => Some(triples4_to_6(cccs.ac_triples())),
+            Self::CCVS(ccvs) => Some(triples4_to_6(ccvs.ac_triples())),
         }
     }
 
@@ -519,27 +524,30 @@ impl Element {
     }
 
     /// Returns the indices of the triples for the element.
-    pub(crate) fn get_triple_indices(&self) -> Option<TripleIdx<4>> {
+    pub(crate) fn get_triple_indices(&self) -> Option<Vec<(usize, usize)>> {
+        fn to_vec<const N: usize>(idx: TripleIdx<N>) -> Vec<(usize, usize)> {
+            idx.as_slice().to_vec()
+        }
         match self {
-            Self::Capacitor(ele) => ele.triple_idx(),
-            Self::Inductor(ele) => ele.triple_idx(),
-            Self::CoupledInductors(ele) => ele.get_triple_indices(),
-            Self::Resistor(ele) => ele.triple_idx(),
-            Self::Diode(ele) => ele.triple_idx(),
-            Self::Mos0(ele) => ele.triple_idx(),
+            Self::Capacitor(ele) => ele.triple_idx().map(to_vec),
+            Self::Inductor(ele) => ele.triple_idx().map(to_vec),
+            Self::CoupledInductors(ele) => ele.get_triple_indices().map(to_vec),
+            Self::Resistor(ele) => ele.triple_idx().map(to_vec),
+            Self::Diode(ele) => ele.triple_idx().map(to_vec),
+            Self::Mos0(ele) => ele.triple_idx().map(to_vec),
             Self::Bjt0(_) => None, // BJT uses TripleIdx<12>
             Self::Bjt1(_) => None, // BJT uses TripleIdx<12>
-            Self::VSource(ele) => ele.triple_idx(),
-            Self::VSourceStep(ele) => ele.triple_idx(),
-            Self::VSourcePulse(ele) => ele.triple_idx(),
-            Self::VSourceSin(ele) => ele.triple_idx(),
-            Self::Gain(ele) => ele.triple_idx(),
-            Self::Integrator(ele) => ele.triple_idx(),
-            Self::Summer(ele) => ele.triple_idx(),
-            Self::VCVS(ele) => ele.triple_idx(),
-            Self::VCCS(ele) => ele.triple_idx(),
-            Self::CCCS(ele) => ele.triple_idx(),
-            Self::CCVS(ele) => ele.triple_idx(),
+            Self::VSource(ele) => ele.triple_idx().map(to_vec),
+            Self::VSourceStep(ele) => ele.triple_idx().map(to_vec),
+            Self::VSourcePulse(ele) => ele.triple_idx().map(to_vec),
+            Self::VSourceSin(ele) => ele.triple_idx().map(to_vec),
+            Self::Gain(ele) => ele.triple_idx().map(to_vec),
+            Self::Integrator(ele) => ele.triple_idx().map(to_vec),
+            Self::Summer(ele) => ele.triple_idx().map(to_vec),
+            Self::VCVS(ele) => ele.triple_idx().map(to_vec),
+            Self::VCCS(ele) => ele.triple_idx().map(to_vec),
+            Self::CCCS(ele) => ele.triple_idx().map(to_vec),
+            Self::CCVS(ele) => ele.triple_idx().map(to_vec),
             Self::ISource(_) => None,
             Self::ISourcePulse(_) => None,
             Self::ISourceSin(_) => None,
@@ -547,27 +555,30 @@ impl Element {
         }
     }
     /// Returns the indices of the complex triples for the element.
-    pub(crate) fn get_cplx_triple_indices(&self) -> Option<TripleIdx<4>> {
+    pub(crate) fn get_cplx_triple_indices(&self) -> Option<Vec<(usize, usize)>> {
+        fn to_vec<const N: usize>(idx: TripleIdx<N>) -> Vec<(usize, usize)> {
+            idx.as_slice().to_vec()
+        }
         match self {
             Self::Diode(_) => None,
             Self::Mos0(_) => None,
             Self::Bjt0(_) => None,
             Self::Bjt1(_) => None,
-            Self::Capacitor(cap) => cap.triple_idx(),
-            Self::Inductor(ind) => ind.triple_idx(),
-            Self::CoupledInductors(coupled) => coupled.get_cplx_triple_indices(),
-            Self::Resistor(res) => res.triple_idx(),
-            Self::VSource(vsource) => vsource.triple_idx(),
-            Self::VSourceStep(vsource) => vsource.triple_idx(),
-            Self::VSourcePulse(vsource) => vsource.triple_idx(),
-            Self::VSourceSin(vsource) => vsource.triple_idx(),
-            Self::Gain(ele) => ele.triple_idx(),
-            Self::Integrator(ele) => ele.triple_idx(),
-            Self::Summer(ele) => ele.triple_idx(),
-            Self::VCVS(ele) => ele.triple_idx(),
-            Self::VCCS(ele) => ele.triple_idx(),
-            Self::CCCS(ele) => ele.triple_idx(),
-            Self::CCVS(ele) => ele.triple_idx(),
+            Self::Capacitor(cap) => cap.triple_idx().map(to_vec),
+            Self::Inductor(ind) => ind.triple_idx().map(to_vec),
+            Self::CoupledInductors(coupled) => coupled.get_cplx_triple_indices().map(to_vec),
+            Self::Resistor(res) => res.triple_idx().map(to_vec),
+            Self::VSource(vsource) => vsource.triple_idx().map(to_vec),
+            Self::VSourceStep(vsource) => vsource.triple_idx().map(to_vec),
+            Self::VSourcePulse(vsource) => vsource.triple_idx().map(to_vec),
+            Self::VSourceSin(vsource) => vsource.triple_idx().map(to_vec),
+            Self::Gain(ele) => ele.triple_idx().map(to_vec),
+            Self::Integrator(ele) => ele.triple_idx().map(to_vec),
+            Self::Summer(ele) => ele.triple_idx().map(to_vec),
+            Self::VCVS(ele) => ele.triple_idx().map(to_vec),
+            Self::VCCS(ele) => ele.triple_idx().map(to_vec),
+            Self::CCCS(ele) => ele.triple_idx().map(to_vec),
+            Self::CCVS(ele) => ele.triple_idx().map(to_vec),
             Self::ISource(_) => None,
             Self::ISourcePulse(_) => None,
             Self::ISourceSin(_) => None,

@@ -29,9 +29,11 @@ impl Default for VCVSOptions {
 #[derive(Debug, Clone, PartialEq, PartialOrd)]
 pub struct VCVSBundle {
     name: Arc<str>,
+    /// Branch current variable (MNA unknown)
+    branch: Variable,
     /// Positive output node
     positive: Option<Variable>,
-    /// Negative output node  
+    /// Negative output node
     negative: Option<Variable>,
     /// Positive controlling node
     controlling_positive: Option<Variable>,
@@ -45,6 +47,7 @@ impl VCVSBundle {
     /// Creates a new VCVS bundle
     pub fn new(
         name: Arc<str>,
+        branch: Variable,
         positive: Option<Variable>,
         negative: Option<Variable>,
         controlling_positive: Option<Variable>,
@@ -53,6 +56,7 @@ impl VCVSBundle {
     ) -> Self {
         Self {
             name,
+            branch,
             positive,
             negative,
             controlling_positive,
@@ -66,70 +70,111 @@ impl VCVSBundle {
         self.name.clone()
     }
 
-    /// Returns the constant triples for the VCVS
-    /// VCVS equation: V(out) = gain * (`V(ctrl_pos)` - `V(ctrl_neg)`)
-    /// This contributes to the matrix as:
-    /// pos * gain * `ctrl_pos`
-    /// pos * -gain * `ctrl_neg`
-    /// neg * -gain * `ctrl_pos`
-    /// neg * gain * `ctrl_neg`
-    pub fn triples(&self) -> Triples<Numeric, 4> {
-        if let (Some(pos_idx), Some(neg_idx), Some(ctrl_pos_idx), Some(ctrl_neg_idx)) = (
-            self.positive.as_ref().map(|v| v.idx()),
-            self.negative.as_ref().map(|v| v.idx()),
-            self.controlling_positive.as_ref().map(|v| v.idx()),
-            self.controlling_negative.as_ref().map(|v| v.idx()),
-        ) {
-            // VCVS matrix contributions
-            Triples::new(&[
-                (pos_idx, ctrl_pos_idx, self.options.gain),
-                (pos_idx, ctrl_neg_idx, -self.options.gain),
-                (neg_idx, ctrl_pos_idx, -self.options.gain),
-                (neg_idx, ctrl_neg_idx, self.options.gain),
-            ])
-        } else {
-            Triples::new(&[])
+    /// Returns the branch current variable index.
+    pub const fn branch_idx(&self) -> usize {
+        self.branch.idx()
+    }
+
+    /// Returns the constant triples for the VCVS.
+    ///
+    /// MNA formulation:
+    /// - KCL: `I_branch` enters positive, leaves negative.
+    /// - Branch equation: `V(pos)-V(neg) - gain*(V(ctrl+)-V(ctrl-)) = 0`.
+    pub fn triples(&self) -> Triples<Numeric, 6> {
+        let branch_idx = self.branch_idx();
+        let gain = self.options.gain;
+        let mut data = [(0usize, 0usize, 0.0f64); 6];
+        let mut n = 0usize;
+
+        if let Some(pos_idx) = self.positive.as_ref().map(Variable::idx) {
+            data[n] = (pos_idx, branch_idx, 1.0);
+            n += 1;
+            data[n] = (branch_idx, pos_idx, 1.0);
+            n += 1;
         }
+        if let Some(neg_idx) = self.negative.as_ref().map(Variable::idx) {
+            data[n] = (neg_idx, branch_idx, -1.0);
+            n += 1;
+            data[n] = (branch_idx, neg_idx, -1.0);
+            n += 1;
+        }
+        if let Some(ctrl_pos_idx) = self.controlling_positive.as_ref().map(Variable::idx) {
+            data[n] = (branch_idx, ctrl_pos_idx, -gain);
+            n += 1;
+        }
+        if let Some(ctrl_neg_idx) = self.controlling_negative.as_ref().map(Variable::idx) {
+            data[n] = (branch_idx, ctrl_neg_idx, gain);
+            n += 1;
+        }
+
+        Triples::new(&data[..n])
     }
 
     /// Returns the triple indices for the VCVS
-    pub fn triple_idx(&self) -> Option<TripleIdx<4>> {
-        if let (Some(pos_idx), Some(neg_idx), Some(ctrl_pos_idx), Some(ctrl_neg_idx)) = (
-            self.positive.as_ref().map(|v| v.idx()),
-            self.negative.as_ref().map(|v| v.idx()),
-            self.controlling_positive.as_ref().map(|v| v.idx()),
-            self.controlling_negative.as_ref().map(|v| v.idx()),
-        ) {
-            Some(TripleIdx::new(&[
-                (pos_idx, ctrl_pos_idx),
-                (pos_idx, ctrl_neg_idx),
-                (neg_idx, ctrl_pos_idx),
-                (neg_idx, ctrl_neg_idx),
-            ]))
-        } else {
+    pub fn triple_idx(&self) -> Option<TripleIdx<6>> {
+        let branch_idx = self.branch_idx();
+        let mut data = [(0usize, 0usize); 6];
+        let mut n = 0usize;
+
+        if let Some(pos_idx) = self.positive.as_ref().map(Variable::idx) {
+            data[n] = (pos_idx, branch_idx);
+            n += 1;
+            data[n] = (branch_idx, pos_idx);
+            n += 1;
+        }
+        if let Some(neg_idx) = self.negative.as_ref().map(Variable::idx) {
+            data[n] = (neg_idx, branch_idx);
+            n += 1;
+            data[n] = (branch_idx, neg_idx);
+            n += 1;
+        }
+        if let Some(ctrl_pos_idx) = self.controlling_positive.as_ref().map(Variable::idx) {
+            data[n] = (branch_idx, ctrl_pos_idx);
+            n += 1;
+        }
+        if let Some(ctrl_neg_idx) = self.controlling_negative.as_ref().map(Variable::idx) {
+            data[n] = (branch_idx, ctrl_neg_idx);
+            n += 1;
+        }
+
+        if n == 0 {
             None
+        } else {
+            Some(TripleIdx::new(&data[..n]))
         }
     }
 
     /// Returns the AC triples for the VCVS
-    /// For AC analysis, the VCVS behaves the same as in DC since it's a linear element
-    pub fn ac_triples(&self) -> Triples<ComplexNumeric, 4> {
-        if let (Some(pos_idx), Some(neg_idx), Some(ctrl_pos_idx), Some(ctrl_neg_idx)) = (
-            self.positive.as_ref().map(|v| v.idx()),
-            self.negative.as_ref().map(|v| v.idx()),
-            self.controlling_positive.as_ref().map(|v| v.idx()),
-            self.controlling_negative.as_ref().map(|v| v.idx()),
-        ) {
-            // VCVS AC contributions (same as DC since it's linear and frequency-independent)
-            Triples::new(&[
-                (pos_idx, ctrl_pos_idx, Complex::new(self.options.gain, 0.0)),
-                (pos_idx, ctrl_neg_idx, Complex::new(-self.options.gain, 0.0)),
-                (neg_idx, ctrl_pos_idx, Complex::new(-self.options.gain, 0.0)),
-                (neg_idx, ctrl_neg_idx, Complex::new(self.options.gain, 0.0)),
-            ])
-        } else {
-            Triples::new(&[])
+    pub fn ac_triples(&self) -> Triples<ComplexNumeric, 6> {
+        let branch_idx = self.branch_idx();
+        let gain = self.options.gain;
+        let one = Complex::new(1.0, 0.0);
+        let minus_one = Complex::new(-1.0, 0.0);
+        let mut data = [(0usize, 0usize, Complex::new(0.0, 0.0)); 6];
+        let mut n = 0usize;
+
+        if let Some(pos_idx) = self.positive.as_ref().map(Variable::idx) {
+            data[n] = (pos_idx, branch_idx, one);
+            n += 1;
+            data[n] = (branch_idx, pos_idx, one);
+            n += 1;
         }
+        if let Some(neg_idx) = self.negative.as_ref().map(Variable::idx) {
+            data[n] = (neg_idx, branch_idx, minus_one);
+            n += 1;
+            data[n] = (branch_idx, neg_idx, minus_one);
+            n += 1;
+        }
+        if let Some(ctrl_pos_idx) = self.controlling_positive.as_ref().map(Variable::idx) {
+            data[n] = (branch_idx, ctrl_pos_idx, Complex::new(-gain, 0.0));
+            n += 1;
+        }
+        if let Some(ctrl_neg_idx) = self.controlling_negative.as_ref().map(Variable::idx) {
+            data[n] = (branch_idx, ctrl_neg_idx, Complex::new(gain, 0.0));
+            n += 1;
+        }
+
+        Triples::new(&data[..n])
     }
 
     /// Returns the node indices for the VCVS

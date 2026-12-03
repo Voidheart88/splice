@@ -173,21 +173,23 @@ fn test_vccs_triples() {
 #[test]
 fn test_vcvs_creation() {
     use crate::models::controlled_sources::VCVSBundle;
+    use crate::models::{Unit, Variable};
 
-    let vcvs = VCVSBundle::new("E1".into(), None, None, None, None, None);
+    let branch = Variable::new("E1#branch".into(), Unit::Ampere, 0);
+    let vcvs = VCVSBundle::new("E1".into(), branch, None, None, None, None, None);
     assert_eq!(vcvs.name(), "E1".into());
-    // options is private, so we just test the name
 }
 
 #[test]
 fn test_vcvs_with_options() {
     use crate::models::controlled_sources::VCVSBundle;
     use crate::models::controlled_sources::vcvrs::VCVSOptions;
+    use crate::models::{Unit, Variable};
 
+    let branch = Variable::new("E1#branch".into(), Unit::Ampere, 0);
     let options = VCVSOptions { gain: 10.0 };
-    let vcvs = VCVSBundle::new("E1".into(), None, None, None, None, Some(options));
+    let vcvs = VCVSBundle::new("E1".into(), branch, None, None, None, None, Some(options));
     assert_eq!(vcvs.name(), "E1".into());
-    // options is private, so we just test the name
 }
 
 #[test]
@@ -201,9 +203,11 @@ fn test_vcvs_triples() {
     let v2 = Variable::new("2".into(), Unit::Volt, 1);
     let v3 = Variable::new("3".into(), Unit::Volt, 2);
     let v4 = Variable::new("4".into(), Unit::Volt, 3);
+    let branch = Variable::new("E1#branch".into(), Unit::Ampere, 4);
 
     let vcvs = VCVSBundle::new(
         "E1".into(),
+        branch,
         Some(v3),
         Some(v4),
         Some(v1),
@@ -212,14 +216,15 @@ fn test_vcvs_triples() {
     );
 
     let triples = vcvs.triples();
-    assert_eq!(triples.len(), 4);
+    assert_eq!(triples.len(), 6);
 
-    // Check specific triple values
     let data = triples.data();
-    assert_eq!(data[0], (2, 0, 2.0)); // pos-ctrl_pos with gain
-    assert_eq!(data[1], (2, 1, -2.0)); // pos-ctrl_neg with -gain
-    assert_eq!(data[2], (3, 0, -2.0)); // neg-ctrl_pos with -gain
-    assert_eq!(data[3], (3, 1, 2.0)); // neg-ctrl_neg with gain
+    assert_eq!(data[0], (2, 4, 1.0));  // pos, branch
+    assert_eq!(data[1], (3, 4, -1.0)); // neg, branch
+    assert_eq!(data[2], (4, 2, 1.0));  // branch, pos
+    assert_eq!(data[3], (4, 3, -1.0)); // branch, neg
+    assert_eq!(data[4], (4, 0, -2.0)); // branch, ctrl_pos
+    assert_eq!(data[5], (4, 1, 2.0));  // branch, ctrl_neg
 }
 
 #[test]
@@ -233,12 +238,15 @@ fn test_vcvs_triple_indices() {
     let v3 = Variable::new("3".into(), Unit::Volt, 2);
     let v4 = Variable::new("4".into(), Unit::Volt, 3);
 
-    let vcvs = VCVSBundle::new("E1".into(), Some(v3), Some(v4), Some(v1), Some(v2), None);
+    let branch = Variable::new("E1#branch".into(), Unit::Ampere, 4);
+    let vcvs = VCVSBundle::new("E1".into(), branch, Some(v3), Some(v4), Some(v1), Some(v2), None);
 
     let indices = vcvs.triple_idx().unwrap();
     let data = indices.data();
-    assert_eq!(data[0], (2, 0));
-    assert_eq!(data[1], (2, 1));
-    assert_eq!(data[2], (3, 0));
-    assert_eq!(data[3], (3, 1));
+    assert_eq!(data[0], (2, 4));
+    assert_eq!(data[1], (3, 4));
+    assert_eq!(data[2], (4, 2));
+    assert_eq!(data[3], (4, 3));
+    assert_eq!(data[4], (4, 0));
+    assert_eq!(data[5], (4, 1));
 }

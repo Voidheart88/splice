@@ -132,6 +132,14 @@ impl<const N: usize> TripleIdx<N> {
     pub const fn data(&self) -> [(usize, usize); N] {
         self.data
     }
+
+    pub fn as_slice(&self) -> &[(usize, usize)] {
+        &self.data[..self.length]
+    }
+
+    pub fn to_vec(&self) -> Vec<(usize, usize)> {
+        self.data[..self.length].to_vec()
+    }
 }
 
 #[cfg(test)]
