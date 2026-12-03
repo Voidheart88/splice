@@ -11,10 +11,11 @@
 //!
 //! # Example
 //!
-//! ```rust,ignore
-//! let raw_sim = frontend.simulation()?;
-//! let prepared_sim = prepare_simulation(raw_sim, autotune_enabled)?;
-//! let results = solver.run(prepared_sim)?;
+//! ```no_run
+//! // Prepare simulation for execution with validation and autotune
+//! // let raw_sim: Simulation = frontend.simulation()?;
+//! // let prepared_sim = prepare_simulation(raw_sim, true)?;
+//! // let results = simulator.run()?;
 //! ```
 
 use crate::FrontendError;

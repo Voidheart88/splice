@@ -1,4 +1,5 @@
 use crate::spot::Numeric;
+use num::Zero;
 use rand::rngs::StdRng;
 use rand::{RngExt, SeedableRng};
 
@@ -35,7 +36,7 @@ pub fn estimate_condition_number(matrix: &[Vec<Numeric>]) -> Numeric {
     // We estimate lambda_min using the determinant and trace relationship
 
     if lambda_max.abs() < 1e-15 {
-        return f64::INFINITY;
+        return Numeric::INFINITY;
     }
 
     // For SPD matrices, use ratio of max to min diagonal elements as rough estimate
@@ -43,15 +44,15 @@ pub fn estimate_condition_number(matrix: &[Vec<Numeric>]) -> Numeric {
         .iter()
         .flat_map(|row| row.iter().map(|&val| val.abs()))
         .filter(|&v| v > 0.0)
-        .fold(f64::INFINITY, |a, b| if a < b { a } else { b });
+        .fold(Numeric::INFINITY, |a, b| if a < b { a } else { b });
 
     let max_diag = matrix
         .iter()
         .flat_map(|row| row.iter().map(|&val| val.abs()))
-        .fold(0.0, |a, b| if a > b { a } else { b });
+        .fold(Numeric::zero(), |a, b| if a > b { a } else { b });
 
     if min_diag < 1e-15 {
-        return f64::INFINITY;
+        return Numeric::INFINITY;
     }
 
     // Rough condition number estimate
@@ -137,12 +138,12 @@ pub fn analyze_matrix(matrix: &[Vec<Numeric>]) -> MatrixAnalysis {
         .iter()
         .cloned()
         .map(|x| x.abs())
-        .fold(f64::INFINITY, f64::min);
+        .fold(Numeric::INFINITY, Numeric::min);
     let max_diag = diagonals
         .iter()
         .cloned()
         .map(|x| x.abs())
-        .fold(0.0, f64::max);
+        .fold(Numeric::zero(), Numeric::max);
 
     // Compute Frobenius norm
     let frobenius_norm: Numeric = matrix

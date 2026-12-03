@@ -39,7 +39,7 @@ use faer_sparse_error::run_faer_sparse_error_test;
 use faer_sparse_error_forward::run_faer_sparse_error_test_forward;
 use faer_sparse_error_trapezoidal::run_faer_sparse_error_test_trapezoidal;
 use nalgebra_error::run_nalgebra_error_test;
-use splice::bench_prelude::generate_rc_step_circuit;
+use splice::bench_prelude::{generate_rc_step_circuit, Numeric};
 use nalgebra_error_forward::run_nalgebra_error_test_forward;
 use nalgebra_error_trapezoidal::run_nalgebra_error_test_trapezoidal;
 use rsparse_error::run_rsparse_error_test;
@@ -59,10 +59,10 @@ use owo_colors::OwoColorize;
 /// Benchmark configuration parameters
 /// These match test_step.cir: R=1kOhm, C=100nF, V=10V step
 /// Time constant tau = R * C = 1000 * 100e-9 = 100e-6 = 100 microseconds
-const RESISTANCE: f64 = 1000.0; // 1 kOhm
-const CAPACITANCE: f64 = 100e-9; // 100 nF
-const V_FINAL: f64 = 10.0; // 10V step (matches test_step.cir)
-const T_TEST: f64 = 10e-3; // 10ms (many time constants - steady state)
+const RESISTANCE: Numeric = 1000.0; // 1 kOhm
+const CAPACITANCE: Numeric = 100e-9; // 100 nF
+const V_FINAL: Numeric = 10.0; // 10V step (matches test_step.cir)
+const T_TEST: Numeric = 10e-3; // 10ms (many time constants - steady state)
 
 /// Color for different integration methods
 fn get_integration_method_color(method: &str) -> &'static str {
@@ -75,7 +75,7 @@ fn get_integration_method_color(method: &str) -> &'static str {
 }
 
 /// Get colored status symbol based on error level
-fn get_status_symbol(sse: f64) -> String {
+fn get_status_symbol(sse: Numeric) -> String {
     if sse.is_nan() || sse.is_infinite() {
         "❌".red().to_string()
     } else if sse < 1e-4 {
@@ -92,8 +92,8 @@ fn get_status_symbol(sse: f64) -> String {
 fn run_solver_test_sse(
     solver_name: &str,
     integration_method: &str,
-    runner: impl Fn(&str, f64, f64, f64) -> Result<f64, String>,
-    timestep: f64,
+    runner: impl Fn(&str, Numeric, Numeric, Numeric) -> Result<Numeric, String>,
+    timestep: Numeric,
 ) {
     let spice_code = generate_rc_step_circuit(RESISTANCE, CAPACITANCE, V_FINAL);
 

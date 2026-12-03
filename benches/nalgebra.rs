@@ -14,7 +14,7 @@ pub fn nalgebra_insert_a_benchmark(c: &mut Criterion) {
     for val in 0..10 {
         let row = val % 3;
         let col = (10 - val) % 3;
-        values.push((row, col, val as f64));
+        values.push((row, col, val as Numeric));
     }
 
     c.bench_function("Nalgebra::insert a", |b| {
@@ -33,7 +33,7 @@ pub fn nalgebra_insert_b_benchmark(c: &mut Criterion) {
     let mut values = Vec::new();
     for val in 0..10 {
         let row = val % 3;
-        values.push((row, val as f64));
+        values.push((row, val as Numeric));
     }
 
     c.bench_function("Nalgebra::insert b", |b| {
@@ -53,7 +53,7 @@ pub fn nalgebra_insert_a_1000_benchmark(c: &mut Criterion) {
     for val in 0..1000 {
         let row = val % 1000;
         let col = (1000 - val) % 1000;
-        values.push((row, col, val as f64));
+        values.push((row, col, val as Numeric));
     }
 
     c.bench_function("Nalgebra::insert a 10k", |b| {

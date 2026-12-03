@@ -1,4 +1,5 @@
 use super::{Backend, OutputData};
+use crate::spot::Numeric;
 use crate::BackendError;
 use serde::{Deserialize, Serialize};
 use std::net::TcpStream;
@@ -20,7 +21,7 @@ struct NetworkSimulationResult {
 struct NetworkVariable {
     name: String,
     unit: String,
-    value: f64,
+    value: Numeric,
 }
 
 pub struct NetworkBackend {

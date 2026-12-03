@@ -11,15 +11,17 @@
 //!
 //! # Example
 //!
-//! ```rust,ignore
+//! ```no_run
 //! // Wrap simulation in solver input
-//! let input = SolverInput::from_simulation(simulation, command);
+//! // let simulation: Simulation = /* ... */;
+//! // let command = SimulationCommand::Op;
+//! // let input = SolverInput::from_simulation(simulation, command, None);
 //!
 //! // Run through simulator (existing API)
-//! let results = simulator.run()?;
+//! // let results = simulator.run()?;
 //!
 //! // Wrap results in solver output
-//! let output = SolverOutput::from_results(results);
+//! // let output = SolverOutput::from_results(results);
 //! ```
 
 use crate::frontends::Simulation;

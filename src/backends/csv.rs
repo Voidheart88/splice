@@ -13,7 +13,10 @@ impl Backend for CsvBackend {
             "dc" => Self::output_dc_data(&data),
             "ac" => Self::output_ac_data(&data),
             "tran" => Self::output_tran_data(&data),
-            _ => Err(BackendError::Unimplemented),
+            other => Err(BackendError::ValidationError(format!(
+                "Unknown analysis type: {}",
+                other
+            ))),
         }
     }
 }

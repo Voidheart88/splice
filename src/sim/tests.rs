@@ -565,18 +565,18 @@ fn test_rc_sinusoidal_tran() {
     let r = 1000.0;
     let c = 0.000_001;
     let rc = r * c;
-    let omega = 2.0 * std::f64::consts::PI * frequency;
+    let omega = Numeric::from(2.0) * NUMERIC_PI * Numeric::from(frequency);
     let omega_rc = omega * rc;
 
     // Attenuation factor and phase shift
-    let attenuation = 1.0 / omega_rc.mul_add(omega_rc, 1.0).sqrt();
+    let attenuation = Numeric::from(1.0) / omega_rc.mul_add(omega_rc, 1.0).sqrt();
     let phase_shift = -omega_rc.atan();
 
     println!("RC circuit test:");
     println!("  R = {}Ω, C = {}F", r, c);
     println!(
         "  Cutoff frequency: {:.2} Hz",
-        1.0 / (2.0 * std::f64::consts::PI * rc)
+        Numeric::from(1.0) / (Numeric::from(2.0) * NUMERIC_PI * rc)
     );
     println!("  Test frequency: {} Hz", frequency);
     println!("  Attenuation factor: {:.4}", attenuation);

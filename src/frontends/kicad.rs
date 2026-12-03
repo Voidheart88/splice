@@ -8,9 +8,11 @@
 //!
 //! # Example
 //!
-//! ```rust,ignore
-//! let frontend = KicadFrontend::new();
-//! let simulation = frontend.simulation()?;
+//! ```no_run
+//! // Create KiCad frontend and parse schematic
+//! // let frontend = KicadFrontend::new();
+//! // Requires a valid KiCad schematic file path via try_new_from_path()
+//! // let simulation = frontend.simulation()?;
 //! ```
 
 use std::collections::{HashMap, HashSet};

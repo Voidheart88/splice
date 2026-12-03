@@ -1,37 +1,462 @@
 use super::{Backend, OutputData};
 use crate::backends::BackendError;
+use crate::backends::pipeline::Metadata;
+use plotters::prelude::*;
+use std::path::Path;
 
-/// A backend for outputting simulation results as plots.
+// Note: This file uses f64 for plotters crate compatibility.
+// The plotters crate requires f64 for all coordinate and data types,
+// so conversions happen at this backend boundary. Numeric type from
+// crate::spot is used internally and converted to f64 for plotting.
+
+/// A backend for generating visual plots of simulation results.
 ///
-/// # Future Work
+/// # Supported Analysis Types
+/// - **OP**: Bar chart of operating point values
+/// - **DC**: Line plot vs sweep parameter
+/// - **AC**: Bode plot (magnitude vs frequency)
+/// - **TRAN**: Time series plot
 ///
-/// This backend is a placeholder for future plotting functionality.
-/// The plotting implementation will need to be refactored to work with
-/// the `OutputData` type from the transformation pipeline.
+/// # Output Format
+/// SVG files in specified output directory
 ///
-/// Currently returns `BackendError::Unimplemented` for all operations.
-pub struct PlotBackend;
+/// # Example
+/// ```no_run
+/// use splice::backends::PlotBackend;
+/// use splice::backends::OutputData;
+///
+/// let backend = PlotBackend::new("plots".into(), "circuit1".into());
+/// // backend.output_data(data)?; // Requires actual OutputData
+/// ```
+pub struct PlotBackend {
+    output_dir: String,
+    prefix: String,
+}
 
 impl Backend for PlotBackend {
     /// Output prepared data as a plot
-    fn output_data(&self, _data: OutputData) -> Result<(), BackendError> {
-        Err(BackendError::Unimplemented)
-    }
-}
-
-impl Default for PlotBackend {
-    fn default() -> Self {
-        Self::new()
+    fn output_data(&self, data: OutputData) -> Result<(), BackendError> {
+        match data.analysis_type.as_str() {
+            "op" => self.plot_op_data(&data),
+            "dc" => self.plot_dc_data(&data),
+            "ac" => self.plot_ac_data(&data),
+            "tran" => self.plot_tran_data(&data),
+            other => Err(BackendError::ValidationError(format!(
+                "Unknown analysis type: {}",
+                other
+            ))),
+        }
     }
 }
 
 impl PlotBackend {
     /// Creates a new `PlotBackend` instance.
     ///
+    /// # Parameters
+    ///
+    /// - `output_dir`: Directory to save plot files
+    /// - `prefix`: Prefix for output filenames
+    ///
     /// # Returns
     ///
     /// A new `PlotBackend` instance.
-    pub const fn new() -> Self {
-        Self
+    pub fn new(output_dir: String, prefix: String) -> Self {
+        Self { output_dir, prefix }
+    }
+
+    /// Plot operating point data as a bar chart
+    ///
+    /// X-axis: variable names
+    /// Y-axis: values
+    /// Uses different colors for voltage (V) vs current (I)
+    fn plot_op_data(&self, data: &OutputData) -> Result<(), BackendError> {
+        if data.data.is_empty() || data.variables.is_empty() {
+            return Ok(());
+        }
+
+        let filename = format!("{}/{}_op.svg", self.output_dir, self.prefix);
+
+        // Ensure output directory exists
+        if let Some(parent) = Path::new(&filename).parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+
+        let root = SVGBackend::new(&filename, (800, 600)).into_drawing_area();
+        root.fill(&WHITE)?;
+
+        let y_max = self.get_max_value(&data.data[0]);
+        let mut chart = ChartBuilder::on(&root)
+            .caption(
+                "Operating Point Analysis",
+                ("sans-serif", 30).into_font(),
+            )
+            .x_label_area_size(80)
+            .y_label_area_size(60)
+            .build_cartesian_2d(0..data.variables.len(), 0.0..y_max)?;
+
+        chart.configure_mesh().draw()?;
+
+        let values = &data.data[0];
+
+        // Draw bars using vertical lines for each variable
+        for (i, (var, value)) in data.variables.iter().zip(values.iter()).enumerate() {
+            let color = if var.name.starts_with('V') || var.unit == "V" {
+                BLUE
+            } else {
+                RED
+            };
+
+            // Draw a vertical line from 0 to value
+            chart.draw_series(LineSeries::new(
+                vec![(i, 0.0), (i, *value)],
+                color.stroke_width(3),
+            ))?;
+
+            // Draw a point at the top
+            chart.draw_series(std::iter::once(Circle::new((i, *value), 5, color.filled())))?;
+        }
+
+        Ok(())
+    }
+
+    /// Plot DC sweep data as a line plot
+    ///
+    /// X-axis: sweep parameter values
+    /// Y-axis: output variables
+    /// Multiple lines for multiple variables
+    fn plot_dc_data(&self, data: &OutputData) -> Result<(), BackendError> {
+        if data.data.is_empty() || data.variables.is_empty() {
+            return Ok(());
+        }
+
+        let (parameter, sweep_values) = match &data.metadata {
+            Some(Metadata::Dc { parameter, values }) => (parameter.as_str(), values.as_slice()),
+            _ => {
+                return Err(BackendError::ValidationError(
+                    "DC analysis requires Dc metadata".into(),
+                ))
+            }
+        };
+
+        let filename = format!("{}/{}_dc.svg", self.output_dir, self.prefix);
+
+        // Ensure output directory exists
+        if let Some(parent) = Path::new(&filename).parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+
+        let root = SVGBackend::new(&filename, (800, 600)).into_drawing_area();
+        root.fill(&WHITE)?;
+
+        let (x_min, x_max) = self.find_min_max(sweep_values);
+        let y_max = self.get_max_value_for_all_vars(&data.data);
+
+        let mut chart = ChartBuilder::on(&root)
+            .caption(
+                format!("DC Sweep: {}", parameter).as_str(),
+                ("sans-serif", 30).into_font(),
+            )
+            .x_label_area_size(50)
+            .y_label_area_size(60)
+            .build_cartesian_2d(x_min..x_max, 0.0..y_max)?;
+
+        chart.configure_mesh().draw()?;
+
+        // Draw lines for each variable
+        for (var_idx, var) in data.variables.iter().enumerate() {
+            // Plotters requires f64 for coordinate types - this is the crate boundary
+            let points: Vec<(f64, f64)> = sweep_values
+                .iter()
+                .enumerate()
+                .map(|(i, x)| (*x, data.data[i][var_idx]))
+                .collect();
+
+            let color = match var_idx % 5 {
+                0 => BLUE,
+                1 => RED,
+                2 => GREEN,
+                3 => CYAN,
+                _ => MAGENTA,
+            };
+
+            chart
+                .draw_series(LineSeries::new(points, color.stroke_width(2)))?
+                .label(var.name.clone())
+                .legend(move |(x, y)| PathElement::new(vec![(x, y), (x + 20, y)], color));
+        }
+
+        chart
+            .configure_series_labels()
+            .position(SeriesLabelPosition::UpperRight)
+            .draw()?;
+
+        Ok(())
+    }
+
+    /// Plot AC analysis data as a Bode plot
+    ///
+    /// X-axis: frequency (log scale)
+    /// Y-axis: magnitude (dB)
+    fn plot_ac_data(&self, data: &OutputData) -> Result<(), BackendError> {
+        if data.data.is_empty() || data.variables.is_empty() {
+            return Ok(());
+        }
+
+        let frequencies = match &data.metadata {
+            Some(Metadata::Ac { frequencies }) => frequencies,
+            _ => {
+                return Err(BackendError::ValidationError(
+                    "AC analysis requires Ac metadata".into(),
+                ))
+            }
+        };
+
+        let filename = format!("{}/{}_ac.svg", self.output_dir, self.prefix);
+
+        // Ensure output directory exists
+        if let Some(parent) = Path::new(&filename).parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+
+        let root = SVGBackend::new(&filename, (800, 600)).into_drawing_area();
+        root.fill(&WHITE)?;
+
+        // Convert to log scale for x-axis
+        // Plotters uses f64 internally - these are crate boundary conversions
+        let freq_min = frequencies.iter().cloned().fold(f64::INFINITY, f64::min);
+        let freq_max = frequencies.iter().cloned().fold(f64::NEG_INFINITY, f64::max);
+
+        // Convert magnitude to dB - plotters data format requires f64
+        let data_db: Vec<Vec<f64>> = data
+            .data
+            .iter()
+            .map(|row| {
+                row.iter()
+                    .map(|v| if *v > 0.0 { 20.0 * v.log10() } else { -100.0 })
+                    .collect()
+            })
+            .collect();
+
+        let db_max = self.get_max_value_for_all_vars(&data_db);
+        let db_min = -100.0;
+
+        let mut chart = ChartBuilder::on(&root)
+            .caption(
+                "AC Analysis (Bode Plot)",
+                ("sans-serif", 30).into_font(),
+            )
+            .x_label_area_size(50)
+            .y_label_area_size(60)
+            .build_cartesian_2d(
+                (freq_min.log10()..freq_max.log10()).log_scale(),
+                db_min..db_max,
+            )?;
+
+        chart.configure_mesh().draw()?;
+
+        // Draw lines for each variable
+        for (var_idx, var) in data.variables.iter().enumerate() {
+            // Plotters requires f64 for coordinate types - crate boundary
+            let points: Vec<(f64, f64)> = frequencies
+                .iter()
+                .enumerate()
+                .map(|(i, freq)| (freq.log10(), data_db[i][var_idx]))
+                .collect();
+
+            let color = match var_idx % 5 {
+                0 => BLUE,
+                1 => RED,
+                2 => GREEN,
+                3 => CYAN,
+                _ => MAGENTA,
+            };
+
+            chart
+                .draw_series(LineSeries::new(points, color.stroke_width(2)))?
+                .label(var.name.clone())
+                .legend(move |(x, y)| PathElement::new(vec![(x, y), (x + 20, y)], color));
+        }
+
+        chart
+            .configure_series_labels()
+            .position(SeriesLabelPosition::UpperRight)
+            .draw()?;
+
+        Ok(())
+    }
+
+    /// Plot transient analysis data as a time series
+    ///
+    /// X-axis: time
+    /// Y-axis: variables
+    /// Multiple lines for different nodes/signals
+    fn plot_tran_data(&self, data: &OutputData) -> Result<(), BackendError> {
+        if data.data.is_empty() || data.variables.is_empty() {
+            return Ok(());
+        }
+
+        let time_points = match &data.metadata {
+            Some(Metadata::Tran { time_points }) => time_points,
+            _ => {
+                return Err(BackendError::ValidationError(
+                    "TRAN analysis requires Tran metadata".into(),
+                ))
+            }
+        };
+
+        let filename = format!("{}/{}_tran.svg", self.output_dir, self.prefix);
+
+        // Ensure output directory exists
+        if let Some(parent) = Path::new(&filename).parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+
+        let root = SVGBackend::new(&filename, (800, 600)).into_drawing_area();
+        root.fill(&WHITE)?;
+
+        let (time_min, time_max) = self.find_min_max(time_points);
+        let y_max = self.get_max_value_for_all_vars(&data.data);
+
+        let mut chart = ChartBuilder::on(&root)
+            .caption(
+                "Transient Analysis",
+                ("sans-serif", 30).into_font(),
+            )
+            .x_label_area_size(50)
+            .y_label_area_size(60)
+            .build_cartesian_2d(time_min..time_max, 0.0..y_max)?;
+
+        chart.configure_mesh().draw()?;
+
+        // Draw lines for each variable
+        for (var_idx, var) in data.variables.iter().enumerate() {
+            let points: Vec<(f64, f64)> = time_points
+                .iter()
+                .enumerate()
+                .map(|(i, time)| (*time, data.data[i][var_idx]))
+                .collect();
+
+            let color = match var_idx % 5 {
+                0 => BLUE,
+                1 => RED,
+                2 => GREEN,
+                3 => CYAN,
+                _ => MAGENTA,
+            };
+
+            chart
+                .draw_series(LineSeries::new(points, color.stroke_width(2)))?
+                .label(var.name.clone())
+                .legend(move |(x, y)| PathElement::new(vec![(x, y), (x + 20, y)], color));
+        }
+
+        chart
+            .configure_series_labels()
+            .position(SeriesLabelPosition::UpperRight)
+            .draw()?;
+
+        Ok(())
+    }
+
+    /// Helper: Find min and max values in a slice
+    fn find_min_max(&self, values: &[f64]) -> (f64, f64) {
+        let min = values.iter().cloned().fold(f64::INFINITY, f64::min);
+        let max = values.iter().cloned().fold(f64::NEG_INFINITY, f64::max);
+        (min, max)
+    }
+
+    /// Helper: Get maximum value from a data row
+    fn get_max_value(&self, values: &[f64]) -> f64 {
+        values.iter().cloned().fold(f64::NEG_INFINITY, f64::max).max(1.0)
+    }
+
+    /// Helper: Get maximum value across all variables and data points
+    fn get_max_value_for_all_vars(&self, data: &[Vec<f64>]) -> f64 {
+        data.iter()
+            .flat_map(|row| row.iter())
+            .cloned()
+            .fold(f64::NEG_INFINITY, f64::max)
+            .max(1.0)
+    }
+}
+
+impl Default for PlotBackend {
+    fn default() -> Self {
+        Self::new("plots".into(), "output".into())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::backends::pipeline::{OutputData, OutputVariable};
+
+    #[test]
+    fn test_plot_backend_creation() {
+        let backend = PlotBackend::new("plots".into(), "test".into());
+        assert_eq!(backend.output_dir, "plots");
+        assert_eq!(backend.prefix, "test");
+    }
+
+    #[test]
+    fn test_plot_backend_default() {
+        let backend = PlotBackend::default();
+        assert_eq!(backend.output_dir, "plots");
+        assert_eq!(backend.prefix, "output");
+    }
+
+    #[test]
+    fn test_op_data_empty() {
+        let backend = PlotBackend::new("plots".into(), "test".into());
+        let data = OutputData::new("op".into(), vec![], vec![], None);
+        let result = backend.output_data(data);
+        assert!(result.is_ok());
+    }
+
+    #[test]
+    fn test_dc_data_missing_metadata() {
+        let backend = PlotBackend::new("plots".into(), "test".into());
+        // Create data with variables but missing metadata
+        let variables = vec![OutputVariable {
+            name: "V(1)".into(),
+            unit: "V".into(),
+        }];
+        let data = OutputData::new("dc".into(), variables, vec![vec![1.0, 2.0]], None);
+        let result = backend.output_data(data);
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn test_ac_data_missing_metadata() {
+        let backend = PlotBackend::new("plots".into(), "test".into());
+        // Create data with variables but missing metadata
+        let variables = vec![OutputVariable {
+            name: "V(1)".into(),
+            unit: "V".into(),
+        }];
+        let data = OutputData::new("ac".into(), variables, vec![vec![1.0, 2.0]], None);
+        let result = backend.output_data(data);
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn test_tran_data_missing_metadata() {
+        let backend = PlotBackend::new("plots".into(), "test".into());
+        // Create data with variables but missing metadata
+        let variables = vec![OutputVariable {
+            name: "V(1)".into(),
+            unit: "V".into(),
+        }];
+        let data = OutputData::new("tran".into(), variables, vec![vec![1.0, 2.0]], None);
+        let result = backend.output_data(data);
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn test_unknown_analysis_type() {
+        let backend = PlotBackend::new("plots".into(), "test".into());
+        let data = OutputData::new("unknown".into(), vec![], vec![], None);
+        let result = backend.output_data(data);
+        assert!(result.is_err());
     }
 }

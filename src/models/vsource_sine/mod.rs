@@ -3,6 +3,7 @@ pub(crate) mod serde;
 pub(crate) mod spice;
 
 use super::*;
+use crate::spot::NUMERIC_PI;
 use num::{Complex, One, Zero};
 use std::sync::Arc;
 
@@ -165,7 +166,7 @@ impl VSourceSinBundle {
         let value = time.map_or(self.dc_offset, |t| {
             // For transient analysis: AC component only (sinusoidal part)
             self.amplitude
-                * (2.0 * std::f64::consts::PI * self.frequency)
+                * (Numeric::from(2.0) * NUMERIC_PI * self.frequency)
                     .mul_add(*t, self.phase)
                     .sin()
         });

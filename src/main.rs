@@ -34,7 +34,8 @@ use miette::{Diagnostic, Result};
 use thiserror::Error;
 
 use splice::backends::{
-    Backend, BackendError, Backends, CsvBackend, NetworkBackend, PlotBackend, RawBackend,
+    Backend, BackendError, Backends, CsvBackend, HtmlBackend, NetworkBackend, PlotBackend,
+    RawBackend,
 };
 use splice::frontends::serde::SerdeFormat;
 use splice::frontends::{
@@ -231,11 +232,11 @@ struct BackendRequest<'a>(&'a Cli, &'a str);
 impl TryFrom<BackendRequest<'_>> for Box<dyn Backend> {
     type Error = miette::Report;
 
-    fn try_from(BackendRequest(cli, _path): BackendRequest<'_>) -> Result<Self> {
+    fn try_from(BackendRequest(cli, path): BackendRequest<'_>) -> Result<Self> {
         let backend: Self = match cli.backend {
             Backends::Csv => Box::new(CsvBackend::new()),
-            Backends::Raw => Box::new(RawBackend::new()),
-            Backends::Plot => Box::new(PlotBackend::new()),
+            Backends::Raw => Box::new(RawBackend::new("raw".into(), path.to_string())),
+            Backends::Plot => Box::new(PlotBackend::new("plots".into(), path.to_string())),
             Backends::Network => {
                 let addr = std::env::var("SPLICE_NETWORK_ADDR")
                     .unwrap_or_else(|_| "0.0.0.0:8081".to_string());
@@ -246,6 +247,10 @@ impl TryFrom<BackendRequest<'_>> for Box<dyn Backend> {
                     .map_err(|e| BackendError::IoError(e.to_string()))?;
                 Box::new(NetworkBackend::new(stream))
             }
+            Backends::Html => Box::new(HtmlBackend::new(
+                "reports".into(),
+                format!("Simulation Report: {}", path),
+            )),
         };
 
         Ok(backend)

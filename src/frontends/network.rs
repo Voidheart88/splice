@@ -10,9 +10,12 @@
 //!
 //! # Example
 //!
-//! ```rust,ignore
-//! let frontend = NetworkFrontend::new(8080)?;
-//! let simulation = frontend.simulation()?; // Blocks until connection received
+//! ```no_run
+//! // Create network frontend on port 8080
+//! // Requires network port availability
+//! // let frontend = NetworkFrontend::new(8080)?;
+//! // Blocks until connection received
+//! // let simulation = frontend.simulation()?;
 //! ```
 
 use std::collections::HashMap;

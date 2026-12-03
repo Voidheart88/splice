@@ -5,13 +5,14 @@
 //!
 //! # Usage
 //!
-//! ```rust,ignore
-//! use crate::models::spice_utils::SpiceParser;
-//!
-//! let mut parser = SpiceParser::new(pairs);
-//! let name = parser.parse_name()?;
-//! let node = parser.parse_node()?;
-//! let value = parser.parse_value()?;
+//! ```no_run
+//! // SpiceParser provides a fluent interface for extracting tokens from SPICE lines
+//! // Requires pest::iterators::Pair with Rule type from SPICE parser
+//! // let pairs: Pair<Rule> = /* ... */;
+//! // let mut parser = SpiceParser::new(pairs);
+//! // let name = parser.parse_name("R1")?;
+//! // let node = parser.parse_node("R1", "positive")?;
+//! // let value = parser.parse_value("R1", "resistance")?;
 //! ```
 
 use crate::FrontendError;

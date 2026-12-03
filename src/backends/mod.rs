@@ -1,10 +1,12 @@
 mod csv;
+mod html;
 mod network;
 mod pipeline;
 mod plot;
 mod raw;
 
 pub use csv::CsvBackend;
+pub use html::HtmlBackend;
 pub use network::NetworkBackend;
 pub use pipeline::{OutputData, prepare_output};
 pub use plot::PlotBackend;
@@ -74,6 +76,8 @@ pub enum Backends {
     Plot,
     /// Network output.
     Network,
+    /// HTML report output with embedded plots.
+    Html,
 }
 
 /// Trait for various output types.
@@ -92,12 +96,15 @@ pub enum Backends {
 ///
 /// # Example
 ///
-/// ```rust,ignore
-/// impl Backend for MyBackend {
-///     fn output_data(&self, data: OutputData) -> Result<(), BackendError> {
-///         // Write data to file/network/etc.
-///     }
-/// }
+/// ```no_run
+/// use splice::backends::{Backend, OutputData, BackendError};
+///
+/// // Implement backend trait
+/// // impl Backend for MyBackend {
+/// //     fn output_data(&self, data: OutputData) -> Result<(), BackendError> {
+/// //         // Write data to file/network/etc.
+/// //     }
+/// // }
 /// ```
 pub trait Backend {
     /// Perform output for pre-prepared output data

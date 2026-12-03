@@ -49,7 +49,7 @@ pub fn generate_solvable_system_seeded(
         n: usize,
         density: Numeric,
     ) -> (Vec<Vec<Numeric>>, Vec<Numeric>, Vec<Numeric>) {
-        let mut l_entries: HashMap<(usize, usize), f64> = HashMap::new();
+        let mut l_entries: HashMap<(usize, usize), Numeric> = HashMap::new();
         for i in 0..n {
             let diag_val = rng.random_range(0.5..2.0);
             l_entries.insert((i, i), diag_val);

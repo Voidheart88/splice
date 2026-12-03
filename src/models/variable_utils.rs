@@ -6,12 +6,17 @@
 //!
 //! # Usage
 //!
-//! ```rust,ignore
-//! use crate::models::variable_utils::VariableBuilder;
+//! ```no_run
+//! use splice::models::variable_utils::VariableBuilder;
+//! use splice::models::{Unit, Variable};
+//! use std::collections::HashMap;
+//! use std::sync::Arc;
 //!
 //! let mut builder = VariableBuilder::new();
-//! let var1 = builder.get_or_create("Vout", Unit::Volt, &mut var_map, &mut variables);
-//! let var2 = builder.create_branch("V1", Unit::Ampere, &mut var_map, &mut variables);
+//! // let mut var_map: HashMap<Arc<str>, usize> = HashMap::new();
+//! // let mut variables = Vec::new();
+//! // let var1 = builder.get_or_create("Vout", Unit::Volt, &mut var_map, &mut variables);
+//! // let var2 = builder.create_branch("V1", Unit::Ampere, &mut var_map, &mut variables);
 //! ```
 
 use std::collections::HashMap;

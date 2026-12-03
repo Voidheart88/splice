@@ -10,8 +10,7 @@ pub use crate::run_sim_for_benchmark;
 pub use crate::run_sim_with_results;
 pub use crate::solver::{FaerSolver, FaerSparseSolver, NalgebraSolver, RSparseSolver, Solver};
 pub use crate::spot::Numeric;
-
-use num::{One, Zero};
+pub use num::{One, Zero};
 use rand::RngExt;
 use rand::rng;
 use std::collections::HashMap;
@@ -39,7 +38,7 @@ pub fn generate_solvable_system(
 ) -> (Vec<Vec<Numeric>>, Vec<Numeric>, Vec<Numeric>) {
     let mut rng = rng();
 
-    let mut l_entries: HashMap<(usize, usize), f64> = HashMap::new();
+    let mut l_entries: HashMap<(usize, usize), Numeric> = HashMap::new();
     for i in 0..n {
         let diag_val = rng.random_range(0.5..2.0);
         l_entries.insert((i, i), diag_val);
@@ -71,7 +70,7 @@ pub fn generate_solvable_system(
         })
         .collect();
 
-    let x_true: Vec<Numeric> = (0..n).map(|_| rng.random_range(-5.0..5.0)).collect();
+    let x_true: Vec<Numeric> = (0..n).map(|_| rng.random_range(-Numeric::from(5.0)..Numeric::from(5.0))).collect();
 
     let b: Vec<Numeric> = a
         .iter()
@@ -263,7 +262,7 @@ pub fn create_large_circuit(rows: usize, cols: usize) -> SerdeCircuit {
 /// * `r` - Resistance in Ohms (default: 1000)
 /// * `c` - Capacitance in Farads (default: 100e-9)
 /// * `v_final` - Final voltage in Volts (default: 10)
-pub fn generate_rc_step_circuit(r: f64, c: f64, v_final: f64) -> String {
+pub fn generate_rc_step_circuit(r: Numeric, c: Numeric, v_final: Numeric) -> String {
     format!(
         "V1 1 0 DC {}\nR1 1 2 {}\nC1 2 0 {}\n.tran 0.01 0.01",
         v_final, r, c
@@ -280,7 +279,7 @@ pub fn generate_rc_step_circuit(r: f64, c: f64, v_final: f64) -> String {
 /// * `r` - Resistance in Ohms
 /// * `c` - Capacitance in Farads
 /// * `v_final` - Final voltage in Volts
-pub fn rc_analytical_solution_golden(t: f64, r: f64, c: f64, v_final: f64) -> f64 {
+pub fn rc_analytical_solution_golden(t: Numeric, r: Numeric, c: Numeric, v_final: Numeric) -> Numeric {
     let tau = r * c;
-    v_final * (1.0 - (-t / tau).exp())
+    v_final * (Numeric::one() - (-t / tau).exp())
 }

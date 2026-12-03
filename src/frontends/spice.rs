@@ -8,9 +8,11 @@
 //!
 //! # Example
 //!
-//! ```rust,ignore
-//! let frontend = SpiceFrontend::new("circuit.cir".to_string());
-//! let simulation = frontend.simulation()?;
+//! ```no_run
+//! // Create SPICE frontend and parse netlist
+//! // Requires a valid SPICE netlist file path
+//! // let frontend = SpiceFrontend::new("circuit.cir".to_string());
+//! // let simulation = frontend.simulation()?;
 //! ```
 
 use std::collections::HashMap;

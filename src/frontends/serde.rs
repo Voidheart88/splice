@@ -11,9 +11,11 @@
 //!
 //! # Example
 //!
-//! ```rust,ignore
-//! let frontend = SerdeFrontend::try_new_from_path("circuit.yaml", SerdeFormat::Yaml)?;
-//! let simulation = frontend.simulation()?;
+//! ```no_run
+//! // Load circuit from YAML or JSON file
+//! // Requires a valid circuit file path
+//! // let frontend = SerdeFrontend::try_new_from_path("circuit.yaml", SerdeFormat::Yaml)?;
+//! // let simulation = frontend.simulation()?;
 //! ```
 
 use std::collections::HashMap;

@@ -13,7 +13,7 @@ pub fn rsparse_insert_a_benchmark(c: &mut Criterion) {
     for val in 0..10 {
         let row = val % 3;
         let col = (10 - val) % 3;
-        values.push((row, col, val as f64));
+        values.push((row, col, val as Numeric));
     }
 
     c.bench_function("Rsparse::insert a", |b| {
@@ -32,7 +32,7 @@ pub fn rsparse_insert_b_benchmark(c: &mut Criterion) {
     let mut values = Vec::new();
     for val in 0..10 {
         let row = val % 3;
-        values.push((row, val as f64));
+        values.push((row, val as Numeric));
     }
 
     c.bench_function("Rsparse::insert b", |b| {
@@ -52,7 +52,7 @@ pub fn rsparse_insert_a_1000_benchmark(c: &mut Criterion) {
     for val in 0..1000 {
         let row = val % 1000;
         let col = (1000 - val) % 1000;
-        values.push((row, col, val as f64));
+        values.push((row, col, val as Numeric));
     }
 
     c.bench_function("Rsparse::insert a 10k", |b| {
@@ -139,7 +139,7 @@ pub fn nalgebra_update(c: &mut Criterion) {
                 for idx in 0..SIZE {
                     let row = idx;
                     let col = SIZE - idx;
-                    let val = (idx % 10) as f64;
+                    let val = (idx % 10) as Numeric;
 
                     solver.insert_a(&(row, col, val));
                 }
@@ -162,7 +162,7 @@ pub fn nalgebra_update(c: &mut Criterion) {
                 for idx in 0..SIZE {
                     let row = idx;
                     let col = SIZE - idx;
-                    let val = (idx % 10) as f64;
+                    let val = (idx % 10) as Numeric;
 
                     solver.insert_a(&(row, col, val));
                 }
@@ -185,7 +185,7 @@ pub fn nalgebra_update(c: &mut Criterion) {
                 for idx in 0..SIZE {
                     let row = idx;
                     let col = SIZE - idx;
-                    let val = (idx % 10) as f64;
+                    let val = (idx % 10) as Numeric;
 
                     solver.insert_a(&(row, col, val));
                 }

@@ -1,4 +1,5 @@
 use super::*;
+use crate::spot::NUMERIC_PI;
 
 fn create_variable(name: &str, unit: Unit, idx: usize) -> Variable {
     Variable(Arc::from(name.to_string()), unit, idx)
@@ -74,7 +75,7 @@ fn vsource_sin_pairs_returns_correct_values() {
         .dc_offset(2.0)
         .amplitude(3.0)
         .frequency(1.0)
-        .phase(std::f64::consts::FRAC_PI_2)
+        .phase(NUMERIC_PI / Numeric::from(2.0))
         .build();
 
     // Test the AC component only (sinusoidal part without DC offset)

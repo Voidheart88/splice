@@ -11,12 +11,13 @@
 //!
 //! # Example
 //!
-//! ```rust,ignore
-//! // Transform results to output data
-//! let output_data = prepare_output(&results)?;
+//! ```no_run
+//! // Transform results to output data using prepare_output()
+//! // let results: SimulationResults = /* ... */;
+//! // let output_data = prepare_output(&results)?;
 //!
 //! // Write using backend
-//! backend.output_data(output_data)?;
+//! // backend.output_data(output_data)?;
 //! ```
 
 use crate::models::Variable;
@@ -147,13 +148,14 @@ impl OutputData {
 ///
 /// # Example
 ///
-/// ```rust,ignore
-/// let results = simulator.run()?;
-/// let output_data = prepare_output(&results)?;
+/// ```no_run
+/// // Transform simulation results to output data
+/// // let results = simulator.run()?;
+/// // let output_data = prepare_output(&results);
 ///
-/// for data in output_data {
-///     backend.output_data(data)?;
-/// }
+/// // for data in output_data {
+/// //     backend.output_data(data)?;
+/// // }
 /// ```
 pub fn prepare_output(results: &SimulationResults) -> Vec<OutputData> {
     results

@@ -65,11 +65,11 @@ use solver::Solver;
 ///
 /// # Example
 ///
-/// ```ignore
+/// ```no_run
 /// use splice::{run_sim_for_benchmark, solver::FaerSolver, frontends::Simulation};
 ///
-/// let sim: Simulation = /* ... */;
-/// run_sim_for_benchmark::<FaerSolver>(sim)?;
+/// // let sim: Simulation = /* ... */;
+/// // run_sim_for_benchmark::<FaerSolver>(sim)?;
 /// ```
 #[doc(hidden)]
 pub fn run_sim_for_benchmark<T: Solver>(sim: Simulation) -> Result<(), String> {
@@ -91,11 +91,11 @@ pub fn run_sim_for_benchmark<T: Solver>(sim: Simulation) -> Result<(), String> {
 ///
 /// # Example
 ///
-/// ```ignore
+/// ```no_run
 /// use splice::{run_sim_with_results, solver::FaerSolver, frontends::Simulation};
 ///
-/// let sim: Simulation = /* ... */;
-/// let results = run_sim_with_results::<FaerSolver>(sim)?;
+/// // let sim: Simulation = /* ... */;
+/// // let results = run_sim_with_results::<FaerSolver>(sim)?;
 /// ```
 #[doc(hidden)]
 pub fn run_sim_with_results<T: Solver>(sim: Simulation) -> Result<SimulationResults, String> {

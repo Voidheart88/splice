@@ -3,6 +3,7 @@ pub(crate) mod serde;
 pub(crate) mod spice;
 
 use super::*;
+use crate::spot::NUMERIC_PI;
 use num::Complex;
 use std::sync::Arc;
 
@@ -92,7 +93,7 @@ impl ISourceSinBundle {
     pub fn pairs_at_time(&self, time: Option<&Numeric>) -> Pairs<Numeric, 2> {
         let value = time.map_or(self.dc_offset, |t| {
             // Calculate sinusoidal current: dc_offset + amplitude * sin(2*pi*frequency*t + phase)
-            let angular_freq = 2.0 * std::f64::consts::PI * self.frequency;
+            let angular_freq = Numeric::from(2.0) * NUMERIC_PI * self.frequency;
             let phase_rad = self.phase.to_radians();
             self.amplitude
                 .mul_add(angular_freq.mul_add(*t, phase_rad).sin(), self.dc_offset)

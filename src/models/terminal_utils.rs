@@ -6,18 +6,17 @@
 //!
 //! # Usage
 //!
-//! ```rust,ignore
-//! use crate::models::terminal_utils::{match_two_terminal, match_three_terminal};
+//! ```no_run
+//! use splice::models::terminal_utils::{match_two_terminal, match_three_terminal};
 //!
 //! // For 2-terminal devices (diode)
-//! match_two_terminal(a_idx, c_idx, |a, c| {
-//!     // Both terminals connected
-//! });
+//! // match_two_terminal(Some(0), Some(1), |a, c| {
+//! //     // Both terminals connected
+//! // }, |a| {}, |_| {}, || {});
 //!
 //! // For 3-terminal devices (BJT, MOSFET)
-//! match_three_terminal(b_idx, c_idx, e_idx, |b, c, e| {
-//!     // All three terminals connected
-//! });
+//! // let builder = match_three_terminal(Some(0), Some(1), Some(2));
+//! // builder.build();
 //! ```
 
 use num::Zero;

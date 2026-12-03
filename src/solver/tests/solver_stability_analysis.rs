@@ -11,12 +11,14 @@ use std::io::Write;
 use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use num::Zero;
 use rand::rngs::StdRng;
 use rand::{RngExt, SeedableRng};
 
 use crate::solver::tests::matrix_analysis::{MatrixAnalysis, analyze_matrix};
 use crate::solver::{FaerSolver, NalgebraSolver, RSparseSolver, Solver};
 use crate::spot::Numeric;
+use num::One;
 
 /// Configuration for stability analysis
 struct StabilityConfig {
@@ -205,20 +207,20 @@ fn generate_test_system(
 ) -> (Vec<Vec<Numeric>>, Vec<Numeric>, Vec<Numeric>) {
     let mut rng = StdRng::seed_from_u64(seed);
 
-    let mut l_entries: HashMap<(usize, usize), f64> = HashMap::new();
+    let mut l_entries: HashMap<(usize, usize), Numeric> = HashMap::new();
     for i in 0..n {
-        let diag_val = rng.random_range(0.5f64..2.0);
+        let diag_val = rng.random_range(Numeric::from(0.5)..Numeric::from(2.0));
         l_entries.insert((i, i), diag_val);
 
         for j in 0..i {
-            if rng.random::<f64>() < density {
-                let val = rng.random_range(-1.0f64..1.0);
+            if rng.random::<Numeric>() < density {
+                let val = rng.random_range(-Numeric::one()..Numeric::one());
                 l_entries.insert((i, j), val);
             }
         }
     }
 
-    let mut l = vec![vec![0.0; n]; n];
+    let mut l = vec![vec![Numeric::zero(); n]; n];
     for (&(i, j), &val) in l_entries.iter() {
         l[i][j] = val;
     }
@@ -229,15 +231,15 @@ fn generate_test_system(
                 .map(|j| {
                     l[i].iter()
                         .zip(l[j].iter())
-                        .fold(0.0, |acc, (&lik, &ljk)| lik.mul_add(ljk, acc))
+                        .fold(Numeric::zero(), |acc, (&lik, &ljk)| lik.mul_add(ljk, acc))
                 })
                 .collect()
         })
         .collect();
 
-    let x_true: Vec<Numeric> = (0..n).map(|_| rng.random_range(-5.0f64..5.0)).collect();
+    let x_true: Vec<Numeric> = (0..n).map(|_| rng.random_range(-Numeric::from(5.0)..Numeric::from(5.0))).collect();
 
-    let mut b = vec![0.0; n];
+    let mut b = vec![Numeric::zero(); n];
     (0..n).for_each(|i| {
         b[i] = (0..n).map(|j| a[i][j] * x_true[j]).sum();
     });
@@ -293,8 +295,8 @@ fn test_solver<S: Solver>(
             return TestResult {
                 seed: 0,
                 success: false,
-                abs_error: f64::INFINITY,
-                rel_error: f64::INFINITY,
+                abs_error: Numeric::INFINITY,
+                rel_error: Numeric::INFINITY,
                 solve_time_ms: start.elapsed().as_secs_f64() * 1000.0,
                 condition_number: matrix_analysis.map(|a| a.condition_number),
                 skipped: false,

@@ -199,7 +199,7 @@ fn test_ill_conditioned_consistency_helper() -> Result<(), String> {
             }
             Err(SolverError::MatrixNonInvertible) => {
                 println!("Solver {} detected matrix as non-invertible", i);
-                results.push(vec![f64::NAN, f64::NAN]); // Mark as failed
+                results.push(vec![Numeric::NAN, Numeric::NAN]); // Mark as failed
             }
         }
     }
@@ -466,12 +466,12 @@ fn test_performance_consistency() {
             for row in 0..size {
                 for col in 0..size {
                     if row == col {
-                        solver.insert_a(&(row, col, (size as f64) + 1.0));
+                        solver.insert_a(&(row, col, size as Numeric + 1.0));
                     } else {
                         solver.insert_a(&(row, col, 1.0));
                     }
                 }
-                solver.insert_b(&(row, (size as f64) + 2.0));
+                solver.insert_b(&(row, size as Numeric + 2.0));
             }
 
             // Time the solve
