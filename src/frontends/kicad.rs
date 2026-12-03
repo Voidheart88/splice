@@ -1048,10 +1048,7 @@ impl KicadFrontend {
 
         let mut builder = VariableBuilder::with_index(*node_idx);
         let (out_plus, out_minus, ctrl_plus, ctrl_minus) = builder.get_or_create_quad(
-            &out_plus_name,
-            &out_minus_name,
-            &ctrl_plus_name,
-            &ctrl_minus_name,
+            [&out_plus_name, &out_minus_name, &ctrl_plus_name, &ctrl_minus_name],
             Unit::Volt,
             var_map,
             variables,
@@ -1086,10 +1083,7 @@ impl KicadFrontend {
 
         let mut builder = VariableBuilder::with_index(*node_idx);
         let (out_plus, out_minus, ctrl_plus, ctrl_minus) = builder.get_or_create_quad(
-            &out_plus_name,
-            &out_minus_name,
-            &ctrl_plus_name,
-            &ctrl_minus_name,
+            [&out_plus_name, &out_minus_name, &ctrl_plus_name, &ctrl_minus_name],
             Unit::Volt,
             var_map,
             variables,

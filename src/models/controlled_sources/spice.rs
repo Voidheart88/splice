@@ -36,10 +36,7 @@ pub fn process_vcvs(
     // Use VariableBuilder for clean variable creation
     let mut builder = VariableBuilder::with_index(variables.len());
     let (pos_var, neg_var, ctrl_pos_var, ctrl_neg_var) = builder.get_or_create_quad(
-        &pos_node,
-        &neg_node,
-        &ctrl_pos_node,
-        &ctrl_neg_node,
+        [&pos_node, &neg_node, &ctrl_pos_node, &ctrl_neg_node],
         Unit::Volt,
         var_map,
         variables,
@@ -81,10 +78,7 @@ pub fn process_vccs(
     // Use VariableBuilder for clean variable creation
     let mut builder = VariableBuilder::with_index(variables.len());
     let (pos_var, neg_var, ctrl_pos_var, ctrl_neg_var) = builder.get_or_create_quad(
-        &pos_node,
-        &neg_node,
-        &ctrl_pos_node,
-        &ctrl_neg_node,
+        [&pos_node, &neg_node, &ctrl_pos_node, &ctrl_neg_node],
         Unit::Volt,
         var_map,
         variables,

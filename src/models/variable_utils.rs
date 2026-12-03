@@ -134,18 +134,15 @@ impl VariableBuilder {
     /// Tuple of (node1, node2, node3, node4) variables
     pub fn get_or_create_quad(
         &mut self,
-        name1: &str,
-        name2: &str,
-        name3: &str,
-        name4: &str,
+        names: [&str; 4],
         unit: Unit,
         var_map: &mut HashMap<Arc<str>, usize>,
         variables: &mut Vec<Variable>,
     ) -> (Variable, Variable, Variable, Variable) {
-        let var1 = self.get_or_create(name1, unit, var_map, variables);
-        let var2 = self.get_or_create(name2, unit, var_map, variables);
-        let var3 = self.get_or_create(name3, unit, var_map, variables);
-        let var4 = self.get_or_create(name4, unit, var_map, variables);
+        let var1 = self.get_or_create(names[0], unit, var_map, variables);
+        let var2 = self.get_or_create(names[1], unit, var_map, variables);
+        let var3 = self.get_or_create(names[2], unit, var_map, variables);
+        let var4 = self.get_or_create(names[3], unit, var_map, variables);
         (var1, var2, var3, var4)
     }
 

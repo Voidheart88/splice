@@ -1,13 +1,8 @@
 
 use std::collections::HashMap;
-use std::hash::Hash;
 
 use super::{Solver, SolverError};
-use crate::models::{Pairs, Triples};
 use crate::spot::*;
-use log::trace;
-use log::warn;
-use num::complex::ComplexFloat;
 use num::{Complex, Zero};
 use rsparse::data::{Nmrc, Sprs, Symb, Trpl};
 use rsparse::{lsolve, lusol, usolve};
