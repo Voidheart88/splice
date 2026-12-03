@@ -22,7 +22,7 @@
 //! let results = simulate(&schematic, &options)?;
 //!
 //! // Get results
-//! println!("V(out) = {} V", results.voltage("out"));
+//! println!("V(out) = {} V", results.voltage("out").unwrap_or(0.0));
 //! # Ok::<(), splice::api::SimError>(())
 //! ```
 
@@ -521,7 +521,7 @@ pub use crate::spot::Numeric;
 /// options.op();
 ///
 /// let results = simulate(&schematic, &options)?;
-/// println!("V(out) = {} V", results.voltage("out"));
+/// println!("V(out) = {} V", results.voltage("out").unwrap_or(0.0));
 /// # Ok::<(), splice::api::SimError>(())
 /// ```
 pub fn simulate(

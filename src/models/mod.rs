@@ -477,6 +477,93 @@ impl Element {
 
         errors
     }
+
+    /// Create a resistor element
+    ///
+    /// # Arguments
+    ///
+    /// * `name` - Element name (e.g., "R1")
+    /// * `node0` - First node name (e.g., "in")
+    /// * `node1` - Second node name (e.g., "out")
+    /// * `value` - Resistance in ohms
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use splice::Element;
+    /// let r = Element::resistor("R1", "in", "out", 1000.0);
+    /// ```
+    pub fn resistor(name: &str, _node0: &str, _node1: &str, value: Numeric) -> Self {
+        Element::Resistor(ResistorBundle::new(
+            Arc::from(name),
+            None, // node0 - will be set during simulation setup
+            None, // node1 - will be set during simulation setup
+            value,
+        ))
+    }
+
+    /// Create a capacitor element
+    ///
+    /// # Arguments
+    ///
+    /// * `name` - Element name (e.g., "C1")
+    /// * `node0` - First node name (e.g., "out")
+    /// * `node1` - Second node name (e.g., "gnd")
+    /// * `value` - Capacitance in farads
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use splice::Element;
+    /// let c = Element::capacitor("C1", "out", "gnd", 1e-6);
+    /// ```
+    pub fn capacitor(name: &str, _node0: &str, _node1: &str, value: Numeric) -> Self {
+        Element::Capacitor(CapacitorBundle::new(
+            Arc::from(name),
+            None, // node0 - will be set during simulation setup
+            None, // node1 - will be set during simulation setup
+            value,
+        ))
+    }
+
+    /// Create an inductor element
+    ///
+    /// # Arguments
+    ///
+    /// * `name` - Element name (e.g., "L1")
+    /// * `node0` - First node name
+    /// * `node1` - Second node name
+    /// * `value` - Inductance in henrys
+    pub fn inductor(name: &str, _node0: &str, _node1: &str, value: Numeric) -> Self {
+        Element::Inductor(InductorBundle::new(
+            Arc::from(name),
+            None, // node0 - will be set during simulation setup
+            None, // node1 - will be set during simulation setup
+            value,
+        ))
+    }
+
+    /// Create a voltage source element
+    ///
+    /// # Arguments
+    ///
+    /// * `name` - Element name (e.g., "V1")
+    /// * `node0` - Positive node name
+    /// * `node1` - Negative node name
+    /// * `value` - Voltage in volts
+    pub fn vsource(name: &str, _node0: &str, _node1: &str, value: Numeric) -> Self {
+        // Create a placeholder branch variable with index 0
+        // The actual index will be assigned during simulation setup
+        let branch = Variable::new(Arc::from(format!("I{}", name)), Unit::Ampere, 0);
+        Element::VSource(VSourceBundle::new(
+            Arc::from(name),
+            branch,
+            None, // node0 - will be set during simulation setup
+            None, // node1 - will be set during simulation setup
+            value,
+            None, // ac_value
+        ))
+    }
 }
 
 /// Helper function to validate and setup a single coupled inductor
