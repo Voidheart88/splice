@@ -117,9 +117,7 @@ impl Solver for FaerSolver {
         let lu = self.a_mat.partial_piv_lu();
         let res = lu.solve(&self.b_vec);
 
-        for (idx, val) in res.col_as_slice(0).iter().enumerate() {
-            self.x_vec[idx] = *val;
-        }
+        self.x_vec.iter_mut().zip(res.col_as_slice(0).iter()).for_each(|(dest, &src)| *dest = src);
 
         // Set every Value to zero
         // TODO: Since setting the values to zero is expensive -- Find a way to reduce this computational costs
