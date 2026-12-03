@@ -217,14 +217,7 @@ fn test_transient_pairs_both_nodes() {
 
     let delta_t = 0.01;
     let pairs = inductor_bundle.pairs(&delta_t);
-    let expected_resistance = delta_t / 2.0; // delta_t / L = 0.01 / 2.0 = 0.005
-    let expected_rhs = expected_resistance * 0.5; // 0.005 * 0.5 = 0.0025
-
-    // Debug output
-    println!("Expected resistance: {}", expected_resistance);
-    println!("Expected RHS: {}", expected_rhs);
-    println!("Actual pairs[0].1: {}", pairs[0].1);
-    println!("Actual pairs[1].1: {}", pairs[1].1);
+    let expected_rhs = -0.5; // -I_prev at node0
 
     assert_eq!(pairs.len(), 2);
     assert_float_relative_eq!(pairs[0].1, expected_rhs, 1e-10);
@@ -241,8 +234,7 @@ fn test_transient_pairs_node0_none() {
 
     let delta_t = 0.01;
     let pairs = inductor_bundle.pairs(&delta_t);
-    let expected_resistance = delta_t / 2.0;
-    let expected_rhs = expected_resistance * 0.3;
+    let expected_rhs = 0.3; // node1 grounded side, RHS = +I_prev
 
     assert_eq!(pairs.len(), 1);
     assert_float_relative_eq!(pairs[0].1, expected_rhs, 1e-10);
@@ -258,8 +250,7 @@ fn test_transient_pairs_node1_none() {
 
     let delta_t = 0.01;
     let pairs = inductor_bundle.pairs(&delta_t);
-    let expected_resistance = delta_t / 2.0;
-    let expected_rhs = -expected_resistance * 0.2;
+    let expected_rhs = -0.2; // node0 side, RHS = -I_prev
 
     assert_eq!(pairs.len(), 1);
     assert_float_relative_eq!(pairs[0].1, expected_rhs, 1e-10);

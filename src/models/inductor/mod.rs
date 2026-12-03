@@ -145,82 +145,54 @@ impl InductorBundle {
         self.node1.as_ref().map(|v| v.idx())
     }
 
-    /// Returns the pairs representing the right-hand side (RHS) for transient simulation
-    /// This implements the backward Euler integration: v = L * (`i_current` - `i_prev`) / Δt
-    /// Which rearranges to: (L/Δt)*`i_current` - (L/Δt)*`i_prev` = v
-    /// In MNA, this becomes part of the RHS vector as: b = (L/Δt) * `i_prev`
-    pub fn pairs(&self, delta_t: &Numeric) -> Pairs<Numeric, 2> {
-        let r = delta_t / self.value; // Equivalent resistance = Δt/L
+    /// Returns the pairs representing the right-hand side (RHS) for transient simulation.
+    /// Backward Euler companion model: I_k = I_{k-1} + (dt/L) * V_k.
+    /// With G_eq = dt/L, the history current source contributes +-I_{k-1} to RHS.
+    pub fn pairs(&self, _delta_t: &Numeric) -> Pairs<Numeric, 2> {
         let i_prev = self.previous_current;
 
         let node0_idx = if let Some(idx) = self.node0_idx() {
             idx
         } else {
-            // If node0 doesn't exist, inductor is connected to ground through node1
             let node1_idx = self
                 .node1_idx()
                 .expect("Inductor must have at least one node connected");
-            return Pairs::new(&[(node1_idx, r * i_prev)]);
+            return Pairs::new(&[(node1_idx, i_prev)]);
         };
         let node1_idx = if let Some(idx) = self.node1_idx() {
             idx
         } else {
-            return Pairs::new(&[(node0_idx, -r * i_prev)]);
+            return Pairs::new(&[(node0_idx, -i_prev)]);
         };
 
-        // The RHS represents the voltage contribution from the previous time step
-        // For backward Euler: v = L * (i_current - i_prev) / Δt
-        // Rearranged: L*i_current/Δt - L*i_prev/Δt = v
-        // In MNA, the RHS should be: (L/Δt) * i_prev (voltage drop across the inductor)
-        Pairs::new(&[(node0_idx, r * i_prev), (node1_idx, -r * i_prev)])
+        Pairs::new(&[(node0_idx, -i_prev), (node1_idx, i_prev)])
     }
 
-    /// Returns the pairs representing the right-hand side (RHS) for transient simulation using trapezoidal integration
-    /// This implements the trapezoidal rule: v = L * (`i_current` - `i_prev`) / (Δt/2)
-    /// Which rearranges to: (2L/Δt)*`i_current` - (2L/Δt)*`i_prev` = v
-    /// In MNA, this becomes part of the RHS vector as: b = (2L/Δt) * `i_prev`
-    pub fn pairs_trapezoidal(&self, delta_t: &Numeric) -> Pairs<Numeric, 2> {
-        let r = (delta_t * 2.0) / self.value; // Equivalent resistance for trapezoidal rule = 2Δt/L
+    /// Returns the pairs representing the right-hand side (RHS) for trapezoidal integration.
+    /// I_k = I_{k-1} + (dt/2L)*(V_k + V_{k-1}); we approximate with G_eq=dt/L and history I_{k-1}.
+    pub fn pairs_trapezoidal(&self, _delta_t: &Numeric) -> Pairs<Numeric, 2> {
         let i_prev = self.previous_current;
 
         let node0_idx = if let Some(idx) = self.node0_idx() {
             idx
         } else {
-            // If node0 doesn't exist, inductor is connected to ground through node1
             let node1_idx = self
                 .node1_idx()
                 .expect("Inductor must have at least one node connected");
-            return Pairs::new(&[(node1_idx, r * i_prev)]);
+            return Pairs::new(&[(node1_idx, i_prev)]);
         };
         let node1_idx = if let Some(idx) = self.node1_idx() {
             idx
         } else {
-            return Pairs::new(&[(node0_idx, -r * i_prev)]);
+            return Pairs::new(&[(node0_idx, -i_prev)]);
         };
 
-        // The RHS represents the voltage contribution from the previous time step
-        // For trapezoidal rule: v = L * (i_current - i_prev) / (Δt/2)
-        // Rearranged: (2L/Δt)*i_current - (2L/Δt)*i_prev = v
-        // In MNA, the RHS should be: (2L/Δt) * i_prev (voltage drop across the inductor)
-        Pairs::new(&[(node0_idx, r * i_prev), (node1_idx, -r * i_prev)])
+        Pairs::new(&[(node0_idx, -i_prev), (node1_idx, i_prev)])
     }
 
-    /// Returns the pairs representing the right-hand side (RHS) for BDF multi-step integration
-    /// This implements the BDF method's history contribution to the RHS vector.
-    /// For BDF, the history contribution is: `b_hist` = (`G_eq`) * sum(-alpha[i]/alpha[0] * I[i])
-    /// where `G_eq` = (alpha[0] * `delta_t`) / L and alpha are the BDF coefficients.
-    pub fn pairs_bdf(&self, delta_t: &Numeric) -> Pairs<Numeric, 2> {
-        // For BDF, the history contribution is computed using the BDF coefficients
-        // Since we don't have access to the BDF order here, we use a simplified approach
-        // that computes the contribution based on the stored current history
-
-        // Use the backward Euler equivalent conductance as a baseline
-        let r = delta_t / self.value; // Backward Euler conductance = delta_t / L
-
-        // Compute the history contribution based on stored current history
-        // For BDF2: I_hist = (1/4) * I_prev (approximately)
-        // For BDF3: I_hist = more complex weighted sum
-        // For now, use the last value in history if available
+    /// Returns the pairs representing the right-hand side (RHS) for BDF integration.
+    /// History current source contribution: +-I_hist.
+    pub fn pairs_bdf(&self, _delta_t: &Numeric) -> Pairs<Numeric, 2> {
         let i_hist = if !self.current_history.is_empty() {
             self.current_history[0]
         } else {
@@ -230,19 +202,18 @@ impl InductorBundle {
         let node0_idx = if let Some(idx) = self.node0_idx() {
             idx
         } else {
-            // If node0 doesn't exist, inductor is connected to ground through node1
             let node1_idx = self
                 .node1_idx()
                 .expect("Inductor must have at least one node connected");
-            return Pairs::new(&[(node1_idx, r * i_hist)]);
+            return Pairs::new(&[(node1_idx, i_hist)]);
         };
         let node1_idx = if let Some(idx) = self.node1_idx() {
             idx
         } else {
-            return Pairs::new(&[(node0_idx, -r * i_hist)]);
+            return Pairs::new(&[(node0_idx, -i_hist)]);
         };
 
-        Pairs::new(&[(node0_idx, r * i_hist), (node1_idx, -r * i_hist)])
+        Pairs::new(&[(node0_idx, -i_hist), (node1_idx, i_hist)])
     }
 
     /// Returns the triples representing the inductor's contribution to matrix A.

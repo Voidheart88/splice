@@ -539,8 +539,8 @@ impl<SO: Solver> Simulator<SO> {
                         .as_ref()
                         .map_or_else(Numeric::zero, |n| x_vec[n.idx()]);
                     let voltage_across = v_node0 - v_node1;
-                    let equivalent_conductance = delta_t / ind.value;
-                    let current = voltage_across * equivalent_conductance;
+                    // Backward Euler: I_k = I_{k-1} + (dt/L) * V_k
+                    let current = ind.previous_current() + (delta_t / ind.value) * voltage_across;
                     Some((ind.name.clone(), current))
                 }
                 _ => None,

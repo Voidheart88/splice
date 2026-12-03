@@ -209,9 +209,8 @@ R1 2 0 1000
 // HIGH: Inductor Transient History Bug
 // ============================================================================
 
-/// ISSUE #6: Inductor history sets i_prev = v*dt/L instead of i_prev += v*dt/L.
+/// ISSUE #6: Inductor history must accumulate current across transient steps.
 #[test]
-#[ignore = "known issue: inductor transient history accumulation is incorrect"]
 fn test_rl_transient_steady_state() {
     let netlist = r#"
 V1 0 1 STEP 0 10 0.5
