@@ -185,12 +185,11 @@ R1 out 0 1000.0
 // CRITICAL: Coupled Inductors M=0
 // ============================================================================
 
-/// ISSUE #5: calculate_mutual_inductance never called.
+/// ISSUE #5: calculate_mutual_inductance never called during setup.
 #[test]
-#[ignore = "known issue: coupled inductor mutual inductance is not calculated"]
 fn test_coupled_inductors_mutual_inductance() {
     let netlist = r#"
-V1 0 1 SIN(0 1 1000)
+V1 0 1 1
 L1 1 0 0.001
 L2 2 0 0.001
 K1 L1 L2 0.9
@@ -205,10 +204,10 @@ R1 2 0 1000
     for elem in &sim.elements {
         if let Element::CoupledInductors(ci) = elem {
             found = true;
-            // M should be k * sqrt(L1 * L2) = 0.9mH for this case.
+            let expected = 0.9_f64 * (0.001_f64 * 0.001_f64).sqrt();
             assert!(
-                ci.mutual_inductance() > 0.0,
-                "Mutual inductance should be > 0, got {}",
+                (ci.mutual_inductance() - expected).abs() < 1e-12,
+                "Mutual inductance should be {expected}, got {}",
                 ci.mutual_inductance()
             );
         }

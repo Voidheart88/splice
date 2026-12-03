@@ -581,16 +581,20 @@ impl Element {
     pub fn setup_coupled_inductors(elements: &mut [Self]) -> Vec<String> {
         let mut errors = Vec::new();
 
-        // First, collect all inductor names and their node indices
-        let mut inductor_map: HashMap<Arc<str>, (Option<usize>, Option<usize>)> = HashMap::new();
+        // First, collect all inductor names, node indices, and values.
+        let mut inductor_map: HashMap<Arc<str>, (Option<usize>, Option<usize>, Numeric)> =
+            HashMap::new();
 
         for element in elements.iter() {
             if let Self::Inductor(ind) = element {
-                inductor_map.insert(ind.name.clone(), (ind.node0_idx(), ind.node1_idx()));
+                inductor_map.insert(
+                    ind.name.clone(),
+                    (ind.node0_idx(), ind.node1_idx(), ind.value),
+                );
             }
         }
 
-        // Then, set up the coupled inductors with the node indices
+        // Then, set up the coupled inductors with the node indices and mutual inductance.
         for element in elements.iter_mut() {
             if let Self::CoupledInductors(coupled) = element {
                 validate_and_setup_coupled_inductor(coupled, &inductor_map, &mut errors);
@@ -692,7 +696,7 @@ impl Element {
 /// This reduces nesting complexity by extracting the validation logic
 fn validate_and_setup_coupled_inductor(
     coupled: &mut CoupledInductorsBundle,
-    inductor_map: &HashMap<Arc<str>, (Option<usize>, Option<usize>)>,
+    inductor_map: &HashMap<Arc<str>, (Option<usize>, Option<usize>, Numeric)>,
     errors: &mut Vec<String>,
 ) {
     let coupled_name = coupled.name();
@@ -703,19 +707,19 @@ fn validate_and_setup_coupled_inductor(
     validate_coupling_factor(coupled, &coupled_name, errors);
 
     // Check if referenced inductors exist
-    if !inductor_map.contains_key(&inductor1_name) {
+    let Some(&(node0_idx1, node1_idx1, l1)) = inductor_map.get(&inductor1_name) else {
         errors.push(format!(
             "Coupled inductors '{coupled_name}': Referenced inductor '{inductor1_name}' not found"
         ));
         return;
-    }
+    };
 
-    if !inductor_map.contains_key(&inductor2_name) {
+    let Some(&(node0_idx2, node1_idx2, l2)) = inductor_map.get(&inductor2_name) else {
         errors.push(format!(
             "Coupled inductors '{coupled_name}': Referenced inductor '{inductor2_name}' not found"
         ));
         return;
-    }
+    };
 
     // Check if inductors are distinct
     if inductor1_name == inductor2_name {
@@ -724,10 +728,6 @@ fn validate_and_setup_coupled_inductor(
         ));
         return;
     }
-
-    // Get node indices for both inductors
-    let (node0_idx1, node1_idx1) = inductor_map[&inductor1_name];
-    let (node0_idx2, node1_idx2) = inductor_map[&inductor2_name];
 
     // Validate that inductors have proper node connections
     validate_inductor_connections(
@@ -746,7 +746,7 @@ fn validate_and_setup_coupled_inductor(
         errors,
     );
 
-    // Set node indices if both inductors have valid connections
+    // Set node indices and compute mutual inductance if both inductors are valid.
     if has_valid_connections(node0_idx1, node1_idx1)
         && has_valid_connections(node0_idx2, node1_idx2)
     {
@@ -756,6 +756,7 @@ fn validate_and_setup_coupled_inductor(
             Some(node0_idx2.unwrap_or(0)),
             Some(node1_idx2.unwrap_or(0)),
         );
+        coupled.calculate_mutual_inductance(l1, l2);
     }
 }
 
