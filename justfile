@@ -1,7 +1,5 @@
-set shell := ["powershell.exe", "-NoLogo", "-Command"]
-
-# Schneller Check für Commits
-fast-gate:
+#set shell := ["powershell.exe", "-NoLogo", "-Command"]
+check:
     cargo fmt
-    cargo check --all-targets
     cargo clippy --all-targets --all-features -- -D warnings -D clippy::nursery
+    cargo test
