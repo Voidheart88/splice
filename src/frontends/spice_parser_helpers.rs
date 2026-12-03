@@ -88,14 +88,6 @@ impl<'a> SpiceElementParser<'a> {
         })
     }
 
-    /// Parse an optional numeric value
-    /// For tokens that may have a keyword prefix (e.g., "AC 1"), use `parse_optional_value_with_keyword`
-    #[allow(dead_code)]
-    pub fn parse_optional_value(&mut self) -> Option<Result<Numeric, FrontendError>> {
-        // Delegate to the more general method that handles both pure numbers and "KEYWORD value" formats
-        self.parse_optional_value_with_keyword()
-    }
-
     /// Parse an optional numeric value that may have a keyword prefix (e.g., "AC 1")
     /// Extracts the last whitespace-separated token and parses it as a number
     pub fn parse_optional_value_with_keyword(&mut self) -> Option<Result<Numeric, FrontendError>> {
