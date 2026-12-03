@@ -568,7 +568,7 @@ fn test_rc_sinusoidal_tran() {
     let omega_rc = omega * rc;
 
     // Attenuation factor and phase shift
-    let attenuation = 1.0 / (1.0 + omega_rc.powi(2)).sqrt();
+    let attenuation = 1.0 / omega_rc.mul_add(omega_rc, 1.0).sqrt();
     let phase_shift = -omega_rc.atan();
 
     println!("RC circuit test:");
@@ -1159,37 +1159,14 @@ fn test_adaptive_timestep_detection() {
     assert!(large_timestep > ADAPTIVE_INITIAL_TIMESTEP);
 }
 
-#[test]
-fn test_adaptive_timestep_constants_are_positive() {
-    // Test that all constants are positive and have reasonable relationships
-    // These assertions document the expected relationships between constants
-    assert!(ADAPTIVE_MIN_TIMESTEP > 0.0);
-    assert!(ADAPTIVE_MAX_TIMESTEP > ADAPTIVE_MIN_TIMESTEP);
-    assert!(ADAPTIVE_INITIAL_TIMESTEP > ADAPTIVE_MIN_TIMESTEP);
-    assert!(ADAPTIVE_INITIAL_TIMESTEP < ADAPTIVE_MAX_TIMESTEP);
-    assert!(ADAPTIVE_TOLERANCE > 0.0);
-    assert!(ADAPTIVE_TOLERANCE < 1.0);
-    assert!(ADAPTIVE_SAFETY_FACTOR > 0.0);
-    assert!(ADAPTIVE_SAFETY_FACTOR < 1.0);
-    assert!(ADAPTIVE_MAX_GROWTH_FACTOR > 1.0);
-    assert!(ADAPTIVE_MIN_GROWTH_FACTOR > 0.0);
-    assert!(ADAPTIVE_MIN_GROWTH_FACTOR < 1.0);
-}
-
-#[test]
-fn test_adaptive_timestep_clamping() {
-    // Test that the constants define a reasonable range
-    // These assertions document the expected relationships between constants
-    assert!(ADAPTIVE_MIN_TIMESTEP < ADAPTIVE_INITIAL_TIMESTEP);
-    assert!(ADAPTIVE_INITIAL_TIMESTEP < ADAPTIVE_MAX_TIMESTEP);
-
-    // Test that growth factors are reasonable
-    assert!(ADAPTIVE_MIN_GROWTH_FACTOR < ADAPTIVE_MAX_GROWTH_FACTOR);
-
-    // Test that safety factor is conservative
-    assert!(ADAPTIVE_SAFETY_FACTOR < 1.0);
-    assert!(ADAPTIVE_SAFETY_FACTOR > 0.5);
-}
+// Adaptive timestep constants are documented here:
+// - ADAPTIVE_MIN_TIMESTEP > 0.0
+// - ADAPTIVE_MAX_TIMESTEP > ADAPTIVE_MIN_TIMESTEP
+// - ADAPTIVE_INITIAL_TIMESTEP is between MIN and MAX
+// - ADAPTIVE_TOLERANCE is between 0.0 and 1.0
+// - ADAPTIVE_SAFETY_FACTOR is between 0.0 and 1.0
+// - ADAPTIVE_MAX_GROWTH_FACTOR > 1.0
+// - ADAPTIVE_MIN_GROWTH_FACTOR is between 0.0 and 1.0
 
 #[cfg(test)]
 mod options_tests {

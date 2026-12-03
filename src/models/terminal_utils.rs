@@ -90,56 +90,137 @@ where
     }
 }
 
-/// Match terminal configuration for a three-terminal device
+/// Handler types for three-terminal matching
+type AllHandler<T> = Box<dyn FnOnce(usize, usize, usize) -> T>;
+type TwoHandler<T> = Box<dyn FnOnce(usize, usize) -> T>;
+type OneHandler<T> = Box<dyn FnOnce(usize) -> T>;
+type NoHandler<T> = Box<dyn FnOnce() -> T>;
+
+/// Builder for matching three-terminal device configurations
+pub struct ThreeTerminalBuilder<T> {
+    term1: Option<usize>,
+    term2: Option<usize>,
+    term3: Option<usize>,
+    all: Option<AllHandler<T>>,
+    first_second: Option<TwoHandler<T>>,
+    first_third: Option<TwoHandler<T>>,
+    second_third: Option<TwoHandler<T>>,
+    first_only: Option<OneHandler<T>>,
+    second_only: Option<OneHandler<T>>,
+    third_only: Option<OneHandler<T>>,
+    none: Option<NoHandler<T>>,
+}
+
+impl<T> ThreeTerminalBuilder<T> {
+    pub fn new(term1: Option<usize>, term2: Option<usize>, term3: Option<usize>) -> Self {
+        Self {
+            term1,
+            term2,
+            term3,
+            all: None,
+            first_second: None,
+            first_third: None,
+            second_third: None,
+            first_only: None,
+            second_only: None,
+            third_only: None,
+            none: None,
+        }
+    }
+
+    pub fn all<F>(mut self, f: F) -> Self
+    where
+        F: FnOnce(usize, usize, usize) -> T + 'static,
+    {
+        self.all = Some(Box::new(f));
+        self
+    }
+
+    pub fn first_second<F>(mut self, f: F) -> Self
+    where
+        F: FnOnce(usize, usize) -> T + 'static,
+    {
+        self.first_second = Some(Box::new(f));
+        self
+    }
+
+    pub fn first_third<F>(mut self, f: F) -> Self
+    where
+        F: FnOnce(usize, usize) -> T + 'static,
+    {
+        self.first_third = Some(Box::new(f));
+        self
+    }
+
+    pub fn second_third<F>(mut self, f: F) -> Self
+    where
+        F: FnOnce(usize, usize) -> T + 'static,
+    {
+        self.second_third = Some(Box::new(f));
+        self
+    }
+
+    pub fn first_only<F>(mut self, f: F) -> Self
+    where
+        F: FnOnce(usize) -> T + 'static,
+    {
+        self.first_only = Some(Box::new(f));
+        self
+    }
+
+    pub fn second_only<F>(mut self, f: F) -> Self
+    where
+        F: FnOnce(usize) -> T + 'static,
+    {
+        self.second_only = Some(Box::new(f));
+        self
+    }
+
+    pub fn third_only<F>(mut self, f: F) -> Self
+    where
+        F: FnOnce(usize) -> T + 'static,
+    {
+        self.third_only = Some(Box::new(f));
+        self
+    }
+
+    pub fn none<F>(mut self, f: F) -> Self
+    where
+        F: FnOnce() -> T + 'static,
+    {
+        self.none = Some(Box::new(f));
+        self
+    }
+
+    pub fn build(self) -> T {
+        match (self.term1, self.term2, self.term3) {
+            (Some(t1), Some(t2), Some(t3)) => self.all.unwrap()(t1, t2, t3),
+            (Some(t1), Some(t2), None) => self.first_second.unwrap()(t1, t2),
+            (Some(t1), None, Some(t3)) => self.first_third.unwrap()(t1, t3),
+            (None, Some(t2), Some(t3)) => self.second_third.unwrap()(t2, t3),
+            (Some(t1), None, None) => self.first_only.unwrap()(t1),
+            (None, Some(t2), None) => self.second_only.unwrap()(t2),
+            (None, None, Some(t3)) => self.third_only.unwrap()(t3),
+            (None, None, None) => self.none.unwrap()(),
+        }
+    }
+}
+
+/// Match terminal configuration for a three-terminal device using builder pattern
 ///
 /// # Arguments
 /// * `term1` - Index of first terminal (e.g., base/gate)
 /// * `term2` - Index of second terminal (e.g., collector/drain)
 /// * `term3` - Index of third terminal (e.g., emitter/source)
-/// * `all_fn` - Called when all three terminals are connected
-/// * `first_second_fn` - Called when first and second are connected
-/// * `first_third_fn` - Called when first and third are connected
-/// * `second_third_fn` - Called when second and third are connected
-/// * `first_only_fn` - Called when only first terminal is connected
-/// * `second_only_fn` - Called when only second terminal is connected
-/// * `third_only_fn` - Called when only third terminal is connected
-/// * `none_fn` - Called when no terminals are connected
 ///
 /// # Returns
-/// Result from the matched closure
-pub fn match_three_terminal<T, F1, F2, F3, F4, F5, F6, F7, F8>(
+/// Builder for setting up handlers
+pub fn match_three_terminal<T>(
     term1: Option<usize>,
     term2: Option<usize>,
     term3: Option<usize>,
-    all_fn: F1,
-    first_second_fn: F2,
-    first_third_fn: F3,
-    second_third_fn: F4,
-    first_only_fn: F5,
-    second_only_fn: F6,
-    third_only_fn: F7,
-    none_fn: F8,
-) -> T
-where
-    F1: FnOnce(usize, usize, usize) -> T,
-    F2: FnOnce(usize, usize) -> T,
-    F3: FnOnce(usize, usize) -> T,
-    F4: FnOnce(usize, usize) -> T,
-    F5: FnOnce(usize) -> T,
-    F6: FnOnce(usize) -> T,
-    F7: FnOnce(usize) -> T,
-    F8: FnOnce() -> T,
-{
-    match (term1, term2, term3) {
-        (Some(t1), Some(t2), Some(t3)) => all_fn(t1, t2, t3),
-        (Some(t1), Some(t2), None) => first_second_fn(t1, t2),
-        (Some(t1), None, Some(t3)) => first_third_fn(t1, t3),
-        (None, Some(t2), Some(t3)) => second_third_fn(t2, t3),
-        (Some(t1), None, None) => first_only_fn(t1),
-        (None, Some(t2), None) => second_only_fn(t2),
-        (None, None, Some(t3)) => third_only_fn(t3),
-        (None, None, None) => none_fn(),
-    }
+) -> ThreeTerminalBuilder<T> {
+    ThreeTerminalBuilder::new(term1, term2, term3)
 }
 
 /// Helper to create a symmetric conductance pair for two terminals

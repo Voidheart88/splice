@@ -112,12 +112,8 @@ impl Bjt0Bundle {
         };
 
         // Use terminal_utils for clean terminal matching
-        match_three_terminal(
-            self.b_idx(),
-            self.c_idx(),
-            self.e_idx(),
-            // All three terminals connected
-            |b, c, e| {
+        match_three_terminal(self.b_idx(), self.c_idx(), self.e_idx())
+            .all(move |b, c, e| {
                 Triples::new(&[
                     // Base-Emitter diode conductance
                     (b, b, g_be),
@@ -136,29 +132,24 @@ impl Bjt0Bundle {
                     (c, e, -g_m),
                     (e, c, g_m),
                 ])
-            },
-            // Base and Collector connected, Emitter grounded
-            |b, c| {
+            })
+            .first_second(move |b, c| {
                 Triples::new(&[
                     (b, b, g_be + g_bc),
                     (c, c, g_bc),
                     (b, c, -g_bc),
                     (c, b, -g_bc - g_m),
                 ])
-            },
-            // Base and Emitter connected, Collector grounded
-            |b, e| Triples::new(&[(b, b, g_be), (e, e, g_be), (b, e, -g_be), (e, b, -g_be)]),
-            // Collector and Emitter connected, Base grounded
-            |c, e| Triples::new(&[(c, c, Numeric::zero()), (e, e, Numeric::zero())]),
-            // Only Base connected
-            |b| Triples::new(&[(b, b, Numeric::zero())]),
-            // Only Collector connected
-            |c| Triples::new(&[(c, c, Numeric::zero())]),
-            // Only Emitter connected
-            |e| Triples::new(&[(e, e, Numeric::zero())]),
-            // No terminals connected
-            || Triples::new(&[]),
-        )
+            })
+            .first_third(move |b, e| {
+                Triples::new(&[(b, b, g_be), (e, e, g_be), (b, e, -g_be), (e, b, -g_be)])
+            })
+            .second_third(move |c, e| Triples::new(&[(c, c, Numeric::zero()), (e, e, Numeric::zero())]))
+            .first_only(move |b| Triples::new(&[(b, b, Numeric::zero())]))
+            .second_only(move |c| Triples::new(&[(c, c, Numeric::zero())]))
+            .third_only(move |e| Triples::new(&[(e, e, Numeric::zero())]))
+            .none(move || Triples::new(&[]))
+            .build()
     }
 
     /// Returns a reference to the pairs representing vector b.
@@ -203,12 +194,8 @@ impl Bjt0Bundle {
         };
 
         // Use terminal_utils for clean terminal matching
-        match_three_terminal(
-            self.b_idx(),
-            self.c_idx(),
-            self.e_idx(),
-            // All three terminals connected
-            |b, c, e| {
+        match_three_terminal(self.b_idx(), self.c_idx(), self.e_idx())
+            .all(move |b, c, e| {
                 let collector_current = beta.mul_add(i_be, -i_bc);
                 let base_current = i_be + i_bc - collector_current / beta;
                 let emitter_current = i_be + collector_current / beta;
@@ -218,30 +205,23 @@ impl Bjt0Bundle {
                     (c, -collector_current),
                     (e, emitter_current),
                 ])
-            },
-            // Base and Collector connected, Emitter grounded
-            |b, c| {
+            })
+            .first_second(move |b, c| {
                 let i_b = i_be + i_bc - i_c / beta;
                 let i_c = -i_bc - i_c;
                 Pairs::new(&[(b, i_b), (c, i_c)])
-            },
-            // Base and Emitter connected, Collector grounded
-            |b, e| {
+            })
+            .first_third(move |b, e| {
                 let i_b = i_be;
                 let i_e = -i_be;
                 Pairs::new(&[(b, i_b), (e, i_e)])
-            },
-            // Collector and Emitter connected, Base grounded
-            |c, e| Pairs::new(&[(c, Numeric::zero()), (e, Numeric::zero())]),
-            // Only Base connected
-            |b| Pairs::new(&[(b, Numeric::zero())]),
-            // Only Collector connected
-            |c| Pairs::new(&[(c, Numeric::zero())]),
-            // Only Emitter connected
-            |e| Pairs::new(&[(e, Numeric::zero())]),
-            // No terminals connected
-            || Pairs::new(&[]),
-        )
+            })
+            .second_third(move |c, e| Pairs::new(&[(c, Numeric::zero()), (e, Numeric::zero())]))
+            .first_only(move |b| Pairs::new(&[(b, Numeric::zero())]))
+            .second_only(move |c| Pairs::new(&[(c, Numeric::zero())]))
+            .third_only(move |e| Pairs::new(&[(e, Numeric::zero())]))
+            .none(move || Pairs::new(&[]))
+            .build()
     }
 
     pub fn b_idx(&self) -> Option<usize> {

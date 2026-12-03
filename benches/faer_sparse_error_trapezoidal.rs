@@ -53,40 +53,6 @@ fn calculate_sse(results: &SimulationResults, r: f64, c: f64, v_final: f64) -> O
     None
 }
 
-/// Generate SPICE code for a simple RC circuit with step response
-/// This circuit has a known analytical solution
-/// Using STEP modifier for voltage source (matches test_step.cir format)
-/// Note: Constants are defined in error.rs (RESISTANCE=1000, CAPACITANCE=100e-9, V_FINAL=10)
-pub fn generate_rc_step_circuit(
-    resistance: f64,
-    capacitance: f64,
-    timestep: f64,
-    stop_time: f64,
-    v_final: f64,
-) -> String {
-    // Create an RC circuit with a step input
-    // V1 0 1 STEP 0 V_FINAL 1e-9  (step from 0V to V_FINAL with 1ns step time)
-    // R1 1 2 {resistance}        (resistor from node 1 to node 2)
-    // C1 2 0 {capacitance}       (capacitor from node 2 to ground)
-    // .tran {timestep} {stop_time}  (transient analysis)
-
-    let spice_code = format!(
-        r#"
-V1 0 1 STEP 0 {v_final} 1e-9
-R1 1 2 {resistance}
-C1 2 0 {capacitance}
-.tran {timestep} {stop_time}
-"#
-    )
-    .replace("{resistance}", &resistance.to_string())
-    .replace("{capacitance}", &capacitance.to_string())
-    .replace("{timestep}", &timestep.to_string())
-    .replace("{stop_time}", &stop_time.to_string())
-    .replace("{v_final}", &v_final.to_string());
-
-    spice_code
-}
-
 /// Run exactness test for FaerSparse solver with Trapezoidal integration
 /// Returns the Sum of Squared Errors (SSE) between numerical and analytical solution
 pub fn run_faer_sparse_error_test_trapezoidal(

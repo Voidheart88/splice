@@ -48,14 +48,6 @@ where
             Ok(())
         }
         Err(SolverError::MatrixNonInvertible) => Ok(()),
-        Err(e) => {
-            eprintln!(
-                "Warning: Solver {} returned unexpected error: {:?}",
-                std::any::type_name::<SolverT>(),
-                e
-            );
-            Ok(()) // Accept any error as indication of the problem
-        }
     }
 }
 
@@ -115,15 +107,6 @@ where
             Ok(())
         }
         Err(SolverError::MatrixNonInvertible) => Ok(()),
-        Err(e) => {
-            // Some solvers might return other errors, which we also accept
-            eprintln!(
-                "Warning: Solver {} returned unexpected error: {:?}",
-                std::any::type_name::<SolverT>(),
-                e
-            );
-            Ok(())
-        }
     }
 }
 
@@ -186,15 +169,6 @@ where
             Ok(())
         }
         Err(SolverError::MatrixNonInvertible) => Ok(()),
-        Err(e) => {
-            // Accept any other error as indication of a problem
-            eprintln!(
-                "Warning: Solver {} returned unexpected error: {:?}",
-                std::any::type_name::<SolverT>(),
-                e
-            );
-            Ok(())
-        }
     }
 }
 
@@ -250,14 +224,6 @@ where
             Ok(())
         }
         Err(SolverError::MatrixNonInvertible) => Ok(()),
-        Err(e) => {
-            eprintln!(
-                "Warning: Solver {} returned unexpected error: {:?}",
-                std::any::type_name::<SolverT>(),
-                e
-            );
-            Ok(()) // Accept any error
-        }
     }
 }
 
@@ -313,14 +279,6 @@ where
             Ok(())
         }
         Err(SolverError::MatrixNonInvertible) => Ok(()),
-        Err(e) => {
-            eprintln!(
-                "Warning: Solver {} returned unexpected error: {:?}",
-                std::any::type_name::<SolverT>(),
-                e
-            );
-            Ok(()) // Accept any error
-        }
     }
 }
 

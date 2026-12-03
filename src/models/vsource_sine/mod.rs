@@ -48,48 +48,6 @@ impl VSourceSinBundle {
             ac_value: None,
         }
     }
-    /// Creates a new `VSourceSinBundle` object.
-    ///
-    /// # Arguments
-    ///
-    /// * `name` - The name of the sinusoidal voltage source.
-    /// * `branch` - The branch variable.
-    /// * `node0` - The first node.
-    /// * `node1` - The second node.
-    /// * `dc_offset` - The DC offset of the sinusoidal voltage source.
-    /// * `amplitude` - The amplitude of the sinusoidal voltage source.
-    /// * `frequency` - The frequency of the sinusoidal voltage source.
-    /// * `phase` - The phase of the sinusoidal voltage source.
-    /// * `ac_value` - The AC value of the sinusoidal voltage source.
-    ///
-    /// # Returns
-    ///
-    /// A new `VSourceSinBundle` object.
-    #[deprecated(since = "0.5.2", note = "Use the builder pattern instead")]
-    #[allow(clippy::too_many_arguments)]
-    pub const fn new(
-        name: Arc<str>,
-        branch: Variable,
-        node0: Option<Variable>,
-        node1: Option<Variable>,
-        dc_offset: Numeric,
-        amplitude: Numeric,
-        frequency: Numeric,
-        phase: Numeric,
-        ac_value: Option<Numeric>,
-    ) -> Self {
-        Self {
-            name,
-            branch,
-            node0,
-            node1,
-            dc_offset,
-            amplitude,
-            frequency,
-            phase,
-            ac_value,
-        }
-    }
 
     /// Returns the name of the sinusoidal voltage source.
     pub fn name(&self) -> Arc<str> {

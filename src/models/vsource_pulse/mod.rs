@@ -64,57 +64,6 @@ impl VSourcePulseBundle {
             ac_value: None,
         }
     }
-    /// Creates a new `VSourcePulseBundle` object.
-    ///
-    /// # Arguments
-    ///
-    /// * `name` - The name of the pulse voltage source.
-    /// * `branch` - The branch variable for MNA.
-    /// * `node0` - The first node.
-    /// * `node1` - The second node.
-    /// * `initial_value` - The initial voltage value (before pulse).
-    /// * `pulsed_value` - The voltage value during the pulse.
-    /// * `delay_time` - The time before the pulse starts.
-    /// * `rise_time` - The time to rise from initial to pulsed value.
-    /// * `fall_time` - The time to fall from pulsed to initial value.
-    /// * `pulse_width` - The duration of the pulse at `pulsed_value`.
-    /// * `period` - The total period of the pulse (0 for single pulse).
-    /// * `ac_value` - The AC value for small-signal analysis.
-    ///
-    /// # Returns
-    ///
-    /// A new `VSourcePulseBundle` object.
-    #[deprecated(since = "0.5.2", note = "Use the builder pattern instead")]
-    #[allow(clippy::too_many_arguments)]
-    pub const fn new(
-        name: Arc<str>,
-        branch: Variable,
-        node0: Option<Variable>,
-        node1: Option<Variable>,
-        initial_value: Numeric,
-        pulsed_value: Numeric,
-        delay_time: Numeric,
-        rise_time: Numeric,
-        fall_time: Numeric,
-        pulse_width: Numeric,
-        period: Numeric,
-        ac_value: Option<Numeric>,
-    ) -> Self {
-        Self {
-            name,
-            branch,
-            node0,
-            node1,
-            initial_value,
-            pulsed_value,
-            delay_time,
-            rise_time,
-            fall_time,
-            pulse_width,
-            period,
-            ac_value,
-        }
-    }
 
     /// Returns the name of the pulse voltage source.
     pub fn name(&self) -> Arc<str> {

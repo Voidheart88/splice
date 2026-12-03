@@ -58,37 +58,31 @@ fn test_two_terminal_none() {
 
 #[test]
 fn test_three_terminal_all() {
-    let result = match_three_terminal(
-        Some(0),
-        Some(1),
-        Some(2),
-        |b, c, e| format!("All: {}, {}, {}", b, c, e),
-        |_, _| "12".to_string(),
-        |_, _| "13".to_string(),
-        |_, _| "23".to_string(),
-        |_| "1".to_string(),
-        |_| "2".to_string(),
-        |_| "3".to_string(),
-        || "None".to_string(),
-    );
+    let result = match_three_terminal(Some(0), Some(1), Some(2))
+        .all(|b, c, e| format!("All: {}, {}, {}", b, c, e))
+        .first_second(|_, _| "12".to_string())
+        .first_third(|_, _| "13".to_string())
+        .second_third(|_, _| "23".to_string())
+        .first_only(|_| "1".to_string())
+        .second_only(|_| "2".to_string())
+        .third_only(|_| "3".to_string())
+        .none(|| "None".to_string())
+        .build();
     assert_eq!(result, "All: 0, 1, 2");
 }
 
 #[test]
 fn test_three_terminal_first_second() {
-    let result = match_three_terminal(
-        Some(0),
-        Some(1),
-        None,
-        |_, _, _| "All".to_string(),
-        |b, c| format!("First & Second: {}, {}", b, c),
-        |_, _| "13".to_string(),
-        |_, _| "23".to_string(),
-        |_| "1".to_string(),
-        |_| "2".to_string(),
-        |_| "3".to_string(),
-        || "None".to_string(),
-    );
+    let result = match_three_terminal(Some(0), Some(1), None)
+        .all(|_, _, _| "All".to_string())
+        .first_second(|b, c| format!("First & Second: {}, {}", b, c))
+        .first_third(|_, _| "13".to_string())
+        .second_third(|_, _| "23".to_string())
+        .first_only(|_| "1".to_string())
+        .second_only(|_| "2".to_string())
+        .third_only(|_| "3".to_string())
+        .none(|| "None".to_string())
+        .build();
     assert_eq!(result, "First & Second: 0, 1");
 }
 

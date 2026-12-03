@@ -201,9 +201,6 @@ fn test_ill_conditioned_consistency_helper() -> Result<(), String> {
                 println!("Solver {} detected matrix as non-invertible", i);
                 results.push(vec![f64::NAN, f64::NAN]); // Mark as failed
             }
-            Err(e) => {
-                return Err(format!("Solver {} returned unexpected error: {:?}", i, e));
-            }
         }
     }
 

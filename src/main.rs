@@ -29,7 +29,7 @@
 //! Each stage is implemented as a separate function for clarity and testability.
 
 use clap::Parser;
-use log::{error, info};
+use log::info;
 use miette::{Diagnostic, Result};
 use thiserror::Error;
 

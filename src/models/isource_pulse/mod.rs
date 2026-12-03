@@ -58,52 +58,6 @@ impl ISourcePulseBundle {
         }
     }
 
-    /// Creates a new `ISourcePulseBundle` object.
-    ///
-    /// # Arguments
-    ///
-    /// * `name` - The name of the pulse current source.
-    /// * `node0` - The first node.
-    /// * `node1` - The second node.
-    /// * `initial_value` - The initial current value (before pulse).
-    /// * `pulsed_value` - The current value during the pulse.
-    /// * `delay_time` - The time before the pulse starts.
-    /// * `rise_time` - The time to rise from initial to pulsed value.
-    /// * `fall_time` - The time to fall from pulsed to initial value.
-    /// * `pulse_width` - The duration of the pulse at `pulsed_value`.
-    /// * `period` - The total period of the pulse (0 for single pulse).
-    ///
-    /// # Returns
-    ///
-    /// A new `ISourcePulseBundle` object.
-    #[deprecated(since = "0.5.2", note = "Use the builder pattern instead")]
-    #[allow(clippy::too_many_arguments)]
-    pub const fn new(
-        name: Arc<str>,
-        node0: Option<Variable>,
-        node1: Option<Variable>,
-        initial_value: Numeric,
-        pulsed_value: Numeric,
-        delay_time: Numeric,
-        rise_time: Numeric,
-        fall_time: Numeric,
-        pulse_width: Numeric,
-        period: Numeric,
-    ) -> Self {
-        Self {
-            name,
-            node0,
-            node1,
-            initial_value,
-            pulsed_value,
-            delay_time,
-            rise_time,
-            fall_time,
-            pulse_width,
-            period,
-        }
-    }
-
     /// Returns the name of the pulse current source.
     pub fn name(&self) -> Arc<str> {
         self.name.clone()

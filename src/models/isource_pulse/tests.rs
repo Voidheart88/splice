@@ -3,18 +3,15 @@ use super::*;
 
 #[test]
 fn test_isource_pulse_creation() {
-    let isource = ISourcePulseBundle::new(
-        "I1".into(),
-        None,
-        None,
-        0.0,
-        1.0,
-        1.0,
-        1e-9,
-        1e-9,
-        1e-6,
-        1e-5,
-    );
+    let isource = ISourcePulseBundle::builder("I1".into())
+        .initial_value(0.0)
+        .pulsed_value(1.0)
+        .delay_time(1.0)
+        .rise_time(1e-9)
+        .fall_time(1e-9)
+        .pulse_width(1e-6)
+        .period(1e-5)
+        .build();
     assert_eq!(isource.name(), "I1".into());
 }
 
@@ -25,18 +22,16 @@ fn test_isource_pulse_pairs() {
     let node0 = Variable::new("1".into(), Unit::Ampere, 0);
     let node1 = Variable::new("2".into(), Unit::Ampere, 1);
 
-    let isource = ISourcePulseBundle::new(
-        "I1".into(),
-        Some(node0),
-        Some(node1),
-        2.0,  // initial_value
-        5.0,  // pulsed_value
-        1.0,  // delay_time
-        0.1,  // rise_time
-        0.1,  // fall_time
-        2.0,  // pulse_width
-        10.0, // period
-    );
+    let isource = ISourcePulseBundle::builder("I1".into())
+        .nodes(Some(node0), Some(node1))
+        .initial_value(2.0)
+        .pulsed_value(5.0)
+        .delay_time(1.0)
+        .rise_time(0.1)
+        .fall_time(0.1)
+        .pulse_width(2.0)
+        .period(10.0)
+        .build();
 
     let pairs = isource.pairs();
     assert_eq!(pairs.len(), 2);
@@ -48,18 +43,15 @@ fn test_isource_pulse_pairs() {
 
 #[test]
 fn test_isource_pulse_before_delay() {
-    let isource = ISourcePulseBundle::new(
-        "I1".into(),
-        None,
-        None,
-        1.0,  // initial_value
-        5.0,  // pulsed_value
-        10.0, // delay_time
-        0.1,  // rise_time
-        0.1,  // fall_time
-        2.0,  // pulse_width
-        20.0, // period
-    );
+    let isource = ISourcePulseBundle::builder("I1".into())
+        .initial_value(1.0)
+        .pulsed_value(5.0)
+        .delay_time(10.0)
+        .rise_time(0.1)
+        .fall_time(0.1)
+        .pulse_width(2.0)
+        .period(20.0)
+        .build();
 
     // Before delay time, should be at initial value
     assert_eq!(isource.current_at_time(0.0), 1.0);
@@ -69,18 +61,15 @@ fn test_isource_pulse_before_delay() {
 
 #[test]
 fn test_isource_pulse_during_rise() {
-    let isource = ISourcePulseBundle::new(
-        "I1".into(),
-        None,
-        None,
-        0.0,  // initial_value
-        10.0, // pulsed_value
-        1.0,  // delay_time
-        1.0,  // rise_time
-        1.0,  // fall_time
-        2.0,  // pulse_width
-        20.0, // period
-    );
+    let isource = ISourcePulseBundle::builder("I1".into())
+        .initial_value(0.0)
+        .pulsed_value(10.0)
+        .delay_time(1.0)
+        .rise_time(1.0)
+        .fall_time(1.0)
+        .pulse_width(2.0)
+        .period(20.0)
+        .build();
 
     // During rise (at delay + 0.5 * rise_time)
     assert_eq!(isource.current_at_time(1.5), 5.0);
@@ -91,18 +80,15 @@ fn test_isource_pulse_during_rise() {
 
 #[test]
 fn test_isource_pulse_during_pulse() {
-    let isource = ISourcePulseBundle::new(
-        "I1".into(),
-        None,
-        None,
-        0.0,  // initial_value
-        10.0, // pulsed_value
-        1.0,  // delay_time
-        1.0,  // rise_time
-        1.0,  // fall_time
-        2.0,  // pulse_width
-        20.0, // period
-    );
+    let isource = ISourcePulseBundle::builder("I1".into())
+        .initial_value(0.0)
+        .pulsed_value(10.0)
+        .delay_time(1.0)
+        .rise_time(1.0)
+        .fall_time(1.0)
+        .pulse_width(2.0)
+        .period(20.0)
+        .build();
 
     // During pulse (after rise, before fall)
     // Rise ends at t=2, pulse ends at t=4
@@ -113,18 +99,15 @@ fn test_isource_pulse_during_pulse() {
 
 #[test]
 fn test_isource_pulse_during_fall() {
-    let isource = ISourcePulseBundle::new(
-        "I1".into(),
-        None,
-        None,
-        0.0,  // initial_value
-        10.0, // pulsed_value
-        1.0,  // delay_time
-        1.0,  // rise_time
-        1.0,  // fall_time
-        2.0,  // pulse_width
-        20.0, // period
-    );
+    let isource = ISourcePulseBundle::builder("I1".into())
+        .initial_value(0.0)
+        .pulsed_value(10.0)
+        .delay_time(1.0)
+        .rise_time(1.0)
+        .fall_time(1.0)
+        .pulse_width(2.0)
+        .period(20.0)
+        .build();
 
     // During fall (at delay + rise + pulse + 0.5 * fall)
     // Fall starts at t=4, ends at t=5
@@ -136,18 +119,15 @@ fn test_isource_pulse_during_fall() {
 
 #[test]
 fn test_isource_pulse_after_pulse() {
-    let isource = ISourcePulseBundle::new(
-        "I1".into(),
-        None,
-        None,
-        1.0,  // initial_value
-        5.0,  // pulsed_value
-        1.0,  // delay_time
-        0.1,  // rise_time
-        0.1,  // fall_time
-        2.0,  // pulse_width
-        20.0, // period
-    );
+    let isource = ISourcePulseBundle::builder("I1".into())
+        .initial_value(1.0)
+        .pulsed_value(5.0)
+        .delay_time(1.0)
+        .rise_time(0.1)
+        .fall_time(0.1)
+        .pulse_width(2.0)
+        .period(20.0)
+        .build();
 
     // After pulse, should return to initial value
     assert_eq!(isource.current_at_time(10.0), 1.0);
@@ -156,18 +136,15 @@ fn test_isource_pulse_after_pulse() {
 
 #[test]
 fn test_isource_pulse_periodic() {
-    let isource = ISourcePulseBundle::new(
-        "I1".into(),
-        None,
-        None,
-        0.0,  // initial_value
-        10.0, // pulsed_value
-        1.0,  // delay_time
-        1.0,  // rise_time
-        1.0,  // fall_time
-        2.0,  // pulse_width
-        10.0, // period
-    );
+    let isource = ISourcePulseBundle::builder("I1".into())
+        .initial_value(0.0)
+        .pulsed_value(10.0)
+        .delay_time(1.0)
+        .rise_time(1.0)
+        .fall_time(1.0)
+        .pulse_width(2.0)
+        .period(10.0)
+        .build();
 
     // First pulse at t=1-5
     assert_eq!(isource.current_at_time(3.0), 10.0);
@@ -184,18 +161,15 @@ fn test_isource_pulse_periodic() {
 
 #[test]
 fn test_isource_pulse_zero_rise_fall() {
-    let isource = ISourcePulseBundle::new(
-        "I1".into(),
-        None,
-        None,
-        0.0,  // initial_value
-        10.0, // pulsed_value
-        1.0,  // delay_time
-        0.0,  // rise_time (instant)
-        0.0,  // fall_time (instant)
-        2.0,  // pulse_width
-        20.0, // period
-    );
+    let isource = ISourcePulseBundle::builder("I1".into())
+        .initial_value(0.0)
+        .pulsed_value(10.0)
+        .delay_time(1.0)
+        .rise_time(0.0)
+        .fall_time(0.0)
+        .pulse_width(2.0)
+        .period(20.0)
+        .build();
 
     // Before delay
     assert_eq!(isource.current_at_time(0.5), 0.0);
