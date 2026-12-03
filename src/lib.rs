@@ -132,3 +132,9 @@ pub fn run_sim_with_results<T: Solver>(sim: Simulation) -> Result<SimulationResu
 #[cfg(feature = "bench-internals")]
 #[doc(hidden)]
 pub mod bench_prelude;
+
+// Regression tests for identified issues
+#[cfg(test)]
+mod tests {
+    pub mod regression;
+}
