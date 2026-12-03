@@ -58,7 +58,7 @@ fn generate_frequencies(
         ACMode::Lin => {
             let step_size = (fend - fstart) / (steps as Numeric);
             (0..=steps)
-                .map(|i| fstart + i as Numeric * step_size)
+                .map(|i| (i as Numeric).mul_add(step_size, fstart))
                 .collect()
         }
         ACMode::Dec => {
