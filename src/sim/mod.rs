@@ -1,3 +1,84 @@
+//! # Simulation Engine Module
+//!
+//! This module provides the core simulation engine and control structures for Splice.
+//! It orchestrates the complete simulation workflow from circuit setup through solution.
+//!
+//! ## Architecture Overview
+//!
+//! The simulation flow follows this pipeline:
+//!
+//! ```text
+//! Simulation → Simulator → Solver → Results
+//!     ↓          ↓          ↓        ↓
+//!  Circuit    Control    Linear   Output
+//!  Definition Engine    System   Data
+//! ```
+//!
+//! ## Key Types
+//!
+//! - **`Simulator<SO>`**: Main simulation engine that manages the solution process.
+//!   Generic over solver type `SO` (e.g., `FaerSolver`, `NalgebraSolver`).
+//!
+//! - **`SimulationCommand`**: Analysis type specification (OP, TRAN, AC, DC).
+//!
+//! - **`SimulationOption`**: Configuration parameters (timestep, tolerance, integration method).
+//!
+//! - **`SimulationResults`**: Container for simulation output data.
+//!
+//! ## Data Flow
+//!
+//! 1. **Setup**: `Simulation` is converted into `Simulator` with solver backend
+//! 2. **Matrix Build**: Elements contribute to system matrix A and vector b via `stamp()`
+//! 3. **Solve**: Solver computes x where A·x = b
+//! 4. **Post-process**: Results are collected and returned
+//!
+//! ## Integration Methods
+//!
+//! For transient analysis, Splice supports multiple numerical integration methods:
+//!
+//! - **Backward Euler (BE)**: First-order, L-stable, default choice
+//! - **Trapezoidal (TRAP)**: Second-order, A-stable, no numerical damping
+//! - **BDF/Gear**: Multi-step, higher-order accuracy for stiff circuits
+//! - **Forward Euler (FE)**: First-order, explicit, limited stability
+//!
+//! For detailed comparison and selection guidance, see
+//! [`docs/integration.md`](../../docs/integration.md).
+//!
+//! ## Example
+//!
+//! ```rust,no_run
+//! use splice::api::{Schematic, SimOptions, simulate};
+//! use splice::Element;
+//!
+//! // Build circuit
+//! let mut schematic = Schematic::new();
+//! schematic
+//!     .add_element(Element::vsource("V1", "gnd", "in", 5.0))?
+//!     .add_element(Element::resistor("R1", "in", "out", 1000.0))?
+//!     .add_element(Element::capacitor("C1", "out", "gnd", 1e-6))?;
+//!
+//! // Configure transient simulation
+//! let mut options = SimOptions::new();
+//! options.tran(1e-6, 1e-3); // 1µs step, 1ms stop
+//!
+//! // Run simulation
+//! let results = simulate(&schematic, &options)?;
+//!
+//! // Extract waveform
+//! if let Some(waveform) = results.transient("out") {
+//!     for (time, voltage) in waveform {
+//!         println!("t={:.6}s, V={:.3}V", time, voltage);
+//!     }
+//! }
+//! # Ok::<(), splice::api::SimError>(())
+//! ```
+//!
+//! ## See Also
+//!
+//! - [`API_GUIDE.md`](../../notes/API_GUIDE.md) - Public API documentation
+//! - [`docs/integration.md`](../../docs/integration.md) - Integration method comparison
+//! - [`crate::models`] - Circuit element definitions
+
 pub(crate) mod commands;
 pub mod integration;
 pub(crate) mod newton_armijo;

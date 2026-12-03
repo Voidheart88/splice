@@ -1,3 +1,125 @@
+//! # Circuit Element Models Module
+//!
+//! This module provides circuit element models and component definitions for Splice.
+//! All circuit components are represented as variants of the `Element` enum, which
+//! implements the Modified Nodal Analysis (MNA) formulation for circuit simulation.
+//!
+//! ## Architecture Overview
+//!
+//! Elements contribute to the system matrix through the `stamp()` operation:
+//!
+//! ```text
+//! Element → stamp() → System Matrix → Solver → Solution
+//!    ↓          ↓           ↓           ↓         ↓
+//!  Model    MNA stamps   A·x = b    Linear    Node voltages
+//!  params   (Triples/    (sparse)    solve     & branch
+//!           Pairs)                              currents
+//! ```
+//!
+//! ## Element Categories
+//!
+//! ### Passive Elements
+//! - [`ResistorBundle`] - Linear resistance
+//! - [`CapacitorBundle`] - Energy storage (electric field)
+//! - [`InductorBundle`] - Energy storage (magnetic field)
+//! - [`CoupledInductorsBundle`] - Mutual inductance (transformers)
+//!
+//! ### Semiconductor Devices
+//! - [`DiodeBundle`] - PN junction diode
+//! - [`Mos0Bundle`] - MOSFET level 0 (simplified square-law)
+//! - [`Bjt0Bundle`], [`Bjt1Bundle`] - Bipolar junction transistors
+//!
+//! ### Independent Sources
+//! - [`VSourceBundle`] - DC voltage source
+//! - [`VSourceSinBundle`], [`VSourceStepBundle`], [`VSourcePulseBundle`] - Time-varying voltage
+//! - [`ISourceBundle`], [`ISourceSinBundle`], [`ISourceStepBundle`], [`ISourcePulseBundle`] - Current sources
+//!
+//! ### Controlled Sources
+//! - [`VCVSBundle`] - Voltage-controlled voltage source
+//! - [`VCCSBundle`] - Voltage-controlled current source
+//! - [`CCCSBundle`] - Current-controlled current source
+//! - [`CCVSBundle`] - Current-controlled voltage source
+//!
+//! ### Functional Elements
+//! - [`GainBundle`] - Signal amplification
+//! - [`IntegratorBundle`] - Continuous-time integration
+//! - [`SummerBundle`] - Signal summation with gains
+//!
+//! ## The Element Trait
+//!
+//! While `Element` is an enum, it provides trait-like methods for MNA contributions:
+//!
+//! - **`get_constant_triples()`**: Linear time-invariant matrix contributions
+//! - **`get_time_variant_triples()`**: Dynamic elements (C, L) with timestep Δt
+//! - **`get_nonlinear_triples()`**: Semiconductor devices (D, MOS, BJT)
+//! - **`get_ac_triples()`**: Small-signal AC analysis at frequency f
+//! - **`get_triple_indices()`**: Sparsity pattern for matrix assembly
+//!
+//! Contributions use [`Triples`] (row, col, value) for matrix A and [`Pairs`] (row, value) for vector b.
+//!
+//! ## Creating Elements
+//!
+//! Use convenience methods on the `Element` enum for simple construction:
+//!
+//! ```rust
+//! use splice::Element;
+//!
+//! let r = Element::resistor("R1", "in", "out", 1000.0);
+//! let c = Element::capacitor("C1", "out", "gnd", 1e-6);
+//! let v = Element::vsource("V1", "gnd", "in", 5.0);
+//! ```
+//!
+//! For advanced configuration, construct bundles directly:
+//!
+//! ```rust
+//! use splice::models::{Element, ResistorBundle};
+//! use std::sync::Arc;
+//!
+//! let r = Element::Resistor(ResistorBundle::new(
+//!     Arc::from("R1"),
+//!     None, // node0 - resolved during setup
+//!     None, // node1 - resolved during setup
+//!     1000.0,
+//! ));
+//! ```
+//!
+//! ## Note on `#[non_exhaustive]`
+//!
+//! The `Element` enum is marked `#[non_exhaustive]` to allow future additions
+//! without breaking user code. When matching on `Element`, always include a
+//! wildcard arm:
+//!
+//! ```rust
+//! # use splice::Element;
+//! match element {
+//!     Element::Resistor(r) => { /* handle resistor */ }
+//!     Element::Capacitor(c) => { /* handle capacitor */ }
+//!     _ => { /* handle other or future element types */ }
+//! }
+//! ```
+//!
+//! ## Integration with Simulation
+//!
+//! Elements are collected into a `Simulation` and processed by the [`Simulator`](crate::sim::Simulator):
+//!
+//! ```rust,no_run
+//! # use splice::api::{Schematic, SimOptions, simulate};
+//! # use splice::Element;
+//! let mut schematic = Schematic::new();
+//! schematic
+//!     .add_element(Element::resistor("R1", "in", "out", 1000.0))?
+//!     .add_element(Element::capacitor("C1", "out", "gnd", 1e-6))?;
+//!
+//! let options = SimOptions::new();
+//! let results = simulate(&schematic, &options)?;
+//! # Ok::<(), splice::api::SimError>(())
+//! ```
+//!
+//! ## See Also
+//!
+//! - [`crate::sim`] - Simulation engine that processes elements
+//! - [`API_GUIDE.md`](../../notes/API_GUIDE.md) - Public API documentation
+
 pub mod bjt;
 pub mod capacitor;
 pub mod controlled_sources;
