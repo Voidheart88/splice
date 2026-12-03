@@ -10,9 +10,7 @@ use crate::backends::BackendError;
 /// the `OutputData` type from the transformation pipeline.
 ///
 /// Currently returns `BackendError::Unimplemented` for all operations.
-pub struct PlotBackend {
-    pth: String,
-}
+pub struct PlotBackend;
 
 impl Backend for PlotBackend {
     /// Output prepared data as a plot
@@ -21,17 +19,19 @@ impl Backend for PlotBackend {
     }
 }
 
+impl Default for PlotBackend {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl PlotBackend {
     /// Creates a new `PlotBackend` instance.
-    ///
-    /// # Parameters
-    ///
-    /// - `pth`: The file path where the plot will be saved.
     ///
     /// # Returns
     ///
     /// A new `PlotBackend` instance.
-    pub const fn new(pth: String) -> Self {
-        Self { pth }
+    pub const fn new() -> Self {
+        Self
     }
 }
