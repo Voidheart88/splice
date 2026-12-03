@@ -5,7 +5,6 @@ use crate::frontends::get_variable;
 use crate::frontends::spice::ProcessSpiceElement;
 use crate::frontends::spice_parser_helpers::SpiceElementParser;
 use crate::models::{Element, Unit, VSourceBundle};
-use crate::spot::*;
 
 impl ProcessSpiceElement for VSourceBundle {
     fn process(
@@ -23,20 +22,13 @@ impl ProcessSpiceElement for VSourceBundle {
         let node1 = parser.parse_node("voltage source", name, "node1")?;
         let value = parser.parse_value("voltage source", name, "value")?;
 
-        // Parse optional AC value using the helper's remaining values
-        let remaining = parser.parse_remaining_values();
-        let ac_value = if remaining.is_empty() {
-            None
+        // Parse optional AC value using the helper's optional value parser
+        // SPICE format: Vxxx node+ node- value [AC ac_value]
+        // The AC option is parsed as a compound token "AC <value>"
+        let ac_value = if parser.has_more() {
+            parser.parse_optional_value_with_keyword().transpose()?
         } else {
-            let ac_val_str = remaining[0].split(" ").nth(1).ok_or_else(|| {
-                FrontendError::ParseError(format!("Missing AC value in voltage source: {name}"))
-            })?;
-            let ac_val = ac_val_str.parse::<Numeric>().map_err(|_| {
-                FrontendError::ParseError(format!(
-                    "Invalid AC value in voltage source '{name}': must be a number"
-                ))
-            })?;
-            Some(ac_val)
+            None
         };
 
         // Create branch variable

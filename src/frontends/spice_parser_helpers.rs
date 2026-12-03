@@ -89,15 +89,29 @@ impl<'a> SpiceElementParser<'a> {
     }
 
     /// Parse an optional numeric value
+    /// For tokens that may have a keyword prefix (e.g., "AC 1"), use `parse_optional_value_with_keyword`
+    #[allow(dead_code)]
     pub fn parse_optional_value(&mut self) -> Option<Result<Numeric, FrontendError>> {
+        // Delegate to the more general method that handles both pure numbers and "KEYWORD value" formats
+        self.parse_optional_value_with_keyword()
+    }
+
+    /// Parse an optional numeric value that may have a keyword prefix (e.g., "AC 1")
+    /// Extracts the last whitespace-separated token and parses it as a number
+    pub fn parse_optional_value_with_keyword(&mut self) -> Option<Result<Numeric, FrontendError>> {
         self.inner.next().map(|pair| {
-            self.span_str(pair.as_span())
-                .parse::<Numeric>()
-                .map_err(|_| {
-                    FrontendError::ParseError(
-                        "Invalid optional value: must be a number".to_string(),
-                    )
-                })
+            let token = self.span_str(pair.as_span());
+            // Extract the last whitespace-separated part (the actual value)
+            let value_str = token.split_whitespace().last().ok_or_else(|| {
+                FrontendError::ParseError(
+                    "Invalid optional value: empty token".to_string(),
+                )
+            })?;
+            value_str.parse::<Numeric>().map_err(|_| {
+                FrontendError::ParseError(
+                    "Invalid optional value: must be a number".to_string(),
+                )
+            })
         })
     }
 
