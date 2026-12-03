@@ -399,9 +399,8 @@ V1 in 0 5.0
 // MEDIUM: Ground Handling
 // ============================================================================
 
-/// ISSUE #12: models::variable_utils doesn't treat "0" as ground.
+/// ISSUE #12: ground node "0" must not become a variable.
 #[test]
-#[ignore = "known issue: ground handling in controlled sources/variable utils"]
 fn test_controlled_source_ground_handling() {
     let netlist = r#"
 V1 0 in 5.0
