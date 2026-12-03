@@ -70,83 +70,95 @@ impl Bjt0Bundle {
         self.name.clone()
     }
 
-    /// Returns a reference to the triples representing matrix A.
-    /// Implements the Ebers-Moll model for BJT
+    /// Returns NR Jacobian stamps for a simplified Ebers-Moll NPN BJT.
     pub fn triples(&self, x_vec: &[Numeric]) -> Triples<Numeric, 16> {
         use num::{One, Zero};
 
-        // Get voltages at each terminal
         let v_base = self.b_idx().map_or_else(Numeric::zero, |idx| x_vec[idx]);
         let v_collector = self.c_idx().map_or_else(Numeric::zero, |idx| x_vec[idx]);
         let v_emitter = self.e_idx().map_or_else(Numeric::zero, |idx| x_vec[idx]);
 
-        // Calculate junction voltages
-        let v_be = v_base - v_emitter; // Base-Emitter voltage
-        let v_bc = v_base - v_collector; // Base-Collector voltage
+        let v_be = v_base - v_emitter;
+        let v_bc = v_base - v_collector;
 
-        // Ebers-Moll model parameters
-        let is = self.value.is; // Saturation current
-        let n = self.value.n; // Emission coefficient
-        let beta = self.value.beta; // Current gain
+        let is = self.value.is;
+        let n = self.value.n;
+        let beta = self.value.beta;
+        let vt = n * UT;
 
-        // Calculate diode conductances for BE and BC junctions
-        let g_be = if v_be > crate::spot::BJT_MIN_JUNCTION_VOLTAGE {
-            // Avoid numerical overflow
-            (is * (Numeric::exp(v_be / (n * UT)) - Numeric::one())) / (n * UT)
-        } else {
-            Numeric::zero()
+        let (g_be, g_bc) = {
+            let gbe = if v_be > crate::spot::BJT_MIN_JUNCTION_VOLTAGE {
+                is * Numeric::exp((v_be / vt).min(40.0)) / vt
+            } else {
+                is / vt
+            };
+            let gbc = if v_bc > crate::spot::BJT_MIN_JUNCTION_VOLTAGE {
+                is * Numeric::exp((v_bc / vt).min(40.0)) / vt
+            } else {
+                is / vt
+            };
+            (gbe, gbc)
         };
+        let g_m = beta * g_be;
+        let g_mr = beta * g_bc; // reverse beta = beta for simplicity
 
-        let g_bc = if v_bc > crate::spot::BJT_MIN_JUNCTION_VOLTAGE {
-            // Avoid numerical overflow
-            (is * (Numeric::exp(v_bc / (n * UT)) - Numeric::one())) / (n * UT)
-        } else {
-            Numeric::zero()
-        };
+        // KCL with currents into nodes:
+        // Ib = Ibe/beta? No, use simple: Ib = Ibe + Ibc, Ic = beta*Ibe - (1+beta)*Ibc? 
+        // Use standard: Icc=Is(exp(Vbe/Vt)-1), Iec=Is(exp(Vbc/Vt)-1)
+        // Ib = Icc/beta + Iec/beta_r, Ic = Icc - Iec*(1+1/beta_r), Ie = -Icc*(1+1/beta) + Iec
+        // with beta_r=1
+        let br = 1.0;
+        let gbf = g_be / beta;
+        let gbr = g_bc / br;
+        let gcc = g_be; // dIcc/dVbe
+        let gec = g_bc; // dIec/dVbc
 
-        // Calculate transistor action components
-        let g_m = if v_be > crate::spot::BJT_MIN_JUNCTION_VOLTAGE {
-            (is * Numeric::exp(v_be / (n * UT))) / (n * UT) * beta
-        } else {
-            Numeric::zero()
-        };
-
-        // Use terminal_utils for clean terminal matching
         match_three_terminal(self.b_idx(), self.c_idx(), self.e_idx())
             .all(move |b, c, e| {
+                // Ib = Icc/beta + Iec/br
+                // Ic = Icc - Iec*(1+1/br)
+                // Ie = -Icc*(1+1/beta) + Iec
+                let d_ib_dvb = gbf + gbr;
+                let d_ib_dvc = -gbr;
+                let d_ib_dve = -gbf;
+                let d_ic_dvb = gcc;
+                let d_ic_dvc = gec * (1.0 + 1.0 / br);
+                let d_ic_dve = -gcc;
+                // wait, better derive carefully:
+                // Vbe=Vb-Ve, Vbc=Vb-Vc
+                // dIcc/dVb=gcc, dIcc/dVc=0, dIcc/dVe=-gcc
+                // dIec/dVb=gec, dIec/dVc=-gec, dIec/dVe=0
+                let d_ib_dvb = gcc / beta + gec / br;
+                let d_ib_dvc = -gec / br;
+                let d_ib_dve = -gcc / beta;
+                let d_ic_dvb = gcc - gec * (1.0 + 1.0 / br);
+                let d_ic_dvc = gec * (1.0 + 1.0 / br);
+                let d_ic_dve = -gcc;
+                let d_ie_dvb = -gcc * (1.0 + 1.0 / beta) + gec;
+                let d_ie_dvc = -gec;
+                let d_ie_dve = gcc * (1.0 + 1.0 / beta);
+
                 Triples::new(&[
-                    // Base-Emitter diode conductance
-                    (b, b, g_be),
-                    (e, e, g_be),
-                    (b, e, -g_be),
-                    (e, b, -g_be),
-                    // Base-Collector diode conductance
-                    (b, b, g_bc),
-                    (c, c, g_bc),
-                    (b, c, -g_bc),
-                    (c, b, -g_bc),
-                    // Transistor action (current gain)
-                    (c, b, g_m),
-                    (b, c, -g_m),
-                    // Collector-Emitter path
-                    (c, e, -g_m),
-                    (e, c, g_m),
+                    (b, b, d_ib_dvb), (b, c, d_ib_dvc), (b, e, d_ib_dve),
+                    (c, b, d_ic_dvb), (c, c, d_ic_dvc), (c, e, d_ic_dve),
+                    (e, b, d_ie_dvb), (e, c, d_ie_dvc), (e, e, d_ie_dve),
                 ])
             })
             .first_second(move |b, c| {
-                Triples::new(&[
-                    (b, b, g_be + g_bc),
-                    (c, c, g_bc),
-                    (b, c, -g_bc),
-                    (c, b, -g_bc - g_m),
-                ])
+                let d_ib_dvb = gcc / beta + gec / br;
+                let d_ib_dvc = -gec / br;
+                let d_ic_dvb = gcc - gec * (1.0 + 1.0 / br);
+                let d_ic_dvc = gec * (1.0 + 1.0 / br);
+                Triples::new(&[(b,b,d_ib_dvb),(b,c,d_ib_dvc),(c,b,d_ic_dvb),(c,c,d_ic_dvc)])
             })
             .first_third(move |b, e| {
-                Triples::new(&[(b, b, g_be), (e, e, g_be), (b, e, -g_be), (e, b, -g_be)])
+                let d_ib_dvb = gcc / beta;
+                let d_ib_dve = -gcc / beta;
+                let d_ie_dvb = -gcc * (1.0 + 1.0 / beta);
+                let d_ie_dve = gcc * (1.0 + 1.0 / beta);
+                Triples::new(&[(b,b,d_ib_dvb),(b,e,d_ib_dve),(e,b,d_ie_dvb),(e,e,d_ie_dve)])
             })
-            .second_third(move |c, e| {
-                Triples::new(&[(c, c, Numeric::zero()), (e, e, Numeric::zero())])
-            })
+            .second_third(move |c, e| Triples::new(&[(c, c, Numeric::zero()), (e, e, Numeric::zero())]))
             .first_only(move |b| Triples::new(&[(b, b, Numeric::zero())]))
             .second_only(move |c| Triples::new(&[(c, c, Numeric::zero())]))
             .third_only(move |e| Triples::new(&[(e, e, Numeric::zero())]))
@@ -154,69 +166,63 @@ impl Bjt0Bundle {
             .build()
     }
 
-    /// Returns a reference to the pairs representing vector b.
-    /// Implements the Ebers-Moll model for BJT
+    /// Returns Newton-Raphson RHS companion current sources for the Ebers-Moll BJT.
+    /// Uses Ieq = I(v) - G(v)*v for each nonlinear element.
     pub fn pairs(&self, x_vec: &[Numeric]) -> Pairs<Numeric, 3> {
         use num::{One, Zero};
 
-        // Get voltages at each terminal
         let v_base = self.b_idx().map_or_else(Numeric::zero, |idx| x_vec[idx]);
         let v_collector = self.c_idx().map_or_else(Numeric::zero, |idx| x_vec[idx]);
         let v_emitter = self.e_idx().map_or_else(Numeric::zero, |idx| x_vec[idx]);
 
-        // Calculate junction voltages
-        let v_be = v_base - v_emitter; // Base-Emitter voltage
-        let v_bc = v_base - v_collector; // Base-Collector voltage
+        let v_be = v_base - v_emitter;
+        let v_bc = v_base - v_collector;
 
-        // Ebers-Moll model parameters
-        let is = self.value.is; // Saturation current
-        let n = self.value.n; // Emission coefficient
-        let beta = self.value.beta; // Current gain
+        let is = self.value.is;
+        let n = self.value.n;
+        let beta = self.value.beta;
+        let vt = n * UT;
 
-        // Calculate diode currents for BE and BC junctions
-        let i_be = if v_be > crate::spot::BJT_MIN_JUNCTION_VOLTAGE {
-            // Avoid numerical overflow
-            is * (Numeric::exp(v_be / (n * UT)) - Numeric::one())
+        let (i_be, g_be) = if v_be > crate::spot::BJT_MIN_JUNCTION_VOLTAGE {
+            let e = Numeric::exp((v_be / vt).min(40.0));
+            (is * (e - Numeric::one()), is * e / vt)
         } else {
-            Numeric::zero()
+            (Numeric::zero(), is / vt)
         };
-
-        let i_bc = if v_bc > crate::spot::BJT_MIN_JUNCTION_VOLTAGE {
-            // Avoid numerical overflow
-            is * (Numeric::exp(v_bc / (n * UT)) - Numeric::one())
+        let (i_bc, g_bc) = if v_bc > crate::spot::BJT_MIN_JUNCTION_VOLTAGE {
+            let e = Numeric::exp((v_bc / vt).min(40.0));
+            (is * (e - Numeric::one()), is * e / vt)
         } else {
-            Numeric::zero()
+            (Numeric::zero(), is / vt)
         };
+        // Forward transport current Ic_t = beta * Ibe; simplified Ebers-Moll
+        let i_ct = beta * i_be;
+        let g_m = beta * g_be;
 
-        // Calculate transistor action current
-        let i_c = if v_be > crate::spot::BJT_MIN_JUNCTION_VOLTAGE {
-            is * Numeric::exp(v_be / (n * UT)) * beta
-        } else {
-            Numeric::zero()
-        };
+        // NR equivalent currents: Ieq = I - G*V
+        let ieq_be = i_be - g_be * v_be;
+        let ieq_bc = i_bc - g_bc * v_bc;
+        let ieq_ct = i_ct - g_m * v_be;
 
-        // Use terminal_utils for clean terminal matching
+        // Terminal currents (into device nodes): Ib = Ibe+Ibc, Ic = -beta*Ibe+Ibc, Ie = -Ibe+beta*Ibe-Ibc
+        // NR RHS contribution is -Ieq for KCL form A*x=b => b += -(I - Gv) = -Ieq
+        let b_be = -ieq_be;
+        let b_bc = -ieq_bc;
+        let b_ct = -ieq_ct;
+
         match_three_terminal(self.b_idx(), self.c_idx(), self.e_idx())
             .all(move |b, c, e| {
-                let collector_current = beta.mul_add(i_be, -i_bc);
-                let base_current = i_be + i_bc - collector_current / beta;
-                let emitter_current = i_be + collector_current / beta;
-
                 Pairs::new(&[
-                    (b, base_current),
-                    (c, -collector_current),
-                    (e, emitter_current),
+                    (b, b_be + b_bc),
+                    (c, -b_bc - b_ct),
+                    (e, -b_be + b_ct),
                 ])
             })
             .first_second(move |b, c| {
-                let i_b = i_be + i_bc - i_c / beta;
-                let i_c = -i_bc - i_c;
-                Pairs::new(&[(b, i_b), (c, i_c)])
+                Pairs::new(&[(b, b_be + b_bc), (c, -b_bc - b_ct)])
             })
             .first_third(move |b, e| {
-                let i_b = i_be;
-                let i_e = -i_be;
-                Pairs::new(&[(b, i_b), (e, i_e)])
+                Pairs::new(&[(b, b_be), (e, -b_be)])
             })
             .second_third(move |c, e| Pairs::new(&[(c, Numeric::zero()), (e, Numeric::zero())]))
             .first_only(move |b| Pairs::new(&[(b, Numeric::zero())]))

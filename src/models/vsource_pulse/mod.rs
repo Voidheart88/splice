@@ -153,17 +153,17 @@ impl VSourcePulseBundle {
 
         // Handle different connection cases using early returns
         if let (None, Some(node1_idx)) = (node0_idx, node1_idx) {
-            // Voltage source connected to ground through node1
+            // SPICE: V(n+,n-) = V(0,node1) = -V(node1) = value
             return Triples::new(&[
-                (branch_idx, node1_idx, Numeric::one()),
-                (node1_idx, branch_idx, Numeric::one()),
+                (branch_idx, node1_idx, -Numeric::one()),
+                (node1_idx, branch_idx, -Numeric::one()),
             ]);
         }
         if let (Some(node0_idx), None) = (node0_idx, node1_idx) {
-            // Voltage source connected to ground through node0
+            // SPICE: V(n+,n-) = V(node0,0) = V(node0) = value
             return Triples::new(&[
-                (branch_idx, node0_idx, -Numeric::one()),
-                (node0_idx, branch_idx, -Numeric::one()),
+                (branch_idx, node0_idx, Numeric::one()),
+                (node0_idx, branch_idx, Numeric::one()),
             ]);
         }
         if let (Some(node0_idx), Some(node1_idx)) = (node0_idx, node1_idx) {
@@ -218,13 +218,13 @@ impl VSourcePulseBundle {
             ])
         } else if let (Some(node0_idx), None) = (node0_idx, node1_idx) {
             Triples::new(&[
-                (branch_idx, node0_idx, -ComplexNumeric::one()),
-                (node0_idx, branch_idx, -ComplexNumeric::one()),
+                (branch_idx, node0_idx, ComplexNumeric::one()),
+                (node0_idx, branch_idx, ComplexNumeric::one()),
             ])
         } else if let (None, Some(node1_idx)) = (node0_idx, node1_idx) {
             Triples::new(&[
-                (branch_idx, node1_idx, ComplexNumeric::one()),
-                (node1_idx, branch_idx, ComplexNumeric::one()),
+                (branch_idx, node1_idx, -ComplexNumeric::one()),
+                (node1_idx, branch_idx, -ComplexNumeric::one()),
             ])
         } else {
             Triples::new(&[])

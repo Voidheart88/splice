@@ -149,7 +149,7 @@ fn test_vsource_pulse_get_triples_returns_none() {
 #[test]
 fn test_vcvs_gain_simulation() {
     let netlist = r#"
-V1 0 in 5.0
+V1 in 0 5.0
 E1 out 0 in 0 2.0
 R1 out 0 1000.0
 .op
@@ -213,7 +213,7 @@ R1 2 0 1000
 #[test]
 fn test_rl_transient_steady_state() {
     let netlist = r#"
-V1 0 1 STEP 0 10 0.5
+V1 1 0 STEP 0 10 0.5
 L1 1 2 0.1
 R1 2 0 10
 .tran 0.01 5
@@ -372,9 +372,8 @@ D1 in 0 DMOD
 // MEDIUM: VSource Polarity
 // ============================================================================
 
-/// ISSUE #10: V1 in 0 5 → V(in)=-5V (inverted vs SPICE V(N+)-V(N-)=value).
+/// ISSUE #10: VSource polarity follows SPICE V(N+)-V(N-)=value.
 #[test]
-#[ignore = "known issue: VSource polarity inverted vs SPICE convention"]
 fn test_vsource_polarity() {
     let netlist = r#"
 V1 in 0 5.0
