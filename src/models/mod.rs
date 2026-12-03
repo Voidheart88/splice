@@ -616,7 +616,7 @@ impl Element {
     /// let r = Element::resistor("R1", "in", "out", 1000.0);
     /// ```
     pub fn resistor(name: &str, _node0: &str, _node1: &str, value: Numeric) -> Self {
-        Element::Resistor(ResistorBundle::new(
+        Self::Resistor(ResistorBundle::new(
             Arc::from(name),
             None, // node0 - will be set during simulation setup
             None, // node1 - will be set during simulation setup
@@ -640,7 +640,7 @@ impl Element {
     /// let c = Element::capacitor("C1", "out", "gnd", 1e-6);
     /// ```
     pub fn capacitor(name: &str, _node0: &str, _node1: &str, value: Numeric) -> Self {
-        Element::Capacitor(CapacitorBundle::new(
+        Self::Capacitor(CapacitorBundle::new(
             Arc::from(name),
             None, // node0 - will be set during simulation setup
             None, // node1 - will be set during simulation setup
@@ -657,7 +657,7 @@ impl Element {
     /// * `node1` - Second node name
     /// * `value` - Inductance in henrys
     pub fn inductor(name: &str, _node0: &str, _node1: &str, value: Numeric) -> Self {
-        Element::Inductor(InductorBundle::new(
+        Self::Inductor(InductorBundle::new(
             Arc::from(name),
             None, // node0 - will be set during simulation setup
             None, // node1 - will be set during simulation setup
@@ -677,7 +677,7 @@ impl Element {
         // Create a placeholder branch variable with index 0
         // The actual index will be assigned during simulation setup
         let branch = Variable::new(Arc::from(format!("I{}", name)), Unit::Ampere, 0);
-        Element::VSource(VSourceBundle::new(
+        Self::VSource(VSourceBundle::new(
             Arc::from(name),
             branch,
             None, // node0 - will be set during simulation setup

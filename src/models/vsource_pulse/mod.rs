@@ -48,6 +48,7 @@ pub struct VSourcePulseBuilder {
 
 impl VSourcePulseBundle {
     /// Creates a new VSourcePulseBuilder with required parameters
+    #[allow(clippy::missing_const_for_fn)]
     pub fn builder(name: Arc<str>, branch: Variable) -> VSourcePulseBuilder {
         VSourcePulseBuilder {
             name,
@@ -246,48 +247,49 @@ impl VSourcePulseBundle {
 }
 
 impl VSourcePulseBuilder {
+    #[allow(clippy::missing_const_for_fn)]
     pub fn nodes(mut self, node0: Option<Variable>, node1: Option<Variable>) -> Self {
         self.node0 = node0;
         self.node1 = node1;
         self
     }
 
-    pub fn initial_value(mut self, val: Numeric) -> Self {
+    pub const fn initial_value(mut self, val: Numeric) -> Self {
         self.initial_value = val;
         self
     }
 
-    pub fn pulsed_value(mut self, val: Numeric) -> Self {
+    pub const fn pulsed_value(mut self, val: Numeric) -> Self {
         self.pulsed_value = val;
         self
     }
 
-    pub fn delay_time(mut self, val: Numeric) -> Self {
+    pub const fn delay_time(mut self, val: Numeric) -> Self {
         self.delay_time = val;
         self
     }
 
-    pub fn rise_time(mut self, val: Numeric) -> Self {
+    pub const fn rise_time(mut self, val: Numeric) -> Self {
         self.rise_time = val;
         self
     }
 
-    pub fn fall_time(mut self, val: Numeric) -> Self {
+    pub const fn fall_time(mut self, val: Numeric) -> Self {
         self.fall_time = val;
         self
     }
 
-    pub fn pulse_width(mut self, val: Numeric) -> Self {
+    pub const fn pulse_width(mut self, val: Numeric) -> Self {
         self.pulse_width = val;
         self
     }
 
-    pub fn period(mut self, val: Numeric) -> Self {
+    pub const fn period(mut self, val: Numeric) -> Self {
         self.period = val;
         self
     }
 
-    pub fn ac_value(mut self, val: Option<Numeric>) -> Self {
+    pub const fn ac_value(mut self, val: Option<Numeric>) -> Self {
         self.ac_value = val;
         self
     }

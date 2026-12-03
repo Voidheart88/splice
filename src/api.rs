@@ -66,11 +66,11 @@ pub enum SchematicError {
 impl std::fmt::Display for SchematicError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            SchematicError::DuplicateElement(name) => {
+            Self::DuplicateElement(name) => {
                 write!(f, "Duplicate element: {}", name)
             }
-            SchematicError::InvalidNode(name) => write!(f, "Invalid node: {}", name),
-            SchematicError::InvalidValue(msg) => write!(f, "Invalid value: {}", msg),
+            Self::InvalidNode(name) => write!(f, "Invalid node: {}", name),
+            Self::InvalidValue(msg) => write!(f, "Invalid value: {}", msg),
         }
     }
 }
@@ -79,7 +79,7 @@ impl std::error::Error for SchematicError {}
 
 impl Schematic {
     /// Create a new empty schematic
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         Self {
             simulation: frontends::Simulation {
                 elements: Vec::new(),
@@ -159,7 +159,7 @@ pub struct SimOptions {
 
 impl SimOptions {
     /// Create new default simulation options
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         Self {
             commands: Vec::new(),
             options: Vec::new(),
@@ -269,6 +269,7 @@ impl SimOptions {
     }
 
     /// Set relative tolerance
+    #[allow(clippy::missing_const_for_fn)]
     pub fn reltol(&mut self, _tol: Numeric) -> &mut Self {
         // Note: reltol is handled internally by the solver
         // This is a placeholder for API compatibility
@@ -276,6 +277,7 @@ impl SimOptions {
     }
 
     /// Set absolute tolerance
+    #[allow(clippy::missing_const_for_fn)]
     pub fn abstol(&mut self, _tol: Numeric) -> &mut Self {
         // Note: abstol is handled internally by the solver
         // This is a placeholder for API compatibility
@@ -283,6 +285,7 @@ impl SimOptions {
     }
 
     /// Set maximum iterations
+    #[allow(clippy::missing_const_for_fn)]
     pub fn maxiter(&mut self, _iter: usize) -> &mut Self {
         // Note: maxiter is handled internally by the Newton-Raphson solver
         // This is a placeholder for API compatibility
@@ -459,8 +462,8 @@ pub enum SimError {
 impl std::fmt::Display for SimError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            SimError::Schematic(e) => write!(f, "Schematic error: {}", e),
-            SimError::Convergence {
+            Self::Schematic(e) => write!(f, "Schematic error: {}", e),
+            Self::Convergence {
                 max_iterations,
                 tolerance,
             } => write!(
@@ -468,10 +471,10 @@ impl std::fmt::Display for SimError {
                 "Convergence failed after {} iterations (tolerance: {})",
                 max_iterations, tolerance
             ),
-            SimError::InvalidConfiguration(msg) => {
+            Self::InvalidConfiguration(msg) => {
                 write!(f, "Invalid configuration: {}", msg)
             }
-            SimError::Solver(msg) => write!(f, "Solver error: {}", msg),
+            Self::Solver(msg) => write!(f, "Solver error: {}", msg),
         }
     }
 }
@@ -480,7 +483,7 @@ impl std::error::Error for SimError {}
 
 impl From<SchematicError> for SimError {
     fn from(err: SchematicError) -> Self {
-        SimError::Schematic(err)
+        Self::Schematic(err)
     }
 }
 

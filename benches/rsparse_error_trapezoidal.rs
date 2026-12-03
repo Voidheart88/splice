@@ -25,7 +25,7 @@ fn calculate_sse(results: &SimulationResults, r: Numeric, c: Numeric, v_final: N
                     if var.name() == Arc::from("2") && var.unit() == splice::models::Unit::Volt
                     {
                         let error = val - analytical;
-                        sse += error * error;
+                        sse = error.mul_add(error, sse);
                         count += 1;
                         break;
                     }
@@ -63,9 +63,6 @@ pub fn run_rsparse_error_test_trapezoidal(
         .map_err(|e| format!("RSparse: Simulation failed: {:?}", e))?;
 
     // Calculate SSE over the entire time series
-    if let Some(sse) = calculate_sse(&results, r, c, v_final) {
-        Ok(sse)
-    } else {
-        Err("RSparse: Could not calculate SSE".to_string())
-    }
+    calculate_sse(&results, r, c, v_final)
+        .map_or_else(|| Err("RSparse: Could not calculate SSE".to_string()), Ok)
 }

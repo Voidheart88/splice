@@ -34,6 +34,7 @@ pub struct ISourceSinBuilder {
 
 impl ISourceSinBundle {
     /// Creates a new ISourceSinBuilder with required parameters
+    #[allow(clippy::missing_const_for_fn)]
     pub fn builder(name: Arc<str>) -> ISourceSinBuilder {
         ISourceSinBuilder {
             name,
@@ -110,33 +111,34 @@ impl ISourceSinBundle {
 }
 
 impl ISourceSinBuilder {
+    #[allow(clippy::missing_const_for_fn)]
     pub fn nodes(mut self, node0: Option<Variable>, node1: Option<Variable>) -> Self {
         self.node0 = node0;
         self.node1 = node1;
         self
     }
 
-    pub fn dc_offset(mut self, val: Numeric) -> Self {
+    pub const fn dc_offset(mut self, val: Numeric) -> Self {
         self.dc_offset = val;
         self
     }
 
-    pub fn amplitude(mut self, val: Numeric) -> Self {
+    pub const fn amplitude(mut self, val: Numeric) -> Self {
         self.amplitude = val;
         self
     }
 
-    pub fn frequency(mut self, val: Numeric) -> Self {
+    pub const fn frequency(mut self, val: Numeric) -> Self {
         self.frequency = val;
         self
     }
 
-    pub fn phase(mut self, val: Numeric) -> Self {
+    pub const fn phase(mut self, val: Numeric) -> Self {
         self.phase = val;
         self
     }
 
-    pub fn ac_value(mut self, val: Option<Numeric>) -> Self {
+    pub const fn ac_value(mut self, val: Option<Numeric>) -> Self {
         self.ac_value = val;
         self
     }

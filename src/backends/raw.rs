@@ -128,6 +128,7 @@ impl RawBackend {
     /// # Returns
     ///
     /// A new `RawBackend` instance.
+    #[allow(clippy::missing_const_for_fn)]
     pub fn new(output_dir: String, prefix: String) -> Self {
         Self { output_dir, prefix }
     }

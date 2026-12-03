@@ -33,6 +33,7 @@ pub struct VSourceStepBuilder {
 
 impl VSourceStepBundle {
     /// Creates a new VSourceStepBuilder with required parameters
+    #[allow(clippy::missing_const_for_fn)]
     pub fn builder(name: Arc<str>, branch: Variable) -> VSourceStepBuilder {
         VSourceStepBuilder {
             name,
@@ -150,28 +151,29 @@ impl VSourceStepBundle {
 }
 
 impl VSourceStepBuilder {
+    #[allow(clippy::missing_const_for_fn)]
     pub fn nodes(mut self, node0: Option<Variable>, node1: Option<Variable>) -> Self {
         self.node0 = node0;
         self.node1 = node1;
         self
     }
 
-    pub fn initial_value(mut self, val: Numeric) -> Self {
+    pub const fn initial_value(mut self, val: Numeric) -> Self {
         self.initial_value = val;
         self
     }
 
-    pub fn final_value(mut self, val: Numeric) -> Self {
+    pub const fn final_value(mut self, val: Numeric) -> Self {
         self.final_value = val;
         self
     }
 
-    pub fn step_time(mut self, val: Numeric) -> Self {
+    pub const fn step_time(mut self, val: Numeric) -> Self {
         self.step_time = val;
         self
     }
 
-    pub fn ac_value(mut self, val: Option<Numeric>) -> Self {
+    pub const fn ac_value(mut self, val: Option<Numeric>) -> Self {
         self.ac_value = val;
         self
     }

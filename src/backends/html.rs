@@ -51,6 +51,7 @@ impl HtmlBackend {
     /// # Returns
     ///
     /// A new `HtmlBackend` instance.
+    #[allow(clippy::missing_const_for_fn)]
     pub fn new(output_dir: String, title: String) -> Self {
         Self { output_dir, title }
     }
