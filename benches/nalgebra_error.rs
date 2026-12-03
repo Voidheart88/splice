@@ -1,13 +1,4 @@
 #![cfg(feature = "bench-internals")]
-#![allow(
-    clippy::single_match,
-    clippy::let_and_return,
-    clippy::missing_const_for_fn,
-    clippy::suboptimal_flops,
-    clippy::too_long_first_doc_paragraph,
-    clippy::literal_string_with_formatting_args,
-    clippy::option_if_let_else
-)]
 
 // Error benchmark for Nalgebra solver
 
@@ -21,33 +12,30 @@ use splice::sim::simulation_result::{Sim, SimulationResults};
 /// Note: This measures the error at node 2 (capacitor voltage), not node 1 (input voltage)
 fn calculate_sse(results: &SimulationResults, r: f64, c: f64, v_final: f64) -> Option<f64> {
     for result in &results.results {
-        match result {
-            Sim::Tran(data) => {
-                let mut sse = 0.0;
-                let mut count = 0;
+        if let Sim::Tran(data) = result {
+            let mut sse = 0.0;
+            let mut count = 0;
 
-                for (t, vars) in data {
-                    // Calculate analytical solution at this time
-                    let analytical = rc_analytical_solution_golden(*t, r, c, v_final);
+            for (t, vars) in data {
+                // Calculate analytical solution at this time
+                let analytical = rc_analytical_solution_golden(*t, r, c, v_final);
 
-                    // Find voltage at node 2 (capacitor voltage)
-                    for (var, val) in vars {
-                        if var.name() == Arc::from("2") && var.unit() == splice::models::Unit::Volt
-                        {
-                            let error = val - analytical;
-                            sse += error * error;
-                            count += 1;
-                            break;
-                        }
+                // Find voltage at node 2 (capacitor voltage)
+                for (var, val) in vars {
+                    if var.name() == Arc::from("2") && var.unit() == splice::models::Unit::Volt
+                    {
+                        let error = val - analytical;
+                        sse += error * error;
+                        count += 1;
+                        break;
                     }
                 }
-
-                if count > 0 {
-                    return Some(sse);
-                }
-                return None;
             }
-            _ => {}
+
+            if count > 0 {
+                return Some(sse);
+            }
+            return None;
         }
     }
     None

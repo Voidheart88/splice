@@ -16,15 +16,6 @@
 // Run with: cargo bench --bench error
 
 #![cfg(feature = "bench-internals")]
-#![allow(
-    clippy::single_match,
-    clippy::let_and_return,
-    clippy::missing_const_for_fn,
-    clippy::suboptimal_flops,
-    clippy::too_long_first_doc_paragraph,
-    clippy::literal_string_with_formatting_args,
-    clippy::option_if_let_else
-)]
 
 mod faer_error;
 mod faer_error_forward;
@@ -47,7 +38,8 @@ use faer_error_trapezoidal::run_faer_error_test_trapezoidal;
 use faer_sparse_error::run_faer_sparse_error_test;
 use faer_sparse_error_forward::run_faer_sparse_error_test_forward;
 use faer_sparse_error_trapezoidal::run_faer_sparse_error_test_trapezoidal;
-use nalgebra_error::{generate_rc_step_circuit, run_nalgebra_error_test};
+use nalgebra_error::run_nalgebra_error_test;
+use splice::bench_prelude::generate_rc_step_circuit;
 use nalgebra_error_forward::run_nalgebra_error_test_forward;
 use nalgebra_error_trapezoidal::run_nalgebra_error_test_trapezoidal;
 use rsparse_error::run_rsparse_error_test;
@@ -103,7 +95,7 @@ fn run_solver_test_sse(
     runner: impl Fn(&str, f64, f64, f64) -> Result<f64, String>,
     timestep: f64,
 ) {
-    let spice_code = generate_rc_step_circuit(RESISTANCE, CAPACITANCE, timestep, T_TEST, V_FINAL);
+    let spice_code = generate_rc_step_circuit(RESISTANCE, CAPACITANCE, V_FINAL);
 
     match runner(&spice_code, RESISTANCE, CAPACITANCE, V_FINAL) {
         Ok(sse) => {
