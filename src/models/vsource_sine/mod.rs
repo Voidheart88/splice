@@ -38,6 +38,8 @@ impl VSourceSinBundle {
     /// # Returns
     ///
     /// A new `VSourceSinBundle` object.
+    #[deprecated(since = "0.5.2", note = "Use the builder pattern instead")]
+    #[allow(clippy::too_many_arguments)]
     pub const fn new(
         name: Arc<str>,
         branch: Variable,

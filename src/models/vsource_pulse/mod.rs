@@ -30,7 +30,40 @@ pub struct VSourcePulseBundle {
     ac_value: Option<Numeric>,
 }
 
+/// Builder for VSourcePulseBundle
+pub struct VSourcePulseBuilder {
+    name: Arc<str>,
+    branch: Variable,
+    node0: Option<Variable>,
+    node1: Option<Variable>,
+    initial_value: Numeric,
+    pulsed_value: Numeric,
+    delay_time: Numeric,
+    rise_time: Numeric,
+    fall_time: Numeric,
+    pulse_width: Numeric,
+    period: Numeric,
+    ac_value: Option<Numeric>,
+}
+
 impl VSourcePulseBundle {
+    /// Creates a new VSourcePulseBuilder with required parameters
+    pub fn builder(name: Arc<str>, branch: Variable) -> VSourcePulseBuilder {
+        VSourcePulseBuilder {
+            name,
+            branch,
+            node0: None,
+            node1: None,
+            initial_value: 0.0,
+            pulsed_value: 0.0,
+            delay_time: 0.0,
+            rise_time: 0.0,
+            fall_time: 0.0,
+            pulse_width: 0.0,
+            period: 0.0,
+            ac_value: None,
+        }
+    }
     /// Creates a new `VSourcePulseBundle` object.
     ///
     /// # Arguments
@@ -51,6 +84,8 @@ impl VSourcePulseBundle {
     /// # Returns
     ///
     /// A new `VSourcePulseBundle` object.
+    #[deprecated(since = "0.5.2", note = "Use the builder pattern instead")]
+    #[allow(clippy::too_many_arguments)]
     pub const fn new(
         name: Arc<str>,
         branch: Variable,
@@ -258,6 +293,71 @@ impl VSourcePulseBundle {
                 im: Numeric::zero(),
             },
         )])
+    }
+}
+
+impl VSourcePulseBuilder {
+    pub fn nodes(mut self, node0: Option<Variable>, node1: Option<Variable>) -> Self {
+        self.node0 = node0;
+        self.node1 = node1;
+        self
+    }
+
+    pub fn initial_value(mut self, val: Numeric) -> Self {
+        self.initial_value = val;
+        self
+    }
+
+    pub fn pulsed_value(mut self, val: Numeric) -> Self {
+        self.pulsed_value = val;
+        self
+    }
+
+    pub fn delay_time(mut self, val: Numeric) -> Self {
+        self.delay_time = val;
+        self
+    }
+
+    pub fn rise_time(mut self, val: Numeric) -> Self {
+        self.rise_time = val;
+        self
+    }
+
+    pub fn fall_time(mut self, val: Numeric) -> Self {
+        self.fall_time = val;
+        self
+    }
+
+    pub fn pulse_width(mut self, val: Numeric) -> Self {
+        self.pulse_width = val;
+        self
+    }
+
+    pub fn period(mut self, val: Numeric) -> Self {
+        self.period = val;
+        self
+    }
+
+    pub fn ac_value(mut self, val: Option<Numeric>) -> Self {
+        self.ac_value = val;
+        self
+    }
+
+    pub fn build(self) -> VSourcePulseBundle {
+        VSourcePulseBundle {
+            name: self.name,
+            branch: self.branch,
+            node0: self.node0,
+            node1: self.node1,
+            initial_value: self.initial_value,
+            pulsed_value: self.pulsed_value,
+            delay_time: self.delay_time,
+            rise_time: self.rise_time,
+            fall_time: self.fall_time,
+            pulse_width: self.pulse_width,
+            period: self.period,
+            ac_value: self.ac_value,
+        }
     }
 }
 
