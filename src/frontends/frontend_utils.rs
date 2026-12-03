@@ -136,10 +136,7 @@ impl VariableBuilder {
     /// Get or create four variables (for 4-terminal devices like MOSFET)
     pub fn get_quad(
         &mut self,
-        name1: &str,
-        name2: &str,
-        name3: &str,
-        name4: &str,
+        names: [&str; 4],
         unit: Unit,
         variables: &mut Vec<Variable>,
         var_map: &mut HashMap<Arc<str>, usize>,
@@ -149,10 +146,10 @@ impl VariableBuilder {
         Option<Variable>,
         Option<Variable>,
     ) {
-        let var1 = self.get_or_create(name1, unit, variables, var_map);
-        let var2 = self.get_or_create(name2, unit, variables, var_map);
-        let var3 = self.get_or_create(name3, unit, variables, var_map);
-        let var4 = self.get_or_create(name4, unit, variables, var_map);
+        let var1 = self.get_or_create(names[0], unit, variables, var_map);
+        let var2 = self.get_or_create(names[1], unit, variables, var_map);
+        let var3 = self.get_or_create(names[2], unit, variables, var_map);
+        let var4 = self.get_or_create(names[3], unit, variables, var_map);
         (var1, var2, var3, var4)
     }
 

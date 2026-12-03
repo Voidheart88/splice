@@ -38,18 +38,16 @@ impl ProcessSpiceElement for ISourcePulseBundle {
         let node1 = get_variable(node1_str, Unit::Ampere, variables, var_map);
 
         // Create the pulse current source
-        let isource = Self::new(
-            Arc::from(name),
-            node0,
-            node1,
-            initial_value,
-            pulsed_value,
-            delay_time,
-            rise_time,
-            fall_time,
-            pulse_width,
-            period,
-        );
+        let isource = Self::builder(Arc::from(name))
+            .nodes(node0, node1)
+            .initial_value(initial_value)
+            .pulsed_value(pulsed_value)
+            .delay_time(delay_time)
+            .rise_time(rise_time)
+            .fall_time(fall_time)
+            .pulse_width(pulse_width)
+            .period(period)
+            .build();
 
         elements.push(Element::ISourcePulse(isource));
         Ok(())

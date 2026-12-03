@@ -33,18 +33,16 @@ impl ProcessSerdeElement for SerdeISourcePulse {
         let node0 = get_variable(&self.node0, Unit::Ampere, variables, var_map);
         let node1 = get_variable(&self.node1, Unit::Ampere, variables, var_map);
 
-        let isource = ISourcePulseBundle::new(
-            name,
-            node0,
-            node1,
-            self.initial_value,
-            self.pulsed_value,
-            self.delay_time,
-            self.rise_time,
-            self.fall_time,
-            self.pulse_width,
-            self.period,
-        );
+        let isource = ISourcePulseBundle::builder(name)
+            .nodes(node0, node1)
+            .initial_value(self.initial_value)
+            .pulsed_value(self.pulsed_value)
+            .delay_time(self.delay_time)
+            .rise_time(self.rise_time)
+            .fall_time(self.fall_time)
+            .pulse_width(self.pulse_width)
+            .period(self.period)
+            .build();
 
         elements.push(Element::ISourcePulse(isource));
     }
