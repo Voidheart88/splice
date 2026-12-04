@@ -10,12 +10,12 @@ use std::sync::Arc; // for UT constant
 /// but can be extended with additional parameters (Early voltage, base resistance, ...).
 #[derive(Debug, Clone, PartialEq, PartialOrd)]
 pub struct Bjt1Options {
-    pub is: Numeric, // Saturation current
-    pub n: Numeric,  // Emission coefficient
+    pub is: Numeric,   // Saturation current
+    pub n: Numeric,    // Emission coefficient
     pub beta: Numeric, // Forward current gain
-                     // Placeholder for future parameters
-                     // pub va: Numeric, // Early voltage
-                     // pub rb: Numeric, // Base resistance
+    pub va: Numeric,   // Early voltage
+                       // Placeholder for future parameters
+                       // pub rb: Numeric, // Base resistance
 }
 impl Default for Bjt1Options {
     fn default() -> Self {
@@ -23,6 +23,7 @@ impl Default for Bjt1Options {
             is: 1e-14,
             n: 1.0,
             beta: 100.0,
+            va: 100.0,
         }
     }
 }
@@ -44,11 +45,12 @@ impl Bjt1Bundle {
         emitter: Option<Variable>,
         value: Option<Bjt1Options>,
     ) -> Self {
-        // Convert Bjt1Options to Bjt0Options (they have the same fields).
+        // Convert Bjt1Options to Bjt0Options
         let opts0 = value.map(|v| super::bjt0::Bjt0Options {
             is: v.is,
             n: v.n,
             beta: v.beta,
+            early_voltage: v.va,
         });
         let inner = super::bjt0::Bjt0Bundle::new(name, base, collector, emitter, opts0);
         Self { inner }

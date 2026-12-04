@@ -745,10 +745,17 @@ impl KicadFrontend {
             .map(|(_, v)| *v)
             .unwrap_or(100.0);
 
+        let va_val = params
+            .iter()
+            .find(|(k, _)| matches!(k.as_str(), "va" | "vaf"))
+            .map(|(_, v)| *v)
+            .unwrap_or(100.0);
+
         Bjt0Options {
             is: is_val,
             n: n_val,
             beta: beta_val,
+            early_voltage: va_val,
         }
     }
 

@@ -149,7 +149,7 @@ use core::fmt::Display;
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use num::{One, Zero};
+use num::{Complex, One, Zero};
 
 use crate::spot::*;
 use serde::Serialize;
@@ -283,6 +283,23 @@ pub enum Element {
 fn triples4_to_6<T: Copy + Default>(t: Triples<T, 4>) -> Triples<T, 6> {
     let d = t.data();
     Triples::new(&[d[0], d[1], d[2], d[3]])
+}
+
+/// Convert Triples<Numeric, N> to Triples<ComplexNumeric, 6>
+fn numeric_triples_to_complex<const N: usize>(
+    t: &Triples<Numeric, N>,
+) -> Triples<ComplexNumeric, 6> {
+    let complex_data: [(usize, usize, ComplexNumeric); 6] = t
+        .as_slice()
+        .iter()
+        .take(6)
+        .map(|(r, c, v)| (*r, *c, Complex::new(*v, 0.0)))
+        .chain(std::iter::repeat((0, 0, Complex::default())))
+        .take(6)
+        .collect::<Vec<_>>()
+        .try_into()
+        .unwrap_or_else(|_| [(0, 0, Complex::default()); 6]);
+    Triples::new(&complex_data)
 }
 
 impl Element {
@@ -470,9 +487,17 @@ impl Element {
     /// Returns the AC triples. AC Triples are dependent on frequency f.
     pub(crate) fn get_ac_triples(&self, freq: Numeric) -> Option<Triples<ComplexNumeric, 6>> {
         match self {
-            Self::Diode(_) => None,
-            Self::Mos0(_) => None,
-            Self::Bjt0(_) => None,
+            Self::Diode(diode) => {
+                // Diode should be linearized before AC analysis
+                // Use triples() which checks ac_mode internally
+                Some(numeric_triples_to_complex(&diode.triples(&[])))
+            }
+            Self::Mos0(mos) => Some(triples4_to_6(mos.ac_triples())),
+            Self::Bjt0(bjt) => {
+                // BJT should be linearized before AC analysis
+                // Use triples() which checks ac_mode internally
+                Some(numeric_triples_to_complex(&bjt.triples(&[])))
+            }
             Self::Bjt1(_) => None,
             Self::Capacitor(cap) => Some(triples4_to_6(cap.ac_triples(freq))),
             Self::Inductor(ind) => Some(triples4_to_6(ind.ac_triples(freq))),
@@ -592,7 +617,7 @@ impl Element {
         }
         match self {
             Self::Diode(_) => None,
-            Self::Mos0(_) => None,
+            Self::Mos0(mos) => mos.triple_idx().map(to_vec),
             Self::Bjt0(_) => None,
             Self::Bjt1(_) => None,
             Self::Capacitor(cap) => cap.triple_idx().map(to_vec),

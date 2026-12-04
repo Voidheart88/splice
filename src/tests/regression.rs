@@ -437,13 +437,11 @@ L1 2 0 0.001
 /// **When** AC analysis is requested
 /// **Then** AC results should be present (requires small-signal linearization)
 #[test]
-#[ignore = "known issue: nonlinear devices not linearized for AC"]
 fn test_ac_with_nonlinear_device() {
     // Given: circuit with diode and AC source
     let netlist = r#"
-V1 0 in DC 0.7 AC 1.0
-D1 in 0 DMOD
-.model DMOD D
+V1 0 in 0.7 AC 1.0
+D1 in 0
 .ac 1000 10000 10
 "#;
 
@@ -453,9 +451,30 @@ D1 in 0 DMOD
     let mut simulator: Simulator<FaerSolver> = Simulator::from(sim);
     let results = simulator.run().expect("simulate");
 
-    // Then: AC results should be present
+    // Then: AC results should be present (requires small-signal linearization)
+    // Verify AC results are present
     let has_ac = results.results.iter().any(|r| matches!(r, Sim::Ac(_)));
-    assert!(has_ac, "AC results should be present");
+    assert!(has_ac, "AC analysis with diode should produce results");
+
+    // Verify results contain frequency points and all values are finite
+    results.results.iter().for_each(|result| {
+        if let Sim::Ac(points) = result {
+            assert!(
+                !points.is_empty(),
+                "AC sweep should produce frequency points"
+            );
+
+            // Verify all values are finite (not NaN or infinite)
+            for (_freq, vars) in points.iter() {
+                for (_var, value) in vars.iter() {
+                    assert!(
+                        value.re.is_finite() && value.im.is_finite(),
+                        "AC values should be finite"
+                    );
+                }
+            }
+        }
+    });
 }
 
 // ============================================================================

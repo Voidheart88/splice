@@ -14,6 +14,7 @@ pub struct Bjt0OptionsSerde {
     pub is: Numeric,
     pub n: Numeric,
     pub beta: Numeric,
+    pub early_voltage: Numeric,
 }
 
 /// `BJT1Options` for serialization
@@ -22,6 +23,7 @@ pub struct Bjt1OptionsSerde {
     pub is: Numeric,
     pub n: Numeric,
     pub beta: Numeric,
+    pub va: Numeric,
 }
 
 #[derive(Debug, Deserialize, Serialize)]
@@ -52,6 +54,7 @@ impl ProcessSerdeElement for SerdeBjt0 {
             is: opts.is,
             n: opts.n,
             beta: opts.beta,
+            early_voltage: opts.early_voltage,
         });
 
         let bjt = Bjt0Bundle::new(
@@ -75,6 +78,7 @@ impl ProcessSerdeElement for SerdeBjt1 {
             is: opts.is,
             n: opts.n,
             beta: opts.beta,
+            va: opts.va,
         });
 
         let bjt = Bjt1Bundle::new(

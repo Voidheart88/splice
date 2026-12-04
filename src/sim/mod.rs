@@ -100,6 +100,9 @@ use miette::Diagnostic;
 use num::{Complex, One, Zero};
 use thiserror::Error;
 
+use crate::models::bjt::BJTACParams;
+use crate::models::mosfet::MOSFETACParams;
+
 // Re-export for convenience
 pub use commands::SimulationCommand;
 pub use integration::IntegrationMethod;
@@ -683,6 +686,29 @@ const fn get_vsource_value(element: &mut Element) -> Option<Numeric> {
         Some(vs.value())
     } else {
         None
+    }
+}
+
+/// Small-signal parameters extracted from nonlinear devices
+pub(crate) struct SmallSignalParams {
+    pub(crate) diode_g: HashMap<String, Numeric>,
+    pub(crate) bjt_params: HashMap<String, BJTACParams>,
+    pub(crate) mos_params: HashMap<String, MOSFETACParams>,
+}
+
+impl SmallSignalParams {
+    pub(crate) fn new() -> Self {
+        Self {
+            diode_g: HashMap::new(),
+            bjt_params: HashMap::new(),
+            mos_params: HashMap::new(),
+        }
+    }
+}
+
+impl Default for SmallSignalParams {
+    fn default() -> Self {
+        Self::new()
     }
 }
 

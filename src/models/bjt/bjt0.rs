@@ -4,6 +4,14 @@ use super::super::*;
 use crate::models::terminal_utils::match_three_terminal;
 use crate::spot::*;
 
+/// Small-signal hybrid-π parameters for AC analysis
+#[derive(Debug, Clone, PartialEq, PartialOrd)]
+pub struct BJTACParams {
+    pub gm: Numeric,  // Transconductance
+    pub gpi: Numeric, // Base-emitter conductance (1/r_π)
+    pub go: Numeric,  // Output conductance (1/r_o)
+}
+
 /// A structure representing a BJT.
 #[derive(Debug, Clone, PartialEq, PartialOrd)]
 pub struct Bjt0Bundle {
@@ -12,6 +20,7 @@ pub struct Bjt0Bundle {
     collector: Option<Variable>,
     emitter: Option<Variable>,
     value: Bjt0Options,
+    ac_mode: Option<BJTACParams>, // Small-signal parameters (None = nonlinear mode)
 }
 
 /// An enum representing possible Bjt Ebers Moll options.
@@ -20,6 +29,7 @@ pub struct Bjt0Options {
     pub(crate) is: Numeric,
     pub(crate) n: Numeric,
     pub(crate) beta: Numeric,
+    pub(crate) early_voltage: Numeric, // Early voltage for output conductance
 }
 
 impl Default for Bjt0Options {
@@ -28,6 +38,7 @@ impl Default for Bjt0Options {
             is: 1e-14,
             n: 1.0,
             beta: 100.0,
+            early_voltage: 100.0, // Default Early voltage
         }
     }
 }
@@ -48,6 +59,7 @@ impl Bjt0Bundle {
             collector,
             emitter,
             value,
+            ac_mode: None,
         }
     }
 
@@ -70,8 +82,50 @@ impl Bjt0Bundle {
         self.name.clone()
     }
 
+    /// Set small-signal AC mode parameters
+    pub fn set_ac_mode(&mut self, params: BJTACParams) {
+        self.ac_mode = Some(params);
+    }
+
+    /// Clear AC mode, returning to nonlinear operation
+    pub fn clear_ac_mode(&mut self) {
+        self.ac_mode = None;
+    }
+
+    /// Check if the BJT is in AC mode
+    pub fn is_in_ac_mode(&self) -> bool {
+        self.ac_mode.is_some()
+    }
+
+    /// Compute small-signal hybrid-π parameters at operating point
+    pub fn small_signal_params(
+        &self,
+        _v_be: Numeric,
+        _v_ce: Numeric,
+        i_c: Numeric,
+        i_b: Numeric,
+    ) -> BJTACParams {
+        const VT: Numeric = 0.026; // Thermal voltage
+
+        let gm = i_c / VT;
+        let gpi = i_b / VT; // or gm / beta
+        let go = if self.value.early_voltage > 0.0 {
+            i_c / self.value.early_voltage
+        } else {
+            1e-6 // Default small output conductance
+        };
+
+        BJTACParams { gm, gpi, go }
+    }
+
     /// Returns NR Jacobian stamps for a simplified Ebers-Moll NPN BJT.
     pub fn triples(&self, x_vec: &[Numeric]) -> Triples<Numeric, 16> {
+        // Check for AC mode first
+        if let Some(params) = &self.ac_mode {
+            return self.ac_triples(params);
+        }
+
+        // Nonlinear mode: existing Ebers-Moll implementation
         use num::Zero;
 
         let v_base = self.b_idx().map_or_else(Numeric::zero, |idx| x_vec[idx]);
@@ -180,6 +234,68 @@ impl Bjt0Bundle {
             .first_only(move |b| Triples::new(&[(b, b, Numeric::zero())]))
             .second_only(move |c| Triples::new(&[(c, c, Numeric::zero())]))
             .third_only(move |e| Triples::new(&[(e, e, Numeric::zero())]))
+            .none(move || Triples::new(&[]))
+            .build()
+    }
+
+    /// Returns AC small-signal triples for hybrid-π model.
+    ///
+    /// The hybrid-π model consists of:
+    /// - Base-emitter conductance `gpi`
+    /// - Output conductance `go` between collector and emitter
+    /// - Voltage-controlled current source `gm * v_be` from collector to emitter
+    fn ac_triples(&self, params: &BJTACParams) -> Triples<Numeric, 16> {
+        // Copy parameters to avoid lifetime issues with closures
+        let gpi = params.gpi;
+        let go = params.go;
+        let gm = params.gm;
+
+        match_three_terminal(self.b_idx(), self.c_idx(), self.e_idx())
+            .all(move |b, c, e| {
+                // Base-emitter conductance (gpi): symmetric conductance pair
+                // [b,b,gpi], [e,e,gpi], [b,e,-gpi], [e,b,-gpi]
+                // Output conductance (go): symmetric conductance pair
+                // [c,c,go], [e,e,go], [c,e,-go], [e,c,-go]
+                // VCCS (gm): current from c to e controlled by v_be = v_b - v_e
+                // [c,b,gm], [c,e,-gm], [e,b,-gm], [e,e,gm]
+                Triples::new(&[
+                    // Base-emitter conductance
+                    (b, b, gpi),
+                    (e, e, gpi),
+                    (b, e, -gpi),
+                    (e, b, -gpi),
+                    // Collector-emitter output conductance
+                    (c, c, go),
+                    (e, e, go),
+                    (c, e, -go),
+                    (e, c, -go),
+                    // VCCS: gm * v_be from collector to emitter
+                    (c, b, gm),
+                    (c, e, -gm),
+                    (e, b, -gm),
+                    (e, e, gm),
+                ])
+            })
+            .first_second(move |b, c| {
+                // Base and collector connected, emitter grounded
+                Triples::new(&[
+                    (b, b, gpi),
+                    (c, c, go),
+                    // VCCS with emitter at ground
+                    (c, b, gm),
+                ])
+            })
+            .first_third(move |b, e| {
+                // Base and emitter connected, collector grounded
+                Triples::new(&[(b, b, gpi), (e, e, gpi), (b, e, -gpi), (e, b, -gpi)])
+            })
+            .second_third(move |c, e| {
+                // Collector and emitter connected, base grounded
+                Triples::new(&[(c, c, go), (e, e, go), (c, e, -go), (e, c, -go)])
+            })
+            .first_only(move |b| Triples::new(&[(b, b, gpi)]))
+            .second_only(move |c| Triples::new(&[(c, c, go)]))
+            .third_only(move |e| Triples::new(&[(e, e, gpi + go)]))
             .none(move || Triples::new(&[]))
             .build()
     }

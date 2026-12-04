@@ -18,14 +18,15 @@ pub struct DiodeBundle {
     anode: Option<Variable>,
     cathode: Option<Variable>,
     value: DiodeOptions,
+    ac_mode: Option<Numeric>, // Small-signal conductance (None = nonlinear mode)
 }
 
 /// An struct representing possible Diode options.
 #[derive(Debug, Clone, PartialEq, PartialOrd)]
 pub struct DiodeOptions {
-    is: Numeric,
-    n: Numeric,
-    rs: Option<Numeric>,
+    pub is: Numeric,
+    pub n: Numeric,
+    pub rs: Option<Numeric>,
 }
 
 impl Default for DiodeOptions {
@@ -66,6 +67,7 @@ impl DiodeBundle {
             anode,
             cathode,
             value,
+            ac_mode: None,
         }
     }
 
@@ -74,8 +76,69 @@ impl DiodeBundle {
         self.name.clone()
     }
 
+    /// Set small-signal AC mode with given conductance.
+    pub fn set_ac_mode(&mut self, g: Numeric) {
+        self.ac_mode = Some(g);
+    }
+
+    /// Clear AC mode, returning to nonlinear DC mode.
+    pub fn clear_ac_mode(&mut self) {
+        self.ac_mode = None;
+    }
+
+    /// Check if diode is in AC small-signal mode.
+    pub fn is_in_ac_mode(&self) -> bool {
+        self.ac_mode.is_some()
+    }
+
+    /// Compute small-signal conductance at operating point.
+    ///
+    /// Small-signal conductance g_d = dI/dV at the operating point.
+    /// For a diode: g_d = (I_S / (n * V_T)) * exp(V_D / (n * V_T))
+    /// In forward bias: g_d ≈ I_D / V_T
+    /// In reverse bias: g_d ≈ I_S / V_T (very small)
+    ///
+    /// # Arguments
+    ///
+    /// * `v_d` - Diode voltage (V)
+    /// * `i_d` - Diode current (A)
+    ///
+    /// # Returns
+    ///
+    /// Small-signal conductance in Siemens
+    pub fn small_signal_conductance(&self, _v_d: Numeric, i_d: Numeric) -> Numeric {
+        if i_d > Numeric::from(1e-12) {
+            // Forward bias: g_d = I_D / V_T
+            i_d / UT
+        } else {
+            // Reverse bias: use saturation current derivative
+            self.value.is / UT
+        }
+    }
+
     /// Returns a reference to the triples representing matrix A.
     pub fn triples(&self, x_vec: &[Numeric]) -> Triples<Numeric, 4> {
+        // Check AC mode first
+        if let Some(g) = self.ac_mode {
+            // AC mode: just a conductance
+            return match_two_terminal(
+                self.a_idx(),
+                self.c_idx(),
+                |a_idx, c_idx| {
+                    Triples::new(&[
+                        (a_idx, a_idx, g),
+                        (c_idx, c_idx, g),
+                        (a_idx, c_idx, -g),
+                        (c_idx, a_idx, -g),
+                    ])
+                },
+                |a_idx| Triples::new(&[(a_idx, a_idx, g)]),
+                |c_idx| Triples::new(&[(c_idx, c_idx, g)]),
+                || Triples::new(&[]),
+            );
+        }
+
+        // Nonlinear mode: existing implementation
         let a_voltage = self.a_idx().map_or_else(Numeric::zero, |idx| x_vec[idx]);
         let c_voltage = self.c_idx().map_or_else(Numeric::zero, |idx| x_vec[idx]);
         let v_diode = a_voltage - c_voltage;
@@ -167,6 +230,21 @@ impl DiodeBundle {
 
     pub fn c_idx(&self) -> Option<usize> {
         self.cathode.as_ref().map(|v| v.idx())
+    }
+
+    /// Returns the anode variable
+    pub const fn anode(&self) -> Option<&Variable> {
+        self.anode.as_ref()
+    }
+
+    /// Returns the cathode variable
+    pub const fn cathode(&self) -> Option<&Variable> {
+        self.cathode.as_ref()
+    }
+
+    /// Returns the diode options
+    pub const fn options(&self) -> &DiodeOptions {
+        &self.value
     }
 }
 
