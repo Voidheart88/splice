@@ -231,21 +231,17 @@ impl RSparseSolver {
 
         self.cplx_sprs.nzmax = entries.len();
 
-        // Build column pointer array using functional iterators
-        let cols: Vec<_> = entries.iter().map(|(_, c, _)| *c).collect();
-        let p = std::iter::once(0)
-            .chain(cols.iter().enumerate().flat_map(|(idx, &col)| {
-                let prev_col = cols.get(idx.wrapping_sub(1)).copied().unwrap_or(0);
-                let start = if idx == 0 { 0 } else { prev_col + 1 };
-                (start..=col).map(move |_| idx as isize)
-            }))
-            .chain(std::iter::repeat_n(
-                self.cplx_sprs.nzmax as isize,
-                self.cplx_sprs
-                    .n
-                    .saturating_sub(cols.last().copied().unwrap_or(0) + 1),
-            ))
-            .collect();
+        // Build column pointer array: p[j] = start index of column j
+        let mut p = vec![0; self.cplx_sprs.n + 1];
+        for (idx, (_, col, _)) in entries.iter().enumerate() {
+            p[col + 1] = idx as isize + 1;
+        }
+        // Fill in gaps for empty columns
+        for j in 0..self.cplx_sprs.n {
+            if p[j + 1] == 0 {
+                p[j + 1] = p[j];
+            }
+        }
 
         self.cplx_sprs.p = p;
         self.cplx_sprs.i = entries.iter().map(|(r, _, _)| *r).collect();
@@ -290,21 +286,17 @@ impl RSparseSolver {
 
         self.sprs.nzmax = entries.len();
 
-        // Build column pointer array using functional iterators
-        let cols: Vec<_> = entries.iter().map(|(_, c, _)| *c).collect();
-        let p = std::iter::once(0)
-            .chain(cols.iter().enumerate().flat_map(|(idx, &col)| {
-                let prev_col = cols.get(idx.wrapping_sub(1)).copied().unwrap_or(0);
-                let start = if idx == 0 { 0 } else { prev_col + 1 };
-                (start..=col).map(move |_| idx as isize)
-            }))
-            .chain(std::iter::repeat_n(
-                self.sprs.nzmax as isize,
-                self.sprs
-                    .n
-                    .saturating_sub(cols.last().copied().unwrap_or(0) + 1),
-            ))
-            .collect();
+        // Build column pointer array: p[j] = start index of column j
+        let mut p = vec![0; self.sprs.n + 1];
+        for (idx, (_, col, _)) in entries.iter().enumerate() {
+            p[col + 1] = idx as isize + 1;
+        }
+        // Fill in gaps for empty columns
+        for j in 0..self.sprs.n {
+            if p[j + 1] == 0 {
+                p[j + 1] = p[j];
+            }
+        }
 
         self.sprs.p = p;
 
