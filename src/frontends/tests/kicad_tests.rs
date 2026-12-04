@@ -2,17 +2,25 @@ use super::super::Frontend;
 use super::super::kicad::KicadFrontend;
 use crate::spot::Numeric;
 
+/// Test parsing KiCad schematic with single resistor
+///
+/// **Given** a KiCad schematic file containing one resistor (R1 = 10k)
+/// **When** the KiCad frontend parses the schematic file
+/// **Then** one resistor element is created with correct value and nodes
 #[test]
 fn test_kicad_parse_resistor() {
+    // Given: KiCad schematic file with single resistor
     let frontend = KicadFrontend::try_new_from_path(
         "src/frontends/tests/kicad_files/test_resistor.kicad_sch".to_string(),
     )
     .expect("Failed to create KiCad frontend");
 
+    // When: KiCad frontend parses the schematic
     let simulation = frontend
         .simulation()
         .expect("Failed to parse KiCad schematic");
 
+    // Then: verify parsed resistor element
     assert_eq!(simulation.elements.len(), 1, "Should have 1 element");
 
     // Check that we have a resistor
@@ -28,17 +36,25 @@ fn test_kicad_parse_resistor() {
     assert_eq!(simulation.variables.len(), 2, "Should have 2 nodes");
 }
 
+/// Test parsing KiCad schematic with multiple resistors
+///
+/// **Given** a KiCad schematic file containing two resistors (R1=1k, R2=2k)
+/// **When** the KiCad frontend parses the schematic file
+/// **Then** two resistor elements are created with correct values
 #[test]
 fn test_kicad_parse_multiple_resistors() {
+    // Given: KiCad schematic file with multiple resistors
     let frontend = KicadFrontend::try_new_from_path(
         "src/frontends/tests/kicad_files/test_multiple_resistors.kicad_sch".to_string(),
     )
     .expect("Failed to create KiCad frontend");
 
+    // When: KiCad frontend parses the schematic
     let simulation = frontend
         .simulation()
         .expect("Failed to parse KiCad schematic");
 
+    // Then: verify both resistors are parsed correctly
     assert_eq!(simulation.elements.len(), 2, "Should have 2 elements");
 
     // Verify we have two resistors
@@ -64,31 +80,53 @@ fn test_kicad_parse_multiple_resistors() {
     assert_eq!(simulation.variables.len(), 3, "Should have 3 nodes");
 }
 
+/// Test KiCad frontend rejects files with invalid extension
+///
+/// **Given** a file path with non-.kicad_sch extension
+/// **When** the KiCad frontend attempts to load the file
+/// **Then** an error is returned
 #[test]
 fn test_kicad_invalid_extension() {
+    // Given: file path with invalid extension
     let result = KicadFrontend::try_new_from_path("test.txt".to_string());
 
+    // Then: frontend rejects the file
     assert!(result.is_err(), "Should reject non-.kicad_sch files");
 }
 
+/// Test KiCad frontend rejects nonexistent files
+///
+/// **Given** a file path that does not exist
+/// **When** the KiCad frontend attempts to load the file
+/// **Then** an error is returned
 #[test]
 fn test_kicad_file_not_found() {
+    // Given: nonexistent file path
     let result = KicadFrontend::try_new_from_path("nonexistent.kicad_sch".to_string());
 
+    // Then: frontend rejects the file
     assert!(result.is_err(), "Should reject nonexistent files");
 }
 
+/// Test parsing KiCad RC circuit schematic
+///
+/// **Given** a KiCad schematic file containing resistor (R1) and capacitor (C1)
+/// **When** the KiCad frontend parses the schematic file
+/// **Then** resistor and capacitor elements are created with correct values
 #[test]
 fn test_kicad_parse_rc_circuit() {
+    // Given: KiCad schematic file with RC circuit
     let frontend = KicadFrontend::try_new_from_path(
         "src/frontends/tests/kicad_files/test_rc_circuit.kicad_sch".to_string(),
     )
     .expect("Failed to create KiCad frontend");
 
+    // When: KiCad frontend parses the schematic
     let simulation = frontend
         .simulation()
         .expect("Failed to parse KiCad schematic");
 
+    // Then: verify resistor and capacitor are parsed correctly
     assert_eq!(simulation.elements.len(), 2, "Should have 2 elements");
 
     let mut resistor_found = false;
@@ -115,17 +153,25 @@ fn test_kicad_parse_rc_circuit() {
     assert_eq!(simulation.variables.len(), 3, "Should have 3 nodes");
 }
 
+/// Test parsing KiCad RLC circuit schematic
+///
+/// **Given** a KiCad schematic file containing R, L, and C components
+/// **When** the KiCad frontend parses the schematic file
+/// **Then** resistor, inductor, and capacitor elements are created with correct values
 #[test]
 fn test_kicad_parse_rlc_circuit() {
+    // Given: KiCad schematic file with RLC circuit
     let frontend = KicadFrontend::try_new_from_path(
         "src/frontends/tests/kicad_files/test_rlc_circuit.kicad_sch".to_string(),
     )
     .expect("Failed to create KiCad frontend");
 
+    // When: KiCad frontend parses the schematic
     let simulation = frontend
         .simulation()
         .expect("Failed to parse KiCad schematic");
 
+    // Then: verify R, L, C elements are parsed correctly
     assert_eq!(simulation.elements.len(), 3, "Should have 3 elements");
 
     let mut resistor_found = false;
@@ -168,17 +214,25 @@ fn test_kicad_parse_rlc_circuit() {
     assert_eq!(simulation.variables.len(), 4, "Should have 4 nodes");
 }
 
+/// Test parsing KiCad voltage divider circuit
+///
+/// **Given** a KiCad schematic file with voltage source and two resistors
+/// **When** the KiCad frontend parses the schematic file
+/// **Then** voltage source and resistors are created with correct values and branch variable
 #[test]
 fn test_kicad_parse_voltage_divider() {
+    // Given: KiCad schematic file with voltage divider
     let frontend = KicadFrontend::try_new_from_path(
         "src/frontends/tests/kicad_files/test_voltage_divider.kicad_sch".to_string(),
     )
     .expect("Failed to create KiCad frontend");
 
+    // When: KiCad frontend parses the schematic
     let simulation = frontend
         .simulation()
         .expect("Failed to parse KiCad schematic");
 
+    // Then: verify voltage source and resistors are parsed correctly
     assert_eq!(
         simulation.elements.len(),
         3,
@@ -224,17 +278,25 @@ fn test_kicad_parse_voltage_divider() {
     );
 }
 
+/// Test parsing KiCad schematic with current source
+///
+/// **Given** a KiCad schematic file containing current source (I1) and resistor (R1)
+/// **When** the KiCad frontend parses the schematic file
+/// **Then** current source and resistor elements are created correctly
 #[test]
 fn test_kicad_parse_current_source() {
+    // Given: KiCad schematic file with current source
     let frontend = KicadFrontend::try_new_from_path(
         "src/frontends/tests/kicad_files/test_current_source.kicad_sch".to_string(),
     )
     .expect("Failed to create KiCad frontend");
 
+    // When: KiCad frontend parses the schematic
     let simulation = frontend
         .simulation()
         .expect("Failed to parse KiCad schematic");
 
+    // Then: verify current source and resistor are parsed correctly
     assert_eq!(
         simulation.elements.len(),
         2,
@@ -267,9 +329,14 @@ fn test_kicad_parse_current_source() {
     assert_eq!(simulation.variables.len(), 2, "Should have 2 nodes");
 }
 
+/// Test KiCad value parsing with various unit suffixes
+///
+/// **Given** various KiCad value strings with unit suffixes (k, n, u, meg, p, f)
+/// **When** the KiCad frontend parses each value string
+/// **Then** correct numeric values are returned
 #[test]
 fn test_kicad_value_parsing_with_suffixes() {
-    // Test various KiCad value formats
+    // Given: various KiCad value formats
     let assert_approx_eq = |actual: Numeric, expected: Numeric, msg: &str| {
         assert!(
             (actual - expected).abs() < expected * 1e-6,
@@ -280,6 +347,7 @@ fn test_kicad_value_parsing_with_suffixes() {
         );
     };
 
+    // When/Then: verify each value parses correctly
     assert_approx_eq(KicadFrontend::parse_value("10k").unwrap(), 10000.0, "10k");
     assert_approx_eq(KicadFrontend::parse_value("100n").unwrap(), 100e-9, "100n");
     assert_approx_eq(KicadFrontend::parse_value("1u").unwrap(), 1e-6, "1u");
@@ -294,17 +362,25 @@ fn test_kicad_value_parsing_with_suffixes() {
     assert_approx_eq(KicadFrontend::parse_value("1f").unwrap(), 1e-15, "1f");
 }
 
+/// Test parsing KiCad BJT amplifier circuit
+///
+/// **Given** a KiCad schematic file containing BJT transistor (Q1) with bias resistors
+/// **When** the KiCad frontend parses the schematic file
+/// **Then** BJT element is created with correct terminals and beta parameter
 #[test]
 fn test_kicad_parse_bjt_amplifier() {
+    // Given: KiCad schematic file with BJT amplifier
     let frontend = KicadFrontend::try_new_from_path(
         "src/frontends/tests/kicad_files/test_bjt_amplifier.kicad_sch".to_string(),
     )
     .expect("Failed to create KiCad frontend");
 
+    // When: KiCad frontend parses the schematic
     let simulation = frontend
         .simulation()
         .expect("Failed to parse KiCad schematic");
 
+    // Then: verify BJT element is parsed correctly
     // Should have 5 elements (Q1, V1, R1, R2, R3)
     assert_eq!(simulation.elements.len(), 5, "Should have 5 elements");
 
@@ -324,17 +400,25 @@ fn test_kicad_parse_bjt_amplifier() {
     assert!(bjt_found, "Should have Q1 BJT");
 }
 
+/// Test parsing KiCad MOSFET switch circuit
+///
+/// **Given** a KiCad schematic file containing MOSFET (M1) with bias components
+/// **When** the KiCad frontend parses the schematic file
+/// **Then** MOSFET element is created with correct gate, drain, and source terminals
 #[test]
 fn test_kicad_parse_mosfet_switch() {
+    // Given: KiCad schematic file with MOSFET switch
     let frontend = KicadFrontend::try_new_from_path(
         "src/frontends/tests/kicad_files/test_mosfet_switch.kicad_sch".to_string(),
     )
     .expect("Failed to create KiCad frontend");
 
+    // When: KiCad frontend parses the schematic
     let simulation = frontend
         .simulation()
         .expect("Failed to parse KiCad schematic");
 
+    // Then: verify MOSFET element is parsed correctly
     // Should have 4 elements (M1, V1, R1, R2)
     assert_eq!(simulation.elements.len(), 4, "Should have 4 elements");
 
@@ -356,17 +440,25 @@ fn test_kicad_parse_mosfet_switch() {
 // Note: SPICE directive parsing infrastructure is implemented in kicad.rs
 // Test omitted due to KiCad version-specific syntax variations
 
+/// Test parsing KiCad VCVS (voltage-controlled voltage source)
+///
+/// **Given** a KiCad schematic file containing VCVS element (E1)
+/// **When** the KiCad frontend parses the schematic file
+/// **Then** VCVS element is created with correct terminals and gain
 #[test]
 fn test_kicad_parse_vcvs() {
+    // Given: KiCad schematic file with VCVS
     let frontend = KicadFrontend::try_new_from_path(
         "src/frontends/tests/kicad_files/vcvs_test.kicad_sch".to_string(),
     )
     .expect("Failed to create KiCad frontend");
 
+    // When: KiCad frontend parses the schematic
     let simulation = frontend
         .simulation()
         .expect("Failed to parse KiCad schematic");
 
+    // Then: verify VCVS element is parsed correctly
     // Should have VCVS element
     let mut vcvs_found = false;
     for ele in &simulation.elements {
@@ -385,17 +477,25 @@ fn test_kicad_parse_vcvs() {
     assert!(vcvs_found, "Should have E1 VCVS");
 }
 
+/// Test parsing KiCad VCCS (voltage-controlled current source)
+///
+/// **Given** a KiCad schematic file containing VCCS element (G1)
+/// **When** the KiCad frontend parses the schematic file
+/// **Then** VCCS element is created with correct terminals and transconductance
 #[test]
 fn test_kicad_parse_vccs() {
+    // Given: KiCad schematic file with VCCS
     let frontend = KicadFrontend::try_new_from_path(
         "src/frontends/tests/kicad_files/vccs_test.kicad_sch".to_string(),
     )
     .expect("Failed to create KiCad frontend");
 
+    // When: KiCad frontend parses the schematic
     let simulation = frontend
         .simulation()
         .expect("Failed to parse KiCad schematic");
 
+    // Then: verify VCCS element is parsed correctly
     // Should have VCCS element
     let mut vccs_found = false;
     for ele in &simulation.elements {
@@ -414,17 +514,25 @@ fn test_kicad_parse_vccs() {
     assert!(vccs_found, "Should have G1 VCCS");
 }
 
+/// Test parsing KiCad CCCS (current-controlled current source)
+///
+/// **Given** a KiCad schematic file containing CCCS element (F1)
+/// **When** the KiCad frontend parses the schematic file
+/// **Then** CCCS element is created with correct terminals and gain
 #[test]
 fn test_kicad_parse_cccs() {
+    // Given: KiCad schematic file with CCCS
     let frontend = KicadFrontend::try_new_from_path(
         "src/frontends/tests/kicad_files/cccs_test.kicad_sch".to_string(),
     )
     .expect("Failed to create KiCad frontend");
 
+    // When: KiCad frontend parses the schematic
     let simulation = frontend
         .simulation()
         .expect("Failed to parse KiCad schematic");
 
+    // Then: verify CCCS element is parsed correctly
     // Should have CCCS element
     let mut cccs_found = false;
     for ele in &simulation.elements {
@@ -442,17 +550,25 @@ fn test_kicad_parse_cccs() {
     assert!(cccs_found, "Should have F1 CCCS");
 }
 
+/// Test parsing KiCad CCVS (current-controlled voltage source)
+///
+/// **Given** a KiCad schematic file containing CCVS element (H1)
+/// **When** the KiCad frontend parses the schematic file
+/// **Then** CCVS element is created with correct terminals and gain
 #[test]
 fn test_kicad_parse_ccvs() {
+    // Given: KiCad schematic file with CCVS
     let frontend = KicadFrontend::try_new_from_path(
         "src/frontends/tests/kicad_files/ccvs_test.kicad_sch".to_string(),
     )
     .expect("Failed to create KiCad frontend");
 
+    // When: KiCad frontend parses the schematic
     let simulation = frontend
         .simulation()
         .expect("Failed to parse KiCad schematic");
 
+    // Then: verify CCVS element is parsed correctly
     // Should have CCVS element
     let mut ccvs_found = false;
     for ele in &simulation.elements {
@@ -470,17 +586,25 @@ fn test_kicad_parse_ccvs() {
     assert!(ccvs_found, "Should have H1 CCVS");
 }
 
+/// Test parsing KiCad schematic with all four controlled source types
+///
+/// **Given** a KiCad schematic file containing VCVS, VCCS, CCCS, and CCVS
+/// **When** the KiCad frontend parses the schematic file
+/// **Then** all four controlled source elements are created with correct parameters
 #[test]
 fn test_kicad_parse_controlled_source_demo() {
+    // Given: KiCad schematic with all controlled source types
     let frontend = KicadFrontend::try_new_from_path(
         "src/frontends/tests/kicad_files/controlled_source_demo.kicad_sch".to_string(),
     )
     .expect("Failed to create KiCad frontend");
 
+    // When: KiCad frontend parses the schematic
     let simulation = frontend
         .simulation()
         .expect("Failed to parse KiCad schematic");
 
+    // Then: verify all four controlled sources are parsed correctly
     // Should have all four controlled source types
     let mut vcvs_found = false;
     let mut vccs_found = false;
@@ -515,17 +639,25 @@ fn test_kicad_parse_controlled_source_demo() {
     assert!(ccvs_found, "Should have H1 CCVS");
 }
 
+/// Test parsing KiCad RLC filter circuit
+///
+/// **Given** a KiCad schematic file containing RLC filter with voltage source
+/// **When** the KiCad frontend parses the schematic file
+/// **Then** voltage source, resistors, inductor, and capacitor are created
 #[test]
 fn test_kicad_parse_rlc_filter() {
+    // Given: KiCad schematic file with RLC filter
     let frontend = KicadFrontend::try_new_from_path(
         "src/frontends/tests/kicad_files/rlc_filter.kicad_sch".to_string(),
     )
     .expect("Failed to create KiCad frontend");
 
+    // When: KiCad frontend parses the schematic
     let simulation = frontend
         .simulation()
         .expect("Failed to parse KiCad schematic");
 
+    // Then: verify all elements are parsed correctly
     // Should have V, R, L, C elements
     let mut voltage_found = false;
     let mut resistors = 0;
@@ -558,17 +690,25 @@ fn test_kicad_parse_rlc_filter() {
     assert!(capacitor_found, "Should have C1");
 }
 
+/// Test parsing KiCad op-amp circuit modeled as VCVS
+///
+/// **Given** a KiCad schematic file with op-amp modeled as high-gain VCVS
+/// **When** the KiCad frontend parses the schematic file
+/// **Then** VCVS element with high gain (100000) is created
 #[test]
 fn test_kicad_parse_op_amp() {
+    // Given: KiCad schematic with op-amp circuit
     let frontend = KicadFrontend::try_new_from_path(
         "src/frontends/tests/kicad_files/op_amp_circuit.kicad_sch".to_string(),
     )
     .expect("Failed to create KiCad frontend");
 
+    // When: KiCad frontend parses the schematic
     let simulation = frontend
         .simulation()
         .expect("Failed to parse KiCad schematic");
 
+    // Then: verify op-amp VCVS is parsed correctly
     // Should have VCVS modeling op-amp with high gain
     let mut opamp_found = false;
     for ele in &simulation.elements {
@@ -583,17 +723,25 @@ fn test_kicad_parse_op_amp() {
     assert!(opamp_found, "Should have Eop VCVS (op-amp model)");
 }
 
+/// Test parsing KiCad schematic with global labels
+///
+/// **Given** a KiCad schematic file with global labels connecting multiple components
+/// **When** the KiCad frontend parses the schematic file
+/// **Then** all elements are created and global labels properly connect nets
 #[test]
 fn test_kicad_parse_global_labels() {
+    // Given: KiCad schematic file with global labels
     let frontend = KicadFrontend::try_new_from_path(
         "src/frontends/tests/kicad_files/global_labels_test.kicad_sch".to_string(),
     )
     .expect("Failed to create KiCad frontend");
 
+    // When: KiCad frontend parses the schematic
     let simulation = frontend
         .simulation()
         .expect("Failed to parse KiCad schematic");
 
+    // Then: verify all elements and global label connections
     // Should have 4 elements: V1, R1, R2, R3
     assert_eq!(simulation.elements.len(), 4, "Should have 4 elements");
 
@@ -647,17 +795,25 @@ fn test_kicad_parse_global_labels() {
     );
 }
 
+/// Test parsing KiCad schematic with hierarchical sheet
+///
+/// **Given** a KiCad schematic file with hierarchical sheet reference
+/// **When** the KiCad frontend parses the parent schematic file
+/// **Then** parent sheet elements are created (child sheet not recursively parsed)
 #[test]
 fn test_kicad_parse_hierarchical_sheet() {
+    // Given: KiCad schematic with hierarchical sheet
     let frontend = KicadFrontend::try_new_from_path(
         "src/frontends/tests/kicad_files/hierarchical_sheet_test.kicad_sch".to_string(),
     )
     .expect("Failed to create KiCad frontend");
 
+    // When: KiCad frontend parses the parent schematic
     let simulation = frontend
         .simulation()
         .expect("Failed to parse KiCad schematic");
 
+    // Then: verify parent sheet elements are parsed
     // Should have 3 elements in parent sheet: V1, R1, R2
     // (Child sheet is not recursively parsed in basic support)
     assert_eq!(
@@ -703,18 +859,25 @@ fn test_kicad_parse_hierarchical_sheet() {
     );
 }
 
+/// Test that KiCad global labels properly connect nets with same name
+///
+/// **Given** a KiCad schematic with global labels PWR, GND, and SIGNAL
+/// **When** the KiCad frontend parses the schematic
+/// **Then** global labels connect corresponding nets into single nodes
 #[test]
 fn test_kicad_global_label_connects_nets() {
-    // Test that global labels properly connect nets with the same name
+    // Given: KiCad schematic with global labels
     let frontend = KicadFrontend::try_new_from_path(
         "src/frontends/tests/kicad_files/global_labels_test.kicad_sch".to_string(),
     )
     .expect("Failed to create KiCad frontend");
 
+    // When: KiCad frontend parses the schematic
     let simulation = frontend
         .simulation()
         .expect("Failed to parse KiCad schematic");
 
+    // Then: verify global labels connect nets correctly
     // Global labels PWR and GND should be shared across components
     // The key test is that the simulation builds successfully with the correct node count
     // PWR connects V1+, R1+, and R3+ as one node
@@ -747,17 +910,25 @@ fn test_kicad_global_label_connects_nets() {
     assert!(has_signal, "Should have SIGNAL node");
 }
 
+/// Test parsing KiCad schematic with power symbols
+///
+/// **Given** a KiCad schematic file containing power symbols (VCC, GND)
+/// **When** the KiCad frontend parses the schematic file
+/// **Then** components are created and power nets are properly recognized
 #[test]
 fn test_kicad_parse_power_symbols() {
+    // Given: KiCad schematic file with power symbols
     let frontend = KicadFrontend::try_new_from_path(
         "src/frontends/tests/kicad_files/power_symbols_test.kicad_sch".to_string(),
     )
     .expect("Failed to create KiCad frontend");
 
+    // When: KiCad frontend parses the schematic
     let simulation = frontend
         .simulation()
         .expect("Failed to parse KiCad schematic");
 
+    // Then: verify components and power nets are parsed
     // Should have V1, R1, and potentially other components
     // Power flags are parsed but don't create simulation elements
     assert!(
@@ -807,17 +978,25 @@ fn test_kicad_parse_power_symbols() {
     );
 }
 
+/// Test parsing KiCad schematic with no-connect markers
+///
+/// **Given** a KiCad schematic file containing no-connect markers on unused pins
+/// **When** the KiCad frontend parses the schematic file
+/// **Then** components are created and no-connect markers are properly handled
 #[test]
 fn test_kicad_parse_no_connect_markers() {
+    // Given: KiCad schematic file with no-connect markers
     let frontend = KicadFrontend::try_new_from_path(
         "src/frontends/tests/kicad_files/no_connect_test.kicad_sch".to_string(),
     )
     .expect("Failed to create KiCad frontend");
 
+    // When: KiCad frontend parses the schematic
     let simulation = frontend
         .simulation()
         .expect("Failed to parse KiCad schematic");
 
+    // Then: verify components are parsed and no-connect markers handled
     // Should have all components: R1, R2, C1, L1, Q1
     // No-connect markers are parsed but don't affect simulation elements
     // Note: This test verifies that parsing succeeds with no-connect markers present
@@ -864,21 +1043,27 @@ fn test_kicad_parse_no_connect_markers() {
     );
 }
 
+/// Test that KiCad no-connect markers are properly recognized
+///
+/// **Given** a KiCad schematic file with pins marked as no-connect
+/// **When** the KiCad frontend parses the schematic
+/// **Then** parsing succeeds without errors and produces valid simulation
 #[test]
 fn test_kicad_no_connect_prevents_warnings() {
-    // Test that no-connect markers are properly recognized and don't cause issues
+    // Given: KiCad schematic with no-connect markers
     let frontend = KicadFrontend::try_new_from_path(
         "src/frontends/tests/kicad_files/no_connect_test.kicad_sch".to_string(),
     )
     .expect("Failed to create KiCad frontend");
 
+    // When: KiCad frontend parses the schematic
     // This test verifies that parsing succeeds without errors
     // even when pins are marked as no-connect
     let simulation = frontend
         .simulation()
         .expect("Parsing should succeed with no-connect markers");
 
-    // Verify the simulation is valid
+    // Then: verify the simulation is valid
     assert!(!simulation.elements.is_empty(), "Should have elements");
     assert!(!simulation.variables.is_empty(), "Should have variables");
 }

@@ -68,8 +68,16 @@ fn test_simple_2x2_system() -> Result<(), String> {
     Ok(())
 }
 
+/// Test solver consistency for a 2x2 system
+///
+/// **Given** multiple solvers with the same 2x2 linear system
+/// **When** all solvers solve the system
+/// **Then** they should produce consistent results within tolerance
 #[test]
 fn test_2x2_system_consistency() {
+    // Given: multiple solvers with the same 2x2 linear system
+    // When: all solvers solve the system
+    // Then: they should produce consistent results within tolerance
     test_simple_2x2_system().unwrap();
 }
 
@@ -154,8 +162,16 @@ fn test_simple_3x3_system() -> Result<(), String> {
     Ok(())
 }
 
+/// Test solver consistency for a 3x3 system
+///
+/// **Given** multiple solvers with the same 3x3 diagonal-dominant system
+/// **When** all solvers solve the system
+/// **Then** they should produce consistent results within tolerance
 #[test]
 fn test_3x3_system_consistency() {
+    // Given: multiple solvers with the same 3x3 diagonal-dominant system
+    // When: all solvers solve the system
+    // Then: they should produce consistent results within tolerance
     test_simple_3x3_system().unwrap();
 }
 
@@ -249,8 +265,16 @@ fn test_ill_conditioned_consistency_helper() -> Result<(), String> {
     Ok(())
 }
 
+/// Test solver consistency for ill-conditioned matrices
+///
+/// **Given** multiple solvers with an ill-conditioned matrix
+/// **When** all solvers attempt to solve the system
+/// **Then** they should either all succeed with similar results or some may detect singularity
 #[test]
 fn test_ill_conditioned_consistency() {
+    // Given: multiple solvers with an ill-conditioned matrix
+    // When: all solvers attempt to solve the system
+    // Then: they should either all succeed with similar results or some may detect singularity
     test_ill_conditioned_consistency_helper().unwrap();
 }
 
@@ -347,8 +371,16 @@ fn test_circuit_like_system() -> Result<(), String> {
     Ok(())
 }
 
+/// Test solver consistency for a circuit-like system
+///
+/// **Given** multiple solvers with a circuit-like linear system
+/// **When** all solvers solve the system
+/// **Then** they should produce consistent results
 #[test]
 fn test_circuit_like_system_consistency() {
+    // Given: multiple solvers with a circuit-like linear system
+    // When: all solvers solve the system
+    // Then: they should produce consistent results
     test_circuit_like_system().unwrap();
 }
 
@@ -431,12 +463,24 @@ fn test_sparse_system_consistency_helper() -> Result<(), String> {
     Ok(())
 }
 
+/// Test solver consistency for sparse systems
+///
+/// **Given** multiple solvers with the same sparse 4x4 system
+/// **When** all solvers solve the system
+/// **Then** they should produce consistent results within tolerance
 #[test]
 fn test_sparse_system_consistency() {
+    // Given: multiple solvers with the same sparse 4x4 system
+    // When: all solvers solve the system
+    // Then: they should produce consistent results within tolerance
     test_sparse_system_consistency_helper().unwrap();
 }
 
 /// Test performance consistency - all solvers should have reasonable performance
+///
+/// **Given** multiple solvers with varying system sizes
+/// **When** each solver solves multiple iterations of each size
+/// **Then** performance should be measured and logged (ignored by default)
 #[test]
 #[ignore = "Performance test - run manually"]
 fn test_performance_consistency() {

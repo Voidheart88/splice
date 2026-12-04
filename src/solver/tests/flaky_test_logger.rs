@@ -231,9 +231,18 @@ pub fn validate_solver_result(
 mod tests {
     use super::*;
 
+    /// FlakyTestLogger Creation Test
+    ///
+    /// **Given** a FlakyTestLogger construction
+    /// **When** logger is created
+    /// **Then** creation succeeds without panic (enabled state may vary)
     #[test]
     fn test_logger_creation() {
+        // Given: logger construction
         let logger = FlakyTestLogger::new();
+
+        // When: logger created
+        // Then: no panic, enabled state is valid
         assert!(logger.enabled || !logger.enabled); // Just verify it doesn't panic
     }
 }

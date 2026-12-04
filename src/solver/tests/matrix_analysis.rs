@@ -205,16 +205,23 @@ pub fn generate_test_matrix_with_condition(
 mod tests {
     use super::*;
 
+    /// Test condition number estimation for identity matrix
+    ///
+    /// **Given** a 3x3 identity matrix
+    /// **When** estimate_condition_number() is called
+    /// **Then** the condition number should be approximately 1
     #[test]
     fn test_condition_number_identity() {
-        // Identity matrix should have condition number ≈ 1
+        // Given: a 3x3 identity matrix
         let identity = vec![
             vec![1.0, 0.0, 0.0],
             vec![0.0, 1.0, 0.0],
             vec![0.0, 0.0, 1.0],
         ];
 
+        // When: estimate_condition_number() is called
         let cond = estimate_condition_number(&identity);
+        // Then: the condition number should be approximately 1
         assert!(
             cond > 0.5 && cond < 2.0,
             "Identity condition number should be ~1, got {}",
@@ -222,30 +229,44 @@ mod tests {
         );
     }
 
+    /// Test ill-conditioned matrix detection
+    ///
+    /// **Given** a matrix with a very small diagonal element (1e-12)
+    /// **When** is_ill_conditioned() is called with threshold 1e10
+    /// **Then** it should return true
     #[test]
     fn test_ill_conditioned_detection() {
-        // Create ill-conditioned matrix
+        // Given: a matrix with a very small diagonal element (1e-12)
         let ill_cond = vec![
             vec![1.0, 0.0, 0.0],
             vec![0.0, 1e-12, 0.0],
             vec![0.0, 0.0, 1.0],
         ];
 
+        // When: is_ill_conditioned() is called with threshold 1e10
+        // Then: it should return true
         assert!(
             is_ill_conditioned(&ill_cond, 1e10),
             "Should detect ill-conditioned matrix"
         );
     }
 
+    /// Test well-conditioned matrix detection
+    ///
+    /// **Given** a diagonally dominant matrix
+    /// **When** is_ill_conditioned() is called with threshold 1e10
+    /// **Then** it should return false
     #[test]
     fn test_well_conditioned() {
-        // Create well-conditioned matrix
+        // Given: a diagonally dominant matrix
         let well_cond = vec![
             vec![2.0, 0.1, 0.1],
             vec![0.1, 2.0, 0.1],
             vec![0.1, 0.1, 2.0],
         ];
 
+        // When: is_ill_conditioned() is called with threshold 1e10
+        // Then: it should return false
         assert!(
             !is_ill_conditioned(&well_cond, 1e10),
             "Should be well-conditioned"

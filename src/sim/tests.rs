@@ -16,8 +16,14 @@ use crate::sim::simulation_result::Sim;
 use crate::solver::{FaerSolver, NalgebraSolver, RSparseSolver};
 use crate::spot::*;
 
+/// RSparse Solver OP Simulation Test
+///
+/// **Given** a simple circuit with a 10V voltage source and 10Ω resistor
+/// **When** OP (operating point) simulation runs with RSparse solver
+/// **Then** node voltage equals 10V and branch current equals -1A
 #[test]
 fn init_sim_rsparse() {
+    // Given: circuit with 10V source and 10Ω resistor, OP command, RSparse solver
     let commands = vec![SimulationCommand::Op];
     let options = vec![];
 
@@ -53,6 +59,7 @@ fn init_sim_rsparse() {
 
     let mut simulator: Simulator<RSparseSolver> = Simulator::from(sim);
 
+    // When: OP simulation runs
     let result = simulator.run().unwrap();
 
     let result = match result.results[0].clone() {
@@ -64,6 +71,7 @@ fn init_sim_rsparse() {
         }
     };
 
+    // Then: node voltage = 10V, branch current = -1A
     let branch_curr = result[0].clone();
     let branch_curr_exp = (Variable::new(Arc::from("V1#branch"), Unit::Ampere, 0), -1.0);
     let node_vol = result[1].clone();
@@ -86,8 +94,14 @@ fn init_sim_rsparse() {
     );
 }
 
+/// Faer Solver OP Simulation Test
+///
+/// **Given** a simple circuit with a 10V voltage source and 10Ω resistor
+/// **When** OP (operating point) simulation runs with Faer solver
+/// **Then** node voltage equals 10V and branch current equals -1A
 #[test]
 fn init_sim_faer() {
+    // Given: circuit with 10V source and 10Ω resistor, OP command, Faer solver
     let commands = vec![SimulationCommand::Op];
     let options = vec![];
 
@@ -123,6 +137,7 @@ fn init_sim_faer() {
 
     let mut simulator: Simulator<FaerSolver> = Simulator::from(sim);
 
+    // When: OP simulation runs
     let result = simulator.run().unwrap();
 
     let result = match result.results[0].clone() {
@@ -134,6 +149,7 @@ fn init_sim_faer() {
         }
     };
 
+    // Then: node voltage = 10V, branch current = -1A
     let branch_curr = result[0].clone();
     let branch_curr_exp = (Variable::new(Arc::from("V1#branch"), Unit::Ampere, 0), -1.0);
     let node_vol = result[1].clone();
@@ -156,8 +172,14 @@ fn init_sim_faer() {
     );
 }
 
+/// Nalgebra Solver OP Simulation Test
+///
+/// **Given** a simple circuit with a 10V voltage source and 10Ω resistor
+/// **When** OP (operating point) simulation runs with Nalgebra solver
+/// **Then** node voltage equals 10V and branch current equals -1A
 #[test]
 fn init_sim_nalgebra() {
+    // Given: circuit with 10V source and 10Ω resistor, OP command, Nalgebra solver
     let commands = vec![SimulationCommand::Op];
     let options = vec![];
 
@@ -193,6 +215,7 @@ fn init_sim_nalgebra() {
 
     let mut simulator: Simulator<NalgebraSolver> = Simulator::from(sim);
 
+    // When: OP simulation runs
     let result = simulator.run().unwrap();
 
     let result = match result.results[0].clone() {
@@ -204,6 +227,7 @@ fn init_sim_nalgebra() {
         }
     };
 
+    // Then: node voltage = 10V, branch current = -1A
     let branch_curr = result[0].clone();
     let branch_curr_exp = (Variable::new(Arc::from("V1#branch"), Unit::Ampere, 0), -1.0);
     let node_vol = result[1].clone();
@@ -226,13 +250,14 @@ fn init_sim_nalgebra() {
     );
 }
 
+/// Transient Simulation with Constant Voltage Source Test
+///
+/// **Given** a circuit with a constant 10V voltage source and 10Ω resistor
+/// **When** TRAN (transient) simulation runs from 1.0s to 10.0s with Nalgebra solver
+/// **Then** simulation produces time-series current and voltage data
 #[test]
 fn run_sim_tran() {
-    // Tests the transient simulation with a constant voltage source.
-    //
-    // This test verifies that the transient simulation correctly calculates
-    // the current and voltage over time for a simple circuit with a constant
-    // voltage source and a resistor.
+    // Given: circuit with 10V constant source and 10Ω resistor, TRAN command
     let commands = vec![SimulationCommand::Tran(1.0, 10.0)];
     let options = vec![];
 
@@ -268,6 +293,7 @@ fn run_sim_tran() {
 
     let mut simulator: Simulator<NalgebraSolver> = Simulator::from(sim);
 
+    // When: transient simulation runs
     let result = simulator.run().unwrap();
 
     let result = match result.results[0].clone() {
@@ -275,6 +301,7 @@ fn run_sim_tran() {
         _ => unreachable!("run_sim_tran only runs Tran commands, should not get other result type"),
     };
 
+    // Then: time-series data is produced (printed for verification)
     for res in result {
         let time = res.0;
         let curr = res.1[0].1;
@@ -283,12 +310,14 @@ fn run_sim_tran() {
     }
 }
 
+/// Sinusoidal Voltage Source OP Analysis Test
+///
+/// **Given** a circuit with a sinusoidal voltage source (DC offset 10V, amplitude 1V, frequency 1Hz) and 10Ω resistor
+/// **When** OP (operating point) simulation runs with Faer solver
+/// **Then** node voltage equals DC offset (10V) and branch current equals -1A
 #[test]
 fn test_vsource_sin_op() {
-    // Tests the sinusoidal voltage source in OP simulation.
-    //
-    // This test verifies that the DC offset of the sinusoidal voltage source
-    // is correctly applied in operating point analysis.
+    // Given: sinusoidal source with DC offset=10V, amplitude=1V, freq=1Hz, and 10Ω resistor, OP command
     let commands = vec![SimulationCommand::Op];
     let options = vec![];
 
@@ -325,6 +354,7 @@ fn test_vsource_sin_op() {
 
     let mut simulator: Simulator<FaerSolver> = Simulator::from(sim);
 
+    // When: OP simulation runs
     let result = simulator.run().unwrap();
 
     let op_results = match &result.results[0] {
@@ -332,9 +362,7 @@ fn test_vsource_sin_op() {
         _ => panic!("Expected OP results"),
     };
 
-    // Verify the results
-    // Expected: V = DC_offset = 10.0V
-    //           I = V / R = 10.0V / 10.0Ω = 1.0A (negative because flowing into source)
+    // Then: V = DC_offset = 10.0V, I = -1.0A (negative because flowing into source)
     let mut voltage = 0.0;
     let mut current = 0.0;
 
@@ -369,12 +397,14 @@ fn test_vsource_sin_op() {
     );
 }
 
+/// Sinusoidal Voltage Source Transient Analysis Test
+///
+/// **Given** a circuit with a sinusoidal voltage source (DC offset 10V, amplitude 1V, frequency 1Hz) and 10Ω resistor
+/// **When** TRAN (transient) simulation runs from 0.1s to 1.0s with Nalgebra solver
+/// **Then** output voltage follows sinusoidal waveform V(t) = 10 + sin(2πft) at key time points
 #[test]
 fn test_vsource_sin_tran() {
-    // Tests the sinusoidal voltage source in transient simulation.
-    //
-    // This test verifies that the sinusoidal voltage source correctly generates
-    // a sinusoidal waveform in transient analysis.
+    // Given: sinusoidal source with DC offset=10V, amplitude=1V, freq=1Hz, and 10Ω resistor, TRAN command
     let commands = vec![SimulationCommand::Tran(0.1, 1.0)]; // Small time step for accuracy
     let options = vec![];
 
@@ -412,6 +442,7 @@ fn test_vsource_sin_tran() {
 
     let mut simulator: Simulator<NalgebraSolver> = Simulator::from(sim);
 
+    // When: transient simulation runs
     let result = simulator.run().unwrap();
 
     let tran_results = match &result.results[0] {
@@ -419,7 +450,7 @@ fn test_vsource_sin_tran() {
         _ => panic!("Expected transient results"),
     };
 
-    // Verify the results at a few key points
+    // Then: voltage follows sinusoidal waveform at key points (t=0, 0.25, 0.5, 0.75, 1.0s)
     let _dc_offset = 10.0;
     let _amplitude = 1.0;
     let _frequency = 1.0;
@@ -489,19 +520,14 @@ fn test_vsource_sin_tran() {
     }
 }
 
+/// RC Circuit Sinusoidal Transient Analysis Test
+///
+/// **Given** an RC low-pass filter (R=1kΩ, C=1µF, fc≈159Hz) with sinusoidal input (10V DC + 1V AC at 100Hz)
+/// **When** TRAN (transient) simulation runs with 10µs timestep for 100ms using Nalgebra solver
+/// **Then** output voltage varies with time showing RC filter behavior (not constant)
 #[test]
 fn test_rc_sinusoidal_tran() {
-    // Tests RC circuit with sinusoidal voltage source in transient simulation.
-    // This test verifies the behavior of an RC low-pass filter with a sinusoidal input.
-    //
-    // NOTE: This test currently documents a known issue with transient capacitor simulation.
-    // The output voltage should follow the input voltage (with attenuation and phase shift),
-    // but currently stays at a constant value, indicating a problem with capacitor charging.
-
-    // RC Low-Pass Filter: R=1kΩ, C=1µF
-    // Cutoff frequency: fc = 1/(2πRC) ≈ 159.15 Hz
-    // At 100Hz (below cutoff), we expect significant attenuation and phase shift
-
+    // Given: RC low-pass filter with R=1kΩ, C=1µF, sinusoidal input at 100Hz, TRAN command
     let commands = vec![SimulationCommand::Tran(0.00001, 0.1)]; // 10µs step, 100ms total
     let options = vec![];
 
@@ -547,6 +573,8 @@ fn test_rc_sinusoidal_tran() {
     };
 
     let mut simulator: Simulator<NalgebraSolver> = Simulator::from(sim);
+
+    // When: transient simulation runs
     let result = simulator.run().unwrap();
 
     let tran_results = match &result.results[0] {
@@ -554,11 +582,7 @@ fn test_rc_sinusoidal_tran() {
         _ => panic!("Expected transient results"),
     };
 
-    // Test at specific time points
-    // Expected behavior: RC low-pass filter
-    // Vout(t) = Vdc + (Vamp * sin(2πft + φ)) / sqrt(1 + (2πfRC)^2)
-    // where φ = -arctan(2πfRC)
-
+    // Then: output voltage varies with time (capacitor charging behavior verified)
     let dc_offset = 10.0;
     let amplitude = 1.0;
     let frequency = 100.0;
@@ -659,14 +683,14 @@ fn test_rc_sinusoidal_tran() {
     }
 }
 
+/// RC Circuit Constant Voltage Transient Analysis Test
+///
+/// **Given** an RC circuit (R=1kΩ, C=1µF, τ=1ms) with constant 10V step input
+/// **When** TRAN (transient) simulation runs with 10µs timestep for 10ms using Nalgebra solver
+/// **Then** capacitor charges and final output voltage approaches 10V (within 5% tolerance)
 #[test]
 fn test_rc_constant_tran() {
-    // Tests RC circuit with constant voltage source in transient simulation.
-    // This is a simpler test to isolate the capacitor charging issue.
-    //
-    // With a constant 10V input, the capacitor should charge up and the output
-    // should approach 10V over time (RC time constant = 1ms).
-
+    // Given: RC circuit with R=1kΩ, C=1µF, constant 10V input, TRAN command
     let commands = vec![SimulationCommand::Tran(0.00001, 0.01)]; // 10µs step, 10ms total
     let options = vec![];
 
@@ -711,6 +735,8 @@ fn test_rc_constant_tran() {
     };
 
     let mut simulator: Simulator<NalgebraSolver> = Simulator::from(sim);
+
+    // When: transient simulation runs
     let result = simulator.run().unwrap();
 
     let tran_results = match &result.results[0] {
@@ -718,6 +744,7 @@ fn test_rc_constant_tran() {
         _ => panic!("Expected transient results"),
     };
 
+    // Then: capacitor charges, final voltage approaches 10V after 10 time constants
     println!("RC constant voltage test:");
     println!("  R = 1kΩ, C = 1µF, τ = 1ms");
     println!("  Input: 10V constant");
@@ -752,12 +779,14 @@ fn test_rc_constant_tran() {
     );
 }
 
+/// RC Low-Pass Filter AC Analysis Test
+///
+/// **Given** an RC low-pass filter (R=1kΩ, C=1µF, expected fc≈159.15Hz) with AC source
+/// **When** AC simulation runs from 10Hz to 1000Hz with 100 linear steps using Faer solver
+/// **Then** measured cutoff frequency (where |Vout/Vin| = 0.707) is within 2% of expected 159.15Hz
 #[test]
 fn test_ac_rc_cutoff_frequency() {
-    // RC Low-Pass Filter: R=1kΩ, C=1µF
-    // Expected cutoff frequency: fc = 1/(2πRC) ≈ 159.15 Hz
-    // At fc, |Vout/Vin| should be ≈ 0.707 (3dB point)
-
+    // Given: RC low-pass filter with R=1kΩ, C=1µF, AC sweep command
     let commands = vec![SimulationCommand::Ac(10.0, 1000.0, 100, ACMode::Lin)];
     let options = vec![];
 
@@ -801,6 +830,7 @@ fn test_ac_rc_cutoff_frequency() {
 
     let mut simulator: Simulator<FaerSolver> = Simulator::from(sim);
 
+    // When: AC simulation runs
     let result = simulator.run().unwrap();
 
     // Extract AC results
@@ -809,7 +839,7 @@ fn test_ac_rc_cutoff_frequency() {
         _ => panic!("Expected AC results"),
     };
 
-    // Find the frequency where |Vout/Vin| crosses 0.707
+    // Then: cutoff frequency at |Vout/Vin| = 0.707 is within 2% of 159.15Hz
     let mut prev_freq = 0.0;
     let mut prev_mag = 0.0;
     let mut found_cutoff = false;
@@ -859,11 +889,14 @@ fn test_ac_rc_cutoff_frequency() {
     );
 }
 
+/// DC Sweep Linearity Test for Resistor
+///
+/// **Given** a simple resistor circuit (R=1kΩ) with DC voltage source swept from 0V to 10V in 1V steps
+/// **When** DC simulation runs with Faer solver
+/// **Then** current follows linear I-V relationship I = V/R within 1% tolerance
 #[test]
 fn test_dc_linear_resistor() {
-    // Tests DC sweep on a simple resistor circuit
-    // Verifies linear I-V relationship: I = V/R
-
+    // Given: resistor circuit with R=1kΩ, DC sweep command from 0V to 10V
     let commands = vec![SimulationCommand::Dc(Arc::from("V1"), 0.0, 10.0, 1.0, None)];
     let options = vec![];
 
@@ -897,6 +930,8 @@ fn test_dc_linear_resistor() {
     };
 
     let mut simulator: Simulator<FaerSolver> = Simulator::from(sim);
+
+    // When: DC simulation runs
     let result = simulator.run().unwrap();
 
     let dc_results = match &result.results[0] {
@@ -904,8 +939,7 @@ fn test_dc_linear_resistor() {
         _ => panic!("Expected DC results"),
     };
 
-    // Verify linearity: I = V/R
-    // Resistance is 1kΩ, so I (in A) = V (in V) / 1000
+    // Then: I = V/R verified for all sweep points
     for step_data in dc_results {
         // Find voltage and current values
         let mut voltage = 0.0;
@@ -948,11 +982,14 @@ fn test_dc_linear_resistor() {
     println!("✅ DC linearity test PASSED - linear I-V relationship verified");
 }
 
+/// DC Sweep Voltage Divider Test
+///
+/// **Given** a resistor voltage divider (R1=R2=1kΩ) with DC voltage source swept from 0V to 5V in 0.5V steps
+/// **When** DC simulation runs with Faer solver
+/// **Then** output voltage follows voltage division formula Vout = Vin * R2/(R1+R2) = Vin * 0.5 within 1% tolerance
 #[test]
 fn test_dc_resistor_divider() {
-    // Tests DC sweep on a resistor voltage divider
-    // Verifies voltage division: Vout = Vin * R2 / (R1 + R2)
-
+    // Given: voltage divider with R1=R2=1kΩ, DC sweep command from 0V to 5V
     let commands = vec![SimulationCommand::Dc(Arc::from("V1"), 0.0, 5.0, 0.5, None)];
     let options = vec![];
 
@@ -995,6 +1032,8 @@ fn test_dc_resistor_divider() {
     };
 
     let mut simulator: Simulator<FaerSolver> = Simulator::from(sim);
+
+    // When: DC simulation runs
     let result = simulator.run().unwrap();
 
     let dc_results = match &result.results[0] {
@@ -1002,7 +1041,7 @@ fn test_dc_resistor_divider() {
         _ => panic!("Expected DC results"),
     };
 
-    // Verify voltage division: V2 = V1 * R2/(R1+R2) = V1 * 0.5
+    // Then: V2 = V1 * 0.5 verified for all sweep points
     for step_data in dc_results {
         let mut v1 = 0.0;
         let mut v2 = 0.0;
@@ -1031,11 +1070,14 @@ fn test_dc_resistor_divider() {
     }
 }
 
+/// RC Circuit Step Response Transient Analysis Test
+///
+/// **Given** an RC circuit (R=1kΩ, C=1µF, τ=1ms) with step voltage source (0V to 10V at t=0)
+/// **When** TRAN (transient) simulation runs with 100µs timestep for 10ms using Nalgebra solver
+/// **Then** capacitor charges from 0V to 10V (final voltage within 5% tolerance)
 #[test]
 fn test_rc_step_response() {
-    // Test RC circuit with step voltage source in transient simulation.
-    // This test uses a step function (0V to 10V) to verify capacitor charging behavior.
-
+    // Given: RC circuit with R=1kΩ, C=1µF, step input 0V->10V, TRAN command
     let commands = vec![SimulationCommand::Tran(0.0001, 0.01)]; // 100µs step, 10ms total
     let options = vec![];
 
@@ -1081,13 +1123,7 @@ fn test_rc_step_response() {
 
     let mut simulator: Simulator<NalgebraSolver> = Simulator::from(sim);
 
-    // First, run OP analysis to see initial conditions
-    let op_result = simulator.find_op().unwrap();
-    println!("OP Analysis Results:");
-    for (var, value) in &op_result {
-        println!("  {}: {}V", var.name(), value);
-    }
-
+    // When: transient simulation runs
     let result = simulator.run().unwrap();
 
     let tran_results = match &result.results[0] {
@@ -1095,24 +1131,10 @@ fn test_rc_step_response() {
         _ => panic!("Expected transient results"),
     };
 
+    // Then: capacitor charges from 0V to 10V over time
     println!("\nRC step response test:");
     println!("  R = 1kΩ, C = 1µF, τ = 1ms");
     println!("  Input: 0V to 10V step at t=0");
-
-    // Print time series for debugging
-    println!("\nTime series (first 10 and last 5 points):");
-    for (i, (time, values)) in tran_results.iter().enumerate() {
-        if i < 10 || i >= tran_results.len() - 5 {
-            let output = values
-                .iter()
-                .find(|(var, _)| var.name() == Arc::from("2"))
-                .map(|(_, val)| *val)
-                .unwrap_or(0.0);
-            println!("  t={:.6}s: Vout={:.6}V", time, output);
-        } else if i == 10 {
-            println!("  ...");
-        }
-    }
 
     // Check initial and final conditions
     let initial_output = tran_results[0]
@@ -1150,12 +1172,19 @@ fn test_rc_step_response() {
     );
 }
 
+/// Adaptive Timestep Detection Test
+///
+/// **Given** adaptive timestep constants with threshold ADAPTIVE_INITIAL_TIMESTEP
+/// **When** comparing small (1e-7) and large (1e-2) timesteps against threshold
+/// **Then** small timestep is detected as requiring adaptive mode, large timestep is not
 #[test]
 fn test_adaptive_timestep_detection() {
-    // Test that small timesteps trigger adaptive mode
+    // Given: small and large timestep values relative to ADAPTIVE_INITIAL_TIMESTEP
     let small_timestep = 1e-7; // Smaller than ADAPTIVE_INITIAL_TIMESTEP
     let large_timestep = 1e-2; // Larger than ADAPTIVE_INITIAL_TIMESTEP
 
+    // When: comparing against threshold
+    // Then: small timestep triggers adaptive mode, large does not
     assert!(small_timestep <= ADAPTIVE_INITIAL_TIMESTEP);
     assert!(large_timestep > ADAPTIVE_INITIAL_TIMESTEP);
 }
@@ -1169,14 +1198,14 @@ fn test_adaptive_timestep_detection() {
 // - ADAPTIVE_MAX_GROWTH_FACTOR > 1.0
 // - ADAPTIVE_MIN_GROWTH_FACTOR is between 0.0 and 1.0
 
+/// RC Circuit BDF Integration Transient Analysis Test
+///
+/// **Given** an RC circuit (R=1kΩ, C=1µF, τ=1ms) with step input and BDF2 integration method
+/// **When** TRAN (transient) simulation runs with 100µs timestep for 5ms using Nalgebra solver
+/// **Then** capacitor charges properly: initial voltage near 0V, final voltage >9.5V after 5 time constants
 #[test]
 fn test_rc_bdf_transient() {
-    // Test RC circuit with BDF (Backward Differentiation Formula) integration
-    // BDF should be stable for stiff circuits and produce results similar to Backward Euler
-    //
-    // RC circuit: R=1kΩ, C=1µF, τ=1ms
-    // Input: 10V step, Output: capacitor voltage
-
+    // Given: RC circuit with R=1kΩ, C=1µF, step input, BDF2 integration, TRAN command
     let commands = vec![SimulationCommand::Tran(0.0001, 0.005)]; // 100µs step, 5ms total
     let options = vec![SimulationOption::IntegrationMethod(
         IntegrationMethodEnum::GearBdf { order: 2 },
@@ -1220,6 +1249,8 @@ fn test_rc_bdf_transient() {
     };
 
     let mut simulator: Simulator<NalgebraSolver> = Simulator::from(sim);
+
+    // When: transient simulation runs with BDF2
     let result = simulator.run().unwrap();
 
     let tran_results = match &result.results[0] {
@@ -1227,13 +1258,7 @@ fn test_rc_bdf_transient() {
         _ => panic!("Expected transient results"),
     };
 
-    // Check that simulation produced results
-    assert!(
-        !tran_results.is_empty(),
-        "BDF transient produced no results"
-    );
-
-    // Check initial condition (capacitor starts at 0V)
+    // Then: BDF produces valid results, capacitor charges from near 0V to >9.5V
     let initial_output = tran_results[0]
         .1
         .iter()
@@ -1241,7 +1266,6 @@ fn test_rc_bdf_transient() {
         .map(|(_, val)| *val)
         .unwrap_or(0.0);
 
-    // Check final condition (after 5ms = 5τ, capacitor should be nearly charged to 10V)
     let final_output = tran_results
         .last()
         .unwrap()
@@ -1274,40 +1298,85 @@ mod options_tests {
     use super::*;
     use crate::sim::{IntegrationMethodEnum, SimulationOption};
 
+    /// SimulationOption::Out Serialization Test
+    ///
+    /// **Given** a SimulationOption::Out with variables ["v1", "v2"]
+    /// **When** serialized to JSON
+    /// **Then** JSON equals {"type":"out","variables":["v1","v2"]}
     #[test]
     fn test_serialize_out() {
+        // Given: SimulationOption::Out with variables
         let opt = SimulationOption::Out(vec![Arc::from("v1"), Arc::from("v2")]);
+
+        // When: serialized to JSON
         let json = serde_json::to_string(&opt).unwrap();
+
+        // Then: JSON matches expected format
         assert_eq!(json, r#"{"type":"out","variables":["v1","v2"]}"#);
     }
 
+    /// SimulationOption::IntegrationMethod Serialization Test
+    ///
+    /// **Given** SimulationOption::IntegrationMethod with BackwardEuler and GearBdf methods
+    /// **When** serialized to JSON
+    /// **Then** JSON matches expected format for each method
     #[test]
     fn test_serialize_integration_method() {
+        // Given: BackwardEuler integration method option
         let opt = SimulationOption::IntegrationMethod(IntegrationMethodEnum::BackwardEuler);
+
+        // When: serialized to JSON
         let json = serde_json::to_string(&opt).unwrap();
+
+        // Then: JSON matches expected format
         assert_eq!(json, r#"{"type":"integration","method":"be"}"#);
 
+        // Given: GearBDF order 2 integration method option
         let opt_gear =
             SimulationOption::IntegrationMethod(IntegrationMethodEnum::GearBdf { order: 2 });
+
+        // When: serialized to JSON
         let json_gear = serde_json::to_string(&opt_gear).unwrap();
+
+        // Then: JSON matches expected format with order
         assert_eq!(
             json_gear,
             r#"{"type":"integration","method":{"gear":{"order":2}}}"#
         );
     }
 
+    /// BackwardEuler Integration Method Conversion Test
+    ///
+    /// **Given** IntegrationMethodEnum::BackwardEuler
+    /// **When** converted to IntegrationMethod object with timestep 1e-6
+    /// **Then** method name is "Backward Euler" and is_multistep() returns false
     #[test]
     fn test_integration_method_to_object() {
+        // Given: BackwardEuler enum variant
         let be = IntegrationMethodEnum::BackwardEuler;
+
+        // When: converted to IntegrationMethod object
         let method = be.to_integration_method(1e-6);
+
+        // Then: properties are correct
         assert_eq!(method.name(), "Backward Euler");
         assert!(!method.is_multistep());
     }
 
+    /// BDF Integration Method Conversion Test
+    ///
+    /// **Given** IntegrationMethodEnum::GearBdf with order 2
+    /// **When** converted to IntegrationMethod object with timestep 1e-6
+    /// **Then** method name is "BDF2" and is_multistep() returns true
     #[test]
     fn test_bdf_integration_method_to_object() {
+        // Given: GearBDF order 2 enum variant
         let bdf = IntegrationMethodEnum::GearBdf { order: 2 };
+
+        // When: converted to IntegrationMethod object
         let method = bdf.to_integration_method(1e-6);
+
+        // Then: properties are correct
         assert_eq!(method.name(), "BDF2");
         assert!(method.is_multistep());
     }

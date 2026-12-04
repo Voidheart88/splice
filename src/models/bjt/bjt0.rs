@@ -72,7 +72,7 @@ impl Bjt0Bundle {
 
     /// Returns NR Jacobian stamps for a simplified Ebers-Moll NPN BJT.
     pub fn triples(&self, x_vec: &[Numeric]) -> Triples<Numeric, 16> {
-        use num::{One, Zero};
+        use num::Zero;
 
         let v_base = self.b_idx().map_or_else(Numeric::zero, |idx| x_vec[idx]);
         let v_collector = self.c_idx().map_or_else(Numeric::zero, |idx| x_vec[idx]);
@@ -99,11 +99,11 @@ impl Bjt0Bundle {
             };
             (gbe, gbc)
         };
-        let g_m = beta * g_be;
-        let g_mr = beta * g_bc; // reverse beta = beta for simplicity
+        let _g_m = beta * g_be;
+        let _g_mr = beta * g_bc; // reverse beta = beta for simplicity
 
         // KCL with currents into nodes:
-        // Ib = Ibe/beta? No, use simple: Ib = Ibe + Ibc, Ic = beta*Ibe - (1+beta)*Ibc? 
+        // Ib = Ibe/beta? No, use simple: Ib = Ibe + Ibc, Ic = beta*Ibe - (1+beta)*Ibc?
         // Use standard: Icc=Is(exp(Vbe/Vt)-1), Iec=Is(exp(Vbc/Vt)-1)
         // Ib = Icc/beta + Iec/beta_r, Ic = Icc - Iec*(1+1/beta_r), Ie = -Icc*(1+1/beta) + Iec
         // with beta_r=1
@@ -118,12 +118,12 @@ impl Bjt0Bundle {
                 // Ib = Icc/beta + Iec/br
                 // Ic = Icc - Iec*(1+1/br)
                 // Ie = -Icc*(1+1/beta) + Iec
-                let d_ib_dvb = gbf + gbr;
-                let d_ib_dvc = -gbr;
-                let d_ib_dve = -gbf;
-                let d_ic_dvb = gcc;
-                let d_ic_dvc = gec * (1.0 + 1.0 / br);
-                let d_ic_dve = -gcc;
+                let _d_ib_dvb = gbf + gbr;
+                let _d_ib_dvc = -gbr;
+                let _d_ib_dve = -gbf;
+                let _d_ic_dvb = gcc;
+                let _d_ic_dvc = gec * (1.0 + 1.0 / br);
+                let _d_ic_dve = -gcc;
                 // wait, better derive carefully:
                 // Vbe=Vb-Ve, Vbc=Vb-Vc
                 // dIcc/dVb=gcc, dIcc/dVc=0, dIcc/dVe=-gcc
@@ -131,34 +131,52 @@ impl Bjt0Bundle {
                 let d_ib_dvb = gcc / beta + gec / br;
                 let d_ib_dvc = -gec / br;
                 let d_ib_dve = -gcc / beta;
-                let d_ic_dvb = gcc - gec * (1.0 + 1.0 / br);
+                let d_ic_dvb = f64::mul_add(gec, -(1.0 + 1.0 / br), gcc);
                 let d_ic_dvc = gec * (1.0 + 1.0 / br);
                 let d_ic_dve = -gcc;
-                let d_ie_dvb = -gcc * (1.0 + 1.0 / beta) + gec;
+                let d_ie_dvb = f64::mul_add(-gcc, 1.0 + 1.0 / beta, gec);
                 let d_ie_dvc = -gec;
                 let d_ie_dve = gcc * (1.0 + 1.0 / beta);
 
                 Triples::new(&[
-                    (b, b, d_ib_dvb), (b, c, d_ib_dvc), (b, e, d_ib_dve),
-                    (c, b, d_ic_dvb), (c, c, d_ic_dvc), (c, e, d_ic_dve),
-                    (e, b, d_ie_dvb), (e, c, d_ie_dvc), (e, e, d_ie_dve),
+                    (b, b, d_ib_dvb),
+                    (b, c, d_ib_dvc),
+                    (b, e, d_ib_dve),
+                    (c, b, d_ic_dvb),
+                    (c, c, d_ic_dvc),
+                    (c, e, d_ic_dve),
+                    (e, b, d_ie_dvb),
+                    (e, c, d_ie_dvc),
+                    (e, e, d_ie_dve),
                 ])
             })
             .first_second(move |b, c| {
                 let d_ib_dvb = gcc / beta + gec / br;
                 let d_ib_dvc = -gec / br;
-                let d_ic_dvb = gcc - gec * (1.0 + 1.0 / br);
+                let d_ic_dvb = f64::mul_add(gec, -(1.0 + 1.0 / br), gcc);
                 let d_ic_dvc = gec * (1.0 + 1.0 / br);
-                Triples::new(&[(b,b,d_ib_dvb),(b,c,d_ib_dvc),(c,b,d_ic_dvb),(c,c,d_ic_dvc)])
+                Triples::new(&[
+                    (b, b, d_ib_dvb),
+                    (b, c, d_ib_dvc),
+                    (c, b, d_ic_dvb),
+                    (c, c, d_ic_dvc),
+                ])
             })
             .first_third(move |b, e| {
                 let d_ib_dvb = gcc / beta;
                 let d_ib_dve = -gcc / beta;
                 let d_ie_dvb = -gcc * (1.0 + 1.0 / beta);
                 let d_ie_dve = gcc * (1.0 + 1.0 / beta);
-                Triples::new(&[(b,b,d_ib_dvb),(b,e,d_ib_dve),(e,b,d_ie_dvb),(e,e,d_ie_dve)])
+                Triples::new(&[
+                    (b, b, d_ib_dvb),
+                    (b, e, d_ib_dve),
+                    (e, b, d_ie_dvb),
+                    (e, e, d_ie_dve),
+                ])
             })
-            .second_third(move |c, e| Triples::new(&[(c, c, Numeric::zero()), (e, e, Numeric::zero())]))
+            .second_third(move |c, e| {
+                Triples::new(&[(c, c, Numeric::zero()), (e, e, Numeric::zero())])
+            })
             .first_only(move |b| Triples::new(&[(b, b, Numeric::zero())]))
             .second_only(move |c| Triples::new(&[(c, c, Numeric::zero())]))
             .third_only(move |e| Triples::new(&[(e, e, Numeric::zero())]))
@@ -200,9 +218,9 @@ impl Bjt0Bundle {
         let g_m = beta * g_be;
 
         // NR equivalent currents: Ieq = I - G*V
-        let ieq_be = i_be - g_be * v_be;
-        let ieq_bc = i_bc - g_bc * v_bc;
-        let ieq_ct = i_ct - g_m * v_be;
+        let ieq_be = f64::mul_add(g_be, -v_be, i_be);
+        let ieq_bc = f64::mul_add(g_bc, -v_bc, i_bc);
+        let ieq_ct = g_m.mul_add(-v_be, i_ct);
 
         // Terminal currents (into device nodes): Ib = Ibe+Ibc, Ic = -beta*Ibe+Ibc, Ie = -Ibe+beta*Ibe-Ibc
         // NR RHS contribution is -Ieq for KCL form A*x=b => b += -(I - Gv) = -Ieq
@@ -212,18 +230,10 @@ impl Bjt0Bundle {
 
         match_three_terminal(self.b_idx(), self.c_idx(), self.e_idx())
             .all(move |b, c, e| {
-                Pairs::new(&[
-                    (b, b_be + b_bc),
-                    (c, -b_bc - b_ct),
-                    (e, -b_be + b_ct),
-                ])
+                Pairs::new(&[(b, b_be + b_bc), (c, -b_bc - b_ct), (e, -b_be + b_ct)])
             })
-            .first_second(move |b, c| {
-                Pairs::new(&[(b, b_be + b_bc), (c, -b_bc - b_ct)])
-            })
-            .first_third(move |b, e| {
-                Pairs::new(&[(b, b_be), (e, -b_be)])
-            })
+            .first_second(move |b, c| Pairs::new(&[(b, b_be + b_bc), (c, -b_bc - b_ct)]))
+            .first_third(move |b, e| Pairs::new(&[(b, b_be), (e, -b_be)]))
             .second_third(move |c, e| Pairs::new(&[(c, Numeric::zero()), (e, Numeric::zero())]))
             .first_only(move |b| Pairs::new(&[(b, Numeric::zero())]))
             .second_only(move |c| Pairs::new(&[(c, Numeric::zero())]))

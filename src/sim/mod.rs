@@ -429,6 +429,34 @@ impl<SO: Solver> Simulator<SO> {
                         _ => {}
                     }
                 }
+                Element::Bjt0(bjt) => {
+                    // BJT initial guess: Vbe ≈ 0.7V for forward-active operation
+                    let b_idx = bjt.b_idx();
+                    let c_idx = bjt.c_idx();
+                    let e_idx = bjt.e_idx();
+
+                    // Assume Vbe ≈ 0.7V, Vbc ≈ 0V (reverse-biased)
+                    // Set base voltage relative to emitter
+                    match (b_idx, e_idx) {
+                        (Some(b), Some(e)) => {
+                            local_guess[b] = DIO_GUESS; // Vb ≈ 0.7V above ground
+                            local_guess[e] = 0.0; // Ve = 0 (emitter at ground reference)
+                        }
+                        (Some(b), None) => {
+                            // Emitter grounded
+                            local_guess[b] = DIO_GUESS;
+                        }
+                        (None, Some(e)) => {
+                            // Base grounded (unusual)
+                            local_guess[e] = -DIO_GUESS;
+                        }
+                        _ => {}
+                    }
+                    // Collector voltage: assume some bias, start at 0
+                    if let Some(c) = c_idx {
+                        local_guess[c] = 0.0;
+                    }
+                }
                 _ => {}
             }
 
@@ -540,7 +568,8 @@ impl<SO: Solver> Simulator<SO> {
                         .map_or_else(Numeric::zero, |n| x_vec[n.idx()]);
                     let voltage_across = v_node0 - v_node1;
                     // Backward Euler: I_k = I_{k-1} + (dt/L) * V_k
-                    let current = ind.previous_current() + (delta_t / ind.value) * voltage_across;
+                    let current =
+                        f64::mul_add(delta_t / ind.value, voltage_across, ind.previous_current());
                     Some((ind.name.clone(), current))
                 }
                 _ => None,

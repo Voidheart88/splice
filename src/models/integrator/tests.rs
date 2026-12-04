@@ -1,65 +1,115 @@
 /// Tests for IntegratorBundle
 use super::*;
 
+/// [IntegratorBundle] Create an integrator and verify its name
+///
+/// **Given** an integrator with name "INT1" and no connections
+/// **When** the integrator bundle is created
+/// **Then** the name is correctly set
 #[test]
 fn test_integrator_creation() {
+    // Given: an integrator with name "INT1" and no connections
     let integrator = IntegratorBundle::new("INT1".into(), None, None, 1.0, 0.0);
+
+    // Then: the name is correctly set
     assert_eq!(integrator.name(), "INT1".into());
 }
 
+/// [IntegratorBundle] Verify gain property of an integrator
+///
+/// **Given** an integrator with gain 2.5
+/// **When** the integrator bundle is created
+/// **Then** the gain is correctly set to 2.5
 #[test]
 fn test_integrator_with_gain() {
+    // Given: an integrator with gain 2.5
     let integrator = IntegratorBundle::new("INT1".into(), None, None, 2.5, 0.0);
+
+    // Then: the gain is correctly set to 2.5
     assert_eq!(integrator.gain(), 2.5);
 }
 
+/// [IntegratorBundle] Verify initial condition of an integrator
+///
+/// **Given** an integrator with initial condition 5.0
+/// **When** the integrator bundle is created
+/// **Then** initial_condition and previous_output are both 5.0
 #[test]
 fn test_integrator_initial_condition() {
+    // Given: an integrator with initial condition 5.0
     let integrator = IntegratorBundle::new("INT1".into(), None, None, 1.0, 5.0);
+
+    // Then: initial_condition and previous_output are both 5.0
     assert_eq!(integrator.initial_condition(), 5.0);
     assert_eq!(integrator.previous_output(), 5.0);
 }
 
+/// [IntegratorBundle] Verify input and output indices
+///
+/// **Given** an integrator with input at index 0 and output at index 1
+/// **When** input_idx and output_idx are queried
+/// **Then** they return the correct indices
 #[test]
 fn test_integrator_input_output_idx() {
     use crate::models::Unit;
 
+    // Given: an integrator with input at index 0 and output at index 1
     let input = Variable::new("in".into(), Unit::Volt, 0);
     let output = Variable::new("out".into(), Unit::Volt, 1);
 
     let integrator = IntegratorBundle::new("INT1".into(), Some(input), Some(output), 1.0, 0.0);
 
+    // When: input_idx and output_idx are queried
+    // Then: they return the correct indices
     assert_eq!(integrator.input_idx(), Some(0));
     assert_eq!(integrator.output_idx(), Some(1));
 }
 
+/// [IntegratorBundle] Verify triple_idx for an integrator
+///
+/// **Given** an integrator with input and output connected
+/// **When** triple_idx is generated
+/// **Then** it returns Some with 2 entries (output->output and output->input)
 #[test]
 fn test_integrator_triple_idx() {
     use crate::models::Unit;
 
+    // Given: an integrator with input and output connected
     let input = Variable::new("in".into(), Unit::Volt, 0);
     let output = Variable::new("out".into(), Unit::Volt, 1);
 
     let integrator = IntegratorBundle::new("INT1".into(), Some(input), Some(output), 1.0, 0.0);
 
+    // When: triple_idx is generated
     let triple_idx = integrator.triple_idx();
+
+    // Then: it returns Some with 2 entries (output->output and output->input)
     assert!(triple_idx.is_some());
     let idx = triple_idx.unwrap();
     assert_eq!(idx.len(), 2); // output->output and output->input
 }
 
+/// [IntegratorBundle] Verify triples for an integrator with time step
+///
+/// **Given** an integrator with dt=0.001s, gain=1.0
+/// **When** triples are generated for transient analysis
+/// **Then** output->output=1 and output->input=-dt*gain
 #[test]
 fn test_integrator_triples() {
     use crate::models::Unit;
 
+    // Given: an integrator with dt=0.001s, gain=1.0
     let input = Variable::new("in".into(), Unit::Volt, 0);
     let output = Variable::new("out".into(), Unit::Volt, 1);
 
     let integrator = IntegratorBundle::new("INT1".into(), Some(input), Some(output), 1.0, 0.0);
 
     let delta_t = 0.001; // 1ms time step
+
+    // When: triples are generated for transient analysis
     let triples = integrator.triples(Some(&delta_t));
 
+    // Then: output->output=1 and output->input=-dt*gain
     assert_eq!(triples.len(), 2);
     let data = triples.data();
 
@@ -70,10 +120,16 @@ fn test_integrator_triples() {
     assert_eq!(data[1], (1, 0, -0.001)); // output->input = -dt*gain
 }
 
+/// [IntegratorBundle] Verify triples with custom gain
+///
+/// **Given** an integrator with dt=0.001s, gain=2.0
+/// **When** triples are generated for transient analysis
+/// **Then** output->input = -dt*gain = -0.002
 #[test]
 fn test_integrator_triples_with_gain() {
     use crate::models::Unit;
 
+    // Given: an integrator with dt=0.001s, gain=2.0
     let input = Variable::new("in".into(), Unit::Volt, 0);
     let output = Variable::new("out".into(), Unit::Volt, 1);
 
@@ -86,30 +142,48 @@ fn test_integrator_triples_with_gain() {
     );
 
     let delta_t = 0.001;
+
+    // When: triples are generated for transient analysis
     let triples = integrator.triples(Some(&delta_t));
 
+    // Then: output->input = -dt*gain = -0.002
     let data = triples.data();
     assert_eq!(data[0], (1, 1, 1.0)); // output->output = 1
     assert_eq!(data[1], (1, 0, -0.002)); // output->input = -dt*gain = -0.001*2
 }
 
+/// [IntegratorBundle] Verify triples without time step (DC analysis)
+///
+/// **Given** an integrator with no time step (DC analysis)
+/// **When** triples are generated
+/// **Then** empty triples are returned (integrator needs dt)
 #[test]
 fn test_integrator_triples_no_delta_t() {
     use crate::models::Unit;
 
+    // Given: an integrator with no time step (DC analysis)
     let input = Variable::new("in".into(), Unit::Volt, 0);
     let output = Variable::new("out".into(), Unit::Volt, 1);
 
     let integrator = IntegratorBundle::new("INT1".into(), Some(input), Some(output), 1.0, 0.0);
 
+    // When: triples are generated
     let triples = integrator.triples(None);
+
+    // Then: empty triples are returned (integrator needs dt)
     assert_eq!(triples.len(), 0); // No delta_t means no triples
 }
 
+/// [IntegratorBundle] Verify triples when input is missing
+///
+/// **Given** an integrator with no input connected
+/// **When** triples are generated with time step
+/// **Then** empty triples are returned (no input to integrate)
 #[test]
 fn test_integrator_triples_missing_input() {
     use crate::models::Unit;
 
+    // Given: an integrator with no input connected
     let output = Variable::new("out".into(), Unit::Volt, 1);
 
     let integrator = IntegratorBundle::new(
@@ -121,14 +195,24 @@ fn test_integrator_triples_missing_input() {
     );
 
     let delta_t = 0.001;
+
+    // When: triples are generated with time step
     let triples = integrator.triples(Some(&delta_t));
+
+    // Then: empty triples are returned (no input to integrate)
     assert_eq!(triples.len(), 0);
 }
 
+/// [IntegratorBundle] Verify triples when output is missing
+///
+/// **Given** an integrator with no output connected
+/// **When** triples are generated with time step
+/// **Then** empty triples are returned (no output equation)
 #[test]
 fn test_integrator_triples_missing_output() {
     use crate::models::Unit;
 
+    // Given: an integrator with no output connected
     let input = Variable::new("in".into(), Unit::Volt, 0);
 
     let integrator = IntegratorBundle::new(
@@ -140,14 +224,24 @@ fn test_integrator_triples_missing_output() {
     );
 
     let delta_t = 0.001;
+
+    // When: triples are generated with time step
     let triples = integrator.triples(Some(&delta_t));
+
+    // Then: empty triples are returned (no output equation)
     assert_eq!(triples.len(), 0);
 }
 
+/// [IntegratorBundle] Verify pairs (RHS) for an integrator
+///
+/// **Given** an integrator with previous_output=3.5 and initial condition 5.0
+/// **When** pairs are generated from solution vector
+/// **Then** RHS contains previous_output value
 #[test]
 fn test_integrator_pairs() {
     use crate::models::Unit;
 
+    // Given: an integrator with previous_output=3.5 and initial condition 5.0
     let input = Variable::new("in".into(), Unit::Volt, 0);
     let output = Variable::new("out".into(), Unit::Volt, 1);
 
@@ -162,31 +256,48 @@ fn test_integrator_pairs() {
     // Simulate some integration by setting previous_output
     integrator.previous_output = 3.5;
 
+    // When: pairs are generated from solution vector
     let x_vec = vec![0.0, 2.0, 0.0]; // Dummy solution vector
     let pairs = integrator.pairs(&x_vec);
 
+    // Then: RHS contains previous_output value
     assert_eq!(pairs.len(), 1);
     let data = pairs.data();
     assert_eq!(data[0], (1, 3.5)); // RHS = previous_output
 }
 
+/// [IntegratorBundle] Verify pairs when output is missing
+///
+/// **Given** an integrator with no output connected
+/// **When** pairs are generated from solution vector
+/// **Then** empty pairs are returned (no output equation)
 #[test]
 fn test_integrator_pairs_no_output() {
     use crate::models::Unit;
 
+    // Given: an integrator with no output connected
     let input = Variable::new("in".into(), Unit::Volt, 0);
 
     let integrator = IntegratorBundle::new("INT1".into(), Some(input), None, 1.0, 0.0);
 
+    // When: pairs are generated from solution vector
     let x_vec = vec![0.0, 2.0, 0.0];
     let pairs = integrator.pairs(&x_vec);
+
+    // Then: empty pairs are returned (no output equation)
     assert_eq!(pairs.len(), 0);
 }
 
+/// [IntegratorBundle] Verify update_previous_output function
+///
+/// **Given** an integrator with output at index 1
+/// **When** update_previous_output is called with x_vec where x[1]=7.5
+/// **Then** previous_output is updated to 7.5
 #[test]
 fn test_integrator_update_previous_output() {
     use crate::models::Unit;
 
+    // Given: an integrator with output at index 1
     let input = Variable::new("in".into(), Unit::Volt, 0);
     let output = Variable::new("out".into(), Unit::Volt, 1);
 
@@ -195,17 +306,24 @@ fn test_integrator_update_previous_output() {
     // Initial previous_output should be initial_condition
     assert_eq!(integrator.previous_output(), 0.0);
 
-    // Update with a solution vector where output is at index 1 with value 7.5
+    // When: update_previous_output is called with x_vec where x[1]=7.5
     let x_vec = vec![1.0, 7.5, 3.0];
     integrator.update_previous_output(&x_vec);
 
+    // Then: previous_output is updated to 7.5
     assert_eq!(integrator.previous_output(), 7.5);
 }
 
+/// [IntegratorBundle] Verify reset function restores initial condition
+///
+/// **Given** an integrator with initial condition 10.0 and modified previous_output=5.0
+/// **When** reset is called
+/// **Then** previous_output is restored to initial condition (10.0)
 #[test]
 fn test_integrator_reset() {
     use crate::models::Unit;
 
+    // Given: an integrator with initial condition 10.0 and modified previous_output=5.0
     let input = Variable::new("in".into(), Unit::Volt, 0);
     let output = Variable::new("out".into(), Unit::Volt, 1);
 
@@ -221,23 +339,34 @@ fn test_integrator_reset() {
     integrator.previous_output = 5.0;
     assert_eq!(integrator.previous_output(), 5.0);
 
-    // Reset should restore to initial condition
+    // When: reset is called
     integrator.reset();
+
+    // Then: previous_output is restored to initial condition (10.0)
     assert_eq!(integrator.previous_output(), 10.0);
 }
 
+/// [IntegratorBundle] Verify AC triples for an integrator
+///
+/// **Given** an integrator with gain 2.0 at frequency 1kHz
+/// **When** AC triples are generated
+/// **Then** output->input = -gain (simplified AC model)
 #[test]
 fn test_integrator_ac_triples() {
     use crate::models::Unit;
 
+    // Given: an integrator with gain 2.0 at frequency 1kHz
     let input = Variable::new("in".into(), Unit::Volt, 0);
     let output = Variable::new("out".into(), Unit::Volt, 1);
 
     let integrator = IntegratorBundle::new("INT1".into(), Some(input), Some(output), 2.0, 0.0);
 
     let freq = 1000.0; // 1kHz
+
+    // When: AC triples are generated
     let ac_triples = integrator.ac_triples(freq);
 
+    // Then: output->input = -gain (simplified AC model)
     assert_eq!(ac_triples.len(), 1);
     let data = ac_triples.data();
     // Simplified AC model: just the gain
@@ -247,6 +376,11 @@ fn test_integrator_ac_triples() {
     assert_eq!(data[0].2.im, 0.0);
 }
 
+/// [IntegratorBundle] Verify integration over multiple time steps
+///
+/// **Given** an integrator integrating constant input=1 with dt=0.1
+/// **When** simulation runs for 10 steps
+/// **Then** output follows ramp: 0.1, 0.2, 0.3, ... (∫1dt = t)
 #[test]
 fn test_integrator_simulation_step() {
     use crate::models::Unit;
@@ -254,6 +388,7 @@ fn test_integrator_simulation_step() {
     // Simulate a simple integration: ∫ 1 dt = t
     // With dt=0.1, we expect: 0, 0.1, 0.2, 0.3, ...
 
+    // Given: an integrator integrating constant input=1 with dt=0.1
     let input = Variable::new("in".into(), Unit::Volt, 0);
     let output = Variable::new("out".into(), Unit::Volt, 1);
 
@@ -262,6 +397,7 @@ fn test_integrator_simulation_step() {
     let delta_t = 0.1;
     let mut expected_output = 0.0;
 
+    // When: simulation runs for 10 steps
     for step in 0..10 {
         // Get triples for this time step
         let triples = integrator.triples(Some(&delta_t));
@@ -284,4 +420,6 @@ fn test_integrator_simulation_step() {
         let diff = integrator.previous_output() - expected;
         assert!(diff.abs() < 1e-10);
     }
+
+    // Then: output follows ramp: 0.1, 0.2, 0.3, ... (∫1dt = t)
 }

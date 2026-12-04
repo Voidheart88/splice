@@ -573,16 +573,21 @@ fn save_analysis_results(
 }
 
 /// Main stability analysis test (ignored by default)
+///
+/// **Given** default stability analysis configuration
+/// **When** the test runs stability analysis on all solvers
+/// **Then** results should be saved and summary printed
 #[test]
 #[ignore]
 fn solver_stability_analysis_v2() {
+    // Given: default stability analysis configuration
     let config = StabilityConfig::default();
 
     println!("\n╔════════════════════════════════════════╗");
     println!("║  SOLVER STABILITY ANALYSIS V2          ║");
     println!("╚════════════════════════════════════════╝\n");
 
-    // Test each solver
+    // When: the test runs stability analysis on all solvers
     let results = vec![
         analyze_solver_stability(
             "Nalgebra",
@@ -601,6 +606,7 @@ fn solver_stability_analysis_v2() {
         ),
     ];
 
+    // Then: results should be saved and summary printed
     // Save results
     save_analysis_results(&results, &config).unwrap();
 

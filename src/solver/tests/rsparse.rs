@@ -2,8 +2,14 @@ use crate::solver::tests::*;
 use crate::solver::{RSparseSolver, Solver};
 use crate::spot::*;
 
+/// Test RSparseSolver initialization
+///
+/// **Given** a 3x3 matrix pattern and b vector
+/// **When** RSparseSolver is created and initialized
+/// **Then** b_vec_len should be 3
 #[test]
 fn init_solver() {
+    // Given: a 3x3 matrix pattern and b vector
     let a_matrix = [
         (0, 0, 1.0),
         (0, 1, 2.0),
@@ -26,11 +32,18 @@ fn init_solver() {
         .enumerate()
         .for_each(|(idx, val)| solver.insert_b(&(idx, *val)));
 
+    // Then: b_vec_len should be 3
     assert_eq!(solver.b_vec_len(), 3);
 }
 
+/// Test RSparseSolver complex initialization
+///
+/// **Given** a 3x3 complex matrix pattern and b vector
+/// **When** RSparseSolver is created and initialized with complex values
+/// **Then** cplx_b_vec_len should be 6
 #[test]
 fn init_solver_cplx() {
+    // Given: a 3x3 complex matrix pattern and b vector
     let a_matrix = [
         (0, 0, ComplexNumeric { re: 1.0, im: 0.0 }),
         (0, 1, ComplexNumeric { re: 2.0, im: 0.0 }),
@@ -57,11 +70,18 @@ fn init_solver_cplx() {
         .enumerate()
         .for_each(|(idx, val)| solver.insert_cplx_b(&(idx, *val)));
 
+    // Then: cplx_b_vec_len should be 6
     assert_eq!(solver.cplx_b_vec_len(), 6);
 }
 
+/// Test RSparseSolver solves a small 2x2 system
+///
+/// **Given** a 2x2 system with known solution [1, 1]
+/// **When** solve() is called
+/// **Then** the correct solution should be returned
 #[test]
 fn solve_small() {
+    // Given: a 2x2 system with known solution [1, 1]
     let a_matrix = [(0, 0, 5.0), (0, 1, 2.0), (1, 0, 5.0), (1, 1, -2.0)];
 
     let b_vector = [7.0, 3.0];
@@ -74,16 +94,24 @@ fn solve_small() {
         .enumerate()
         .for_each(|(idx, val)| solver.insert_b(&(idx, *val)));
 
+    // When: solve() is called
     let solution = match solver.solve() {
         Ok(solution) => solution,
         Err(err) => panic!("{err}"),
     };
+    // Then: the correct solution should be returned
     assert_eq!(solution[0], 1.0);
     assert_eq!(solution[1], 1.0);
 }
 
+/// Test RSparseSolver solves another 2x2 system
+///
+/// **Given** a 2x2 system with solution [2, 1]
+/// **When** solve() is called
+/// **Then** the solution should be within epsilon of expected
 #[test]
 fn solve_small_2() {
+    // Given: a 2x2 system with solution [2, 1]
     let a_matrix_elements = [(0, 0, 1.0), (0, 1, 1.0), (1, 0, 1.0), (1, 1, -1.0)];
 
     let b_vector_elements = [3.0, 1.0];
@@ -98,6 +126,7 @@ fn solve_small_2() {
         .enumerate()
         .for_each(|(idx, val)| solver.insert_b(&(idx, *val)));
 
+    // When: solve() is called
     let solution = match solver.solve() {
         Ok(solution) => solution,
         Err(err) => panic!("Error: {err}"),
@@ -105,6 +134,7 @@ fn solve_small_2() {
 
     let epsilon = 1e-9;
 
+    // Then: the solution should be within epsilon of expected
     assert!(
         (solution[0] - 2.0).abs() < epsilon,
         "Expected x=2.0, but is {}",
@@ -117,9 +147,15 @@ fn solve_small_2() {
     );
 }
 
+/// Test RSparseSolver panics on unsolvable system
+///
+/// **Given** a singular matrix with inconsistent RHS
+/// **When** solve() is called
+/// **Then** it should panic
 #[test]
 #[should_panic]
 fn solve_no_solution() {
+    // Given: a singular matrix with inconsistent RHS
     let a_matrix_elements = [(0, 0, 1.0), (0, 1, 1.0), (1, 0, 1.0), (1, 1, 1.0)];
     let b_vector_elements = [3.0, 5.0];
 
@@ -133,15 +169,22 @@ fn solve_no_solution() {
         .enumerate()
         .for_each(|(idx, val)| solver.insert_b(&(idx, *val)));
 
+    // When: solve() is called
     let result = solver.solve();
     if result.is_err() {
         panic!("expected")
     }
 }
 
+/// Test RSparseSolver panics on infinite solutions
+///
+/// **Given** a dependent system with infinite solutions
+/// **When** solve() is called
+/// **Then** it should panic
 #[test]
 #[should_panic]
 fn solve_infinite_solutions_dependent() {
+    // Given: a dependent system with infinite solutions
     let a_matrix_elements = [(0, 0, 1.0), (0, 1, 1.0), (1, 0, 2.0), (1, 1, 2.0)];
 
     let b_vector_elements = [3.0, 6.0];
@@ -155,14 +198,21 @@ fn solve_infinite_solutions_dependent() {
         .enumerate()
         .for_each(|(idx, val)| solver.insert_b(&(idx, *val)));
 
+    // When: solve() is called
     let result = solver.solve();
     if result.is_err() {
         panic!("expected")
     }
 }
 
+/// Test RSparseSolver with complex numbers (no imaginary part)
+///
+/// **Given** a 2x2 complex system with zero imaginary parts
+/// **When** solve_cplx() is called
+/// **Then** the correct complex solution should be returned
 #[test]
 fn solve_complex_small_wo_imag() {
+    // Given: a 2x2 complex system with zero imaginary parts
     let a_matrix = [
         (0, 0, ComplexNumeric { re: 5.0, im: 0.0 }),
         (0, 1, ComplexNumeric { re: 2.0, im: 0.0 }),
@@ -183,16 +233,24 @@ fn solve_complex_small_wo_imag() {
         .enumerate()
         .for_each(|(idx, val)| solver.insert_cplx_b(&(idx, *val)));
 
+    // When: solve_cplx() is called
     let solution = match solver.solve_cplx() {
         Ok(solution) => solution,
         Err(err) => panic!("{err}"),
     };
+    // Then: the correct complex solution should be returned
     assert_eq!(solution[0], ComplexNumeric { re: 1.0, im: 0.0 });
     assert_eq!(solution[1], ComplexNumeric { re: 1.0, im: 0.0 });
 }
 
+/// Test RSparseSolver matrix insertion accumulation
+///
+/// **Given** initial matrix values and additional insertions at same positions
+/// **When** values are inserted multiple times
+/// **Then** they should be accumulated (added together)
 #[test]
 fn insert_add_a() {
+    // Given: initial matrix values and additional insertions at same positions
     let a_matrix_elements = [(0, 0, 1.0), (0, 1, 2.0), (1, 0, 3.0), (1, 1, 4.0)];
 
     let mut solver = RSparseSolver::new(2).unwrap();
@@ -201,6 +259,7 @@ fn insert_add_a() {
         .iter()
         .for_each(|trpl| solver.insert_a(trpl));
 
+    // When: additional values are inserted at same positions
     solver.insert_a(&(0, 0, 4.0));
     solver.insert_a(&(0, 1, 3.0));
     solver.insert_a(&(1, 0, 2.0));
@@ -208,14 +267,21 @@ fn insert_add_a() {
 
     println!("{:?}", solver.a_mat());
 
+    // Then: they should be accumulated to 5.0 each
     assert_eq!(*solver.a_mat().get(&(0usize, 0usize)).unwrap(), 5.0);
     assert_eq!(*solver.a_mat().get(&(1usize, 0usize)).unwrap(), 5.0);
     assert_eq!(*solver.a_mat().get(&(0usize, 1usize)).unwrap(), 5.0);
     assert_eq!(*solver.a_mat().get(&(1usize, 1usize)).unwrap(), 5.0);
 }
 
+/// Test RSparseSolver with small electrical circuit system
+///
+/// **Given** a circuit-like 2x2 system
+/// **When** solve() is called
+/// **Then** the correct solution [10, -1] should be returned
 #[test]
 fn solve_small_electrical() {
+    // Given: a circuit-like 2x2 system
     let a_matrix = [(0, 0, 1.0 / 10.0), (0, 1, 1.0), (1, 0, 1.0), (1, 1, 0.0)];
     let b_vector = [0.0, 10.0];
 
@@ -227,17 +293,25 @@ fn solve_small_electrical() {
         .enumerate()
         .for_each(|(idx, val)| solver.insert_b(&(idx, *val)));
 
+    // When: solve() is called
     let solution = match solver.solve() {
         Ok(solution) => solution,
         Err(err) => panic!("{err}"),
     };
 
+    // Then: the correct solution [10, -1] should be returned
     assert_eq!(solution[0], 10.0);
     assert_eq!(solution[1], -1.0);
 }
 
+/// Test RSparseSolver insert after solve consistency
+///
+/// **Given** a system that is solved, then re-inserted with same values
+/// **When** solve() is called twice
+/// **Then** both solutions should be identical
 #[test]
 fn insert_after_solve() {
+    // Given: a system that is solved, then re-inserted with same values
     let mut solver = RSparseSolver::new(2).unwrap();
 
     solver.insert_a(&(0, 0, 1.0));
@@ -256,13 +330,21 @@ fn insert_after_solve() {
     solver.insert_b(&(0, 3.0));
     solver.insert_b(&(1, 1.0));
 
+    // When: solve() is called twice
     let solution_1 = solver.solve().unwrap().clone();
 
+    // Then: both solutions should be identical
     assert_eq!(solution_0, solution_1)
 }
 
+/// Test RSparseSolver insert after solve with extra insertion
+///
+/// **Given** a system solved, then re-inserted with an extra value at (0,0)
+/// **When** solve() is called twice
+/// **Then** the solutions should differ
 #[test]
 fn insert_after_solve2() {
+    // Given: a system solved, then re-inserted with an extra value at (0,0)
     let mut solver = RSparseSolver::new(2).unwrap();
 
     solver.insert_a(&(0, 0, 1.0));
@@ -282,13 +364,21 @@ fn insert_after_solve2() {
     solver.insert_b(&(0, 3.0));
     solver.insert_b(&(1, 1.0));
 
+    // When: solve() is called twice
     let solution_1 = solver.solve().unwrap().clone();
 
+    // Then: the solutions should differ
     assert!(solution_0 != solution_1)
 }
 
+/// Test RSparseSolver multiple insert/insert cycles
+///
+/// **Given** a system with multiple solve/insert cycles
+/// **When** the original values are restored
+/// **Then** the solution should match the original
 #[test]
 fn insert_after_solve3() {
+    // Given: a system with multiple solve/insert cycles
     let mut solver = RSparseSolver::new(2).unwrap();
 
     solver.insert_a(&(0, 0, 1.0));
@@ -317,20 +407,30 @@ fn insert_after_solve3() {
     solver.insert_b(&(0, 3.0));
     solver.insert_b(&(1, 1.0));
 
+    // When: the original values are restored and solved again
     let solution_2 = solver.solve().unwrap().clone();
+    // Then: the solution should match the original
     assert_eq!(solution_0, solution_2)
 }
 
+/// Test RSparseSolver update_from_hashmap basic
+///
+/// **Given** a solver with 4 matrix entries
+/// **When** update_from_hashmap() is called
+/// **Then** the sparse matrix should have correct structure
 #[test]
 fn test_update_from_hashmap_basic() {
+    // Given: a solver with 4 matrix entries
     let mut solver = RSparseSolver::new(3).unwrap();
     solver.insert_a(&(0, 0, 1.0));
     solver.insert_a(&(1, 1, 2.0));
     solver.insert_a(&(2, 0, 3.0));
     solver.insert_a(&(0, 2, 4.0));
 
+    // When: update_from_hashmap() is called
     solver.update_from_hashmap();
 
+    // Then: the sparse matrix should have correct structure
     assert_eq!(solver.sprs().nzmax, 4);
     assert_eq!(solver.sprs().m, 3);
     assert_eq!(solver.sprs().n, 3);
@@ -339,11 +439,19 @@ fn test_update_from_hashmap_basic() {
     assert_eq!(solver.sprs().x, vec![1.0, 3.0, 2.0, 4.0]);
 }
 
+/// Test RSparseSolver update_from_hashmap with empty matrix
+///
+/// **Given** a solver with no entries
+/// **When** update_from_hashmap() is called
+/// **Then** the sparse matrix should be empty
 #[test]
 fn test_update_from_hashmap_empty() {
+    // Given: a solver with no entries
     let mut solver = RSparseSolver::new(0).unwrap();
+    // When: update_from_hashmap() is called
     solver.update_from_hashmap();
 
+    // Then: the sparse matrix should be empty
     assert_eq!(solver.sprs().nzmax, 0);
     assert_eq!(solver.sprs().m, 0);
     assert_eq!(solver.sprs().n, 0);
@@ -352,12 +460,20 @@ fn test_update_from_hashmap_empty() {
     assert!(solver.sprs().x.is_empty());
 }
 
+/// Test RSparseSolver update_from_hashmap with single element
+///
+/// **Given** a solver with a single entry at (5, 7)
+/// **When** update_from_hashmap() is called
+/// **Then** the sparse matrix should have correct dimensions and structure
 #[test]
 fn test_update_from_hashmap_single_element() {
+    // Given: a solver with a single entry at (5, 7)
     let mut solver = RSparseSolver::new(7).unwrap();
     solver.insert_a(&(5usize, 7usize, 100.0f64));
+    // When: update_from_hashmap() is called
     solver.update_from_hashmap();
 
+    // Then: the sparse matrix should have correct dimensions and structure
     assert_eq!(solver.sprs().nzmax, 1);
     assert_eq!(solver.sprs().m, 6);
     assert_eq!(solver.sprs().n, 8);
@@ -366,8 +482,14 @@ fn test_update_from_hashmap_single_element() {
     assert_eq!(solver.sprs().x, vec![100.0]);
 }
 
+/// Test RSparseSolver on a random 10x10 system
+///
+/// **Given** a randomly generated solvable 10x10 system
+/// **When** the solver solves the system
+/// **Then** the solution should match expected within tolerances
 #[test]
 pub fn rsparse_solve() {
+    // Given: a randomly generated solvable 10x10 system
     const SIZE: usize = 10;
     let (a_mat, b_vec, x_vec) = generate_solvable_system(SIZE, 0.5);
     let mut solver = RSparseSolver::new(SIZE).unwrap();
@@ -382,8 +504,10 @@ pub fn rsparse_solve() {
         solver.insert_b(&(idx, *entry));
     }
 
+    // When: the solver solves the system
     let solution = solver.solve().unwrap();
 
+    // Then: the solution should match expected within tolerances
     // Use relaxed tolerances to avoid flaky failures
     const ABS_TOLERANCE: Numeric = 1e-12;
     const REL_TOLERANCE: Numeric = 1e-10;
@@ -403,14 +527,22 @@ pub fn rsparse_solve() {
     }
 }
 
+/// Test RSparseSolver update_from_hashmap creates identity matrix
+///
+/// **Given** a solver with diagonal entries
+/// **When** update_from_hashmap() is called
+/// **Then** the sparse matrix should have correct structure
 #[test]
 pub fn rsparse_update_sprs() {
+    // Given: a solver with diagonal entries
     let mut solver = RSparseSolver::new(3).unwrap();
     solver.insert_a(&(0, 0, 1.0));
     solver.insert_a(&(1, 1, 1.0));
     solver.insert_a(&(2, 2, 1.0));
+    // When: update_from_hashmap() is called
     solver.update_from_hashmap();
 
+    // Then: the sparse matrix should have correct structure
     assert_eq!(solver.sprs().nzmax, 3);
     assert_eq!(solver.sprs().m, 3);
     assert_eq!(solver.sprs().n, 3);
@@ -419,20 +551,34 @@ pub fn rsparse_update_sprs() {
     assert_eq!(solver.sprs().x, Vec::from([1.0, 1.0, 1.0]));
 }
 
+/// Test RSparseSolver b_vec update
+///
+/// **Given** a solver with b vector entries
+/// **When** update_from_hashmap() is called
+/// **Then** b_vec should contain the correct values
 #[test]
 pub fn rsparse_update_b_vec() {
+    // Given: a solver with b vector entries
     let mut solver = RSparseSolver::new(3).unwrap();
     solver.insert_b(&(0, 1.0));
     solver.insert_b(&(1, 2.0));
     solver.insert_b(&(2, 3.0));
+    // When: update_from_hashmap() is called
     solver.update_from_hashmap();
 
+    // Then: b_vec should contain the correct values
     assert_eq!(solver.b_vec().len(), 3);
     assert_eq!(solver.b_vec(), &Vec::from([1.0, 2.0, 3.0]));
 }
 
+/// Test RSparseSolver insert after solve with debug output
+///
+/// **Given** a system that is solved and re-inserted
+/// **When** solve() is called multiple times
+/// **Then** solutions should be consistent
 #[test]
 fn insert_after_solve_test() {
+    // Given: a system that is solved and re-inserted
     let mut solver = RSparseSolver::new(2).unwrap();
 
     solver.insert_a(&(0, 0, 1.0));
@@ -457,11 +603,18 @@ fn insert_after_solve_test() {
     solver.insert_b(&(0, 3.0));
     solver.insert_b(&(1, 1.0));
 
+    // When: solve() is called multiple times
     let solution_1 = solver.solve().unwrap().clone();
 
+    // Then: solutions should be consistent
     assert_eq!(solution_0, solution_1)
 }
 
+/// Test Newton-Raphson method using RSparseSolver
+///
+/// **Given** a nonlinear system and initial guess
+/// **When** Newton-Raphson iterations are performed
+/// **Then** the solution should converge to expected values
 #[test]
 pub fn newton_raphson_test() {
     const SIZE: usize = 2;
@@ -522,6 +675,7 @@ pub fn newton_raphson_test() {
     let expected_x0 = 1.791_287_8;
     let expected_x1 = 0.889_543_6;
 
+    // Then: the solution should converge to expected values
     assert!((x_current[0] - expected_x0).abs() < tolerance);
     assert!((x_current[1] - expected_x1).abs() < tolerance);
 

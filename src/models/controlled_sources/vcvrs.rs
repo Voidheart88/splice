@@ -86,15 +86,21 @@ impl VCVSBundle {
         let mut data = [(0usize, 0usize, 0.0f64); 6];
         let mut n = 0usize;
 
+        // First: all KCL entries
         if let Some(pos_idx) = self.positive.as_ref().map(Variable::idx) {
             data[n] = (pos_idx, branch_idx, 1.0);
-            n += 1;
-            data[n] = (branch_idx, pos_idx, 1.0);
             n += 1;
         }
         if let Some(neg_idx) = self.negative.as_ref().map(Variable::idx) {
             data[n] = (neg_idx, branch_idx, -1.0);
             n += 1;
+        }
+        // Then: all branch equation entries
+        if let Some(pos_idx) = self.positive.as_ref().map(Variable::idx) {
+            data[n] = (branch_idx, pos_idx, 1.0);
+            n += 1;
+        }
+        if let Some(neg_idx) = self.negative.as_ref().map(Variable::idx) {
             data[n] = (branch_idx, neg_idx, -1.0);
             n += 1;
         }
@@ -116,15 +122,21 @@ impl VCVSBundle {
         let mut data = [(0usize, 0usize); 6];
         let mut n = 0usize;
 
+        // First: all KCL entries
         if let Some(pos_idx) = self.positive.as_ref().map(Variable::idx) {
             data[n] = (pos_idx, branch_idx);
-            n += 1;
-            data[n] = (branch_idx, pos_idx);
             n += 1;
         }
         if let Some(neg_idx) = self.negative.as_ref().map(Variable::idx) {
             data[n] = (neg_idx, branch_idx);
             n += 1;
+        }
+        // Then: all branch equation entries
+        if let Some(pos_idx) = self.positive.as_ref().map(Variable::idx) {
+            data[n] = (branch_idx, pos_idx);
+            n += 1;
+        }
+        if let Some(neg_idx) = self.negative.as_ref().map(Variable::idx) {
             data[n] = (branch_idx, neg_idx);
             n += 1;
         }

@@ -3,9 +3,14 @@
 use crate::frontends::Simulation;
 use crate::sim::preparation::prepare_simulation;
 
+/// Simulation Preparation Without Autotune Test
+///
+/// **Given** an empty Simulation with no elements, variables, commands, or options
+/// **When** prepare_simulation is called with autotune=false
+/// **Then** preparation succeeds (result is Ok)
 #[test]
 fn test_prepare_simulation_without_autotune() {
-    // Test basic preparation without autotune
+    // Given: empty simulation
     let sim = Simulation {
         elements: vec![],
         variables: vec![],
@@ -13,13 +18,21 @@ fn test_prepare_simulation_without_autotune() {
         options: vec![],
     };
 
+    // When: preparation runs without autotune
     let result = prepare_simulation(sim, false);
+
+    // Then: preparation succeeds
     assert!(result.is_ok());
 }
 
+/// Simulation Preparation With Autotune Test
+///
+/// **Given** an empty Simulation with no elements, variables, commands, or options
+/// **When** prepare_simulation is called with autotune=true
+/// **Then** preparation succeeds and adds options (autotune options)
 #[test]
 fn test_prepare_simulation_with_autotune() {
-    // Test preparation with autotune enabled
+    // Given: empty simulation
     let sim = Simulation {
         elements: vec![],
         variables: vec![],
@@ -27,9 +40,11 @@ fn test_prepare_simulation_with_autotune() {
         options: vec![],
     };
 
+    // When: preparation runs with autotune enabled
     let result = prepare_simulation(sim, true);
+
+    // Then: preparation succeeds and autotune adds options
     assert!(result.is_ok());
-    // Autotune should add options
     let sim = result.unwrap();
     assert!(!sim.options.is_empty());
 }

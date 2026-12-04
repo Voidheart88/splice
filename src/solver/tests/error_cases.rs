@@ -51,19 +51,43 @@ where
     }
 }
 
+/// Test FaerSolver handles singular matrices
+///
+/// **Given** a FaerSolver with a singular matrix [[1,1],[1,1]]
+/// **When** solve() is called
+/// **Then** it should either return MatrixNonInvertible or non-finite values
 #[test]
 fn faer_solver_singular_matrix() {
+    // Given: a FaerSolver with a singular matrix [[1,1],[1,1]]
+    // When: solve() is called
+    // Then: it should either return MatrixNonInvertible or non-finite values
     test_singular_matrix::<FaerSolver>().unwrap();
 }
 
+/// Test NalgebraSolver handles singular matrices
+///
+/// **Given** a NalgebraSolver with a singular matrix [[1,1],[1,1]]
+/// **When** solve() is called
+/// **Then** it should either return MatrixNonInvertible or non-finite values
 #[test]
 fn nalgebra_solver_singular_matrix() {
+    // Given: a NalgebraSolver with a singular matrix [[1,1],[1,1]]
+    // When: solve() is called
+    // Then: it should either return MatrixNonInvertible or non-finite values
     test_singular_matrix::<NalgebraSolver>().unwrap();
 }
 
+/// Test RSparseSolver handles singular matrices
+///
+/// **Given** a RSparseSolver with a singular matrix [[1,1],[1,1]]
+/// **When** solve() is called
+/// **Then** it should handle the singular case (ignored due to known overflow issues)
 #[test]
 #[ignore = "RSparse has known overflow issues with singular matrices"]
 fn rsparse_solver_singular_matrix() {
+    // Given: a RSparseSolver with a singular matrix [[1,1],[1,1]]
+    // When: solve() is called
+    // Then: it should handle the singular case
     test_singular_matrix::<RSparseSolver>().unwrap();
 }
 
@@ -110,19 +134,43 @@ where
     }
 }
 
+/// Test FaerSolver handles zero matrices
+///
+/// **Given** a FaerSolver with a zero matrix
+/// **When** solve() is called
+/// **Then** it should detect singularity or return non-finite values
 #[test]
 fn faer_solver_zero_matrix() {
+    // Given: a FaerSolver with a zero matrix
+    // When: solve() is called
+    // Then: it should detect singularity or return non-finite values
     test_zero_matrix::<FaerSolver>().unwrap();
 }
 
+/// Test NalgebraSolver handles zero matrices
+///
+/// **Given** a NalgebraSolver with a zero matrix
+/// **When** solve() is called
+/// **Then** it should detect singularity or return non-finite values
 #[test]
 fn nalgebra_solver_zero_matrix() {
+    // Given: a NalgebraSolver with a zero matrix
+    // When: solve() is called
+    // Then: it should detect singularity or return non-finite values
     test_zero_matrix::<NalgebraSolver>().unwrap();
 }
 
+/// Test RSparseSolver handles zero matrices
+///
+/// **Given** a RSparseSolver with a zero matrix
+/// **When** solve() is called
+/// **Then** it should handle the zero matrix case (ignored due to known issues)
 #[test]
 #[ignore = "RSparse has known overflow issues with zero matrices"]
 fn rsparse_solver_zero_matrix() {
+    // Given: a RSparseSolver with a zero matrix
+    // When: solve() is called
+    // Then: it should handle the zero matrix case
     test_zero_matrix::<RSparseSolver>().unwrap();
 }
 
@@ -172,19 +220,43 @@ where
     }
 }
 
+/// Test FaerSolver handles ill-conditioned matrices
+///
+/// **Given** a FaerSolver with an ill-conditioned matrix [[1,1],[1,1.0001]]
+/// **When** solve() is called
+/// **Then** it should either succeed with finite values or detect singularity
 #[test]
 fn faer_solver_ill_conditioned_matrix() {
+    // Given: a FaerSolver with an ill-conditioned matrix [[1,1],[1,1.0001]]
+    // When: solve() is called
+    // Then: it should either succeed with finite values or detect singularity
     test_ill_conditioned_matrix::<FaerSolver>().unwrap();
 }
 
+/// Test NalgebraSolver handles ill-conditioned matrices
+///
+/// **Given** a NalgebraSolver with an ill-conditioned matrix [[1,1],[1,1.0001]]
+/// **When** solve() is called
+/// **Then** it should either succeed with finite values or detect singularity
 #[test]
 fn nalgebra_solver_ill_conditioned_matrix() {
+    // Given: a NalgebraSolver with an ill-conditioned matrix [[1,1],[1,1.0001]]
+    // When: solve() is called
+    // Then: it should either succeed with finite values or detect singularity
     test_ill_conditioned_matrix::<NalgebraSolver>().unwrap();
 }
 
+/// Test RSparseSolver handles ill-conditioned matrices
+///
+/// **Given** a RSparseSolver with an ill-conditioned matrix
+/// **When** solve() is called
+/// **Then** it should handle the case (ignored due to known issues)
 #[test]
 #[ignore = "RSparse has known overflow issues with ill-conditioned matrices"]
 fn rsparse_solver_ill_conditioned_matrix() {
+    // Given: a RSparseSolver with an ill-conditioned matrix
+    // When: solve() is called
+    // Then: it should handle the case
     test_ill_conditioned_matrix::<RSparseSolver>().unwrap();
 }
 
@@ -227,19 +299,43 @@ where
     }
 }
 
+/// Test FaerSolver handles large values
+///
+/// **Given** a FaerSolver with large values (1e10)
+/// **When** solve() is called
+/// **Then** it should handle without unexpected overflow
 #[test]
 fn faer_solver_large_values() {
+    // Given: a FaerSolver with large values (1e10)
+    // When: solve() is called
+    // Then: it should handle without unexpected overflow
     test_large_values::<FaerSolver>().unwrap();
 }
 
+/// Test NalgebraSolver handles large values
+///
+/// **Given** a NalgebraSolver with large values (1e10)
+/// **When** solve() is called
+/// **Then** it should handle without unexpected overflow
 #[test]
 fn nalgebra_solver_large_values() {
+    // Given: a NalgebraSolver with large values (1e10)
+    // When: solve() is called
+    // Then: it should handle without unexpected overflow
     test_large_values::<NalgebraSolver>().unwrap();
 }
 
+/// Test RSparseSolver handles large values
+///
+/// **Given** a RSparseSolver with large values
+/// **When** solve() is called
+/// **Then** it should handle the case (ignored due to known issues)
 #[test]
 #[ignore = "RSparse has known overflow issues with large values"]
 fn rsparse_solver_large_values() {
+    // Given: a RSparseSolver with large values
+    // When: solve() is called
+    // Then: it should handle the case
     test_large_values::<RSparseSolver>().unwrap();
 }
 
@@ -282,19 +378,43 @@ where
     }
 }
 
+/// Test FaerSolver handles small values
+///
+/// **Given** a FaerSolver with very small values (1e-10)
+/// **When** solve() is called
+/// **Then** it should handle without unexpected underflow
 #[test]
 fn faer_solver_small_values() {
+    // Given: a FaerSolver with very small values (1e-10)
+    // When: solve() is called
+    // Then: it should handle without unexpected underflow
     test_small_values::<FaerSolver>().unwrap();
 }
 
+/// Test NalgebraSolver handles small values
+///
+/// **Given** a NalgebraSolver with very small values (1e-10)
+/// **When** solve() is called
+/// **Then** it should handle without unexpected underflow
 #[test]
 fn nalgebra_solver_small_values() {
+    // Given: a NalgebraSolver with very small values (1e-10)
+    // When: solve() is called
+    // Then: it should handle without unexpected underflow
     test_small_values::<NalgebraSolver>().unwrap();
 }
 
+/// Test RSparseSolver handles small values
+///
+/// **Given** a RSparseSolver with very small values
+/// **When** solve() is called
+/// **Then** it should handle the case (ignored due to known issues)
 #[test]
 #[ignore = "RSparse has known overflow issues with small values"]
 fn rsparse_solver_small_values() {
+    // Given: a RSparseSolver with very small values
+    // When: solve() is called
+    // Then: it should handle the case
     test_small_values::<RSparseSolver>().unwrap();
 }
 
@@ -351,18 +471,42 @@ where
     }
 }
 
+/// Test FaerSolver handles asymmetric matrices
+///
+/// **Given** a FaerSolver with an asymmetric matrix [[1,2],[3,4]]
+/// **When** solve() is called
+/// **Then** it should produce the correct solution [-4, 4.5]
 #[test]
 fn faer_solver_asymmetric_matrix() {
+    // Given: a FaerSolver with an asymmetric matrix [[1,2],[3,4]]
+    // When: solve() is called
+    // Then: it should produce the correct solution [-4, 4.5]
     test_asymmetric_matrix::<FaerSolver>().unwrap();
 }
 
+/// Test NalgebraSolver handles asymmetric matrices
+///
+/// **Given** a NalgebraSolver with an asymmetric matrix [[1,2],[3,4]]
+/// **When** solve() is called
+/// **Then** it should produce the correct solution [-4, 4.5]
 #[test]
 fn nalgebra_solver_asymmetric_matrix() {
+    // Given: a NalgebraSolver with an asymmetric matrix [[1,2],[3,4]]
+    // When: solve() is called
+    // Then: it should produce the correct solution [-4, 4.5]
     test_asymmetric_matrix::<NalgebraSolver>().unwrap();
 }
 
+/// Test RSparseSolver handles asymmetric matrices
+///
+/// **Given** a RSparseSolver with an asymmetric matrix
+/// **When** solve() is called
+/// **Then** it should handle the case (ignored due to known issues)
 #[test]
 #[ignore = "RSparse has known overflow issues with asymmetric matrices"]
 fn rsparse_solver_asymmetric_matrix() {
+    // Given: a RSparseSolver with an asymmetric matrix
+    // When: solve() is called
+    // Then: it should handle the case
     test_asymmetric_matrix::<RSparseSolver>().unwrap();
 }

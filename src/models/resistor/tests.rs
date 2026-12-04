@@ -4,8 +4,14 @@ fn create_variable(name: &str, unit: Unit, idx: usize) -> Variable {
     Variable(Arc::from(name.to_string()), unit, idx)
 }
 
+/// [ResistorBundle] Create a new resistor bundle and verify its properties
+///
+/// **Given** a resistor bundle with name "ResistorBundle1", two nodes, and resistance 5.0Ω
+/// **When** the resistor bundle is created
+/// **Then** the name, triples count, and resistance value are correct
 #[test]
 fn test_new_resistor_bundle() {
+    // Given: a resistor bundle with name "ResistorBundle1", two nodes, and resistance 5.0Ω
     let resistor_bundle = ResistorBundle::new(
         Arc::from("ResistorBundle1".to_string()),
         Some(create_variable("Node0", Unit::Volt, 0)),
@@ -13,13 +19,20 @@ fn test_new_resistor_bundle() {
         5.0,
     );
 
+    // Then: the name, triples count, and resistance value are correct
     assert_eq!(*resistor_bundle.name(), *"ResistorBundle1");
     assert_eq!(resistor_bundle.triples().len(), 4);
     assert_eq!(resistor_bundle.value, 5.0);
 }
 
+/// [ResistorBundle] Verify the name property of a resistor bundle
+///
+/// **Given** a resistor bundle with name "ResistorBundle2" and zero resistance
+/// **When** the resistor bundle is created
+/// **Then** the name is correctly set to "ResistorBundle2"
 #[test]
 fn test_name() {
+    // Given: a resistor bundle with name "ResistorBundle2" and zero resistance
     let resistor_bundle = ResistorBundle::new(
         Arc::from("ResistorBundle2".to_string()),
         Some(create_variable("Node0", Unit::Volt, 0)),
@@ -27,11 +40,18 @@ fn test_name() {
         0.0,
     );
 
+    // Then: the name is correctly set to "ResistorBundle2"
     assert_eq!(*resistor_bundle.name(), *"ResistorBundle2");
 }
 
+/// [ResistorBundle] Verify the triples matrix for a resistor bundle
+///
+/// **Given** a resistor bundle with name "ResistorBundle3", nodes "1" and "2", and resistance 10.0Ω
+/// **When** the triples matrix is generated
+/// **Then** it contains 4 entries with correct conductance values (0.1S = 1/10Ω)
 #[test]
 fn test_triples() {
+    // Given: a resistor bundle with name "ResistorBundle3", nodes "1" and "2", and resistance 10.0Ω
     let resistor_bundle = ResistorBundle::new(
         Arc::from("ResistorBundle3".to_string()),
         Some(create_variable("1", Unit::Volt, 0)),
@@ -39,6 +59,7 @@ fn test_triples() {
         10.0,
     );
 
+    // Then: it contains 4 entries with correct conductance values (0.1S = 1/10Ω)
     assert_eq!(resistor_bundle.triples().len(), 4);
     assert_eq!(
         resistor_bundle.triples(),

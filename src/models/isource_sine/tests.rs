@@ -1,21 +1,35 @@
 /// Tests for ISourceSinBundle
 use super::*;
 
+/// [ISourceSinBundle] Create a sine current source and verify its name
+///
+/// **Given** a sine current source with amplitude 1A, frequency 1kHz
+/// **When** the source bundle is created
+/// **Then** the name is correctly set
 #[test]
 fn test_isource_sin_creation() {
+    // Given: a sine current source with amplitude 1A, frequency 1kHz
     let isource = ISourceSinBundle::builder("I1".into())
         .dc_offset(0.0)
         .amplitude(1.0)
         .frequency(1000.0)
         .phase(0.0)
         .build();
+
+    // Then: the name is correctly set
     assert_eq!(isource.name(), "I1".into());
 }
 
+/// [ISourceSinBundle] Verify pairs (DC current) for a sine current source
+///
+/// **Given** a sine current source with dc_offset=5A and two nodes
+/// **When** pairs are generated
+/// **Then** node0 gets -5A and node1 gets +5A (KCL)
 #[test]
 fn test_isource_sin_pairs() {
     use crate::models::Unit;
 
+    // Given: a sine current source with dc_offset=5A and two nodes
     let node0 = Variable::new("1".into(), Unit::Ampere, 0);
     let node1 = Variable::new("2".into(), Unit::Ampere, 1);
 
@@ -27,7 +41,10 @@ fn test_isource_sin_pairs() {
         .phase(0.0)
         .build();
 
+    // When: pairs are generated
     let pairs = isource.pairs();
+
+    // Then: node0 gets -5A and node1 gets +5A (KCL)
     assert_eq!(pairs.len(), 2);
 
     let data = pairs.data();
@@ -35,10 +52,16 @@ fn test_isource_sin_pairs() {
     assert_eq!(data[1], (1, 5.0)); // node1 gets +dc_offset
 }
 
+/// [ISourceSinBundle] Verify AC pairs for small-signal analysis
+///
+/// **Given** a sine current source with ac_value=3A
+/// **When** ac_pairs are generated
+/// **Then** node0 gets -3A and node1 gets +3A (complex)
 #[test]
 fn test_isource_sin_ac_pairs() {
     use crate::models::Unit;
 
+    // Given: a sine current source with ac_value=3A
     let node0 = Variable::new("1".into(), Unit::Ampere, 0);
     let node1 = Variable::new("2".into(), Unit::Ampere, 1);
 
@@ -51,7 +74,10 @@ fn test_isource_sin_ac_pairs() {
         .ac_value(Some(3.0))
         .build();
 
+    // When: ac_pairs are generated
     let ac_pairs = isource.ac_pairs();
+
+    // Then: node0 gets -3A and node1 gets +3A (complex)
     assert_eq!(ac_pairs.len(), 2);
 
     let data = ac_pairs.data();

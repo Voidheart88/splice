@@ -2,33 +2,58 @@ use super::*;
 use crate::spot::NUMERIC_PI;
 use assert_float_eq::assert_float_relative_eq;
 
+/// [InductorBundle] Create a new inductor bundle and verify its properties
+///
+/// **Given** an inductor bundle with name "InductorBundle1", two nodes, and inductance 5.0H
+/// **When** the inductor bundle is created
+/// **Then** the name and inductance value are correct
 #[test]
 fn test_new_inductor_bundle() {
+    // Given: an inductor bundle with name "InductorBundle1", two nodes, and inductance 5.0H
     let node0 = Variable::new(Arc::from("Node0"), Unit::Volt, 0);
     let node1 = Variable::new(Arc::from("Node1"), Unit::Volt, 1);
     let inductor_bundle =
         InductorBundle::new(Arc::from("InductorBundle1"), Some(node0), Some(node1), 5.0);
+
+    // Then: the name and inductance value are correct
     assert_eq!(*inductor_bundle.name(), *"InductorBundle1");
     assert_eq!(inductor_bundle.value, 5.0);
 }
 
+/// [InductorBundle] Verify the name property of an inductor bundle
+///
+/// **Given** an inductor bundle with name "InductorBundle2" and zero inductance
+/// **When** the inductor bundle is created
+/// **Then** the name is correctly set to "InductorBundle2"
 #[test]
 fn test_name() {
+    // Given: an inductor bundle with name "InductorBundle2" and zero inductance
     let node0 = Variable::new(Arc::from("Node0"), Unit::Volt, 0);
     let node1 = Variable::new(Arc::from("Node1"), Unit::Volt, 1);
     let inductor_bundle =
         InductorBundle::new(Arc::from("InductorBundle2"), Some(node0), Some(node1), 0.0);
+
+    // Then: the name is correctly set to "InductorBundle2"
     assert_eq!(*inductor_bundle.name(), *"InductorBundle2");
 }
 
+/// [InductorBundle] Verify DC triples for an inductor with both nodes connected
+///
+/// **Given** an inductor with both nodes connected and inductance 1.0H
+/// **When** the DC triples matrix is generated (inductor acts as short circuit)
+/// **Then** it contains 4 entries with default conductance values
 #[test]
 fn test_triples_both_nodes() {
+    // Given: an inductor with both nodes connected and inductance 1.0H
     let node0 = Variable::new(Arc::from("Node0"), Unit::Volt, 0);
     let node1 = Variable::new(Arc::from("Node1"), Unit::Volt, 1);
     let inductor_bundle =
         InductorBundle::new(Arc::from("InductorBundle3"), Some(node0), Some(node1), 1.0);
-    // DC: Induktivität wirkt wie Kurzschluss (0 Ohm)
+
+    // When: the DC triples matrix is generated (inductor acts as short circuit)
     let triples = inductor_bundle.triples(None);
+
+    // Then: it contains 4 entries with default conductance values
     assert_eq!(triples.len(), 4);
     assert_eq!(triples[0].2, DEFAULT_CONDUCTANCE);
     assert_eq!(triples[1].2, DEFAULT_CONDUCTANCE);
@@ -36,34 +61,64 @@ fn test_triples_both_nodes() {
     assert_eq!(triples[3].2, -DEFAULT_CONDUCTANCE);
 }
 
+/// [InductorBundle] Verify DC triples when node0 is None
+///
+/// **Given** an inductor with only node1 connected and inductance 1.0H
+/// **When** the DC triples matrix is generated
+/// **Then** it contains 1 entry with default conductance
 #[test]
 fn test_triples_node0_none() {
+    // Given: an inductor with only node1 connected and inductance 1.0H
     let node1 = Variable::new(Arc::from("Node1"), Unit::Volt, 1);
     let inductor_bundle = InductorBundle::new(Arc::from("InductorBundle4"), None, Some(node1), 1.0);
+
+    // When: the DC triples matrix is generated
     let triples = inductor_bundle.triples(None);
+
+    // Then: it contains 1 entry with default conductance
     assert_eq!(triples.len(), 1);
     assert_eq!(triples[0].2, DEFAULT_CONDUCTANCE);
 }
 
+/// [InductorBundle] Verify DC triples when node1 is None
+///
+/// **Given** an inductor with only node0 connected and inductance 1.0H
+/// **When** the DC triples matrix is generated
+/// **Then** it contains 1 entry with default conductance
 #[test]
 fn test_triples_node1_none() {
+    // Given: an inductor with only node0 connected and inductance 1.0H
     let node0 = Variable::new(Arc::from("Node0"), Unit::Volt, 0);
     let inductor_bundle = InductorBundle::new(Arc::from("InductorBundle5"), Some(node0), None, 1.0);
+
+    // When: the DC triples matrix is generated
     let triples = inductor_bundle.triples(None);
+
+    // Then: it contains 1 entry with default conductance
     assert_eq!(triples.len(), 1);
     assert_eq!(triples[0].2, DEFAULT_CONDUCTANCE);
 }
 
+/// [InductorBundle] Verify AC triples for an inductor with both nodes connected
+///
+/// **Given** an inductor with both nodes connected, inductance 2.0H, at frequency 50Hz
+/// **When** the AC triples matrix is generated
+/// **Then** it contains 4 entries with imaginary admittance values (-j/ωL)
 #[test]
 fn test_ac_triples_both_nodes() {
+    // Given: an inductor with both nodes connected, inductance 2.0H, at frequency 50Hz
     let node0 = Variable::new(Arc::from("Node0"), Unit::Volt, 0);
     let node1 = Variable::new(Arc::from("Node1"), Unit::Volt, 1);
     let inductor_bundle =
         InductorBundle::new(Arc::from("InductorBundle6"), Some(node0), Some(node1), 2.0);
     let freq = 50.0;
+
+    // When: the AC triples matrix is generated
     let triples = inductor_bundle.ac_triples(freq);
     let expected_im = -Numeric::from(1.0)
         / (Numeric::from(2.0) * Numeric::from(2.0) * NUMERIC_PI * Numeric::from(freq)); // -j/(ωL)
+
+    // Then: it contains 4 entries with imaginary admittance values (-j/ωL)
     assert_eq!(triples.len(), 4);
     assert_eq!(triples[0].2.im, expected_im);
     assert_eq!(triples[1].2.im, expected_im);
@@ -71,37 +126,67 @@ fn test_ac_triples_both_nodes() {
     assert_eq!(triples[3].2.im, -expected_im);
 }
 
+/// [InductorBundle] Verify AC triples when node0 is None
+///
+/// **Given** an inductor with only node1 connected, inductance 2.0H, at frequency 50Hz
+/// **When** the AC triples matrix is generated
+/// **Then** it contains 1 entry with imaginary admittance value
 #[test]
 fn test_ac_triples_node0_none() {
+    // Given: an inductor with only node1 connected, inductance 2.0H, at frequency 50Hz
     let node1 = Variable::new(Arc::from("Node1"), Unit::Volt, 1);
     let inductor_bundle = InductorBundle::new(Arc::from("InductorBundle7"), None, Some(node1), 2.0);
     let freq = 50.0;
+
+    // When: the AC triples matrix is generated
     let triples = inductor_bundle.ac_triples(freq);
     let expected_im = -Numeric::from(1.0)
         / (Numeric::from(2.0) * Numeric::from(2.0) * NUMERIC_PI * Numeric::from(freq));
+
+    // Then: it contains 1 entry with imaginary admittance value
     assert_eq!(triples.len(), 1);
     assert_eq!(triples[0].2.im, expected_im);
 }
 
+/// [InductorBundle] Verify AC triples when node1 is None
+///
+/// **Given** an inductor with only node0 connected, inductance 2.0H, at frequency 50Hz
+/// **When** the AC triples matrix is generated
+/// **Then** it contains 1 entry with imaginary admittance value
 #[test]
 fn test_ac_triples_node1_none() {
+    // Given: an inductor with only node0 connected, inductance 2.0H, at frequency 50Hz
     let node0 = Variable::new(Arc::from("Node0"), Unit::Volt, 0);
     let inductor_bundle = InductorBundle::new(Arc::from("InductorBundle8"), Some(node0), None, 2.0);
     let freq = 50.0;
+
+    // When: the AC triples matrix is generated
     let triples = inductor_bundle.ac_triples(freq);
     let expected_im = -Numeric::from(1.0)
         / (Numeric::from(2.0) * Numeric::from(2.0) * NUMERIC_PI * Numeric::from(freq));
+
+    // Then: it contains 1 entry with imaginary admittance value
     assert_eq!(triples.len(), 1);
     assert_eq!(triples[0].2.im, expected_im);
 }
 
+/// [InductorBundle] Verify triple_idx for an inductor with both nodes connected
+///
+/// **Given** an inductor with both nodes connected at indices 0 and 1
+/// **When** the triple index is generated
+/// **Then** it contains 4 entries mapping to matrix positions
 #[test]
 fn test_triple_idx_both_nodes() {
+    // Given: an inductor with both nodes connected at indices 0 and 1
     let node0 = Variable::new(Arc::from("Node0"), Unit::Volt, 0);
     let node1 = Variable::new(Arc::from("Node1"), Unit::Volt, 1);
     let inductor_bundle =
         InductorBundle::new(Arc::from("InductorBundle9"), Some(node0), Some(node1), 1.0);
+
+    // When: the triple index is generated
     let idx = inductor_bundle.triple_idx().unwrap();
+
+    // Then: it contains 4 entries mapping to matrix positions
     assert_eq!(idx.data().len(), 4);
     assert_eq!(idx.data()[0], (0, 0));
     assert_eq!(idx.data()[1], (1, 1));
@@ -109,41 +194,80 @@ fn test_triple_idx_both_nodes() {
     assert_eq!(idx.data()[3], (1, 0));
 }
 
+/// [InductorBundle] Verify triple_idx when node0 is None
+///
+/// **Given** an inductor with only node1 connected
+/// **When** the triple index is generated
+/// **Then** it contains 1 entry for the connected node
 #[test]
 fn test_triple_idx_node0_none() {
+    // Given: an inductor with only node1 connected
     let node1 = Variable::new(Arc::from("Node1"), Unit::Volt, 1);
     let inductor_bundle =
         InductorBundle::new(Arc::from("InductorBundle10"), None, Some(node1), 1.0);
+
+    // When: the triple index is generated
     let idx = inductor_bundle.triple_idx().unwrap();
+
+    // Then: it contains 1 entry for the connected node
     assert_eq!(idx.len(), 1);
     assert_eq!(idx.data()[0], (1, 1));
 }
 
+/// [InductorBundle] Verify triple_idx when node1 is None
+///
+/// **Given** an inductor with only node0 connected
+/// **When** the triple index is generated
+/// **Then** it contains 1 entry for the connected node
 #[test]
 fn test_triple_idx_node1_none() {
+    // Given: an inductor with only node0 connected
     let node0 = Variable::new(Arc::from("Node0"), Unit::Volt, 0);
     let inductor_bundle =
         InductorBundle::new(Arc::from("InductorBundle11"), Some(node0), None, 1.0);
+
+    // When: the triple index is generated
     let idx = inductor_bundle.triple_idx().unwrap();
+
+    // Then: it contains 1 entry for the connected node
     assert_eq!(idx.len(), 1);
     assert_eq!(idx.data()[0], (0, 0));
 }
 
+/// [InductorBundle] Verify triple_idx when both nodes are None
+///
+/// **Given** an inductor with no nodes connected
+/// **When** the triple index is generated
+/// **Then** it returns None (no matrix entries)
 #[test]
 fn test_triple_idx_both_none() {
+    // Given: an inductor with no nodes connected
     let inductor_bundle = InductorBundle::new(Arc::from("InductorBundle12"), None, None, 1.0);
+
+    // When: the triple index is generated
+    // Then: it returns None (no matrix entries)
     assert!(inductor_bundle.triple_idx().is_none());
 }
 
+/// [InductorBundle] Verify transient triples for an inductor with both nodes connected
+///
+/// **Given** an inductor with both nodes connected, inductance 2.0H, and time step 0.01s
+/// **When** the transient triples matrix is generated
+/// **Then** it contains 4 entries with conductance values (Δt/L = 0.005S)
 #[test]
 fn test_transient_triples_both_nodes() {
+    // Given: an inductor with both nodes connected, inductance 2.0H, and time step 0.01s
     let node0 = Variable::new(Arc::from("Node0"), Unit::Volt, 0);
     let node1 = Variable::new(Arc::from("Node1"), Unit::Volt, 1);
     let inductor_bundle =
         InductorBundle::new(Arc::from("InductorBundle13"), Some(node0), Some(node1), 2.0);
     let delta_t = 0.01;
+
+    // When: the transient triples matrix is generated
     let triples = inductor_bundle.triples(Some(&delta_t));
     let expected_conductance = delta_t / 2.0; // delta_t / L
+
+    // Then: it contains 4 entries with conductance values (Δt/L = 0.005S)
     assert_eq!(triples.len(), 4);
     assert_eq!(triples[0].2, expected_conductance);
     assert_eq!(triples[1].2, expected_conductance);
@@ -151,37 +275,66 @@ fn test_transient_triples_both_nodes() {
     assert_eq!(triples[3].2, -expected_conductance);
 }
 
+/// [InductorBundle] Verify transient triples when node0 is None
+///
+/// **Given** an inductor with only node1 connected, inductance 2.0H, and time step 0.01s
+/// **When** the transient triples matrix is generated
+/// **Then** it contains 1 entry with conductance value (Δt/L)
 #[test]
 fn test_transient_triples_node0_none() {
+    // Given: an inductor with only node1 connected, inductance 2.0H, and time step 0.01s
     let node1 = Variable::new(Arc::from("Node1"), Unit::Volt, 1);
     let inductor_bundle =
         InductorBundle::new(Arc::from("InductorBundle14"), None, Some(node1), 2.0);
     let delta_t = 0.01;
+
+    // When: the transient triples matrix is generated
     let triples = inductor_bundle.triples(Some(&delta_t));
+
+    // Then: it contains 1 entry with conductance value (Δt/L)
     assert_eq!(triples.len(), 1);
     assert_eq!(triples[0].2, delta_t / 2.0);
 }
 
+/// [InductorBundle] Verify transient triples when node1 is None
+///
+/// **Given** an inductor with only node0 connected, inductance 2.0H, and time step 0.01s
+/// **When** the transient triples matrix is generated
+/// **Then** it contains 1 entry with conductance value (Δt/L)
 #[test]
 fn test_transient_triples_node1_none() {
+    // Given: an inductor with only node0 connected, inductance 2.0H, and time step 0.01s
     let node0 = Variable::new(Arc::from("Node0"), Unit::Volt, 0);
     let inductor_bundle =
         InductorBundle::new(Arc::from("InductorBundle15"), Some(node0), None, 2.0);
     let delta_t = 0.01;
+
+    // When: the transient triples matrix is generated
     let triples = inductor_bundle.triples(Some(&delta_t));
+
+    // Then: it contains 1 entry with conductance value (Δt/L)
     assert_eq!(triples.len(), 1);
     assert_eq!(triples[0].2, delta_t / 2.0);
 }
 
+/// [InductorBundle] Verify transient triples with zero inductance
+///
+/// **Given** an inductor with zero inductance and time step 0.01s
+/// **When** the transient triples matrix is generated
+/// **Then** all entries are infinite (short circuit)
 #[test]
 fn test_transient_triples_zero_inductance() {
+    // Given: an inductor with zero inductance and time step 0.01s
     let node0 = Variable::new(Arc::from("Node0"), Unit::Volt, 0);
     let node1 = Variable::new(Arc::from("Node1"), Unit::Volt, 1);
     let inductor_bundle =
         InductorBundle::new(Arc::from("InductorBundle16"), Some(node0), Some(node1), 0.0);
     let delta_t = 0.01;
+
+    // When: the transient triples matrix is generated
     let triples = inductor_bundle.triples(Some(&delta_t));
-    // Bei L=0: Leitwert ist unendlich, aber in der Praxis wird hier oft 0 oder ein Default-Wert verwendet
+
+    // Then: all entries are infinite (short circuit)
     assert_eq!(triples.len(), 4);
     assert_eq!(triples[0].2, Numeric::INFINITY);
     assert_eq!(triples[1].2, Numeric::INFINITY);
@@ -189,15 +342,25 @@ fn test_transient_triples_zero_inductance() {
     assert_eq!(triples[3].2, -Numeric::INFINITY);
 }
 
+/// [InductorBundle] Verify transient triples with large time step
+///
+/// **Given** an inductor with inductance 1.0H and large time step 100s
+/// **When** the transient triples matrix is generated
+/// **Then** conductance is large (Δt/L = 100S)
 #[test]
 fn test_transient_triples_large_delta_t() {
+    // Given: an inductor with inductance 1.0H and large time step 100s
     let node0 = Variable::new(Arc::from("Node0"), Unit::Volt, 0);
     let node1 = Variable::new(Arc::from("Node1"), Unit::Volt, 1);
     let inductor_bundle =
         InductorBundle::new(Arc::from("InductorBundle17"), Some(node0), Some(node1), 1.0);
     let delta_t = 100.0;
+
+    // When: the transient triples matrix is generated
     let triples = inductor_bundle.triples(Some(&delta_t));
     let expected_conductance = delta_t / 1.0; // delta_t / L
+
+    // Then: conductance is large (Δt/L = 100S)
     assert_eq!(triples.len(), 4);
     assert_eq!(triples[0].2, expected_conductance);
     assert_eq!(triples[1].2, expected_conductance);
@@ -205,8 +368,14 @@ fn test_transient_triples_large_delta_t() {
     assert_eq!(triples[3].2, -expected_conductance);
 }
 
+/// [InductorBundle] Verify transient pairs for an inductor with both nodes connected
+///
+/// **Given** an inductor with both nodes connected, inductance 2.0H, previous current 0.5A, and time step 0.01s
+/// **When** the transient pairs (RHS contributions) are generated
+/// **Then** it contains 2 entries with -I_prev and +I_prev values
 #[test]
 fn test_transient_pairs_both_nodes() {
+    // Given: an inductor with both nodes connected, inductance 2.0H, previous current 0.5A, and time step 0.01s
     let node0 = Variable::new(Arc::from("Node0"), Unit::Volt, 0);
     let node1 = Variable::new(Arc::from("Node1"), Unit::Volt, 1);
     let mut inductor_bundle =
@@ -216,16 +385,25 @@ fn test_transient_pairs_both_nodes() {
     inductor_bundle.update_previous_current(0.5);
 
     let delta_t = 0.01;
+
+    // When: the transient pairs (RHS contributions) are generated
     let pairs = inductor_bundle.pairs(&delta_t);
     let expected_rhs = -0.5; // -I_prev at node0
 
+    // Then: it contains 2 entries with -I_prev and +I_prev values
     assert_eq!(pairs.len(), 2);
     assert_float_relative_eq!(pairs[0].1, expected_rhs, 1e-10);
     assert_float_relative_eq!(pairs[1].1, -expected_rhs, 1e-10);
 }
 
+/// [InductorBundle] Verify transient pairs when node0 is None
+///
+/// **Given** an inductor with only node1 connected, previous current 0.3A, and time step 0.01s
+/// **When** the transient pairs (RHS contributions) are generated
+/// **Then** it contains 1 entry with +I_prev value (grounded side)
 #[test]
 fn test_transient_pairs_node0_none() {
+    // Given: an inductor with only node1 connected, previous current 0.3A, and time step 0.01s
     let node1 = Variable::new(Arc::from("Node1"), Unit::Volt, 1);
     let mut inductor_bundle =
         InductorBundle::new(Arc::from("InductorBundle19"), None, Some(node1), 2.0);
@@ -233,15 +411,24 @@ fn test_transient_pairs_node0_none() {
     inductor_bundle.update_previous_current(0.3);
 
     let delta_t = 0.01;
+
+    // When: the transient pairs (RHS contributions) are generated
     let pairs = inductor_bundle.pairs(&delta_t);
     let expected_rhs = 0.3; // node1 grounded side, RHS = +I_prev
 
+    // Then: it contains 1 entry with +I_prev value (grounded side)
     assert_eq!(pairs.len(), 1);
     assert_float_relative_eq!(pairs[0].1, expected_rhs, 1e-10);
 }
 
+/// [InductorBundle] Verify transient pairs when node1 is None
+///
+/// **Given** an inductor with only node0 connected, previous current 0.2A, and time step 0.01s
+/// **When** the transient pairs (RHS contributions) are generated
+/// **Then** it contains 1 entry with -I_prev value
 #[test]
 fn test_transient_pairs_node1_none() {
+    // Given: an inductor with only node0 connected, previous current 0.2A, and time step 0.01s
     let node0 = Variable::new(Arc::from("Node0"), Unit::Volt, 0);
     let mut inductor_bundle =
         InductorBundle::new(Arc::from("InductorBundle20"), Some(node0), None, 2.0);
@@ -249,32 +436,51 @@ fn test_transient_pairs_node1_none() {
     inductor_bundle.update_previous_current(0.2);
 
     let delta_t = 0.01;
+
+    // When: the transient pairs (RHS contributions) are generated
     let pairs = inductor_bundle.pairs(&delta_t);
     let expected_rhs = -0.2; // node0 side, RHS = -I_prev
 
+    // Then: it contains 1 entry with -I_prev value
     assert_eq!(pairs.len(), 1);
     assert_float_relative_eq!(pairs[0].1, expected_rhs, 1e-10);
 }
 
+/// [InductorBundle] Verify previous current initialization
+///
+/// **Given** a newly created inductor bundle
+/// **When** the previous current is queried
+/// **Then** it is initialized to 0A
 #[test]
 fn test_previous_current_initialization() {
+    // Given: a newly created inductor bundle
     let node0 = Variable::new(Arc::from("Node0"), Unit::Volt, 0);
     let node1 = Variable::new(Arc::from("Node1"), Unit::Volt, 1);
     let inductor_bundle =
         InductorBundle::new(Arc::from("InductorBundle21"), Some(node0), Some(node1), 1.0);
 
-    // Should initialize to 0A
+    // When: the previous current is queried
+    // Then: it is initialized to 0A
     assert_eq!(inductor_bundle.previous_current(), 0.0);
 }
 
+/// [InductorBundle] Verify updating previous current
+///
+/// **Given** an inductor bundle with initial previous current
+/// **When** the previous current is updated to new values
+/// **Then** the stored previous current reflects the updates
 #[test]
 fn test_update_previous_current() {
+    // Given: an inductor bundle with initial previous current
     let node0 = Variable::new(Arc::from("Node0"), Unit::Volt, 0);
     let node1 = Variable::new(Arc::from("Node1"), Unit::Volt, 1);
     let mut inductor_bundle =
         InductorBundle::new(Arc::from("InductorBundle22"), Some(node0), Some(node1), 1.0);
 
+    // When: the previous current is updated to new values
     inductor_bundle.update_previous_current(1.5);
+
+    // Then: the stored previous current reflects the updates
     assert_eq!(inductor_bundle.previous_current(), 1.5);
 
     inductor_bundle.update_previous_current(2.5);

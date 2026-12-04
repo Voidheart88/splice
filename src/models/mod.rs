@@ -403,7 +403,10 @@ impl Element {
     }
 
     /// Returns the nonlinear triples. Nonlinear Triples are dependent on Vector x.
-    pub(crate) fn get_nonlinear_triples(&self, x_vec: &[Numeric]) -> Option<Vec<(usize, usize, Numeric)>> {
+    pub(crate) fn get_nonlinear_triples(
+        &self,
+        x_vec: &[Numeric],
+    ) -> Option<Vec<(usize, usize, Numeric)>> {
         fn to_vec<const N: usize>(t: Triples<Numeric, N>) -> Vec<(usize, usize, Numeric)> {
             t.as_slice().to_vec()
         }
@@ -442,7 +445,11 @@ impl Element {
     pub(crate) const fn is_nonlinear(&self) -> bool {
         matches!(
             self,
-            Self::Diode(_) | Self::Mos0(_) | Self::Bjt0(_) | Self::Bjt1(_) | Self::CoupledInductors(_)
+            Self::Diode(_)
+                | Self::Mos0(_)
+                | Self::Bjt0(_)
+                | Self::Bjt1(_)
+                | Self::CoupledInductors(_)
         )
     }
 
@@ -713,11 +720,14 @@ impl Element {
     }
 }
 
+/// Type alias for inductor map to reduce type complexity
+type InductorMap = HashMap<Arc<str>, (Option<usize>, Option<usize>, Numeric)>;
+
 /// Helper function to validate and setup a single coupled inductor
 /// This reduces nesting complexity by extracting the validation logic
 fn validate_and_setup_coupled_inductor(
     coupled: &mut CoupledInductorsBundle,
-    inductor_map: &HashMap<Arc<str>, (Option<usize>, Option<usize>, Numeric)>,
+    inductor_map: &InductorMap,
     errors: &mut Vec<String>,
 ) {
     let coupled_name = coupled.name();

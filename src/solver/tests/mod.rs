@@ -159,29 +159,35 @@ where
     Ok(())
 }
 
+/// FaerSolver Reset Test
+///
+/// **Given** a FaerSolver initialized with a 2x2 identity system (solution [1, 1])
+/// **When** solver runs, then values are updated to 3x identity (solution [2, 2]), and runs again
+/// **Then** both solutions are correct, verifying state reset between solves
 #[test]
 fn faer_solver_resets() {
-    // Tests that the FaerSolver can be reset and reused for multiple solves.
-    //
-    // This test verifies that the FaerSolver correctly resets its internal state
-    // between solves, ensuring that old values do not affect new calculations.
+    // Given: FaerSolver with 2x2 identity system
     test_solver_reset::<FaerSolver>().unwrap();
 }
 
+/// NalgebraSolver Reset Test
+///
+/// **Given** a NalgebraSolver initialized with a 2x2 identity system (solution [1, 1])
+/// **When** solver runs, then values are updated to 3x identity (solution [2, 2]), and runs again
+/// **Then** both solutions are correct, verifying state reset between solves
 #[test]
 fn nalgebra_solver_resets() {
-    // Tests that the NalgebraSolver can be reset and reused for multiple solves.
-    //
-    // This test verifies that the NalgebraSolver correctly resets its internal state
-    // between solves, ensuring that old values do not affect new calculations.
+    // Given: NalgebraSolver with 2x2 identity system
     test_solver_reset::<NalgebraSolver>().unwrap();
 }
 
+/// RSparseSolver Reset Test
+///
+/// **Given** a RSparseSolver initialized with a 2x2 identity system (solution [1, 1])
+/// **When** solver runs, then values are updated to 3x identity (solution [2, 2]), and runs again
+/// **Then** both solutions are correct, verifying state reset between solves
 #[test]
 fn rsparse_solver_resets() {
-    // Tests that the RSparseSolver can be reset and reused for multiple solves.
-    //
-    // This test verifies that the RSparseSolver correctly resets its internal state
-    // between solves, ensuring that old values do not affect new calculations.
+    // Given: RSparseSolver with 2x2 identity system
     test_solver_reset::<RSparseSolver>().unwrap();
 }

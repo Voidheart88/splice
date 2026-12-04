@@ -1,16 +1,30 @@
 /// Tests for SummerBundle
 use super::*;
 
+/// [SummerBundle] Create a summer and verify its name
+///
+/// **Given** a summer with name "SUM1" and no inputs
+/// **When** the summer bundle is created
+/// **Then** the name is correctly set
 #[test]
 fn test_summer_creation() {
+    // Given: a summer with name "SUM1" and no inputs
     let summer = SummerBundle::new("SUM1".into(), vec![], None, None);
+
+    // Then: the name is correctly set
     assert_eq!(summer.name(), "SUM1".into());
 }
 
+/// [SummerBundle] Verify num_inputs for a summer with 3 inputs
+///
+/// **Given** a summer with 3 input variables
+/// **When** num_inputs is queried
+/// **Then** it returns 3
 #[test]
 fn test_summer_num_inputs() {
     use crate::models::Unit;
 
+    // Given: a summer with 3 input variables
     let inputs = vec![
         Variable::new("in1".into(), Unit::Volt, 0),
         Variable::new("in2".into(), Unit::Volt, 1),
@@ -18,13 +32,22 @@ fn test_summer_num_inputs() {
     ];
 
     let summer = SummerBundle::new("SUM1".into(), inputs, None, None);
+
+    // When: num_inputs is queried
+    // Then: it returns 3
     assert_eq!(summer.num_inputs(), 3);
 }
 
+/// [SummerBundle] Create a summer with custom gains
+///
+/// **Given** a summer with 2 inputs and gains [2.0, 3.0]
+/// **When** the summer bundle is created
+/// **Then** gains are correctly stored
 #[test]
 fn test_summer_with_gains() {
     use crate::models::Unit;
 
+    // Given: a summer with 2 inputs and gains [2.0, 3.0]
     let inputs = vec![
         Variable::new("in1".into(), Unit::Volt, 0),
         Variable::new("in2".into(), Unit::Volt, 1),
@@ -32,28 +55,45 @@ fn test_summer_with_gains() {
     let gains = vec![2.0, 3.0];
 
     let summer = SummerBundle::new("SUM1".into(), inputs, None, Some(gains.clone()));
+
+    // Then: gains are correctly stored
     assert_eq!(summer.gains(), &gains);
 }
 
+/// [SummerBundle] Verify default gains when not specified
+///
+/// **Given** a summer with 2 inputs and no custom gains
+/// **When** gains are queried
+/// **Then** all gains default to 1.0
 #[test]
 fn test_summer_default_gains() {
     use crate::models::Unit;
 
+    // Given: a summer with 2 inputs and no custom gains
     let inputs = vec![
         Variable::new("in1".into(), Unit::Volt, 0),
         Variable::new("in2".into(), Unit::Volt, 1),
     ];
 
     let summer = SummerBundle::new("SUM1".into(), inputs, None, None);
+
+    // When: gains are queried
+    // Then: all gains default to 1.0
     assert_eq!(summer.gains().len(), 2);
     assert_eq!(summer.gains()[0], 1.0);
     assert_eq!(summer.gains()[1], 1.0);
 }
 
+/// [SummerBundle] Verify input and output indices
+///
+/// **Given** a summer with 3 inputs at indices 0,1,2 and output at index 3
+/// **When** input_indices and output_idx are queried
+/// **Then** they return the correct indices
 #[test]
 fn test_summer_input_output_indices() {
     use crate::models::Unit;
 
+    // Given: a summer with 3 inputs at indices 0,1,2 and output at index 3
     let inputs = vec![
         Variable::new("in1".into(), Unit::Volt, 0),
         Variable::new("in2".into(), Unit::Volt, 1),
@@ -63,14 +103,22 @@ fn test_summer_input_output_indices() {
 
     let summer = SummerBundle::new("SUM1".into(), inputs, Some(output), None);
 
+    // When: input_indices and output_idx are queried
+    // Then: they return the correct indices
     assert_eq!(summer.input_indices(), vec![0, 1, 2]);
     assert_eq!(summer.output_idx(), Some(3));
 }
 
+/// [SummerBundle] Verify triple_idx for a summer
+///
+/// **Given** a summer with 2 inputs and 1 output
+/// **When** triple_idx is generated
+/// **Then** it returns Some with 3 entries (output->output + 2 inputs)
 #[test]
 fn test_summer_triple_idx() {
     use crate::models::Unit;
 
+    // Given: a summer with 2 inputs and 1 output
     let inputs = vec![
         Variable::new("in1".into(), Unit::Volt, 0),
         Variable::new("in2".into(), Unit::Volt, 1),
@@ -79,53 +127,91 @@ fn test_summer_triple_idx() {
 
     let summer = SummerBundle::new("SUM1".into(), inputs, Some(output), None);
 
+    // When: triple_idx is generated
     let triple_idx = summer.triple_idx();
+
+    // Then: it returns Some with 3 entries (output->output + 2 inputs)
     assert!(triple_idx.is_some());
     let idx = triple_idx.unwrap();
     assert_eq!(idx.len(), 3); // output->output + 2 inputs
 }
 
+/// [SummerBundle] Verify triples for a summer with no inputs
+///
+/// **Given** a summer with no inputs
+/// **When** triples are generated
+/// **Then** empty triples are returned (nothing to sum)
 #[test]
 fn test_summer_triples_empty() {
+    // Given: a summer with no inputs
     let summer = SummerBundle::new("SUM1".into(), vec![], None, None);
+
+    // When: triples are generated
     let triples = summer.triples();
+
+    // Then: empty triples are returned (nothing to sum)
     assert_eq!(triples.len(), 0);
 }
 
+/// [SummerBundle] Verify triples when output is not connected
+///
+/// **Given** a summer with inputs but no output connected
+/// **When** triples are generated
+/// **Then** empty triples are returned (no output equation)
 #[test]
 fn test_summer_triples_no_output() {
     use crate::models::Unit;
 
+    // Given: a summer with inputs but no output connected
     let inputs = vec![
         Variable::new("in1".into(), Unit::Volt, 0),
         Variable::new("in2".into(), Unit::Volt, 1),
     ];
 
     let summer = SummerBundle::new("SUM1".into(), inputs, None, None);
+
+    // When: triples are generated
     let triples = summer.triples();
+
+    // Then: empty triples are returned (no output equation)
     assert_eq!(triples.len(), 0);
 }
 
+/// [SummerBundle] Verify triples for a summer with single input
+///
+/// **Given** a summer with 1 input (gain=1.0) and output connected
+/// **When** triples are generated
+/// **Then** output->output=1 and output->input=-gain
 #[test]
 fn test_summer_triples_single_input() {
     use crate::models::Unit;
 
+    // Given: a summer with 1 input (gain=1.0) and output connected
     let inputs = vec![Variable::new("in1".into(), Unit::Volt, 0)];
     let output = Variable::new("out".into(), Unit::Volt, 1);
 
     let summer = SummerBundle::new("SUM1".into(), inputs, Some(output), None);
+
+    // When: triples are generated
     let triples = summer.triples();
 
+    // Then: output->output=1 and output->input=-gain
     assert_eq!(triples.len(), 2);
     let data = triples.data();
     assert_eq!(data[0], (1, 1, 1.0)); // output->output = 1
     assert_eq!(data[1], (1, 0, -1.0)); // output->input = -gain
 }
 
+/// [SummerBundle] Verify triples for a summer with multiple inputs and custom gains
+///
+/// **Given** a summer with 3 inputs and gains [2.0, 3.0, 4.0]
+/// **When** triples are generated
+/// **Then** output->output=1 and output->input_i=-gain_i for each input
 #[test]
 fn test_summer_triples_multiple_inputs() {
     use crate::models::Unit;
 
+    // Given: a summer with 3 inputs and gains [2.0, 3.0, 4.0]
     let inputs = vec![
         Variable::new("in1".into(), Unit::Volt, 0),
         Variable::new("in2".into(), Unit::Volt, 1),
@@ -135,8 +221,11 @@ fn test_summer_triples_multiple_inputs() {
     let gains = vec![2.0, 3.0, 4.0];
 
     let summer = SummerBundle::new("SUM1".into(), inputs, Some(output), Some(gains));
+
+    // When: triples are generated
     let triples = summer.triples();
 
+    // Then: output->output=1 and output->input_i=-gain_i for each input
     assert_eq!(triples.len(), 4); // 1 output + 3 inputs
     let data = triples.data();
     assert_eq!(data[0], (3, 3, 1.0)); // output->output = 1
@@ -145,12 +234,18 @@ fn test_summer_triples_multiple_inputs() {
     assert_eq!(data[3], (3, 2, -4.0)); // output->in3 = -4.0
 }
 
+/// [SummerBundle] Verify summer equation: output = sum(gain_i * input_i)
+///
+/// **Given** a summer with 2 inputs and gains [1.5, 2.5]
+/// **When** triples are generated
+/// **Then** equation is: output - 1.5*in1 - 2.5*in2 = 0
 #[test]
 fn test_summer_triples_equation() {
     // Verify the equation: output = gain1*in1 + gain2*in2 + gain3*in3
     // Rearranged: output - gain1*in1 - gain2*in2 - gain3*in3 = 0
     use crate::models::Unit;
 
+    // Given: a summer with 2 inputs and gains [1.5, 2.5]
     let inputs = vec![
         Variable::new("in1".into(), Unit::Volt, 0),
         Variable::new("in2".into(), Unit::Volt, 1),
@@ -159,8 +254,11 @@ fn test_summer_triples_equation() {
     let gains = vec![1.5, 2.5];
 
     let summer = SummerBundle::new("SUM1".into(), inputs, Some(output), Some(gains));
+
+    // When: triples are generated
     let triples = summer.triples();
 
+    // Then: equation is: output - 1.5*in1 - 2.5*in2 = 0
     let data = triples.data();
     // Equation: 1*out - 1.5*in1 - 2.5*in2 = 0
     // Or: out = 1.5*in1 + 2.5*in2
@@ -169,24 +267,39 @@ fn test_summer_triples_equation() {
     assert_eq!(data[2], (2, 1, -2.5)); // coefficient of in2
 }
 
+/// [SummerBundle] Verify pairs for a summer (no constant term)
+///
+/// **Given** a summer with input voltage vector
+/// **When** pairs are generated
+/// **Then** empty pairs are returned (summer has no constant term)
 #[test]
 fn test_summer_pairs() {
     use crate::models::Unit;
 
+    // Given: a summer with input voltage vector
     let inputs = vec![Variable::new("in1".into(), Unit::Volt, 0)];
     let output = Variable::new("out".into(), Unit::Volt, 1);
 
     let summer = SummerBundle::new("SUM1".into(), inputs, Some(output), None);
     let x_vec = vec![1.0, 2.0];
+
+    // When: pairs are generated
     let pairs = summer.pairs(&x_vec);
 
+    // Then: empty pairs are returned (summer has no constant term)
     assert_eq!(pairs.len(), 0); // No constant term
 }
 
+/// [SummerBundle] Verify AC triples for a summer with gains
+///
+/// **Given** a summer with 2 inputs and gains [2.0, 3.0]
+/// **When** AC triples are generated
+/// **Then** output->output=1 and output->input_i=-gain_i (complex)
 #[test]
 fn test_summer_ac_triples() {
     use crate::models::Unit;
 
+    // Given: a summer with 2 inputs and gains [2.0, 3.0]
     let inputs = vec![
         Variable::new("in1".into(), Unit::Volt, 0),
         Variable::new("in2".into(), Unit::Volt, 1),
@@ -195,8 +308,11 @@ fn test_summer_ac_triples() {
     let gains = vec![2.0, 3.0];
 
     let summer = SummerBundle::new("SUM1".into(), inputs, Some(output), Some(gains));
+
+    // When: AC triples are generated
     let ac_triples = summer.ac_triples();
 
+    // Then: output->output=1 and output->input_i=-gain_i (complex)
     assert_eq!(ac_triples.len(), 3);
     let data = ac_triples.data();
     assert_eq!(data[0].0, 2); // output_idx
@@ -215,18 +331,26 @@ fn test_summer_ac_triples() {
     assert_eq!(data[2].2.im, 0.0);
 }
 
+/// [SummerBundle] Verify add_input and add_input_unit_gain methods
+///
+/// **Given** a summer with no inputs
+/// **When** inputs are added with custom and unit gains
+/// **Then** num_inputs and gains are correctly updated
 #[test]
 fn test_summer_add_input() {
     use crate::models::Unit;
 
+    // Given: a summer with no inputs
     let output = Variable::new("out".into(), Unit::Volt, 0);
     let mut summer = SummerBundle::new("SUM1".into(), vec![], Some(output), None);
 
     assert_eq!(summer.num_inputs(), 0);
 
+    // When: inputs are added with custom and unit gains
     let input1 = Variable::new("in1".into(), Unit::Volt, 1);
     summer.add_input(input1, 2.5);
 
+    // Then: num_inputs and gains are correctly updated
     assert_eq!(summer.num_inputs(), 1);
     assert_eq!(summer.gains()[0], 2.5);
 
@@ -237,29 +361,44 @@ fn test_summer_add_input() {
     assert_eq!(summer.gains()[1], 1.0);
 }
 
+/// [SummerBundle] Verify summer configured as an inverter
+///
+/// **Given** a summer with gain=-1.0 (inverter configuration)
+/// **When** triples are generated
+/// **Then** equation is: output = -input (out + in = 0)
 #[test]
 fn test_summer_inverter() {
     // Test using summer as an inverter: output = -1 * input
     use crate::models::Unit;
 
+    // Given: a summer with gain=-1.0 (inverter configuration)
     let inputs = vec![Variable::new("in".into(), Unit::Volt, 0)];
     let output = Variable::new("out".into(), Unit::Volt, 1);
     let gains = vec![-1.0];
 
     let summer = SummerBundle::new("INV1".into(), inputs, Some(output), Some(gains));
+
+    // When: triples are generated
     let triples = summer.triples();
 
+    // Then: equation is: output = -input (out + in = 0)
     let data = triples.data();
     // Equation: out - (-1)*in = 0  =>  out = -in
     assert_eq!(data[0], (1, 1, 1.0)); // output coefficient
     assert_eq!(data[1], (1, 0, 1.0)); // input coefficient (negative of -1)
 }
 
+/// [SummerBundle] Verify weighted sum configuration
+///
+/// **Given** a summer with gains [0.5, 0.3, 0.2] (weights sum to 1.0)
+/// **When** triples are generated
+/// **Then** output = 0.5*in1 + 0.3*in2 + 0.2*in3
 #[test]
 fn test_summer_weighted_sum() {
     // Test a weighted sum: output = 0.5*in1 + 0.3*in2 + 0.2*in3
     use crate::models::Unit;
 
+    // Given: a summer with gains [0.5, 0.3, 0.2] (weights sum to 1.0)
     let inputs = vec![
         Variable::new("in1".into(), Unit::Volt, 0),
         Variable::new("in2".into(), Unit::Volt, 1),
@@ -269,8 +408,11 @@ fn test_summer_weighted_sum() {
     let gains = vec![0.5, 0.3, 0.2];
 
     let summer = SummerBundle::new("WSUM1".into(), inputs, Some(output), Some(gains));
+
+    // When: triples are generated
     let triples = summer.triples();
 
+    // Then: output = 0.5*in1 + 0.3*in2 + 0.2*in3
     let data = triples.data();
     assert_eq!(data.len(), 4);
     assert_eq!(data[0], (3, 3, 1.0)); // output
@@ -279,11 +421,17 @@ fn test_summer_weighted_sum() {
     assert_eq!(data[3], (3, 2, -0.2)); // -0.2*in3
 }
 
+/// [SummerBundle] Verify summer configured as a differential amplifier
+///
+/// **Given** a summer with gains [1.0, -1.0] (differential configuration)
+/// **When** triples are generated
+/// **Then** output = in1 - in2
 #[test]
 fn test_summer_differential() {
     // Test differential: output = in1 - in2
     use crate::models::Unit;
 
+    // Given: a summer with gains [1.0, -1.0] (differential configuration)
     let inputs = vec![
         Variable::new("in1".into(), Unit::Volt, 0),
         Variable::new("in2".into(), Unit::Volt, 1),
@@ -292,8 +440,11 @@ fn test_summer_differential() {
     let gains = vec![1.0, -1.0];
 
     let summer = SummerBundle::new("DIFF1".into(), inputs, Some(output), Some(gains));
+
+    // When: triples are generated
     let triples = summer.triples();
 
+    // Then: output = in1 - in2
     let data = triples.data();
     // Equation: out - 1*in1 - (-1)*in2 = 0  =>  out = in1 - in2
     assert_eq!(data[0], (2, 2, 1.0)); // output

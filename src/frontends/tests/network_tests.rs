@@ -4,9 +4,14 @@ use crate::frontends::serde::{SerdeCircuit, SerdeDC, SerdeElement, SerdeOption, 
 use crate::models::resistor::serde::SerdeResistor;
 use crate::sim::commands::SimulationCommand;
 
+/// Test network frontend MessagePack serialization/deserialization
+///
+/// **Given** a SerdeCircuit with resistor, voltage source, simulation, and options
+/// **When** the circuit is serialized to MessagePack and deserialized back
+/// **Then** the deserialized circuit matches the original
 #[test]
 fn test_network_frontend_basic() {
-    // Create a simple test circuit
+    // Given: simple test circuit
     let circuit = SerdeCircuit {
         elements: vec![
             SerdeElement::Resistor(SerdeResistor {
@@ -32,22 +37,28 @@ fn test_network_frontend_basic() {
         }],
     };
 
-    // Test MessagePack serialization/deserialization
+    // When: MessagePack serialization/deserialization
     let serialized = rmp_serde::to_vec(&circuit).unwrap();
     let deserialized: SerdeCircuit = rmp_serde::from_slice(&serialized).unwrap();
 
-    // Verify the circuit was correctly serialized/deserialized
+    // Then: verify circuit was correctly serialized/deserialized
     assert_eq!(deserialized.elements.len(), 2);
     assert_eq!(deserialized.simulations.len(), 1);
     assert_eq!(deserialized.options.len(), 1);
 }
 
+/// Test network backend MessagePack serialization of simulation results
+///
+/// **Given** SimulationResults with Op simulation containing voltage variable
+/// **When** the results are serialized to MessagePack
+/// **Then** serialization produces non-empty output
 #[test]
 fn test_network_backend_basic() {
     use crate::models::Variable;
     use crate::sim::simulation_result::Sim;
     use crate::sim::simulation_result::SimulationResults;
     use std::sync::Arc;
+    // Given: simulation results with Op data
     let results = SimulationResults {
         options: vec![],
         results: vec![Sim::Op(vec![(
@@ -56,12 +67,20 @@ fn test_network_backend_basic() {
         )])],
     };
 
+    // When: MessagePack serialization
     let serialized = rmp_serde::to_vec(&results).unwrap();
+    // Then: verify non-empty output
     assert!(!serialized.is_empty());
 }
 
+/// Test network integration: JSON circuit to SerdeFrontend to Simulation
+///
+/// **Given** a SerdeCircuit serialized to JSON string
+/// **When** SerdeFrontend parses the JSON and creates a simulation
+/// **Then** simulation contains correct commands, elements, options, and variables
 #[test]
 fn test_network_integration() {
+    // Given: SerdeCircuit with resistor and voltage source
     let circuit = SerdeCircuit {
         elements: vec![
             SerdeElement::Resistor(SerdeResistor {
@@ -87,13 +106,14 @@ fn test_network_integration() {
         }],
     };
 
-    // Test that the circuit can be processed through the Serde frontend
+    // When: JSON serialization and frontend parsing
     let json_string = serde_json::to_string(&circuit).unwrap();
     let frontend_result = crate::frontends::serde::SerdeFrontend::try_new_from_string(
         json_string,
         crate::frontends::serde::SerdeFormat::Json,
     );
 
+    // Then: verify simulation is created correctly
     match frontend_result {
         Ok(frontend) => {
             // Use the Frontend trait method
@@ -112,9 +132,14 @@ fn test_network_integration() {
     }
 }
 
+/// Test network DC analysis through Serde frontend
+///
+/// **Given** a SerdeCircuit with DC sweep simulation (V1 from 0V to 10V, step 2.5V)
+/// **When** the circuit is serialized to JSON and parsed by SerdeFrontend
+/// **Then** simulation contains DC command with correct source and sweep parameters
 #[test]
 fn test_network_dc_analysis() {
-    // Create a DC sweep test circuit
+    // Given: DC sweep test circuit
     let circuit = SerdeCircuit {
         elements: vec![
             SerdeElement::Resistor(SerdeResistor {
@@ -142,13 +167,14 @@ fn test_network_dc_analysis() {
         }],
     };
 
-    // Test that the DC circuit can be processed through the Serde frontend
+    // When: JSON serialization and frontend parsing
     let json_string = serde_json::to_string(&circuit).unwrap();
     let frontend_result = crate::frontends::serde::SerdeFrontend::try_new_from_string(
         json_string,
         crate::frontends::serde::SerdeFormat::Json,
     );
 
+    // Then: verify DC command parameters
     match frontend_result {
         Ok(frontend) => {
             // Use the Frontend trait method
@@ -176,20 +202,36 @@ fn test_network_dc_analysis() {
     }
 }
 
+/// Test conversion of SerdeSimulation::OP to SimulationCommand
+///
+/// **Given** a SerdeSimulation::OP variant
+/// **When** converted to SimulationCommand using From trait
+/// **Then** result equals SimulationCommand::Op
 #[test]
 fn test_convert_simulation_command_op() {
+    // Given: SerdeSimulation::OP
+    // When: converted to SimulationCommand
+    // Then: equals SimulationCommand::Op
     assert_eq!(
         SimulationCommand::from(SerdeSimulation::OP),
         SimulationCommand::Op
     );
 }
 
+/// Test conversion of SerdeSimulation::DC to SimulationCommand
+///
+/// **Given** a SerdeSimulation::DC with source V1 and sweep parameters
+/// **When** converted to SimulationCommand using From trait
+/// **Then** result is SimulationCommand::Dc with matching parameters
 #[test]
 fn test_convert_simulation_command_dc() {
+    // Given: SerdeDC with sweep parameters
     let dc = SerdeDC::new("V1".to_string(), 0.0, 5.0, 1.0);
+    // When: converted to SimulationCommand
     if let SimulationCommand::Dc(src, start, stop, step, _) =
         SimulationCommand::from(SerdeSimulation::DC(dc))
     {
+        // Then: verify DC command parameters match
         assert_eq!(src.as_ref(), "V1");
         assert_eq!(start, 0.0);
         assert_eq!(stop, 5.0);

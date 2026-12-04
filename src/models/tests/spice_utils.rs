@@ -4,57 +4,129 @@ use crate::models::spice_utils::{
     parse_spice_value, parse_spice_value_or_default, validate_min_token_count, validate_token_count,
 };
 
+/// Test parse_spice_value with plain numbers
+///
+/// **Given** plain numeric strings without suffixes
+/// **When** parse_spice_value() is called
+/// **Then** the correct numeric values should be returned
 #[test]
 fn test_parse_spice_value_plain() {
+    // Given: plain numeric strings without suffixes
+    // When: parse_spice_value() is called
+    // Then: the correct numeric values should be returned
     assert_eq!(parse_spice_value("100"), Some(100.0));
     assert_eq!(parse_spice_value("1.5"), Some(1.5));
 }
 
+/// Test parse_spice_value with kilo suffix
+///
+/// **Given** numeric strings with 'k' or 'K' suffix
+/// **When** parse_spice_value() is called
+/// **Then** values should be multiplied by 1000
 #[test]
 fn test_parse_spice_value_kilo() {
+    // Given: numeric strings with 'k' or 'K' suffix
+    // When: parse_spice_value() is called
+    // Then: values should be multiplied by 1000
     assert_eq!(parse_spice_value("1k"), Some(1000.0));
     assert_eq!(parse_spice_value("10K"), Some(10000.0));
 }
 
+/// Test parse_spice_value with milli and mega suffixes
+///
+/// **Given** numeric strings with 'm' (milli) or 'M' (mega) suffix
+/// **When** parse_spice_value() is called
+/// **Then** values should be scaled correctly
 #[test]
 fn test_parse_spice_value_milli_mega() {
+    // Given: numeric strings with 'm' (milli) or 'M' (mega) suffix
+    // When: parse_spice_value() is called
+    // Then: values should be scaled correctly
     assert_eq!(parse_spice_value("10m"), Some(0.01)); // milli
     assert_eq!(parse_spice_value("1M"), Some(1000000.0)); // mega
 }
 
+/// Test parse_spice_value with micro and nano suffixes
+///
+/// **Given** numeric strings with 'u' (micro) or 'n' (nano) suffix
+/// **When** parse_spice_value() is called
+/// **Then** parsing should succeed with scaled values
 #[test]
 fn test_parse_spice_value_micro() {
+    // Given: numeric strings with 'u' (micro) or 'n' (nano) suffix
+    // When: parse_spice_value() is called
+    // Then: parsing should succeed with scaled values
     assert!(parse_spice_value("1u").is_some());
     assert!(parse_spice_value("100n").is_some());
 }
 
+/// Test parse_spice_value with pico suffix
+///
+/// **Given** numeric strings with 'p' (pico) suffix
+/// **When** parse_spice_value() is called
+/// **Then** values should be scaled by 1e-12
 #[test]
 fn test_parse_spice_value_pico() {
+    // Given: numeric strings with 'p' (pico) suffix
+    // When: parse_spice_value() is called
+    // Then: values should be scaled by 1e-12
     assert_eq!(parse_spice_value("100p"), Some(100e-12));
 }
 
+/// Test parse_spice_value with invalid input
+///
+/// **Given** empty or invalid strings
+/// **When** parse_spice_value() is called
+/// **Then** None should be returned
 #[test]
 fn test_parse_spice_value_invalid() {
+    // Given: empty or invalid strings
+    // When: parse_spice_value() is called
+    // Then: None should be returned
     assert_eq!(parse_spice_value(""), None);
     assert_eq!(parse_spice_value("abc"), None);
     assert_eq!(parse_spice_value("10x"), None);
 }
 
+/// Test parse_spice_value_or_default
+///
+/// **Given** various inputs including invalid ones with a default value
+/// **When** parse_spice_value_or_default() is called
+/// **Then** valid inputs return parsed values, invalid return default
 #[test]
 fn test_parse_spice_value_or_default() {
+    // Given: various inputs including invalid ones with a default value
+    // When: parse_spice_value_or_default() is called
+    // Then: valid inputs return parsed values, invalid return default
     assert_eq!(parse_spice_value_or_default("10k", 0.0), 10000.0);
     assert_eq!(parse_spice_value_or_default("", 5.0), 5.0);
     assert_eq!(parse_spice_value_or_default("invalid", 5.0), 5.0);
 }
 
+/// Test validate_token_count exact match
+///
+/// **Given** actual count matching expected count
+/// **When** validate_token_count() is called
+/// **Then** it should return Ok for match, Err for mismatch
 #[test]
 fn test_validate_token_count() {
+    // Given: actual count matching or not matching expected count
+    // When: validate_token_count() is called
+    // Then: it should return Ok for match, Err for mismatch
     assert!(validate_token_count(5, 5, "test").is_ok());
     assert!(validate_token_count(3, 5, "test").is_err());
 }
 
+/// Test validate_min_token_count
+///
+/// **Given** actual count compared to minimum required
+/// **When** validate_min_token_count() is called
+/// **Then** it should return Ok if >= min, Err if < min
 #[test]
 fn test_validate_min_token_count() {
+    // Given: actual count compared to minimum required
+    // When: validate_min_token_count() is called
+    // Then: it should return Ok if >= min, Err if < min
     assert!(validate_min_token_count(5, 3, "test").is_ok());
     assert!(validate_min_token_count(2, 3, "test").is_err());
 }

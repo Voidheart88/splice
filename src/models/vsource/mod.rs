@@ -87,10 +87,10 @@ impl VSourceBundle {
 
         // Handle different connection cases using early returns
         if let (None, Some(node1_idx)) = (node0_idx, node1_idx) {
-            // SPICE: V(n+,n-) = V(0,node1) = -V(node1) = value
+            // SPICE: V(n+,n-) = V(node1,0) = V(node1) = value
             return Triples::new(&[
-                (branch_idx, node1_idx, -Numeric::one()),
-                (node1_idx, branch_idx, -Numeric::one()),
+                (branch_idx, node1_idx, Numeric::one()),
+                (node1_idx, branch_idx, Numeric::one()),
             ]);
         }
         if let (Some(node0_idx), None) = (node0_idx, node1_idx) {
@@ -144,10 +144,10 @@ impl VSourceBundle {
 
         // Handle different connection cases using early returns
         if let (None, Some(node1_idx)) = (node0_idx, node1_idx) {
-            // SPICE: V(n+,n-) = V(0,node1) = -V(node1) = value
+            // SPICE: V(n+,n-) = V(node1,0) = V(node1) = value
             return Triples::new(&[
-                (branch_idx, node1_idx, minus_one_complex),
-                (node1_idx, branch_idx, minus_one_complex),
+                (branch_idx, node1_idx, one_complex),
+                (node1_idx, branch_idx, one_complex),
             ]);
         }
         if let (Some(node0_idx), None) = (node0_idx, node1_idx) {

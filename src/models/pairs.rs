@@ -39,6 +39,10 @@ impl<T: Copy + Default, const N: usize> Pairs<T, N> {
     pub fn as_slice(&self) -> &[(usize, T)] {
         &self.data[..self.length]
     }
+
+    pub fn is_empty(&self) -> bool {
+        self.length == 0
+    }
 }
 
 impl<T: Copy + Default, const N: usize> Index<usize> for Pairs<T, N> {
@@ -106,12 +110,5 @@ impl<'a, T, const N: usize> IntoIterator for &'a Pairs<T, N> {
             pairs: self,
             current: 0,
         }
-    }
-}
-
-#[cfg(test)]
-impl<T, const N: usize> Pairs<T, N> {
-    pub fn is_empty(&self) -> bool {
-        self.length == 0
     }
 }

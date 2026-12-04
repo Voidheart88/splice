@@ -561,16 +561,30 @@ pub fn simulate(schematic: &Schematic, options: &SimOptions) -> Result<SimResult
 mod tests {
     use super::*;
 
+    /// Test Schematic creation with empty elements list
+    ///
+    /// **Given** a new Schematic is created
+    /// **When** the schematic is initialized
+    /// **Then** it should have an empty elements list
     #[test]
     fn test_schematic_new() {
+        // Given: a new Schematic instance
+        // When: the schematic is created via Schematic::new()
         let schematic = Schematic::new();
+        // Then: the elements list should be empty
         assert_eq!(schematic.simulation.elements.len(), 0);
     }
 
+    /// Test adding a single element to a schematic
+    ///
+    /// **Given** a new empty Schematic
+    /// **When** a resistor element is added
+    /// **Then** the element should be stored and count should be 1
     #[test]
     fn test_schematic_add_element() {
+        // Given: a new empty schematic
         let mut schematic = Schematic::new();
-        // Use Element::Resistor with proper ResistorBundle structure
+        // When: a resistor element is added
         let resistor = Element::Resistor(crate::models::resistor::ResistorBundle::new(
             Arc::from("R1"),
             None,   // node0
@@ -578,12 +592,19 @@ mod tests {
             1000.0, // value
         ));
         let result = schematic.add_element(resistor);
+        // Then: the operation should succeed and element count should be 1
         assert!(result.is_ok());
         assert_eq!(schematic.simulation.elements.len(), 1);
     }
 
+    /// Test duplicate element detection in schematic
+    ///
+    /// **Given** a schematic with an existing resistor R1
+    /// **When** another resistor with the same name R1 is added
+    /// **Then** it should return a DuplicateElement error
     #[test]
     fn test_schematic_duplicate_element() {
+        // Given: a schematic with an existing resistor R1
         let mut schematic = Schematic::new();
         let resistor1 = Element::Resistor(crate::models::resistor::ResistorBundle::new(
             Arc::from("R1"),
@@ -599,22 +620,40 @@ mod tests {
         ));
 
         schematic.add_element(resistor1).unwrap();
+        // When: a duplicate resistor R1 is added
         let result = schematic.add_element(resistor2);
+        // Then: it should return a DuplicateElement error for "R1"
         assert!(matches!(result, Err(SchematicError::DuplicateElement(name)) if name == "R1"));
     }
 
+    /// Test SimOptions default initialization
+    ///
+    /// **Given** a new SimOptions instance
+    /// **When** the options are created
+    /// **Then** all internal collections should be empty
     #[test]
     fn test_sim_options_new() {
+        // Given: a new SimOptions instance
         let options = SimOptions::new();
+        // When: the options are created
+        // Then: commands, options, and output_nodes should all be empty
         assert_eq!(options.commands.len(), 0);
         assert_eq!(options.options.len(), 0);
         assert_eq!(options.output_nodes.len(), 0);
     }
 
+    /// Test enabling operating point analysis
+    ///
+    /// **Given** a new SimOptions instance
+    /// **When** op() is called to enable operating point analysis
+    /// **Then** one Op command should be added to commands
     #[test]
     fn test_sim_options_op() {
+        // Given: a new SimOptions instance
         let mut options = SimOptions::new();
+        // When: op() is called to enable operating point analysis
         options.op();
+        // Then: one Op command should be added to commands
         assert_eq!(options.commands.len(), 1);
         assert!(matches!(
             options.commands[0],
@@ -622,10 +661,18 @@ mod tests {
         ));
     }
 
+    /// Test enabling transient analysis
+    ///
+    /// **Given** a new SimOptions instance
+    /// **When** tran() is called with time step and stop time
+    /// **Then** one Tran command should be added to commands
     #[test]
     fn test_sim_options_tran() {
+        // Given: a new SimOptions instance
         let mut options = SimOptions::new();
+        // When: tran() is called with time step and stop time
         options.tran(1e-6, 1e-3);
+        // Then: one Tran command should be added to commands
         assert_eq!(options.commands.len(), 1);
         assert!(matches!(
             options.commands[0],
@@ -633,10 +680,18 @@ mod tests {
         ));
     }
 
+    /// Test enabling AC analysis
+    ///
+    /// **Given** a new SimOptions instance
+    /// **When** ac() is called with frequency range and steps
+    /// **Then** one Ac command should be added to commands
     #[test]
     fn test_sim_options_ac() {
+        // Given: a new SimOptions instance
         let mut options = SimOptions::new();
+        // When: ac() is called with frequency range and steps
         options.ac(1.0, 1e6, 100);
+        // Then: one Ac command should be added to commands
         assert_eq!(options.commands.len(), 1);
         assert!(matches!(
             options.commands[0],
@@ -644,10 +699,18 @@ mod tests {
         ));
     }
 
+    /// Test enabling DC sweep analysis
+    ///
+    /// **Given** a new SimOptions instance
+    /// **When** dc() is called with source and sweep parameters
+    /// **Then** one Dc command should be added to commands
     #[test]
     fn test_sim_options_dc() {
+        // Given: a new SimOptions instance
         let mut options = SimOptions::new();
+        // When: dc() is called with source and sweep parameters
         options.dc("V1", 0.0, 5.0, 0.1);
+        // Then: one Dc command should be added to commands
         assert_eq!(options.commands.len(), 1);
         assert!(matches!(
             options.commands[0],
@@ -655,25 +718,49 @@ mod tests {
         ));
     }
 
+    /// Test specifying a single output node
+    ///
+    /// **Given** a new SimOptions instance
+    /// **When** output_node() is called with a node name
+    /// **Then** the node should be added to output_nodes
     #[test]
     fn test_sim_options_output_node() {
+        // Given: a new SimOptions instance
         let mut options = SimOptions::new();
+        // When: output_node() is called with a node name
         options.output_node("out");
+        // Then: the node should be added to output_nodes
         assert_eq!(options.output_nodes.len(), 1);
         assert_eq!(options.output_nodes[0].as_ref(), "out");
     }
 
+    /// Test specifying multiple output nodes at once
+    ///
+    /// **Given** a new SimOptions instance
+    /// **When** output_nodes() is called with multiple node names
+    /// **Then** all nodes should be added to output_nodes
     #[test]
     fn test_sim_options_output_nodes() {
+        // Given: a new SimOptions instance
         let mut options = SimOptions::new();
+        // When: output_nodes() is called with multiple node names
         options.output_nodes(&["in", "out", "gnd"]);
+        // Then: all nodes should be added to output_nodes
         assert_eq!(options.output_nodes.len(), 3);
     }
 
+    /// Test fluent interface chaining for SimOptions
+    ///
+    /// **Given** a new SimOptions instance
+    /// **When** multiple configuration methods are chained together
+    /// **Then** all commands and output nodes should be accumulated
     #[test]
     fn test_sim_options_fluent_interface() {
+        // Given: a new SimOptions instance
         let mut options = SimOptions::new();
+        // When: multiple configuration methods are chained together
         let _ = options.op().tran(1e-6, 1e-3).output_node("out");
+        // Then: all commands and output nodes should be accumulated
         assert_eq!(options.commands.len(), 2);
         assert_eq!(options.output_nodes.len(), 1);
     }
@@ -690,27 +777,49 @@ mod tests {
         assert_eq!(format!("{}", err), "Invalid value: bad value");
     }
 
+    /// Test conversion from SchematicError to SimError
+    ///
+    /// **Given** a SchematicError::DuplicateElement
+    /// **When** converted to SimError via Into trait
+    /// **Then** it should become SimError::Schematic variant
     #[test]
     fn test_sim_error_from_schematic_error() {
+        // Given: a SchematicError::DuplicateElement
         let schematic_err = SchematicError::DuplicateElement("R1".to_string());
+        // When: converted to SimError via Into trait
         let sim_err: SimError = schematic_err.into();
+        // Then: it should become SimError::Schematic variant
         assert!(matches!(sim_err, SimError::Schematic(_)));
     }
 
+    /// Test SimError Display trait implementation
+    ///
+    /// **Given** various SimError variants
+    /// **When** formatted as strings via Display trait
+    /// **Then** each should produce the expected error message
     #[test]
     fn test_sim_error_display() {
+        // Given: a Convergence error variant
         let err = SimError::Convergence {
             max_iterations: 100,
             tolerance: 1e-3,
         };
+        // When: formatted as string
+        // Then: should contain expected convergence message details
         assert!(format!("{}", err).contains("Convergence failed"));
         assert!(format!("{}", err).contains("100"));
         assert!(format!("{}", err).contains("0.001"));
 
+        // Given: an InvalidConfiguration error variant
         let err = SimError::InvalidConfiguration("test".to_string());
+        // When: formatted as string
+        // Then: should produce the expected error message
         assert_eq!(format!("{}", err), "Invalid configuration: test");
 
+        // Given: a Solver error variant
         let err = SimError::Solver("test error".to_string());
+        // When: formatted as string
+        // Then: should produce the expected error message
         assert_eq!(format!("{}", err), "Solver error: test error");
     }
 }

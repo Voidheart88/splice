@@ -1,14 +1,27 @@
 // Tests for controlled sources
 
 // CCCS tests
+/// [CCCSBundle] Create a CCCS and verify its name
+///
+/// **Given** a CCCS with name "F1" and no connections
+/// **When** the CCCS bundle is created
+/// **Then** the name is correctly set
 #[test]
 fn test_cccs_creation() {
     use crate::models::controlled_sources::CCCSBundle;
 
+    // Given: a CCCS with name "F1" and no connections
     let cccs = CCCSBundle::new("F1".into(), None, None, None, None);
+
+    // Then: the name is correctly set
     assert_eq!(cccs.name(), "F1".into());
 }
 
+/// [CCCSBundle] Verify triples for a CCCS with gain
+///
+/// **Given** a CCCS with gain 3.0 and all terminals connected
+/// **When** the triples matrix is generated
+/// **Then** it contains 2 entries with correct gain values
 #[test]
 fn test_cccs_triples() {
     use crate::models::Unit;
@@ -16,6 +29,7 @@ fn test_cccs_triples() {
     use crate::models::controlled_sources::CCCSBundle;
     use crate::models::controlled_sources::cccs::CCCSOptions;
 
+    // Given: a CCCS with gain 3.0 and all terminals connected
     let ctrl_branch = Variable::new("V1#branch".into(), Unit::Ampere, 0);
     let v1 = Variable::new("1".into(), Unit::Volt, 1);
     let v2 = Variable::new("2".into(), Unit::Volt, 2);
@@ -28,7 +42,10 @@ fn test_cccs_triples() {
         Some(CCCSOptions { gain: 3.0 }),
     );
 
+    // When: the triples matrix is generated
     let triples = cccs.triples();
+
+    // Then: it contains 2 entries with correct gain values
     assert_eq!(triples.len(), 2);
 
     // Check specific triple values
@@ -38,33 +55,55 @@ fn test_cccs_triples() {
     assert_eq!(data[1], (2, 0, -3.0)); // neg-ctrl_branch with -gain
 }
 
+/// [CCCSBundle] Verify triple indices for a CCCS
+///
+/// **Given** a CCCS with all terminals connected
+/// **When** the triple indices are generated
+/// **Then** they map to correct matrix positions
 #[test]
 fn test_cccs_triple_indices() {
     use crate::models::Unit;
     use crate::models::Variable;
     use crate::models::controlled_sources::CCCSBundle;
 
+    // Given: a CCCS with all terminals connected
     let ctrl_branch = Variable::new("V1#branch".into(), Unit::Ampere, 0);
     let v1 = Variable::new("1".into(), Unit::Volt, 1);
     let v2 = Variable::new("2".into(), Unit::Volt, 2);
 
     let cccs = CCCSBundle::new("F1".into(), Some(v1), Some(v2), Some(ctrl_branch), None);
 
+    // When: the triple indices are generated
     let indices = cccs.triple_idx().unwrap();
     let data = indices.data();
+
+    // Then: they map to correct matrix positions
     assert_eq!(data[0], (1, 0));
     assert_eq!(data[1], (2, 0));
 }
 
 // CCVS tests
+/// [CCVSBundle] Create a CCVS and verify its name
+///
+/// **Given** a CCVS with name "H1" and no connections
+/// **When** the CCVS bundle is created
+/// **Then** the name is correctly set
 #[test]
 fn test_ccvs_creation() {
     use crate::models::controlled_sources::CCVSBundle;
 
+    // Given: a CCVS with name "H1" and no connections
     let ccvs = CCVSBundle::new("H1".into(), None, None, None, None);
+
+    // Then: the name is correctly set
     assert_eq!(ccvs.name(), "H1".into());
 }
 
+/// [CCVSBundle] Verify triples for a CCVS with gain
+///
+/// **Given** a CCVS with gain 5.0 and all terminals connected
+/// **When** the triples matrix is generated
+/// **Then** it contains 2 entries with correct gain values
 #[test]
 fn test_ccvs_triples() {
     use crate::models::Unit;
@@ -72,6 +111,7 @@ fn test_ccvs_triples() {
     use crate::models::controlled_sources::CCVSBundle;
     use crate::models::controlled_sources::ccvs::CCVSOptions;
 
+    // Given: a CCVS with gain 5.0 and all terminals connected
     let ctrl_branch = Variable::new("V1#branch".into(), Unit::Ampere, 0);
     let v1 = Variable::new("1".into(), Unit::Volt, 1);
     let v2 = Variable::new("2".into(), Unit::Volt, 2);
@@ -84,7 +124,10 @@ fn test_ccvs_triples() {
         Some(CCVSOptions { gain: 5.0 }),
     );
 
+    // When: the triples matrix is generated
     let triples = ccvs.triples();
+
+    // Then: it contains 2 entries with correct gain values
     assert_eq!(triples.len(), 2);
 
     // Check specific triple values
@@ -94,47 +137,77 @@ fn test_ccvs_triples() {
     assert_eq!(data[1], (2, 0, -5.0)); // neg-ctrl_branch with -gain
 }
 
+/// [CCVSBundle] Verify triple indices for a CCVS
+///
+/// **Given** a CCVS with all terminals connected
+/// **When** the triple indices are generated
+/// **Then** they map to correct matrix positions
 #[test]
 fn test_ccvs_triple_indices() {
     use crate::models::Unit;
     use crate::models::Variable;
     use crate::models::controlled_sources::CCVSBundle;
 
+    // Given: a CCVS with all terminals connected
     let ctrl_branch = Variable::new("V1#branch".into(), Unit::Ampere, 0);
     let v1 = Variable::new("1".into(), Unit::Volt, 1);
     let v2 = Variable::new("2".into(), Unit::Volt, 2);
 
     let ccvs = CCVSBundle::new("H1".into(), Some(v1), Some(v2), Some(ctrl_branch), None);
 
+    // When: the triple indices are generated
     let indices = ccvs.triple_idx().unwrap();
     let data = indices.data();
+
+    // Then: they map to correct matrix positions
     assert_eq!(data[0], (1, 0));
     assert_eq!(data[1], (2, 0));
 }
 
 // VCCS tests
+/// [VCCSBundle] Create a VCCS and verify its name
+///
+/// **Given** a VCCS with name "G1" and no connections
+/// **When** the VCCS bundle is created
+/// **Then** the name is correctly set
 #[test]
 fn test_vccs_creation() {
     use crate::models::controlled_sources::VCCSBundle;
 
+    // Given: a VCCS with name "G1" and no connections
     let vccs = VCCSBundle::new("G1".into(), None, None, None, None, None);
+
+    // Then: the name is correctly set
     assert_eq!(vccs.name(), "G1".into());
     // options is private, so we just test the name
 }
 
+/// [VCCSBundle] Create a VCCS with custom options
+///
+/// **Given** a VCCS with name "G1" and transconductance options
+/// **When** the VCCS bundle is created
+/// **Then** the name is correctly set
 #[test]
 fn test_vccs_with_options() {
     use crate::models::controlled_sources::VCCSBundle;
     use crate::models::controlled_sources::vccs::VCCSOptions;
 
+    // Given: a VCCS with name "G1" and transconductance options
     let options = VCCSOptions {
         transconductance: 0.1,
     };
     let vccs = VCCSBundle::new("G1".into(), None, None, None, None, Some(options));
+
+    // Then: the name is correctly set
     assert_eq!(vccs.name(), "G1".into());
     // options is private, so we just test the name
 }
 
+/// [VCCSBundle] Verify triples for a VCCS with transconductance
+///
+/// **Given** a VCCS with transconductance 0.05 and all terminals connected
+/// **When** the triples matrix is generated
+/// **Then** it contains 4 entries with correct transconductance values
 #[test]
 fn test_vccs_triples() {
     use crate::models::Unit;
@@ -142,6 +215,7 @@ fn test_vccs_triples() {
     use crate::models::controlled_sources::VCCSBundle;
     use crate::models::controlled_sources::vccs::VCCSOptions;
 
+    // Given: a VCCS with transconductance 0.05 and all terminals connected
     let v1 = Variable::new("1".into(), Unit::Volt, 0);
     let v2 = Variable::new("2".into(), Unit::Volt, 1);
     let v3 = Variable::new("3".into(), Unit::Volt, 2);
@@ -158,7 +232,10 @@ fn test_vccs_triples() {
         }),
     );
 
+    // When: the triples matrix is generated
     let triples = vccs.triples();
+
+    // Then: it contains 4 entries with correct transconductance values
     assert_eq!(triples.len(), 4);
 
     // Check specific triple values
@@ -170,28 +247,49 @@ fn test_vccs_triples() {
 }
 
 // VCVS tests
+/// [VCVSBundle] Create a VCVS and verify its name
+///
+/// **Given** a VCVS with name "E1" and branch variable
+/// **When** the VCVS bundle is created
+/// **Then** the name is correctly set
 #[test]
 fn test_vcvs_creation() {
     use crate::models::controlled_sources::VCVSBundle;
     use crate::models::{Unit, Variable};
 
+    // Given: a VCVS with name "E1" and branch variable
     let branch = Variable::new("E1#branch".into(), Unit::Ampere, 0);
     let vcvs = VCVSBundle::new("E1".into(), branch, None, None, None, None, None);
+
+    // Then: the name is correctly set
     assert_eq!(vcvs.name(), "E1".into());
 }
 
+/// [VCVSBundle] Create a VCVS with custom gain options
+///
+/// **Given** a VCVS with name "E1" and gain 10.0
+/// **When** the VCVS bundle is created
+/// **Then** the name is correctly set
 #[test]
 fn test_vcvs_with_options() {
     use crate::models::controlled_sources::VCVSBundle;
     use crate::models::controlled_sources::vcvrs::VCVSOptions;
     use crate::models::{Unit, Variable};
 
+    // Given: a VCVS with name "E1" and gain 10.0
     let branch = Variable::new("E1#branch".into(), Unit::Ampere, 0);
     let options = VCVSOptions { gain: 10.0 };
     let vcvs = VCVSBundle::new("E1".into(), branch, None, None, None, None, Some(options));
+
+    // Then: the name is correctly set
     assert_eq!(vcvs.name(), "E1".into());
 }
 
+/// [VCVSBundle] Verify triples for a VCVS with gain
+///
+/// **Given** a VCVS with gain 2.0 and all terminals connected
+/// **When** the triples matrix is generated
+/// **Then** it contains 6 entries with correct MNA stamp values
 #[test]
 fn test_vcvs_triples() {
     use crate::models::Unit;
@@ -199,6 +297,7 @@ fn test_vcvs_triples() {
     use crate::models::controlled_sources::VCVSBundle;
     use crate::models::controlled_sources::vcvrs::VCVSOptions;
 
+    // Given: a VCVS with gain 2.0 and all terminals connected
     let v1 = Variable::new("1".into(), Unit::Volt, 0);
     let v2 = Variable::new("2".into(), Unit::Volt, 1);
     let v3 = Variable::new("3".into(), Unit::Volt, 2);
@@ -215,34 +314,54 @@ fn test_vcvs_triples() {
         Some(VCVSOptions { gain: 2.0 }),
     );
 
+    // When: the triples matrix is generated
     let triples = vcvs.triples();
+
+    // Then: it contains 6 entries with correct MNA stamp values
     assert_eq!(triples.len(), 6);
 
     let data = triples.data();
-    assert_eq!(data[0], (2, 4, 1.0));  // pos, branch
+    assert_eq!(data[0], (2, 4, 1.0)); // pos, branch
     assert_eq!(data[1], (3, 4, -1.0)); // neg, branch
-    assert_eq!(data[2], (4, 2, 1.0));  // branch, pos
+    assert_eq!(data[2], (4, 2, 1.0)); // branch, pos
     assert_eq!(data[3], (4, 3, -1.0)); // branch, neg
     assert_eq!(data[4], (4, 0, -2.0)); // branch, ctrl_pos
-    assert_eq!(data[5], (4, 1, 2.0));  // branch, ctrl_neg
+    assert_eq!(data[5], (4, 1, 2.0)); // branch, ctrl_neg
 }
 
+/// [VCVSBundle] Verify triple indices for a VCVS
+///
+/// **Given** a VCVS with all terminals connected
+/// **When** the triple indices are generated
+/// **Then** they map to correct matrix positions (6 entries)
 #[test]
 fn test_vcvs_triple_indices() {
     use crate::models::Unit;
     use crate::models::Variable;
     use crate::models::controlled_sources::VCVSBundle;
 
+    // Given: a VCVS with all terminals connected
     let v1 = Variable::new("1".into(), Unit::Volt, 0);
     let v2 = Variable::new("2".into(), Unit::Volt, 1);
     let v3 = Variable::new("3".into(), Unit::Volt, 2);
     let v4 = Variable::new("4".into(), Unit::Volt, 3);
 
     let branch = Variable::new("E1#branch".into(), Unit::Ampere, 4);
-    let vcvs = VCVSBundle::new("E1".into(), branch, Some(v3), Some(v4), Some(v1), Some(v2), None);
+    let vcvs = VCVSBundle::new(
+        "E1".into(),
+        branch,
+        Some(v3),
+        Some(v4),
+        Some(v1),
+        Some(v2),
+        None,
+    );
 
+    // When: the triple indices are generated
     let indices = vcvs.triple_idx().unwrap();
     let data = indices.data();
+
+    // Then: they map to correct matrix positions (6 entries)
     assert_eq!(data[0], (2, 4));
     assert_eq!(data[1], (3, 4));
     assert_eq!(data[2], (4, 2));

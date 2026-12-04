@@ -9,11 +9,18 @@ use crate::{
 
 use super::super::spice::*;
 
+/// Test parsing a single resistor from SPICE netlist file
+///
+/// **Given** a SPICE file containing one resistor (R1) connected to node 1 with 20 ohm value
+/// **When** the SPICE frontend parses the file
+/// **Then** one resistor element is created with correct node connections and value
 #[test]
 fn parse_resistor1() {
+    // Given: SPICE file with single resistor
     let parser =
         SpiceFrontend::new("src/frontends/tests/spice_files/parse_resistor1.cir".to_string());
 
+    // When: SPICE frontend parses the file
     let Simulation {
         commands,
         options: _,
@@ -21,6 +28,7 @@ fn parse_resistor1() {
         variables,
     } = parser.simulation().unwrap();
 
+    // Then: verify parsed elements match expected values
     assert_eq!(elements.len(), 1);
     assert_eq!(commands.len(), 0);
     let res = match &elements[0] {
@@ -39,11 +47,18 @@ fn parse_resistor1() {
     assert_eq!(variables.len(), 1);
 }
 
+/// Test parsing two resistors from SPICE netlist file
+///
+/// **Given** a SPICE file containing two resistors (R1, R2) with different node connections
+/// **When** the SPICE frontend parses the file
+/// **Then** two resistor elements are created with correct node connections and values
 #[test]
 fn parse_resistor2() {
+    // Given: SPICE file with two resistors
     let parser =
         SpiceFrontend::new("src/frontends/tests/spice_files/parse_resistor2.cir".to_string());
 
+    // When: SPICE frontend parses the file
     let Simulation {
         commands,
         options: _,
@@ -51,6 +66,7 @@ fn parse_resistor2() {
         variables,
     } = parser.simulation().unwrap();
 
+    // Then: verify parsed elements match expected values
     assert_eq!(elements.len(), 2);
     assert_eq!(commands.len(), 0);
     let res1 = match &elements[0] {
@@ -78,11 +94,18 @@ fn parse_resistor2() {
     assert_eq!(*variables[0].name(), String::from("1"));
     assert_eq!(*variables[1].name(), String::from("2"));
 }
+/// Test parsing a single voltage source from SPICE netlist file
+///
+/// **Given** a SPICE file containing one voltage source (V1) with 10V
+/// **When** the SPICE frontend parses the file
+/// **Then** one voltage source element is created with correct branch variable and node
 #[test]
 fn parse_vsource1() {
+    // Given: SPICE file with single voltage source
     let parser =
         SpiceFrontend::new("src/frontends/tests/spice_files/parse_vsource1.cir".to_string());
 
+    // When: SPICE frontend parses the file
     let Simulation {
         commands,
         options: _,
@@ -90,6 +113,7 @@ fn parse_vsource1() {
         variables,
     } = parser.simulation().unwrap();
 
+    // Then: verify parsed elements match expected values
     assert_eq!(elements.len(), 1);
     assert_eq!(commands.len(), 0);
     let vsource = match &elements[0] {
@@ -110,11 +134,18 @@ fn parse_vsource1() {
     assert_eq!(*variables[0].name(), String::from("V1#branch"));
     assert_eq!(*variables[1].name(), String::from("1"));
 }
+/// Test parsing two voltage sources from SPICE netlist file
+///
+/// **Given** a SPICE file containing two voltage sources (V1=10V, V2=20V)
+/// **When** the SPICE frontend parses the file
+/// **Then** two voltage source elements and one simulation command are created
 #[test]
 fn parse_vsource2() {
+    // Given: SPICE file with two voltage sources
     let parser =
         SpiceFrontend::new("src/frontends/tests/spice_files/parse_vsource2.cir".to_string());
 
+    // When: SPICE frontend parses the file
     let Simulation {
         commands,
         options: _,
@@ -122,6 +153,7 @@ fn parse_vsource2() {
         variables,
     } = parser.simulation().unwrap();
 
+    // Then: verify parsed elements match expected values
     assert_eq!(elements.len(), 3);
     assert_eq!(commands.len(), 1);
     let vsource1 = match &elements[0] {
@@ -159,10 +191,17 @@ fn parse_vsource2() {
     assert_eq!(*variables[3].name(), String::from("2"));
 }
 
+/// Test parsing voltage source and resistor from SPICE netlist file
+///
+/// **Given** a SPICE file containing one voltage source (V1) and one resistor (R1)
+/// **When** the SPICE frontend parses the file
+/// **Then** one voltage source and one resistor are created with correct connections
 #[test]
 fn parse_vr() {
+    // Given: SPICE file with voltage source and resistor
     let parser = SpiceFrontend::new("src/frontends/tests/spice_files/parse_vr.cir".to_string());
 
+    // When: SPICE frontend parses the file
     let Simulation {
         commands,
         options: _,
@@ -170,6 +209,7 @@ fn parse_vr() {
         variables,
     } = parser.simulation().unwrap();
 
+    // Then: verify parsed elements match expected values
     assert_eq!(elements.len(), 2);
     assert_eq!(commands.len(), 0);
     let vsource = match &elements[0] {
@@ -201,10 +241,17 @@ fn parse_vr() {
     assert_eq!(variables.len(), 2);
 }
 
+/// Test parsing invalid SPICE netlist file (expected to panic)
+///
+/// **Given** a SPICE file containing invalid/malformed content
+/// **When** the SPICE frontend attempts to parse the file
+/// **Then** parsing panics due to invalid input
 #[test]
 #[should_panic]
 fn parse_wrong1() {
+    // Given: SPICE file with invalid content
     let parser = SpiceFrontend::new("src/frontends/tests/spice_files/parse_wrong1.cir".to_string());
+    // When: SPICE frontend attempts to parse (should panic)
     let Simulation {
         commands: _optional,
         options: _,
@@ -215,10 +262,17 @@ fn parse_wrong1() {
     println!("{elements:?}")
 }
 
+/// Test parsing a single diode from SPICE netlist file
+///
+/// **Given** a SPICE file containing one diode (D1) connected to node 1
+/// **When** the SPICE frontend parses the file
+/// **Then** one diode element is created with correct node connection
 #[test]
 fn parse_diode1() {
+    // Given: SPICE file with single diode
     let parser = SpiceFrontend::new("src/frontends/tests/spice_files/parse_diode1.cir".to_string());
 
+    // When: SPICE frontend parses the file
     let Simulation {
         commands,
         options: _,
@@ -226,6 +280,7 @@ fn parse_diode1() {
         variables,
     } = parser.simulation().unwrap();
 
+    // Then: verify parsed elements match expected values
     assert_eq!(elements.len(), 1);
     assert_eq!(commands.len(), 0);
     let res = match &elements[0] {
@@ -244,10 +299,17 @@ fn parse_diode1() {
     assert_eq!(*variables[0].name(), String::from("1"));
 }
 
+/// Test parsing two diodes from SPICE netlist file
+///
+/// **Given** a SPICE file containing two diodes (D1, D2) with different node connections
+/// **When** the SPICE frontend parses the file
+/// **Then** two diode elements are created with correct node connections
 #[test]
 fn parse_diode2() {
+    // Given: SPICE file with two diodes
     let parser = SpiceFrontend::new("src/frontends/tests/spice_files/parse_diode2.cir".to_string());
 
+    // When: SPICE frontend parses the file
     let Simulation {
         commands,
         options: _,
@@ -255,6 +317,7 @@ fn parse_diode2() {
         variables,
     } = parser.simulation().unwrap();
 
+    // Then: verify parsed elements match expected values
     assert_eq!(elements.len(), 2);
     assert_eq!(commands.len(), 0);
     let res1 = match &elements[0] {
@@ -283,10 +346,17 @@ fn parse_diode2() {
     assert_eq!(*variables[1].name(), String::from("2"));
 }
 
+/// Test regression parsing of complex SPICE netlist file
+///
+/// **Given** a SPICE file containing multiple elements and commands (regression test)
+/// **When** the SPICE frontend parses the file
+/// **Then** correct number of variables, elements, and commands are created
 #[test]
 fn parse_regression1() {
+    // Given: SPICE file for regression testing
     let parser = SpiceFrontend::new("src/frontends/tests/spice_files/regression1.cir".to_string());
 
+    // When: SPICE frontend parses the file
     let Simulation {
         commands,
         options: _,
@@ -294,6 +364,7 @@ fn parse_regression1() {
         variables,
     } = parser.simulation().unwrap();
 
+    // Then: verify counts of parsed elements
     assert_eq!(variables.len(), 5);
     assert_eq!(elements.len(), 5);
     assert_eq!(commands.len(), 1);
@@ -301,11 +372,18 @@ fn parse_regression1() {
     println!("{elements:?}",);
 }
 
+/// Test parsing a single current source from SPICE netlist file
+///
+/// **Given** a SPICE file containing one current source (I1) with 5A
+/// **When** the SPICE frontend parses the file
+/// **Then** one current source element is created with correct node connection
 #[test]
 fn parse_isource1() {
+    // Given: SPICE file with single current source
     let parser =
         SpiceFrontend::new("src/frontends/tests/spice_files/parse_isource1.cir".to_string());
 
+    // When: SPICE frontend parses the file
     let Simulation {
         commands,
         options: _,
@@ -313,6 +391,7 @@ fn parse_isource1() {
         variables,
     } = parser.simulation().unwrap();
 
+    // Then: verify parsed elements match expected values
     assert_eq!(elements.len(), 1);
     assert_eq!(commands.len(), 0);
     let isource = match &elements[0] {
@@ -331,11 +410,18 @@ fn parse_isource1() {
     assert_eq!(*variables[0].name(), String::from("1"));
 }
 
+/// Test parsing current source and resistor from SPICE netlist file
+///
+/// **Given** a SPICE file containing one current source (I1) and one resistor (R1)
+/// **When** the SPICE frontend parses the file
+/// **Then** one current source and one resistor are created with correct values
 #[test]
 fn parse_isource2() {
+    // Given: SPICE file with current source and resistor
     let parser =
         SpiceFrontend::new("src/frontends/tests/spice_files/parse_isource2.cir".to_string());
 
+    // When: SPICE frontend parses the file
     let Simulation {
         commands,
         options: _,
@@ -343,6 +429,7 @@ fn parse_isource2() {
         variables,
     } = parser.simulation().unwrap();
 
+    // Then: verify parsed elements match expected values
     assert_eq!(elements.len(), 2);
     assert_eq!(commands.len(), 0);
     let isource = match &elements[0] {
@@ -375,12 +462,19 @@ fn parse_isource2() {
     assert_eq!(*variables[0].name(), *"1");
 }
 
+/// Test parsing SPICE netlist with include directive
+///
+/// **Given** a SPICE file that includes another netlist file via .include directive
+/// **When** the SPICE frontend parses the main file (processing includes)
+/// **Then** elements from both files are parsed correctly
 #[test]
 fn parse_with_include() {
+    // Given: SPICE file with include directive
     let main_path = "src/frontends/tests/spice_files/parse_include.cir";
 
     let parser = SpiceFrontend::new(main_path.to_string());
 
+    // When: SPICE frontend parses the file (including referenced files)
     let Simulation {
         commands,
         options: _,
@@ -388,7 +482,7 @@ fn parse_with_include() {
         variables,
     } = parser.simulation().unwrap();
 
-    // Ensure that the included file elements are parsed correctly
+    // Then: verify included file elements are parsed correctly
     assert_eq!(elements.len(), 2);
     assert_eq!(commands.len(), 0);
 
@@ -426,12 +520,19 @@ fn parse_with_include() {
     assert_eq!(*variables[0].name(), String::from("1"));
 }
 
+/// Test parsing AC analysis command from SPICE netlist
+///
+/// **Given** a SPICE file with voltage source, resistor, capacitor, and AC analysis command
+/// **When** the SPICE frontend parses the file
+/// **Then** elements and AC simulation command with Lin mode are created correctly
 #[test]
 fn parse_ac() {
+    // Given: SPICE file with AC analysis configuration
     let main_path = "src/frontends/tests/spice_files/parse_ac.cir";
 
     let parser = SpiceFrontend::new(main_path.to_string());
 
+    // When: SPICE frontend parses the file
     let Simulation {
         commands,
         options: _,
@@ -439,6 +540,7 @@ fn parse_ac() {
         variables,
     } = parser.simulation().unwrap();
 
+    // Then: verify variables, elements, and AC command
     assert_eq!(
         variables[0],
         Variable::new(Arc::from("V1#branch"), Unit::Ampere, 0)
@@ -456,12 +558,19 @@ fn parse_ac() {
     )
 }
 
+/// Test parsing AC analysis with linear sweep mode
+///
+/// **Given** a SPICE file with AC analysis specifying linear frequency sweep
+/// **When** the SPICE frontend parses the file
+/// **Then** AC command with Lin mode and correct frequency parameters is created
 #[test]
 fn parse_ac_lin() {
+    // Given: SPICE file with AC linear sweep
     let main_path = "src/frontends/tests/spice_files/parse_ac_lin.cir";
 
     let parser = SpiceFrontend::new(main_path.to_string());
 
+    // When: SPICE frontend parses the file
     let Simulation {
         commands,
         options: _,
@@ -469,6 +578,7 @@ fn parse_ac_lin() {
         variables,
     } = parser.simulation().unwrap();
 
+    // Then: verify AC command uses Lin mode
     assert_eq!(
         variables[0],
         Variable::new(Arc::from("V1#branch"), Unit::Ampere, 0)
@@ -486,12 +596,19 @@ fn parse_ac_lin() {
     )
 }
 
+/// Test parsing AC analysis with decade sweep mode
+///
+/// **Given** a SPICE file with AC analysis specifying decade frequency sweep
+/// **When** the SPICE frontend parses the file
+/// **Then** AC command with Dec mode and correct frequency parameters is created
 #[test]
 fn parse_ac_dec() {
+    // Given: SPICE file with AC decade sweep
     let main_path = "src/frontends/tests/spice_files/parse_ac_dec.cir";
 
     let parser = SpiceFrontend::new(main_path.to_string());
 
+    // When: SPICE frontend parses the file
     let Simulation {
         commands,
         options: _,
@@ -499,6 +616,7 @@ fn parse_ac_dec() {
         variables,
     } = parser.simulation().unwrap();
 
+    // Then: verify AC command uses Dec mode
     assert_eq!(
         variables[0],
         Variable::new(Arc::from("V1#branch"), Unit::Ampere, 0)
@@ -516,12 +634,19 @@ fn parse_ac_dec() {
     )
 }
 
+/// Test parsing AC analysis with octave sweep mode
+///
+/// **Given** a SPICE file with AC analysis specifying octave frequency sweep
+/// **When** the SPICE frontend parses the file
+/// **Then** AC command with Oct mode and correct frequency parameters is created
 #[test]
 fn parse_ac_oct() {
+    // Given: SPICE file with AC octave sweep
     let main_path = "src/frontends/tests/spice_files/parse_ac_oct.cir";
 
     let parser = SpiceFrontend::new(main_path.to_string());
 
+    // When: SPICE frontend parses the file
     let Simulation {
         commands,
         options: _,
@@ -529,6 +654,7 @@ fn parse_ac_oct() {
         variables,
     } = parser.simulation().unwrap();
 
+    // Then: verify AC command uses Oct mode
     assert_eq!(
         variables[0],
         Variable::new(Arc::from("V1#branch"), Unit::Ampere, 0)
@@ -546,12 +672,19 @@ fn parse_ac_oct() {
     )
 }
 
+/// Test parsing voltage source with AC option parameter
+///
+/// **Given** a SPICE file with voltage source specifying AC amplitude parameter
+/// **When** the SPICE frontend parses the file
+/// **Then** voltage source includes AC value and AC command is created
 #[test]
 fn parse_vsource_ac_option() {
+    // Given: SPICE file with VSource AC option
     let main_path = "src/frontends/tests/spice_files/parse_vsource_ac.cir";
 
     let parser = SpiceFrontend::new(main_path.to_string());
 
+    // When: SPICE frontend parses the file
     let Simulation {
         commands,
         options: _,
@@ -559,6 +692,7 @@ fn parse_vsource_ac_option() {
         variables,
     } = parser.simulation().unwrap();
 
+    // Then: verify VSource has AC value and AC command exists
     assert_eq!(
         variables[0],
         Variable::new(Arc::from("V1#branch"), Unit::Ampere, 0)
@@ -586,12 +720,19 @@ fn parse_vsource_ac_option() {
     )
 }
 
+/// Test parsing single-source DC sweep command
+///
+/// **Given** a SPICE file with DC sweep command for single voltage source
+/// **When** the SPICE frontend parses the file
+/// **Then** DC command with correct source, start, stop, and step values is created
 #[test]
 fn parse_dc_single() {
+    // Given: SPICE file with single-source DC sweep
     let main_path = "src/frontends/tests/spice_files/parse_dc_0.cir";
 
     let parser = SpiceFrontend::new(main_path.to_string());
 
+    // When: SPICE frontend parses the file
     let Simulation {
         commands,
         options: _,
@@ -599,6 +740,7 @@ fn parse_dc_single() {
         variables,
     } = parser.simulation().unwrap();
 
+    // Then: verify DC command parameters
     assert_eq!(
         variables[0],
         Variable::new(Arc::from("V1#branch"), Unit::Ampere, 0)
@@ -616,12 +758,19 @@ fn parse_dc_single() {
     )
 }
 
+/// Test parsing dual-source DC sweep command
+///
+/// **Given** a SPICE file with DC sweep command for two voltage sources (nested sweep)
+/// **When** the SPICE frontend parses the file
+/// **Then** DC command with primary and secondary source parameters is created
 #[test]
 fn parse_dc_double() {
+    // Given: SPICE file with dual-source DC sweep
     let main_path = "src/frontends/tests/spice_files/parse_dc_1.cir";
 
     let parser = SpiceFrontend::new(main_path.to_string());
 
+    // When: SPICE frontend parses the file
     let Simulation {
         commands,
         options: _,
@@ -629,6 +778,7 @@ fn parse_dc_double() {
         variables,
     } = parser.simulation().unwrap();
 
+    // Then: verify nested DC command parameters
     assert_eq!(
         variables[0],
         Variable::new(Arc::from("V1#branch"), Unit::Ampere, 0)
@@ -659,12 +809,19 @@ fn parse_dc_double() {
     )
 }
 
+/// Test parsing MOSFET element from SPICE netlist
+///
+/// **Given** a SPICE file containing MOSFET (M1) with voltage sources and DC sweep
+/// **When** the SPICE frontend parses the file
+/// **Then** MOSFET element and DC command are created correctly
 #[test]
 fn parse_mosfet() {
+    // Given: SPICE file with MOSFET
     let main_path = "src/frontends/tests/spice_files/parse_mosfet.cir";
 
     let parser = SpiceFrontend::new(main_path.to_string());
 
+    // When: SPICE frontend parses the file
     let Simulation {
         commands,
         options: _,
@@ -672,6 +829,7 @@ fn parse_mosfet() {
         variables,
     } = parser.simulation().unwrap();
 
+    // Then: verify MOSFET element and DC command
     assert_eq!(
         variables[0],
         Variable::new(Arc::from("V1#branch"), Unit::Ampere, 0)
@@ -693,12 +851,19 @@ fn parse_mosfet() {
     )
 }
 
+/// Test parsing SPICE netlist with .out option
+///
+/// **Given** a SPICE file containing .out output specification
+/// **When** the SPICE frontend parses the file
+/// **Then** parsing completes successfully
 #[test]
 fn parse_out1() {
+    // Given: SPICE file with .out option
     let main_path = "src/frontends/tests/spice_files/parse_out1.cir";
 
     let parser = SpiceFrontend::new(main_path.to_string());
 
+    // When: SPICE frontend parses the file
     let Simulation {
         commands: _,
         options: _,
@@ -707,11 +872,18 @@ fn parse_out1() {
     } = parser.simulation().unwrap();
 }
 
+/// Test parsing minimal SPICE circuit
+///
+/// **Given** a minimal SPICE circuit file
+/// **When** the SPICE frontend parses the file
+/// **Then** simulation structure is created (debug output)
 #[test]
 fn parse_minimal_circuit() {
+    // Given: minimal SPICE circuit file
     let main_path = "src/frontends/tests/spice_files/parse_minimal_circuit.cir";
     let parser = SpiceFrontend::new(main_path.to_string());
 
+    // When: SPICE frontend parses the file
     let Simulation {
         commands,
         options,
@@ -719,17 +891,25 @@ fn parse_minimal_circuit() {
         variables,
     } = parser.simulation().unwrap();
 
+    // Then: output parsed components for debugging
     println!("{commands:?}");
     println!("{options:?}");
     println!("{elements:?}");
     println!("{variables:?}");
 }
 
+/// Test parsing transient analysis SPICE circuit
+///
+/// **Given** a SPICE circuit file with transient analysis command
+/// **When** the SPICE frontend parses the file
+/// **Then** simulation structure with transient command is created (debug output)
 #[test]
 fn parse_minimal_tran() {
+    // Given: SPICE circuit with transient analysis
     let main_path = "src/frontends/tests/spice_files/parse_tran.cir";
     let parser = SpiceFrontend::new(main_path.to_string());
 
+    // When: SPICE frontend parses the file
     let Simulation {
         commands,
         options,
@@ -737,17 +917,25 @@ fn parse_minimal_tran() {
         variables,
     } = parser.simulation().unwrap();
 
+    // Then: output parsed components for debugging
     println!("{commands:?}");
     println!("{options:?}");
     println!("{elements:?}");
     println!("{variables:?}");
 }
 
+/// Test parsing SPICE circuit with gain element
+///
+/// **Given** a SPICE circuit file containing a gain element
+/// **When** the SPICE frontend parses the file
+/// **Then** simulation structure with gain element is created (debug output)
 #[test]
 fn parse_gain() {
+    // Given: SPICE circuit with gain element
     let main_path = "src/frontends/tests/spice_files/parse_gain.cir";
     let parser = SpiceFrontend::new(main_path.to_string());
 
+    // When: SPICE frontend parses the file
     let Simulation {
         commands,
         options,
@@ -755,16 +943,25 @@ fn parse_gain() {
         variables,
     } = parser.simulation().unwrap();
 
+    // Then: output parsed components for debugging
     println!("{commands:?}");
     println!("{options:?}");
     println!("{elements:?}");
     println!("{variables:?}");
 }
 
+/// Test parsing SPICE circuit with sine wave voltage source
+///
+/// **Given** a SPICE circuit file containing sine wave voltage source
+/// **When** the SPICE frontend parses the file
+/// **Then** simulation structure with sine source is created (debug output)
 #[test]
 fn parse_sine() {
+    // Given: SPICE circuit with sine wave source
     let main_path = "src/frontends/tests/spice_files/parse_sine.cir";
     let parser = SpiceFrontend::new(main_path.to_string());
+
+    // When: SPICE frontend parses the file
     let Simulation {
         commands,
         options,
@@ -772,6 +969,7 @@ fn parse_sine() {
         variables,
     } = parser.simulation().unwrap();
 
+    // Then: output parsed components for debugging
     println!("{commands:?}");
     println!("{options:?}");
     println!("{elements:?}");

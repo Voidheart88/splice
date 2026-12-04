@@ -3,36 +3,50 @@
 use crate::backends::pipeline::*;
 use crate::models::{Unit, Variable};
 
+/// Test operating point output preparation
+///
+/// **Given** operating point data with two variables
+/// **When** prepare_op_output() is called
+/// **Then** OutputData should have correct analysis type and dimensions
 #[test]
 fn test_prepare_op_output() {
-    // Test operating point output preparation
+    // Given: operating point data with two variables
     let data = vec![
         (Variable::new("V1".into(), Unit::Volt, 0), 5.0),
         (Variable::new("V2".into(), Unit::Volt, 1), 3.3),
     ];
 
+    // When: prepare_op_output() is called
     let output = prepare_op_output(&data);
 
+    // Then: OutputData should have correct analysis type and dimensions
     assert_eq!(output.analysis_type, "op");
     assert_eq!(output.num_variables(), 2);
     assert_eq!(output.num_points(), 1);
 }
 
+/// Test transient output preparation
+///
+/// **Given** transient data with time points and values
+/// **When** prepare_tran_output() is called
+/// **Then** OutputData should have correct metadata with time points
 #[test]
 fn test_prepare_tran_output() {
-    // Test transient output preparation
+    // Given: transient data with time points and values
     let data = vec![
         (0.0, vec![(Variable::new("V1".into(), Unit::Volt, 0), 0.0)]),
         (1.0, vec![(Variable::new("V1".into(), Unit::Volt, 0), 1.0)]),
     ];
 
+    // When: prepare_tran_output() is called
     let output = prepare_tran_output(&data);
 
+    // Then: OutputData should have correct analysis type and dimensions
     assert_eq!(output.analysis_type, "tran");
     assert_eq!(output.num_variables(), 1);
     assert_eq!(output.num_points(), 2);
 
-    // Check metadata
+    // Then: metadata should contain correct time points
     if let Some(Metadata::Tran { time_points }) = output.metadata {
         assert_eq!(time_points.len(), 2);
         assert_eq!(time_points[0], 0.0);
@@ -42,8 +56,14 @@ fn test_prepare_tran_output() {
     }
 }
 
+/// Test OutputData structure creation
+///
+/// **Given** custom analysis type, variables, and data
+/// **When** OutputData::new() is called
+/// **Then** the structure should store all fields correctly
 #[test]
 fn test_output_data_structure() {
+    // Given: custom analysis type, variables, and data
     let output = OutputData::new(
         "test".to_string(),
         vec![OutputVariable {
@@ -54,6 +74,7 @@ fn test_output_data_structure() {
         None,
     );
 
+    // Then: the structure should store all fields correctly
     assert_eq!(output.analysis_type, "test");
     assert_eq!(output.num_variables(), 1);
     assert_eq!(output.num_points(), 1);

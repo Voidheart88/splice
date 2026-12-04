@@ -1,8 +1,14 @@
 use super::*;
 use crate::spot::NUMERIC_PI;
 
+/// [CapacitorBundle] Create a new capacitor bundle and verify its properties
+///
+/// **Given** a capacitor bundle with name "CapacitorBundle1", one node, and capacitance 5.0F
+/// **When** the capacitor bundle is created
+/// **Then** the name, triples count, and capacitance value are correct
 #[test]
 fn test_new_capacitor_bundle() {
+    // Given: a capacitor bundle with name "CapacitorBundle1", one node, and capacitance 5.0F
     let capacitor_bundle = CapacitorBundle::new(
         Arc::from("CapacitorBundle1"),
         None,
@@ -10,13 +16,20 @@ fn test_new_capacitor_bundle() {
         5.0,
     );
 
+    // Then: the name, triples count, and capacitance value are correct
     assert_eq!(*capacitor_bundle.name(), *"CapacitorBundle1");
     assert_eq!(capacitor_bundle.triples(None).len(), 1);
     assert_eq!(capacitor_bundle.value, 5.0);
 }
 
+/// [CapacitorBundle] Verify the name property of a capacitor bundle
+///
+/// **Given** a capacitor bundle with name "CapacitorBundle2" and zero capacitance
+/// **When** the capacitor bundle is created
+/// **Then** the name is correctly set to "CapacitorBundle2"
 #[test]
 fn test_name() {
+    // Given: a capacitor bundle with name "CapacitorBundle2" and zero capacitance
     let capacitor_bundle = CapacitorBundle::new(
         Arc::from("CapacitorBundle2"),
         None,
@@ -24,11 +37,18 @@ fn test_name() {
         0.0,
     );
 
+    // Then: the name is correctly set to "CapacitorBundle2"
     assert_eq!(*capacitor_bundle.name(), *"CapacitorBundle2");
 }
 
+/// [CapacitorBundle] Verify the triples count for a capacitor with two nodes
+///
+/// **Given** a capacitor bundle with two nodes and zero capacitance
+/// **When** the triples matrix is generated for DC analysis
+/// **Then** it contains 4 entries (full 2x2 matrix)
 #[test]
 fn test_triples() {
+    // Given: a capacitor bundle with two nodes and zero capacitance
     let capacitor_bundle = CapacitorBundle::new(
         Arc::from("CapacitorBundle3"),
         Some(Variable::new(Arc::from("1"), Unit::Volt, 1)),
@@ -36,6 +56,7 @@ fn test_triples() {
         0.0,
     );
 
+    // Then: it contains 4 entries (full 2x2 matrix)
     assert_eq!(capacitor_bundle.triples(None).len(), 4);
 }
 
@@ -43,28 +64,52 @@ fn make_var(index: usize) -> Option<Variable> {
     Some(Variable::new(Arc::from("test"), Unit::None, index))
 }
 
+/// [CapacitorBundle] Create a capacitor and verify node indices
+///
+/// **Given** a capacitor with name "C1", two nodes at indices 0 and 1, and capacitance 1.0F
+/// **When** the capacitor bundle is created
+/// **Then** the name and node indices are correctly set
 #[test]
 fn test_new() {
+    // Given: a capacitor with name "C1", two nodes at indices 0 and 1, and capacitance 1.0F
     let name: Arc<str> = Arc::from("C1");
     let node0 = make_var(0);
     let node1 = make_var(1);
     let value = 1.0;
     let cap = CapacitorBundle::new(name.clone(), node0, node1, value);
+
+    // Then: the name and node indices are correctly set
     assert_eq!(cap.name(), name);
     assert_eq!(cap.node0_idx(), Some(0));
     assert_eq!(cap.node1_idx(), Some(1));
 }
 
+/// [CapacitorBundle] Verify node indices for a fully connected capacitor
+///
+/// **Given** a capacitor with both nodes connected at indices 0 and 1
+/// **When** the node indices are queried
+/// **Then** both node0_idx and node1_idx return the correct indices
 #[test]
 fn test_node_indices() {
+    // Given: a capacitor with both nodes connected at indices 0 and 1
     let cap = CapacitorBundle::new(Arc::from("C1"), make_var(0), make_var(1), 1.0);
+
+    // Then: both node0_idx and node1_idx return the correct indices
     assert_eq!(cap.node0_idx(), Some(0));
     assert_eq!(cap.node1_idx(), Some(1));
 }
 
+/// [CapacitorBundle] Verify node indices when one node is None
+///
+/// **Given** a capacitor with only one node connected (either node0 or node1 is None)
+/// **When** the node indices are queried
+/// **Then** the connected node returns its index and the disconnected node returns None
 #[test]
 fn test_node_indices_none() {
+    // Given: a capacitor with only one node connected (either node0 or node1 is None)
     let cap = CapacitorBundle::new(Arc::from("C1"), None, make_var(1), 1.0);
+
+    // Then: the connected node returns its index and the disconnected node returns None
     assert_eq!(cap.node0_idx(), None);
     assert_eq!(cap.node1_idx(), Some(1));
 
@@ -73,10 +118,20 @@ fn test_node_indices_none() {
     assert_eq!(cap.node1_idx(), None);
 }
 
+/// [CapacitorBundle] Verify DC triples for a capacitor with both nodes connected
+///
+/// **Given** a capacitor with both nodes connected at indices 0 and 1
+/// **When** the DC triples matrix is generated (capacitor is open circuit at DC)
+/// **Then** all entries are zero (4 entries in 2x2 matrix)
 #[test]
 fn test_triples_both_nodes() {
+    // Given: a capacitor with both nodes connected at indices 0 and 1
     let cap = CapacitorBundle::new(Arc::from("C1"), make_var(0), make_var(1), 1.0);
+
+    // When: the DC triples matrix is generated (capacitor is open circuit at DC)
     let triples = cap.triples(None);
+
+    // Then: all entries are zero (4 entries in 2x2 matrix)
     assert_eq!(triples.len(), 4);
     assert_eq!(triples[0], (0, 0, Numeric::zero()));
     assert_eq!(triples[1], (1, 1, Numeric::zero()));
@@ -84,28 +139,58 @@ fn test_triples_both_nodes() {
     assert_eq!(triples[3], (1, 0, Numeric::zero()));
 }
 
+/// [CapacitorBundle] Verify DC triples when node0 is None
+///
+/// **Given** a capacitor with only node1 connected
+/// **When** the DC triples matrix is generated
+/// **Then** it contains 1 entry (only for the connected node)
 #[test]
 fn test_triples_node0_none() {
+    // Given: a capacitor with only node1 connected
     let cap = CapacitorBundle::new(Arc::from("C1"), None, make_var(1), 1.0);
+
+    // When: the DC triples matrix is generated
     let triples = cap.triples(None);
+
+    // Then: it contains 1 entry (only for the connected node)
     assert_eq!(triples.len(), 1);
     assert_eq!(triples[0], (1, 1, Numeric::zero()));
 }
 
+/// [CapacitorBundle] Verify DC triples when node1 is None
+///
+/// **Given** a capacitor with only node0 connected
+/// **When** the DC triples matrix is generated
+/// **Then** it contains 1 entry (only for the connected node)
 #[test]
 fn test_triples_node1_none() {
+    // Given: a capacitor with only node0 connected
     let cap = CapacitorBundle::new(Arc::from("C1"), make_var(0), None, 1.0);
+
+    // When: the DC triples matrix is generated
     let triples = cap.triples(None);
+
+    // Then: it contains 1 entry (only for the connected node)
     assert_eq!(triples.len(), 1);
     assert_eq!(triples[0], (0, 0, Numeric::zero()));
 }
 
+/// [CapacitorBundle] Verify AC triples for a capacitor with both nodes connected
+///
+/// **Given** a capacitor with both nodes connected, capacitance 2.0F, at frequency 50Hz
+/// **When** the AC triples matrix is generated
+/// **Then** it contains 4 entries with imaginary admittance values (jωC)
 #[test]
 fn test_ac_triples_both_nodes() {
+    // Given: a capacitor with both nodes connected, capacitance 2.0F, at frequency 50Hz
     let cap = CapacitorBundle::new(Arc::from("C1"), make_var(0), make_var(1), 2.0);
     let freq = 50.0;
+
+    // When: the AC triples matrix is generated
     let triples = cap.ac_triples(freq);
     let expected_im = Numeric::from(2.0) * Numeric::from(2.0) * NUMERIC_PI * Numeric::from(freq);
+
+    // Then: it contains 4 entries with imaginary admittance values (jωC)
     assert_eq!(triples.len(), 4);
     assert_eq!(triples[0].0, 0);
     assert_eq!(triples[0].1, 0);
@@ -125,12 +210,22 @@ fn test_ac_triples_both_nodes() {
     assert_eq!(triples[3].2.im, -expected_im);
 }
 
+/// [CapacitorBundle] Verify AC triples when node0 is None
+///
+/// **Given** a capacitor with only node1 connected, capacitance 2.0F, at frequency 50Hz
+/// **When** the AC triples matrix is generated
+/// **Then** it contains 1 entry with imaginary admittance value
 #[test]
 fn test_ac_triples_node0_none() {
+    // Given: a capacitor with only node1 connected, capacitance 2.0F, at frequency 50Hz
     let cap = CapacitorBundle::new(Arc::from("C1"), None, make_var(1), 2.0);
     let freq = 50.0;
+
+    // When: the AC triples matrix is generated
     let triples = cap.ac_triples(freq);
     let expected_im = Numeric::from(2.0) * Numeric::from(2.0) * NUMERIC_PI * Numeric::from(freq);
+
+    // Then: it contains 1 entry with imaginary admittance value
     assert_eq!(triples.len(), 1);
     assert_eq!(triples[0].0, 1);
     assert_eq!(triples[0].1, 1);
@@ -138,12 +233,22 @@ fn test_ac_triples_node0_none() {
     assert_eq!(triples[0].2.im, expected_im);
 }
 
+/// [CapacitorBundle] Verify AC triples when node1 is None
+///
+/// **Given** a capacitor with only node0 connected, capacitance 2.0F, at frequency 50Hz
+/// **When** the AC triples matrix is generated
+/// **Then** it contains 1 entry with imaginary admittance value
 #[test]
 fn test_ac_triples_node1_none() {
+    // Given: a capacitor with only node0 connected, capacitance 2.0F, at frequency 50Hz
     let cap = CapacitorBundle::new(Arc::from("C1"), make_var(0), None, 2.0);
     let freq = 50.0;
+
+    // When: the AC triples matrix is generated
     let triples = cap.ac_triples(freq);
     let expected_im = Numeric::from(2.0) * Numeric::from(2.0) * NUMERIC_PI * Numeric::from(freq);
+
+    // Then: it contains 1 entry with imaginary admittance value
     assert_eq!(triples.len(), 1);
     assert_eq!(triples[0].0, 0);
     assert_eq!(triples[0].1, 0);
@@ -151,10 +256,20 @@ fn test_ac_triples_node1_none() {
     assert_eq!(triples[0].2.im, expected_im);
 }
 
+/// [CapacitorBundle] Verify triple_idx for a capacitor with both nodes connected
+///
+/// **Given** a capacitor with both nodes connected at indices 0 and 1
+/// **When** the triple index is generated
+/// **Then** it contains 4 entries mapping to the matrix positions
 #[test]
 fn test_triple_idx_both_nodes() {
+    // Given: a capacitor with both nodes connected at indices 0 and 1
     let cap = CapacitorBundle::new(Arc::from("C1"), make_var(0), make_var(1), 1.0);
+
+    // When: the triple index is generated
     let idx = cap.triple_idx().unwrap();
+
+    // Then: it contains 4 entries mapping to the matrix positions
     assert_eq!(idx.data().len(), 4);
     assert_eq!(idx.data()[0], (0, 0));
     assert_eq!(idx.data()[1], (1, 1));
@@ -162,36 +277,74 @@ fn test_triple_idx_both_nodes() {
     assert_eq!(idx.data()[3], (1, 0));
 }
 
+/// [CapacitorBundle] Verify triple_idx when node0 is None
+///
+/// **Given** a capacitor with only node1 connected
+/// **When** the triple index is generated
+/// **Then** it contains 1 entry for the connected node
 #[test]
 fn test_triple_idx_node0_none() {
+    // Given: a capacitor with only node1 connected
     let cap = CapacitorBundle::new(Arc::from("C1"), None, make_var(1), 1.0);
+
+    // When: the triple index is generated
     let idx = cap.triple_idx().unwrap();
+
+    // Then: it contains 1 entry for the connected node
     assert_eq!(idx.len(), 1);
     assert_eq!(idx.data()[0], (1, 1));
 }
 
+/// [CapacitorBundle] Verify triple_idx when node1 is None
+///
+/// **Given** a capacitor with only node0 connected
+/// **When** the triple index is generated
+/// **Then** it contains 1 entry for the connected node
 #[test]
 fn test_triple_idx_node1_none() {
+    // Given: a capacitor with only node0 connected
     let cap = CapacitorBundle::new(Arc::from("C1"), make_var(0), None, 1.0);
+
+    // When: the triple index is generated
     let idx = cap.triple_idx().unwrap();
+
+    // Then: it contains 1 entry for the connected node
     assert_eq!(idx.len(), 1);
     assert_eq!(idx.data()[0], (0, 0));
 }
 
+/// [CapacitorBundle] Verify triple_idx when both nodes are None
+///
+/// **Given** a capacitor with no nodes connected
+/// **When** the triple index is generated
+/// **Then** it returns None (no matrix entries)
 #[test]
 fn test_triple_idx_both_none() {
+    // Given: a capacitor with no nodes connected
     let cap = CapacitorBundle::new(Arc::from("C1"), None, None, 1.0);
+
+    // When: the triple index is generated
+    // Then: it returns None (no matrix entries)
     assert!(cap.triple_idx().is_none());
 }
 
+/// [CapacitorBundle] Verify transient triples for a capacitor with both nodes connected
+///
+/// **Given** a capacitor with both nodes connected, capacitance 2.0F, and time step 0.01s
+/// **When** the transient triples matrix is generated
+/// **Then** it contains 4 entries with conductance values (C/Δt = 200S)
 #[test]
 fn test_transient_triples_both_nodes() {
+    // Given: a capacitor with both nodes connected, capacitance 2.0F, and time step 0.01s
     let cap = CapacitorBundle::new(Arc::from("C1"), make_var(0), make_var(1), 2.0);
     let delta_t = 0.01;
+
+    // When: the transient triples matrix is generated
     let triples = cap.triples(Some(&delta_t));
 
     let expected_conductance = 200.0;
 
+    // Then: it contains 4 entries with conductance values (C/Δt = 200S)
     assert_eq!(triples.len(), 4);
     assert_eq!(triples[0].0, 0);
     assert_eq!(triples[0].1, 0);
@@ -207,36 +360,63 @@ fn test_transient_triples_both_nodes() {
     assert_eq!(triples[3].2, -expected_conductance);
 }
 
+/// [CapacitorBundle] Verify transient triples when node0 is None
+///
+/// **Given** a capacitor with only node1 connected, capacitance 2.0F, and time step 0.01s
+/// **When** the transient triples matrix is generated
+/// **Then** it contains 1 entry with conductance value (200S)
 #[test]
 fn test_transient_triples_node0_none() {
+    // Given: a capacitor with only node1 connected, capacitance 2.0F, and time step 0.01s
     let cap = CapacitorBundle::new(Arc::from("C1"), None, make_var(1), 2.0);
     let delta_t = 0.01;
+
+    // When: the transient triples matrix is generated
     let triples = cap.triples(Some(&delta_t));
 
+    // Then: it contains 1 entry with conductance value (200S)
     assert_eq!(triples.len(), 1);
     assert_eq!(triples[0].0, 1);
     assert_eq!(triples[0].1, 1);
     assert_eq!(triples[0].2, 200.0);
 }
 
+/// [CapacitorBundle] Verify transient triples when node1 is None
+///
+/// **Given** a capacitor with only node0 connected, capacitance 2.0F, and time step 0.01s
+/// **When** the transient triples matrix is generated
+/// **Then** it contains 1 entry with conductance value (200S)
 #[test]
 fn test_transient_triples_node1_none() {
+    // Given: a capacitor with only node0 connected, capacitance 2.0F, and time step 0.01s
     let cap = CapacitorBundle::new(Arc::from("C1"), make_var(0), None, 2.0);
     let delta_t = 0.01;
+
+    // When: the transient triples matrix is generated
     let triples = cap.triples(Some(&delta_t));
 
+    // Then: it contains 1 entry with conductance value (200S)
     assert_eq!(triples.len(), 1);
     assert_eq!(triples[0].0, 0);
     assert_eq!(triples[0].1, 0);
     assert_eq!(triples[0].2, 200.0);
 }
 
+/// [CapacitorBundle] Verify transient triples with zero capacitance
+///
+/// **Given** a capacitor with zero capacitance and time step 0.01s
+/// **When** the transient triples matrix is generated
+/// **Then** all entries are zero (no conductance)
 #[test]
 fn test_transient_triples_zero_capacitance() {
+    // Given: a capacitor with zero capacitance and time step 0.01s
     let cap = CapacitorBundle::new(Arc::from("C1"), make_var(0), make_var(1), 0.0);
     let delta_t = 0.01;
+
+    // When: the transient triples matrix is generated
     let triples = cap.triples(Some(&delta_t));
 
+    // Then: all entries are zero (no conductance)
     assert_eq!(triples.len(), 4);
     assert_eq!(triples[0].2, Numeric::zero());
     assert_eq!(triples[1].2, Numeric::zero());
@@ -244,14 +424,23 @@ fn test_transient_triples_zero_capacitance() {
     assert_eq!(triples[3].2, Numeric::zero());
 }
 
+/// [CapacitorBundle] Verify transient triples with large time step
+///
+/// **Given** a capacitor with capacitance 1.0F and large time step 100s
+/// **When** the transient triples matrix is generated
+/// **Then** conductance is small (C/Δt = 0.01S)
 #[test]
 fn test_transient_triples_large_delta_t() {
+    // Given: a capacitor with capacitance 1.0F and large time step 100s
     let cap = CapacitorBundle::new(Arc::from("C1"), make_var(0), make_var(1), 1.0);
     let delta_t = 100.0;
+
+    // When: the transient triples matrix is generated
     let triples = cap.triples(Some(&delta_t));
 
     let expected_conductance = 0.01;
 
+    // Then: conductance is small (C/Δt = 0.01S)
     assert_eq!(triples.len(), 4);
     assert_eq!(triples[0].2, expected_conductance);
     assert_eq!(triples[1].2, expected_conductance);

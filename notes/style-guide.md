@@ -568,6 +568,36 @@ Use `cargo bench` and profiling tools to identify bottlenecks before optimizing.
 
 Inline TODOs create technical debt and clutter the codebase. If something needs attention, make it trackable and actionable.
 
+### Known Bugs in Tests: Use `#[ignore]` with FIXME
+
+When a test fails due to a **known implementation bug**, mark it as ignored with a clear explanation:
+
+```rust
+/// [Regression] VCVS gain simulation
+///
+/// **Given** a VCVS circuit (gain=2, Vin=5V)
+/// **When** OP analysis runs
+/// **Then** V(out) = 10V (gain × Vin)
+#[test]
+#[ignore = "FIXME: VCVS stamping bug - output branch variable incorrect"]
+fn test_vcvs_gain_simulation() {
+    // Test implementation
+}
+```
+
+**Rules:**
+- ✅ **DO** use `#[ignore = "FIXME: <clear description>"]` for known bugs
+- ✅ **DO** explain what needs to be fixed
+- ✅ **DO** keep the test in the codebase (it documents expected behavior)
+- ❌ **DON'T** use bare `#[ignore]` without explanation
+- ❌ **DON'T** delete failing tests (they document requirements)
+
+**Benefits:**
+- Tests serve as executable documentation of expected behavior
+- Clear TODO markers for future fixes
+- Mutation testing can proceed (ignores excluded from baseline)
+- Easy to find all known bugs: `cargo test -- --ignored`
+
 ---
 
 ## Centralize Constants

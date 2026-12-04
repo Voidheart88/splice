@@ -1,8 +1,14 @@
 use crate::frontends::spice::SpiceFrontend;
 use crate::models::Unit;
 
+/// Test parsing SPICE code with .node_units directive
+///
+/// **Given** SPICE code with voltage source, resistor, and .node_units 1=V 2=V
+/// **When** the SPICE frontend parses the code
+/// **Then** nodes 1 and 2 are created with Volt unit
 #[test]
 fn test_node_units_parsing() {
+    // Given: SPICE code with node units directive
     let spice_code = "
 * Test circuit with node units
 V1 0 1 5
@@ -11,6 +17,7 @@ R1 1 2 100
 .node_units 1=V 2=V
 ";
 
+    // When: SPICE frontend parses the code
     let result = SpiceFrontend::parse_spice_code(spice_code);
     assert!(
         result.is_ok(),
@@ -18,6 +25,7 @@ R1 1 2 100
         result
     );
 
+    // Then: verify nodes have correct units
     let simulation = result.unwrap();
     let variables = simulation.variables;
 
@@ -35,8 +43,14 @@ R1 1 2 100
     assert_eq!(node_2.unit(), Unit::Volt, "Node 2 should have Volt unit");
 }
 
+/// Test parsing SPICE code with multiple unit types in .node_units
+///
+/// **Given** SPICE code with V, R, I sources and .node_units 1=V 2=V 3=A
+/// **When** the SPICE frontend parses the code
+/// **Then** nodes have correct units (Volt for 1,2 and Ampere for 3)
 #[test]
 fn test_node_units_multiple_units() {
+    // Given: SPICE code with multiple unit types
     let spice_code = "
 * Test circuit with multiple unit types
 V1 0 1 5
@@ -46,6 +60,7 @@ I1 0 3 0.01
 .node_units 1=V 2=V 3=A
 ";
 
+    // When: SPICE frontend parses the code
     let result = SpiceFrontend::parse_spice_code(spice_code);
     assert!(
         result.is_ok(),
@@ -53,6 +68,7 @@ I1 0 3 0.01
         result
     );
 
+    // Then: verify nodes have correct units
     let simulation = result.unwrap();
     let variables = simulation.variables;
 
@@ -78,8 +94,14 @@ I1 0 3 0.01
     );
 }
 
+/// Test parsing SPICE code with unknown unit in .node_units
+///
+/// **Given** SPICE code with .node_units specifying unknown unit XYZ
+/// **When** the SPICE frontend parses the code
+/// **Then** parsing fails with an error
 #[test]
 fn test_node_units_unknown_unit() {
+    // Given: SPICE code with unknown unit
     let spice_code = "
 * Test circuit with unknown unit
 V1 0 1 5
@@ -87,12 +109,20 @@ V1 0 1 5
 .node_units 1=XYZ
 ";
 
+    // When: SPICE frontend parses the code
+    // Then: parsing fails
     let result = SpiceFrontend::parse_spice_code(spice_code);
     assert!(result.is_err(), "Should fail with unknown unit");
 }
 
+/// Test parsing SPICE code with non-existent node in .node_units
+///
+/// **Given** SPICE code with .node_units specifying node 99 that doesn't exist
+/// **When** the SPICE frontend parses the code
+/// **Then** parsing fails with an error
 #[test]
 fn test_node_units_nonexistent_node() {
+    // Given: SPICE code with non-existent node
     let spice_code = "
 * Test circuit with non-existent node
 V1 0 1 5
@@ -100,6 +130,8 @@ V1 0 1 5
 .node_units 99=V
 ";
 
+    // When: SPICE frontend parses the code
+    // Then: parsing fails
     let result = SpiceFrontend::parse_spice_code(spice_code);
     assert!(result.is_err(), "Should fail with non-existent node");
 }

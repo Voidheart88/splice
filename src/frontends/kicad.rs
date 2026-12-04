@@ -568,7 +568,7 @@ impl KicadFrontend {
         for net in &schematic.nets {
             for (ref_name, pin_num) in &net.nodes {
                 let key = format!("{ref_name}.{pin_num}");
-                // Check if this net is a global label and log its shape for debugging
+                // CHECK: if this net is a global label and log its shape for debugging
                 if Self::is_global_label(&net.name, &schematic.global_labels) {
                     let shape = schematic
                         .global_labels
@@ -635,7 +635,7 @@ impl KicadFrontend {
         net_map
     }
 
-    /// Check if a net name corresponds to a global label
+    /// CHECK: if a net name corresponds to a global label
     fn is_global_label(net_name: &str, global_labels: &[KicadGlobalLabel]) -> bool {
         global_labels.iter().any(|gl| gl.name == net_name)
     }
@@ -745,7 +745,7 @@ impl KicadFrontend {
             .unwrap_or_else(|| format!("N_{ref_name}_{pin}"))
     }
 
-    /// Check if a component pin is marked as no-connect
+    /// CHECK: if a component pin is marked as no-connect
     fn is_no_connect(
         component_ref: &str,
         pin: &str,

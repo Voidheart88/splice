@@ -3,8 +3,14 @@ use super::mos0::{Mos0Bundle, Mos0Options};
 use crate::models::{Unit, Variable};
 use std::sync::Arc;
 
+/// [Mos0Bundle] Create a MOSFET and verify terminal indices
+///
+/// **Given** a MOSFET with name "M1" and three terminals (gate, drain, source)
+/// **When** the MOSFET bundle is created
+/// **Then** the name and terminal indices are correct
 #[test]
 fn test_mosfet_creation() {
+    // Given: a MOSFET with name "M1" and three terminals (gate, drain, source)
     let gate = Variable::new(Arc::from("gate"), Unit::Volt, 0);
     let drain = Variable::new(Arc::from("drain"), Unit::Volt, 1);
     let source = Variable::new(Arc::from("source"), Unit::Volt, 2);
@@ -17,24 +23,37 @@ fn test_mosfet_creation() {
         None, // Use default options
     );
 
+    // Then: the name and terminal indices are correct
     assert_eq!(mosfet.name(), "M1".into());
     assert_eq!(mosfet.g_idx(), Some(0));
     assert_eq!(mosfet.d_idx(), Some(1));
     assert_eq!(mosfet.s_idx(), Some(2));
 }
 
+/// [Mos0Options] Verify default options can be created
+///
+/// **Given** default MOSFET options
+/// **When** the default options are created
+/// **Then** creation succeeds without panicking
 #[test]
 fn test_mosfet_default_options() {
+    // Given: default MOSFET options
     let _options = Mos0Options::default();
+    // Then: creation succeeds without panicking
     // Test that default options can be created
     // Fields are private, so we can't access them directly, but we can test
     // that the default values are reasonable by using them in a MOSFET
     // Test passes if we reach this point without panicking
 }
 
+/// [Mos0Bundle] Create a MOSFET with custom options
+///
+/// **Given** a MOSFET with name "M1" and default options explicitly provided
+/// **When** the MOSFET bundle is created
+/// **Then** creation succeeds and name is correct
 #[test]
 fn test_mosfet_custom_options() {
-    // Test that we can create a MOSFET with custom options
+    // Given: a MOSFET with name "M1" and default options explicitly provided
     let gate = Variable::new(Arc::from("gate"), Unit::Volt, 0);
     let drain = Variable::new(Arc::from("drain"), Unit::Volt, 1);
     let source = Variable::new(Arc::from("source"), Unit::Volt, 2);
@@ -47,23 +66,31 @@ fn test_mosfet_custom_options() {
         Some(Mos0Options::default()),
     );
 
+    // Then: creation succeeds and name is correct
     assert_eq!(mosfet.name(), "M1".into());
     // Test passes if we reach this point without panicking
 }
 
+/// [Mos0Bundle] Verify triples at zero voltage
+///
+/// **Given** a MOSFET with all terminals at zero voltage
+/// **When** the triples matrix is generated
+/// **Then** conductances are very small (below threshold)
 #[test]
 fn test_mosfet_triples_basic() {
+    // Given: a MOSFET with all terminals at zero voltage
     let gate = Variable::new(Arc::from("gate"), Unit::Volt, 0);
     let drain = Variable::new(Arc::from("drain"), Unit::Volt, 1);
     let source = Variable::new(Arc::from("source"), Unit::Volt, 2);
 
     let mosfet = Mos0Bundle::new(Arc::from("M1"), Some(gate), Some(drain), Some(source), None);
 
-    // Test with zero voltages
     let x_vec = vec![0.0, 0.0, 0.0];
+
+    // When: the triples matrix is generated
     let triples = mosfet.triples(&x_vec);
 
-    // At zero voltage, conductances should be very small (below threshold)
+    // Then: conductances are very small (below threshold)
     let triples_data = triples.data();
     for (_, _, value) in triples_data.iter() {
         if *value != 0.0 {
@@ -78,19 +105,26 @@ fn test_mosfet_triples_basic() {
     }
 }
 
+/// [Mos0Bundle] Verify pairs at zero voltage
+///
+/// **Given** a MOSFET with all terminals at zero voltage
+/// **When** the pairs (current contributions) are generated
+/// **Then** currents are very small (below threshold)
 #[test]
 fn test_mosfet_pairs_basic() {
+    // Given: a MOSFET with all terminals at zero voltage
     let gate = Variable::new(Arc::from("gate"), Unit::Volt, 0);
     let drain = Variable::new(Arc::from("drain"), Unit::Volt, 1);
     let source = Variable::new(Arc::from("source"), Unit::Volt, 2);
 
     let mosfet = Mos0Bundle::new(Arc::from("M1"), Some(gate), Some(drain), Some(source), None);
 
-    // Test with zero voltages
     let x_vec = vec![0.0, 0.0, 0.0];
+
+    // When: the pairs (current contributions) are generated
     let pairs = mosfet.pairs(&x_vec);
 
-    // At zero voltage, currents should be very small
+    // Then: currents are very small (below threshold)
     let pairs_data = pairs.data();
     for (_, value) in pairs_data.iter() {
         if *value != 0.0 {
@@ -105,25 +139,30 @@ fn test_mosfet_pairs_basic() {
     }
 }
 
+/// [Mos0Bundle] Verify MOSFET behavior above threshold
+///
+/// **Given** a MOSFET with gate voltage above threshold (V_gs=1.0V, V_ds=1.0V)
+/// **When** the pairs (current contributions) are generated
+/// **Then** drain current is positive, source current is negative, and KCL is satisfied
 #[test]
 fn test_mosfet_above_threshold() {
+    // Given: a MOSFET with gate voltage above threshold (V_gs=1.0V, V_ds=1.0V)
     let gate = Variable::new(Arc::from("gate"), Unit::Volt, 0);
     let drain = Variable::new(Arc::from("drain"), Unit::Volt, 1);
     let source = Variable::new(Arc::from("source"), Unit::Volt, 2);
 
     let mosfet = Mos0Bundle::new(Arc::from("M1"), Some(gate), Some(drain), Some(source), None);
 
-    // Test with gate voltage above threshold (Vt0 = 0.43V by default)
     // V_gs = 1.0V (well above threshold), V_ds = 1.0V
     let v_gate = 1.0;
     let v_source = 0.0;
     let v_drain = 1.0;
     let x_vec = vec![v_gate, v_drain, v_source];
 
+    // When: the pairs (current contributions) are generated
     let pairs = mosfet.pairs(&x_vec);
     let pairs_data = pairs.data();
 
-    // In saturation mode, we should have non-zero currents
     let drain_current = pairs_data
         .iter()
         .find(|(idx, _)| *idx == 1)
@@ -140,7 +179,7 @@ fn test_mosfet_above_threshold() {
     eprintln!("Drain current: {}", drain_current);
     eprintln!("Source current: {}", source_current);
 
-    // Currents should be non-zero when MOSFET is conducting
+    // Then: drain current is positive, source current is negative, and KCL is satisfied
     assert!(
         drain_current > 0.0,
         "Drain current should be positive when conducting, got {}",
@@ -161,15 +200,24 @@ fn test_mosfet_above_threshold() {
     );
 }
 
+/// [Mos0Bundle] Verify triple_idx for a fully connected MOSFET
+///
+/// **Given** a MOSFET with all three terminals connected
+/// **When** the triple index is generated
+/// **Then** it returns Some (has triple indices for full MOSFET model)
 #[test]
 fn test_mosfet_triple_idx() {
+    // Given: a MOSFET with all three terminals connected
     let gate = Variable::new(Arc::from("gate"), Unit::Volt, 0);
     let drain = Variable::new(Arc::from("drain"), Unit::Volt, 1);
     let source = Variable::new(Arc::from("source"), Unit::Volt, 2);
 
     let mosfet = Mos0Bundle::new(Arc::from("M1"), Some(gate), Some(drain), Some(source), None);
 
+    // When: the triple index is generated
     let triple_idx = mosfet.triple_idx();
+
+    // Then: it returns Some (has triple indices for full MOSFET model)
     assert!(
         triple_idx.is_some(),
         "Should have triple indices for full MOSFET"
@@ -179,9 +227,14 @@ fn test_mosfet_triple_idx() {
     // Test passes if we reach this point without panicking
 }
 
+/// [Mos0Bundle] Verify MOSFET with partial connections
+///
+/// **Given** a MOSFET with only gate and source connected (drain not connected)
+/// **When** the pairs (current contributions) are generated
+/// **Then** it produces at least 1 current for partial connections
 #[test]
 fn test_mosfet_partial_connections() {
-    // Test with only gate and source connected (drain not connected)
+    // Given: a MOSFET with only gate and source connected (drain not connected)
     let gate = Variable::new(Arc::from("gate"), Unit::Volt, 0);
     let source = Variable::new(Arc::from("source"), Unit::Volt, 1);
 
@@ -197,14 +250,15 @@ fn test_mosfet_partial_connections() {
     assert_eq!(mosfet.d_idx(), None);
     assert_eq!(mosfet.s_idx(), Some(1));
 
-    // Should still work with partial connections
+    // When: the pairs (current contributions) are generated
     let x_vec = vec![1.0, 0.0];
     let pairs = mosfet.pairs(&x_vec);
     let pairs_data = pairs.data();
 
     // Count non-zero entries
     let non_zero_count = pairs_data.iter().filter(|(_, val)| *val != 0.0).count();
-    // The MOSFET model may produce different number of currents for partial connections
+
+    // Then: it produces at least 1 current for partial connections
     assert!(
         non_zero_count >= 1,
         "Should have at least 1 current for partial connections, got {}",
@@ -212,20 +266,26 @@ fn test_mosfet_partial_connections() {
     );
 }
 
+/// [Mos0Bundle] Verify numerical stability with extreme voltages
+///
+/// **Given** a MOSFET with very negative gate voltage (-100V)
+/// **When** the pairs (current contributions) are generated
+/// **Then** no NaN or infinite values are produced
 #[test]
 fn test_mosfet_numerical_stability() {
+    // Given: a MOSFET with very negative gate voltage (-100V)
     let gate = Variable::new(Arc::from("gate"), Unit::Volt, 0);
     let drain = Variable::new(Arc::from("drain"), Unit::Volt, 1);
     let source = Variable::new(Arc::from("source"), Unit::Volt, 2);
 
     let mosfet = Mos0Bundle::new(Arc::from("M1"), Some(gate), Some(drain), Some(source), None);
 
-    // Test with very negative voltage (should not overflow)
+    // When: the pairs (current contributions) are generated
     let x_vec = vec![-100.0, 0.0, 0.0];
     let pairs = mosfet.pairs(&x_vec);
     let pairs_data = pairs.data();
 
-    // Should handle negative voltages gracefully
+    // Then: no NaN or infinite values are produced
     for (_, value) in pairs_data.iter() {
         assert!(
             value.is_finite(),
@@ -235,8 +295,14 @@ fn test_mosfet_numerical_stability() {
     }
 }
 
+/// [Mos0Bundle] Verify MOSFET behavior in saturation region
+///
+/// **Given** a MOSFET in saturation (V_gs=2.0V, V_ds=3.0V, Vt=0.43V)
+/// **When** the pairs (current contributions) are generated
+/// **Then** drain current is positive (MOSFET conducting in saturation)
 #[test]
 fn test_mosfet_saturation_region() {
+    // Given: a MOSFET in saturation (V_gs=2.0V, V_ds=3.0V, Vt=0.43V)
     let gate = Variable::new(Arc::from("gate"), Unit::Volt, 0);
     let drain = Variable::new(Arc::from("drain"), Unit::Volt, 1);
     let source = Variable::new(Arc::from("source"), Unit::Volt, 2);
@@ -244,12 +310,12 @@ fn test_mosfet_saturation_region() {
     let mosfet = Mos0Bundle::new(Arc::from("M1"), Some(gate), Some(drain), Some(source), None);
 
     // Test saturation region: V_gs > Vt, V_ds > V_gs - Vt
-    // V_gs = 2.0V, V_ds = 3.0V, Vt = 0.43V
     let v_gate = 2.0;
     let v_source = 0.0;
     let v_drain = 3.0;
     let x_vec = vec![v_gate, v_drain, v_source];
 
+    // When: the pairs (current contributions) are generated
     let pairs = mosfet.pairs(&x_vec);
     let pairs_data = pairs.data();
 
@@ -261,8 +327,7 @@ fn test_mosfet_saturation_region() {
 
     eprintln!("Saturation region drain current: {}", drain_current);
 
-    // In saturation, current should be positive
-    // Note: The MOSFET model produces relatively small currents
+    // Then: drain current is positive (MOSFET conducting in saturation)
     assert!(
         drain_current > 1e-5,
         "Should have current in saturation, got {}",
@@ -270,8 +335,14 @@ fn test_mosfet_saturation_region() {
     );
 }
 
+/// [Mos0Bundle] Verify MOSFET behavior in linear region
+///
+/// **Given** a MOSFET in linear region (V_gs=2.0V, V_ds=0.5V, Vt=0.43V)
+/// **When** the pairs (current contributions) are generated
+/// **Then** drain current is positive (MOSFET conducting in linear region)
 #[test]
 fn test_mosfet_linear_region() {
+    // Given: a MOSFET in linear region (V_gs=2.0V, V_ds=0.5V, Vt=0.43V)
     let gate = Variable::new(Arc::from("gate"), Unit::Volt, 0);
     let drain = Variable::new(Arc::from("drain"), Unit::Volt, 1);
     let source = Variable::new(Arc::from("source"), Unit::Volt, 2);
@@ -279,12 +350,12 @@ fn test_mosfet_linear_region() {
     let mosfet = Mos0Bundle::new(Arc::from("M1"), Some(gate), Some(drain), Some(source), None);
 
     // Test linear region: V_gs > Vt, V_ds < V_gs - Vt
-    // V_gs = 2.0V, V_ds = 0.5V, Vt = 0.43V
     let v_gate = 2.0;
     let v_source = 0.0;
     let v_drain = 0.5;
     let x_vec = vec![v_gate, v_drain, v_source];
 
+    // When: the pairs (current contributions) are generated
     let pairs = mosfet.pairs(&x_vec);
     let pairs_data = pairs.data();
 
@@ -296,7 +367,7 @@ fn test_mosfet_linear_region() {
 
     eprintln!("Linear region drain current: {}", drain_current);
 
-    // In linear region, current should be positive
+    // Then: drain current is positive (MOSFET conducting in linear region)
     assert!(
         drain_current > 0.0,
         "Should have current in linear region, got {}",
@@ -304,8 +375,14 @@ fn test_mosfet_linear_region() {
     );
 }
 
+/// [Mos0Bundle] Verify MOSFET behavior in subthreshold region
+///
+/// **Given** a MOSFET in subthreshold (V_gs=0.2V < Vt=0.43V)
+/// **When** the pairs (current contributions) are generated
+/// **Then** drain current is very small (below threshold conduction)
 #[test]
 fn test_mosfet_subthreshold() {
+    // Given: a MOSFET in subthreshold (V_gs=0.2V < Vt=0.43V)
     let gate = Variable::new(Arc::from("gate"), Unit::Volt, 0);
     let drain = Variable::new(Arc::from("drain"), Unit::Volt, 1);
     let source = Variable::new(Arc::from("source"), Unit::Volt, 2);
@@ -318,6 +395,7 @@ fn test_mosfet_subthreshold() {
     let v_drain = 1.0;
     let x_vec = vec![v_gate, v_drain, v_source];
 
+    // When: the pairs (current contributions) are generated
     let pairs = mosfet.pairs(&x_vec);
     let pairs_data = pairs.data();
 
@@ -329,8 +407,7 @@ fn test_mosfet_subthreshold() {
 
     eprintln!("Subthreshold drain current: {}", drain_current);
 
-    // In subthreshold, current should be very small
-    // The MOSFET model produces small currents even below threshold
+    // Then: drain current is very small (below threshold conduction)
     assert!(
         drain_current.abs() < 1e-4,
         "Should have small current in subthreshold, got {}",
@@ -338,8 +415,14 @@ fn test_mosfet_subthreshold() {
     );
 }
 
+/// [Mos0Bundle] Verify MOSFET symmetry when drain and source are swapped
+///
+/// **Given** a MOSFET with two configurations: normal and drain/source swapped
+/// **When** the pairs (current contributions) are generated for both
+/// **Then** KCL holds for both configurations (currents sum to zero)
 #[test]
 fn test_mosfet_symmetry() {
+    // Given: a MOSFET with two configurations: normal and drain/source swapped
     let gate = Variable::new(Arc::from("gate"), Unit::Volt, 0);
     let drain = Variable::new(Arc::from("drain"), Unit::Volt, 1);
     let source = Variable::new(Arc::from("source"), Unit::Volt, 2);
@@ -356,6 +439,7 @@ fn test_mosfet_symmetry() {
     let v_drain2 = 0.0;
     let x_vec2 = vec![v_gate, v_drain2, v_source2];
 
+    // When: the pairs (current contributions) are generated for both
     let pairs1 = mosfet.pairs(&x_vec1);
     let pairs2 = mosfet.pairs(&x_vec2);
 
@@ -391,7 +475,7 @@ fn test_mosfet_symmetry() {
     );
     eprintln!("Swapped: Id = {}, Is = {}", drain_current2, source_current2);
 
-    // The MOSFET should show symmetric behavior (currents should be similar in magnitude but opposite in direction)
+    // Then: KCL holds for both configurations (currents sum to zero)
     let current_diff1 = (drain_current1 + source_current1).abs();
     let current_diff2 = (drain_current2 + source_current2).abs();
 

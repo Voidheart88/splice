@@ -3,12 +3,14 @@ use crate::solver::{FaerSolver, Solver};
 
 use crate::spot::*;
 
+/// FaerSolver Initialization Test
+///
+/// **Given** a 3x3 matrix and 3-element vector
+/// **When** FaerSolver is created and values inserted
+/// **Then** solver has correct dimensions (3 rows, 3 cols, 3 b-vector elements)
 #[test]
 fn init_solver() {
-    // Tests the initialization of the FaerSolver.
-    //
-    // This test verifies that the FaerSolver can be initialized with the correct
-    // number of variables and that the matrices and vectors have the correct dimensions.
+    // Given: 3x3 matrix and 3-element vector
     let a_matrix = [
         (0, 0, 1.0),
         (0, 1, 2.0),
@@ -23,6 +25,7 @@ fn init_solver() {
 
     let b_vector = [1.0, 2.0, 3.0];
 
+    // When: solver created and populated
     let mut solver = FaerSolver::new(3).unwrap();
 
     a_matrix.iter().for_each(|trpl| solver.insert_a(trpl));
@@ -31,17 +34,25 @@ fn init_solver() {
         .enumerate()
         .for_each(|(idx, val)| solver.insert_b(&(idx, *val)));
 
+    // Then: dimensions are correct
     assert_eq!(solver.rows(), 3);
     assert_eq!(solver.cols(), 3);
     assert_eq!(solver.b_vec_len(), 3);
 }
 
+/// FaerSolver Small System Solve Test
+///
+/// **Given** a 2x2 system [[5, 2], [5, -2]] * [x, y] = [7, 3] with known solution [1, 1]
+/// **When** FaerSolver solves the system
+/// **Then** solution equals [1.0, 1.0]
 #[test]
 fn solve_small() {
+    // Given: 2x2 system with known solution [1, 1]
     let a_matrix = [(0, 0, 5.0), (0, 1, 2.0), (1, 0, 5.0), (1, 1, -2.0)];
 
     let b_vector = [7.0, 3.0];
 
+    // When: solver runs
     let mut solver = FaerSolver::new(2).unwrap();
 
     a_matrix.iter().for_each(|trpl| solver.insert_a(trpl));
@@ -54,16 +65,25 @@ fn solve_small() {
         Ok(solution) => solution,
         Err(err) => panic!("{err}"),
     };
+
+    // Then: solution is [1, 1]
     assert_eq!(solution[0], 1.0);
     assert_eq!(solution[1], 1.0);
 }
 
+/// FaerSolver Small System Solve Test (Second)
+///
+/// **Given** a 2x2 system [[1, 1], [1, -1]] * [x, y] = [3, 1] with known solution [2, 1]
+/// **When** FaerSolver solves the system
+/// **Then** solution equals [2.0, 1.0] within epsilon 1e-9
 #[test]
 fn solve_small_2() {
+    // Given: 2x2 system with known solution [2, 1]
     let a_matrix_elements = [(0, 0, 1.0), (0, 1, 1.0), (1, 0, 1.0), (1, 1, -1.0)];
 
     let b_vector_elements = [3.0, 1.0];
 
+    // When: solver runs
     let mut solver = FaerSolver::new(2).unwrap();
 
     a_matrix_elements
@@ -79,6 +99,7 @@ fn solve_small_2() {
         Err(err) => panic!("Error: {err}"),
     };
 
+    // Then: solution is [2, 1] within tolerance
     let epsilon = 1e-9;
 
     assert!(
@@ -93,13 +114,20 @@ fn solve_small_2() {
     );
 }
 
+/// FaerSolver No Solution Test
+///
+/// **Given** a singular 2x2 system [[1, 1], [1, 1]] * [x, y] = [3, 5] (inconsistent)
+/// **When** FaerSolver attempts to solve
+/// **Then** solve panics (should_panic)
 #[test]
 #[should_panic]
 fn solve_no_solution() {
+    // Given: singular inconsistent system
     let a_matrix_elements = [(0, 0, 1.0), (0, 1, 1.0), (1, 0, 1.0), (1, 1, 1.0)];
 
     let b_vector_elements = [3.0, 5.0];
 
+    // When: solver attempts to solve
     let mut solver = FaerSolver::new(2).unwrap();
 
     a_matrix_elements
@@ -110,6 +138,7 @@ fn solve_no_solution() {
         .enumerate()
         .for_each(|(idx, val)| solver.insert_b(&(idx, *val)));
 
+    // Then: panics (no solution exists)
     let result = solver.solve();
     if result.is_err() {
         panic!("expected")
@@ -119,13 +148,20 @@ fn solve_no_solution() {
     }
 }
 
+/// FaerSolver Infinite Solutions Test
+///
+/// **Given** a dependent 2x2 system [[1, 1], [2, 2]] * [x, y] = [3, 6] (infinite solutions)
+/// **When** FaerSolver attempts to solve
+/// **Then** solve panics (should_panic)
 #[test]
 #[should_panic]
 fn solve_infinite_solutions_dependent() {
+    // Given: dependent system with infinite solutions
     let a_matrix_elements = [(0, 0, 1.0), (0, 1, 1.0), (1, 0, 2.0), (1, 1, 2.0)];
 
     let b_vector_elements = [3.0, 6.0];
 
+    // When: solver attempts to solve
     let mut solver = FaerSolver::new(2).unwrap();
 
     a_matrix_elements
@@ -136,6 +172,7 @@ fn solve_infinite_solutions_dependent() {
         .enumerate()
         .for_each(|(idx, val)| solver.insert_b(&(idx, *val)));
 
+    // Then: panics (infinite solutions)
     let result = solver.solve();
     if result.is_err() {
         panic!("expected")
@@ -145,8 +182,14 @@ fn solve_infinite_solutions_dependent() {
     }
 }
 
+/// FaerSolver Complex Small System Without Imaginary Test
+///
+/// **Given** a 2x2 complex system with zero imaginary parts [[5, 2], [5, -2]] * [x, y] = [7, 3]
+/// **When** FaerSolver solves the complex system
+/// **Then** solution equals [1+0i, 1+0i]
 #[test]
 fn solve_complex_small_wo_imag() {
+    // Given: 2x2 complex system with zero imaginary parts
     let a_matrix = [
         (0, 0, ComplexNumeric { re: 5.0, im: 0.0 }),
         (0, 1, ComplexNumeric { re: 2.0, im: 0.0 }),
@@ -159,6 +202,7 @@ fn solve_complex_small_wo_imag() {
         ComplexNumeric { re: 3.0, im: 0.0 },
     ];
 
+    // When: complex solver runs
     let mut solver = FaerSolver::new(2).unwrap();
 
     a_matrix.iter().for_each(|trpl| solver.insert_cplx_a(trpl));
@@ -171,12 +215,20 @@ fn solve_complex_small_wo_imag() {
         Ok(solution) => solution,
         Err(err) => panic!("{err}"),
     };
+
+    // Then: solution is [1+0i, 1+0i]
     assert_eq!(solution[0], ComplexNumeric { re: 1.0, im: 0.0 });
     assert_eq!(solution[1], ComplexNumeric { re: 1.0, im: 0.0 });
 }
 
+/// FaerSolver Insert After Solve Test
+///
+/// **Given** a FaerSolver that solves a system, then has same values re-inserted
+/// **When** solver runs twice with identical inputs
+/// **Then** both solutions are equal
 #[test]
 fn insert_after_solve() {
+    // Given: solver with initial values
     let mut solver = FaerSolver::new(2).unwrap();
 
     solver.insert_a(&(0, 0, 1.0));
@@ -186,8 +238,10 @@ fn insert_after_solve() {
     solver.insert_b(&(0, 3.0));
     solver.insert_b(&(1, 1.0));
 
+    // When: first solve
     let solution_0 = solver.solve().unwrap().clone();
 
+    // Given: same values re-inserted
     solver.insert_a(&(0, 0, 1.0));
     solver.insert_a(&(0, 1, 1.0));
     solver.insert_a(&(1, 0, 1.0));
@@ -195,13 +249,21 @@ fn insert_after_solve() {
     solver.insert_b(&(0, 3.0));
     solver.insert_b(&(1, 1.0));
 
+    // When: second solve
     let solution_1 = solver.solve().unwrap().clone();
 
+    // Then: solutions are equal
     assert_eq!(solution_0, solution_1)
 }
 
+/// FaerSolver Insert After Solve Test 2 (Duplicate Insert)
+///
+/// **Given** a FaerSolver that solves, then has a duplicate value inserted at (0,0)
+/// **When** solver runs with modified input
+/// **Then** solutions are different
 #[test]
 fn insert_after_solve2() {
+    // Given: solver with initial values
     let mut solver = FaerSolver::new(2).unwrap();
 
     solver.insert_a(&(0, 0, 1.0));
@@ -211,8 +273,10 @@ fn insert_after_solve2() {
     solver.insert_b(&(0, 3.0));
     solver.insert_b(&(1, 1.0));
 
+    // When: first solve
     let solution_0 = solver.solve().unwrap().clone();
 
+    // Given: duplicate value inserted at (0,0)
     solver.insert_a(&(0, 0, 1.0));
     solver.insert_a(&(0, 0, 1.0));
     solver.insert_a(&(0, 1, 1.0));
@@ -221,13 +285,21 @@ fn insert_after_solve2() {
     solver.insert_b(&(0, 3.0));
     solver.insert_b(&(1, 1.0));
 
+    // When: second solve
     let solution_1 = solver.solve().unwrap().clone();
 
+    // Then: solutions are different
     assert!(solution_0 != solution_1)
 }
 
+/// FaerSolver Insert After Solve Test 3 (Restore Original)
+///
+/// **Given** a FaerSolver that solves, gets modified, then restored to original values
+/// **When** solver runs three times (original, modified, restored)
+/// **Then** first and third solutions are equal
 #[test]
 fn insert_after_solve3() {
+    // Given: solver with initial values
     let mut solver = FaerSolver::new(2).unwrap();
 
     solver.insert_a(&(0, 0, 1.0));
@@ -237,8 +309,10 @@ fn insert_after_solve3() {
     solver.insert_b(&(0, 3.0));
     solver.insert_b(&(1, 1.0));
 
+    // When: first solve
     let solution_0 = solver.solve().unwrap().clone();
 
+    // Given: values modified
     solver.insert_a(&(0, 0, 1.0));
     solver.insert_a(&(0, 0, 1.0));
     solver.insert_a(&(0, 1, 1.0));
@@ -247,8 +321,10 @@ fn insert_after_solve3() {
     solver.insert_b(&(0, 3.0));
     solver.insert_b(&(1, 1.0));
 
+    // When: second solve (result ignored)
     let _ = solver.solve().unwrap().clone();
 
+    // Given: values restored to original
     solver.insert_a(&(0, 0, 1.0));
     solver.insert_a(&(0, 1, 1.0));
     solver.insert_a(&(1, 0, 1.0));
@@ -256,14 +332,25 @@ fn insert_after_solve3() {
     solver.insert_b(&(0, 3.0));
     solver.insert_b(&(1, 1.0));
 
+    // When: third solve
     let solution_2 = solver.solve().unwrap().clone();
+
+    // Then: first and third solutions are equal
     assert_eq!(solution_0, solution_2)
 }
 
+/// FaerSolver Large System Solve Test
+///
+/// **Given** a 10x10 randomly generated solvable system with density 0.5
+/// **When** FaerSolver solves the system
+/// **Then** solution matches expected values within tolerances (abs < 1e-12 or rel < 1e-10)
 #[test]
 pub fn faer_solve() {
+    // Given: 10x10 random solvable system
     const SIZE: usize = 10;
     let (a_mat, b_vec, x_vec) = generate_solvable_system(SIZE, 0.5);
+
+    // When: solver runs
     let mut solver = FaerSolver::new(SIZE).unwrap();
 
     for (idx, row) in a_mat.iter().enumerate() {
@@ -278,7 +365,7 @@ pub fn faer_solve() {
 
     let solution = solver.solve().unwrap();
 
-    // Use relaxed tolerances to avoid flaky failures
+    // Then: solution matches expected within tolerances
     const ABS_TOLERANCE: Numeric = 1e-12;
     const REL_TOLERANCE: Numeric = 1e-10;
 
@@ -297,8 +384,14 @@ pub fn faer_solve() {
     }
 }
 
+/// FaerSolver Insert After Solve Test (Duplicate)
+///
+/// **Given** a FaerSolver that solves a system, then has same values re-inserted
+/// **When** solver runs twice with identical inputs
+/// **Then** both solutions are equal
 #[test]
 fn insert_after_solve_test() {
+    // Given: solver with initial values
     let mut solver = FaerSolver::new(2).unwrap();
 
     solver.insert_a(&(0, 0, 1.0));
@@ -308,8 +401,10 @@ fn insert_after_solve_test() {
     solver.insert_b(&(0, 3.0));
     solver.insert_b(&(1, 1.0));
 
+    // When: first solve
     let solution_0 = solver.solve().unwrap().clone();
 
+    // Given: same values re-inserted
     solver.insert_a(&(0, 0, 1.0));
     solver.insert_a(&(0, 1, 1.0));
     solver.insert_a(&(1, 0, 1.0));
@@ -317,13 +412,21 @@ fn insert_after_solve_test() {
     solver.insert_b(&(0, 3.0));
     solver.insert_b(&(1, 1.0));
 
+    // When: second solve
     let solution_1 = solver.solve().unwrap().clone();
 
+    // Then: solutions are equal
     assert_eq!(solution_0, solution_1)
 }
 
+/// FaerSolver Newton-Raphson Test
+///
+/// **Given** a Newton-Raphson iteration for solving F(x) = 0 with initial guess [1.5, 1.5]
+/// **When** iterations run until convergence (|F(x)| < 1e-6) or max 100 iterations
+/// **Then** solution converges to [1.7912878, 0.8895436] within tolerance 1e-6
 #[test]
 pub fn newton_raphson_test() {
+    // Given: Newton-Raphson setup with initial guess
     const SIZE: usize = 2;
 
     let mut x_current = vec![1.5, 1.5];
@@ -331,6 +434,7 @@ pub fn newton_raphson_test() {
     let max_iterations = 100;
     let tolerance = 1.0e-6;
 
+    // When: Newton-Raphson iterations run
     for iter in 0..max_iterations {
         let f_val = calculate_f(&x_current);
         let jacobian_mat = calculate_jacobian(&x_current);
@@ -377,6 +481,7 @@ pub fn newton_raphson_test() {
         }
     }
 
+    // Then: solution converges to expected values
     let expected_x0 = 1.791_287_8;
     let expected_x1 = 0.889_543_6;
 

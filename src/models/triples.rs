@@ -39,6 +39,10 @@ impl<T: Copy + Default, const N: usize> Triples<T, N> {
     pub fn as_slice(&self) -> &[(usize, usize, T)] {
         &self.data[..self.length]
     }
+
+    pub fn is_empty(&self) -> bool {
+        self.length == 0
+    }
 }
 
 impl<T: Copy + Default, const N: usize> Index<usize> for Triples<T, N> {
@@ -147,13 +151,6 @@ impl<const N: usize> TripleIdx<N> {
 
     pub fn to_vec(&self) -> Vec<(usize, usize)> {
         self.data[..self.length].to_vec()
-    }
-}
-
-#[cfg(test)]
-impl<T, const N: usize> Triples<T, N> {
-    pub fn is_empty(&self) -> bool {
-        self.length == 0
     }
 }
 
