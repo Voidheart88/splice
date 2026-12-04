@@ -32,7 +32,6 @@ impl CsvBackend {
     }
 
     /// Output operating point data in CSV format
-    #[must_use]
     fn output_op_data(data: &OutputData) -> Result<(), BackendError> {
         if data.data.is_empty() {
             return Ok(());
@@ -57,7 +56,6 @@ impl CsvBackend {
     }
 
     /// Output DC sweep data in CSV format
-    #[must_use]
     fn output_dc_data(data: &OutputData) -> Result<(), BackendError> {
         if data.data.is_empty() {
             return Ok(());
@@ -99,7 +97,6 @@ impl CsvBackend {
     }
 
     /// Output AC analysis data in CSV format
-    #[must_use]
     fn output_ac_data(data: &OutputData) -> Result<(), BackendError> {
         if data.data.is_empty() {
             return Ok(());
@@ -139,7 +136,6 @@ impl CsvBackend {
     }
 
     /// Output transient analysis data in CSV format
-    #[must_use]
     fn output_tran_data(data: &OutputData) -> Result<(), BackendError> {
         if data.data.is_empty() {
             return Ok(());

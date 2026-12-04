@@ -107,6 +107,8 @@ struct KicadNoConnect {
 struct KicadSchematic {
     components: Vec<KicadComponent>,
     nets: Vec<KicadNet>,
+    /// Kept for future SPICE directive support
+    #[allow(dead_code)]
     spice_directives: Vec<String>,
     simulation_commands: Vec<SimulationCommand>,
     global_labels: Vec<KicadGlobalLabel>,
@@ -500,8 +502,7 @@ impl KicadFrontend {
                 child
                     .clone()
                     .into_inner()
-                    .filter(|inner| inner.as_rule() == Rule::STRING)
-                    .next()
+                    .find(|inner| inner.as_rule() == Rule::STRING)
                     .map(|inner| inner.as_str().trim_matches('"').to_string())
             });
 
@@ -600,61 +601,6 @@ impl KicadFrontend {
     }
 
     fn build_net_map(schematic: &KicadSchematic) -> HashMap<String, String> {
-        // Build entries from nets
-        let net_entries: Vec<_> = schematic
-            .nets
-            .iter()
-            .flat_map(|net| {
-                net.nodes.iter().map(move |(ref_name, pin_num)| {
-                    let key = format!("{ref_name}.{pin_num}");
-                    // CHECK: if this net is a global label and log its shape for debugging
-                    if Self::is_global_label(&net.name, &schematic.global_labels) {
-                        let shape = schematic
-                            .global_labels
-                            .iter()
-                            .find(|gl| gl.name == net.name)
-                            .map(|gl| gl.shape.as_str())
-                            .unwrap_or("passive");
-                        trace!("Global net '{}' with shape '{}'", net.name, shape);
-                    }
-                    (key, net.name.clone())
-                })
-            })
-            .collect();
-
-        // Build entries from components (only if not already in net_entries)
-        let comp_entries: Vec<_> = schematic
-            .components
-            .iter()
-            .flat_map(|comp| {
-                comp.pins.iter().map(|(pin_num, net_name)| {
-                    let key = format!("{}.{}", comp.reference, pin_num);
-                    (key, net_name.clone())
-                })
-            })
-            .collect();
-
-        // Build entries from power flags
-        let power_entries: Vec<_> = schematic
-            .power_flags
-            .iter()
-            .filter_map(|power_flag| {
-                power_flag.label.as_ref().map(|label| {
-                    // Power flags create implicit connections to global nets
-                    // The position is used for UI rendering, but the label defines the net
-                    if let Some(pos) = power_flag.position {
-                        trace!(
-                            "Power flag at ({}, {}) connected to global net: {}",
-                            pos.0, pos.1, label
-                        );
-                    } else {
-                        trace!("Power flag connected to global net: {}", label);
-                    }
-                    (format!("PWR_{label}"), label.clone())
-                })
-            })
-            .collect();
-
         // Log hierarchical sheet information for debugging
         // Full hierarchical support would recursively load child schematics here
         schematic.hierarchical_sheets.iter().for_each(|sheet| {
@@ -681,10 +627,46 @@ impl KicadFrontend {
         });
 
         // Combine all entries, with nets taking precedence, then components, then power flags
-        net_entries
-            .into_iter()
-            .chain(comp_entries)
-            .chain(power_entries)
+        schematic
+            .nets
+            .iter()
+            .flat_map(|net| {
+                net.nodes.iter().map(move |(ref_name, pin_num)| {
+                    let key = format!("{ref_name}.{pin_num}");
+                    // CHECK: if this net is a global label and log its shape for debugging
+                    if Self::is_global_label(&net.name, &schematic.global_labels) {
+                        let shape = schematic
+                            .global_labels
+                            .iter()
+                            .find(|gl| gl.name == net.name)
+                            .map(|gl| gl.shape.as_str())
+                            .unwrap_or("passive");
+                        trace!("Global net '{}' with shape '{}'", net.name, shape);
+                    }
+                    (key, net.name.clone())
+                })
+            })
+            .chain(schematic.components.iter().flat_map(|comp| {
+                comp.pins.iter().map(|(pin_num, net_name)| {
+                    let key = format!("{}.{}", comp.reference, pin_num);
+                    (key, net_name.clone())
+                })
+            }))
+            .chain(schematic.power_flags.iter().filter_map(|power_flag| {
+                power_flag.label.as_ref().map(|label| {
+                    // Power flags create implicit connections to global nets
+                    // The position is used for UI rendering, but the label defines the net
+                    if let Some(pos) = power_flag.position {
+                        trace!(
+                            "Power flag at ({}, {}) connected to global net: {}",
+                            pos.0, pos.1, label
+                        );
+                    } else {
+                        trace!("Power flag connected to global net: {}", label);
+                    }
+                    (format!("PWR_{label}"), label.clone())
+                })
+            }))
             .collect()
     }
 

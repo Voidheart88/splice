@@ -239,13 +239,12 @@ impl RSparseSolver {
                 let start = if idx == 0 { 0 } else { prev_col + 1 };
                 (start..=col).map(move |_| idx as isize)
             }))
-            .chain(
-                std::iter::repeat(self.cplx_sprs.nzmax as isize).take(
-                    self.cplx_sprs
-                        .n
-                        .saturating_sub(cols.last().copied().unwrap_or(0) + 1),
-                ),
-            )
+            .chain(std::iter::repeat_n(
+                self.cplx_sprs.nzmax as isize,
+                self.cplx_sprs
+                    .n
+                    .saturating_sub(cols.last().copied().unwrap_or(0) + 1),
+            ))
             .collect();
 
         self.cplx_sprs.p = p;
@@ -299,13 +298,12 @@ impl RSparseSolver {
                 let start = if idx == 0 { 0 } else { prev_col + 1 };
                 (start..=col).map(move |_| idx as isize)
             }))
-            .chain(
-                std::iter::repeat(self.sprs.nzmax as isize).take(
-                    self.sprs
-                        .n
-                        .saturating_sub(cols.last().copied().unwrap_or(0) + 1),
-                ),
-            )
+            .chain(std::iter::repeat_n(
+                self.sprs.nzmax as isize,
+                self.sprs
+                    .n
+                    .saturating_sub(cols.last().copied().unwrap_or(0) + 1),
+            ))
             .collect();
 
         self.sprs.p = p;
