@@ -102,17 +102,19 @@ impl SummerBundle {
         }
 
         // Build triples: output - sum(gain[i] * input[i]) = 0
-        let mut triples_data = Vec::new();
+        let output_triple = (output_idx, output_idx, Numeric::one());
 
-        // output coefficient = 1
-        triples_data.push((output_idx, output_idx, Numeric::one()));
+        let input_triples = self
+            .inputs
+            .iter()
+            .zip(self.gains.iter())
+            .map(|(input, &gain)| (output_idx, input.idx(), -gain));
 
-        // input coefficients = -gain[i]
-        for (input, &gain) in self.inputs.iter().zip(self.gains.iter()) {
-            triples_data.push((output_idx, input.idx(), -gain));
-        }
-
-        Triples::new(&triples_data)
+        Triples::new(
+            &std::iter::once(output_triple)
+                .chain(input_triples)
+                .collect::<Vec<_>>(),
+        )
     }
 
     /// Returns the pairs representing the vector b (RHS) for the summer.
@@ -136,21 +138,25 @@ impl SummerBundle {
         }
 
         // Build complex triples
-        let mut triples_data = Vec::new();
+        let output_triple = (output_idx, output_idx, ComplexNumeric::one());
 
-        // output coefficient = 1
-        triples_data.push((output_idx, output_idx, ComplexNumeric::one()));
+        let input_triples = self
+            .inputs
+            .iter()
+            .zip(self.gains.iter())
+            .map(|(input, &gain)| {
+                (
+                    output_idx,
+                    input.idx(),
+                    ComplexNumeric { re: -gain, im: 0.0 },
+                )
+            });
 
-        // input coefficients = -gain[i] (as complex)
-        for (input, &gain) in self.inputs.iter().zip(self.gains.iter()) {
-            triples_data.push((
-                output_idx,
-                input.idx(),
-                ComplexNumeric { re: -gain, im: 0.0 },
-            ));
-        }
-
-        Triples::new(&triples_data)
+        Triples::new(
+            &std::iter::once(output_triple)
+                .chain(input_triples)
+                .collect::<Vec<_>>(),
+        )
     }
 
     /// Returns the gains for each input.

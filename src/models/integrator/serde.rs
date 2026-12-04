@@ -21,9 +21,8 @@ impl ProcessSerdeElement for SerdeIntegrator {
     fn process(
         &self,
         variables: &mut Vec<crate::models::Variable>,
-        elements: &mut Vec<Element>,
         var_map: &mut std::collections::HashMap<Arc<str>, usize>,
-    ) {
+    ) -> Element {
         let name = Arc::from(self.name.as_str());
         let input = get_variable(&self.input, Unit::Volt, variables, var_map);
         let output = get_variable(&self.output, Unit::Volt, variables, var_map);
@@ -31,6 +30,6 @@ impl ProcessSerdeElement for SerdeIntegrator {
         let integrator =
             IntegratorBundle::new(name, input, output, self.gain, self.initial_condition);
 
-        elements.push(Element::Integrator(integrator));
+        Element::Integrator(integrator)
     }
 }

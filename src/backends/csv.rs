@@ -32,6 +32,7 @@ impl CsvBackend {
     }
 
     /// Output operating point data in CSV format
+    #[must_use]
     fn output_op_data(data: &OutputData) -> Result<(), BackendError> {
         if data.data.is_empty() {
             return Ok(());
@@ -42,15 +43,21 @@ impl CsvBackend {
         println!("{}", headers.join(","));
 
         // Print data
-        for row in &data.data {
-            let values: Vec<String> = row.iter().map(|v| format!("{v}")).collect();
-            println!("{}", values.join(","));
-        }
+        data.data.iter().for_each(|row| {
+            println!(
+                "{}",
+                row.iter()
+                    .map(|v| format!("{v}"))
+                    .collect::<Vec<_>>()
+                    .join(",")
+            )
+        });
 
         Ok(())
     }
 
     /// Output DC sweep data in CSV format
+    #[must_use]
     fn output_dc_data(data: &OutputData) -> Result<(), BackendError> {
         if data.data.is_empty() {
             return Ok(());
@@ -75,21 +82,24 @@ impl CsvBackend {
         };
 
         // Print header with sweep parameter
-        let mut headers = vec![parameter.to_string()];
-        headers.extend(data.variables.iter().map(|v| v.name.clone()));
+        let headers = std::iter::once(parameter.to_string())
+            .chain(data.variables.iter().map(|v| v.name.clone()))
+            .collect::<Vec<_>>();
         println!("{}", headers.join(","));
 
         // Print data with sweep values
-        for (i, row) in data.data.iter().enumerate() {
-            let mut values = vec![format!("{}", sweep_values.get(i).unwrap_or(&0.0))];
-            values.extend(row.iter().map(|v| format!("{v}")));
+        data.data.iter().enumerate().for_each(|(i, row)| {
+            let values = std::iter::once(format!("{}", sweep_values.get(i).unwrap_or(&0.0)))
+                .chain(row.iter().map(|v| format!("{v}")))
+                .collect::<Vec<_>>();
             println!("{}", values.join(","));
-        }
+        });
 
         Ok(())
     }
 
     /// Output AC analysis data in CSV format
+    #[must_use]
     fn output_ac_data(data: &OutputData) -> Result<(), BackendError> {
         if data.data.is_empty() {
             return Ok(());
@@ -112,21 +122,24 @@ impl CsvBackend {
         };
 
         // Print header
-        let mut headers = vec!["frequency".to_string()]; // Todo - mut should not happen in a data transformation pattern codebase
-        headers.extend(data.variables.iter().map(|v| v.name.clone()));
+        let headers = std::iter::once("frequency".to_string())
+            .chain(data.variables.iter().map(|v| v.name.clone()))
+            .collect::<Vec<_>>();
         println!("{}", headers.join(","));
 
         // Print data
-        for (i, row) in data.data.iter().enumerate() {
-            let mut values = vec![format!("{}", frequencies[i])]; // Todo - mut should not happen in a data transformation pattern codebase
-            values.extend(row.iter().map(|v| format!("{v}")));
+        data.data.iter().enumerate().for_each(|(i, row)| {
+            let values = std::iter::once(format!("{}", frequencies[i]))
+                .chain(row.iter().map(|v| format!("{v}")))
+                .collect::<Vec<_>>();
             println!("{}", values.join(","));
-        }
+        });
 
         Ok(())
     }
 
     /// Output transient analysis data in CSV format
+    #[must_use]
     fn output_tran_data(data: &OutputData) -> Result<(), BackendError> {
         if data.data.is_empty() {
             return Ok(());
@@ -149,16 +162,18 @@ impl CsvBackend {
         };
 
         // Print header
-        let mut headers = vec!["time".to_string()]; // Todo - mut should not happen in a data transformation pattern codebase
-        headers.extend(data.variables.iter().map(|v| v.name.clone()));
+        let headers = std::iter::once("time".to_string())
+            .chain(data.variables.iter().map(|v| v.name.clone()))
+            .collect::<Vec<_>>();
         println!("{}", headers.join(","));
 
         // Print data
-        for (i, row) in data.data.iter().enumerate() {
-            let mut values = vec![format!("{}", time_points[i])]; // Todo - mut should not happen in a data transformation pattern codebase
-            values.extend(row.iter().map(|v| format!("{v}")));
+        data.data.iter().enumerate().for_each(|(i, row)| {
+            let values = std::iter::once(format!("{}", time_points[i]))
+                .chain(row.iter().map(|v| format!("{v}")))
+                .collect::<Vec<_>>();
             println!("{}", values.join(","));
-        }
+        });
 
         Ok(())
     }

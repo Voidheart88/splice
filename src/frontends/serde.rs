@@ -283,13 +283,14 @@ impl SerdeFrontend {
             SerdeFormat::Json => serde_json::from_str(&circuit_string)?,
         };
 
-        let mut elements: Vec<Element> = Vec::new();
         let mut variables: Vec<Variable> = Vec::new();
         let mut var_map: HashMap<Arc<str>, usize> = HashMap::new();
 
-        circuit.elements.iter().for_each(|element| {
-            element.process(&mut variables, &mut elements, &mut var_map);
-        });
+        let elements: Vec<Element> = circuit
+            .elements
+            .iter()
+            .map(|element| element.process(&mut variables, &mut var_map))
+            .collect();
 
         let commands = circuit.simulations.into_iter().map(Into::into).collect();
         let options = circuit.options.into_iter().map(Into::into).collect();
@@ -377,47 +378,48 @@ pub trait ProcessSerdeElement {
     /// # Arguments
     ///
     /// * `variables` - A mutable reference to the vector of variables.
-    /// * `elements` - A mutable reference to the vector of elements.
     /// * `var_map` - A mutable reference to the hashmap mapping variable names to indices.
+    ///
+    /// # Returns
+    ///
+    /// The created `Element`.
     fn process(
         &self,
         variables: &mut Vec<Variable>,
-        elements: &mut Vec<Element>,
         var_map: &mut HashMap<Arc<str>, usize>,
-    );
+    ) -> Element;
 }
 
 impl ProcessSerdeElement for SerdeElement {
     fn process(
         &self,
         variables: &mut Vec<Variable>,
-        elements: &mut Vec<Element>,
         var_map: &mut HashMap<Arc<str>, usize>,
-    ) {
+    ) -> Element {
         match self {
-            Self::Resistor(ele) => ele.process(variables, elements, var_map),
-            Self::Inductor(ele) => ele.process(variables, elements, var_map),
-            Self::CoupledInductors(ele) => ele.process(variables, elements, var_map),
-            Self::Capacitor(ele) => ele.process(variables, elements, var_map),
-            Self::VSource(ele) => ele.process(variables, elements, var_map),
-            Self::VSourceSin(ele) => ele.process(variables, elements, var_map),
-            Self::VSourceStep(ele) => ele.process(variables, elements, var_map),
-            Self::VSourcePulse(ele) => ele.process(variables, elements, var_map),
-            Self::ISource(ele) => ele.process(variables, elements, var_map),
-            Self::ISourceSin(ele) => ele.process(variables, elements, var_map),
-            Self::ISourceStep(ele) => ele.process(variables, elements, var_map),
-            Self::ISourcePulse(ele) => ele.process(variables, elements, var_map),
-            Self::Diode(ele) => ele.process(variables, elements, var_map),
-            Self::Bjt0(ele) => ele.process(variables, elements, var_map),
-            Self::Bjt1(ele) => ele.process(variables, elements, var_map),
-            Self::Mosfet(ele) => ele.process(variables, elements, var_map),
-            Self::Gain(ele) => ele.process(variables, elements, var_map),
-            Self::Integrator(ele) => ele.process(variables, elements, var_map),
-            Self::Summer(ele) => ele.process(variables, elements, var_map),
-            Self::VCVS(ele) => ele.process(variables, elements, var_map),
-            Self::VCCS(ele) => ele.process(variables, elements, var_map),
-            Self::CCCS(ele) => ele.process(variables, elements, var_map),
-            Self::CCVS(ele) => ele.process(variables, elements, var_map),
+            Self::Resistor(ele) => ele.process(variables, var_map),
+            Self::Inductor(ele) => ele.process(variables, var_map),
+            Self::CoupledInductors(ele) => ele.process(variables, var_map),
+            Self::Capacitor(ele) => ele.process(variables, var_map),
+            Self::VSource(ele) => ele.process(variables, var_map),
+            Self::VSourceSin(ele) => ele.process(variables, var_map),
+            Self::VSourceStep(ele) => ele.process(variables, var_map),
+            Self::VSourcePulse(ele) => ele.process(variables, var_map),
+            Self::ISource(ele) => ele.process(variables, var_map),
+            Self::ISourceSin(ele) => ele.process(variables, var_map),
+            Self::ISourceStep(ele) => ele.process(variables, var_map),
+            Self::ISourcePulse(ele) => ele.process(variables, var_map),
+            Self::Diode(ele) => ele.process(variables, var_map),
+            Self::Bjt0(ele) => ele.process(variables, var_map),
+            Self::Bjt1(ele) => ele.process(variables, var_map),
+            Self::Mosfet(ele) => ele.process(variables, var_map),
+            Self::Gain(ele) => ele.process(variables, var_map),
+            Self::Integrator(ele) => ele.process(variables, var_map),
+            Self::Summer(ele) => ele.process(variables, var_map),
+            Self::VCVS(ele) => ele.process(variables, var_map),
+            Self::VCCS(ele) => ele.process(variables, var_map),
+            Self::CCCS(ele) => ele.process(variables, var_map),
+            Self::CCVS(ele) => ele.process(variables, var_map),
         }
     }
 }
@@ -426,15 +428,14 @@ impl ProcessSerdeElement for SerdeCoupledInductors {
     fn process(
         &self,
         _variables: &mut Vec<Variable>,
-        elements: &mut Vec<Element>,
         _var_map: &mut HashMap<Arc<str>, usize>,
-    ) {
+    ) -> Element {
         let coupled_inductors = crate::models::CoupledInductorsBundle::new(
             Arc::from(self.name.as_str()),
             Arc::from(self.inductor1.as_str()),
             Arc::from(self.inductor2.as_str()),
             self.coupling_factor,
         );
-        elements.push(Element::CoupledInductors(coupled_inductors));
+        Element::CoupledInductors(coupled_inductors)
     }
 }

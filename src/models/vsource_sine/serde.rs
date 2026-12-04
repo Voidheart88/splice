@@ -31,9 +31,8 @@ impl ProcessSerdeElement for SerdeVSourceSin {
     fn process(
         &self,
         variables: &mut Vec<Variable>,
-        elements: &mut Vec<Element>,
         var_map: &mut HashMap<Arc<str>, usize>,
-    ) {
+    ) -> Element {
         let branch = Variable::new(
             Arc::from(format!("branch_{}", self.name)),
             Unit::Ampere,
@@ -53,6 +52,6 @@ impl ProcessSerdeElement for SerdeVSourceSin {
             .ac_value(self.ac_value)
             .build();
 
-        elements.push(Element::VSourceSin(vsource_sin));
+        Element::VSourceSin(vsource_sin)
     }
 }

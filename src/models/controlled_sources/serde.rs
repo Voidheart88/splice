@@ -63,9 +63,8 @@ impl ProcessSerdeElement for SerdeVCVS {
     fn process(
         &self,
         variables: &mut Vec<Variable>,
-        elements: &mut Vec<Element>,
         var_map: &mut HashMap<Arc<str>, usize>,
-    ) {
+    ) -> Element {
         // Use VariableBuilder for clean variable creation
         let mut builder = VariableBuilder::with_index(variables.len());
         let branch_var = builder.create_branch(&self.name, Unit::Ampere, var_map, variables);
@@ -92,7 +91,7 @@ impl ProcessSerdeElement for SerdeVCVS {
             Some(VCVSOptions { gain: self.gain }),
         );
 
-        elements.push(Element::VCVS(vcvs));
+        Element::VCVS(vcvs)
     }
 }
 
@@ -100,9 +99,8 @@ impl ProcessSerdeElement for SerdeVCCS {
     fn process(
         &self,
         variables: &mut Vec<Variable>,
-        elements: &mut Vec<Element>,
         var_map: &mut HashMap<Arc<str>, usize>,
-    ) {
+    ) -> Element {
         // Use VariableBuilder for clean variable creation
         let mut builder = VariableBuilder::with_index(variables.len());
         let (pos_var, neg_var, ctrl_pos_var, ctrl_neg_var) = builder.get_or_create_quad(
@@ -129,7 +127,7 @@ impl ProcessSerdeElement for SerdeVCCS {
             }),
         );
 
-        elements.push(Element::VCCS(vccs));
+        Element::VCCS(vccs)
     }
 }
 
@@ -137,9 +135,8 @@ impl ProcessSerdeElement for SerdeCCCS {
     fn process(
         &self,
         variables: &mut Vec<Variable>,
-        elements: &mut Vec<Element>,
         var_map: &mut HashMap<Arc<str>, usize>,
-    ) {
+    ) -> Element {
         // Use VariableBuilder for clean variable creation
         let mut builder = VariableBuilder::with_index(variables.len());
         let (pos_var, neg_var, ctrl_branch_var) = builder.get_or_create_controlled_source(
@@ -159,7 +156,7 @@ impl ProcessSerdeElement for SerdeCCCS {
             Some(CCCSOptions { gain: self.gain }),
         );
 
-        elements.push(Element::CCCS(cccs));
+        Element::CCCS(cccs)
     }
 }
 
@@ -167,9 +164,8 @@ impl ProcessSerdeElement for SerdeCCVS {
     fn process(
         &self,
         variables: &mut Vec<Variable>,
-        elements: &mut Vec<Element>,
         var_map: &mut HashMap<Arc<str>, usize>,
-    ) {
+    ) -> Element {
         // Use VariableBuilder for clean variable creation
         let mut builder = VariableBuilder::with_index(variables.len());
         let (pos_var, neg_var, ctrl_branch_var) = builder.get_or_create_controlled_source(
@@ -189,6 +185,6 @@ impl ProcessSerdeElement for SerdeCCVS {
             Some(CCVSOptions { gain: self.gain }),
         );
 
-        elements.push(Element::CCVS(ccvs));
+        Element::CCVS(ccvs)
     }
 }

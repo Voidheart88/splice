@@ -18,9 +18,8 @@ impl ProcessSerdeElement for SerdeISource {
     fn process(
         &self,
         variables: &mut Vec<crate::models::Variable>,
-        elements: &mut Vec<Element>,
         var_map: &mut std::collections::HashMap<std::sync::Arc<str>, usize>,
-    ) {
+    ) -> Element {
         let name = self.name.as_str();
         let ele = ISourceBundle::new(
             Arc::from(name),
@@ -28,6 +27,6 @@ impl ProcessSerdeElement for SerdeISource {
             get_variable(&self.node1, Unit::Volt, variables, var_map),
             self.value,
         );
-        elements.push(Element::ISource(ele));
+        Element::ISource(ele)
     }
 }

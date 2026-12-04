@@ -96,12 +96,12 @@ impl Solver for NalgebraSolver {
 
     fn init(&mut self, a_matrix: Vec<(usize, usize)>, cplx_a_matrix: Vec<(usize, usize)>) {
         a_matrix
-            .iter()
-            .for_each(|(row, col)| self.a_mat[(*row, *col)] = Numeric::zero());
+            .into_iter()
+            .for_each(|(row, col)| self.a_mat[(row, col)] = Numeric::zero());
 
         cplx_a_matrix
-            .iter()
-            .for_each(|(row, col)| self.cplx_a_mat[(*row, *col)] = ComplexNumeric::zero());
+            .into_iter()
+            .for_each(|(row, col)| self.cplx_a_mat[(row, col)] = ComplexNumeric::zero());
     }
 
     fn reset(&mut self) {

@@ -128,14 +128,19 @@ pub fn parse_spice_value(value: &str) -> Option<Numeric> {
 
     // Multi-char suffixes (case-insensitive)
     let lower = value.to_ascii_lowercase();
-    for (suffix, multiplier) in [("meg", 1e6), ("mil", 25.4e-6), ("g", 1e9), ("t", 1e12)] {
-        if let Some(num_str) = lower.strip_suffix(suffix) {
-            let original_num = &value[..num_str.len()];
-            return original_num
-                .parse::<Numeric>()
-                .ok()
-                .map(|num| num * multiplier);
-        }
+    let multi_char_suffixes = [("meg", 1e6), ("mil", 25.4e-6), ("g", 1e9), ("t", 1e12)];
+    if let Some((num_str, multiplier)) =
+        multi_char_suffixes.iter().find_map(|(suffix, multiplier)| {
+            lower
+                .strip_suffix(suffix)
+                .map(|num_str| (num_str, *multiplier))
+        })
+    {
+        let original_num = &value[..num_str.len()];
+        return original_num
+            .parse::<Numeric>()
+            .ok()
+            .map(|num| num * multiplier);
     }
 
     // Single-char suffixes

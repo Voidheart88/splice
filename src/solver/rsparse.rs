@@ -134,25 +134,27 @@ impl Solver for RSparseSolver {
         Ok(&self.cplx_x_vec)
     }
 
-    fn init(&mut self, mut a_matrix: Vec<(usize, usize)>, mut cplx_a_matrix: Vec<(usize, usize)>) {
+    fn init(&mut self, a_matrix: Vec<(usize, usize)>, cplx_a_matrix: Vec<(usize, usize)>) {
+        let mut a_matrix = a_matrix;
         a_matrix.sort_unstable();
         a_matrix.dedup();
 
         let mut trpl = Trpl::new();
         a_matrix
-            .iter()
-            .for_each(|val| trpl.append(val.0, val.1, Numeric::zero()));
+            .into_iter()
+            .for_each(|(row, col)| trpl.append(row, col, Numeric::zero()));
 
+        let mut cplx_a_matrix = cplx_a_matrix;
         cplx_a_matrix.sort_unstable();
         cplx_a_matrix.dedup();
 
         let pivot = self.vars;
         let mut cplx_trpl = Trpl::new();
-        cplx_a_matrix.iter().for_each(|val| {
-            cplx_trpl.append(val.0, val.1, Numeric::zero());
-            cplx_trpl.append(val.0, val.1 + pivot, Numeric::zero());
-            cplx_trpl.append(val.0 + pivot, val.1, Numeric::zero());
-            cplx_trpl.append(val.0 + pivot, val.1 + pivot, Numeric::zero());
+        cplx_a_matrix.into_iter().for_each(|(row, col)| {
+            cplx_trpl.append(row, col, Numeric::zero());
+            cplx_trpl.append(row, col + pivot, Numeric::zero());
+            cplx_trpl.append(row + pivot, col, Numeric::zero());
+            cplx_trpl.append(row + pivot, col + pivot, Numeric::zero());
         });
 
         let mut sprs = Sprs::new();
@@ -177,10 +179,11 @@ impl Solver for RSparseSolver {
 impl RSparseSolver {
     fn real_vec_to_complex_vec(&self) -> Vec<ComplexNumeric> {
         let pivot = self.vars;
-        let real = &self.cplx_b_vec[..pivot];
-        let imag = &self.cplx_b_vec[pivot..];
-        let iter = real.iter().zip(imag.iter());
-        iter.map(|(re, im)| Complex { re: *re, im: *im }).collect()
+        self.cplx_b_vec[..pivot]
+            .iter()
+            .zip(self.cplx_b_vec[pivot..].iter())
+            .map(|(&re, &im)| Complex { re, im })
+            .collect()
     }
 
     /// Updates the complex sparse workspace from the hashmap
@@ -207,13 +210,18 @@ impl RSparseSolver {
         self.cplx_sprs.m = 2 * (max_row + 1);
         self.cplx_sprs.n = 2 * (max_col + 1);
 
-        let mut entries: Vec<(usize, usize, Numeric)> = Vec::new();
-        self.cplx_a_mat.iter().for_each(|((row, col), val)| {
-            entries.push((*row, *col, val.re));
-            entries.push((*row, *col + self.vars, val.im));
-            entries.push((*row + self.vars, *col, -val.im));
-            entries.push((*row + self.vars, *col + self.vars, val.re));
-        });
+        let mut entries: Vec<_> = self
+            .cplx_a_mat
+            .iter()
+            .flat_map(|(&(row, col), &val)| {
+                [
+                    (row, col, val.re),
+                    (row, col + self.vars, val.im),
+                    (row + self.vars, col, -val.im),
+                    (row + self.vars, col + self.vars, val.re),
+                ]
+            })
+            .collect();
 
         entries.sort_unstable_by(
             |(r1, c1, _), (r2, c2, _)| {
@@ -222,24 +230,27 @@ impl RSparseSolver {
         );
 
         self.cplx_sprs.nzmax = entries.len();
-        self.cplx_sprs.p.resize(self.cplx_sprs.n + 1, 0);
-        self.cplx_sprs.i.reserve(self.cplx_sprs.nzmax);
-        self.cplx_sprs.x.reserve(self.cplx_sprs.nzmax);
 
-        let mut current_col = 0;
-        for (idx, (row, col, val)) in entries.into_iter().enumerate() {
-            while col > current_col {
-                self.cplx_sprs.p[current_col + 1] = idx as isize;
-                current_col += 1;
-            }
-            self.cplx_sprs.i.push(row);
-            self.cplx_sprs.x.push(val);
-        }
+        // Build column pointer array using functional iterators
+        let cols: Vec<_> = entries.iter().map(|(_, c, _)| *c).collect();
+        let p = std::iter::once(0)
+            .chain(cols.iter().enumerate().flat_map(|(idx, &col)| {
+                let prev_col = cols.get(idx.wrapping_sub(1)).copied().unwrap_or(0);
+                let start = if idx == 0 { 0 } else { prev_col + 1 };
+                (start..=col).map(move |_| idx as isize)
+            }))
+            .chain(
+                std::iter::repeat(self.cplx_sprs.nzmax as isize).take(
+                    self.cplx_sprs
+                        .n
+                        .saturating_sub(cols.last().copied().unwrap_or(0) + 1),
+                ),
+            )
+            .collect();
 
-        while current_col < self.cplx_sprs.n {
-            self.cplx_sprs.p[current_col + 1] = self.cplx_sprs.nzmax as isize;
-            current_col += 1;
-        }
+        self.cplx_sprs.p = p;
+        self.cplx_sprs.i = entries.iter().map(|(r, _, _)| *r).collect();
+        self.cplx_sprs.x = entries.iter().map(|(_, _, v)| *v).collect();
     }
 
     /// Updates the sparse workspace from the hashmap
@@ -266,10 +277,11 @@ impl RSparseSolver {
         self.sprs.m = max_row + 1;
         self.sprs.n = max_col + 1;
 
-        let mut entries: Vec<(usize, usize, Numeric)> = Vec::new();
-        self.a_mat
+        let mut entries: Vec<_> = self
+            .a_mat
             .iter()
-            .for_each(|((row, col), val)| entries.push((*row, *col, *val)));
+            .map(|(&(row, col), &val)| (row, col, val))
+            .collect();
 
         entries.sort_unstable_by(
             |(r1, c1, _), (r2, c2, _)| {
@@ -278,35 +290,39 @@ impl RSparseSolver {
         );
 
         self.sprs.nzmax = entries.len();
-        self.sprs.p.resize(self.sprs.n + 1, 0);
-        self.sprs.i.reserve(self.sprs.nzmax);
-        self.sprs.x.reserve(self.sprs.nzmax);
 
-        let mut current_col = 0;
-        for (idx, (row, col, val)) in entries.into_iter().enumerate() {
-            while col > current_col {
-                self.sprs.p[current_col + 1] = idx as isize;
-                current_col += 1;
-            }
-            self.sprs.i.push(row);
-            self.sprs.x.push(val);
-        }
-        while current_col < self.sprs.n {
-            self.sprs.p[current_col + 1] = self.sprs.nzmax as isize;
-            current_col += 1;
-        }
+        // Build column pointer array using functional iterators
+        let cols: Vec<_> = entries.iter().map(|(_, c, _)| *c).collect();
+        let p = std::iter::once(0)
+            .chain(cols.iter().enumerate().flat_map(|(idx, &col)| {
+                let prev_col = cols.get(idx.wrapping_sub(1)).copied().unwrap_or(0);
+                let start = if idx == 0 { 0 } else { prev_col + 1 };
+                (start..=col).map(move |_| idx as isize)
+            }))
+            .chain(
+                std::iter::repeat(self.sprs.nzmax as isize).take(
+                    self.sprs
+                        .n
+                        .saturating_sub(cols.last().copied().unwrap_or(0) + 1),
+                ),
+            )
+            .collect();
+
+        self.sprs.p = p;
+
+        self.sprs.i = entries.iter().map(|(r, _, _)| *r).collect();
+        self.sprs.x = entries.iter().map(|(_, _, v)| *v).collect();
     }
 }
 
 fn ipvec(n: usize, p: &Option<Vec<isize>>, b: &[Numeric], x: &mut [Numeric]) {
     if let Some(pvec) = p.as_ref() {
-        b.iter().take(n).enumerate().for_each(|(k, &val)| {
-            x[pvec[k] as usize] = val;
-        });
+        b.iter()
+            .take(n)
+            .zip(pvec.iter().take(n))
+            .for_each(|(&val, &idx)| x[idx as usize] = val);
     } else {
-        x.iter_mut().zip(b.iter()).take(n).for_each(|(dest, &src)| {
-            *dest = src;
-        });
+        x[..n].copy_from_slice(&b[..n]);
     }
 }
 

@@ -12,9 +12,8 @@ impl ProcessSpiceElement for VSourceSinBundle {
     fn process(
         element: pest::iterators::Pair<crate::frontends::spice::Rule>,
         variables: &mut Vec<Variable>,
-        elements: &mut Vec<Element>,
         var_map: &mut std::collections::HashMap<std::sync::Arc<str>, usize>,
-    ) -> Result<(), FrontendError> {
+    ) -> Result<Element, FrontendError> {
         let ele = element.as_str();
         let offset = element.as_span().start();
         let mut inner = element.into_inner();
@@ -43,10 +42,7 @@ impl ProcessSpiceElement for VSourceSinBundle {
         let node1_str = &ele[node1.start() - offset..node1.end() - offset];
 
         // Parse the 3 or 4 values (offset, amplitude, frequency, phase)
-        let mut values = Vec::new();
-        for pair in inner {
-            values.push(pair.as_str());
-        }
+        let values: Vec<_> = inner.map(|pair| pair.as_str()).collect();
 
         // Ensure we have at least 3 values
         if values.len() < 3 {
@@ -101,7 +97,6 @@ impl ProcessSpiceElement for VSourceSinBundle {
             .phase(phase)
             .build();
 
-        elements.push(Element::VSourceSin(vsource_sin));
-        Ok(())
+        Ok(Element::VSourceSin(vsource_sin))
     }
 }

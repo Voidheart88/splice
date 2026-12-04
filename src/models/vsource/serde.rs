@@ -19,9 +19,8 @@ impl ProcessSerdeElement for SerdeVSource {
     fn process(
         &self,
         variables: &mut Vec<crate::models::Variable>,
-        elements: &mut Vec<Element>,
         var_map: &mut std::collections::HashMap<std::sync::Arc<str>, usize>,
-    ) {
+    ) -> Element {
         let name = self.name.as_str();
         let ele = VSourceBundle::new(
             Arc::from(name),
@@ -31,6 +30,6 @@ impl ProcessSerdeElement for SerdeVSource {
             self.value,
             self.ac_value,
         );
-        elements.push(Element::VSource(ele));
+        Element::VSource(ele)
     }
 }

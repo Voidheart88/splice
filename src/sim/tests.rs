@@ -302,12 +302,12 @@ fn run_sim_tran() {
     };
 
     // Then: time-series data is produced (printed for verification)
-    for res in result {
+    result.iter().for_each(|res| {
         let time = res.0;
         let curr = res.1[0].1;
         let vol = res.1[1].1;
         println!("{time}, {curr:?}, {vol:?}")
-    }
+    });
 }
 
 /// Sinusoidal Voltage Source OP Analysis Test
@@ -366,13 +366,13 @@ fn test_vsource_sin_op() {
     let mut voltage = 0.0;
     let mut current = 0.0;
 
-    for (var, val) in op_results {
+    op_results.iter().for_each(|(var, val)| {
         if var.name() == Arc::from("1") {
             voltage = *val;
         } else if var.name() == Arc::from("V1#branch") {
             current = *val;
         }
-    }
+    });
 
     let expected_voltage = 10.0;
     let expected_current = -1.0; // Negative because current flows into voltage source
@@ -463,7 +463,7 @@ fn test_vsource_sin_tran() {
     // Test at t = 0.75s: V = 10.0 + 1.0 * sin(3π/2) = 10.0 - 1.0 = 9.0V
     // Test at t = 1.0s: V = 10.0 + 1.0 * sin(2π) = 10.0 + 0.0 = 10.0V
 
-    let test_points = vec![
+    let test_points = [
         (0.0, 10.0),
         (0.25, 11.0),
         (0.5, 10.0),
@@ -471,7 +471,7 @@ fn test_vsource_sin_tran() {
         (1.0, 10.0),
     ];
 
-    for (expected_time, expected_voltage) in test_points {
+    test_points.iter().for_each(|(expected_time, expected_voltage)| {
         // Find the result closest to the expected time
         if let Some(&(time, ref values)) = tran_results
             .iter()
@@ -480,13 +480,13 @@ fn test_vsource_sin_tran() {
             let mut voltage = 0.0;
             let mut current = 0.0;
 
-            for (var, val) in values {
+            values.iter().for_each(|(var, val)| {
                 if var.name() == Arc::from("1") {
                     voltage = *val;
                 } else if var.name() == Arc::from("V1#branch") {
                     current = *val;
                 }
-            }
+            });
 
             let expected_current = -expected_voltage / resistance; // Negative because current flows into source
 
@@ -517,7 +517,7 @@ fn test_vsource_sin_tran() {
                 curr_rel_error * 100.0
             );
         }
-    }
+    });
 }
 
 /// RC Circuit Sinusoidal Transient Analysis Test
@@ -620,7 +620,7 @@ fn test_rc_sinusoidal_tran() {
         let mut input_voltage = 0.0;
         let mut output_voltage = 0.0;
         let mut current = 0.0;
-        for (var, val) in values {
+        values.iter().for_each(|(var, val)| {
             if var.name() == Arc::from("1") {
                 input_voltage = *val;
             } else if var.name() == Arc::from("2") {
@@ -628,7 +628,7 @@ fn test_rc_sinusoidal_tran() {
             } else if var.name() == Arc::from("V1#branch") {
                 current = *val;
             }
-        }
+        });
 
         println!("\nAt t ≈ {}s:", time);
         println!(
@@ -844,7 +844,10 @@ fn test_ac_rc_cutoff_frequency() {
     let mut prev_mag = 0.0;
     let mut found_cutoff = false;
 
-    for (freq, values) in ac_results {
+    ac_results.iter().for_each(|(freq, values)| {
+        if found_cutoff {
+            return;
+        }
         // Find V2 (node 2) - should be the second variable after branch
         let v2_real = values[2].1.re; // node_2 is index 2 (branch=0, node1=1, node2=2)
         let v2_imag = values[2].1.im;
@@ -876,12 +879,12 @@ fn test_ac_rc_cutoff_frequency() {
             println!("✅ AC analysis test PASSED (within 2% tolerance)");
 
             found_cutoff = true;
-            break;
+            return;
         }
 
         prev_freq = *freq;
         prev_mag = magnitude;
-    }
+    });
 
     assert!(
         found_cutoff,
@@ -940,14 +943,14 @@ fn test_dc_linear_resistor() {
     };
 
     // Then: I = V/R verified for all sweep points
-    for step_data in dc_results {
+    dc_results.iter().for_each(|step_data| {
         // Find voltage and current values
         let mut voltage = 0.0;
         let mut current = 0.0;
         let mut found_voltage = false;
         let mut found_current = false;
 
-        for (var, val) in step_data {
+        step_data.iter().for_each(|(var, val)| {
             if var.name() == Arc::from("V1#branch") {
                 current = *val; // Current through voltage source
                 found_current = true;
@@ -955,7 +958,7 @@ fn test_dc_linear_resistor() {
                 voltage = *val; // Voltage at node 1
                 found_voltage = true;
             }
-        }
+        });
 
         if !found_voltage || !found_current {
             panic!("Could not find voltage or current in DC results");
@@ -977,7 +980,7 @@ fn test_dc_linear_resistor() {
             abs_diff,
             rel_diff * 100.0
         );
-    }
+    });
 
     println!("✅ DC linearity test PASSED - linear I-V relationship verified");
 }
@@ -1042,17 +1045,17 @@ fn test_dc_resistor_divider() {
     };
 
     // Then: V2 = V1 * 0.5 verified for all sweep points
-    for step_data in dc_results {
+    dc_results.iter().for_each(|step_data| {
         let mut v1 = 0.0;
         let mut v2 = 0.0;
 
-        for (var, val) in step_data {
+        step_data.iter().for_each(|(var, val)| {
             if var.name() == Arc::from("1") {
                 v1 = *val;
             } else if var.name() == Arc::from("2") {
                 v2 = *val;
             }
-        }
+        });
 
         let expected_v2 = v1 * 0.5;
         let abs_diff = (v2 - expected_v2).abs();
@@ -1067,7 +1070,7 @@ fn test_dc_resistor_divider() {
             abs_diff,
             rel_diff * 100.0
         );
-    }
+    });
 }
 
 /// RC Circuit Step Response Transient Analysis Test

@@ -18,9 +18,8 @@ impl ProcessSerdeElement for SerdeGain {
     fn process(
         &self,
         variables: &mut Vec<crate::models::Variable>,
-        elements: &mut Vec<Element>,
         var_map: &mut HashMap<Arc<str>, usize>,
-    ) {
+    ) -> Element {
         let input_var = get_variable(self.input.as_str(), Unit::Volt, variables, var_map);
         let output_var = get_variable(self.output.as_str(), Unit::Volt, variables, var_map);
 
@@ -31,6 +30,6 @@ impl ProcessSerdeElement for SerdeGain {
             self.value,
         );
 
-        elements.push(Element::Gain(gain));
+        Element::Gain(gain)
     }
 }

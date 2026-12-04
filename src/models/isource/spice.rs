@@ -9,9 +9,8 @@ impl ProcessSpiceElement for ISourceBundle {
     fn process(
         element: pest::iterators::Pair<crate::frontends::spice::Rule>,
         variables: &mut Vec<crate::models::Variable>,
-        elements: &mut Vec<crate::models::Element>,
         var_map: &mut std::collections::HashMap<std::sync::Arc<str>, usize>,
-    ) -> Result<(), crate::frontends::FrontendError> {
+    ) -> Result<Element, crate::frontends::FrontendError> {
         // Use the helper parser for common parsing logic
         let mut parser = SpiceElementParser::new(element);
 
@@ -29,7 +28,6 @@ impl ProcessSpiceElement for ISourceBundle {
             value,
         );
 
-        elements.push(Element::ISource(src));
-        Ok(())
+        Ok(Element::ISource(src))
     }
 }

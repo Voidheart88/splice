@@ -10,9 +10,8 @@ impl ProcessSpiceElement for GainBundle {
     fn process(
         element: pest::iterators::Pair<crate::frontends::spice::Rule>,
         variables: &mut Vec<crate::models::Variable>,
-        elements: &mut Vec<crate::models::Element>,
         var_map: &mut std::collections::HashMap<std::sync::Arc<str>, usize>,
-    ) -> Result<(), crate::frontends::FrontendError> {
+    ) -> Result<Element, crate::frontends::FrontendError> {
         // Use the helper parser for common parsing logic
         let mut parser = SpiceElementParser::new(element);
 
@@ -46,8 +45,7 @@ impl ProcessSpiceElement for GainBundle {
         // Create the GainBundle
         let gain = Self::new(Arc::from(name), input_var, output_var, value);
 
-        // Add the GainBundle as element
-        elements.push(Element::Gain(gain));
-        Ok(())
+        // Return the GainBundle as element
+        Ok(Element::Gain(gain))
     }
 }

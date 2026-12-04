@@ -475,7 +475,7 @@ impl SpiceFrontend {
         // Parse .options gmin=<value> rshunt=<value>
         let params = command.into_inner();
 
-        for param in params {
+        params.into_iter().try_for_each(|param| {
             let param_str = param.as_str();
 
             if param_str.starts_with("gmin") {
@@ -503,7 +503,8 @@ impl SpiceFrontend {
                     }
                 }
             }
-        }
+            Ok(())
+        })?;
 
         Ok(())
     }
@@ -532,43 +533,46 @@ impl SpiceFrontend {
         }
 
         // Split by whitespace to get individual assignments (node=unit)
-        for assignment in assignments_text.split_whitespace() {
-            // Parse node=unit
-            let parts: Vec<&str> = assignment.split('=').collect();
+        assignments_text
+            .split_whitespace()
+            .try_for_each(|assignment| {
+                // Parse node=unit
+                let parts: Vec<&str> = assignment.split('=').collect();
 
-            if parts.len() != 2 {
-                return Err(FrontendError::ParseError(format!(
-                    "Invalid assignment format '{assignment}'. Expected 'node=unit'"
-                )));
-            }
-
-            let node_name = parts[0].trim();
-            let unit_str = parts[1].trim();
-
-            // Validate unit
-            let unit = match unit_str {
-                "V" => Unit::Volt,
-                "A" => Unit::Ampere,
-                _ => {
+                if parts.len() != 2 {
                     return Err(FrontendError::ParseError(format!(
-                        "Unknown unit '{unit_str}' in .node_units. Supported units: V, A"
+                        "Invalid assignment format '{assignment}'. Expected 'node=unit'"
                     )));
                 }
-            };
 
-            // Check if node exists
-            let node_arc = Arc::from(node_name);
-            let node_idx = var_map.get(&node_arc).copied().ok_or_else(|| {
-                FrontendError::ParseError(format!(
-                    "Node '{node_name}' in .node_units does not exist in the circuit"
-                ))
+                let node_name = parts[0].trim();
+                let unit_str = parts[1].trim();
+
+                // Validate unit
+                let unit = match unit_str {
+                    "V" => Unit::Volt,
+                    "A" => Unit::Ampere,
+                    _ => {
+                        return Err(FrontendError::ParseError(format!(
+                            "Unknown unit '{unit_str}' in .node_units. Supported units: V, A"
+                        )));
+                    }
+                };
+
+                // Check if node exists
+                let node_arc = Arc::from(node_name);
+                let node_idx = var_map.get(&node_arc).copied().ok_or_else(|| {
+                    FrontendError::ParseError(format!(
+                        "Node '{node_name}' in .node_units does not exist in the circuit"
+                    ))
+                })?;
+
+                // Update the variable's unit
+                let old_var = &variables[node_idx];
+                let new_var = old_var.with_unit(unit);
+                variables[node_idx] = new_var;
+                Ok(())
             })?;
-
-            // Update the variable's unit
-            let old_var = &variables[node_idx];
-            let new_var = old_var.with_unit(unit);
-            variables[node_idx] = new_var;
-        }
 
         Ok(())
     }
@@ -585,31 +589,28 @@ impl SpiceFrontend {
             .nth(0)
             .ok_or_else(|| FrontendError::ParseError("Missing element in directive".into()))?;
 
-        match element.as_rule() {
-            Rule::ELE_VSOURCE_SIN => {
-                VSourceSinBundle::process(element, variables, elements, var_map)?
-            }
-            Rule::ELE_VSOURCE_STEP => {
-                VSourceStepBundle::process(element, variables, elements, var_map)?
-            }
-            Rule::ELE_VSOURCE => VSourceBundle::process(element, variables, elements, var_map)?,
-            Rule::ELE_ISOURCE => ISourceBundle::process(element, variables, elements, var_map)?,
-            Rule::ELE_RESISTOR => ResistorBundle::process(element, variables, elements, var_map)?,
-            Rule::ELE_CAPACITOR => CapacitorBundle::process(element, variables, elements, var_map)?,
-            Rule::ELE_INDUCTOR => InductorBundle::process(element, variables, elements, var_map)?,
+        let created_element = match element.as_rule() {
+            Rule::ELE_VSOURCE_SIN => VSourceSinBundle::process(element, variables, var_map)?,
+            Rule::ELE_VSOURCE_STEP => VSourceStepBundle::process(element, variables, var_map)?,
+            Rule::ELE_VSOURCE => VSourceBundle::process(element, variables, var_map)?,
+            Rule::ELE_ISOURCE => ISourceBundle::process(element, variables, var_map)?,
+            Rule::ELE_RESISTOR => ResistorBundle::process(element, variables, var_map)?,
+            Rule::ELE_CAPACITOR => CapacitorBundle::process(element, variables, var_map)?,
+            Rule::ELE_INDUCTOR => InductorBundle::process(element, variables, var_map)?,
             Rule::ELE_COUPLED_INDUCTORS => {
-                CoupledInductorsBundle::process(element, variables, elements, var_map)?
+                CoupledInductorsBundle::process(element, variables, var_map)?
             }
-            Rule::ELE_DIODE => DiodeBundle::process(element, variables, elements, var_map)?,
-            Rule::ELE_MOSFET => Mos0Bundle::process(element, variables, elements, var_map)?,
-            Rule::ELE_BJT => Bjt0Bundle::process(element, variables, elements, var_map)?,
-            Rule::ELE_GAIN => GainBundle::process(element, variables, elements, var_map)?,
-            Rule::ELE_VCVS => VCVSBundle::process(element, variables, elements, var_map)?,
-            Rule::ELE_VCCS => VCCSBundle::process(element, variables, elements, var_map)?,
-            Rule::ELE_CCCS => CCCSBundle::process(element, variables, elements, var_map)?,
-            Rule::ELE_CCVS => CCVSBundle::process(element, variables, elements, var_map)?,
-            _ => {}
-        }
+            Rule::ELE_DIODE => DiodeBundle::process(element, variables, var_map)?,
+            Rule::ELE_MOSFET => Mos0Bundle::process(element, variables, var_map)?,
+            Rule::ELE_BJT => Bjt0Bundle::process(element, variables, var_map)?,
+            Rule::ELE_GAIN => GainBundle::process(element, variables, var_map)?,
+            Rule::ELE_VCVS => VCVSBundle::process(element, variables, var_map)?,
+            Rule::ELE_VCCS => VCCSBundle::process(element, variables, var_map)?,
+            Rule::ELE_CCCS => CCCSBundle::process(element, variables, var_map)?,
+            Rule::ELE_CCVS => CCVSBundle::process(element, variables, var_map)?,
+            _ => return Ok(()),
+        };
+        elements.push(created_element);
         Ok(())
     }
 }
@@ -624,18 +625,16 @@ pub trait ProcessSpiceElement {
     fn process(
         element: Pair<Rule>,
         variables: &mut Vec<Variable>,
-        elements: &mut Vec<Element>,
         var_map: &mut HashMap<Arc<str>, usize>,
-    ) -> Result<(), FrontendError>;
+    ) -> Result<Element, FrontendError>;
 }
 
 impl ProcessSpiceElement for CoupledInductorsBundle {
     fn process(
         element: Pair<Rule>,
         _variables: &mut Vec<Variable>,
-        elements: &mut Vec<Element>,
         _var_map: &mut HashMap<Arc<str>, usize>,
-    ) -> Result<(), FrontendError> {
+    ) -> Result<Element, FrontendError> {
         let mut inner = element.into_inner();
 
         let name = inner
@@ -678,7 +677,6 @@ impl ProcessSpiceElement for CoupledInductorsBundle {
             coupling_factor,
         );
 
-        elements.push(Element::CoupledInductors(coupled_inductors));
-        Ok(())
+        Ok(Element::CoupledInductors(coupled_inductors))
     }
 }

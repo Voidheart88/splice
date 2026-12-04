@@ -38,23 +38,24 @@ pub fn generate_solvable_system(
 ) -> (Vec<Vec<Numeric>>, Vec<Numeric>, Vec<Numeric>) {
     let mut rng = rng();
 
-    let mut l_entries: HashMap<(usize, usize), Numeric> = HashMap::new();
-    for i in 0..n {
-        let diag_val = rng.random_range(0.5..2.0);
-        l_entries.insert((i, i), diag_val);
-
-        for j in 0..i {
-            if rng.random::<Numeric>() < density {
-                let val = rng.random_range(-Numeric::one()..Numeric::one());
-                l_entries.insert((i, j), val);
-            }
-        }
-    }
+    let l_entries: HashMap<(usize, usize), Numeric> = (0..n)
+        .flat_map(|i| (0..=i).map(move |j| (i, j)))
+        .filter_map(|(i, j)| {
+            let val = if i == j {
+                rng.random_range(0.5..2.0)
+            } else if rng.random::<Numeric>() < density {
+                rng.random_range(-Numeric::one()..Numeric::one())
+            } else {
+                return None;
+            };
+            Some(((i, j), val))
+        })
+        .collect();
 
     let mut l = vec![vec![Numeric::zero(); n]; n];
-    for (&(i, j), &val) in l_entries.iter() {
+    l_entries.iter().for_each(|(&(i, j), &val)| {
         l[i][j] = val;
-    }
+    });
 
     let a: Vec<Vec<Numeric>> = (0..n)
         .map(|i| {
@@ -135,38 +136,40 @@ pub fn create_medium_circuit(size: usize) -> SerdeCircuit {
     use crate::models::resistor::serde::SerdeResistor;
     use crate::models::vsource::serde::SerdeVSource;
 
-    let mut elements = Vec::new();
-
-    // Add voltage source
-    elements.push(SerdeElement::VSource(SerdeVSource {
+    let voltage_source = SerdeElement::VSource(SerdeVSource {
         name: "V1".to_string(),
         node0: "0".to_string(),
         node1: "n1".to_string(),
         value: 5.0,
         ac_value: None,
-    }));
+    });
 
-    // Add resistors in series
-    for i in 1..=size {
-        elements.push(SerdeElement::Resistor(SerdeResistor {
-            name: format!("R{i}"),
-            node0: if i == 1 {
-                "n1".to_string()
-            } else {
-                format!("n{i}")
-            },
-            node1: format!("n{}", i + 1),
-            value: 1000.0,
-        }));
-    }
+    let resistors: Vec<_> = (1..=size)
+        .map(|i| {
+            SerdeElement::Resistor(SerdeResistor {
+                name: format!("R{i}"),
+                node0: if i == 1 {
+                    "n1".to_string()
+                } else {
+                    format!("n{i}")
+                },
+                node1: format!("n{}", i + 1),
+                value: 1000.0,
+            })
+        })
+        .collect();
 
-    // Add end resistor to ground
-    elements.push(SerdeElement::Resistor(SerdeResistor {
+    let end_resistor = SerdeElement::Resistor(SerdeResistor {
         name: "R_end".to_string(),
         node0: format!("n{}", size + 1),
         node1: "0".to_string(),
         value: 1000.0,
-    }));
+    });
+
+    let elements: Vec<_> = std::iter::once(voltage_source)
+        .chain(resistors)
+        .chain(std::iter::once(end_resistor))
+        .collect();
 
     SerdeCircuit {
         elements,
@@ -192,51 +195,57 @@ pub fn create_large_circuit(rows: usize, cols: usize) -> SerdeCircuit {
     use crate::models::resistor::serde::SerdeResistor;
     use crate::models::vsource::serde::SerdeVSource;
 
-    let mut elements = Vec::new();
-
-    // Add voltage source
-    elements.push(SerdeElement::VSource(SerdeVSource {
+    let voltage_source = SerdeElement::VSource(SerdeVSource {
         name: "V1".to_string(),
         node0: "0".to_string(),
         node1: "n1".to_string(),
         value: 5.0,
         ac_value: None,
-    }));
+    });
 
-    // Create resistor grid
-    let mut node_counter = 2;
-    for row in 0..rows {
-        for col in 0..cols {
-            let current_node = if row == 0 && col == 0 {
-                1
-            } else {
-                node_counter - 1
-            };
-            let next_node = if col == cols - 1 { 0 } else { node_counter };
+    // Create resistor grid using fold to thread node_counter state
+    let (grid_resistors, _) =
+        (0..rows).fold((Vec::new(), 2usize), |(elements, node_counter), row| {
+            let (mut elements, node_counter) = (0..cols).fold(
+                (elements, node_counter),
+                |(mut elements, mut node_counter), col| {
+                    let current_node = if row == 0 && col == 0 {
+                        1
+                    } else {
+                        node_counter - 1
+                    };
+                    let next_node = if col == cols - 1 { 0 } else { node_counter };
 
-            if next_node != 0 {
+                    if next_node != 0 {
+                        elements.push(SerdeElement::Resistor(SerdeResistor {
+                            name: format!("R{}_{}", row, col),
+                            node0: current_node.to_string(),
+                            node1: next_node.to_string(),
+                            value: 1000.0,
+                        }));
+                        node_counter += 1;
+                    }
+                    (elements, node_counter)
+                },
+            );
+
+            if row < rows - 1 {
+                let start_node = if row == 0 { 1 } else { node_counter - cols };
+                let end_node = node_counter;
                 elements.push(SerdeElement::Resistor(SerdeResistor {
-                    name: format!("R{}_{}", row, col),
-                    node0: current_node.to_string(),
-                    node1: next_node.to_string(),
+                    name: format!("Rvert_{}", row),
+                    node0: start_node.to_string(),
+                    node1: end_node.to_string(),
                     value: 1000.0,
                 }));
-                node_counter += 1;
             }
-        }
 
-        // Vertical connection
-        if row < rows - 1 {
-            let start_node = if row == 0 { 1 } else { node_counter - cols };
-            let end_node = node_counter;
-            elements.push(SerdeElement::Resistor(SerdeResistor {
-                name: format!("Rvert_{}", row),
-                node0: start_node.to_string(),
-                node1: end_node.to_string(),
-                value: 1000.0,
-            }));
-        }
-    }
+            (elements, node_counter)
+        });
+
+    let elements: Vec<_> = std::iter::once(voltage_source)
+        .chain(grid_resistors)
+        .collect();
 
     SerdeCircuit {
         elements,

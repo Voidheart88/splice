@@ -97,22 +97,27 @@ impl PlotBackend {
         let values = &data.data[0];
 
         // Draw bars using vertical lines for each variable
-        for (i, (var, value)) in data.variables.iter().zip(values.iter()).enumerate() {
-            let color = if var.name.starts_with('V') || var.unit == "V" {
-                BLUE
-            } else {
-                RED
-            };
+        data.variables
+            .iter()
+            .zip(values.iter())
+            .enumerate()
+            .try_for_each(|(i, (var, value))| -> Result<(), BackendError> {
+                let color = if var.name.starts_with('V') || var.unit == "V" {
+                    BLUE
+                } else {
+                    RED
+                };
 
-            // Draw a vertical line from 0 to value
-            chart.draw_series(LineSeries::new(
-                vec![(i, 0.0), (i, *value)],
-                color.stroke_width(3),
-            ))?;
+                // Draw a vertical line from 0 to value
+                chart.draw_series(LineSeries::new(
+                    vec![(i, 0.0), (i, *value)],
+                    color.stroke_width(3),
+                ))?;
 
-            // Draw a point at the top
-            chart.draw_series(std::iter::once(Circle::new((i, *value), 5, color.filled())))?;
-        }
+                // Draw a point at the top
+                chart.draw_series(std::iter::once(Circle::new((i, *value), 5, color.filled())))?;
+                Ok(())
+            })?;
 
         Ok(())
     }
@@ -161,27 +166,30 @@ impl PlotBackend {
         chart.configure_mesh().draw()?;
 
         // Draw lines for each variable
-        for (var_idx, var) in data.variables.iter().enumerate() {
-            // Plotters requires f64 for coordinate types - this is the crate boundary
-            let points: Vec<(f64, f64)> = sweep_values
-                .iter()
-                .enumerate()
-                .map(|(i, x)| (*x, data.data[i][var_idx]))
-                .collect();
+        data.variables.iter().enumerate().try_for_each(
+            |(var_idx, var)| -> Result<(), BackendError> {
+                // Plotters requires f64 for coordinate types - this is the crate boundary
+                let points: Vec<(f64, f64)> = sweep_values
+                    .iter()
+                    .enumerate()
+                    .map(|(i, x)| (*x, data.data[i][var_idx]))
+                    .collect();
 
-            let color = match var_idx % 5 {
-                0 => BLUE,
-                1 => RED,
-                2 => GREEN,
-                3 => CYAN,
-                _ => MAGENTA,
-            };
+                let color = match var_idx % 5 {
+                    0 => BLUE,
+                    1 => RED,
+                    2 => GREEN,
+                    3 => CYAN,
+                    _ => MAGENTA,
+                };
 
-            chart
-                .draw_series(LineSeries::new(points, color.stroke_width(2)))?
-                .label(var.name.clone())
-                .legend(move |(x, y)| PathElement::new(vec![(x, y), (x + 20, y)], color));
-        }
+                chart
+                    .draw_series(LineSeries::new(points, color.stroke_width(2)))?
+                    .label(var.name.clone())
+                    .legend(move |(x, y)| PathElement::new(vec![(x, y), (x + 20, y)], color));
+                Ok(())
+            },
+        )?;
 
         chart
             .configure_series_labels()
@@ -253,27 +261,30 @@ impl PlotBackend {
         chart.configure_mesh().draw()?;
 
         // Draw lines for each variable
-        for (var_idx, var) in data.variables.iter().enumerate() {
-            // Plotters requires f64 for coordinate types - crate boundary
-            let points: Vec<(f64, f64)> = frequencies
-                .iter()
-                .enumerate()
-                .map(|(i, freq)| (freq.log10(), data_db[i][var_idx]))
-                .collect();
+        data.variables.iter().enumerate().try_for_each(
+            |(var_idx, var)| -> Result<(), BackendError> {
+                // Plotters requires f64 for coordinate types - crate boundary
+                let points: Vec<(f64, f64)> = frequencies
+                    .iter()
+                    .enumerate()
+                    .map(|(i, freq)| (freq.log10(), data_db[i][var_idx]))
+                    .collect();
 
-            let color = match var_idx % 5 {
-                0 => BLUE,
-                1 => RED,
-                2 => GREEN,
-                3 => CYAN,
-                _ => MAGENTA,
-            };
+                let color = match var_idx % 5 {
+                    0 => BLUE,
+                    1 => RED,
+                    2 => GREEN,
+                    3 => CYAN,
+                    _ => MAGENTA,
+                };
 
-            chart
-                .draw_series(LineSeries::new(points, color.stroke_width(2)))?
-                .label(var.name.clone())
-                .legend(move |(x, y)| PathElement::new(vec![(x, y), (x + 20, y)], color));
-        }
+                chart
+                    .draw_series(LineSeries::new(points, color.stroke_width(2)))?
+                    .label(var.name.clone())
+                    .legend(move |(x, y)| PathElement::new(vec![(x, y), (x + 20, y)], color));
+                Ok(())
+            },
+        )?;
 
         chart
             .configure_series_labels()
@@ -324,26 +335,29 @@ impl PlotBackend {
         chart.configure_mesh().draw()?;
 
         // Draw lines for each variable
-        for (var_idx, var) in data.variables.iter().enumerate() {
-            let points: Vec<(f64, f64)> = time_points
-                .iter()
-                .enumerate()
-                .map(|(i, time)| (*time, data.data[i][var_idx]))
-                .collect();
+        data.variables.iter().enumerate().try_for_each(
+            |(var_idx, var)| -> Result<(), BackendError> {
+                let points: Vec<(f64, f64)> = time_points
+                    .iter()
+                    .enumerate()
+                    .map(|(i, time)| (*time, data.data[i][var_idx]))
+                    .collect();
 
-            let color = match var_idx % 5 {
-                0 => BLUE,
-                1 => RED,
-                2 => GREEN,
-                3 => CYAN,
-                _ => MAGENTA,
-            };
+                let color = match var_idx % 5 {
+                    0 => BLUE,
+                    1 => RED,
+                    2 => GREEN,
+                    3 => CYAN,
+                    _ => MAGENTA,
+                };
 
-            chart
-                .draw_series(LineSeries::new(points, color.stroke_width(2)))?
-                .label(var.name.clone())
-                .legend(move |(x, y)| PathElement::new(vec![(x, y), (x + 20, y)], color));
-        }
+                chart
+                    .draw_series(LineSeries::new(points, color.stroke_width(2)))?
+                    .label(var.name.clone())
+                    .legend(move |(x, y)| PathElement::new(vec![(x, y), (x + 20, y)], color));
+                Ok(())
+            },
+        )?;
 
         chart
             .configure_series_labels()

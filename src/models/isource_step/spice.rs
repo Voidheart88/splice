@@ -13,9 +13,8 @@ impl ProcessSpiceElement for ISourceStepBundle {
     fn process(
         element: Pair<Rule>,
         variables: &mut Vec<Variable>,
-        elements: &mut Vec<crate::Element>,
         var_map: &mut std::collections::HashMap<Arc<str>, usize>,
-    ) -> Result<(), FrontendError> {
+    ) -> Result<Element, FrontendError> {
         // Use the helper parser for common parsing logic
         let mut parser = SpiceElementParser::new(element);
 
@@ -43,7 +42,6 @@ impl ProcessSpiceElement for ISourceStepBundle {
             delay_time,
         );
 
-        elements.push(Element::ISourceStep(isource));
-        Ok(())
+        Ok(Element::ISourceStep(isource))
     }
 }

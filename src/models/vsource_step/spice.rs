@@ -13,9 +13,8 @@ impl ProcessSpiceElement for VSourceStepBundle {
     fn process(
         element: pest::iterators::Pair<crate::frontends::spice::Rule>,
         variables: &mut Vec<Variable>,
-        elements: &mut Vec<Element>,
         var_map: &mut std::collections::HashMap<std::sync::Arc<str>, usize>,
-    ) -> Result<(), FrontendError> {
+    ) -> Result<Element, FrontendError> {
         let ele = element.as_str();
         let offset = element.as_span().start();
         let mut inner = element.into_inner();
@@ -44,10 +43,7 @@ impl ProcessSpiceElement for VSourceStepBundle {
         let node1_str = &ele[node1.start() - offset..node1.end() - offset];
 
         // Parse the 3 values (initial_value, final_value, step_time)
-        let mut values = Vec::new();
-        for pair in inner {
-            values.push(pair.as_str());
-        }
+        let values: Vec<_> = inner.map(|pair| pair.as_str()).collect();
 
         // Ensure we have exactly 3 values
         if values.len() < 3 {
@@ -91,7 +87,6 @@ impl ProcessSpiceElement for VSourceStepBundle {
             .step_time(step_time)
             .build();
 
-        elements.push(Element::VSourceStep(vsource_step));
-        Ok(())
+        Ok(Element::VSourceStep(vsource_step))
     }
 }

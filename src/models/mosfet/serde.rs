@@ -17,9 +17,8 @@ impl ProcessSerdeElement for SerdeMos0 {
     fn process(
         &self,
         variables: &mut Vec<crate::models::Variable>,
-        elements: &mut Vec<Element>,
         var_map: &mut std::collections::HashMap<std::sync::Arc<str>, usize>,
-    ) {
+    ) -> Element {
         let name = self.name.as_str();
         let ele = Mos0Bundle::new(
             Arc::from(name),
@@ -28,6 +27,6 @@ impl ProcessSerdeElement for SerdeMos0 {
             get_variable(&self.source, Unit::Volt, variables, var_map),
             None,
         );
-        elements.push(Element::Mos0(ele));
+        Element::Mos0(ele)
     }
 }

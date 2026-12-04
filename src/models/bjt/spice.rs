@@ -9,9 +9,8 @@ impl ProcessSpiceElement for Bjt0Bundle {
     fn process(
         element: pest::iterators::Pair<crate::frontends::spice::Rule>,
         variables: &mut Vec<crate::models::Variable>,
-        elements: &mut Vec<crate::models::Element>,
         var_map: &mut std::collections::HashMap<std::sync::Arc<str>, usize>,
-    ) -> Result<(), crate::frontends::FrontendError> {
+    ) -> Result<Element, crate::frontends::FrontendError> {
         let mut parser = SpiceElementParser::new(element);
 
         // SPICE BJT: Q<name> <collector> <base> <emitter> [model]
@@ -33,7 +32,6 @@ impl ProcessSpiceElement for Bjt0Bundle {
             get_variable(emitter, Unit::Volt, variables, var_map),
             None,
         );
-        elements.push(Element::Bjt0(bjt));
-        Ok(())
+        Ok(Element::Bjt0(bjt))
     }
 }

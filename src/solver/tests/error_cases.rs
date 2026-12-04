@@ -33,11 +33,9 @@ where
         Ok(solution) => {
             // Some solvers (like Faer) may return a solution even for singular matrices
             // Check if the solution is reasonable or contains errors
-            for val in solution.iter() {
-                if !val.is_finite() {
-                    // Non-finite values indicate a problem
-                    return Ok(()); // This is acceptable - the solver detected the issue
-                }
+            if solution.iter().any(|val| !val.is_finite()) {
+                // Non-finite values indicate a problem
+                return Ok(()); // This is acceptable - the solver detected the issue
             }
             // If we get here, the solver returned finite values for a singular matrix
             // This is not ideal, but we accept it for now
@@ -118,10 +116,8 @@ where
     match result {
         Ok(solution) => {
             // Check if the solution contains non-finite values
-            for val in solution.iter() {
-                if !val.is_finite() {
-                    return Ok(()); // Non-finite values indicate the solver detected the issue
-                }
+            if solution.iter().any(|val| !val.is_finite()) {
+                return Ok(()); // Non-finite values indicate the solver detected the issue
             }
             // Some solvers might return finite values even for zero matrices
             eprintln!(
@@ -206,13 +202,11 @@ where
         Ok(solution) => {
             // If it succeeds, check that the solution is reasonable
             // The solution should not contain NaN or infinite values
-            for val in solution.iter() {
-                if !val.is_finite() {
-                    return Err(format!(
-                        "Solver {} produced non-finite values for ill-conditioned matrix",
-                        std::any::type_name::<SolverT>()
-                    ));
-                }
+            if solution.iter().any(|val| !val.is_finite()) {
+                return Err(format!(
+                    "Solver {} produced non-finite values for ill-conditioned matrix",
+                    std::any::type_name::<SolverT>()
+                ));
             }
             Ok(())
         }
@@ -286,12 +280,10 @@ where
     match result {
         Ok(solution) => {
             // Check that the solution contains finite values
-            for val in solution.iter() {
-                if !val.is_finite() {
-                    // Some solvers (like Faer) may produce non-finite values for extreme inputs
-                    // This is acceptable as it indicates the solver detected the numerical issue
-                    return Ok(());
-                }
+            if solution.iter().any(|val| !val.is_finite()) {
+                // Some solvers (like Faer) may produce non-finite values for extreme inputs
+                // This is acceptable as it indicates the solver detected the numerical issue
+                return Ok(());
             }
             Ok(())
         }
@@ -365,12 +357,10 @@ where
     match result {
         Ok(solution) => {
             // Check that the solution contains finite values
-            for val in solution.iter() {
-                if !val.is_finite() {
-                    // Some solvers (like Faer) may produce non-finite values for extreme inputs
-                    // This is acceptable as it indicates the solver detected the numerical issue
-                    return Ok(());
-                }
+            if solution.iter().any(|val| !val.is_finite()) {
+                // Some solvers (like Faer) may produce non-finite values for extreme inputs
+                // This is acceptable as it indicates the solver detected the numerical issue
+                return Ok(());
             }
             Ok(())
         }

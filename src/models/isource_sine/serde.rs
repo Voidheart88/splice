@@ -24,9 +24,8 @@ impl ProcessSerdeElement for SerdeISourceSin {
     fn process(
         &self,
         variables: &mut Vec<crate::models::Variable>,
-        elements: &mut Vec<Element>,
         var_map: &mut std::collections::HashMap<Arc<str>, usize>,
-    ) {
+    ) -> Element {
         let name = Arc::from(self.name.as_str());
         let node0 = get_variable(&self.node0, Unit::Ampere, variables, var_map);
         let node1 = get_variable(&self.node1, Unit::Ampere, variables, var_map);
@@ -40,6 +39,6 @@ impl ProcessSerdeElement for SerdeISourceSin {
             .ac_value(self.ac_value)
             .build();
 
-        elements.push(Element::ISourceSin(isource));
+        Element::ISourceSin(isource)
     }
 }

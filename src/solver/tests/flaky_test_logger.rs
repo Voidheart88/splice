@@ -71,49 +71,49 @@ impl FlakyTestLogger {
 
         // Write Matrix A
         writeln!(file, "=== MATRIX A ({}x{}) ===", size, size)?;
-        for (i, row) in matrix_a.iter().enumerate() {
-            write!(file, "[")?;
-            for (j, val) in row.iter().enumerate() {
-                write!(file, "{:.15e}", val)?;
+        matrix_a.iter().enumerate().for_each(|(i, row)| {
+            write!(file, "[").unwrap();
+            row.iter().enumerate().for_each(|(j, val)| {
+                write!(file, "{:.15e}", val).unwrap();
                 if j < row.len() - 1 {
-                    write!(file, ", ")?;
+                    write!(file, ", ").unwrap();
                 }
-            }
-            writeln!(file, "], // Row {}", i)?;
-        }
+            });
+            writeln!(file, "], // Row {}", i).unwrap();
+        });
         writeln!(file)?;
 
         // Write Vector B
         writeln!(file, "=== VECTOR B (size {}) ===", vector_b.len())?;
-        write!(file, "[")?;
-        for (i, val) in vector_b.iter().enumerate() {
-            write!(file, "{:.15e}", val)?;
+        write!(file, "[").unwrap();
+        vector_b.iter().enumerate().for_each(|(i, val)| {
+            write!(file, "{:.15e}", val).unwrap();
             if i < vector_b.len() - 1 {
-                write!(file, ", ")?;
+                write!(file, ", ").unwrap();
             }
-        }
+        });
         writeln!(file, "]\n")?;
 
         // Write Expected Solution
         writeln!(file, "=== EXPECTED SOLUTION ===")?;
-        write!(file, "[")?;
-        for (i, val) in expected_solution.iter().enumerate() {
-            write!(file, "{:.15e}", val)?;
+        write!(file, "[").unwrap();
+        expected_solution.iter().enumerate().for_each(|(i, val)| {
+            write!(file, "{:.15e}", val).unwrap();
             if i < expected_solution.len() - 1 {
-                write!(file, ", ")?;
+                write!(file, ", ").unwrap();
             }
-        }
+        });
         writeln!(file, "]\n")?;
 
         // Write Actual Solution
         writeln!(file, "=== ACTUAL SOLUTION ===")?;
-        write!(file, "[")?;
-        for (i, val) in actual_solution.iter().enumerate() {
-            write!(file, "{:.15e}", val)?;
+        write!(file, "[").unwrap();
+        actual_solution.iter().enumerate().for_each(|(i, val)| {
+            write!(file, "{:.15e}", val).unwrap();
             if i < actual_solution.len() - 1 {
-                write!(file, ", ")?;
+                write!(file, ", ").unwrap();
             }
-        }
+        });
         writeln!(file, "]\n")?;
 
         // Write error analysis
@@ -124,19 +124,19 @@ impl FlakyTestLogger {
         const ABS_TOLERANCE: Numeric = 1e-12;
         const REL_TOLERANCE: Numeric = 1e-10;
 
-        for (i, (expected, actual)) in expected_solution
+        expected_solution
             .iter()
             .zip(actual_solution.iter())
             .enumerate()
-        {
-            let abs_error = (expected - actual).abs();
-            let rel_error = abs_error / expected.abs().max(1e-15);
-            if abs_error > max_abs_error {
-                max_abs_error = abs_error;
-                max_rel_error = rel_error;
-                max_error_idx = i;
-            }
-        }
+            .for_each(|(i, (expected, actual))| {
+                let abs_error = (expected - actual).abs();
+                let rel_error = abs_error / expected.abs().max(1e-15);
+                if abs_error > max_abs_error {
+                    max_abs_error = abs_error;
+                    max_rel_error = rel_error;
+                    max_error_idx = i;
+                }
+            });
         writeln!(
             file,
             "Maximum absolute error: {:.15e} (at index {})",
@@ -200,28 +200,33 @@ pub fn validate_solver_result(
     const ABS_TOLERANCE: Numeric = 1e-12;
     const REL_TOLERANCE: Numeric = 1e-10;
 
-    for (idx, (sol, exp)) in actual.iter().zip(expected.iter()).enumerate() {
-        let abs_error = (sol - exp).abs();
+    // Find first failing index (if any)
+    let failure = actual
+        .iter()
+        .zip(expected.iter())
+        .enumerate()
+        .find(|(_idx, (sol, exp))| {
+            let abs_error = (**sol - **exp).abs();
+            let rel_error = abs_error / exp.abs().max(1e-15);
+            !(abs_error < ABS_TOLERANCE || rel_error < REL_TOLERANCE)
+        });
+
+    if let Some((idx, (sol, exp))) = failure {
+        let abs_error = (*sol - *exp).abs();
         let rel_error = abs_error / exp.abs().max(1e-15);
+        let error_msg = format!(
+            "Index {}: expected {:.15e}, got {:.15e}, abs_error: {:.15e}, rel_error: {:.2e} (tolerances: abs={:.15e}, rel={:.15e})",
+            idx, exp, sol, abs_error, rel_error, ABS_TOLERANCE, REL_TOLERANCE
+        );
 
-        // Pass if either absolute OR relative error is within tolerance
-        let passed = abs_error < ABS_TOLERANCE || rel_error < REL_TOLERANCE;
-
-        if !passed {
-            let error_msg = format!(
-                "Index {}: expected {:.15e}, got {:.15e}, abs_error: {:.15e}, rel_error: {:.2e} (tolerances: abs={:.15e}, rel={:.15e})",
-                idx, exp, sol, abs_error, rel_error, ABS_TOLERANCE, REL_TOLERANCE
-            );
-
-            // Log the failure
-            if let Err(e) =
-                logger.log_failure(test_name, matrix_a, vector_b, expected, actual, &error_msg)
-            {
-                eprintln!("Failed to log failure: {}", e);
-            }
-
-            return Err(error_msg);
+        // Log the failure
+        if let Err(e) =
+            logger.log_failure(test_name, matrix_a, vector_b, expected, actual, &error_msg)
+        {
+            eprintln!("Failed to log failure: {}", e);
         }
+
+        return Err(error_msg);
     }
 
     Ok(())

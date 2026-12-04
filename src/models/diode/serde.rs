@@ -18,15 +18,14 @@ impl ProcessSerdeElement for SerdeDiode {
     fn process(
         &self,
         variables: &mut Vec<crate::models::Variable>,
-        elements: &mut Vec<Element>,
         var_map: &mut HashMap<std::sync::Arc<str>, usize>,
-    ) {
+    ) -> Element {
         let res = DiodeBundle::new(
             Arc::from(self.name.as_str()),
             get_variable(self.anode.as_str(), Unit::Volt, variables, var_map),
             get_variable(self.cathode.as_str(), Unit::Volt, variables, var_map),
             None,
         );
-        elements.push(Element::Diode(res));
+        Element::Diode(res)
     }
 }

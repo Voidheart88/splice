@@ -613,21 +613,21 @@ impl Element {
         let mut inductor_map: HashMap<Arc<str>, (Option<usize>, Option<usize>, Numeric)> =
             HashMap::new();
 
-        for element in elements.iter() {
+        elements.iter().for_each(|element| {
             if let Self::Inductor(ind) = element {
                 inductor_map.insert(
                     ind.name.clone(),
                     (ind.node0_idx(), ind.node1_idx(), ind.value),
                 );
             }
-        }
+        });
 
         // Then, set up the coupled inductors with the node indices and mutual inductance.
-        for element in elements.iter_mut() {
+        elements.iter_mut().for_each(|element| {
             if let Self::CoupledInductors(coupled) = element {
                 validate_and_setup_coupled_inductor(coupled, &inductor_map, &mut errors);
             }
-        }
+        });
 
         errors
     }

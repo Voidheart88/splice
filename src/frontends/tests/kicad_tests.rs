@@ -61,7 +61,7 @@ fn test_kicad_parse_multiple_resistors() {
     let mut r1_found = false;
     let mut r2_found = false;
 
-    for ele in &simulation.elements {
+    simulation.elements.iter().for_each(|ele| {
         if let crate::frontends::Element::Resistor(r) = ele {
             if r.name().as_ref() == "R1" {
                 r1_found = true;
@@ -71,7 +71,7 @@ fn test_kicad_parse_multiple_resistors() {
                 assert_eq!(r.value(), 2000.0);
             }
         }
-    }
+    });
 
     assert!(r1_found, "Should have R1");
     assert!(r2_found, "Should have R2");
@@ -132,19 +132,17 @@ fn test_kicad_parse_rc_circuit() {
     let mut resistor_found = false;
     let mut capacitor_found = false;
 
-    for ele in &simulation.elements {
-        match ele {
-            crate::frontends::Element::Resistor(r) if r.name().as_ref() == "R1" => {
-                resistor_found = true;
-                assert_eq!(r.value(), 1000.0);
-            }
-            crate::frontends::Element::Capacitor(c) if c.name().as_ref() == "C1" => {
-                capacitor_found = true;
-                assert_eq!(c.value, 1e-6);
-            }
-            _ => {}
+    simulation.elements.iter().for_each(|ele| match ele {
+        crate::frontends::Element::Resistor(r) if r.name().as_ref() == "R1" => {
+            resistor_found = true;
+            assert_eq!(r.value(), 1000.0);
         }
-    }
+        crate::frontends::Element::Capacitor(c) if c.name().as_ref() == "C1" => {
+            capacitor_found = true;
+            assert_eq!(c.value, 1e-6);
+        }
+        _ => {}
+    });
 
     assert!(resistor_found, "Should have R1");
     assert!(capacitor_found, "Should have C1");
@@ -178,33 +176,31 @@ fn test_kicad_parse_rlc_circuit() {
     let mut inductor_found = false;
     let mut capacitor_found = false;
 
-    for ele in &simulation.elements {
-        match ele {
-            crate::frontends::Element::Resistor(r) if r.name().as_ref() == "R1" => {
-                resistor_found = true;
-                assert_eq!(r.value(), 100.0);
-            }
-            crate::frontends::Element::Inductor(l) if l.name().as_ref() == "L1" => {
-                inductor_found = true;
-                assert!(
-                    (l.value - 10e-3).abs() < 10e-3 * 1e-6,
-                    "Inductance mismatch: {} != {}",
-                    l.value,
-                    10e-3
-                );
-            }
-            crate::frontends::Element::Capacitor(c) if c.name().as_ref() == "C1" => {
-                capacitor_found = true;
-                assert!(
-                    (c.value - 100e-9).abs() < 100e-9 * 1e-6,
-                    "Capacitance mismatch: {} != {}",
-                    c.value,
-                    100e-9
-                );
-            }
-            _ => {}
+    simulation.elements.iter().for_each(|ele| match ele {
+        crate::frontends::Element::Resistor(r) if r.name().as_ref() == "R1" => {
+            resistor_found = true;
+            assert_eq!(r.value(), 100.0);
         }
-    }
+        crate::frontends::Element::Inductor(l) if l.name().as_ref() == "L1" => {
+            inductor_found = true;
+            assert!(
+                (l.value - 10e-3).abs() < 10e-3 * 1e-6,
+                "Inductance mismatch: {} != {}",
+                l.value,
+                10e-3
+            );
+        }
+        crate::frontends::Element::Capacitor(c) if c.name().as_ref() == "C1" => {
+            capacitor_found = true;
+            assert!(
+                (c.value - 100e-9).abs() < 100e-9 * 1e-6,
+                "Capacitance mismatch: {} != {}",
+                c.value,
+                100e-9
+            );
+        }
+        _ => {}
+    });
 
     assert!(resistor_found, "Should have R1");
     assert!(inductor_found, "Should have L1");
@@ -243,7 +239,7 @@ fn test_kicad_parse_voltage_divider() {
     let mut r1_found = false;
     let mut r2_found = false;
 
-    for ele in &simulation.elements {
+    simulation.elements.iter().for_each(|ele| {
         match ele {
             crate::frontends::Element::VSource(v) => {
                 if v.name().as_ref() == "V1" {
@@ -264,7 +260,7 @@ fn test_kicad_parse_voltage_divider() {
             }
             _ => {}
         }
-    }
+    });
 
     assert!(voltage_source_found, "Should have V1");
     assert!(r1_found, "Should have R1");
@@ -306,7 +302,7 @@ fn test_kicad_parse_current_source() {
     let mut current_source_found = false;
     let mut resistor_found = false;
 
-    for ele in &simulation.elements {
+    simulation.elements.iter().for_each(|ele| {
         match ele {
             crate::frontends::Element::ISource(i) => {
                 if i.name().as_ref() == "I1" {
@@ -320,7 +316,7 @@ fn test_kicad_parse_current_source() {
             }
             _ => {}
         }
-    }
+    });
 
     assert!(current_source_found, "Should have I1");
     assert!(resistor_found, "Should have R1");
@@ -385,7 +381,7 @@ fn test_kicad_parse_bjt_amplifier() {
     assert_eq!(simulation.elements.len(), 5, "Should have 5 elements");
 
     let mut bjt_found = false;
-    for ele in &simulation.elements {
+    simulation.elements.iter().for_each(|ele| {
         if let crate::frontends::Element::Bjt0(bjt) = ele
             && bjt.name().as_ref() == "Q1"
         {
@@ -395,7 +391,7 @@ fn test_kicad_parse_bjt_amplifier() {
             assert!(bjt.emitter().is_some());
             assert!((bjt.options().beta - 100.0).abs() < 1.0);
         }
-    }
+    });
 
     assert!(bjt_found, "Should have Q1 BJT");
 }
@@ -423,7 +419,7 @@ fn test_kicad_parse_mosfet_switch() {
     assert_eq!(simulation.elements.len(), 4, "Should have 4 elements");
 
     let mut mosfet_found = false;
-    for ele in &simulation.elements {
+    simulation.elements.iter().for_each(|ele| {
         if let crate::frontends::Element::Mos0(mos) = ele
             && mos.name().as_ref() == "M1"
         {
@@ -432,7 +428,7 @@ fn test_kicad_parse_mosfet_switch() {
             assert!(mos.drain().is_some());
             assert!(mos.source().is_some());
         }
-    }
+    });
 
     assert!(mosfet_found, "Should have M1 MOSFET");
 }
@@ -461,7 +457,7 @@ fn test_kicad_parse_vcvs() {
     // Then: verify VCVS element is parsed correctly
     // Should have VCVS element
     let mut vcvs_found = false;
-    for ele in &simulation.elements {
+    simulation.elements.iter().for_each(|ele| {
         if let crate::frontends::Element::VCVS(vcvs) = ele
             && vcvs.name().as_ref() == "E1"
         {
@@ -472,7 +468,7 @@ fn test_kicad_parse_vcvs() {
             assert!(vcvs.control_negative().is_some());
             assert!((vcvs.options().gain - 2.0).abs() < 1e-6);
         }
-    }
+    });
 
     assert!(vcvs_found, "Should have E1 VCVS");
 }
@@ -498,7 +494,7 @@ fn test_kicad_parse_vccs() {
     // Then: verify VCCS element is parsed correctly
     // Should have VCCS element
     let mut vccs_found = false;
-    for ele in &simulation.elements {
+    simulation.elements.iter().for_each(|ele| {
         if let crate::frontends::Element::VCCS(vccs) = ele
             && vccs.name().as_ref() == "G1"
         {
@@ -509,7 +505,7 @@ fn test_kicad_parse_vccs() {
             assert!(vccs.control_negative().is_some());
             assert!((vccs.options().transconductance - 1e-3).abs() < 1e-9);
         }
-    }
+    });
 
     assert!(vccs_found, "Should have G1 VCCS");
 }
@@ -535,7 +531,7 @@ fn test_kicad_parse_cccs() {
     // Then: verify CCCS element is parsed correctly
     // Should have CCCS element
     let mut cccs_found = false;
-    for ele in &simulation.elements {
+    simulation.elements.iter().for_each(|ele| {
         if let crate::frontends::Element::CCCS(cccs) = ele
             && cccs.name().as_ref() == "F1"
         {
@@ -545,7 +541,7 @@ fn test_kicad_parse_cccs() {
             assert!(cccs.controlling_branch().is_some());
             assert!((cccs.options().gain - 2.0).abs() < 1e-6);
         }
-    }
+    });
 
     assert!(cccs_found, "Should have F1 CCCS");
 }
@@ -571,7 +567,7 @@ fn test_kicad_parse_ccvs() {
     // Then: verify CCVS element is parsed correctly
     // Should have CCVS element
     let mut ccvs_found = false;
-    for ele in &simulation.elements {
+    simulation.elements.iter().for_each(|ele| {
         if let crate::frontends::Element::CCVS(ccvs) = ele
             && ccvs.name().as_ref() == "H1"
         {
@@ -581,7 +577,7 @@ fn test_kicad_parse_ccvs() {
             assert!(ccvs.controlling_branch().is_some());
             assert!((ccvs.options().gain - 100.0).abs() < 1e-6);
         }
-    }
+    });
 
     assert!(ccvs_found, "Should have H1 CCVS");
 }
@@ -611,27 +607,25 @@ fn test_kicad_parse_controlled_source_demo() {
     let mut cccs_found = false;
     let mut ccvs_found = false;
 
-    for ele in &simulation.elements {
-        match ele {
-            crate::frontends::Element::VCVS(e) if e.name().as_ref() == "E1" => {
-                vcvs_found = true;
-                assert!((e.options().gain - 2.0).abs() < 1e-6);
-            }
-            crate::frontends::Element::VCCS(g) if g.name().as_ref() == "G1" => {
-                vccs_found = true;
-                assert!((g.options().transconductance - 1e-3).abs() < 1e-9);
-            }
-            crate::frontends::Element::CCCS(f) if f.name().as_ref() == "F1" => {
-                cccs_found = true;
-                assert!((f.options().gain - 100.0).abs() < 1e-6);
-            }
-            crate::frontends::Element::CCVS(h) if h.name().as_ref() == "H1" => {
-                ccvs_found = true;
-                assert!((h.options().gain - 50.0).abs() < 1e-6);
-            }
-            _ => {}
+    simulation.elements.iter().for_each(|ele| match ele {
+        crate::frontends::Element::VCVS(e) if e.name().as_ref() == "E1" => {
+            vcvs_found = true;
+            assert!((e.options().gain - 2.0).abs() < 1e-6);
         }
-    }
+        crate::frontends::Element::VCCS(g) if g.name().as_ref() == "G1" => {
+            vccs_found = true;
+            assert!((g.options().transconductance - 1e-3).abs() < 1e-9);
+        }
+        crate::frontends::Element::CCCS(f) if f.name().as_ref() == "F1" => {
+            cccs_found = true;
+            assert!((f.options().gain - 100.0).abs() < 1e-6);
+        }
+        crate::frontends::Element::CCVS(h) if h.name().as_ref() == "H1" => {
+            ccvs_found = true;
+            assert!((h.options().gain - 50.0).abs() < 1e-6);
+        }
+        _ => {}
+    });
 
     assert!(vcvs_found, "Should have E1 VCVS");
     assert!(vccs_found, "Should have G1 VCCS");
@@ -664,25 +658,23 @@ fn test_kicad_parse_rlc_filter() {
     let mut inductor_found = false;
     let mut capacitor_found = false;
 
-    for ele in &simulation.elements {
-        match ele {
-            crate::frontends::Element::VSource(v) if v.name().as_ref() == "V1" => {
-                voltage_found = true;
-            }
-            crate::frontends::Element::Resistor(_r) => {
-                resistors += 1;
-            }
-            crate::frontends::Element::Inductor(l) if l.name().as_ref() == "L1" => {
-                inductor_found = true;
-                assert!((l.value - 10e-3).abs() < 10e-3 * 1e-6);
-            }
-            crate::frontends::Element::Capacitor(c) if c.name().as_ref() == "C1" => {
-                capacitor_found = true;
-                assert!((c.value - 100e-9).abs() < 100e-9 * 1e-6);
-            }
-            _ => {}
+    simulation.elements.iter().for_each(|ele| match ele {
+        crate::frontends::Element::VSource(v) if v.name().as_ref() == "V1" => {
+            voltage_found = true;
         }
-    }
+        crate::frontends::Element::Resistor(_r) => {
+            resistors += 1;
+        }
+        crate::frontends::Element::Inductor(l) if l.name().as_ref() == "L1" => {
+            inductor_found = true;
+            assert!((l.value - 10e-3).abs() < 10e-3 * 1e-6);
+        }
+        crate::frontends::Element::Capacitor(c) if c.name().as_ref() == "C1" => {
+            capacitor_found = true;
+            assert!((c.value - 100e-9).abs() < 100e-9 * 1e-6);
+        }
+        _ => {}
+    });
 
     assert!(voltage_found, "Should have V1");
     assert_eq!(resistors, 2, "Should have 2 resistors");
@@ -711,14 +703,14 @@ fn test_kicad_parse_op_amp() {
     // Then: verify op-amp VCVS is parsed correctly
     // Should have VCVS modeling op-amp with high gain
     let mut opamp_found = false;
-    for ele in &simulation.elements {
+    simulation.elements.iter().for_each(|ele| {
         if let crate::frontends::Element::VCVS(e) = ele
             && e.name().as_ref() == "Eop"
         {
             opamp_found = true;
             assert!((e.options().gain - 100000.0).abs() < 1.0);
         }
-    }
+    });
 
     assert!(opamp_found, "Should have Eop VCVS (op-amp model)");
 }
@@ -751,30 +743,28 @@ fn test_kicad_parse_global_labels() {
     let mut r2_found = false;
     let mut r3_found = false;
 
-    for ele in &simulation.elements {
-        match ele {
-            crate::frontends::Element::VSource(v) if v.name().as_ref() == "V1" => {
-                v1_found = true;
-                assert_eq!(v.value(), 5.0);
-            }
-            crate::frontends::Element::Resistor(r) => match r.name().as_ref() {
-                "R1" => {
-                    r1_found = true;
-                    assert_eq!(r.value(), 1000.0);
-                }
-                "R2" => {
-                    r2_found = true;
-                    assert_eq!(r.value(), 2000.0);
-                }
-                "R3" => {
-                    r3_found = true;
-                    assert_eq!(r.value(), 3000.0);
-                }
-                _ => {}
-            },
-            _ => {}
+    simulation.elements.iter().for_each(|ele| match ele {
+        crate::frontends::Element::VSource(v) if v.name().as_ref() == "V1" => {
+            v1_found = true;
+            assert_eq!(v.value(), 5.0);
         }
-    }
+        crate::frontends::Element::Resistor(r) => match r.name().as_ref() {
+            "R1" => {
+                r1_found = true;
+                assert_eq!(r.value(), 1000.0);
+            }
+            "R2" => {
+                r2_found = true;
+                assert_eq!(r.value(), 2000.0);
+            }
+            "R3" => {
+                r3_found = true;
+                assert_eq!(r.value(), 3000.0);
+            }
+            _ => {}
+        },
+        _ => {}
+    });
 
     assert!(v1_found, "Should have V1");
     assert!(r1_found, "Should have R1");
@@ -826,26 +816,24 @@ fn test_kicad_parse_hierarchical_sheet() {
     let mut r1_found = false;
     let mut r2_found = false;
 
-    for ele in &simulation.elements {
-        match ele {
-            crate::frontends::Element::VSource(v) if v.name().as_ref() == "V1" => {
-                v1_found = true;
-                assert_eq!(v.value(), 5.0);
-            }
-            crate::frontends::Element::Resistor(r) => match r.name().as_ref() {
-                "R1" => {
-                    r1_found = true;
-                    assert_eq!(r.value(), 1000.0);
-                }
-                "R2" => {
-                    r2_found = true;
-                    assert_eq!(r.value(), 2000.0);
-                }
-                _ => {}
-            },
-            _ => {}
+    simulation.elements.iter().for_each(|ele| match ele {
+        crate::frontends::Element::VSource(v) if v.name().as_ref() == "V1" => {
+            v1_found = true;
+            assert_eq!(v.value(), 5.0);
         }
-    }
+        crate::frontends::Element::Resistor(r) => match r.name().as_ref() {
+            "R1" => {
+                r1_found = true;
+                assert_eq!(r.value(), 1000.0);
+            }
+            "R2" => {
+                r2_found = true;
+                assert_eq!(r.value(), 2000.0);
+            }
+            _ => {}
+        },
+        _ => {}
+    });
 
     assert!(v1_found, "Should have V1");
     assert!(r1_found, "Should have R1");
@@ -939,19 +927,17 @@ fn test_kicad_parse_power_symbols() {
     let mut v1_found = false;
     let mut r1_found = false;
 
-    for ele in &simulation.elements {
-        match ele {
-            crate::frontends::Element::VSource(v) if v.name().as_ref() == "V1" => {
-                v1_found = true;
-                assert_eq!(v.value(), 5.0);
-            }
-            crate::frontends::Element::Resistor(r) if r.name().as_ref() == "R1" => {
-                r1_found = true;
-                assert_eq!(r.value(), 1000.0);
-            }
-            _ => {}
+    simulation.elements.iter().for_each(|ele| match ele {
+        crate::frontends::Element::VSource(v) if v.name().as_ref() == "V1" => {
+            v1_found = true;
+            assert_eq!(v.value(), 5.0);
         }
-    }
+        crate::frontends::Element::Resistor(r) if r.name().as_ref() == "R1" => {
+            r1_found = true;
+            assert_eq!(r.value(), 1000.0);
+        }
+        _ => {}
+    });
 
     assert!(v1_found, "Should have V1");
     assert!(r1_found, "Should have R1");
@@ -1008,7 +994,7 @@ fn test_kicad_parse_no_connect_markers() {
     let mut r1_found = false;
     let mut r2_found = false;
 
-    for ele in &simulation.elements {
+    simulation.elements.iter().for_each(|ele| {
         if let crate::frontends::Element::Resistor(r) = ele {
             match r.name().as_ref() {
                 "R1" => r1_found = true,
@@ -1016,7 +1002,7 @@ fn test_kicad_parse_no_connect_markers() {
                 _ => {}
             }
         }
-    }
+    });
 
     assert!(r1_found, "Should have R1");
     assert!(r2_found, "Should have R2");

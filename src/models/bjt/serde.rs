@@ -46,9 +46,8 @@ impl ProcessSerdeElement for SerdeBjt0 {
     fn process(
         &self,
         variables: &mut Vec<crate::models::Variable>,
-        elements: &mut Vec<Element>,
         var_map: &mut HashMap<Arc<str>, usize>,
-    ) {
+    ) -> Element {
         let options = self.options.as_ref().map(|opts| super::bjt0::Bjt0Options {
             is: opts.is,
             n: opts.n,
@@ -62,7 +61,7 @@ impl ProcessSerdeElement for SerdeBjt0 {
             get_variable(self.emitter.as_str(), Unit::Volt, variables, var_map),
             options,
         );
-        elements.push(Element::Bjt0(bjt));
+        Element::Bjt0(bjt)
     }
 }
 
@@ -70,9 +69,8 @@ impl ProcessSerdeElement for SerdeBjt1 {
     fn process(
         &self,
         variables: &mut Vec<crate::models::Variable>,
-        elements: &mut Vec<Element>,
         var_map: &mut HashMap<Arc<str>, usize>,
-    ) {
+    ) -> Element {
         let options = self.options.as_ref().map(|opts| super::bjt1::Bjt1Options {
             is: opts.is,
             n: opts.n,
@@ -86,6 +84,6 @@ impl ProcessSerdeElement for SerdeBjt1 {
             get_variable(self.emitter.as_str(), Unit::Volt, variables, var_map),
             options,
         );
-        elements.push(Element::Bjt1(bjt));
+        Element::Bjt1(bjt)
     }
 }

@@ -128,12 +128,9 @@ impl ProcessSpiceElement for CCVSBundle {
     fn process(
         element: Pair<Rule>,
         variables: &mut Vec<Variable>,
-        elements: &mut Vec<Element>,
         var_map: &mut std::collections::HashMap<Arc<str>, usize>,
-    ) -> Result<(), FrontendError> {
+    ) -> Result<Element, FrontendError> {
         // Delegate to the module-level function
-        crate::models::controlled_sources::spice::process_ccvs(
-            element, variables, elements, var_map,
-        )
+        crate::models::controlled_sources::spice::process_ccvs(element, variables, var_map)
     }
 }

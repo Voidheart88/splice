@@ -182,13 +182,13 @@ pub fn validate_unique_elements(elements: &[Element]) -> Result<(), FrontendErro
     use std::collections::HashSet;
 
     let mut names = HashSet::new();
-    for element in elements {
+    elements.iter().try_for_each(|element| {
         let name = element.name();
         if !names.insert(name.clone()) {
             return Err(FrontendError::ElementDouble(name.to_string()));
         }
-    }
-    Ok(())
+        Ok(())
+    })
 }
 
 /// Build a Simulation from components

@@ -34,12 +34,8 @@ impl<SO: Solver> DcSimulation<SO> for Simulator<SO> {
             .iter()
             .enumerate()
             .find(|&(_, element)| is_vsource_with_name(element, srcnam))
-            .map(|(index, _)| index);
-
-        let vsource1_idx = match vsource1_idx {
-            Some(index) => index,
-            None => return Err(SimulatorError::VoltageSourceNotFound(srcnam.to_string())),
-        };
+            .map(|(index, _)| index)
+            .ok_or_else(|| SimulatorError::VoltageSourceNotFound(srcnam.to_string()))?;
 
         let voltage_0 = self
             .elements
@@ -47,17 +43,19 @@ impl<SO: Solver> DcSimulation<SO> for Simulator<SO> {
             .and_then(get_vsource_value)
             .expect("Element should be a VSource");
 
-        // DC sweep voltage loop
+        // Generate sweep values using iterator chain
         let steps = ((*vstop - *vstart) / *vstep).floor() as usize;
-        let dc_results = (0..=steps)
-            .map(|i| {
-                let voltage = (i as Numeric).mul_add(*vstep, *vstart);
+        let sweep_values = (0..=steps).map(|i| (i as Numeric).mul_add(*vstep, *vstart));
+
+        // Perform DC sweep: set voltage and solve operating point for each value
+        let dc_results: Vec<_> = sweep_values
+            .map(|voltage| {
                 if let Element::VSource(source) = &mut self.elements[vsource1_idx] {
                     source.set_voltage(voltage);
                 }
                 self.find_op()
             })
-            .collect::<Result<Vec<_>, _>>()?;
+            .collect::<Result<_, _>>()?;
 
         // Reset source voltage after sweep
         if let Element::VSource(source) = &mut self.elements[vsource1_idx] {

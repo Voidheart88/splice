@@ -42,6 +42,8 @@ pub fn network_loop(solver: Solvers) {
 
     info!("Network server listening on {addr}");
 
+    // Server loop: inherently stateful and infinite - kept as imperative pattern
+    // This is the standard TCP server pattern for accepting connections
     for stream_res in listener.incoming() {
         let stream = match stream_res {
             Ok(s) => s,
@@ -120,13 +122,14 @@ impl TryFrom<SerdeCircuit> for Simulation {
     type Error = FrontendError;
 
     fn try_from(circuit: SerdeCircuit) -> Result<Self, Self::Error> {
-        let mut elements: Vec<Element> = Vec::new();
         let mut variables: Vec<Variable> = Vec::new();
         let mut var_map: HashMap<Arc<str>, usize> = HashMap::new();
 
-        circuit.elements.iter().for_each(|element| {
-            element.process(&mut variables, &mut elements, &mut var_map);
-        });
+        let elements: Vec<Element> = circuit
+            .elements
+            .iter()
+            .map(|element| element.process(&mut variables, &mut var_map))
+            .collect();
 
         let commands = circuit.simulations.into_iter().map(Into::into).collect();
         let options = circuit.options.into_iter().map(Into::into).collect();

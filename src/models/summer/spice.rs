@@ -15,9 +15,8 @@ impl ProcessSpiceElement for SummerBundle {
     fn process(
         element: Pair<Rule>,
         variables: &mut Vec<Variable>,
-        elements: &mut Vec<crate::Element>,
         var_map: &mut std::collections::HashMap<Arc<str>, usize>,
-    ) -> Result<(), FrontendError> {
+    ) -> Result<Element, FrontendError> {
         // Use the helper parser for common parsing logic
         let mut parser = SpiceElementParser::new(element);
 
@@ -80,7 +79,6 @@ impl ProcessSpiceElement for SummerBundle {
         // Create the summer block
         let summer = Self::new(Arc::from(name), inputs, output, Some(gains));
 
-        elements.push(Element::Summer(summer));
-        Ok(())
+        Ok(Element::Summer(summer))
     }
 }

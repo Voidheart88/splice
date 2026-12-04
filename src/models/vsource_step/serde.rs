@@ -67,9 +67,8 @@ impl ProcessSerdeElement for SerdeVSourceStep {
     fn process(
         &self,
         variables: &mut Vec<Variable>,
-        elements: &mut Vec<Element>,
         var_map: &mut HashMap<Arc<str>, usize>,
-    ) {
+    ) -> Element {
         let branch = Variable::new(
             Arc::from(format!("branch_{}", self.name)),
             Unit::Ampere,
@@ -98,6 +97,6 @@ impl ProcessSerdeElement for SerdeVSourceStep {
             .ac_value(self.ac_value)
             .build();
 
-        elements.push(Element::VSourceStep(vsource_step));
+        Element::VSourceStep(vsource_step)
     }
 }

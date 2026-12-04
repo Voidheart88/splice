@@ -74,14 +74,12 @@ fn power_iteration_max_eigenvalue(matrix: &[Vec<Numeric>], iterations: usize) ->
     // Normalize
     let norm: Numeric = v.iter().map(|&x| x * x).sum::<Numeric>().sqrt();
     if norm > 0.0 {
-        for x in &mut v {
-            *x /= norm;
-        }
+        v.iter_mut().for_each(|x| *x /= norm);
     }
 
     let mut lambda = 0.0;
 
-    for _ in 0..iterations {
+    (0..iterations).for_each(|_| {
         // Compute Av
         let av: Vec<Numeric> = matrix
             .iter()
@@ -94,11 +92,11 @@ fn power_iteration_max_eigenvalue(matrix: &[Vec<Numeric>], iterations: usize) ->
         // Normalize av
         let norm: Numeric = av.iter().map(|&x| x * x).sum::<Numeric>().sqrt();
         if norm < 1e-15 {
-            break;
+            return;
         }
 
         v = av.iter().map(|&x| x / norm).collect();
-    }
+    });
 
     lambda.abs()
 }

@@ -358,15 +358,15 @@ pub fn faer_solve() {
     // When: solver runs
     let mut solver = FaerSparseSolver::new(SIZE).unwrap();
 
-    for (idx, row) in a_mat.iter().enumerate() {
-        for (idy, val) in row.iter().enumerate() {
+    a_mat.iter().enumerate().for_each(|(idx, row)| {
+        row.iter().enumerate().for_each(|(idy, val)| {
             solver.insert_a(&(idx, idy, *val));
-        }
-    }
+        });
+    });
 
-    for (idx, entry) in b_vec.iter().enumerate() {
+    b_vec.iter().enumerate().for_each(|(idx, entry)| {
         solver.insert_b(&(idx, *entry));
-    }
+    });
 
     let solution = solver.solve().unwrap();
 
@@ -374,7 +374,7 @@ pub fn faer_solve() {
     const ABS_TOLERANCE: Numeric = 1e-12;
     const REL_TOLERANCE: Numeric = 1e-10;
 
-    for (idx, _) in solution.iter().enumerate() {
+    solution.iter().enumerate().for_each(|(idx, _)| {
         let abs_error = (solution[idx] - x_vec[idx]).abs();
         let rel_error = abs_error / x_vec[idx].abs().max(1e-15);
         assert!(
@@ -386,5 +386,5 @@ pub fn faer_solve() {
             ABS_TOLERANCE,
             REL_TOLERANCE
         );
-    }
+    });
 }

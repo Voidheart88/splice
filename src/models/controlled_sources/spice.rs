@@ -20,9 +20,8 @@ use std::sync::Arc;
 pub fn process_vcvs(
     element: Pair<Rule>,
     variables: &mut Vec<Variable>,
-    elements: &mut Vec<Element>,
     var_map: &mut std::collections::HashMap<Arc<str>, usize>,
-) -> Result<(), FrontendError> {
+) -> Result<Element, FrontendError> {
     let mut parser = SpiceParser::new(element);
 
     // Parse name and nodes
@@ -54,9 +53,7 @@ pub fn process_vcvs(
         Some(VCVSOptions { gain }),
     );
 
-    elements.push(Element::VCVS(vcvs));
-
-    Ok(())
+    Ok(Element::VCVS(vcvs))
 }
 
 /// Processes a VCCS (G) source from SPICE format
@@ -64,9 +61,8 @@ pub fn process_vcvs(
 pub fn process_vccs(
     element: Pair<Rule>,
     variables: &mut Vec<Variable>,
-    elements: &mut Vec<Element>,
     var_map: &mut HashMap<Arc<str>, usize>,
-) -> Result<(), FrontendError> {
+) -> Result<Element, FrontendError> {
     let mut parser = SpiceParser::new(element);
 
     // Parse name and nodes
@@ -96,9 +92,7 @@ pub fn process_vccs(
         Some(VCCSOptions { transconductance }),
     );
 
-    elements.push(Element::VCCS(vccs));
-
-    Ok(())
+    Ok(Element::VCCS(vccs))
 }
 
 /// Processes a CCCS (F) source from SPICE format
@@ -106,9 +100,8 @@ pub fn process_vccs(
 pub fn process_cccs(
     element: Pair<Rule>,
     variables: &mut Vec<Variable>,
-    elements: &mut Vec<Element>,
     var_map: &mut HashMap<Arc<str>, usize>,
-) -> Result<(), FrontendError> {
+) -> Result<Element, FrontendError> {
     let mut parser = SpiceParser::new(element);
 
     // Parse name and nodes
@@ -137,9 +130,7 @@ pub fn process_cccs(
         Some(CCCSOptions { gain }),
     );
 
-    elements.push(Element::CCCS(cccs));
-
-    Ok(())
+    Ok(Element::CCCS(cccs))
 }
 
 /// Processes a CCVS (H) source from SPICE format
@@ -147,9 +138,8 @@ pub fn process_cccs(
 pub fn process_ccvs(
     element: Pair<Rule>,
     variables: &mut Vec<Variable>,
-    elements: &mut Vec<Element>,
     var_map: &mut HashMap<Arc<str>, usize>,
-) -> Result<(), FrontendError> {
+) -> Result<Element, FrontendError> {
     let mut parser = SpiceParser::new(element);
 
     // Parse name and nodes
@@ -178,7 +168,5 @@ pub fn process_ccvs(
         Some(CCVSOptions { gain }),
     );
 
-    elements.push(Element::CCVS(ccvs));
-
-    Ok(())
+    Ok(Element::CCVS(ccvs))
 }

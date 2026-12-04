@@ -18,15 +18,14 @@ impl ProcessSerdeElement for SerdeCapacitor {
     fn process(
         &self,
         variables: &mut Vec<crate::models::Variable>,
-        elements: &mut Vec<Element>,
         var_map: &mut std::collections::HashMap<std::sync::Arc<str>, usize>,
-    ) {
+    ) -> Element {
         let res = CapacitorBundle::new(
             Arc::from(self.name.as_str()),
             get_variable(self.node0.as_str(), Unit::Volt, variables, var_map),
             get_variable(self.node1.as_str(), Unit::Volt, variables, var_map),
             self.value,
         );
-        elements.push(Element::Capacitor(res));
+        Element::Capacitor(res)
     }
 }

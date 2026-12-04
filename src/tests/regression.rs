@@ -241,7 +241,7 @@ R1 2 0 1000
 
     // Then: mutual inductance is calculated correctly
     let mut found = false;
-    for elem in &sim.elements {
+    sim.elements.iter().for_each(|elem| {
         if let Element::CoupledInductors(ci) = elem {
             found = true;
             let expected = 0.9_f64 * (0.001_f64 * 0.001_f64).sqrt();
@@ -251,7 +251,7 @@ R1 2 0 1000
                 ci.mutual_inductance()
             );
         }
-    }
+    });
     assert!(found, "expected a CoupledInductors element");
 }
 
@@ -397,7 +397,7 @@ L1 2 0 0.001
     let results = simulator.run().expect("simulate");
 
     // Then: phase and magnitude match inductive behavior
-    for result in &results.results {
+    results.results.iter().for_each(|result| {
         if let Sim::Ac(points) = result {
             let (_, vars) = points.first().expect("AC point");
             let v1 = vars
@@ -424,7 +424,7 @@ L1 2 0 0.001
                 "expected |V2/V1| ~{expected_mag}, got {mag}"
             );
         }
-    }
+    });
 }
 
 /// [Regression] AC analysis with nonlinear device (diode)
@@ -509,13 +509,13 @@ R1 out 0 1000
     let sim = prepare_simulation(sim, false).expect("prepare");
 
     // Then: ground node "0" is not a variable
-    for var in &sim.variables {
+    sim.variables.iter().for_each(|var| {
         assert_ne!(
             &var.name()[..],
             "0",
             "Node \"0\" should be ground, not a variable"
         );
-    }
+    });
 }
 
 // ============================================================================
@@ -540,7 +540,7 @@ fn test_spice_si_suffixes() {
     ];
 
     // When: netlist is parsed
-    for (element_line, expected) in test_cases {
+    test_cases.iter().for_each(|&(element_line, expected)| {
         let netlist = format!("{element_line}\n.op\n");
         let sim = create_simulation_from_spice(&netlist)
             .unwrap_or_else(|e| panic!("Should parse SI suffix in: {element_line} (error: {e:?})"));
@@ -556,7 +556,7 @@ fn test_spice_si_suffixes() {
             (value - expected).abs() < 1e-18_f64.max(expected.abs() * 1e-12_f64),
             "wrong value for {element_line}: got {value}, expected {expected}"
         );
-    }
+    });
 }
 
 // ============================================================================
@@ -671,11 +671,11 @@ R1 1 0 1000.0
 
     // Then: operating point results contain variables
     assert!(!results.results.is_empty(), "Should have results");
-    for result in &results.results {
+    results.results.iter().for_each(|result| {
         if let Sim::Op(vars) = result {
             assert!(!vars.is_empty(), "OP should have variables");
         }
-    }
+    });
 }
 
 /// [Regression] YAML frontend simulation execution
@@ -708,26 +708,26 @@ fn test_yaml_frontend() {
 // ============================================================================
 
 fn get_op_voltage(results: &SimulationResults, node_name: &str) -> Option<f64> {
-    for result in &results.results {
+    results.results.iter().find_map(|result| {
         if let Sim::Op(vars) = result {
-            return vars
-                .iter()
+            vars.iter()
                 .find(|(v, _)| &v.name()[..] == node_name)
-                .map(|(_, v)| *v);
+                .map(|(_, v)| *v)
+        } else {
+            None
         }
-    }
-    None
+    })
 }
 
 fn get_tran_final_voltage(results: &SimulationResults, node_name: &str) -> Option<f64> {
-    for result in &results.results {
+    results.results.iter().find_map(|result| {
         if let Sim::Tran(points) = result {
             let (_t, vars) = points.last()?;
-            return vars
-                .iter()
+            vars.iter()
                 .find(|(v, _)| &v.name()[..] == node_name)
-                .map(|(_, v)| *v);
+                .map(|(_, v)| *v)
+        } else {
+            None
         }
-    }
-    None
+    })
 }

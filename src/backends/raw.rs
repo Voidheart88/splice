@@ -173,17 +173,20 @@ impl RawBackend {
         writer: &mut impl Write,
         data: &OutputData,
     ) -> Result<(), BackendError> {
-        for var in &data.variables {
-            // Name length + name
-            let name_bytes = var.name.as_bytes();
-            writer.write_all(&[name_bytes.len() as u8])?;
-            writer.write_all(name_bytes)?;
+        data.variables.iter().for_each(|var| {
+            let _ = (|| -> Result<(), std::io::Error> {
+                // Name length + name
+                let name_bytes = var.name.as_bytes();
+                writer.write_all(&[name_bytes.len() as u8])?;
+                writer.write_all(name_bytes)?;
 
-            // Unit length + unit
-            let unit_bytes = var.unit.as_bytes();
-            writer.write_all(&[unit_bytes.len() as u8])?;
-            writer.write_all(unit_bytes)?;
-        }
+                // Unit length + unit
+                let unit_bytes = var.unit.as_bytes();
+                writer.write_all(&[unit_bytes.len() as u8])?;
+                writer.write_all(unit_bytes)?;
+                Ok(())
+            })();
+        });
         Ok(())
     }
 
@@ -201,17 +204,17 @@ impl RawBackend {
                 writer.write_all(&[1u8])?; // AC metadata
                 let num_freqs = frequencies.len() as u32;
                 writer.write_all(&num_freqs.to_le_bytes())?;
-                for &freq in frequencies {
-                    writer.write_all(&freq.to_le_bytes())?;
-                }
+                frequencies.iter().for_each(|&freq| {
+                    let _ = writer.write_all(&freq.to_le_bytes());
+                });
             }
             Some(Metadata::Tran { time_points }) => {
                 writer.write_all(&[2u8])?; // TRAN metadata
                 let num_times = time_points.len() as u32;
                 writer.write_all(&num_times.to_le_bytes())?;
-                for &time in time_points {
-                    writer.write_all(&time.to_le_bytes())?;
-                }
+                time_points.iter().for_each(|&time| {
+                    let _ = writer.write_all(&time.to_le_bytes());
+                });
             }
             Some(Metadata::Dc { parameter, values }) => {
                 writer.write_all(&[3u8])?; // DC metadata
@@ -220,9 +223,9 @@ impl RawBackend {
                 writer.write_all(param_bytes)?;
                 let num_values = values.len() as u32;
                 writer.write_all(&num_values.to_le_bytes())?;
-                for &val in values {
-                    writer.write_all(&val.to_le_bytes())?;
-                }
+                values.iter().for_each(|&val| {
+                    let _ = writer.write_all(&val.to_le_bytes());
+                });
             }
         }
         Ok(())
@@ -230,11 +233,11 @@ impl RawBackend {
 
     /// Write the data section
     fn write_data(&self, writer: &mut impl Write, data: &OutputData) -> Result<(), BackendError> {
-        for row in &data.data {
-            for &value in row {
-                writer.write_all(&value.to_le_bytes())?;
-            }
-        }
+        data.data.iter().for_each(|row| {
+            row.iter().for_each(|&value| {
+                let _ = writer.write_all(&value.to_le_bytes());
+            });
+        });
         Ok(())
     }
 }

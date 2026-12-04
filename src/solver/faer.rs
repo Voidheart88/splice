@@ -117,10 +117,7 @@ impl Solver for FaerSolver {
         let lu = self.a_mat.partial_piv_lu();
         let res = lu.solve(&self.b_vec);
 
-        self.x_vec
-            .iter_mut()
-            .zip(res.col_as_slice(0).iter())
-            .for_each(|(dest, &src)| *dest = src);
+        self.x_vec = res.col_as_slice(0).to_vec();
 
         // Set every Value to zero
         // TODO: Since setting the values to zero is expensive -- Find a way to reduce this computational costs
@@ -153,10 +150,7 @@ impl Solver for FaerSolver {
         let lu = self.cplx_a_mat.partial_piv_lu();
         let res = lu.solve(&self.cplx_b_vec);
 
-        res.col_as_slice(0)
-            .iter()
-            .enumerate()
-            .for_each(|(idx, &val)| self.cplx_x_vec[idx] = val);
+        self.cplx_x_vec = res.col_as_slice(0).to_vec();
 
         // Set every Value to zero
         // TODO: Since setting the values to zero is expensive -- Find a way to reduce this computational costs

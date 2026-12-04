@@ -69,27 +69,27 @@ impl<SO: Solver> ResidualNorm for Simulator<SO> {
         let mut residual_sq = 0.0;
 
         // For each variable, compute the residual contribution
-        for (i, _) in x.iter().enumerate() {
+        x.iter().enumerate().for_each(|(i, _)| {
             // Accumulate residual from elements connected to this node
-            for element in &self.elements {
+            self.elements.iter().for_each(|element| {
                 if let Some(triples) = element.get_nonlinear_triples(x) {
-                    for (row, col, val) in triples {
+                    triples.iter().for_each(|&(row, col, val)| {
                         if row == i {
                             // Contribution to row i: A[i,col] * x[col]
                             residual_sq += (val * x[col]).powi(2);
                         }
-                    }
+                    });
                 }
                 if let Some(pairs) = element.get_nonlinear_pairs(x) {
-                    for (row, val) in pairs {
+                    pairs.iter().for_each(|&(row, val)| {
                         if row == i {
                             // Contribution to row i: -b[i]
                             residual_sq += val.powi(2);
                         }
-                    }
+                    });
                 }
-            }
-        }
+            });
+        });
 
         residual_sq.sqrt()
     }
@@ -167,6 +167,7 @@ impl NewtonArmijo {
         let mut x = x;
         let mut difficulty_count = 0;
 
+        // Main Newton iteration loop - requires early return for convergence/error handling
         for _ in 0..MAXITER {
             // Build system matrices at current x using the provided strategy
             build_matrices(simulator, &x);
@@ -251,19 +252,28 @@ impl NewtonArmijo {
         let alpha_min = params.alpha_min;
         let max_backtrack = params.max_backtrack;
 
-        let mut alpha = 1.0; // Start with full Newton step
+        // Generate backtracking sequence: 1.0, rho, rho^2, ... until alpha_min
+        let alpha_sequence = std::iter::successors(Some(1.0), |&alpha| {
+            let next = alpha * rho;
+            if next >= alpha_min { Some(next) } else { None }
+        })
+        .take(max_backtrack);
 
-        for _ in 0..max_backtrack {
-            // Try step: x_new = x + α*d
-            let x_new: Vec<Numeric> = x
-                .iter()
+        // Helper to compute x_new for a given alpha
+        let compute_step = |alpha: Numeric| -> Vec<Numeric> {
+            x.iter()
                 .zip(d.iter())
                 .map(|(&xi, &di)| Numeric::mul_add(alpha, di, xi))
-                .collect();
+                .collect()
+        };
+
+        // Try each alpha value until convergence or Armijo condition is met
+        let result = alpha_sequence.into_iter().find_map(|alpha| {
+            let x_new = compute_step(alpha);
 
             // Check if converged
             if simulator.has_converged(x, &x_new, tolerance) {
-                return x_new;
+                return Some(x_new);
             }
 
             // Build matrices at x_new and compute new residual
@@ -275,23 +285,14 @@ impl NewtonArmijo {
                 beta.mul_add(-alpha, Numeric::one()).max(Numeric::zero()) * residual_norm;
 
             if new_residual_norm <= armijo_threshold {
-                // Armijo condition satisfied - accept this step
-                return x_new;
+                Some(x_new)
+            } else {
+                None
             }
+        });
 
-            // Backtrack: reduce step size
-            alpha *= rho;
-
-            if alpha < alpha_min {
-                break;
-            }
-        }
-
-        // Return the last attempted step even if Armijo condition not fully satisfied
-        x.iter()
-            .zip(d.iter())
-            .map(|(&xi, &di)| Numeric::mul_add(alpha.max(alpha_min), di, xi))
-            .collect()
+        // Return the accepted step or the fallback with alpha_min
+        result.unwrap_or_else(|| compute_step(alpha_min))
     }
 }
 

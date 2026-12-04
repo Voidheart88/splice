@@ -98,13 +98,16 @@ impl BDF {
         let alpha0 = coeffs[0]; // Coefficient for current value
 
         // Sum of weighted history values: sum(-alpha[i]/alpha[0] * V[i])
-        let mut contribution = NUMERIC_ZERO;
-        for (i, &v) in self.capacitor_history.iter().enumerate() {
-            if i < coeffs.len() - 1 {
+        let contribution: Numeric = self
+            .capacitor_history
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| *i < coeffs.len() - 1)
+            .map(|(i, &v)| {
                 let coeff = -coeffs[i + 1] / alpha0;
-                contribution = coeff.mul_add(v, contribution);
-            }
-        }
+                coeff.mul_add(v, NUMERIC_ZERO)
+            })
+            .sum();
 
         // Multiply by G_eq = (alpha0 * C) / delta_t
         let g_eq = (alpha0 * capacitance) / self.delta_t;
@@ -120,13 +123,16 @@ impl BDF {
         let coeffs = Self::bdf_coefficients(self.order);
         let alpha0 = coeffs[0];
 
-        let mut contribution = 0.0;
-        for (i, &i_val) in self.inductor_history.iter().enumerate() {
-            if i < coeffs.len() - 1 {
+        let contribution: Numeric = self
+            .inductor_history
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| *i < coeffs.len() - 1)
+            .map(|(i, &i_val)| {
                 let coeff = -coeffs[i + 1] / alpha0;
-                contribution = coeff.mul_add(i_val, contribution);
-            }
-        }
+                coeff.mul_add(i_val, 0.0)
+            })
+            .sum();
 
         // For inductor: V = L * dI/dt
         // G_eq = (alpha0 * delta_t) / L
@@ -213,13 +219,15 @@ impl MultiStepMethod for BDF {
         let alpha0 = coeffs[0];
         let g_eq = (alpha0 * capacitance) / self.delta_t;
 
-        let mut contribution = NUMERIC_ZERO;
-        for (i, &v) in history.iter().enumerate() {
-            if i < coeffs.len() - 1 {
+        let contribution: Numeric = history
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| *i < coeffs.len() - 1)
+            .map(|(i, &v)| {
                 let coeff = -coeffs[i + 1] / alpha0;
-                contribution = coeff.mul_add(v, contribution);
-            }
-        }
+                coeff.mul_add(v, NUMERIC_ZERO)
+            })
+            .sum();
 
         g_eq * contribution
     }
@@ -233,13 +241,15 @@ impl MultiStepMethod for BDF {
         let alpha0 = coeffs[0];
         let g_eq = (alpha0 * self.delta_t) / inductance;
 
-        let mut contribution = NUMERIC_ZERO;
-        for (i, &i_val) in history.iter().enumerate() {
-            if i < coeffs.len() - 1 {
+        let contribution: Numeric = history
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| *i < coeffs.len() - 1)
+            .map(|(i, &i_val)| {
                 let coeff = -coeffs[i + 1] / alpha0;
-                contribution = coeff.mul_add(i_val, contribution);
-            }
-        }
+                coeff.mul_add(i_val, NUMERIC_ZERO)
+            })
+            .sum();
 
         g_eq * contribution
     }

@@ -494,15 +494,15 @@ pub fn rsparse_solve() {
     let (a_mat, b_vec, x_vec) = generate_solvable_system(SIZE, 0.5);
     let mut solver = RSparseSolver::new(SIZE).unwrap();
 
-    for (idx, row) in a_mat.iter().enumerate() {
-        for (idy, val) in row.iter().enumerate() {
+    a_mat.iter().enumerate().for_each(|(idx, row)| {
+        row.iter().enumerate().for_each(|(idy, val)| {
             solver.insert_a(&(idx, idy, *val));
-        }
-    }
+        });
+    });
 
-    for (idx, entry) in b_vec.iter().enumerate() {
+    b_vec.iter().enumerate().for_each(|(idx, entry)| {
         solver.insert_b(&(idx, *entry));
-    }
+    });
 
     // When: the solver solves the system
     let solution = solver.solve().unwrap();
@@ -512,7 +512,7 @@ pub fn rsparse_solve() {
     const ABS_TOLERANCE: Numeric = 1e-12;
     const REL_TOLERANCE: Numeric = 1e-10;
 
-    for (idx, _) in solution.iter().enumerate() {
+    solution.iter().enumerate().for_each(|(idx, _)| {
         let abs_error = (solution[idx] - x_vec[idx]).abs();
         let rel_error = abs_error / x_vec[idx].abs().max(1e-15);
         assert!(
@@ -524,7 +524,7 @@ pub fn rsparse_solve() {
             ABS_TOLERANCE,
             REL_TOLERANCE
         );
-    }
+    });
 }
 
 /// Test RSparseSolver update_from_hashmap creates identity matrix
@@ -626,23 +626,23 @@ pub fn newton_raphson_test() {
 
     println!("Start: {x_current:?}");
 
-    for iter in 0..max_iterations {
+    (0..max_iterations).for_each(|iter| {
         let f_val = calculate_f(&x_current);
         let jacobian_mat = calculate_jacobian(&x_current);
 
         if norm(&f_val) < tolerance {
             println!("Converged after {iter} iterations.");
-            break;
+            return;
         }
 
         let rhs: Vec<Numeric> = f_val.iter().map(|val| -val).collect();
         let mut solver = RSparseSolver::new(SIZE).unwrap();
 
-        for r in 0..SIZE {
-            for c in 0..SIZE {
+        (0..SIZE).for_each(|r| {
+            (0..SIZE).for_each(|c| {
                 solver.insert_a(&(r, c, jacobian_mat[&(r, c)]));
-            }
-        }
+            });
+        });
 
         rhs.iter().enumerate().take(SIZE).for_each(|(r, val)| {
             solver.insert_b(&(r, *val));
@@ -670,7 +670,7 @@ pub fn newton_raphson_test() {
         if iter == max_iterations - 1 {
             println!("Max iters without convergence.");
         }
-    }
+    });
 
     let expected_x0 = 1.791_287_8;
     let expected_x1 = 0.889_543_6;

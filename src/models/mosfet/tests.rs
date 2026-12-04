@@ -92,7 +92,7 @@ fn test_mosfet_triples_basic() {
 
     // Then: conductances are very small (below threshold)
     let triples_data = triples.data();
-    for (_, _, value) in triples_data.iter() {
+    triples_data.iter().for_each(|(_, _, value)| {
         if *value != 0.0 {
             // The MOSFET model produces small conductances even below threshold
             // Allow for reasonable small values
@@ -102,7 +102,7 @@ fn test_mosfet_triples_basic() {
                 value
             );
         }
-    }
+    });
 }
 
 /// [Mos0Bundle] Verify pairs at zero voltage
@@ -126,7 +126,7 @@ fn test_mosfet_pairs_basic() {
 
     // Then: currents are very small (below threshold)
     let pairs_data = pairs.data();
-    for (_, value) in pairs_data.iter() {
+    pairs_data.iter().for_each(|(_, value)| {
         if *value != 0.0 {
             // The MOSFET model produces small currents even below threshold
             // Allow for reasonable small values
@@ -136,7 +136,7 @@ fn test_mosfet_pairs_basic() {
                 value
             );
         }
-    }
+    });
 }
 
 /// [Mos0Bundle] Verify MOSFET behavior above threshold
@@ -286,13 +286,13 @@ fn test_mosfet_numerical_stability() {
     let pairs_data = pairs.data();
 
     // Then: no NaN or infinite values are produced
-    for (_, value) in pairs_data.iter() {
+    pairs_data.iter().for_each(|(_, value)| {
         assert!(
             value.is_finite(),
             "Should not produce NaN or infinite values, got {}",
             value
         );
-    }
+    });
 }
 
 /// [Mos0Bundle] Verify MOSFET behavior in saturation region

@@ -123,10 +123,9 @@ impl Schematic {
         &mut self,
         elements: impl IntoIterator<Item = Element>,
     ) -> Result<(), SchematicError> {
-        for element in elements {
-            self.add_element(element)?;
-        }
-        Ok(())
+        elements
+            .into_iter()
+            .try_for_each(|element| self.add_element(element))
     }
 }
 

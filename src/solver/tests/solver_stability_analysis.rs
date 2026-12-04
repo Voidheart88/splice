@@ -208,22 +208,22 @@ fn generate_test_system(
     let mut rng = StdRng::seed_from_u64(seed);
 
     let mut l_entries: HashMap<(usize, usize), Numeric> = HashMap::new();
-    for i in 0..n {
+    (0..n).for_each(|i| {
         let diag_val = rng.random_range(Numeric::from(0.5)..Numeric::from(2.0));
         l_entries.insert((i, i), diag_val);
 
-        for j in 0..i {
+        (0..i).for_each(|j| {
             if rng.random::<Numeric>() < density {
                 let val = rng.random_range(-Numeric::one()..Numeric::one());
                 l_entries.insert((i, j), val);
             }
-        }
-    }
+        });
+    });
 
     let mut l = vec![vec![Numeric::zero(); n]; n];
-    for (&(i, j), &val) in l_entries.iter() {
+    l_entries.iter().for_each(|(&(i, j), &val)| {
         l[i][j] = val;
-    }
+    });
 
     let a: Vec<Vec<Numeric>> = (0..n)
         .map(|i| {
@@ -311,7 +311,7 @@ fn test_solver<S: Solver>(
     let mut max_abs_error: Numeric = 0.0;
     let mut max_rel_error: Numeric = 0.0;
 
-    for (sol, exp) in solution.iter().zip(expected.iter()) {
+    solution.iter().zip(expected.iter()).for_each(|(sol, exp)| {
         let abs_err = (sol - exp).abs();
         let rel_err = if exp.abs() > 1e-15 {
             abs_err / exp.abs()
@@ -321,7 +321,7 @@ fn test_solver<S: Solver>(
 
         max_abs_error = max_abs_error.max(abs_err);
         max_rel_error = max_rel_error.max(rel_err);
-    }
+    });
 
     // Check both absolute and relative tolerances
     let success = max_abs_error < abs_tolerance || max_rel_error < rel_tolerance;
@@ -359,7 +359,7 @@ fn analyze_solver_stability<S: Solver + 'static>(
 
     let mut stats = SolverStatistics::new(solver_name);
 
-    for iter in 0..config.iterations {
+    (0..config.iterations).for_each(|iter| {
         let seed = iter as u64;
         let (a_mat, b_vec, x_true) = generate_test_system(seed, config.matrix_size, config.density);
 
@@ -374,7 +374,7 @@ fn analyze_solver_stability<S: Solver + 'static>(
         let solver_result = create_solver(config.matrix_size);
         if let Err(e) = solver_result {
             println!("  Failed to create solver: {}", e);
-            continue;
+            return;
         }
         let mut solver = solver_result.unwrap();
 
@@ -404,7 +404,7 @@ fn analyze_solver_stability<S: Solver + 'static>(
         }
 
         stats.add_result(&result);
-    }
+    });
 
     println!(
         "\n  ✓ Complete: {}/{} passed ({:.1}%, adjusted: {:.1}%)",
@@ -459,7 +459,7 @@ fn save_analysis_results(
             .unwrap()
     });
 
-    for (rank, stats) in sorted_results.iter().enumerate() {
+    sorted_results.iter().enumerate().for_each(|(rank, stats)| {
         writeln!(
             file,
             "#{}: {} - {:.1}% success rate (adjusted: {:.1}%)",
@@ -467,29 +467,32 @@ fn save_analysis_results(
             stats.solver_name,
             stats.success_rate,
             stats.adjusted_success_rate
-        )?;
-        writeln!(file, "  Total Tests: {}", stats.total_tests)?;
-        writeln!(file, "  Passed: {}", stats.successful)?;
-        writeln!(file, "  Failed: {}", stats.failed)?;
-        writeln!(file, "  Skipped: {}", stats.skipped)?;
-        writeln!(file, "  Avg Abs Error: {:.15e}", stats.avg_abs_error)?;
-        writeln!(file, "  Max Abs Error: {:.15e}", stats.max_abs_error)?;
-        writeln!(file, "  Avg Rel Error: {:.15e}", stats.avg_rel_error)?;
-        writeln!(file, "  Max Rel Error: {:.15e}", stats.max_rel_error)?;
-        writeln!(file, "  Avg Solve Time: {:.3} ms", stats.avg_solve_time_ms)?;
+        )
+        .unwrap();
+        writeln!(file, "  Total Tests: {}", stats.total_tests).unwrap();
+        writeln!(file, "  Passed: {}", stats.successful).unwrap();
+        writeln!(file, "  Failed: {}", stats.failed).unwrap();
+        writeln!(file, "  Skipped: {}", stats.skipped).unwrap();
+        writeln!(file, "  Avg Abs Error: {:.15e}", stats.avg_abs_error).unwrap();
+        writeln!(file, "  Max Abs Error: {:.15e}", stats.max_abs_error).unwrap();
+        writeln!(file, "  Avg Rel Error: {:.15e}", stats.avg_rel_error).unwrap();
+        writeln!(file, "  Max Rel Error: {:.15e}", stats.max_rel_error).unwrap();
+        writeln!(file, "  Avg Solve Time: {:.3} ms", stats.avg_solve_time_ms).unwrap();
         writeln!(
             file,
             "  Avg Condition Number: {:.15e}",
             stats.avg_condition_number
-        )?;
+        )
+        .unwrap();
         writeln!(
             file,
             "  Max Condition Number: {:.15e}",
             stats.max_condition_number
-        )?;
+        )
+        .unwrap();
 
         if !stats.failure_seeds.is_empty() {
-            writeln!(file, "  Failure Seeds: {:?}", stats.failure_seeds)?;
+            writeln!(file, "  Failure Seeds: {:?}", stats.failure_seeds).unwrap();
         }
 
         if !stats.failure_condition_numbers.is_empty() {
@@ -499,32 +502,36 @@ fn save_analysis_results(
                 file,
                 "  Avg Failure Condition Number: {:.15e}",
                 avg_fail_cond
-            )?;
+            )
+            .unwrap();
         }
 
         if !stats.condition_distribution.is_empty() {
-            writeln!(file, "  Condition Number Distribution:")?;
-            for (category, count) in &stats.condition_distribution {
-                writeln!(file, "    {}: {}", category, count)?;
-            }
+            writeln!(file, "  Condition Number Distribution:").unwrap();
+            stats
+                .condition_distribution
+                .iter()
+                .for_each(|(category, count)| {
+                    writeln!(file, "    {}: {}", category, count).unwrap();
+                });
         }
 
-        writeln!(file)?;
-    }
+        writeln!(file).unwrap();
+    });
 
     // Cross-solver analysis
     writeln!(file, "=== CROSS-SOLVER ANALYSIS ===")?;
     writeln!(file)?;
 
     let mut common_failures: HashMap<u64, Vec<String>> = HashMap::new();
-    for stats in results {
-        for &seed in &stats.failure_seeds {
+    results.iter().for_each(|stats| {
+        stats.failure_seeds.iter().for_each(|&seed| {
             common_failures
                 .entry(seed)
                 .or_default()
                 .push(stats.solver_name.clone());
-        }
-    }
+        });
+    });
 
     let multi_solver_failures: Vec<_> = common_failures
         .iter()
@@ -533,9 +540,9 @@ fn save_analysis_results(
 
     if !multi_solver_failures.is_empty() {
         writeln!(file, "Seeds failing for multiple solvers:")?;
-        for (seed, solvers) in multi_solver_failures {
-            writeln!(file, "  Seed {}: Failed for {}", seed, solvers.join(", "))?;
-        }
+        multi_solver_failures.iter().for_each(|(seed, solvers)| {
+            writeln!(file, "  Seed {}: Failed for {}", seed, solvers.join(", ")).unwrap();
+        });
     } else {
         writeln!(file, "No seeds failed for multiple solvers")?;
     }
@@ -615,7 +622,7 @@ fn solver_stability_analysis_v2() {
     println!("║  SUMMARY                               ║");
     println!("╚════════════════════════════════════════╝\n");
 
-    for stats in &results {
+    results.iter().for_each(|stats| {
         println!(
             "{:12}: {:6.1}% success (adj: {:.1}%) - {}/{} passed",
             stats.solver_name,
@@ -624,5 +631,5 @@ fn solver_stability_analysis_v2() {
             stats.successful,
             stats.total_tests - stats.skipped
         );
-    }
+    });
 }

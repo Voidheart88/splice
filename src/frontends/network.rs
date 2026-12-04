@@ -62,13 +62,14 @@ impl NetworkFrontend {
     }
 
     fn convert_circuit(&self, circuit: SerdeCircuit) -> Result<Simulation, FrontendError> {
-        let mut elements: Vec<Element> = Vec::new();
         let mut variables: Vec<Variable> = Vec::new();
         let mut var_map: HashMap<Arc<str>, usize> = HashMap::new();
 
-        circuit.elements.iter().for_each(|element| {
-            element.process(&mut variables, &mut elements, &mut var_map);
-        });
+        let elements: Vec<Element> = circuit
+            .elements
+            .iter()
+            .map(|element| element.process(&mut variables, &mut var_map))
+            .collect();
 
         let commands = circuit.simulations.into_iter().map(Into::into).collect();
 

@@ -20,9 +20,8 @@ impl ProcessSerdeElement for SerdeSummer {
     fn process(
         &self,
         variables: &mut Vec<crate::models::Variable>,
-        elements: &mut Vec<Element>,
         var_map: &mut std::collections::HashMap<Arc<str>, usize>,
-    ) {
+    ) -> Element {
         let name = Arc::from(self.name.as_str());
 
         // Create input variables (filter out ground nodes)
@@ -36,6 +35,6 @@ impl ProcessSerdeElement for SerdeSummer {
 
         let summer = SummerBundle::new(name, inputs, output, self.gains.clone());
 
-        elements.push(Element::Summer(summer));
+        Element::Summer(summer)
     }
 }

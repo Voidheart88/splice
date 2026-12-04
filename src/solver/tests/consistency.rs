@@ -20,7 +20,7 @@ fn test_simple_2x2_system() -> Result<(), String> {
 
     let mut results = Vec::new();
 
-    for (i, solver) in solvers.iter_mut().enumerate() {
+    solvers.iter_mut().enumerate().for_each(|(i, solver)| {
         // Initialize the solver
         solver.init(vec![(0, 0), (0, 1), (1, 0), (1, 1)], vec![]);
 
@@ -37,17 +37,18 @@ fn test_simple_2x2_system() -> Result<(), String> {
         // Solve the system
         let result = solver
             .solve()
-            .map_err(|e| format!("Solver {} failed: {:?}", i, e))?;
+            .map_err(|e| format!("Solver {} failed: {:?}", i, e))
+            .unwrap();
         results.push(result.clone());
 
         println!("Solver {} result: x = {}, y = {}", i, result[0], result[1]);
-    }
+    });
 
     // Compare results
     let base_result = &results[0];
     let tolerance = 1e-6;
 
-    for (i, result) in results.iter().enumerate().skip(1) {
+    results.iter().enumerate().skip(1).for_each(|(i, result)| {
         let x_diff = (result[0] - base_result[0]).abs();
         let y_diff = (result[1] - base_result[1]).abs();
 
@@ -63,7 +64,7 @@ fn test_simple_2x2_system() -> Result<(), String> {
             i,
             y_diff
         );
-    }
+    });
 
     Ok(())
 }
@@ -95,7 +96,7 @@ fn test_simple_3x3_system() -> Result<(), String> {
 
     let mut results = Vec::new();
 
-    for (i, solver) in solvers.iter_mut().enumerate() {
+    solvers.iter_mut().enumerate().for_each(|(i, solver)| {
         // Initialize the solver
         solver.init(
             vec![
@@ -131,23 +132,21 @@ fn test_simple_3x3_system() -> Result<(), String> {
         solver.insert_b(&(2, 9.0));
 
         // Solve the system
-        let result = solver
-            .solve()
-            .map_err(|e| format!("Solver {} failed: {:?}", i, e))?;
+        let result = solver.solve().unwrap();
         results.push(result.clone());
 
         println!(
             "Solver {} result: x = {}, y = {}, z = {}",
             i, result[0], result[1], result[2]
         );
-    }
+    });
 
     // Compare results
     let base_result = &results[0];
     let tolerance = 1e-6;
 
-    for (i, result) in results.iter().enumerate().skip(1) {
-        for j in 0..3 {
+    results.iter().enumerate().skip(1).for_each(|(i, result)| {
+        (0..3).for_each(|j| {
             let diff = (result[j] - base_result[j]).abs();
             assert!(
                 diff < tolerance,
@@ -156,8 +155,8 @@ fn test_simple_3x3_system() -> Result<(), String> {
                 j,
                 diff
             );
-        }
-    }
+        });
+    });
 
     Ok(())
 }
@@ -187,7 +186,7 @@ fn test_ill_conditioned_consistency_helper() -> Result<(), String> {
 
     let mut results = Vec::new();
 
-    for (i, solver) in solvers.iter_mut().enumerate() {
+    solvers.iter_mut().enumerate().for_each(|(i, solver)| {
         // Initialize the solver
         solver.init(vec![(0, 0), (0, 1), (1, 0), (1, 1)], vec![]);
 
@@ -207,9 +206,9 @@ fn test_ill_conditioned_consistency_helper() -> Result<(), String> {
         match result {
             Ok(solution) => {
                 // Check that solution is reasonable (finite values)
-                for val in solution.iter() {
+                solution.iter().for_each(|val| {
                     assert!(val.is_finite(), "Solver {} produced non-finite values", i);
-                }
+                });
                 results.push(solution.clone());
                 println!(
                     "Solver {} succeeded: x = {}, y = {}",
@@ -221,7 +220,7 @@ fn test_ill_conditioned_consistency_helper() -> Result<(), String> {
                 results.push(vec![Numeric::NAN, Numeric::NAN]); // Mark as failed
             }
         }
-    }
+    });
 
     // For ill-conditioned matrices, we accept different behaviors:
     // 1. All solvers succeed and produce similar results
@@ -241,7 +240,7 @@ fn test_ill_conditioned_consistency_helper() -> Result<(), String> {
         let base_result = &results[0];
         let tolerance = 1e-3; // Larger tolerance for ill-conditioned systems
 
-        for (i, result) in results.iter().enumerate().skip(1) {
+        results.iter().enumerate().skip(1).for_each(|(i, result)| {
             if result[0].is_finite() {
                 let x_diff = (result[0] - base_result[0]).abs();
                 let y_diff = (result[1] - base_result[1]).abs();
@@ -259,7 +258,7 @@ fn test_ill_conditioned_consistency_helper() -> Result<(), String> {
                     y_diff
                 );
             }
-        }
+        });
     }
 
     Ok(())
@@ -299,7 +298,7 @@ fn test_circuit_like_system() -> Result<(), String> {
 
     let mut results = Vec::new();
 
-    for (i, solver) in solvers.iter_mut().enumerate() {
+    solvers.iter_mut().enumerate().for_each(|(i, solver)| {
         // Initialize the solver
         solver.init(
             vec![
@@ -337,16 +336,14 @@ fn test_circuit_like_system() -> Result<(), String> {
         solver.insert_b(&(2, 0.0)); // Equation 3
 
         // Solve the system
-        let result = solver
-            .solve()
-            .map_err(|e| format!("Solver {} failed: {:?}", i, e))?;
+        let result = solver.solve().unwrap();
         results.push(result.clone());
 
         println!(
             "Solver {} result: V1 = {}V, V2 = {}V, V3 = {}V",
             i, result[0], result[1], result[2]
         );
-    }
+    });
 
     // The circuit equations are more complex than a simple voltage divider
     // Let's just check consistency between solvers instead of specific values
@@ -355,8 +352,8 @@ fn test_circuit_like_system() -> Result<(), String> {
     // Also check consistency between solvers
     let base_result = &results[0];
     let tolerance = 1e-6;
-    for (i, result) in results.iter().enumerate().skip(1) {
-        for j in 0..3 {
+    results.iter().enumerate().skip(1).for_each(|(i, result)| {
+        (0..3).for_each(|j| {
             let diff = (result[j] - base_result[j]).abs();
             assert!(
                 diff < tolerance,
@@ -365,8 +362,8 @@ fn test_circuit_like_system() -> Result<(), String> {
                 j,
                 diff
             );
-        }
-    }
+        });
+    });
 
     Ok(())
 }
@@ -396,7 +393,7 @@ fn test_sparse_system_consistency_helper() -> Result<(), String> {
 
     let mut results = Vec::new();
 
-    for (i, solver) in solvers.iter_mut().enumerate() {
+    solvers.iter_mut().enumerate().for_each(|(i, solver)| {
         // Initialize the solver with sparse pattern
         solver.init(
             vec![
@@ -432,23 +429,21 @@ fn test_sparse_system_consistency_helper() -> Result<(), String> {
         solver.insert_b(&(3, 6.0));
 
         // Solve the system
-        let result = solver
-            .solve()
-            .map_err(|e| format!("Solver {} failed: {:?}", i, e))?;
+        let result = solver.solve().unwrap();
         results.push(result.clone());
 
         println!(
             "Solver {} result: [{}, {}, {}, {}]",
             i, result[0], result[1], result[2], result[3]
         );
-    }
+    });
 
     // Compare results
     let base_result = &results[0];
     let tolerance = 1e-6;
 
-    for (i, result) in results.iter().enumerate().skip(1) {
-        for j in 0..4 {
+    results.iter().enumerate().skip(1).for_each(|(i, result)| {
+        (0..4).for_each(|j| {
             let diff = (result[j] - base_result[j]).abs();
             assert!(
                 diff < tolerance,
@@ -457,8 +452,8 @@ fn test_sparse_system_consistency_helper() -> Result<(), String> {
                 j,
                 diff
             );
-        }
-    }
+        });
+    });
 
     Ok(())
 }
@@ -494,54 +489,50 @@ fn test_performance_consistency() {
         // Box::new(RSparseSolver::new(100).unwrap()),
     ];
 
-    for &size in &sizes {
+    sizes.iter().for_each(|&size| {
         println!("\nTesting system size: {}x{}", size, size);
 
-        for (i, solver) in solvers.iter_mut().enumerate() {
+        solvers.iter_mut().enumerate().for_each(|(i, solver)| {
             // Create a diagonal-dominant system
-            let mut a_pattern = Vec::new();
-
-            for row in 0..size {
-                for col in 0..size {
-                    a_pattern.push((row, col));
-                }
-            }
+            let a_pattern: Vec<_> = (0..size)
+                .flat_map(|row| (0..size).map(move |col| (row, col)))
+                .collect();
 
             solver.init(a_pattern, vec![]);
 
             // Fill with diagonal-dominant values
-            for row in 0..size {
-                for col in 0..size {
+            (0..size).for_each(|row| {
+                (0..size).for_each(|col| {
                     if row == col {
                         solver.insert_a(&(row, col, size as Numeric + 1.0));
                     } else {
                         solver.insert_a(&(row, col, 1.0));
                     }
-                }
+                });
                 solver.insert_b(&(row, size as Numeric + 2.0));
-            }
+            });
 
             // Time the solve
             let start = Instant::now();
             let iterations = 10;
 
-            for _ in 0..iterations {
+            (0..iterations).for_each(|_| {
                 solver.solve().unwrap();
                 // Reset for next iteration
                 solver.reset();
 
                 // Re-insert values (simplified for timing)
-                for row in 0..size {
-                    for col in 0..size {
+                (0..size).for_each(|row| {
+                    (0..size).for_each(|col| {
                         if row == col {
                             solver.insert_a(&(row, col, (size as Numeric) + 1.0));
                         } else {
                             solver.insert_a(&(row, col, 1.0));
                         }
-                    }
+                    });
                     solver.insert_b(&(row, (size as Numeric) + 2.0));
-                }
-            }
+                });
+            });
 
             let duration = start.elapsed();
             let avg_time = duration.as_secs_f64() / iterations as Numeric;
@@ -550,6 +541,6 @@ fn test_performance_consistency() {
                 "Solver {}: {:.6}s average for {}x{} system",
                 i, avg_time, size, size
             );
-        }
-    }
+        });
+    });
 }

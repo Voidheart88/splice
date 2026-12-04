@@ -50,22 +50,22 @@ pub fn generate_solvable_system_seeded(
         density: Numeric,
     ) -> (Vec<Vec<Numeric>>, Vec<Numeric>, Vec<Numeric>) {
         let mut l_entries: HashMap<(usize, usize), Numeric> = HashMap::new();
-        for i in 0..n {
+        (0..n).for_each(|i| {
             let diag_val = rng.random_range(0.5..2.0);
             l_entries.insert((i, i), diag_val);
 
-            for j in 0..i {
+            (0..i).for_each(|j| {
                 if rng.random::<Numeric>() < density {
                     let val = rng.random_range(-Numeric::one()..Numeric::one());
                     l_entries.insert((i, j), val);
                 }
-            }
-        }
+            });
+        });
 
         let mut l = vec![vec![Numeric::zero(); n]; n];
-        for (&(i, j), &val) in l_entries.iter() {
+        l_entries.iter().for_each(|(&(i, j), &val)| {
             l[i][j] = val;
-        }
+        });
 
         let a: Vec<Vec<Numeric>> = (0..n)
             .map(|i| {

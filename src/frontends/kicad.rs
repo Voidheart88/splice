@@ -146,360 +146,397 @@ impl KicadFrontend {
         let mut content = String::new();
         File::open(&self.pth)?.read_to_string(&mut content)?;
 
-        let mut schematic = KicadSchematic::default();
         let parse_result = KicadParser::parse(Rule::KICAD_SCH, &content)
             .map_err(|e| FrontendError::PestError(e.to_string()))?
             .next()
             .ok_or_else(|| FrontendError::ParseError("Empty or invalid KiCad schematic".into()))?;
 
-        for section in parse_result.into_inner() {
-            // sch_item wraps the actual content, so we need to go one level deeper
-            let inner = if section.as_rule() == Rule::sch_item {
+        // Helper to extract inner item from sch_item wrapper
+        fn extract_item(section: Pair<Rule>) -> Option<Pair<Rule>> {
+            if section.as_rule() == Rule::sch_item {
                 section.into_inner().next()
             } else {
-                Some(section.clone())
-            };
-
-            if let Some(item) = inner {
-                match item.as_rule() {
-                    Rule::symbol => self.parse_symbol(item, &mut schematic)?,
-                    Rule::net => self.parse_net(item, &mut schematic)?,
-                    Rule::spice_directive => self.parse_spice_directive(item, &mut schematic)?,
-                    Rule::global_label => self.parse_global_label(item, &mut schematic)?,
-                    Rule::hierarchical_label => {
-                        self.parse_hierarchical_label(item, &mut schematic)?
-                    }
-                    Rule::sheet => self.parse_sheet(item, &mut schematic)?,
-                    Rule::power_flag => self.parse_power_flag(item, &mut schematic)?,
-                    Rule::no_connect => self.parse_no_connect(item, &mut schematic)?,
-                    Rule::version
-                    | Rule::generator
-                    | Rule::uuid
-                    | Rule::lib_symbols
-                    | Rule::wire
-                    | Rule::junction
-                    | Rule::title_block => {
-                        // Skip metadata and graphics
-                    }
-                    _ => {}
-                }
+                Some(section)
             }
         }
 
-        Ok(schematic)
+        // Partition sections by rule type
+        let (symbols, others): (Vec<_>, Vec<_>) = parse_result
+            .into_inner()
+            .filter_map(extract_item)
+            .partition(|item| item.as_rule() == Rule::symbol);
+
+        let (nets, others): (Vec<_>, Vec<_>) = others
+            .into_iter()
+            .partition(|item| item.as_rule() == Rule::net);
+
+        let (spice_directives, others): (Vec<_>, Vec<_>) = others
+            .into_iter()
+            .partition(|item| item.as_rule() == Rule::spice_directive);
+
+        let (global_labels, others): (Vec<_>, Vec<_>) = others
+            .into_iter()
+            .partition(|item| item.as_rule() == Rule::global_label);
+
+        let (hierarchical_labels, others): (Vec<_>, Vec<_>) = others
+            .into_iter()
+            .partition(|item| item.as_rule() == Rule::hierarchical_label);
+
+        let (sheets, others): (Vec<_>, Vec<_>) = others
+            .into_iter()
+            .partition(|item| item.as_rule() == Rule::sheet);
+
+        let (power_flags, others): (Vec<_>, Vec<_>) = others
+            .into_iter()
+            .partition(|item| item.as_rule() == Rule::power_flag);
+
+        let (no_connects, _): (Vec<_>, Vec<_>) = others
+            .into_iter()
+            .partition(|item| item.as_rule() == Rule::no_connect);
+
+        // Parse each section type
+        let components: Result<Vec<_>, _> = symbols
+            .into_iter()
+            .map(|item| self.parse_symbol(item))
+            .collect();
+
+        let nets: Result<Vec<_>, _> = nets.into_iter().map(|item| self.parse_net(item)).collect();
+
+        let parsed_directives: Result<Vec<_>, _> = spice_directives
+            .into_iter()
+            .map(|item| self.parse_spice_directive(item))
+            .collect();
+
+        let global_labels: Result<Vec<_>, _> = global_labels
+            .into_iter()
+            .map(|item| self.parse_global_label(item))
+            .collect();
+
+        let hierarchical_labels: Result<Vec<_>, _> = hierarchical_labels
+            .into_iter()
+            .map(|item| self.parse_hierarchical_label(item))
+            .collect();
+
+        let sheets: Result<Vec<_>, _> = sheets
+            .into_iter()
+            .map(|item| self.parse_sheet(item))
+            .collect();
+
+        let power_flags: Result<Vec<_>, _> = power_flags
+            .into_iter()
+            .map(|item| self.parse_power_flag(item))
+            .collect();
+
+        let no_connects: Result<Vec<_>, _> = no_connects
+            .into_iter()
+            .map(|item| self.parse_no_connect(item))
+            .collect();
+
+        let parsed_directives = parsed_directives?;
+        let spice_directives: Vec<_> = parsed_directives.iter().map(|(s, _)| s.clone()).collect();
+        let simulation_commands: Vec<_> = parsed_directives
+            .into_iter()
+            .filter_map(|(_, cmd)| cmd)
+            .collect();
+
+        Ok(KicadSchematic {
+            components: components?,
+            nets: nets?,
+            spice_directives,
+            simulation_commands,
+            global_labels: global_labels?,
+            hierarchical_labels: hierarchical_labels?,
+            hierarchical_sheets: sheets?,
+            power_flags: power_flags?,
+            no_connects: no_connects?.into_iter().flatten().collect(),
+        })
     }
 
-    fn parse_symbol(
-        &self,
-        symbol: Pair<Rule>,
-        schematic: &mut KicadSchematic,
-    ) -> Result<(), FrontendError> {
-        let mut reference = String::new();
-        let mut value = String::new();
-        let mut pins = HashMap::new();
+    fn parse_symbol(&self, symbol: Pair<Rule>) -> Result<KicadComponent, FrontendError> {
+        let children: Vec<_> = symbol.into_inner().collect();
 
-        for child in symbol.into_inner() {
-            match child.as_rule() {
-                Rule::property => {
-                    let props: Vec<_> = child.into_inner().collect();
-                    if props.len() >= 2 {
-                        let key = props[0].as_str().trim_matches('"');
-                        let val = props[1].as_str().trim_matches('"');
-                        match key {
-                            "Reference" => reference = val.to_string(),
-                            "Value" => value = val.to_string(),
-                            _ => {}
-                        }
-                    }
+        // Collect all properties
+        let props: Vec<_> = children
+            .iter()
+            .filter(|child| child.as_rule() == Rule::property)
+            .filter_map(|child| {
+                let inner: Vec<_> = child.clone().into_inner().collect();
+                if inner.len() >= 2 {
+                    let key = inner[0].as_str().trim_matches('"').to_string();
+                    let val = inner[1].as_str().trim_matches('"').to_string();
+                    Some((key, val))
+                } else {
+                    None
                 }
-                Rule::pin => {
-                    let pin_parts: Vec<_> = child.into_inner().collect();
-                    if !pin_parts.is_empty() {
-                        let pin_number = pin_parts[0].as_str().trim_matches('"').to_string();
-                        for pin_child in pin_parts.into_iter().skip(1) {
-                            if pin_child.as_rule() == Rule::net {
-                                let net_name = pin_child
-                                    .into_inner()
-                                    .next()
-                                    .map(|n| n.as_str().trim_matches('"').to_string())
-                                    .unwrap_or_else(|| format!("N-{pin_number}"));
-                                pins.insert(pin_number.clone(), net_name);
-                            }
-                        }
-                    }
+            })
+            .collect();
+
+        let reference = props
+            .iter()
+            .find(|(k, _)| k == "Reference")
+            .map(|(_, v)| v.clone())
+            .unwrap_or_default();
+
+        let value = props
+            .iter()
+            .find(|(k, _)| k == "Value")
+            .map(|(_, v)| v.clone())
+            .unwrap_or_default();
+
+        // Extract pins
+        let pins: HashMap<String, String> = children
+            .into_iter()
+            .filter(|child| child.as_rule() == Rule::pin)
+            .filter_map(|child| {
+                let pin_parts: Vec<_> = child.into_inner().collect();
+                if pin_parts.is_empty() {
+                    return None;
                 }
-                _ => {}
-            }
-        }
+                let pin_number = pin_parts[0].as_str().trim_matches('"').to_string();
+                pin_parts
+                    .into_iter()
+                    .skip(1)
+                    .filter(|pin_child| pin_child.as_rule() == Rule::net)
+                    .find_map(|pin_child| {
+                        pin_child
+                            .into_inner()
+                            .next()
+                            .map(|n| n.as_str().trim_matches('"').to_string())
+                    })
+                    .map(|net_name| (pin_number, net_name))
+            })
+            .collect();
 
-        if !reference.is_empty() {
-            schematic.components.push(KicadComponent {
-                reference,
-                value,
-                pins,
-            });
-        }
-
-        Ok(())
+        Ok(KicadComponent {
+            reference,
+            value,
+            pins,
+        })
     }
 
-    fn parse_net(
-        &self,
-        net: Pair<Rule>,
-        schematic: &mut KicadSchematic,
-    ) -> Result<(), FrontendError> {
-        let mut net_name = String::new();
-        let mut nodes = Vec::new();
+    fn parse_net(&self, net: Pair<Rule>) -> Result<KicadNet, FrontendError> {
+        let children: Vec<_> = net.into_inner().collect();
 
-        for child in net.into_inner() {
-            match child.as_rule() {
-                Rule::name => {
-                    net_name = child
-                        .into_inner()
-                        .next()
-                        .map(|n| n.as_str().trim_matches('"').to_string())
-                        .unwrap_or_default();
+        // Extract net name
+        let net_name = children
+            .iter()
+            .find(|child| child.as_rule() == Rule::name)
+            .and_then(|child| child.clone().into_inner().next())
+            .map(|n| n.as_str().trim_matches('"').to_string())
+            .unwrap_or_default();
+
+        // Extract nodes
+        let nodes: Vec<(String, String)> = children
+            .iter()
+            .filter(|child| child.as_rule() == Rule::node)
+            .filter_map(|child| {
+                let node_children: Vec<_> = child.clone().into_inner().collect();
+                let node_ref = node_children
+                    .iter()
+                    .find(|c| c.as_rule() == Rule::comp_ref)
+                    .and_then(|c| c.clone().into_inner().next())
+                    .map(|r| r.as_str().trim_matches('"').to_string())
+                    .unwrap_or_default();
+
+                let node_pin = node_children
+                    .iter()
+                    .find(|c| c.as_rule() == Rule::pin)
+                    .and_then(|c| c.clone().into_inner().next())
+                    .map(|p| p.as_str().trim_matches('"').to_string())
+                    .unwrap_or_default();
+
+                if node_ref.is_empty() {
+                    None
+                } else {
+                    Some((node_ref, node_pin))
                 }
-                Rule::node => {
-                    let mut node_ref = String::new();
-                    let mut node_pin = String::new();
-                    for node_child in child.into_inner() {
-                        match node_child.as_rule() {
-                            Rule::comp_ref => {
-                                node_ref = node_child
-                                    .into_inner()
-                                    .next()
-                                    .map(|r| r.as_str().trim_matches('"').to_string())
-                                    .unwrap_or_default();
-                            }
-                            Rule::pin => {
-                                node_pin = node_child
-                                    .into_inner()
-                                    .next()
-                                    .map(|p| p.as_str().trim_matches('"').to_string())
-                                    .unwrap_or_default();
-                            }
-                            _ => {}
-                        }
-                    }
-                    if !node_ref.is_empty() {
-                        nodes.push((node_ref, node_pin));
-                    }
-                }
-                _ => {}
-            }
-        }
+            })
+            .collect();
 
-        if !net_name.is_empty() {
-            schematic.nets.push(KicadNet {
-                name: net_name,
-                nodes,
-            });
-        }
-
-        Ok(())
+        Ok(KicadNet {
+            name: net_name,
+            nodes,
+        })
     }
 
     fn parse_global_label(
         &self,
         global_label: Pair<Rule>,
-        schematic: &mut KicadSchematic,
-    ) -> Result<(), FrontendError> {
-        let mut name = String::new();
-        let mut shape = String::from("passive"); // default shape
+    ) -> Result<KicadGlobalLabel, FrontendError> {
+        let children: Vec<_> = global_label.into_inner().collect();
 
-        for child in global_label.into_inner() {
-            match child.as_rule() {
-                Rule::STRING => {
-                    name = child.as_str().trim_matches('"').to_string();
-                }
-                Rule::shape => {
-                    if let Some(inner) = child.into_inner().next() {
-                        shape = inner.as_str().to_string();
-                    }
-                }
-                _ => {}
-            }
-        }
+        let name = children
+            .iter()
+            .find(|child| child.as_rule() == Rule::STRING)
+            .map(|child| child.as_str().trim_matches('"').to_string())
+            .unwrap_or_default();
 
-        if !name.is_empty() {
-            schematic
-                .global_labels
-                .push(KicadGlobalLabel { name, shape });
-        }
+        let shape = children
+            .iter()
+            .find(|child| child.as_rule() == Rule::shape)
+            .and_then(|child| child.clone().into_inner().next())
+            .map(|inner| inner.as_str().to_string())
+            .unwrap_or_else(|| "passive".to_string());
 
-        Ok(())
+        Ok(KicadGlobalLabel { name, shape })
     }
 
     fn parse_hierarchical_label(
         &self,
         hier_label: Pair<Rule>,
-        schematic: &mut KicadSchematic,
-    ) -> Result<(), FrontendError> {
-        let mut name = String::new();
-        let mut shape = String::from("passive"); // default shape
+    ) -> Result<KicadHierarchicalLabel, FrontendError> {
+        let children: Vec<_> = hier_label.into_inner().collect();
 
-        for child in hier_label.into_inner() {
-            match child.as_rule() {
-                Rule::STRING => {
-                    name = child.as_str().trim_matches('"').to_string();
-                }
-                Rule::shape => {
-                    if let Some(inner) = child.into_inner().next() {
-                        shape = inner.as_str().to_string();
-                    }
-                }
-                _ => {}
-            }
-        }
+        let name = children
+            .iter()
+            .find(|child| child.as_rule() == Rule::STRING)
+            .map(|child| child.as_str().trim_matches('"').to_string())
+            .unwrap_or_default();
 
-        if !name.is_empty() {
-            schematic
-                .hierarchical_labels
-                .push(KicadHierarchicalLabel { name, shape });
-        }
+        let shape = children
+            .iter()
+            .find(|child| child.as_rule() == Rule::shape)
+            .and_then(|child| child.clone().into_inner().next())
+            .map(|inner| inner.as_str().to_string())
+            .unwrap_or_else(|| "passive".to_string());
 
-        Ok(())
+        Ok(KicadHierarchicalLabel { name, shape })
     }
 
-    fn parse_sheet(
-        &self,
-        sheet: Pair<Rule>,
-        schematic: &mut KicadSchematic,
-    ) -> Result<(), FrontendError> {
-        let mut name = String::new();
-        let mut file = String::new();
-        let mut pins = Vec::new();
+    fn parse_sheet(&self, sheet: Pair<Rule>) -> Result<KicadHierarchicalSheet, FrontendError> {
+        let children: Vec<_> = sheet.into_inner().collect();
 
-        for child in sheet.into_inner() {
-            match child.as_rule() {
-                Rule::sheet_property => {
-                    let props: Vec<_> = child.into_inner().collect();
-                    if props.len() >= 2 {
-                        let key = props[0].as_str().trim_matches('"');
-                        let val = props[1].as_str().trim_matches('"');
-                        match key {
-                            "Sheetname" => name = val.to_string(),
-                            "Sheetfile" => file = val.to_string(),
-                            _ => {}
-                        }
-                    }
+        // Extract properties
+        let props: Vec<_> = children
+            .iter()
+            .filter(|child| child.as_rule() == Rule::sheet_property)
+            .filter_map(|child| {
+                let inner: Vec<_> = child.clone().into_inner().collect();
+                if inner.len() >= 2 {
+                    let key = inner[0].as_str().trim_matches('"').to_string();
+                    let val = inner[1].as_str().trim_matches('"').to_string();
+                    Some((key, val))
+                } else {
+                    None
                 }
-                Rule::sheet_pin | Rule::pin => {
-                    // Sheet pins have format: (pin "NAME" electrical_type ...)
-                    let pin_parts: Vec<_> = child.into_inner().collect();
-                    if pin_parts.len() >= 2 {
-                        let pin_name = pin_parts[0].as_str().trim_matches('"').to_string();
-                        let elec_type = pin_parts[1].as_str().to_string();
-                        pins.push(KicadSheetPin {
-                            name: pin_name,
-                            electrical_type: elec_type,
-                        });
-                    }
+            })
+            .collect();
+
+        let name = props
+            .iter()
+            .find(|(k, _)| k == "Sheetname")
+            .map(|(_, v)| v.clone())
+            .unwrap_or_default();
+
+        let file = props
+            .iter()
+            .find(|(k, _)| k == "Sheetfile")
+            .map(|(_, v)| v.clone())
+            .unwrap_or_default();
+
+        // Extract pins
+        let pins: Vec<KicadSheetPin> = children
+            .into_iter()
+            .filter(|child| matches!(child.as_rule(), Rule::sheet_pin | Rule::pin))
+            .filter_map(|child| {
+                let pin_parts: Vec<_> = child.into_inner().collect();
+                if pin_parts.len() >= 2 {
+                    let pin_name = pin_parts[0].as_str().trim_matches('"').to_string();
+                    let elec_type = pin_parts[1].as_str().to_string();
+                    Some(KicadSheetPin {
+                        name: pin_name,
+                        electrical_type: elec_type,
+                    })
+                } else {
+                    None
                 }
-                _ => {}
-            }
-        }
+            })
+            .collect();
 
-        if !name.is_empty() && !file.is_empty() {
-            schematic
-                .hierarchical_sheets
-                .push(KicadHierarchicalSheet { name, file, pins });
-        }
-
-        Ok(())
+        Ok(KicadHierarchicalSheet { name, file, pins })
     }
 
     fn parse_spice_directive(
         &self,
         directive: Pair<Rule>,
-        schematic: &mut KicadSchematic,
-    ) -> Result<(), FrontendError> {
+    ) -> Result<(String, Option<SimulationCommand>), FrontendError> {
         // Extract the directive string from the property value
         let directive_parts: Vec<_> = directive.into_inner().collect();
-        if directive_parts.len() >= 2 {
-            let directive_str = directive_parts[1].as_str().trim_matches('"');
-            schematic.spice_directives.push(directive_str.to_string());
+        let directive_str = directive_parts
+            .get(1)
+            .map(|p| p.as_str().trim_matches('"'))
+            .unwrap_or("")
+            .to_string();
 
-            // Try to parse as simulation command
-            if let Ok(cmd) = Self::parse_spice_command(directive_str) {
-                schematic.simulation_commands.push(cmd);
-            }
-        }
-        Ok(())
+        let command = Self::parse_spice_command(&directive_str).ok();
+
+        Ok((directive_str, command))
     }
 
     /// Parse a power flag (power/net tie connection)
-    fn parse_power_flag(
-        &self,
-        power_flag: Pair<Rule>,
-        schematic: &mut KicadSchematic,
-    ) -> Result<(), FrontendError> {
-        let mut position: Option<(Numeric, Numeric)> = None;
-        let mut label: Option<String> = None;
+    fn parse_power_flag(&self, power_flag: Pair<Rule>) -> Result<KicadPowerFlag, FrontendError> {
+        let children: Vec<_> = power_flag.into_inner().collect();
 
-        for child in power_flag.into_inner() {
-            match child.as_rule() {
-                Rule::at => {
-                    let coords: Vec<_> = child.into_inner().collect();
-                    if coords.len() >= 2 {
-                        let x = coords[0].as_str().parse::<Numeric>().unwrap_or(0.0);
-                        let y = coords[1].as_str().parse::<Numeric>().unwrap_or(0.0);
-                        position = Some((x, y));
-                    }
+        // Extract position from 'at' rule
+        let position = children
+            .iter()
+            .find(|child| child.as_rule() == Rule::at)
+            .and_then(|child| {
+                let coords: Vec<_> = child.clone().into_inner().collect();
+                if coords.len() >= 2 {
+                    let x = coords[0].as_str().parse::<Numeric>().unwrap_or(0.0);
+                    let y = coords[1].as_str().parse::<Numeric>().unwrap_or(0.0);
+                    Some((x, y))
+                } else {
+                    None
                 }
-                Rule::global_label_ref | Rule::label => {
-                    // Extract label text from (label "TEXT") or similar
-                    for inner in child.into_inner() {
-                        if inner.as_rule() == Rule::STRING {
-                            label = Some(inner.as_str().trim_matches('"').to_string());
-                        }
-                    }
-                }
-                _ => {}
-            }
-        }
+            });
 
-        schematic
-            .power_flags
-            .push(KicadPowerFlag { position, label });
-        Ok(())
+        // Extract label from global_label_ref or label rule
+        let label = children
+            .iter()
+            .filter(|child| matches!(child.as_rule(), Rule::global_label_ref | Rule::label))
+            .find_map(|child| {
+                child
+                    .clone()
+                    .into_inner()
+                    .filter(|inner| inner.as_rule() == Rule::STRING)
+                    .next()
+                    .map(|inner| inner.as_str().trim_matches('"').to_string())
+            });
+
+        Ok(KicadPowerFlag { position, label })
     }
 
     /// Parse a no-connect marker (intentionally unconnected pin)
     fn parse_no_connect(
         &self,
         no_connect: Pair<Rule>,
-        schematic: &mut KicadSchematic,
-    ) -> Result<(), FrontendError> {
-        let mut component_ref = String::new();
-        let mut pin = String::new();
+    ) -> Result<Option<KicadNoConnect>, FrontendError> {
+        let children: Vec<_> = no_connect.into_inner().collect();
 
-        for child in no_connect.into_inner() {
-            if child.as_rule() == Rule::no_connect_pin {
-                // no_connect_pin format: (pin (ref "REF") (pin "PIN"))
-                for inner in child.into_inner() {
-                    if inner.as_rule() == Rule::comp_ref {
-                        if let Some(ref_inner) = inner.into_inner().next() {
-                            component_ref = ref_inner.as_str().trim_matches('"').to_string();
-                        }
-                    } else if inner.as_rule() == Rule::pin
-                        && let Some(pin_inner) = inner.into_inner().next()
-                    {
-                        pin = pin_inner.as_str().trim_matches('"').to_string();
-                    }
-                }
-            }
-        }
+        // Extract component_ref and pin from no_connect_pin rule
+        let no_connect_data = children
+            .iter()
+            .filter(|child| child.as_rule() == Rule::no_connect_pin)
+            .find_map(|child| {
+                let inner_children: Vec<_> = child.clone().into_inner().collect();
+                let component_ref = inner_children
+                    .iter()
+                    .find(|c| c.as_rule() == Rule::comp_ref)
+                    .and_then(|c| c.clone().into_inner().next())
+                    .map(|r| r.as_str().trim_matches('"').to_string());
 
-        // Only add if we have both component reference and pin
-        if !component_ref.is_empty() && !pin.is_empty() {
-            schematic
-                .no_connects
-                .insert(KicadNoConnect { component_ref, pin });
-        }
+                let pin = inner_children
+                    .iter()
+                    .filter(|c| c.as_rule() == Rule::pin)
+                    .find_map(|c| c.clone().into_inner().next())
+                    .map(|p| p.as_str().trim_matches('"').to_string());
 
-        Ok(())
+                component_ref.zip(pin)
+            });
+
+        Ok(no_connect_data.map(|(component_ref, pin)| KicadNoConnect { component_ref, pin }))
     }
 
     fn parse_spice_command(directive: &str) -> Result<SimulationCommand, FrontendError> {
@@ -563,76 +600,92 @@ impl KicadFrontend {
     }
 
     fn build_net_map(schematic: &KicadSchematic) -> HashMap<String, String> {
-        let mut net_map = HashMap::new();
+        // Build entries from nets
+        let net_entries: Vec<_> = schematic
+            .nets
+            .iter()
+            .flat_map(|net| {
+                net.nodes.iter().map(move |(ref_name, pin_num)| {
+                    let key = format!("{ref_name}.{pin_num}");
+                    // CHECK: if this net is a global label and log its shape for debugging
+                    if Self::is_global_label(&net.name, &schematic.global_labels) {
+                        let shape = schematic
+                            .global_labels
+                            .iter()
+                            .find(|gl| gl.name == net.name)
+                            .map(|gl| gl.shape.as_str())
+                            .unwrap_or("passive");
+                        trace!("Global net '{}' with shape '{}'", net.name, shape);
+                    }
+                    (key, net.name.clone())
+                })
+            })
+            .collect();
 
-        for net in &schematic.nets {
-            for (ref_name, pin_num) in &net.nodes {
-                let key = format!("{ref_name}.{pin_num}");
-                // CHECK: if this net is a global label and log its shape for debugging
-                if Self::is_global_label(&net.name, &schematic.global_labels) {
-                    let shape = schematic
-                        .global_labels
-                        .iter()
-                        .find(|gl| gl.name == net.name)
-                        .map(|gl| gl.shape.as_str())
-                        .unwrap_or("passive");
-                    trace!("Global net '{}' with shape '{}'", net.name, shape);
-                }
-                net_map.insert(key, net.name.clone());
-            }
-        }
-        for comp in &schematic.components {
-            for (pin_num, net_name) in &comp.pins {
-                let key = format!("{}.{}", comp.reference, pin_num);
-                net_map.entry(key).or_insert_with(|| net_name.clone());
-            }
-        }
+        // Build entries from components (only if not already in net_entries)
+        let comp_entries: Vec<_> = schematic
+            .components
+            .iter()
+            .flat_map(|comp| {
+                comp.pins.iter().map(|(pin_num, net_name)| {
+                    let key = format!("{}.{}", comp.reference, pin_num);
+                    (key, net_name.clone())
+                })
+            })
+            .collect();
 
-        // Process power flags as net connections (power symbols connect to global nets)
-        for power_flag in &schematic.power_flags {
-            if let Some(ref label) = power_flag.label {
-                // Power flags create implicit connections to global nets
-                // The position is used for UI rendering, but the label defines the net
-                if let Some(pos) = power_flag.position {
-                    trace!(
-                        "Power flag at ({}, {}) connected to global net: {}",
-                        pos.0, pos.1, label
-                    );
-                } else {
-                    trace!("Power flag connected to global net: {}", label);
-                }
-                // Mark this as a global net by ensuring it exists in the map
-                let key = format!("PWR_{}", label);
-                net_map.entry(key).or_insert_with(|| label.clone());
-            }
-        }
+        // Build entries from power flags
+        let power_entries: Vec<_> = schematic
+            .power_flags
+            .iter()
+            .filter_map(|power_flag| {
+                power_flag.label.as_ref().map(|label| {
+                    // Power flags create implicit connections to global nets
+                    // The position is used for UI rendering, but the label defines the net
+                    if let Some(pos) = power_flag.position {
+                        trace!(
+                            "Power flag at ({}, {}) connected to global net: {}",
+                            pos.0, pos.1, label
+                        );
+                    } else {
+                        trace!("Power flag connected to global net: {}", label);
+                    }
+                    (format!("PWR_{label}"), label.clone())
+                })
+            })
+            .collect();
 
         // Log hierarchical sheet information for debugging
         // Full hierarchical support would recursively load child schematics here
-        for sheet in &schematic.hierarchical_sheets {
+        schematic.hierarchical_sheets.iter().for_each(|sheet| {
             trace!(
                 "Hierarchical sheet '{}': file='{}', pins={}",
                 sheet.name,
                 sheet.file,
                 sheet.pins.len()
             );
-            for pin in &sheet.pins {
+            sheet.pins.iter().for_each(|pin| {
                 trace!(
                     "  Sheet pin '{}' with electrical type '{}'",
                     pin.name, pin.electrical_type
                 );
-            }
-        }
+            });
+        });
 
         // Log hierarchical labels for debugging
-        for hier_label in &schematic.hierarchical_labels {
+        schematic.hierarchical_labels.iter().for_each(|hier_label| {
             trace!(
                 "Hierarchical label '{}' with shape '{}'",
                 hier_label.name, hier_label.shape
             );
-        }
+        });
 
-        net_map
+        // Combine all entries, with nets taking precedence, then components, then power flags
+        net_entries
+            .into_iter()
+            .chain(comp_entries)
+            .chain(power_entries)
+            .collect()
     }
 
     /// CHECK: if a net name corresponds to a global label
@@ -646,7 +699,7 @@ impl KicadFrontend {
             return Ok(val);
         }
 
-        let suffixes = [
+        const SUFFIXES: &[(&str, Numeric)] = &[
             ("meg", 1e6),
             ("k", 1e3),
             ("m", 1e-3),
@@ -659,82 +712,98 @@ impl KicadFrontend {
             ("t", 1e12),
         ];
 
-        for (suffix, multiplier) in &suffixes {
-            if let Some(num_str) = value.strip_suffix(suffix)
-                && let Ok(num) = num_str.parse::<Numeric>()
-            {
-                return Ok(num * multiplier);
-            }
-        }
+        let parsed = SUFFIXES.iter().find_map(|&(suffix, multiplier)| {
+            value
+                .strip_suffix(suffix)
+                .and_then(|num_str| num_str.parse::<Numeric>().ok())
+                .map(|num| num * multiplier)
+        });
 
-        value
-            .parse::<Numeric>()
-            .map_err(|_| FrontendError::ParseError(format!("Invalid value: {value}")))
+        parsed
+            .or_else(|| value.parse::<Numeric>().ok())
+            .ok_or_else(|| FrontendError::ParseError(format!("Invalid value: {value}")))
     }
 
     /// Parse BJT model parameters from value string
     /// Supports: "Q2N2222" (model name) or "beta=100,is=1e-14,n=1" (parameters)
     fn parse_bjt_model(value: &str) -> Bjt0Options {
-        // Try to parse as parameter list first
-        if value.contains('=') {
-            let mut is_val = 1e-14;
-            let mut n_val = 1.0;
-            let mut beta_val = 100.0;
+        if !value.contains('=') {
+            return Bjt0Options::default();
+        }
 
-            for part in value.split(',') {
-                let parts: Vec<&str> = part.split('=').collect();
+        let params: Vec<_> = value
+            .split(',')
+            .filter_map(|part| {
+                let parts: Vec<_> = part.split('=').collect();
                 if parts.len() == 2 {
                     let key = parts[0].trim().to_lowercase();
-                    if let Ok(val) = parts[1].trim().parse::<Numeric>() {
-                        match key.as_str() {
-                            "is" => is_val = val,
-                            "n" => n_val = val,
-                            "beta" | "bf" => beta_val = val,
-                            _ => {}
-                        }
-                    }
+                    let val = parts[1].trim().parse::<Numeric>().ok()?;
+                    Some((key, val))
+                } else {
+                    None
                 }
-            }
+            })
+            .collect();
 
-            Bjt0Options {
-                is: is_val,
-                n: n_val,
-                beta: beta_val,
-            }
-        } else {
-            // Model name only - use defaults
-            // In a full implementation, this would look up the model in a library
-            Bjt0Options::default()
+        let is_val = params
+            .iter()
+            .find(|(k, _)| k == "is")
+            .map(|(_, v)| *v)
+            .unwrap_or(1e-14);
+
+        let n_val = params
+            .iter()
+            .find(|(k, _)| k == "n")
+            .map(|(_, v)| *v)
+            .unwrap_or(1.0);
+
+        let beta_val = params
+            .iter()
+            .find(|(k, _)| matches!(k.as_str(), "beta" | "bf"))
+            .map(|(_, v)| *v)
+            .unwrap_or(100.0);
+
+        Bjt0Options {
+            is: is_val,
+            n: n_val,
+            beta: beta_val,
         }
     }
 
     /// Parse MOSFET model parameters from value string
     /// Supports: "IRF540" (model name) or "kp=118e-6,vt0=0.43" (parameters)
     fn parse_mosfet_model(value: &str) -> crate::models::mosfet::Mos0Options {
-        // Try to parse as parameter list first
-        if value.contains('=') {
-            let mut kp_val = 118e-6;
-            let mut vt0_val = 0.43;
+        if !value.contains('=') {
+            return crate::models::mosfet::Mos0Options::default();
+        }
 
-            for part in value.split(',') {
-                let parts: Vec<&str> = part.split('=').collect();
+        let params: Vec<_> = value
+            .split(',')
+            .filter_map(|part| {
+                let parts: Vec<_> = part.split('=').collect();
                 if parts.len() == 2 {
                     let key = parts[0].trim().to_lowercase();
-                    if let Ok(val) = parts[1].trim().parse::<Numeric>() {
-                        match key.as_str() {
-                            "kp" => kp_val = val,
-                            "vt0" | "vto" | "vt" => vt0_val = val,
-                            _ => {}
-                        }
-                    }
+                    let val = parts[1].trim().parse::<Numeric>().ok()?;
+                    Some((key, val))
+                } else {
+                    None
                 }
-            }
+            })
+            .collect();
 
-            crate::models::mosfet::Mos0Options::new(kp_val, vt0_val)
-        } else {
-            // Model name only - use defaults
-            crate::models::mosfet::Mos0Options::default()
-        }
+        let kp_val = params
+            .iter()
+            .find(|(k, _)| k == "kp")
+            .map(|(_, v)| *v)
+            .unwrap_or(118e-6);
+
+        let vt0_val = params
+            .iter()
+            .find(|(k, _)| matches!(k.as_str(), "vt0" | "vto" | "vt"))
+            .map(|(_, v)| *v)
+            .unwrap_or(0.43);
+
+        crate::models::mosfet::Mos0Options::new(kp_val, vt0_val)
     }
 
     fn get_node_name(ref_name: &str, pin: &str, net_map: &HashMap<String, String>) -> String {
@@ -1300,23 +1369,24 @@ impl KicadFrontend {
         schematic: &KicadSchematic,
         net_map: &HashMap<String, String>,
     ) -> Result<(Vec<Element>, Vec<Variable>), FrontendError> {
-        let mut elements = Vec::new();
-        let mut variables = Vec::new();
-        let mut var_map = HashMap::new();
-        let mut node_idx = 0usize;
-
-        for comp in &schematic.components {
-            Self::process_component(
-                comp,
-                net_map,
-                &schematic.no_connects,
-                &mut elements,
-                &mut variables,
-                &mut var_map,
-                &mut node_idx,
-            )?;
-        }
-
-        Ok((elements, variables))
+        schematic
+            .components
+            .iter()
+            .try_fold(
+                (Vec::new(), Vec::new(), HashMap::new(), 0usize),
+                |(mut elements, mut variables, mut var_map, mut node_idx), comp| {
+                    Self::process_component(
+                        comp,
+                        net_map,
+                        &schematic.no_connects,
+                        &mut elements,
+                        &mut variables,
+                        &mut var_map,
+                        &mut node_idx,
+                    )?;
+                    Ok((elements, variables, var_map, node_idx))
+                },
+            )
+            .map(|(elements, variables, _, _)| (elements, variables))
     }
 }

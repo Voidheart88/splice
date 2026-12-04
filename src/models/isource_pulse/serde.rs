@@ -26,9 +26,8 @@ impl ProcessSerdeElement for SerdeISourcePulse {
     fn process(
         &self,
         variables: &mut Vec<crate::models::Variable>,
-        elements: &mut Vec<Element>,
         var_map: &mut std::collections::HashMap<Arc<str>, usize>,
-    ) {
+    ) -> Element {
         let name = Arc::from(self.name.as_str());
         let node0 = get_variable(&self.node0, Unit::Ampere, variables, var_map);
         let node1 = get_variable(&self.node1, Unit::Ampere, variables, var_map);
@@ -44,6 +43,6 @@ impl ProcessSerdeElement for SerdeISourcePulse {
             .period(self.period)
             .build();
 
-        elements.push(Element::ISourcePulse(isource));
+        Element::ISourcePulse(isource)
     }
 }

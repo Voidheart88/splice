@@ -398,7 +398,7 @@ fn test_integrator_simulation_step() {
     let mut expected_output = 0.0;
 
     // When: simulation runs for 10 steps
-    for step in 0..10 {
+    (0..10).for_each(|step| {
         // Get triples for this time step
         let triples = integrator.triples(Some(&delta_t));
         assert_eq!(triples.len(), 2);
@@ -419,7 +419,7 @@ fn test_integrator_simulation_step() {
         let expected = (step as Numeric + 1.0) * delta_t;
         let diff = integrator.previous_output() - expected;
         assert!(diff.abs() < 1e-10);
-    }
+    });
 
     // Then: output follows ramp: 0.1, 0.2, 0.3, ... (∫1dt = t)
 }

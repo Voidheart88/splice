@@ -167,12 +167,15 @@ impl VariableBuilder {
 pub fn validate_unique_elements(elements: &[crate::models::Element]) -> Result<(), String> {
     use std::collections::HashSet;
 
-    let mut seen = HashSet::new();
-    for element in elements {
-        let name = element.name();
-        if !seen.insert(name.clone()) {
-            return Err(format!("Duplicate element name: {name}"));
-        }
-    }
-    Ok(())
+    let duplicate = elements
+        .iter()
+        .map(|e| e.name())
+        .try_fold(HashSet::new(), |mut seen, name| {
+            if !seen.insert(name.clone()) {
+                return Err(format!("Duplicate element name: {name}"));
+            }
+            Ok(seen)
+        });
+
+    duplicate.map(|_| ())
 }

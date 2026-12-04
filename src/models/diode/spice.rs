@@ -9,9 +9,8 @@ impl ProcessSpiceElement for DiodeBundle {
     fn process(
         element: pest::iterators::Pair<crate::frontends::spice::Rule>,
         variables: &mut Vec<crate::models::Variable>,
-        elements: &mut Vec<crate::models::Element>,
         var_map: &mut std::collections::HashMap<std::sync::Arc<str>, usize>,
-    ) -> Result<(), crate::frontends::FrontendError> {
+    ) -> Result<Element, crate::frontends::FrontendError> {
         let mut parser = SpiceElementParser::new(element);
 
         // Parse using the abstracted helper methods
@@ -26,7 +25,6 @@ impl ProcessSpiceElement for DiodeBundle {
             get_variable(node1, Unit::Volt, variables, var_map),
             None,
         );
-        elements.push(Element::Diode(dio));
-        Ok(())
+        Ok(Element::Diode(dio))
     }
 }

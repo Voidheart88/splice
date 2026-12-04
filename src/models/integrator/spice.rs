@@ -14,9 +14,8 @@ impl ProcessSpiceElement for IntegratorBundle {
     fn process(
         element: Pair<Rule>,
         variables: &mut Vec<Variable>,
-        elements: &mut Vec<crate::Element>,
         var_map: &mut std::collections::HashMap<Arc<str>, usize>,
-    ) -> Result<(), FrontendError> {
+    ) -> Result<Element, FrontendError> {
         // Use the helper parser for common parsing logic
         let mut parser = SpiceElementParser::new(element);
 
@@ -37,7 +36,6 @@ impl ProcessSpiceElement for IntegratorBundle {
         // Create the integrator block
         let integrator = Self::new(Arc::from(name), input, output, gain, initial_condition);
 
-        elements.push(Element::Integrator(integrator));
-        Ok(())
+        Ok(Element::Integrator(integrator))
     }
 }
