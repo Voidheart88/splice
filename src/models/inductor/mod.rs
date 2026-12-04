@@ -21,6 +21,9 @@ pub struct InductorBundle {
     /// Previous current through the inductor for transient simulation
     /// This stores the current from the last time step for proper integration
     pub previous_current: Numeric,
+    /// Previous voltage across the inductor for trapezoidal integration
+    /// This stores the voltage from the last time step for proper integration
+    pub previous_voltage: Numeric,
     /// History of currents for multi-step integration methods (BDF)
     /// history[0] = most recent, history[1] = previous, etc.
     pub current_history: Vec<Numeric>,
@@ -51,6 +54,7 @@ impl InductorBundle {
             node1,
             value,
             previous_current: Numeric::zero(), // Initialize to 0A
+            previous_voltage: Numeric::zero(), // Initialize to 0V
             current_history: Vec::new(),
         }
     }
@@ -63,6 +67,17 @@ impl InductorBundle {
     /// Returns the previous current through the inductor
     pub const fn previous_current(&self) -> Numeric {
         self.previous_current
+    }
+
+    /// Returns the previous voltage across the inductor
+    pub const fn previous_voltage(&self) -> Numeric {
+        self.previous_voltage
+    }
+
+    /// Updates the previous voltage for trapezoidal integration
+    /// This should be called after each time step with the current voltage
+    pub fn set_previous_voltage(&mut self, v: Numeric) {
+        self.previous_voltage = v;
     }
 
     /// Returns the current history for multi-step methods (BDF)
@@ -85,14 +100,15 @@ impl InductorBundle {
     }
 
     /// Returns the triples representing the inductor's contribution to matrix A.
-    /// If `delta_t` is provided, the transient resistance is calculated using Euler integration.
+    /// If `delta_t` is provided, the transient conductance is calculated using trapezoidal integration.
     ///
     /// # Arguments
     ///
     /// * `delta_t` - Optional time step for transient simulation.
     pub fn triples(&self, delta_t: Option<&Numeric>) -> Triples<Numeric, 4> {
-        // Äquivalenter Leitwert für die Induktivität
-        let equivalent_conductance = delta_t.map_or(DEFAULT_CONDUCTANCE, |dt| dt / self.value);
+        // Equivalent conductance for the inductance (trapezoidal: 2*dt/L)
+        let equivalent_conductance =
+            delta_t.map_or(DEFAULT_CONDUCTANCE, |dt| (2.0 * dt) / self.value);
 
         let node0_idx = if let Some(node) = &self.node0 {
             node.idx()
@@ -169,9 +185,12 @@ impl InductorBundle {
     }
 
     /// Returns the pairs representing the right-hand side (RHS) for trapezoidal integration.
-    /// I_k = I_{k-1} + (dt/2L)*(V_k + V_{k-1}); we approximate with G_eq=dt/L and history I_{k-1}.
-    pub fn pairs_trapezoidal(&self, _delta_t: &Numeric) -> Pairs<Numeric, 2> {
-        let i_prev = self.previous_current;
+    /// Trapezoidal: I_k = I_{k-1} + (dt/2L)*(V_k + V_{k-1})
+    /// History term: I_{k-1} + (dt/2L)*V_{k-1}
+    pub fn pairs_trapezoidal(&self, delta_t: &Numeric) -> Pairs<Numeric, 2> {
+        // History current: I_{k-1} + (dt/2L)*V_{k-1}
+        let history_current =
+            (delta_t / (2.0 * self.value)).mul_add(self.previous_voltage, self.previous_current);
 
         let node0_idx = if let Some(idx) = self.node0_idx() {
             idx
@@ -179,15 +198,22 @@ impl InductorBundle {
             let node1_idx = self
                 .node1_idx()
                 .expect("Inductor must have at least one node connected");
-            return Pairs::new(&[(node1_idx, i_prev)]);
+            return Pairs::new(&[(node1_idx, history_current)]);
         };
         let node1_idx = if let Some(idx) = self.node1_idx() {
             idx
         } else {
-            return Pairs::new(&[(node0_idx, -i_prev)]);
+            return Pairs::new(&[(node0_idx, -history_current)]);
         };
 
-        Pairs::new(&[(node0_idx, -i_prev), (node1_idx, i_prev)])
+        Pairs::new(&[(node0_idx, -history_current), (node1_idx, history_current)])
+    }
+
+    /// Returns the triples representing matrix A for trapezoidal integration.
+    /// For trapezoidal: G_eq = (2 * Δt) / L
+    pub fn triples_trapezoidal(&self, delta_t: &Numeric) -> Triples<Numeric, 4> {
+        // Use the same formula as triples() since it already uses trapezoidal
+        self.triples(Some(delta_t))
     }
 
     /// Returns the pairs representing the right-hand side (RHS) for BDF integration.

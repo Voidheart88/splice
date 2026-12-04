@@ -114,7 +114,13 @@ impl Solver for FaerSparseSolver {
         Ok(&self.cplx_x_vec)
     }
 
-    fn init(&mut self, _a_matrix: Vec<(usize, usize)>, _cplx_a_matrix: Vec<(usize, usize)>) {}
+    fn try_init(
+        &mut self,
+        _a_matrix: Vec<(usize, usize)>,
+        _cplx_a_matrix: Vec<(usize, usize)>,
+    ) -> Result<(), SolverError> {
+        Ok(())
+    }
 
     fn reset(&mut self) {
         self.a_mat.clear();

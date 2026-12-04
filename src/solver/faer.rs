@@ -101,6 +101,7 @@ impl Solver for FaerSolver {
         let value = self.cplx_b_vec.get_mut(row, 0);
         *value += val;
     }
+
     fn solve(&mut self) -> Result<&Vec<Numeric>, SolverError> {
         // Solves the system of equations `Ax = b` for real numbers.
         //
@@ -167,7 +168,13 @@ impl Solver for FaerSolver {
         Ok(&self.cplx_x_vec)
     }
 
-    fn init(&mut self, _a_matrix: Vec<(usize, usize)>, _cplx_a_matrix: Vec<(usize, usize)>) {}
+    fn try_init(
+        &mut self,
+        _a_matrix: Vec<(usize, usize)>,
+        _cplx_a_matrix: Vec<(usize, usize)>,
+    ) -> Result<(), SolverError> {
+        Ok(())
+    }
 
     fn reset(&mut self) {
         // Resets the solver to a clean state by zeroing all matrices and vectors.

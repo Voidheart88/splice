@@ -324,8 +324,9 @@ C1 2 0 0.000001
 /// **When** transient simulation runs with trapezoidal method
 /// **Then** capacitor voltage charges toward source voltage
 #[test]
-#[ignore = "known issue: trapezoidal integration consistency not verified/fixed"]
 fn test_trapezoidal_consistency() {
+    use crate::sim::options::{IntegrationMethodEnum, SimulationOption};
+
     // Given: RC circuit with DC voltage source
     let netlist = r#"
 V1 0 1 5.0
@@ -335,7 +336,10 @@ C1 2 0 0.000001
 "#;
 
     // When: transient simulation runs with trapezoidal method
-    let sim = create_simulation_from_spice(netlist).expect("parse");
+    let mut sim = create_simulation_from_spice(netlist).expect("parse");
+    sim.options.push(SimulationOption::IntegrationMethod(
+        IntegrationMethodEnum::Trapezoidal,
+    ));
     let sim = prepare_simulation(sim, false).expect("prepare");
     let mut simulator: Simulator<FaerSolver> = Simulator::from(sim);
     let results = simulator.run().expect("simulate");

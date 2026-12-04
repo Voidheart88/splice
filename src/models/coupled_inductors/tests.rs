@@ -28,6 +28,7 @@ fn create_test_inductor(
         }),
         value,
         previous_current: Numeric::zero(),
+        previous_voltage: Numeric::zero(),
         current_history: Vec::new(),
     })
 }

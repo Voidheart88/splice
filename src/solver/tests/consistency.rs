@@ -22,7 +22,9 @@ fn test_simple_2x2_system() -> Result<(), String> {
 
     solvers.iter_mut().enumerate().for_each(|(i, solver)| {
         // Initialize the solver
-        solver.init(vec![(0, 0), (0, 1), (1, 0), (1, 1)], vec![]);
+        solver
+            .try_init(vec![(0, 0), (0, 1), (1, 0), (1, 1)], vec![])
+            .expect("solver init failed");
 
         // Insert matrix values
         solver.insert_a(&(0, 0, 2.0));
@@ -98,20 +100,22 @@ fn test_simple_3x3_system() -> Result<(), String> {
 
     solvers.iter_mut().enumerate().for_each(|(i, solver)| {
         // Initialize the solver
-        solver.init(
-            vec![
-                (0, 0),
-                (0, 1),
-                (0, 2),
-                (1, 0),
-                (1, 1),
-                (1, 2),
-                (2, 0),
-                (2, 1),
-                (2, 2),
-            ],
-            vec![],
-        );
+        solver
+            .try_init(
+                vec![
+                    (0, 0),
+                    (0, 1),
+                    (0, 2),
+                    (1, 0),
+                    (1, 1),
+                    (1, 2),
+                    (2, 0),
+                    (2, 1),
+                    (2, 2),
+                ],
+                vec![],
+            )
+            .expect("solver init failed");
 
         // Insert matrix values - diagonal dominant for stability
         solver.insert_a(&(0, 0, 4.0));
@@ -188,7 +192,9 @@ fn test_ill_conditioned_consistency_helper() -> Result<(), String> {
 
     solvers.iter_mut().enumerate().for_each(|(i, solver)| {
         // Initialize the solver
-        solver.init(vec![(0, 0), (0, 1), (1, 0), (1, 1)], vec![]);
+        solver
+            .try_init(vec![(0, 0), (0, 1), (1, 0), (1, 1)], vec![])
+            .expect("solver init failed");
 
         // Create a mildly ill-conditioned matrix: [[1, 0.999], [0.999, 1]]
         solver.insert_a(&(0, 0, 1.0));
@@ -300,20 +306,22 @@ fn test_circuit_like_system() -> Result<(), String> {
 
     solvers.iter_mut().enumerate().for_each(|(i, solver)| {
         // Initialize the solver
-        solver.init(
-            vec![
-                (0, 0),
-                (0, 1),
-                (0, 2),
-                (1, 0),
-                (1, 1),
-                (1, 2),
-                (2, 0),
-                (2, 1),
-                (2, 2),
-            ],
-            vec![],
-        );
+        solver
+            .try_init(
+                vec![
+                    (0, 0),
+                    (0, 1),
+                    (0, 2),
+                    (1, 0),
+                    (1, 1),
+                    (1, 2),
+                    (2, 0),
+                    (2, 1),
+                    (2, 2),
+                ],
+                vec![],
+            )
+            .expect("solver init failed");
 
         // Insert matrix values representing the circuit
         // Equation 1: V1 = 10 (identity)
@@ -395,19 +403,21 @@ fn test_sparse_system_consistency_helper() -> Result<(), String> {
 
     solvers.iter_mut().enumerate().for_each(|(i, solver)| {
         // Initialize the solver with sparse pattern
-        solver.init(
-            vec![
-                (0, 0),
-                (0, 3),
-                (1, 1),
-                (1, 2),
-                (2, 1),
-                (2, 2),
-                (3, 0),
-                (3, 3),
-            ],
-            vec![],
-        );
+        solver
+            .try_init(
+                vec![
+                    (0, 0),
+                    (0, 3),
+                    (1, 1),
+                    (1, 2),
+                    (2, 1),
+                    (2, 2),
+                    (3, 0),
+                    (3, 3),
+                ],
+                vec![],
+            )
+            .expect("solver init failed");
 
         // Insert non-zero values
         solver.insert_a(&(0, 0, 2.0));
@@ -498,7 +508,9 @@ fn test_performance_consistency() {
                 .flat_map(|row| (0..size).map(move |col| (row, col)))
                 .collect();
 
-            solver.init(a_pattern, vec![]);
+            solver
+                .try_init(a_pattern, vec![])
+                .expect("solver init failed");
 
             // Fill with diagonal-dominant values
             (0..size).for_each(|row| {

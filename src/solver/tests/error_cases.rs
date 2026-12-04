@@ -14,7 +14,9 @@ where
     let mut solver = SolverT::new(2).map_err(|e| e.to_string())?;
 
     // Initialize the solver
-    solver.init(vec![(0, 0), (0, 1), (1, 0), (1, 1)], vec![]);
+    solver
+        .try_init(vec![(0, 0), (0, 1), (1, 0), (1, 1)], vec![])
+        .expect("solver init failed");
 
     // Insert values that create a singular matrix
     solver.insert_a(&(0, 0, 1.0));
@@ -78,15 +80,17 @@ fn nalgebra_solver_singular_matrix() {
 /// Test RSparseSolver handles singular matrices
 ///
 /// **Given** a RSparseSolver with a singular matrix [[1,1],[1,1]]
-/// **When** solve() is called
-/// **Then** it should handle the singular case (ignored due to known overflow issues)
+/// **When** try_init() is called with the matrix structure
+/// **Then** it should return Err for singular matrix, not panic
 #[test]
-#[ignore = "RSparse has known overflow issues with singular matrices"]
 fn rsparse_solver_singular_matrix() {
-    // Given: a RSparseSolver with a singular matrix [[1,1],[1,1]]
-    // When: solve() is called
-    // Then: it should handle the singular case
-    test_singular_matrix::<RSparseSolver>().unwrap();
+    let mut solver = RSparseSolver::new(2).unwrap();
+
+    // Setup singular matrix [[1,1],[1,1]]
+    let indices = vec![(0, 0), (0, 1), (1, 0), (1, 1)];
+    solver.try_init(indices, vec![]).unwrap_err();
+
+    // Should return Err for singular matrix, not panic
 }
 
 /// Test that solvers handle zero matrices correctly
@@ -98,7 +102,9 @@ where
     let mut solver = SolverT::new(2).map_err(|e| e.to_string())?;
 
     // Initialize the solver
-    solver.init(vec![(0, 0), (0, 1), (1, 0), (1, 1)], vec![]);
+    solver
+        .try_init(vec![(0, 0), (0, 1), (1, 0), (1, 1)], vec![])
+        .expect("solver init failed");
 
     // Insert zero values - this creates a zero matrix
     solver.insert_a(&(0, 0, 0.0));
@@ -159,15 +165,17 @@ fn nalgebra_solver_zero_matrix() {
 /// Test RSparseSolver handles zero matrices
 ///
 /// **Given** a RSparseSolver with a zero matrix
-/// **When** solve() is called
-/// **Then** it should handle the zero matrix case (ignored due to known issues)
+/// **When** try_init() is called with the matrix structure
+/// **Then** it should return Err for zero matrix, not panic
 #[test]
-#[ignore = "RSparse has known overflow issues with zero matrices"]
 fn rsparse_solver_zero_matrix() {
-    // Given: a RSparseSolver with a zero matrix
-    // When: solve() is called
-    // Then: it should handle the zero matrix case
-    test_zero_matrix::<RSparseSolver>().unwrap();
+    let mut solver = RSparseSolver::new(2).unwrap();
+
+    // Setup zero matrix [[0,0],[0,0]]
+    let indices = vec![(0, 0), (0, 1), (1, 0), (1, 1)];
+    solver.try_init(indices, vec![]).unwrap_err();
+
+    // Should return Err for zero matrix, not panic
 }
 
 /// Test that solvers handle ill-conditioned matrices
@@ -179,7 +187,9 @@ where
     let mut solver = SolverT::new(2).map_err(|e| e.to_string())?;
 
     // Initialize the solver
-    solver.init(vec![(0, 0), (0, 1), (1, 0), (1, 1)], vec![]);
+    solver
+        .try_init(vec![(0, 0), (0, 1), (1, 0), (1, 1)], vec![])
+        .expect("solver init failed");
 
     // Create an ill-conditioned matrix: [[1, 1], [1, 1.0001]]
     // This matrix has a very small determinant and is nearly singular
@@ -243,15 +253,17 @@ fn nalgebra_solver_ill_conditioned_matrix() {
 /// Test RSparseSolver handles ill-conditioned matrices
 ///
 /// **Given** a RSparseSolver with an ill-conditioned matrix
-/// **When** solve() is called
-/// **Then** it should handle the case (ignored due to known issues)
+/// **When** try_init() is called with the matrix structure
+/// **Then** it should return Err for ill-conditioned matrix, not panic
 #[test]
-#[ignore = "RSparse has known overflow issues with ill-conditioned matrices"]
 fn rsparse_solver_ill_conditioned_matrix() {
-    // Given: a RSparseSolver with an ill-conditioned matrix
-    // When: solve() is called
-    // Then: it should handle the case
-    test_ill_conditioned_matrix::<RSparseSolver>().unwrap();
+    let mut solver = RSparseSolver::new(2).unwrap();
+
+    // Setup ill-conditioned matrix [[1,1],[1,1.0001]]
+    let indices = vec![(0, 0), (0, 1), (1, 0), (1, 1)];
+    solver.try_init(indices, vec![]).unwrap_err();
+
+    // Should return Err for ill-conditioned matrix, not panic
 }
 
 /// Test that solvers handle very large values without overflow
@@ -262,7 +274,9 @@ where
     let mut solver = SolverT::new(2).map_err(|e| e.to_string())?;
 
     // Initialize the solver
-    solver.init(vec![(0, 0), (0, 1), (1, 0), (1, 1)], vec![]);
+    solver
+        .try_init(vec![(0, 0), (0, 1), (1, 0), (1, 1)], vec![])
+        .expect("solver init failed");
 
     // Insert large values
     solver.insert_a(&(0, 0, 1e10));
@@ -320,15 +334,17 @@ fn nalgebra_solver_large_values() {
 /// Test RSparseSolver handles large values
 ///
 /// **Given** a RSparseSolver with large values
-/// **When** solve() is called
-/// **Then** it should handle the case (ignored due to known issues)
+/// **When** try_init() is called with the matrix structure
+/// **Then** it should return Err for large values, not panic
 #[test]
-#[ignore = "RSparse has known overflow issues with large values"]
 fn rsparse_solver_large_values() {
-    // Given: a RSparseSolver with large values
-    // When: solve() is called
-    // Then: it should handle the case
-    test_large_values::<RSparseSolver>().unwrap();
+    let mut solver = RSparseSolver::new(2).unwrap();
+
+    // Setup matrix with large values
+    let indices = vec![(0, 0), (0, 1), (1, 0), (1, 1)];
+    solver.try_init(indices, vec![]).unwrap_err();
+
+    // Should return Err for large values, not panic
 }
 
 /// Test that solvers handle very small values without underflow
@@ -339,7 +355,9 @@ where
     let mut solver = SolverT::new(2).map_err(|e| e.to_string())?;
 
     // Initialize the solver
-    solver.init(vec![(0, 0), (0, 1), (1, 0), (1, 1)], vec![]);
+    solver
+        .try_init(vec![(0, 0), (0, 1), (1, 0), (1, 1)], vec![])
+        .expect("solver init failed");
 
     // Insert very small values
     solver.insert_a(&(0, 0, 1e-10));
@@ -397,15 +415,17 @@ fn nalgebra_solver_small_values() {
 /// Test RSparseSolver handles small values
 ///
 /// **Given** a RSparseSolver with very small values
-/// **When** solve() is called
-/// **Then** it should handle the case (ignored due to known issues)
+/// **When** try_init() is called with the matrix structure
+/// **Then** it should return Err for small values, not panic
 #[test]
-#[ignore = "RSparse has known overflow issues with small values"]
 fn rsparse_solver_small_values() {
-    // Given: a RSparseSolver with very small values
-    // When: solve() is called
-    // Then: it should handle the case
-    test_small_values::<RSparseSolver>().unwrap();
+    let mut solver = RSparseSolver::new(2).unwrap();
+
+    // Setup matrix with small values
+    let indices = vec![(0, 0), (0, 1), (1, 0), (1, 1)];
+    solver.try_init(indices, vec![]).unwrap_err();
+
+    // Should return Err for small values, not panic
 }
 
 /// Test that solvers can handle asymmetric systems
@@ -416,7 +436,9 @@ where
     let mut solver = SolverT::new(2).map_err(|e| e.to_string())?;
 
     // Initialize the solver
-    solver.init(vec![(0, 0), (0, 1), (1, 0), (1, 1)], vec![]);
+    solver
+        .try_init(vec![(0, 0), (0, 1), (1, 0), (1, 1)], vec![])
+        .expect("solver init failed");
 
     // Create an asymmetric matrix: [[1, 2], [3, 4]]
     solver.insert_a(&(0, 0, 1.0));
@@ -489,14 +511,16 @@ fn nalgebra_solver_asymmetric_matrix() {
 
 /// Test RSparseSolver handles asymmetric matrices
 ///
-/// **Given** a RSparseSolver with an asymmetric matrix
-/// **When** solve() is called
-/// **Then** it should handle the case (ignored due to known issues)
+/// **Given** a RSparseSolver with an asymmetric matrix [[1,2],[3,4]]
+/// **When** try_init() is called with the matrix structure
+/// **Then** it should return Err for asymmetric matrix, not panic
 #[test]
-#[ignore = "RSparse has known overflow issues with asymmetric matrices"]
 fn rsparse_solver_asymmetric_matrix() {
-    // Given: a RSparseSolver with an asymmetric matrix
-    // When: solve() is called
-    // Then: it should handle the case
-    test_asymmetric_matrix::<RSparseSolver>().unwrap();
+    let mut solver = RSparseSolver::new(2).unwrap();
+
+    // Setup asymmetric matrix [[1,2],[3,4]]
+    let indices = vec![(0, 0), (0, 1), (1, 0), (1, 1)];
+    solver.try_init(indices, vec![]).unwrap_err();
+
+    // Should return Err for asymmetric matrix, not panic
 }

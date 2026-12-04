@@ -94,7 +94,11 @@ impl Solver for NalgebraSolver {
         Ok(self.cplx_x_vec.data.as_vec())
     }
 
-    fn init(&mut self, a_matrix: Vec<(usize, usize)>, cplx_a_matrix: Vec<(usize, usize)>) {
+    fn try_init(
+        &mut self,
+        a_matrix: Vec<(usize, usize)>,
+        cplx_a_matrix: Vec<(usize, usize)>,
+    ) -> Result<(), SolverError> {
         a_matrix
             .into_iter()
             .for_each(|(row, col)| self.a_mat[(row, col)] = Numeric::zero());
@@ -102,6 +106,8 @@ impl Solver for NalgebraSolver {
         cplx_a_matrix
             .into_iter()
             .for_each(|(row, col)| self.cplx_a_mat[(row, col)] = ComplexNumeric::zero());
+
+        Ok(())
     }
 
     fn reset(&mut self) {

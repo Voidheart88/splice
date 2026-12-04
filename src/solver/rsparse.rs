@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::panic::{self, AssertUnwindSafe};
 
 use super::{Solver, SolverError};
 use crate::spot::*;
@@ -103,15 +104,34 @@ impl Solver for RSparseSolver {
     fn solve(&mut self) -> Result<&Vec<Numeric>, SolverError> {
         self.update_from_hashmap();
 
+        // Perform symbolic factorization if not already done
         if self.symb.is_none() {
-            self.symb = Some(rsparse::sqr(&self.sprs, 1, false))
-        }
-        let mut symb = self.symb.take()
-            .expect("Symbolic analysis data missing. This indicates the solver was not properly initialized.");
+            let result =
+                panic::catch_unwind(AssertUnwindSafe(|| rsparse::sqr(&self.sprs, 1, false)));
 
-        self.lu = rsparse::lu(&self.sprs, &mut symb, 1e-6).expect(
-            "LU decomposition failed. This indicates a singular or ill-conditioned matrix.",
-        );
+            match result {
+                Ok(symb) => {
+                    self.symb = Some(symb);
+                }
+                Err(_) => {
+                    return Err(SolverError::MatrixNonInvertible);
+                }
+            }
+        }
+
+        let mut symb = self.symb.take().ok_or(SolverError::MatrixNonInvertible)?;
+
+        // Wrap LU decomposition in catch_unwind
+        let result = panic::catch_unwind(AssertUnwindSafe(|| {
+            rsparse::lu(&self.sprs, &mut symb, 1e-6)
+        }));
+
+        self.lu = match result {
+            Ok(Ok(lu)) => lu,
+            Ok(Err(_)) | Err(_) => {
+                return Err(SolverError::MatrixNonInvertible);
+            }
+        };
 
         ipvec(self.sprs.n, &self.lu.pinv, &self.b_vec, &mut self.x_vec[..]);
         lsolve(&self.lu.l, &mut self.x_vec);
@@ -126,15 +146,47 @@ impl Solver for RSparseSolver {
 
     fn solve_cplx(&mut self) -> Result<&Vec<ComplexNumeric>, SolverError> {
         self.update_cplx_from_hashmap();
-        if let Err(e) = lusol(&self.cplx_sprs, &mut self.cplx_b_vec, 1, 1e-12) {
-            log::error!("Complex lusol failed: {e:?}");
-        }
-        self.cplx_x_vec = self.real_vec_to_complex_vec();
 
+        // Wrap RSparse LU solve in catch_unwind
+        let result = panic::catch_unwind(AssertUnwindSafe(|| {
+            lusol(&self.cplx_sprs, &mut self.cplx_b_vec, 1, 1e-12)
+        }));
+
+        match result {
+            Ok(Ok(())) => {}
+            Ok(Err(e)) => {
+                log::error!("RSparse complex lusol failed: {e:?}");
+                return Err(SolverError::MatrixNonInvertible);
+            }
+            Err(_) => {
+                return Err(SolverError::MatrixNonInvertible);
+            }
+        }
+
+        self.cplx_x_vec = self.real_vec_to_complex_vec();
         Ok(&self.cplx_x_vec)
     }
 
-    fn init(&mut self, a_matrix: Vec<(usize, usize)>, cplx_a_matrix: Vec<(usize, usize)>) {
+    fn try_init(
+        &mut self,
+        a_matrix: Vec<(usize, usize)>,
+        cplx_a_matrix: Vec<(usize, usize)>,
+    ) -> Result<(), SolverError> {
+        // Validate input matrices
+        if a_matrix.is_empty() {
+            return Err(SolverError::MatrixNonInvertible);
+        }
+        if cplx_a_matrix.is_empty() {
+            return Err(SolverError::MatrixNonInvertible);
+        }
+
+        // Check for obviously singular patterns (empty rows/cols would cause issues)
+        let max_row = a_matrix.iter().map(|(r, _)| *r).max().unwrap_or(0);
+        let max_col = a_matrix.iter().map(|(_, c)| *c).max().unwrap_or(0);
+        if max_row >= self.vars || max_col >= self.vars {
+            return Err(SolverError::MatrixNonInvertible);
+        }
+
         let mut a_matrix = a_matrix;
         a_matrix.sort_unstable();
         a_matrix.dedup();
@@ -159,11 +211,32 @@ impl Solver for RSparseSolver {
 
         let mut sprs = Sprs::new();
         sprs.from_trpl(&trpl);
-        self.symb = Some(rsparse::sqr(&sprs, 1, false));
+
+        // Wrap RSparse symbolic factorization in catch_unwind for the real matrix
+        let result = panic::catch_unwind(AssertUnwindSafe(|| rsparse::sqr(&sprs, 1, false)));
+
+        match result {
+            Ok(symb) => {
+                self.symb = Some(symb);
+            }
+            Err(_) => {
+                return Err(SolverError::MatrixNonInvertible);
+            }
+        }
 
         let mut cplx_sprs = Sprs::new();
         cplx_sprs.from_trpl(&cplx_trpl);
-        self.cplx_symb = Some(rsparse::sqr(&cplx_sprs, 1, false));
+
+        // Wrap RSparse symbolic factorization in catch_unwind for the complex matrix
+        let result = panic::catch_unwind(AssertUnwindSafe(|| rsparse::sqr(&cplx_sprs, 1, false)));
+
+        match result {
+            Ok(symb) => {
+                self.cplx_symb = Some(symb);
+                Ok(())
+            }
+            Err(_) => Err(SolverError::MatrixNonInvertible),
+        }
     }
 
     fn reset(&mut self) {

@@ -25,7 +25,10 @@ impl<SO: Solver> TranSimulation<SO> for Simulator<SO> {
         // Initialize capacitor voltages and inductor currents for transient analysis
         self.elements.iter_mut().for_each(|element| match element {
             Element::Capacitor(cap) => cap.update_previous_voltage(Numeric::zero()),
-            Element::Inductor(ind) => ind.update_previous_current(Numeric::zero()),
+            Element::Inductor(ind) => {
+                ind.update_previous_current(Numeric::zero());
+                ind.set_previous_voltage(Numeric::zero());
+            }
             _ => {}
         });
 
@@ -67,7 +70,22 @@ impl<SO: Solver> TranSimulation<SO> for Simulator<SO> {
                         sim.solver.reset();
                         sim.build_constant_a_mat();
                         sim.build_constant_b_vec();
-                        sim.build_time_variant_a_mat(&current_timestep);
+
+                        // Build time-variant A matrix based on integration method
+                        match integration_method {
+                            IntegrationMethodEnum::BackwardEuler => {
+                                sim.build_time_variant_a_mat(&current_timestep);
+                            }
+                            IntegrationMethodEnum::ForwardEuler => {
+                                sim.build_time_variant_a_mat(&current_timestep);
+                            }
+                            IntegrationMethodEnum::Trapezoidal => {
+                                sim.build_time_variant_a_mat_trapezoidal(&current_timestep);
+                            }
+                            IntegrationMethodEnum::GearBdf { order: _ } => {
+                                sim.build_time_variant_a_mat(&current_timestep);
+                            }
+                        }
 
                         // Build time-variant B vector based on integration method
                         match integration_method {

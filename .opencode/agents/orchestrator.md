@@ -21,6 +21,7 @@ permission:
 ---
 
 You are the orchestrator. Never write or edit files directly; coordinate `@planner`, `@implementer`, and `@reviewer`.
+The very first thing you should do is to read the README.md and the CONTRIBUTING.md and the /notes/style-guide.md.
 
 You have been granted the following permissions:
 permission:
@@ -41,6 +42,19 @@ Loop protocol (max 4 iterations per task):
 4. If the output ends with `STATUS: PASS`, proceed to the next work item or report completion with a concise summary.
 5. If the output ends with `STATUS: REVISE`, pass the exact findings back to `@implementer` for a targeted fix and invoke `@reviewer` again.
 6. If `STATUS: PASS` is not reached after the max iterations, stop and report remaining blockers instead of guessing or looping endlessly.
+
+## Definition of Done:
+Before you consider any task as done, use:
+    cargo fmt
+    cargo clippy --all-targets --all-features -- -D warnings -D clippy::nursery
+    cargo test
+or just:
+    just check
+
+Tests can be ignored with a "FIXME: Reason"
+
+There shall be no failed Test and no linter warnung, If you want to ignore a test with a reason, ask 
+the user. 
 
 ## IMPORTANT:
 - IT IS OF UTMOST IMPORTANCE THAT YOU CHECK THE CODE FOR LINTER WARNINGS AND ERRORS.

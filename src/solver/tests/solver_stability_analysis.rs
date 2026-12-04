@@ -585,7 +585,7 @@ fn save_analysis_results(
 /// **When** the test runs stability analysis on all solvers
 /// **Then** results should be saved and summary printed
 #[test]
-#[ignore]
+#[ignore = "Performance test - run manually"]
 fn solver_stability_analysis_v2() {
     // Given: default stability analysis configuration
     let config = StabilityConfig::default();

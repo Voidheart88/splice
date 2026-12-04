@@ -49,8 +49,27 @@ pub trait Solver {
     where
         Self: Sized;
 
-    /// Initialize the matrices and vectors to get the sparsity pattern.
-    fn init(&mut self, a_matrix: Vec<(usize, usize)>, cplx_a_matrix: Vec<(usize, usize)>);
+    /// Performs symbolic factorization to initialize the solver's internal structure.
+    ///
+    /// This method analyzes the sparsity pattern of the conductance matrices and prepares
+    /// the solver's internal data structures for numerical factorization. It follows the
+    /// functional transformation pipeline style by returning a `Result` to explicitly
+    /// handle initialization failures.
+    ///
+    /// # Arguments
+    ///
+    /// * `a_matrix` - Sparsity pattern for the real conductance matrix as (row, col) pairs
+    /// * `cplx_a_matrix` - Sparsity pattern for the complex conductance matrix as (row, col) pairs
+    ///
+    /// # Returns
+    ///
+    /// * `Ok(())` - Symbolic factorization succeeded, solver is ready for numerical operations
+    /// * `Err(SolverError)` - Initialization failed due to singular or ill-conditioned matrices
+    fn try_init(
+        &mut self,
+        a_matrix: Vec<(usize, usize)>,
+        cplx_a_matrix: Vec<(usize, usize)>,
+    ) -> Result<(), SolverError>;
 
     /// Inserts a Value into the conductance matrix (`a`) of the Solver.
     fn insert_a(&mut self, a_trpl: &(usize, usize, Numeric));

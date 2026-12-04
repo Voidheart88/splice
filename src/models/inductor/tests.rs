@@ -252,8 +252,8 @@ fn test_triple_idx_both_none() {
 /// [InductorBundle] Verify transient triples for an inductor with both nodes connected
 ///
 /// **Given** an inductor with both nodes connected, inductance 2.0H, and time step 0.01s
-/// **When** the transient triples matrix is generated
-/// **Then** it contains 4 entries with conductance values (Δt/L = 0.005S)
+/// **When** the transient triples matrix is generated (trapezoidal: 2*Δt/L = 0.01S)
+/// **Then** it contains 4 entries with conductance values (2*Δt/L = 0.01S)
 #[test]
 fn test_transient_triples_both_nodes() {
     // Given: an inductor with both nodes connected, inductance 2.0H, and time step 0.01s
@@ -265,9 +265,9 @@ fn test_transient_triples_both_nodes() {
 
     // When: the transient triples matrix is generated
     let triples = inductor_bundle.triples(Some(&delta_t));
-    let expected_conductance = delta_t / 2.0; // delta_t / L
+    let expected_conductance = 2.0 * delta_t / 2.0; // 2*delta_t / L (trapezoidal)
 
-    // Then: it contains 4 entries with conductance values (Δt/L = 0.005S)
+    // Then: it contains 4 entries with conductance values (2*Δt/L = 0.01S)
     assert_eq!(triples.len(), 4);
     assert_eq!(triples[0].2, expected_conductance);
     assert_eq!(triples[1].2, expected_conductance);
@@ -278,8 +278,8 @@ fn test_transient_triples_both_nodes() {
 /// [InductorBundle] Verify transient triples when node0 is None
 ///
 /// **Given** an inductor with only node1 connected, inductance 2.0H, and time step 0.01s
-/// **When** the transient triples matrix is generated
-/// **Then** it contains 1 entry with conductance value (Δt/L)
+/// **When** the transient triples matrix is generated (trapezoidal: 2*Δt/L)
+/// **Then** it contains 1 entry with conductance value (2*Δt/L)
 #[test]
 fn test_transient_triples_node0_none() {
     // Given: an inductor with only node1 connected, inductance 2.0H, and time step 0.01s
@@ -291,16 +291,16 @@ fn test_transient_triples_node0_none() {
     // When: the transient triples matrix is generated
     let triples = inductor_bundle.triples(Some(&delta_t));
 
-    // Then: it contains 1 entry with conductance value (Δt/L)
+    // Then: it contains 1 entry with conductance value (2*Δt/L)
     assert_eq!(triples.len(), 1);
-    assert_eq!(triples[0].2, delta_t / 2.0);
+    assert_eq!(triples[0].2, 2.0 * delta_t / 2.0);
 }
 
 /// [InductorBundle] Verify transient triples when node1 is None
 ///
 /// **Given** an inductor with only node0 connected, inductance 2.0H, and time step 0.01s
-/// **When** the transient triples matrix is generated
-/// **Then** it contains 1 entry with conductance value (Δt/L)
+/// **When** the transient triples matrix is generated (trapezoidal: 2*Δt/L)
+/// **Then** it contains 1 entry with conductance value (2*Δt/L)
 #[test]
 fn test_transient_triples_node1_none() {
     // Given: an inductor with only node0 connected, inductance 2.0H, and time step 0.01s
@@ -312,9 +312,9 @@ fn test_transient_triples_node1_none() {
     // When: the transient triples matrix is generated
     let triples = inductor_bundle.triples(Some(&delta_t));
 
-    // Then: it contains 1 entry with conductance value (Δt/L)
+    // Then: it contains 1 entry with conductance value (2*Δt/L)
     assert_eq!(triples.len(), 1);
-    assert_eq!(triples[0].2, delta_t / 2.0);
+    assert_eq!(triples[0].2, 2.0 * delta_t / 2.0);
 }
 
 /// [InductorBundle] Verify transient triples with zero inductance
@@ -345,8 +345,8 @@ fn test_transient_triples_zero_inductance() {
 /// [InductorBundle] Verify transient triples with large time step
 ///
 /// **Given** an inductor with inductance 1.0H and large time step 100s
-/// **When** the transient triples matrix is generated
-/// **Then** conductance is large (Δt/L = 100S)
+/// **When** the transient triples matrix is generated (trapezoidal: 2*Δt/L)
+/// **Then** conductance is large (2*Δt/L = 200S)
 #[test]
 fn test_transient_triples_large_delta_t() {
     // Given: an inductor with inductance 1.0H and large time step 100s
@@ -358,9 +358,9 @@ fn test_transient_triples_large_delta_t() {
 
     // When: the transient triples matrix is generated
     let triples = inductor_bundle.triples(Some(&delta_t));
-    let expected_conductance = delta_t / 1.0; // delta_t / L
+    let expected_conductance = 2.0 * delta_t / 1.0; // 2*delta_t / L (trapezoidal)
 
-    // Then: conductance is large (Δt/L = 100S)
+    // Then: conductance is large (2*Δt/L = 200S)
     assert_eq!(triples.len(), 4);
     assert_eq!(triples[0].2, expected_conductance);
     assert_eq!(triples[1].2, expected_conductance);

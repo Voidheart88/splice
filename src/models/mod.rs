@@ -328,6 +328,20 @@ impl Element {
         }
     }
 
+    /// Returns the time variant triples of the element using trapezoidal integration.
+    pub(crate) fn get_time_variant_triples_trapezoidal(
+        &self,
+        delta_t: &Numeric,
+    ) -> Option<Triples<Numeric, 4>> {
+        match self {
+            Self::Capacitor(ele) => Some(ele.triples_trapezoidal(delta_t)),
+            Self::Inductor(ele) => Some(ele.triples_trapezoidal(delta_t)),
+            Self::CoupledInductors(ele) => Some(ele.get_time_variant_triples(delta_t)),
+            Self::Integrator(ele) => Some(ele.triples(Some(delta_t))),
+            _ => None,
+        }
+    }
+
     /// Returns the time variant pairs of the element, if applicable.
     pub(crate) fn get_time_variant_pairs(
         &self,

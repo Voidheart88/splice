@@ -189,6 +189,33 @@ impl CapacitorBundle {
         self.compute_pairs((self.value * 2.0) / delta_t)
     }
 
+    /// Returns the triples representing matrix A for trapezoidal integration
+    /// For trapezoidal: G_eq = (2C) / Δt (twice the backward Euler conductance)
+    pub fn triples_trapezoidal(&self, delta_t: &Numeric) -> Triples<Numeric, 4> {
+        let equivalent_conductance = (self.value * 2.0) / delta_t;
+
+        let node0_idx = if let Some(idx) = self.node0_idx() {
+            idx
+        } else {
+            let node1_idx = self
+                .node1_idx()
+                .expect("Capacitor must have at least one node connected");
+            return Triples::new(&[(node1_idx, node1_idx, equivalent_conductance)]);
+        };
+        let node1_idx = if let Some(idx) = self.node1_idx() {
+            idx
+        } else {
+            return Triples::new(&[(node0_idx, node0_idx, equivalent_conductance)]);
+        };
+
+        Triples::new(&[
+            (node0_idx, node0_idx, equivalent_conductance),
+            (node1_idx, node1_idx, equivalent_conductance),
+            (node0_idx, node1_idx, -equivalent_conductance),
+            (node1_idx, node0_idx, -equivalent_conductance),
+        ])
+    }
+
     /// Returns the pairs representing the right-hand side (RHS) for BDF multi-step integration
     /// This implements the BDF method's history contribution to the RHS vector.
     /// For BDF, the history contribution is: `b_hist` = (`G_eq`) * sum(-alpha[i]/alpha[0] * V[i])

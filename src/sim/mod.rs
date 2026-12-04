@@ -203,7 +203,7 @@ impl<SO: Solver> Simulator<SO> {
 
     pub fn run(&mut self) -> Result<SimulationResults, SimulatorError> {
         //Inits matrices and sparsity patterns
-        self.init_solver();
+        self.init_solver()?;
 
         let commands = self.commands.clone();
         let results_vec = commands
@@ -217,7 +217,7 @@ impl<SO: Solver> Simulator<SO> {
         })
     }
 
-    fn init_solver(&mut self) {
+    fn init_solver(&mut self) -> Result<(), SimulatorError> {
         let a_mat: Vec<(usize, usize)> = self
             .elements
             .iter()
@@ -232,7 +232,8 @@ impl<SO: Solver> Simulator<SO> {
             .flatten()
             .collect();
 
-        self.solver.init(a_mat, cplx_a_mat);
+        self.solver.try_init(a_mat, cplx_a_mat)?;
+        Ok(())
     }
 
     fn execute_command(&mut self, comm: &SimulationCommand) -> Result<Sim, SimulatorError> {
@@ -314,6 +315,14 @@ impl<SO: Solver> Simulator<SO> {
         self.elements
             .iter()
             .filter_map(|ele| ele.get_time_variant_triples(delta_t))
+            .flat_map(|triples| triples.data())
+            .for_each(|triplet| self.solver.insert_a(&triplet));
+    }
+
+    fn build_time_variant_a_mat_trapezoidal(&mut self, delta_t: &Numeric) {
+        self.elements
+            .iter()
+            .filter_map(|ele| ele.get_time_variant_triples_trapezoidal(delta_t))
             .flat_map(|triples| triples.data())
             .for_each(|triplet| self.solver.insert_a(&triplet));
     }
@@ -552,7 +561,7 @@ impl<SO: Solver> Simulator<SO> {
 
     /// This is crucial for correct integration of inductor behavior
     fn update_inductor_currents(&mut self, x_vec: &[Numeric], delta_t: &Numeric) {
-        // First, collect all inductor currents
+        // First, collect all inductor currents and voltages
         let inductor_currents: HashMap<Arc<str>, Numeric> = self
             .elements
             .iter()
@@ -576,7 +585,27 @@ impl<SO: Solver> Simulator<SO> {
             })
             .collect();
 
-        // Update inductor currents
+        let inductor_voltages: HashMap<Arc<str>, Numeric> = self
+            .elements
+            .iter()
+            .filter_map(|element| match element {
+                Element::Inductor(ind) => {
+                    let v_node0 = ind
+                        .node0
+                        .as_ref()
+                        .map_or_else(Numeric::zero, |n| x_vec[n.idx()]);
+                    let v_node1 = ind
+                        .node1
+                        .as_ref()
+                        .map_or_else(Numeric::zero, |n| x_vec[n.idx()]);
+                    let voltage_across = v_node0 - v_node1;
+                    Some((ind.name.clone(), voltage_across))
+                }
+                _ => None,
+            })
+            .collect();
+
+        // Update inductor currents and voltages
         self.elements
             .iter_mut()
             .filter_map(|element| match element {
@@ -586,6 +615,9 @@ impl<SO: Solver> Simulator<SO> {
             .for_each(|ind| {
                 if let Some(&current) = inductor_currents.get(&ind.name) {
                     ind.update_previous_current(current);
+                }
+                if let Some(&voltage) = inductor_voltages.get(&ind.name) {
+                    ind.set_previous_voltage(voltage);
                 }
             });
 
