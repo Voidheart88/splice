@@ -51,15 +51,14 @@ pub fn generate_solvable_system_seeded(
     ) -> (Vec<Vec<Numeric>>, Vec<Numeric>, Vec<Numeric>) {
         let mut l_entries: HashMap<(usize, usize), Numeric> = HashMap::new();
         (0..n).for_each(|i| {
-            let diag_val = rng.random_range(0.5..2.0);
-            l_entries.insert((i, i), diag_val);
-
-            (0..i).for_each(|j| {
-                if rng.random::<Numeric>() < density {
-                    let val = rng.random_range(-Numeric::one()..Numeric::one());
-                    l_entries.insert((i, j), val);
-                }
-            });
+            l_entries.insert((i, i), rng.random_range(0.5..2.0));
+            let range = -Numeric::one()..Numeric::one();
+            let row: Vec<((usize, usize), Numeric)> = (0..i)
+                .map(|j| (j, rng.random::<Numeric>(), rng.random_range(range.clone())))
+                .filter(|(_, draw, _)| *draw < density)
+                .map(|(j, _, val)| ((i, j), val))
+                .collect();
+            l_entries.extend(row);
         });
 
         let mut l = vec![vec![Numeric::zero(); n]; n];
@@ -67,17 +66,7 @@ pub fn generate_solvable_system_seeded(
             l[i][j] = val;
         });
 
-        let a: Vec<Vec<Numeric>> = (0..n)
-            .map(|i| {
-                (0..n)
-                    .map(|j| {
-                        l[i].iter()
-                            .zip(l[j].iter())
-                            .fold(Numeric::zero(), |acc, (&lik, &ljk)| lik.mul_add(ljk, acc))
-                    })
-                    .collect()
-            })
-            .collect();
+        let a: Vec<Vec<Numeric>> = mat_self_product(&l);
 
         let x_true: Vec<Numeric> = (0..n).map(|_| rng.random_range(-5.0..5.0)).collect();
 
@@ -121,6 +110,21 @@ fn calculate_jacobian(x: &[Numeric]) -> HashMap<(usize, usize), Numeric> {
 
 fn norm(vec: &[Numeric]) -> Numeric {
     Numeric::sqrt(vec.iter().map(|val| val * val).sum())
+}
+
+/// Multiply a matrix by itself using the Frobenius inner product per entry.
+fn mat_self_product(l: &[Vec<Numeric>]) -> Vec<Vec<Numeric>> {
+    let n = l.len();
+    (0..n)
+        .map(|i| (0..n).map(|j| row_dot(l, i, j)).collect::<Vec<_>>())
+        .collect()
+}
+
+/// Frobenius inner product of rows `i` and `j`.
+fn row_dot(l: &[Vec<Numeric>], i: usize, j: usize) -> Numeric {
+    l[i].iter()
+        .zip(l[j].iter())
+        .fold(Numeric::zero(), |acc, (&lik, &ljk)| lik.mul_add(ljk, acc))
 }
 
 fn test_solver_reset<SolverT>() -> Result<(), String>

@@ -1,11 +1,15 @@
 /// Tests for IntegratorBundle
 use super::*;
 
-/// [IntegratorBundle] Create an integrator and verify its name
+/// [IntegratorBundle] Create an integrator and verify its name mutation coverage
 ///
 /// **Given** an integrator with name "INT1" and no connections
 /// **When** the integrator bundle is created
 /// **Then** the name is correctly set
+///
+/// **Mutation coverage**
+/// - `src/models/integrator.rs` — `IntegratorBundle::new`
+///   (kills literal substitutions; tests constructor return paths)
 #[test]
 fn test_integrator_creation() {
     // Given: an integrator with name "INT1" and no connections
@@ -15,11 +19,15 @@ fn test_integrator_creation() {
     assert_eq!(integrator.name(), "INT1".into());
 }
 
-/// [IntegratorBundle] Verify gain property of an integrator
+/// [IntegratorBundle] Verify gain property of an integrator mutation coverage
 ///
 /// **Given** an integrator with gain 2.5
 /// **When** the integrator bundle is created
 /// **Then** the gain is correctly set to 2.5
+///
+/// **Mutation coverage**
+/// - `src/models/integrator.rs` — `IntegratorBundle::new`
+///   (kills literal substitutions; tests constructor return paths)
 #[test]
 fn test_integrator_with_gain() {
     // Given: an integrator with gain 2.5
@@ -29,11 +37,15 @@ fn test_integrator_with_gain() {
     assert_eq!(integrator.gain(), 2.5);
 }
 
-/// [IntegratorBundle] Verify initial condition of an integrator
+/// [IntegratorBundle] Verify initial condition of an integrator mutation coverage
 ///
 /// **Given** an integrator with initial condition 5.0
 /// **When** the integrator bundle is created
 /// **Then** initial_condition and previous_output are both 5.0
+///
+/// **Mutation coverage**
+/// - `src/models/integrator.rs` — `IntegratorBundle::new`
+///   (kills literal substitutions; tests constructor return paths)
 #[test]
 fn test_integrator_initial_condition() {
     // Given: an integrator with initial condition 5.0

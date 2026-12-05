@@ -8,6 +8,10 @@ use crate::spot::*;
 /// **Given** a 3x3 matrix and 3-element vector
 /// **When** FaerSolver is created and values inserted
 /// **Then** solver has correct dimensions (3 rows, 3 cols, 3 b-vector elements)
+///
+/// **Mutation coverage**
+/// - `src/solver/faer.rs` — `FaerSolver::new`
+///   (kills MatchArm substitutions; tests matrix dimensions)
 #[test]
 fn init_solver() {
     // Given: 3x3 matrix and 3-element vector

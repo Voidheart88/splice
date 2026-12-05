@@ -92,6 +92,18 @@ pub struct RawBackend {
     prefix: String,
 }
 
+/// Build the error for an unsupported analysis type.
+fn unknown_analysis(other: &str) -> BackendError {
+    BackendError::ValidationError(format!("Unknown analysis type: {other}"))
+}
+
+/// Write each numeric as little-endian bytes, ignoring write errors.
+fn write_numerics(writer: &mut impl Write, values: impl Iterator<Item = crate::Numeric>) {
+    values.for_each(|val| {
+        let _ = writer.write_all(&val.to_le_bytes());
+    });
+}
+
 impl Backend for RawBackend {
     /// Output prepared data in binary format
     fn output_data(&self, data: OutputData) -> Result<(), BackendError> {
@@ -147,12 +159,7 @@ impl RawBackend {
             "dc" => 1u8,
             "ac" => 2u8,
             "tran" => 3u8,
-            other => {
-                return Err(BackendError::ValidationError(format!(
-                    "Unknown analysis type: {}",
-                    other
-                )));
-            }
+            other => return Err(unknown_analysis(other)),
         };
         writer.write_all(&[analysis_type])?;
 
@@ -204,17 +211,13 @@ impl RawBackend {
                 writer.write_all(&[1u8])?; // AC metadata
                 let num_freqs = frequencies.len() as u32;
                 writer.write_all(&num_freqs.to_le_bytes())?;
-                frequencies.iter().for_each(|&freq| {
-                    let _ = writer.write_all(&freq.to_le_bytes());
-                });
+                write_numerics(writer, frequencies.iter().copied());
             }
             Some(Metadata::Tran { time_points }) => {
                 writer.write_all(&[2u8])?; // TRAN metadata
                 let num_times = time_points.len() as u32;
                 writer.write_all(&num_times.to_le_bytes())?;
-                time_points.iter().for_each(|&time| {
-                    let _ = writer.write_all(&time.to_le_bytes());
-                });
+                write_numerics(writer, time_points.iter().copied());
             }
             Some(Metadata::Dc { parameter, values }) => {
                 writer.write_all(&[3u8])?; // DC metadata
@@ -223,9 +226,7 @@ impl RawBackend {
                 writer.write_all(param_bytes)?;
                 let num_values = values.len() as u32;
                 writer.write_all(&num_values.to_le_bytes())?;
-                values.iter().for_each(|&val| {
-                    let _ = writer.write_all(&val.to_le_bytes());
-                });
+                write_numerics(writer, values.iter().copied());
             }
         }
         Ok(())

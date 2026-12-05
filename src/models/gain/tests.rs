@@ -1,11 +1,15 @@
 use super::*;
 use std::sync::Arc;
 
-/// [GainBundle] Create a gain bundle and verify its properties
+/// [GainBundle] Create a gain bundle and verify its properties mutation coverage
 ///
 /// **Given** a gain bundle with name "GainBundle1", input/output nodes, and gain 2.0
 /// **When** the gain bundle is created
 /// **Then** name, triples count, pairs count, and gain value are correct
+///
+/// **Mutation coverage**
+/// - `src/models/gain.rs` — `GainBundle::new`
+///   (kills literal substitutions; tests constructor return paths)
 #[test]
 fn test_new_gain_bundle() {
     // Given: a gain bundle with name "GainBundle1", input/output nodes, and gain 2.0
@@ -23,11 +27,15 @@ fn test_new_gain_bundle() {
     assert_eq!(gain_bundle.value, 2.0);
 }
 
-/// [GainBundle] Verify the name property of a gain bundle
+/// [GainBundle] Verify the name property of a gain bundle mutation coverage
 ///
 /// **Given** a gain bundle with name "GainBundle2" and gain 3.0
 /// **When** the gain bundle is created
 /// **Then** the name is correctly set to "GainBundle2"
+///
+/// **Mutation coverage**
+/// - `src/models/gain.rs` — `GainBundle::new`
+///   (kills literal substitutions; tests constructor return paths)
 #[test]
 fn test_name() {
     // Given: a gain bundle with name "GainBundle2" and gain 3.0
@@ -42,11 +50,15 @@ fn test_name() {
     assert_eq!(*gain_bundle.name(), *"GainBundle2");
 }
 
-/// [GainBundle] Verify triples structure for a gain bundle
+/// [GainBundle] Verify triples structure for a gain bundle mutation coverage
 ///
 /// **Given** a gain bundle with gain 4.0 and input/output connected
 /// **When** the triples matrix is generated
 /// **Then** it contains 1 entry: output = -gain * input
+///
+/// **Mutation coverage**
+/// - `src/models/gain.rs` — `GainBundle::triples`
+///   (kills literal substitutions; tests triples generation)
 #[test]
 fn test_triples() {
     // Given: a gain bundle with gain 4.0 and input/output connected

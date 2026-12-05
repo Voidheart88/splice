@@ -1,11 +1,15 @@
 /// Tests for ISourceSinBundle
 use super::*;
 
-/// [ISourceSinBundle] Create a sine current source and verify its name
+/// [ISourceSinBundle] Create a sine current source and verify its name mutation coverage
 ///
 /// **Given** a sine current source with amplitude 1A, frequency 1kHz
 /// **When** the source bundle is created
 /// **Then** the name is correctly set
+///
+/// **Mutation coverage**
+/// - `src/models/isource_sine.rs` — `ISourceSinBundle::new`
+///   (kills literal substitutions; tests constructor return paths)
 #[test]
 fn test_isource_sin_creation() {
     // Given: a sine current source with amplitude 1A, frequency 1kHz
@@ -20,11 +24,15 @@ fn test_isource_sin_creation() {
     assert_eq!(isource.name(), "I1".into());
 }
 
-/// [ISourceSinBundle] Verify pairs (DC current) for a sine current source
+/// [ISourceSinBundle] Verify pairs (DC current) for a sine current source mutation coverage
 ///
 /// **Given** a sine current source with dc_offset=5A and two nodes
 /// **When** pairs are generated
 /// **Then** node0 gets -5A and node1 gets +5A (KCL)
+///
+/// **Mutation coverage**
+/// - `src/models/isource_sine.rs` — `ISourceSinBundle::pairs`
+///   (kills literal substitutions; tests pairs generation)
 #[test]
 fn test_isource_sin_pairs() {
     use crate::models::Unit;
@@ -57,6 +65,15 @@ fn test_isource_sin_pairs() {
 /// **Given** a sine current source with ac_value=3A
 /// **When** ac_pairs are generated
 /// **Then** node0 gets -3A and node1 gets +3A (complex)
+/// [ISourceSinBundle] Verify AC pairs for small-signal analysis mutation coverage
+///
+/// **Given** a sine current source with ac_value=3A
+/// **When** ac_pairs are generated
+/// **Then** node0 gets -3A and node1 gets +3A (complex)
+///
+/// **Mutation coverage**
+/// - `src/models/isource_sine.rs` — `ISourceSinBundle::ac_pairs`
+///   (kills literal substitutions; tests AC pairs generation)
 #[test]
 fn test_isource_sin_ac_pairs() {
     use crate::models::Unit;

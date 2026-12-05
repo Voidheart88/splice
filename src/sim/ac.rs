@@ -64,7 +64,7 @@ fn extract_op_voltages_from_op_result(
     op_data: &[(crate::models::Variable, Numeric)],
 ) -> Result<std::collections::HashMap<std::sync::Arc<str>, Numeric>, SimulatorError> {
     let mut voltages = std::collections::HashMap::new();
-
+    // FIXME: This can be written as an iterator
     for (var, value) in op_data {
         if var.unit() == crate::models::Unit::Volt {
             voltages.insert(var.name(), *value);
@@ -126,71 +126,27 @@ fn extract_small_signal_parameters<SO: Solver>(
     op_voltages: &std::collections::HashMap<std::sync::Arc<str>, Numeric>,
 ) -> Result<crate::sim::SmallSignalParams, SimulatorError> {
     let mut params = crate::sim::SmallSignalParams::new();
-
+    // FIXME: This can be written as an iterator and it is too complex to parse as a for loop
     for element in &simulation.elements {
         match element {
             crate::models::Element::Diode(diode) => {
-                // Handle ground nodes (None) as 0V
-                let anode_name = diode.anode().map(|v| v.name());
-                let cathode_name = diode.cathode().map(|v| v.name());
-
-                // Skip if both terminals are ground (unlikely but possible)
-                if anode_name.is_none() && cathode_name.is_none() {
-                    continue;
-                }
-
-                let v_anode = get_node_voltage(op_voltages, anode_name.clone());
-                let v_cathode = get_node_voltage(op_voltages, cathode_name.clone());
-                let v_d = v_anode - v_cathode;
-
+                let Some(v_d) = diode_voltage(diode, op_voltages) else { continue; };
                 let g_d = extract_diode_params(diode, v_d);
                 params.diode_g.insert(diode.name().to_string(), g_d);
             }
 
             crate::models::Element::Bjt0(bjt) => {
-                // Handle ground nodes (None) as 0V
-                let base_name = bjt.base().map(|v| v.name());
-                let collector_name = bjt.collector().map(|v| v.name());
-                let emitter_name = bjt.emitter().map(|v| v.name());
-
-                // Skip if all terminals are ground
-                if base_name.is_none() && collector_name.is_none() && emitter_name.is_none() {
-                    continue;
-                }
-
-                let v_base = get_node_voltage(op_voltages, base_name.clone());
-                let v_collector = get_node_voltage(op_voltages, collector_name.clone());
-                let v_emitter = get_node_voltage(op_voltages, emitter_name.clone());
-
-                let v_be = v_base - v_emitter;
-                let v_ce = v_collector - v_emitter;
+                let Some((v_be, v_ce)) = bjt_bias(bjt, op_voltages) else { continue; };
                 let ac_params = extract_bjt_params(bjt, v_be, v_ce);
                 params.bjt_params.insert(bjt.name().to_string(), ac_params);
             }
 
             crate::models::Element::Bjt1(_) => {
-                return Err(SimulatorError::CircuitError(
-                    "BJT1 devices not supported in AC analysis".to_string(),
-                ));
+                return Err(bjt1_ac_error());
             }
 
             crate::models::Element::Mos0(mos) => {
-                // Handle ground nodes (None) as 0V
-                let gate_name = mos.gate().map(|v| v.name());
-                let drain_name = mos.drain().map(|v| v.name());
-                let source_name = mos.source().map(|v| v.name());
-
-                // Skip if all terminals are ground
-                if gate_name.is_none() && drain_name.is_none() && source_name.is_none() {
-                    continue;
-                }
-
-                let v_gate = get_node_voltage(op_voltages, gate_name.clone());
-                let v_drain = get_node_voltage(op_voltages, drain_name.clone());
-                let v_source = get_node_voltage(op_voltages, source_name.clone());
-
-                let v_gs = v_gate - v_source;
-                let v_ds = v_drain - v_source;
+                let Some((v_gs, v_ds)) = mos_bias(mos, op_voltages) else { continue; };
                 let v_bs = 0.0; // Assume body connected to source
                 let ac_params = extract_mosfet_params(mos, v_gs, v_ds, v_bs);
                 params.mos_params.insert(mos.name().to_string(), ac_params);
@@ -203,23 +159,74 @@ fn extract_small_signal_parameters<SO: Solver>(
     Ok(params)
 }
 
+/// Voltage across a diode, or `None` when both terminals are grounded.
+fn diode_voltage(
+    diode: &crate::models::DiodeBundle,
+    op_voltages: &std::collections::HashMap<std::sync::Arc<str>, Numeric>,
+) -> Option<Numeric> {
+    let anode = diode.anode().map(|v| v.name());
+    let cathode = diode.cathode().map(|v| v.name());
+    if anode.is_none() && cathode.is_none() {
+        return None;
+    }
+    Some(get_node_voltage(op_voltages, anode) - get_node_voltage(op_voltages, cathode))
+}
+
+/// Base-emitter and collector-emitter bias of a BJT, or `None` when grounded.
+fn bjt_bias(
+    bjt: &crate::models::Bjt0Bundle,
+    op_voltages: &std::collections::HashMap<std::sync::Arc<str>, Numeric>,
+) -> Option<(Numeric, Numeric)> {
+    let base = bjt.base().map(|v| v.name());
+    let collector = bjt.collector().map(|v| v.name());
+    let emitter = bjt.emitter().map(|v| v.name());
+    if base.is_none() && collector.is_none() && emitter.is_none() {
+        return None;
+    }
+    let v_base = get_node_voltage(op_voltages, base);
+    let v_collector = get_node_voltage(op_voltages, collector);
+    let v_emitter = get_node_voltage(op_voltages, emitter);
+    Some((v_base - v_emitter, v_collector - v_emitter))
+}
+
+/// Gate-source and drain-source bias of a MOSFET, or `None` when grounded.
+fn mos_bias(
+    mos: &crate::models::Mos0Bundle,
+    op_voltages: &std::collections::HashMap<std::sync::Arc<str>, Numeric>,
+) -> Option<(Numeric, Numeric)> {
+    let gate = mos.gate().map(|v| v.name());
+    let drain = mos.drain().map(|v| v.name());
+    let source = mos.source().map(|v| v.name());
+    if gate.is_none() && drain.is_none() && source.is_none() {
+        return None;
+    }
+    let v_gate = get_node_voltage(op_voltages, gate);
+    let v_drain = get_node_voltage(op_voltages, drain);
+    let v_source = get_node_voltage(op_voltages, source);
+    Some((v_gate - v_source, v_drain - v_source))
+}
+
+/// Error reported when a Bjt1 device is used in AC analysis.
+fn bjt1_ac_error() -> SimulatorError {
+    SimulatorError::CircuitError("BJT1 devices not supported in AC analysis".to_string())
+}
+
 /// Linearize circuit for AC analysis
 fn linearize_circuit_for_ac<SO: Solver>(
     simulation: &mut Simulator<SO>,
     params: &crate::sim::SmallSignalParams,
 ) -> Result<(), SimulatorError> {
+    // FIXME: This can be written as an iterator and it nests too deep
     for element in simulation.elements.iter_mut() {
         match element {
             crate::models::Element::Diode(diode) => {
-                if let Some(&g) = params.diode_g.get(&diode.name().to_string()) {
-                    diode.set_ac_mode(g);
-                }
+                let name = diode.name().to_string();
+                if let Some(&g) = params.diode_g.get(&name) { diode.set_ac_mode(g); }
             }
 
             crate::models::Element::Bjt0(bjt) => {
-                if let Some(ac_params) = params.bjt_params.get(&bjt.name().to_string()) {
-                    bjt.set_ac_mode(ac_params.clone());
-                }
+                let name = bjt.name().to_string();
+                if let Some(p) = params.bjt_params.get(&name) { bjt.set_ac_mode(p.clone()); }
             }
 
             crate::models::Element::Bjt1(_bjt) => {
@@ -227,9 +234,8 @@ fn linearize_circuit_for_ac<SO: Solver>(
             }
 
             crate::models::Element::Mos0(mos) => {
-                if let Some(ac_params) = params.mos_params.get(&mos.name().to_string()) {
-                    mos.set_ac_mode(ac_params.clone());
-                }
+                let name = mos.name().to_string();
+                if let Some(p) = params.mos_params.get(&name) { mos.set_ac_mode(p.clone()); }
             }
 
             _ => {} // Linear devices unchanged

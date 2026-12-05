@@ -20,6 +20,18 @@ use crate::solver::{FaerSolver, NalgebraSolver, RSparseSolver, Solver};
 use crate::spot::Numeric;
 use num::One;
 
+/// Frobenius inner product of two vectors.
+fn dot(a: &[Numeric], b: &[Numeric]) -> Numeric {
+    a.iter()
+        .zip(b.iter())
+        .fold(Numeric::zero(), |acc, (&x, &y)| x.mul_add(y, acc))
+}
+
+/// Exponential moving average update with `n` samples.
+fn running_average(avg: Numeric, sample: Numeric, n: Numeric) -> Numeric {
+    avg + (sample - avg) / n
+}
+
 /// Configuration for stability analysis
 struct StabilityConfig {
     iterations: usize,
@@ -176,13 +188,13 @@ impl SolverStatistics {
         // Update running averages (only for non-skipped)
         let n = (self.total_tests - self.skipped) as Numeric;
         if n > 0.0 {
-            self.avg_abs_error = self.avg_abs_error + (result.abs_error - self.avg_abs_error) / n;
-            self.avg_rel_error = self.avg_rel_error + (result.rel_error - self.avg_rel_error) / n;
+            self.avg_abs_error = running_average(self.avg_abs_error, result.abs_error, n);
+            self.avg_rel_error = running_average(self.avg_rel_error, result.rel_error, n);
             self.avg_solve_time_ms =
-                self.avg_solve_time_ms + (result.solve_time_ms - self.avg_solve_time_ms) / n;
+                running_average(self.avg_solve_time_ms, result.solve_time_ms, n);
             if let Some(cond) = result.condition_number {
-                self.avg_condition_number =
-                    self.avg_condition_number + (cond - self.avg_condition_number) / n;
+                let avg = self.avg_condition_number;
+                self.avg_condition_number = running_average(avg, cond, n);
                 self.max_condition_number = self.max_condition_number.max(cond);
             }
             self.max_abs_error = self.max_abs_error.max(result.abs_error);
@@ -226,15 +238,7 @@ fn generate_test_system(
     });
 
     let a: Vec<Vec<Numeric>> = (0..n)
-        .map(|i| {
-            (0..n)
-                .map(|j| {
-                    l[i].iter()
-                        .zip(l[j].iter())
-                        .fold(Numeric::zero(), |acc, (&lik, &ljk)| lik.mul_add(ljk, acc))
-                })
-                .collect()
-        })
+        .map(|i| (0..n).map(|j| dot(&l[i], &l[j])).collect::<Vec<_>>())
         .collect();
 
     let x_true: Vec<Numeric> = (0..n)
@@ -508,12 +512,11 @@ fn save_analysis_results(
 
         if !stats.condition_distribution.is_empty() {
             writeln!(file, "  Condition Number Distribution:").unwrap();
-            stats
-                .condition_distribution
-                .iter()
-                .for_each(|(category, count)| {
-                    writeln!(file, "    {}: {}", category, count).unwrap();
-                });
+            let distribution = &stats.condition_distribution;
+            distribution.iter().for_each(|(category, count)| {
+                let line = format!("    {category}: {count}");
+                writeln!(file, "{line}").unwrap();
+            });
         }
 
         writeln!(file).unwrap();

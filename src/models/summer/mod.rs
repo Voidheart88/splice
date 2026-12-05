@@ -140,17 +140,9 @@ impl SummerBundle {
         // Build complex triples
         let output_triple = (output_idx, output_idx, ComplexNumeric::one());
 
-        let input_triples = self
-            .inputs
-            .iter()
-            .zip(self.gains.iter())
-            .map(|(input, &gain)| {
-                (
-                    output_idx,
-                    input.idx(),
-                    ComplexNumeric { re: -gain, im: 0.0 },
-                )
-            });
+        let input_triples = self.inputs.iter().zip(self.gains.iter()).map(|(input, &gain)| {
+            (output_idx, input.idx(), ComplexNumeric { re: -gain, im: 0.0 })
+        });
 
         Triples::new(
             &std::iter::once(output_triple)

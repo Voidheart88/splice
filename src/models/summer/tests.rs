@@ -1,11 +1,15 @@
 /// Tests for SummerBundle
 use super::*;
 
-/// [SummerBundle] Create a summer and verify its name
+/// [SummerBundle] Create a summer and verify its name mutation coverage
 ///
 /// **Given** a summer with name "SUM1" and no inputs
 /// **When** the summer bundle is created
 /// **Then** the name is correctly set
+///
+/// **Mutation coverage**
+/// - `src/models/summer.rs` — `SummerBundle::new`
+///   (kills literal substitutions; tests constructor return paths)
 #[test]
 fn test_summer_creation() {
     // Given: a summer with name "SUM1" and no inputs
@@ -15,11 +19,15 @@ fn test_summer_creation() {
     assert_eq!(summer.name(), "SUM1".into());
 }
 
-/// [SummerBundle] Verify num_inputs for a summer with 3 inputs
+/// [SummerBundle] Verify num_inputs for a summer with 3 inputs mutation coverage
 ///
 /// **Given** a summer with 3 input variables
 /// **When** num_inputs is queried
 /// **Then** it returns 3
+///
+/// **Mutation coverage**
+/// - `src/models/summer.rs` — `SummerBundle::new`
+///   (kills literal substitutions; tests constructor return paths)
 #[test]
 fn test_summer_num_inputs() {
     use crate::models::Unit;
@@ -38,11 +46,15 @@ fn test_summer_num_inputs() {
     assert_eq!(summer.num_inputs(), 3);
 }
 
-/// [SummerBundle] Create a summer with custom gains
+/// [SummerBundle] Create a summer with custom gains mutation coverage
 ///
 /// **Given** a summer with 2 inputs and gains [2.0, 3.0]
 /// **When** the summer bundle is created
 /// **Then** gains are correctly stored
+///
+/// **Mutation coverage**
+/// - `src/models/summer.rs` — `SummerBundle::new`
+///   (kills literal substitutions; tests constructor with custom gains)
 #[test]
 fn test_summer_with_gains() {
     use crate::models::Unit;

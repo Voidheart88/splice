@@ -51,6 +51,36 @@ pub struct SpiceComponents {
     pub options: Vec<SimulationOption>,
 }
 
+/// Accumulated state while walking a SPICE netlist.
+#[derive(Default)]
+struct SpiceState {
+    commands: Vec<SimulationCommand>,
+    options: Vec<SimulationOption>,
+    elements: Vec<Element>,
+    variables: Vec<Variable>,
+    var_map: HashMap<Arc<str>, usize>,
+}
+
+impl SpiceState {
+    fn into_simulation(self) -> Simulation {
+        Simulation {
+            commands: self.commands,
+            options: self.options,
+            elements: self.elements,
+            variables: self.variables,
+        }
+    }
+
+    fn into_components(self) -> SpiceComponents {
+        SpiceComponents {
+            elements: self.elements,
+            variables: self.variables,
+            commands: self.commands,
+            options: self.options,
+        }
+    }
+}
+
 #[derive(Debug)]
 pub struct SpiceFrontend {
     pth: String,
@@ -60,40 +90,21 @@ impl SpiceFrontend {
     /// Create a Simulation directly from SPICE code string for benchmarking
     /// This avoids the overhead of creating temporary files
     pub fn parse_spice_code(spice_code: &str) -> Result<Simulation, FrontendError> {
-        let mut commands = Vec::new();
-        let mut options = Vec::new();
-        let mut elements = Vec::new();
-        let mut variables = Vec::new();
-        let mut var_map = HashMap::new();
-
         let parse_result = SpiceParser::parse(Rule::SPICE, spice_code)?
             .next()
             .ok_or_else(|| FrontendError::ParseError("unexpected file end".into()))?;
 
         let dummy_frontend = Self { pth: String::new() };
+        let mut state = SpiceState::default();
         parse_result
             .into_inner()
             .filter(|pair| pair.as_rule() == Rule::DIRECTIVE)
-            .try_for_each(|pair| {
-                dummy_frontend.process_directive(
-                    pair,
-                    &mut commands,
-                    &mut options,
-                    &mut elements,
-                    &mut variables,
-                    &mut var_map,
-                )
-            })?;
+            .try_for_each(|pair| dummy_frontend.process_directive(pair, &mut state))?;
 
         // Ensure all element names are unique
-        validate_unique_elements(&elements)?;
+        validate_unique_elements(&state.elements)?;
 
-        Ok(Simulation {
-            commands,
-            options,
-            elements,
-            variables,
-        })
+        Ok(state.into_simulation())
     }
 }
 
@@ -146,33 +157,14 @@ impl SpiceFrontend {
 
     /// Process all directives and extract components
     fn process_directives(&self, tokens: Pair<Rule>) -> Result<SpiceComponents, FrontendError> {
-        let mut commands = Vec::new();
-        let mut options = Vec::new();
-        let mut elements = Vec::new();
-        let mut variables = Vec::new();
-        let mut var_map = HashMap::new();
-
+        let mut state = SpiceState::default();
         tokens
             .into_inner()
             .filter(|pair| pair.as_rule() == Rule::DIRECTIVE)
-            .try_for_each(|pair| {
-                self.process_directive(
-                    pair,
-                    &mut commands,
-                    &mut options,
-                    &mut elements,
-                    &mut variables,
-                    &mut var_map,
-                )
-            })?;
-
-        Ok(SpiceComponents {
-            elements,
-            variables,
-            commands,
-            options,
-        })
+            .try_for_each(|pair| self.process_directive(pair, &mut state))?;
+        Ok(state.into_components())
     }
+
     pub const fn new(pth: String) -> Self {
         Self { pth }
     }
@@ -180,20 +172,14 @@ impl SpiceFrontend {
     fn process_directive(
         &self,
         directive: Pair<Rule>,
-        commands: &mut Vec<SimulationCommand>,
-        options: &mut Vec<SimulationOption>,
-        elements: &mut Vec<Element>,
-        variables: &mut Vec<Variable>,
-        var_map: &mut HashMap<Arc<str>, usize>,
+        state: &mut SpiceState,
     ) -> Result<(), FrontendError> {
         directive
             .into_inner()
             .try_for_each(|inner| match inner.as_rule() {
-                Rule::ELEMENT => self.process_element(inner, variables, elements, var_map),
-                Rule::COMMAND => {
-                    self.process_command(inner, commands, options, elements, variables, var_map)
-                }
-                Rule::DIRECTIVE_NODE_UNITS => self.process_node_units(inner, variables, var_map),
+                Rule::ELEMENT => self.process_element(inner, state),
+                Rule::COMMAND => self.process_command(inner, state),
+                Rule::DIRECTIVE_NODE_UNITS => self.process_node_units(inner, state),
                 _ => Ok(()),
             })
     }
@@ -201,11 +187,7 @@ impl SpiceFrontend {
     fn process_command(
         &self,
         command: Pair<Rule>,
-        commands: &mut Vec<SimulationCommand>,
-        options: &mut Vec<SimulationOption>,
-        elements: &mut Vec<Element>,
-        variables: &mut Vec<Variable>,
-        var_map: &mut HashMap<Arc<str>, usize>,
+        state: &mut SpiceState,
     ) -> Result<(), FrontendError> {
         let command = command
             .into_inner()
@@ -213,15 +195,13 @@ impl SpiceFrontend {
             .ok_or_else(|| FrontendError::ParseError("Missing command in directive".into()))?;
 
         match command.as_rule() {
-            Rule::CMD_OP => self.process_op(commands),
-            Rule::CMD_DC => self.process_dc(command, commands)?,
-            Rule::CMD_AC => self.process_ac(command, commands)?,
-            Rule::CMD_TRAN => self.process_tran(command, commands)?,
-            Rule::CMD_INCLUDE => {
-                self.process_include(command, commands, options, elements, variables, var_map)?
-            }
-            Rule::CMD_OUT => self.process_out(command, options)?,
-            Rule::CMD_OPTIONS => self.process_options(command, options)?,
+            Rule::CMD_OP => self.process_op(&mut state.commands),
+            Rule::CMD_DC => self.process_dc(command, &mut state.commands)?,
+            Rule::CMD_AC => self.process_ac(command, &mut state.commands)?,
+            Rule::CMD_TRAN => self.process_tran(command, &mut state.commands)?,
+            Rule::CMD_INCLUDE => self.process_include(command, state)?,
+            Rule::CMD_OUT => self.process_out(command, &mut state.options)?,
+            Rule::CMD_OPTIONS => self.process_options(command, &mut state.options)?,
             _ => {}
         }
         Ok(())
@@ -230,11 +210,7 @@ impl SpiceFrontend {
     fn process_include(
         &self,
         command: Pair<Rule>,
-        commands: &mut Vec<SimulationCommand>,
-        options: &mut Vec<SimulationOption>,
-        elements: &mut Vec<Element>,
-        variables: &mut Vec<Variable>,
-        var_map: &mut HashMap<Arc<str>, usize>,
+        state: &mut SpiceState,
     ) -> Result<(), FrontendError> {
         let current_path = Path::new(&self.pth)
             .parent()
@@ -268,23 +244,20 @@ impl SpiceFrontend {
 
         trace!("Parse Schematic!");
         let path_str = full_path.display();
+        let empty_error = || {
+            FrontendError::ParseError(format!("Empty parse result for included file '{path_str}'"))
+        };
         let parse_result = SpiceParser::parse(Rule::SPICE, &circuit_string)
             .map_err(|e| {
                 FrontendError::PestError(format!("Parse error in included file '{path_str}': {e}"))
             })?
             .next()
-            .ok_or_else(|| {
-                FrontendError::ParseError(format!(
-                    "Empty parse result for included file '{path_str}'"
-                ))
-            })?;
+            .ok_or_else(empty_error)?;
 
         parse_result
             .into_inner()
             .filter(|pair| pair.as_rule() == Rule::DIRECTIVE)
-            .try_for_each(|pair| {
-                self.process_directive(pair, commands, options, elements, variables, var_map)
-            })?;
+            .try_for_each(|pair| self.process_directive(pair, state))?;
         Ok(())
     }
 
@@ -475,45 +448,54 @@ impl SpiceFrontend {
         // Parse .options gmin=<value> rshunt=<value>
         let params = command.into_inner();
 
-        params.into_iter().try_for_each(|param| {
-            let param_str = param.as_str();
-
-            if param_str.starts_with("gmin") {
-                // Extract value after '='
-                if let Some(eq_pos) = param_str.find('=') {
-                    let value_str = param_str[eq_pos + 1..].trim();
-                    if let Some(value) = crate::models::spice_utils::parse_spice_value(value_str) {
-                        options.push(SimulationOption::GMin(value));
-                    } else {
-                        return Err(FrontendError::ParseError(format!(
-                            "Invalid GMIN value: {value_str}"
-                        )));
-                    }
-                }
-            } else if param_str.starts_with("rshunt") {
-                // Extract value after '='
-                if let Some(eq_pos) = param_str.find('=') {
-                    let value_str = param_str[eq_pos + 1..].trim();
-                    if let Some(value) = crate::models::spice_utils::parse_spice_value(value_str) {
-                        options.push(SimulationOption::RShunt(value));
-                    } else {
-                        return Err(FrontendError::ParseError(format!(
-                            "Invalid RSHUNT value: {value_str}"
-                        )));
-                    }
-                }
-            }
-            Ok(())
-        })?;
+        params
+            .into_iter()
+            .try_for_each(|param| -> Result<(), FrontendError> {
+                Self::process_option(param.as_str(), options)?;
+                Ok(())
+            })?;
 
         Ok(())
+    }
+
+    /// Parse a single `.options` entry and push it when recognized.
+    fn process_option(
+        param_str: &str,
+        options: &mut Vec<SimulationOption>,
+    ) -> Result<(), FrontendError> {
+        let gmin = Self::parse_option_value(param_str, "gmin", "GMIN", SimulationOption::GMin)?;
+        let rshunt =
+            Self::parse_option_value(param_str, "rshunt", "RSHUNT", SimulationOption::RShunt)?;
+        if let Some(option) = gmin.or(rshunt) {
+            options.push(option);
+        }
+        Ok(())
+    }
+
+    /// Parse a `<prefix>=<value>` option, returning `None` if it does not match.
+    fn parse_option_value(
+        param_str: &str,
+        prefix: &str,
+        label: &str,
+        wrap: impl Fn(Numeric) -> SimulationOption,
+    ) -> Result<Option<SimulationOption>, FrontendError> {
+        if !param_str.starts_with(prefix) {
+            return Ok(None);
+        }
+        let Some(eq_pos) = param_str.find('=') else {
+            return Ok(None);
+        };
+        let value_str = param_str[eq_pos + 1..].trim();
+        let value = crate::models::spice_utils::parse_spice_value(value_str).ok_or_else(|| {
+            FrontendError::ParseError(format!("Invalid {label} value: {value_str}"))
+        })?;
+        Ok(Some(wrap(value)))
     }
 
     fn process_node_units(
         &self,
         command: Pair<Rule>,
-        variables: &mut [Variable],
-        var_map: &HashMap<Arc<str>, usize>,
+        state: &mut SpiceState,
     ) -> Result<(), FrontendError> {
         // Get the full text of the directive and parse it manually
         let directive_text = command.as_str();
@@ -535,54 +517,53 @@ impl SpiceFrontend {
         // Split by whitespace to get individual assignments (node=unit)
         assignments_text
             .split_whitespace()
-            .try_for_each(|assignment| {
-                // Parse node=unit
-                let parts: Vec<&str> = assignment.split('=').collect();
-
-                if parts.len() != 2 {
-                    return Err(FrontendError::ParseError(format!(
-                        "Invalid assignment format '{assignment}'. Expected 'node=unit'"
-                    )));
-                }
-
-                let node_name = parts[0].trim();
-                let unit_str = parts[1].trim();
-
-                // Validate unit
-                let unit = match unit_str {
-                    "V" => Unit::Volt,
-                    "A" => Unit::Ampere,
-                    _ => {
-                        return Err(FrontendError::ParseError(format!(
-                            "Unknown unit '{unit_str}' in .node_units. Supported units: V, A"
-                        )));
-                    }
-                };
-
-                // Check if node exists
-                let node_arc = Arc::from(node_name);
-                let node_idx = var_map.get(&node_arc).copied().ok_or_else(|| {
-                    FrontendError::ParseError(format!(
-                        "Node '{node_name}' in .node_units does not exist in the circuit"
-                    ))
-                })?;
-
-                // Update the variable's unit
-                let old_var = &variables[node_idx];
-                let new_var = old_var.with_unit(unit);
-                variables[node_idx] = new_var;
-                Ok(())
-            })?;
+            .try_for_each(|assignment| Self::apply_node_unit(state, assignment))?;
 
         Ok(())
+    }
+
+    /// Apply a `node=unit` assignment from a `.node_units` directive.
+    fn apply_node_unit(state: &mut SpiceState, assignment: &str) -> Result<(), FrontendError> {
+        let parts: Vec<&str> = assignment.split('=').collect();
+        if parts.len() != 2 {
+            return Err(FrontendError::ParseError(format!(
+                "Invalid assignment format '{assignment}'. Expected 'node=unit'"
+            )));
+        }
+
+        let node_name = parts[0].trim();
+        let unit = Self::parse_unit(parts[1].trim())?;
+
+        // Check if node exists
+        let node_arc = Arc::from(node_name);
+        let node_idx = state.var_map.get(&node_arc).copied().ok_or_else(|| {
+            FrontendError::ParseError(format!(
+                "Node '{node_name}' in .node_units does not exist in the circuit"
+            ))
+        })?;
+
+        // Update the variable's unit
+        let old_var = &state.variables[node_idx];
+        let new_var = old_var.with_unit(unit);
+        state.variables[node_idx] = new_var;
+        Ok(())
+    }
+
+    /// Map a `.node_units` unit suffix to a [`Unit`].
+    fn parse_unit(unit_str: &str) -> Result<Unit, FrontendError> {
+        match unit_str {
+            "V" => Ok(Unit::Volt),
+            "A" => Ok(Unit::Ampere),
+            _ => Err(FrontendError::ParseError(format!(
+                "Unknown unit '{unit_str}' in .node_units. Supported units: V, A"
+            ))),
+        }
     }
 
     fn process_element(
         &self,
         element: Pair<Rule>,
-        variables: &mut Vec<Variable>,
-        elements: &mut Vec<Element>,
-        var_map: &mut HashMap<Arc<str>, usize>,
+        state: &mut SpiceState,
     ) -> Result<(), FrontendError> {
         let element = element
             .into_inner()
@@ -590,27 +571,57 @@ impl SpiceFrontend {
             .ok_or_else(|| FrontendError::ParseError("Missing element in directive".into()))?;
 
         let created_element = match element.as_rule() {
-            Rule::ELE_VSOURCE_SIN => VSourceSinBundle::process(element, variables, var_map)?,
-            Rule::ELE_VSOURCE_STEP => VSourceStepBundle::process(element, variables, var_map)?,
-            Rule::ELE_VSOURCE => VSourceBundle::process(element, variables, var_map)?,
-            Rule::ELE_ISOURCE => ISourceBundle::process(element, variables, var_map)?,
-            Rule::ELE_RESISTOR => ResistorBundle::process(element, variables, var_map)?,
-            Rule::ELE_CAPACITOR => CapacitorBundle::process(element, variables, var_map)?,
-            Rule::ELE_INDUCTOR => InductorBundle::process(element, variables, var_map)?,
-            Rule::ELE_COUPLED_INDUCTORS => {
-                CoupledInductorsBundle::process(element, variables, var_map)?
+            Rule::ELE_VSOURCE_SIN => {
+                VSourceSinBundle::process(element, &mut state.variables, &mut state.var_map)?
             }
-            Rule::ELE_DIODE => DiodeBundle::process(element, variables, var_map)?,
-            Rule::ELE_MOSFET => Mos0Bundle::process(element, variables, var_map)?,
-            Rule::ELE_BJT => Bjt0Bundle::process(element, variables, var_map)?,
-            Rule::ELE_GAIN => GainBundle::process(element, variables, var_map)?,
-            Rule::ELE_VCVS => VCVSBundle::process(element, variables, var_map)?,
-            Rule::ELE_VCCS => VCCSBundle::process(element, variables, var_map)?,
-            Rule::ELE_CCCS => CCCSBundle::process(element, variables, var_map)?,
-            Rule::ELE_CCVS => CCVSBundle::process(element, variables, var_map)?,
+            Rule::ELE_VSOURCE_STEP => {
+                VSourceStepBundle::process(element, &mut state.variables, &mut state.var_map)?
+            }
+            Rule::ELE_VSOURCE => {
+                VSourceBundle::process(element, &mut state.variables, &mut state.var_map)?
+            }
+            Rule::ELE_ISOURCE => {
+                ISourceBundle::process(element, &mut state.variables, &mut state.var_map)?
+            }
+            Rule::ELE_RESISTOR => {
+                ResistorBundle::process(element, &mut state.variables, &mut state.var_map)?
+            }
+            Rule::ELE_CAPACITOR => {
+                CapacitorBundle::process(element, &mut state.variables, &mut state.var_map)?
+            }
+            Rule::ELE_INDUCTOR => {
+                InductorBundle::process(element, &mut state.variables, &mut state.var_map)?
+            }
+            Rule::ELE_COUPLED_INDUCTORS => {
+                CoupledInductorsBundle::process(element, &mut state.variables, &mut state.var_map)?
+            }
+            Rule::ELE_DIODE => {
+                DiodeBundle::process(element, &mut state.variables, &mut state.var_map)?
+            }
+            Rule::ELE_MOSFET => {
+                Mos0Bundle::process(element, &mut state.variables, &mut state.var_map)?
+            }
+            Rule::ELE_BJT => {
+                Bjt0Bundle::process(element, &mut state.variables, &mut state.var_map)?
+            }
+            Rule::ELE_GAIN => {
+                GainBundle::process(element, &mut state.variables, &mut state.var_map)?
+            }
+            Rule::ELE_VCVS => {
+                VCVSBundle::process(element, &mut state.variables, &mut state.var_map)?
+            }
+            Rule::ELE_VCCS => {
+                VCCSBundle::process(element, &mut state.variables, &mut state.var_map)?
+            }
+            Rule::ELE_CCCS => {
+                CCCSBundle::process(element, &mut state.variables, &mut state.var_map)?
+            }
+            Rule::ELE_CCVS => {
+                CCVSBundle::process(element, &mut state.variables, &mut state.var_map)?
+            }
             _ => return Ok(()),
         };
-        elements.push(created_element);
+        state.elements.push(created_element);
         Ok(())
     }
 }
@@ -629,6 +640,17 @@ pub trait ProcessSpiceElement {
     ) -> Result<Element, FrontendError>;
 }
 
+/// Fetch the next token as a string, or report a parse error with `message`.
+fn next_str<'a>(
+    inner: &mut pest::iterators::Pairs<'a, Rule>,
+    message: &str,
+) -> Result<&'a str, FrontendError> {
+    inner
+        .next()
+        .map(|pair| pair.as_str())
+        .ok_or_else(|| FrontendError::ParseError(message.to_string()))
+}
+
 impl ProcessSpiceElement for CoupledInductorsBundle {
     fn process(
         element: Pair<Rule>,
@@ -637,37 +659,20 @@ impl ProcessSpiceElement for CoupledInductorsBundle {
     ) -> Result<Element, FrontendError> {
         let mut inner = element.into_inner();
 
-        let name = inner
-            .next()
-            .ok_or_else(|| {
-                FrontendError::ParseError("Missing name in coupled inductor definition".to_string())
-            })?
-            .as_str();
-        let inductor1_name = inner
-            .next()
-            .ok_or_else(|| {
-                FrontendError::ParseError(
-                    "Missing first inductor name in coupled inductor definition".to_string(),
-                )
-            })?
-            .as_str();
-        let inductor2_name = inner
-            .next()
-            .ok_or_else(|| {
-                FrontendError::ParseError(
-                    "Missing second inductor name in coupled inductor definition".to_string(),
-                )
-            })?
-            .as_str();
-        let coupling_factor = inner
-            .next()
-            .ok_or_else(|| {
-                FrontendError::ParseError(
-                    "Missing coupling factor in coupled inductor definition".to_string(),
-                )
-            })?
-            .as_str()
-            .parse::<Numeric>()?;
+        let name = next_str(&mut inner, "Missing name in coupled inductor definition")?;
+        let inductor1_name = next_str(
+            &mut inner,
+            "Missing first inductor name in coupled inductor definition",
+        )?;
+        let inductor2_name = next_str(
+            &mut inner,
+            "Missing second inductor name in coupled inductor definition",
+        )?;
+        let coupling_factor = next_str(
+            &mut inner,
+            "Missing coupling factor in coupled inductor definition",
+        )?
+        .parse::<Numeric>()?;
 
         // Create the coupled inductors bundle
         let coupled_inductors = Self::new(

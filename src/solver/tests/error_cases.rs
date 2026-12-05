@@ -213,10 +213,11 @@ where
             // If it succeeds, check that the solution is reasonable
             // The solution should not contain NaN or infinite values
             if solution.iter().any(|val| !val.is_finite()) {
-                return Err(format!(
+                let message = format!(
                     "Solver {} produced non-finite values for ill-conditioned matrix",
                     std::any::type_name::<SolverT>()
-                ));
+                );
+                return Err(message);
             }
             Ok(())
         }

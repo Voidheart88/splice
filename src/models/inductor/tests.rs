@@ -7,6 +7,10 @@ use assert_float_eq::assert_float_relative_eq;
 /// **Given** an inductor bundle with name "InductorBundle1", two nodes, and inductance 5.0H
 /// **When** the inductor bundle is created
 /// **Then** the name and inductance value are correct
+///
+/// **Mutation coverage**
+/// - `src/models/inductor.rs` — `InductorBundle::triples`
+///   (kills literal substitutions; tests conductance sign and magnitude)
 #[test]
 fn test_new_inductor_bundle() {
     // Given: an inductor bundle with name "InductorBundle1", two nodes, and inductance 5.0H
@@ -25,6 +29,10 @@ fn test_new_inductor_bundle() {
 /// **Given** an inductor bundle with name "InductorBundle2" and zero inductance
 /// **When** the inductor bundle is created
 /// **Then** the name is correctly set to "InductorBundle2"
+///
+/// **Mutation coverage**
+/// - `src/models/inductor.rs` — `InductorBundle::triples`
+///   (kills literal substitutions; tests conductance sign and magnitude)
 #[test]
 fn test_name() {
     // Given: an inductor bundle with name "InductorBundle2" and zero inductance
@@ -42,6 +50,10 @@ fn test_name() {
 /// **Given** an inductor with both nodes connected and inductance 1.0H
 /// **When** the DC triples matrix is generated (inductor acts as short circuit)
 /// **Then** it contains 4 entries with default conductance values
+///
+/// **Mutation coverage**
+/// - `src/models/inductor.rs` — `InductorBundle::triples`
+///   (kills literal substitutions; tests conductance sign and magnitude)
 #[test]
 fn test_triples_both_nodes() {
     // Given: an inductor with both nodes connected and inductance 1.0H

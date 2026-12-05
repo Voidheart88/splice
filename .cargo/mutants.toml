@@ -1,0 +1,22 @@
+# Configuration for cargo-mutants (https://mutants.rs/).
+#
+# Run a scoped batch while working on mutation coverage:
+#   cargo mutants -f src/models/bjt/bjt0.rs --iterate -j 8
+#
+# Run the full suite in CI with sharding:
+#   cargo mutants --shard 1/4 --iterate
+#
+# Exclusions are intentionally empty at baseline. Before adding an entry,
+# document why the mutant is equivalent or untestable in
+# notes/MUTATION_TESTING.md. Prefer deleting dead code or adding a real test
+# over excluding a mutant.
+
+test_workspace = false
+timeout_multiplier = 2.0
+minimum_test_timeout = 30
+
+# Source files whose mutants should never be generated.
+exclude_globs = []
+
+# Mutant names (file, function, or replacement) that are intentionally skipped.
+exclude_re = []

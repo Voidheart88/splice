@@ -306,10 +306,12 @@ impl RSparseSolver {
 
         // Build column pointer array: p[j] = start index of column j
         let mut p = vec![0; self.cplx_sprs.n + 1];
+        // FIXME: This can be written as an iterator
         for (idx, (_, col, _)) in entries.iter().enumerate() {
             p[col + 1] = idx as isize + 1;
         }
         // Fill in gaps for empty columns
+        // FIXME: This can be written as an iterator
         for j in 0..self.cplx_sprs.n {
             if p[j + 1] == 0 {
                 p[j + 1] = p[j];
@@ -361,10 +363,12 @@ impl RSparseSolver {
 
         // Build column pointer array: p[j] = start index of column j
         let mut p = vec![0; self.sprs.n + 1];
+        // FIXME: This can be written as an iterator
         for (idx, (_, col, _)) in entries.iter().enumerate() {
             p[col + 1] = idx as isize + 1;
         }
         // Fill in gaps for empty columns
+        // FIXME: This can be written as an iterator
         for j in 0..self.sprs.n {
             if p[j + 1] == 0 {
                 p[j + 1] = p[j];

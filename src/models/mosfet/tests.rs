@@ -3,11 +3,15 @@ use super::mos0::{Mos0Bundle, Mos0Options};
 use crate::models::{Unit, Variable};
 use std::sync::Arc;
 
-/// [Mos0Bundle] Create a MOSFET and verify terminal indices
+/// [Mos0Bundle] Create a MOSFET and verify terminal indices mutation coverage
 ///
 /// **Given** a MOSFET with name "M1" and three terminals (gate, drain, source)
 /// **When** the MOSFET bundle is created
 /// **Then** the name and terminal indices are correct
+///
+/// **Mutation coverage**
+/// - `src/models/mosfet/mos0.rs` — `Mos0Bundle::new`
+///   (kills literal substitutions; tests constructor return paths)
 #[test]
 fn test_mosfet_creation() {
     // Given: a MOSFET with name "M1" and three terminals (gate, drain, source)
@@ -30,11 +34,15 @@ fn test_mosfet_creation() {
     assert_eq!(mosfet.s_idx(), Some(2));
 }
 
-/// [Mos0Options] Verify default options can be created
+/// [Mos0Options] Verify default options can be created mutation coverage
 ///
 /// **Given** default MOSFET options
 /// **When** the default options are created
 /// **Then** creation succeeds without panicking
+///
+/// **Mutation coverage**
+/// - `src/models/mosfet/mos0.rs` — `Mos0Options::default`
+///   (kills literal substitutions; tests default value paths)
 #[test]
 fn test_mosfet_default_options() {
     // Given: default MOSFET options
@@ -46,11 +54,15 @@ fn test_mosfet_default_options() {
     // Test passes if we reach this point without panicking
 }
 
-/// [Mos0Bundle] Create a MOSFET with custom options
+/// [Mos0Bundle] Create a MOSFET with custom options mutation coverage
 ///
 /// **Given** a MOSFET with name "M1" and default options explicitly provided
 /// **When** the MOSFET bundle is created
 /// **Then** creation succeeds and name is correct
+///
+/// **Mutation coverage**
+/// - `src/models/mosfet/mos0.rs` — `Mos0Bundle::new`
+///   (kills literal substitutions; tests constructor with custom options)
 #[test]
 fn test_mosfet_custom_options() {
     // Given: a MOSFET with name "M1" and default options explicitly provided

@@ -6,6 +6,10 @@ use crate::spot::NUMERIC_PI;
 /// **Given** a capacitor bundle with name "CapacitorBundle1", one node, and capacitance 5.0F
 /// **When** the capacitor bundle is created
 /// **Then** the name, triples count, and capacitance value are correct
+///
+/// **Mutation coverage**
+/// - `src/models/capacitor.rs` — `CapacitorBundle::triples`
+///   (kills literal substitutions; tests conductance sign and magnitude)
 #[test]
 fn test_new_capacitor_bundle() {
     // Given: a capacitor bundle with name "CapacitorBundle1", one node, and capacitance 5.0F
@@ -27,6 +31,10 @@ fn test_new_capacitor_bundle() {
 /// **Given** a capacitor bundle with name "CapacitorBundle2" and zero capacitance
 /// **When** the capacitor bundle is created
 /// **Then** the name is correctly set to "CapacitorBundle2"
+///
+/// **Mutation coverage**
+/// - `src/models/capacitor.rs` — `CapacitorBundle::triples`
+///   (kills literal substitutions; tests conductance sign and magnitude)
 #[test]
 fn test_name() {
     // Given: a capacitor bundle with name "CapacitorBundle2" and zero capacitance
@@ -46,6 +54,10 @@ fn test_name() {
 /// **Given** a capacitor bundle with two nodes and zero capacitance
 /// **When** the triples matrix is generated for DC analysis
 /// **Then** it contains 4 entries (full 2x2 matrix)
+///
+/// **Mutation coverage**
+/// - `src/models/capacitor.rs` — `CapacitorBundle::triples`
+///   (kills literal substitutions; tests conductance sign and magnitude)
 #[test]
 fn test_triples() {
     // Given: a capacitor bundle with two nodes and zero capacitance

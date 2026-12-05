@@ -8,6 +8,7 @@ use std::sync::Arc;
 use num::{Complex, One, Zero};
 
 use super::*;
+use crate::models::terminal_utils::symmetric_conductance_pairs;
 
 /// A structure representing a bundle of resistors.
 #[derive(Debug, Clone, PartialEq, PartialOrd)]
@@ -129,12 +130,8 @@ impl ResistorBundle {
             }
             (Some(node0_idx), Some(node1_idx)) => {
                 // Resistor connected between two nodes
-                Triples::new(&[
-                    (node0_idx, node0_idx, conductance),
-                    (node1_idx, node1_idx, conductance),
-                    (node0_idx, node1_idx, -conductance),
-                    (node1_idx, node0_idx, -conductance),
-                ])
+                let pattern = symmetric_conductance_pairs(node0_idx, node1_idx, conductance);
+                Triples::new(&pattern)
             }
             (None, None) => {
                 // This should not happen as resistors must have at least one connection

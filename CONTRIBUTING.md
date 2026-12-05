@@ -16,6 +16,29 @@ cargo test --lib models::resistor
 cargo test -- --nocapture
 ```
 
+### Mutation Testing
+
+[`cargo-mutants`](https://mutants.rs/) checks whether the tests detect small
+changes to the production code. The project tracks its mutation score and the
+remaining work in [`notes/MUTATION_TESTING.md`](notes/MUTATION_TESTING.md).
+
+```bash
+# Run the mutants for one file while adding kill tests
+cargo mutants -f src/models/controlled_sources/vccs.rs --iterate -j 8
+
+# Generate a grouped report from the latest run
+python3 scripts/mutants_report.py report --top 30 --by-phase
+
+# Verify that every uncovered function is documented or allowlisted
+python3 scripts/mutants_report.py check-docs
+```
+
+When a test is added to kill mutants, include a `**Mutation coverage**` section
+in its docstring naming the source file and `cargo-mutants` function. See the
+[docstring convention](notes/MUTATION_TESTING.md#test-docstring-convention)
+for the exact format. Do not add a test that merely executes the code: the test
+must fail for the mutant it claims to cover.
+
 ### Running Benchmarks
 
 Benchmarks use the Criterion framework. To run them:

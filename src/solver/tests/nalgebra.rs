@@ -7,6 +7,10 @@ use crate::spot::*;
 /// **Given** a 3x3 matrix pattern and b vector
 /// **When** NalgebraSolver is created and initialized
 /// **Then** rows, cols, and b_vec_len should all be 3
+///
+/// **Mutation coverage**
+/// - `src/solver/nalgebra.rs` — `NalgebraSolver::new`
+///   (kills MatchArm substitutions; tests matrix dimensions)
 #[test]
 fn init_solver() {
     // Given: a 3x3 matrix pattern and b vector

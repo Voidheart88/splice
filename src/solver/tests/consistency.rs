@@ -6,6 +6,42 @@ use crate::{
     spot::Numeric,
 };
 
+/// Full `n x n` sparsity pattern as (row, col) pairs.
+fn dense_pattern(n: usize) -> Vec<(usize, usize)> {
+    (0..n).flat_map(|r| (0..n).map(move |c| (r, c))).collect()
+}
+
+/// Assert every value in `solution` is finite.
+fn assert_all_finite(solution: &[Numeric], solver_idx: usize) {
+    solution.iter().for_each(|val| {
+        assert!(val.is_finite(), "Solver {} produced non-finite values", solver_idx);
+    });
+}
+
+/// Assert two solver outputs agree on one component.
+fn assert_close(diff: Numeric, tolerance: Numeric, solver_idx: usize, axis: &str) {
+    assert!(
+        diff < tolerance,
+        "Solver {} {axis}-value differs by {} from solver 0",
+        solver_idx,
+        diff
+    );
+}
+
+/// Insert one entry of a diagonally dominant test matrix.
+fn insert_diag_dominant(solver: &mut dyn Solver, row: usize, col: usize, size: usize) {
+    let value = if row == col { size as Numeric + 1.0 } else { 1.0 };
+    solver.insert_a(&(row, col, value));
+}
+
+/// Fill a diagonally dominant matrix and its right-hand side.
+fn fill_diag_dominant(solver: &mut dyn Solver, size: usize) {
+    (0..size).for_each(|row| {
+        (0..size).for_each(|col| insert_diag_dominant(solver, row, col, size));
+        solver.insert_b(&(row, size as Numeric + 2.0));
+    });
+}
+
 /// Test that all solvers produce consistent results for a simple 2x2 system
 fn test_simple_2x2_system() -> Result<(), String> {
     // Create a simple 2x2 system: [[2, 1], [1, 3]] * [x, y] = [5, 7]
@@ -54,18 +90,8 @@ fn test_simple_2x2_system() -> Result<(), String> {
         let x_diff = (result[0] - base_result[0]).abs();
         let y_diff = (result[1] - base_result[1]).abs();
 
-        assert!(
-            x_diff < tolerance,
-            "Solver {} x-value differs by {} from solver 0",
-            i,
-            x_diff
-        );
-        assert!(
-            y_diff < tolerance,
-            "Solver {} y-value differs by {} from solver 0",
-            i,
-            y_diff
-        );
+        assert_close(x_diff, tolerance, i, "x");
+        assert_close(y_diff, tolerance, i, "y");
     });
 
     Ok(())
@@ -101,20 +127,7 @@ fn test_simple_3x3_system() -> Result<(), String> {
     solvers.iter_mut().enumerate().for_each(|(i, solver)| {
         // Initialize the solver
         solver
-            .try_init(
-                vec![
-                    (0, 0),
-                    (0, 1),
-                    (0, 2),
-                    (1, 0),
-                    (1, 1),
-                    (1, 2),
-                    (2, 0),
-                    (2, 1),
-                    (2, 2),
-                ],
-                vec![],
-            )
+            .try_init(dense_pattern(3), vec![])
             .expect("solver init failed");
 
         // Insert matrix values - diagonal dominant for stability
@@ -212,14 +225,9 @@ fn test_ill_conditioned_consistency_helper() -> Result<(), String> {
         match result {
             Ok(solution) => {
                 // Check that solution is reasonable (finite values)
-                solution.iter().for_each(|val| {
-                    assert!(val.is_finite(), "Solver {} produced non-finite values", i);
-                });
+                assert_all_finite(&solution, i);
                 results.push(solution.clone());
-                println!(
-                    "Solver {} succeeded: x = {}, y = {}",
-                    i, solution[0], solution[1]
-                );
+                println!("Solver {i} succeeded: x = {}, y = {}", solution[0], solution[1]);
             }
             Err(SolverError::MatrixNonInvertible) => {
                 println!("Solver {} detected matrix as non-invertible", i);
@@ -251,18 +259,8 @@ fn test_ill_conditioned_consistency_helper() -> Result<(), String> {
                 let x_diff = (result[0] - base_result[0]).abs();
                 let y_diff = (result[1] - base_result[1]).abs();
 
-                assert!(
-                    x_diff < tolerance,
-                    "Solver {} x-value differs by {} from solver 0",
-                    i,
-                    x_diff
-                );
-                assert!(
-                    y_diff < tolerance,
-                    "Solver {} y-value differs by {} from solver 0",
-                    i,
-                    y_diff
-                );
+                assert_close(x_diff, tolerance, i, "x");
+                assert_close(y_diff, tolerance, i, "y");
             }
         });
     }
@@ -307,20 +305,7 @@ fn test_circuit_like_system() -> Result<(), String> {
     solvers.iter_mut().enumerate().for_each(|(i, solver)| {
         // Initialize the solver
         solver
-            .try_init(
-                vec![
-                    (0, 0),
-                    (0, 1),
-                    (0, 2),
-                    (1, 0),
-                    (1, 1),
-                    (1, 2),
-                    (2, 0),
-                    (2, 1),
-                    (2, 2),
-                ],
-                vec![],
-            )
+            .try_init(dense_pattern(3), vec![])
             .expect("solver init failed");
 
         // Insert matrix values representing the circuit
@@ -403,20 +388,9 @@ fn test_sparse_system_consistency_helper() -> Result<(), String> {
 
     solvers.iter_mut().enumerate().for_each(|(i, solver)| {
         // Initialize the solver with sparse pattern
+        let pattern = vec![(0, 0), (0, 3), (1, 1), (1, 2), (2, 1), (2, 2), (3, 0), (3, 3)];
         solver
-            .try_init(
-                vec![
-                    (0, 0),
-                    (0, 3),
-                    (1, 1),
-                    (1, 2),
-                    (2, 1),
-                    (2, 2),
-                    (3, 0),
-                    (3, 3),
-                ],
-                vec![],
-            )
+            .try_init(pattern, vec![])
             .expect("solver init failed");
 
         // Insert non-zero values
@@ -513,16 +487,7 @@ fn test_performance_consistency() {
                 .expect("solver init failed");
 
             // Fill with diagonal-dominant values
-            (0..size).for_each(|row| {
-                (0..size).for_each(|col| {
-                    if row == col {
-                        solver.insert_a(&(row, col, size as Numeric + 1.0));
-                    } else {
-                        solver.insert_a(&(row, col, 1.0));
-                    }
-                });
-                solver.insert_b(&(row, size as Numeric + 2.0));
-            });
+            fill_diag_dominant(solver.as_mut(), size);
 
             // Time the solve
             let start = Instant::now();
@@ -534,16 +499,7 @@ fn test_performance_consistency() {
                 solver.reset();
 
                 // Re-insert values (simplified for timing)
-                (0..size).for_each(|row| {
-                    (0..size).for_each(|col| {
-                        if row == col {
-                            solver.insert_a(&(row, col, (size as Numeric) + 1.0));
-                        } else {
-                            solver.insert_a(&(row, col, 1.0));
-                        }
-                    });
-                    solver.insert_b(&(row, (size as Numeric) + 2.0));
-                });
+                fill_diag_dominant(solver.as_mut(), size);
             });
 
             let duration = start.elapsed();

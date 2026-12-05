@@ -1,11 +1,15 @@
 /// Tests for ISourcePulseBundle
 use super::*;
 
-/// [ISourcePulseBundle] Create a pulse current source and verify its name
+/// [ISourcePulseBundle] Create a pulse current source and verify its name mutation coverage
 ///
 /// **Given** a pulse current source with standard pulse parameters
 /// **When** the source bundle is created
 /// **Then** the name is correctly set
+///
+/// **Mutation coverage**
+/// - `src/models/isource_pulse.rs` — `ISourcePulseBundle::new`
+///   (kills literal substitutions; tests constructor return paths)
 #[test]
 fn test_isource_pulse_creation() {
     // Given: a pulse current source with standard pulse parameters
@@ -23,11 +27,15 @@ fn test_isource_pulse_creation() {
     assert_eq!(isource.name(), "I1".into());
 }
 
-/// [ISourcePulseBundle] Verify pairs (DC current) for a pulse current source
+/// [ISourcePulseBundle] Verify pairs (DC current) for a pulse current source mutation coverage
 ///
 /// **Given** a pulse current source with initial=2A and two nodes
 /// **When** pairs are generated
 /// **Then** node0 gets -2A and node1 gets +2A (initial value)
+///
+/// **Mutation coverage**
+/// - `src/models/isource_pulse.rs` — `ISourcePulseBundle::pairs`
+///   (kills literal substitutions; tests pairs generation)
 #[test]
 fn test_isource_pulse_pairs() {
     use crate::models::Unit;

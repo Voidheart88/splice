@@ -397,6 +397,15 @@ fn test_vsource_sin_op() {
     );
 }
 
+/// Assign a measured variable value to the matching probe.
+fn assign_measurement(var: &Variable, val: Numeric, voltage: &mut Numeric, current: &mut Numeric) {
+    match var.name().as_ref() {
+        "1" => *voltage = val,
+        "V1#branch" => *current = val,
+        _ => {}
+    }
+}
+
 /// Sinusoidal Voltage Source Transient Analysis Test
 ///
 /// **Given** a circuit with a sinusoidal voltage source (DC offset 10V, amplitude 1V, frequency 1Hz) and 10Ω resistor
@@ -480,13 +489,9 @@ fn test_vsource_sin_tran() {
             let mut voltage = 0.0;
             let mut current = 0.0;
 
-            values.iter().for_each(|(var, val)| {
-                if var.name() == Arc::from("1") {
-                    voltage = *val;
-                } else if var.name() == Arc::from("V1#branch") {
-                    current = *val;
-                }
-            });
+            values
+                .iter()
+                .for_each(|(var, val)| assign_measurement(var, *val, &mut voltage, &mut current));
 
             let expected_current = -expected_voltage / resistance; // Negative because current flows into source
 

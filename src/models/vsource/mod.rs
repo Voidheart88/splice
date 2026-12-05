@@ -179,15 +179,7 @@ impl VSourceBundle {
     pub fn ac_pairs(&self) -> Pairs<ComplexNumeric, 2> {
         self.ac_value.map_or_else(
             || Pairs::new(&[]),
-            |ac_val| {
-                Pairs::new(&[(
-                    self.branch_idx(),
-                    Complex {
-                        re: ac_val,
-                        im: Numeric::zero(),
-                    },
-                )])
-            },
+            |ac_val| Pairs::new(&[(self.branch_idx(), Complex::new(ac_val, Numeric::zero()))]),
         )
     }
 

@@ -454,9 +454,9 @@ Every module should have a brief description:
 //!
 //! # Transformation Pipeline
 //!
-//! ```text
+//! text
 //! SPICE Token → VSourceBundle → MNA Matrix Entry
-//! ```
+//! 
 ```
 
 ### Function docs
@@ -472,9 +472,9 @@ Public functions need docs explaining purpose, parameters, and return:
 /// * `None` - Invalid format
 ///
 /// # Examples
-/// ```
+/// 
 /// assert_eq!(parse_value("10k"), Some(10000.0));
-/// ```
+/// 
 ```
 
 ### Examples
@@ -499,6 +499,47 @@ Use descriptive test names: `test_kicad_parse_global_labels`, not `test_gl`
 - Use descriptive assertion messages
 - Include edge cases and error conditions
 - Aim for >80% coverage on critical modules
+
+### Mutation Coverage
+
+Tests should assert exact behaviour, not merely execute code. For tests added
+or strengthened to kill [`cargo-mutants`](https://mutants.rs/) survivors, add a
+`**Mutation coverage**` section after the Given/When/Then block:
+
+```rust
+/// [VCCSBundle] Node indices preserve terminal order
+///
+/// **Given** a VCCS with positive=3, negative=5, ctrl+=7, ctrl-=9
+/// **When** `node_indices()` is called
+/// **Then** it returns `(Some(3), Some(5), Some(7), Some(9))`
+///
+/// **Mutation coverage**
+/// - `src/models/controlled_sources/vccs.rs` — `VCCSBundle::node_indices`
+///   (kills tuple-field substitutions; exact 4-tuple assertion)
+#[test]
+fn test_vccs_node_indices_preserves_terminal_order() {
+    // ...
+}
+```
+
+Rules:
+
+- One bullet per targeted function.
+- First backticked token is the source path, second is the `cargo-mutants`
+  function name exactly as shown by `cargo mutants --list`.
+- Do not use line numbers; they drift.
+- Mention the mutation classes the test kills, for example
+  “kills `/`→`*`, `/`→`%`, `+`→`-`”.
+- Tests that are not kill tests do not need the section.
+
+Check the convention with:
+
+```bash
+python3 scripts/mutants_report.py check-docs
+```
+
+The full workflow and ratchet allowlist are documented in
+[`notes/MUTATION_TESTING.md`](MUTATION_TESTING.md).
 
 ### Test Each Transformation
 
@@ -567,6 +608,12 @@ Use `cargo bench` and profiling tools to identify bottlenecks before optimizing.
 3. **For incomplete features**: Either complete them or remove the comment if the code works as-is
 
 Inline TODOs create technical debt and clutter the codebase. If something needs attention, make it trackable and actionable.
+
+**Exception — mutation-testing dead code:** when dead production code is found
+while closing a mutation-testing gap, mark it with a `FIXME:` that says it is
+dead and must be removed rather than tested. These markers are tracked in
+[`notes/MUTATION_TESTING.md`](MUTATION_TESTING.md#known-cleanup-items) and must
+be resolved in the corresponding phase.
 
 ### Known Bugs in Tests: Use `#[ignore]` with FIXME
 

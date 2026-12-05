@@ -9,6 +9,22 @@ use num::Complex;
 
 type ComplexNumeric = Complex<Numeric>;
 
+/// Four-terminal transconductance pattern for a VCCS.
+fn vccs_triples(
+    pos: usize,
+    neg: usize,
+    ctrl_pos: usize,
+    ctrl_neg: usize,
+    gm: Numeric,
+) -> Triples<ComplexNumeric, 4> {
+    Triples::new(&[
+        (pos, ctrl_pos, Complex::new(gm, 0.0)),
+        (pos, ctrl_neg, Complex::new(-gm, 0.0)),
+        (neg, ctrl_pos, Complex::new(-gm, 0.0)),
+        (neg, ctrl_neg, Complex::new(gm, 0.0)),
+    ])
+}
+
 /// Options for a voltage-controlled current source (VCCS)
 #[derive(Debug, Clone, PartialEq, PartialOrd)]
 pub struct VCCSOptions {
@@ -126,37 +142,19 @@ impl VCCSBundle {
     /// Returns the AC triples for the VCCS
     /// For AC analysis, the VCCS behaves the same as in DC since it's a linear element
     pub fn ac_triples(&self) -> Triples<ComplexNumeric, 4> {
-        if let (Some(pos_idx), Some(neg_idx), Some(ctrl_pos_idx), Some(ctrl_neg_idx)) = (
+        let terminals = (
             self.positive.as_ref().map(|v| v.idx()),
             self.negative.as_ref().map(|v| v.idx()),
             self.controlling_positive.as_ref().map(|v| v.idx()),
             self.controlling_negative.as_ref().map(|v| v.idx()),
-        ) {
+        );
+        let gm = self.options.transconductance;
+        match terminals {
             // VCCS AC contributions (same as DC since it's linear and frequency-independent)
-            Triples::new(&[
-                (
-                    pos_idx,
-                    ctrl_pos_idx,
-                    Complex::new(self.options.transconductance, 0.0),
-                ),
-                (
-                    pos_idx,
-                    ctrl_neg_idx,
-                    Complex::new(-self.options.transconductance, 0.0),
-                ),
-                (
-                    neg_idx,
-                    ctrl_pos_idx,
-                    Complex::new(-self.options.transconductance, 0.0),
-                ),
-                (
-                    neg_idx,
-                    ctrl_neg_idx,
-                    Complex::new(self.options.transconductance, 0.0),
-                ),
-            ])
-        } else {
-            Triples::new(&[])
+            (Some(pos), Some(neg), Some(ctrl_pos), Some(ctrl_neg)) => {
+                vccs_triples(pos, neg, ctrl_pos, ctrl_neg, gm)
+            }
+            _ => Triples::new(&[]),
         }
     }
 

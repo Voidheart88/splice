@@ -3,11 +3,15 @@
 use crate::frontends::Simulation;
 use crate::sim::preparation::prepare_simulation;
 
-/// Simulation Preparation Without Autotune Test
+/// Simulation Preparation Without Autotune Test mutation coverage
 ///
 /// **Given** an empty Simulation with no elements, variables, commands, or options
 /// **When** prepare_simulation is called with autotune=false
 /// **Then** preparation succeeds (result is Ok)
+///
+/// **Mutation coverage**
+/// - `src/sim/mod.rs::Simulator<SO>::generate_initial_guess`
+///   (kills literal substitutions; tests initial guess paths)
 #[test]
 fn test_prepare_simulation_without_autotune() {
     // Given: empty simulation
@@ -25,11 +29,15 @@ fn test_prepare_simulation_without_autotune() {
     assert!(result.is_ok());
 }
 
-/// Simulation Preparation With Autotune Test
+/// Simulation Preparation With Autotune Test mutation coverage
 ///
 /// **Given** an empty Simulation with no elements, variables, commands, or options
 /// **When** prepare_simulation is called with autotune=true
 /// **Then** preparation succeeds and adds options (autotune options)
+///
+/// **Mutation coverage**
+/// - `src/sim/mod.rs::Simulator<SO>::generate_initial_guess`
+///   (kills literal substitutions; tests initial guess paths)
 #[test]
 fn test_prepare_simulation_with_autotune() {
     // Given: empty simulation

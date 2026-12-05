@@ -10,11 +10,15 @@ fn var(name: &str, idx: usize) -> Variable {
     Variable::new(Arc::from(name.to_string()), Unit::Volt, idx)
 }
 
-/// [Bjt0Bundle] Create a BJT and verify its properties
+/// [Bjt0Bundle] Create a BJT and verify its properties mutation coverage
 ///
 /// **Given** a BJT with name "BJT0", three terminals (base, collector, emitter), and no custom options
 /// **When** the BJT bundle is created
 /// **Then** the name, terminal indices, and default options are correct
+///
+/// **Mutation coverage**
+/// - `src/models/bjt/bjt0.rs` — `Bjt0Bundle::new`
+///   (kills literal substitutions; tests constructor return paths)
 #[test]
 fn test_bjt0_new_and_properties() {
     // Given: a BJT with name "BJT0", three terminals (base, collector, emitter), and no custom options
@@ -79,6 +83,10 @@ fn test_bjt1_delegates_to_bjt0() {
 /// **Given** a BJT with three terminals (base, collector, emitter)
 /// **When** the triples matrix is generated for a 3-terminal device
 /// **Then** it contains 9 entries (full 3x3 Jacobian)
+///
+/// **Mutation coverage**
+/// - `src/models/bjt/bjt0.rs` — `Bjt0Bundle::triples`
+///   (kills literal substitutions; tests triples generation paths)
 #[test]
 fn test_bjt0_triples_structure() {
     // Given: a BJT with three terminals (base, collector, emitter)
@@ -97,11 +105,15 @@ fn test_bjt0_triples_structure() {
     assert_eq!(triples.len(), 9);
 }
 
-/// [Bjt1Bundle] Verify BJT1 triples match BJT0 triples
+/// [Bjt1Bundle] Verify BJT1 triples match BJT0 triples mutation coverage
 ///
 /// **Given** a BJT1 and its inner BJT0 with identical configuration
 /// **When** triples are generated for both at zero bias
 /// **Then** the triples matrices are identical
+///
+/// **Mutation coverage**
+/// - `src/models/bjt/bjt0.rs` — `Bjt0Bundle::triples`
+///   (kills literal substitutions; tests triples generation equivalence)
 #[test]
 fn test_bjt1_triples_matches_bjt0() {
     // Given: a BJT1 and its inner BJT0 with identical configuration

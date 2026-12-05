@@ -72,13 +72,8 @@ impl HtmlBackend {
             .data
             .iter()
             .map(|row| {
-                format!(
-                    "<tr>{}</tr>",
-                    row.iter()
-                        .map(|v| format!("<td>{:.6}</td>", v))
-                        .collect::<Vec<_>>()
-                        .join("")
-                )
+                let cells = row.iter().map(|v| format!("<td>{v:.6}</td>")).collect::<Vec<_>>();
+                format!("<tr>{}</tr>", cells.join(""))
             })
             .collect::<Vec<_>>()
             .join("\n        ");

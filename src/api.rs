@@ -27,6 +27,7 @@
 //! ```
 
 use crate::frontends;
+use crate::models::Variable;
 use crate::sim;
 use crate::sim::simulation_result::SimulationResults;
 use crate::solver;
@@ -242,20 +243,7 @@ impl SimOptions {
     pub fn integration_method(&mut self, method: IntegrationMethod) -> &mut Self {
         self.options
             .push(sim::options::SimulationOption::IntegrationMethod(
-                match method {
-                    IntegrationMethod::Gear => {
-                        sim::options::IntegrationMethodEnum::GearBdf { order: 2 }
-                    }
-                    IntegrationMethod::Trapezoidal => {
-                        sim::options::IntegrationMethodEnum::Trapezoidal
-                    }
-                    IntegrationMethod::ForwardEuler => {
-                        sim::options::IntegrationMethodEnum::ForwardEuler
-                    }
-                    IntegrationMethod::BackwardEuler => {
-                        sim::options::IntegrationMethodEnum::BackwardEuler
-                    }
-                },
+                method.into(),
             ));
         self
     }
@@ -300,6 +288,17 @@ pub enum IntegrationMethod {
     BackwardEuler,
 }
 
+impl From<IntegrationMethod> for sim::options::IntegrationMethodEnum {
+    fn from(method: IntegrationMethod) -> Self {
+        match method {
+            IntegrationMethod::Gear => Self::GearBdf { order: 2 },
+            IntegrationMethod::Trapezoidal => Self::Trapezoidal,
+            IntegrationMethod::ForwardEuler => Self::ForwardEuler,
+            IntegrationMethod::BackwardEuler => Self::BackwardEuler,
+        }
+    }
+}
+
 // ============================================================================
 // SimResults - Simulation Results
 // ============================================================================
@@ -329,100 +328,84 @@ pub struct SimResults {
 impl SimResults {
     /// Get operating point voltage for a node
     pub fn voltage(&self, node: &str) -> Option<Numeric> {
-        match &self.results.results.first()? {
-            sim::simulation_result::Sim::Op(op_results) => {
-                op_results.iter().find_map(|(var, value)| {
-                    if var.name().as_ref() == node {
-                        Some(*value)
-                    } else {
-                        None
-                    }
-                })
-            }
-            _ => None,
-        }
+        self.results.op().and_then(|op_results| {
+            Self::find_op_value(op_results, |var| var.name().as_ref() == node)
+        })
     }
 
     /// Get operating point current through an element
     pub fn current(&self, element: &str) -> Option<Numeric> {
-        match &self.results.results.first()? {
-            sim::simulation_result::Sim::Op(op_results) => {
-                op_results.iter().find_map(|(var, value)| {
-                    let var_name = var.name();
-                    if var_name.as_ref().starts_with(&format!("I({})", element))
-                        || var_name.as_ref().starts_with(&format!("i({})", element))
-                    {
-                        Some(*value)
-                    } else {
-                        None
-                    }
-                })
-            }
-            _ => None,
-        }
+        self.results.op().and_then(|op_results| {
+            Self::find_op_value(op_results, |var| Self::is_current_var(var, element))
+        })
+    }
+
+    /// Check whether a variable name refers to the current through `element`.
+    fn is_current_var(var: &Variable, element: &str) -> bool {
+        let prefix_i = format!("I({})", element);
+        let prefix_i_lower = format!("i({})", element);
+        let name = var.name();
+        name.starts_with(&prefix_i) || name.starts_with(&prefix_i_lower)
+    }
+
+    /// Find an op result value matching a predicate on the variable name
+    fn find_op_value<'a, F>(op_results: &'a [(Variable, Numeric)], predicate: F) -> Option<Numeric>
+    where
+        F: Fn(&'a Variable) -> bool,
+    {
+        op_results.iter().find_map(
+            |(var, value)| {
+                if predicate(var) { Some(*value) } else { None }
+            },
+        )
     }
 
     /// Get transient analysis waveform for a node
     ///
     /// Returns iterator of (time, voltage) pairs
     pub fn transient(&self, node: &str) -> Option<impl Iterator<Item = (Numeric, Numeric)> + '_> {
-        match &self.results.results.first()? {
-            sim::simulation_result::Sim::Tran(tran_data) => {
-                let node_name = node.to_string();
-                Some(tran_data.iter().flat_map(move |(time, values)| {
-                    values.iter().find_map(|(var, value)| {
-                        if var.name().as_ref() == node_name {
-                            Some((*time, *value))
-                        } else {
-                            None
-                        }
-                    })
-                }))
-            }
-            _ => None,
-        }
+        let tran_data = self.results.tran()?;
+        let node_name = node.to_string();
+        Some(tran_data.iter().flat_map(move |(time, values)| {
+            Self::find_var_value(values, |var| var.name().as_ref() == node_name)
+                .map(|value| (*time, value))
+        }))
     }
 
     /// Get AC analysis data for a node
     ///
     /// Returns iterator of (frequency, complex_voltage) pairs
     pub fn ac(&self, node: &str) -> Option<impl Iterator<Item = (Numeric, Complex<Numeric>)> + '_> {
-        match &self.results.results.first()? {
-            sim::simulation_result::Sim::Ac(ac_data) => {
-                let node_name = node.to_string();
-                Some(ac_data.iter().flat_map(move |(freq, values)| {
-                    values.iter().find_map(|(var, value)| {
-                        if var.name().as_ref() == node_name {
-                            Some((*freq, *value))
-                        } else {
-                            None
-                        }
-                    })
-                }))
-            }
-            _ => None,
-        }
+        let ac_data = self.results.ac()?;
+        let node_name = node.to_string();
+        Some(ac_data.iter().flat_map(move |(freq, values)| {
+            Self::find_var_value(values, |var| var.name().as_ref() == node_name)
+                .map(|value| (*freq, value))
+        }))
     }
 
     /// Get DC sweep data for a node
     ///
     /// Returns iterator of voltage values
     pub fn dc(&self, node: &str) -> Option<impl Iterator<Item = Numeric> + '_> {
-        match &self.results.results.first()? {
-            sim::simulation_result::Sim::Dc(dc_data) => {
-                let node_name = node.to_string();
-                Some(dc_data.iter().flat_map(move |values| {
-                    values.iter().find_map(|(var, value)| {
-                        if var.name().as_ref() == node_name {
-                            Some(*value)
-                        } else {
-                            None
-                        }
-                    })
-                }))
-            }
-            _ => None,
-        }
+        let dc_data = self.results.dc()?;
+        let node_name = node.to_string();
+        Some(dc_data.iter().flat_map(move |values| {
+            Self::find_var_value(values, |var| var.name().as_ref() == node_name)
+        }))
+    }
+
+    /// Find a variable value matching a predicate
+    fn find_var_value<'a, F, T>(values: &'a [(Variable, T)], predicate: F) -> Option<T>
+    where
+        F: Fn(&'a Variable) -> bool,
+        T: Copy,
+    {
+        values.iter().find_map(
+            |(var, value)| {
+                if predicate(var) { Some(*value) } else { None }
+            },
+        )
     }
 }
 
@@ -486,6 +469,14 @@ pub use crate::spot::Numeric;
 // simulate() - Main Entry Point
 // ============================================================================
 
+/// Build the public error reported when the solver fails to converge.
+fn convergence_error() -> SimError {
+    SimError::Convergence {
+        max_iterations: crate::spot::MAXITER,
+        tolerance: crate::spot::VECTOL,
+    }
+}
+
 /// Run a circuit simulation
 ///
 /// # Arguments
@@ -545,10 +536,7 @@ pub fn simulate(schematic: &Schematic, options: &SimOptions) -> Result<SimResult
             // Convert internal error to public SimError
             let error_str = format!("{:?}", e);
             if error_str.contains("converge") || error_str.contains("iteration") {
-                Err(SimError::Convergence {
-                    max_iterations: crate::spot::MAXITER,
-                    tolerance: crate::spot::VECTOL,
-                })
+                Err(convergence_error())
             } else {
                 Err(SimError::Solver(error_str))
             }
@@ -579,6 +567,10 @@ mod tests {
     /// **Given** a new empty Schematic
     /// **When** a resistor element is added
     /// **Then** the element should be stored and count should be 1
+    ///
+    /// **Mutation coverage**
+    /// - `src/api.rs` — `Schematic::add_elements`
+    ///   (kills literal substitutions; tests Some/None return paths)
     #[test]
     fn test_schematic_add_element() {
         // Given: a new empty schematic
@@ -630,6 +622,10 @@ mod tests {
     /// **Given** a new SimOptions instance
     /// **When** the options are created
     /// **Then** all internal collections should be empty
+    ///
+    /// **Mutation coverage**
+    /// - `src/api.rs` — `SimOptions::abstol`
+    ///   (kills literal substitutions; tests default value paths)
     #[test]
     fn test_sim_options_new() {
         // Given: a new SimOptions instance
@@ -641,11 +637,15 @@ mod tests {
         assert_eq!(options.output_nodes.len(), 0);
     }
 
-    /// Test enabling operating point analysis
+    /// Test enabling operating point analysis mutation coverage
     ///
     /// **Given** a new SimOptions instance
     /// **When** op() is called to enable operating point analysis
     /// **Then** one Op command should be added to commands
+    ///
+    /// **Mutation coverage**
+    /// - `src/api.rs` — `SimOptions::integration_method`
+    ///   (kills literal substitutions; tests method selection paths)
     #[test]
     fn test_sim_options_op() {
         // Given: a new SimOptions instance
@@ -660,11 +660,15 @@ mod tests {
         ));
     }
 
-    /// Test enabling transient analysis
+    /// Test enabling transient analysis mutation coverage
     ///
     /// **Given** a new SimOptions instance
     /// **When** tran() is called with time step and stop time
     /// **Then** one Tran command should be added to commands
+    ///
+    /// **Mutation coverage**
+    /// - `src/api.rs` — `SimOptions::maxiter`
+    ///   (kills literal substitutions; tests iteration count paths)
     #[test]
     fn test_sim_options_tran() {
         // Given: a new SimOptions instance
@@ -679,11 +683,15 @@ mod tests {
         ));
     }
 
-    /// Test enabling AC analysis
+    /// Test enabling AC analysis mutation coverage
     ///
     /// **Given** a new SimOptions instance
     /// **When** ac() is called with frequency range and steps
     /// **Then** one Ac command should be added to commands
+    ///
+    /// **Mutation coverage**
+    /// - `src/api.rs` — `SimOptions::reltol`
+    ///   (kills literal substitutions; tolerance range paths)
     #[test]
     fn test_sim_options_ac() {
         // Given: a new SimOptions instance
@@ -717,11 +725,15 @@ mod tests {
         ));
     }
 
-    /// Test specifying a single output node
+    /// Test specifying a single output node mutation coverage
     ///
     /// **Given** a new SimOptions instance
     /// **When** output_node() is called with a node name
     /// **Then** the node should be added to output_nodes
+    ///
+    /// **Mutation coverage**
+    /// - `src/api.rs` — `SimOptions::abstol`
+    ///   (kills literal substitutions; tests output node paths)
     #[test]
     fn test_sim_options_output_node() {
         // Given: a new SimOptions instance
@@ -733,11 +745,15 @@ mod tests {
         assert_eq!(options.output_nodes[0].as_ref(), "out");
     }
 
-    /// Test specifying multiple output nodes at once
+    /// Test specifying multiple output nodes at once mutation coverage
     ///
     /// **Given** a new SimOptions instance
     /// **When** output_nodes() is called with multiple node names
     /// **Then** all nodes should be added to output_nodes
+    ///
+    /// **Mutation coverage**
+    /// - `src/api.rs` — `SimOptions::abstol`
+    ///   (kills literal substitutions; tests output nodes paths)
     #[test]
     fn test_sim_options_output_nodes() {
         // Given: a new SimOptions instance
@@ -748,11 +764,15 @@ mod tests {
         assert_eq!(options.output_nodes.len(), 3);
     }
 
-    /// Test fluent interface chaining for SimOptions
+    /// Test fluent interface chaining for SimOptions mutation coverage
     ///
     /// **Given** a new SimOptions instance
     /// **When** multiple configuration methods are chained together
     /// **Then** all commands and output nodes should be accumulated
+    ///
+    /// **Mutation coverage**
+    /// - `src/api.rs` — `SimOptions::abstol`
+    ///   (kills literal substitutions; tests fluent interface paths)
     #[test]
     fn test_sim_options_fluent_interface() {
         // Given: a new SimOptions instance

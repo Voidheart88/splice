@@ -11,6 +11,12 @@ use crate::{FrontendError, Variable};
 use pest::iterators::Pair;
 use std::sync::Arc;
 
+/// Parse a summer gain string into a numeric gain.
+fn parse_gain(s: &str, name: &str) -> Result<Numeric, FrontendError> {
+    s.parse::<Numeric>()
+        .map_err(|_| FrontendError::ParseError(format!("Invalid gain '{s}' in summer block '{name}'")))
+}
+
 impl ProcessSpiceElement for SummerBundle {
     fn process(
         element: Pair<Rule>,
@@ -52,28 +58,19 @@ impl ProcessSpiceElement for SummerBundle {
             .collect();
 
         // Parse gains if provided
-        let gains = if !gain_strs.is_empty() {
+        let gains = if gain_strs.is_empty() {
+            // Default gains of 1.0
+            vec![1.0; inputs.len()]
+        } else {
             if gain_strs.len() != inputs.len() {
-                return Err(FrontendError::ParseError(format!(
-                    "Summer block '{}' has {} inputs but {} gains provided",
-                    name,
-                    inputs.len(),
-                    gain_strs.len()
-                )));
+                let (expected, found) = (inputs.len(), gain_strs.len());
+                let message = format!("Summer '{name}': {expected} inputs, {found} gains");
+                return Err(FrontendError::ParseError(message));
             }
             gain_strs
                 .iter()
-                .map(|s| {
-                    s.parse::<Numeric>().map_err(|_| {
-                        FrontendError::ParseError(format!(
-                            "Invalid gain '{s}' in summer block '{name}'"
-                        ))
-                    })
-                })
+                .map(|s| parse_gain(s, name))
                 .collect::<Result<Vec<_>, FrontendError>>()?
-        } else {
-            // Default gains of 1.0
-            vec![1.0; inputs.len()]
         };
 
         // Create the summer block

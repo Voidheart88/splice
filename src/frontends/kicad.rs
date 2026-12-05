@@ -40,6 +40,12 @@ use crate::models::{Unit, Variable};
 use crate::sim::commands::SimulationCommand;
 use crate::spot::Numeric;
 
+/// Elements and variables produced by processing a set of components.
+type ProcessedComponents = (Vec<Element>, Vec<Variable>);
+
+/// Accumulated element/variable state while processing components.
+type ComponentState = (Vec<Element>, Vec<Variable>, HashMap<Arc<str>, usize>, usize);
+
 #[derive(Parser, Debug)]
 #[grammar = "frontends/pest/kicad.pest"]
 pub struct KicadParser;
@@ -254,25 +260,60 @@ impl KicadFrontend {
         })
     }
 
+    fn extract_properties(&self, children: &[Pair<Rule>]) -> Vec<(String, String)> {
+        Self::extract_key_values(children, Rule::property)
+    }
+
+    fn extract_key_values(children: &[Pair<Rule>], rule: Rule) -> Vec<(String, String)> {
+        children
+            .iter()
+            .filter(|child| child.as_rule() == rule)
+            .filter_map(Self::key_value)
+            .collect()
+    }
+
+    fn key_value(child: &Pair<Rule>) -> Option<(String, String)> {
+        let inner: Vec<_> = child.clone().into_inner().collect();
+        if inner.len() < 2 {
+            return None;
+        }
+        Some((
+            inner[0].as_str().trim_matches('"').to_string(),
+            inner[1].as_str().trim_matches('"').to_string(),
+        ))
+    }
+
+    /// Find the first child matching `rule`, then the first inner string of that
+    /// child, trimmed of surrounding quotes.
+    fn find_inner_str(children: &[Pair<Rule>], rule: Rule) -> Option<String> {
+        children
+            .iter()
+            .find(|c| c.as_rule() == rule)
+            .and_then(|c| c.clone().into_inner().next())
+            .map(|n| n.as_str().trim_matches('"').to_string())
+    }
+
+    fn extract_pin(&self, child: &Pair<Rule>) -> Option<(String, String)> {
+        let pin_parts: Vec<_> = child.clone().into_inner().collect();
+        if pin_parts.is_empty() {
+            return None;
+        }
+        let pin_number = pin_parts[0].as_str().trim_matches('"').to_string();
+        Self::find_inner_str(&pin_parts, Rule::net).map(|net_name| (pin_number, net_name))
+    }
+
+    fn extract_pins(&self, children: &[Pair<Rule>]) -> HashMap<String, String> {
+        children
+            .iter()
+            .filter(|child| child.as_rule() == Rule::pin)
+            .filter_map(|child| self.extract_pin(child))
+            .collect()
+    }
+
     fn parse_symbol(&self, symbol: Pair<Rule>) -> Result<KicadComponent, FrontendError> {
         let children: Vec<_> = symbol.into_inner().collect();
 
-        // Collect all properties
-        let props: Vec<_> = children
-            .iter()
-            .filter(|child| child.as_rule() == Rule::property)
-            .filter_map(|child| {
-                let inner: Vec<_> = child.clone().into_inner().collect();
-                if inner.len() >= 2 {
-                    let key = inner[0].as_str().trim_matches('"').to_string();
-                    let val = inner[1].as_str().trim_matches('"').to_string();
-                    Some((key, val))
-                } else {
-                    None
-                }
-            })
-            .collect();
-
+        let props = self.extract_properties(&children);
         let reference = props
             .iter()
             .find(|(k, _)| k == "Reference")
@@ -285,29 +326,7 @@ impl KicadFrontend {
             .map(|(_, v)| v.clone())
             .unwrap_or_default();
 
-        // Extract pins
-        let pins: HashMap<String, String> = children
-            .into_iter()
-            .filter(|child| child.as_rule() == Rule::pin)
-            .filter_map(|child| {
-                let pin_parts: Vec<_> = child.into_inner().collect();
-                if pin_parts.is_empty() {
-                    return None;
-                }
-                let pin_number = pin_parts[0].as_str().trim_matches('"').to_string();
-                pin_parts
-                    .into_iter()
-                    .skip(1)
-                    .filter(|pin_child| pin_child.as_rule() == Rule::net)
-                    .find_map(|pin_child| {
-                        pin_child
-                            .into_inner()
-                            .next()
-                            .map(|n| n.as_str().trim_matches('"').to_string())
-                    })
-                    .map(|net_name| (pin_number, net_name))
-            })
-            .collect();
+        let pins = self.extract_pins(&children);
 
         Ok(KicadComponent {
             reference,
@@ -320,45 +339,29 @@ impl KicadFrontend {
         let children: Vec<_> = net.into_inner().collect();
 
         // Extract net name
-        let net_name = children
-            .iter()
-            .find(|child| child.as_rule() == Rule::name)
-            .and_then(|child| child.clone().into_inner().next())
-            .map(|n| n.as_str().trim_matches('"').to_string())
-            .unwrap_or_default();
+        let net_name = Self::find_inner_str(&children, Rule::name).unwrap_or_default();
 
         // Extract nodes
         let nodes: Vec<(String, String)> = children
             .iter()
             .filter(|child| child.as_rule() == Rule::node)
-            .filter_map(|child| {
-                let node_children: Vec<_> = child.clone().into_inner().collect();
-                let node_ref = node_children
-                    .iter()
-                    .find(|c| c.as_rule() == Rule::comp_ref)
-                    .and_then(|c| c.clone().into_inner().next())
-                    .map(|r| r.as_str().trim_matches('"').to_string())
-                    .unwrap_or_default();
-
-                let node_pin = node_children
-                    .iter()
-                    .find(|c| c.as_rule() == Rule::pin)
-                    .and_then(|c| c.clone().into_inner().next())
-                    .map(|p| p.as_str().trim_matches('"').to_string())
-                    .unwrap_or_default();
-
-                if node_ref.is_empty() {
-                    None
-                } else {
-                    Some((node_ref, node_pin))
-                }
-            })
+            .filter_map(Self::parse_net_node)
             .collect();
 
         Ok(KicadNet {
             name: net_name,
             nodes,
         })
+    }
+
+    fn parse_net_node(child: &Pair<Rule>) -> Option<(String, String)> {
+        let node_children: Vec<_> = child.clone().into_inner().collect();
+        let node_ref = Self::find_inner_str(&node_children, Rule::comp_ref).unwrap_or_default();
+        if node_ref.is_empty() {
+            return None;
+        }
+        let node_pin = Self::find_inner_str(&node_children, Rule::pin).unwrap_or_default();
+        Some((node_ref, node_pin))
     }
 
     fn parse_global_label(
@@ -409,20 +412,7 @@ impl KicadFrontend {
         let children: Vec<_> = sheet.into_inner().collect();
 
         // Extract properties
-        let props: Vec<_> = children
-            .iter()
-            .filter(|child| child.as_rule() == Rule::sheet_property)
-            .filter_map(|child| {
-                let inner: Vec<_> = child.clone().into_inner().collect();
-                if inner.len() >= 2 {
-                    let key = inner[0].as_str().trim_matches('"').to_string();
-                    let val = inner[1].as_str().trim_matches('"').to_string();
-                    Some((key, val))
-                } else {
-                    None
-                }
-            })
-            .collect();
+        let props = Self::extract_key_values(&children, Rule::sheet_property);
 
         let name = props
             .iter()
@@ -440,22 +430,21 @@ impl KicadFrontend {
         let pins: Vec<KicadSheetPin> = children
             .into_iter()
             .filter(|child| matches!(child.as_rule(), Rule::sheet_pin | Rule::pin))
-            .filter_map(|child| {
-                let pin_parts: Vec<_> = child.into_inner().collect();
-                if pin_parts.len() >= 2 {
-                    let pin_name = pin_parts[0].as_str().trim_matches('"').to_string();
-                    let elec_type = pin_parts[1].as_str().to_string();
-                    Some(KicadSheetPin {
-                        name: pin_name,
-                        electrical_type: elec_type,
-                    })
-                } else {
-                    None
-                }
-            })
+            .filter_map(Self::parse_sheet_pin)
             .collect();
 
         Ok(KicadHierarchicalSheet { name, file, pins })
+    }
+
+    fn parse_sheet_pin(child: Pair<Rule>) -> Option<KicadSheetPin> {
+        let pin_parts: Vec<_> = child.into_inner().collect();
+        if pin_parts.len() < 2 {
+            return None;
+        }
+        Some(KicadSheetPin {
+            name: pin_parts[0].as_str().trim_matches('"').to_string(),
+            electrical_type: pin_parts[1].as_str().to_string(),
+        })
     }
 
     fn parse_spice_directive(
@@ -483,30 +472,33 @@ impl KicadFrontend {
         let position = children
             .iter()
             .find(|child| child.as_rule() == Rule::at)
-            .and_then(|child| {
-                let coords: Vec<_> = child.clone().into_inner().collect();
-                if coords.len() >= 2 {
-                    let x = coords[0].as_str().parse::<Numeric>().unwrap_or(0.0);
-                    let y = coords[1].as_str().parse::<Numeric>().unwrap_or(0.0);
-                    Some((x, y))
-                } else {
-                    None
-                }
-            });
+            .and_then(Self::parse_coords);
 
         // Extract label from global_label_ref or label rule
         let label = children
             .iter()
             .filter(|child| matches!(child.as_rule(), Rule::global_label_ref | Rule::label))
-            .find_map(|child| {
-                child
-                    .clone()
-                    .into_inner()
-                    .find(|inner| inner.as_rule() == Rule::STRING)
-                    .map(|inner| inner.as_str().trim_matches('"').to_string())
-            });
+            .find_map(Self::find_string_child);
 
         Ok(KicadPowerFlag { position, label })
+    }
+
+    fn find_string_child(child: &Pair<Rule>) -> Option<String> {
+        child
+            .clone()
+            .into_inner()
+            .find(|inner| inner.as_rule() == Rule::STRING)
+            .map(|inner| inner.as_str().trim_matches('"').to_string())
+    }
+
+    fn parse_coords(at: &Pair<Rule>) -> Option<(Numeric, Numeric)> {
+        let coords: Vec<_> = at.clone().into_inner().collect();
+        if coords.len() < 2 {
+            return None;
+        }
+        let x = coords[0].as_str().parse::<Numeric>().unwrap_or(0.0);
+        let y = coords[1].as_str().parse::<Numeric>().unwrap_or(0.0);
+        Some((x, y))
     }
 
     /// Parse a no-connect marker (intentionally unconnected pin)
@@ -520,24 +512,16 @@ impl KicadFrontend {
         let no_connect_data = children
             .iter()
             .filter(|child| child.as_rule() == Rule::no_connect_pin)
-            .find_map(|child| {
-                let inner_children: Vec<_> = child.clone().into_inner().collect();
-                let component_ref = inner_children
-                    .iter()
-                    .find(|c| c.as_rule() == Rule::comp_ref)
-                    .and_then(|c| c.clone().into_inner().next())
-                    .map(|r| r.as_str().trim_matches('"').to_string());
-
-                let pin = inner_children
-                    .iter()
-                    .filter(|c| c.as_rule() == Rule::pin)
-                    .find_map(|c| c.clone().into_inner().next())
-                    .map(|p| p.as_str().trim_matches('"').to_string());
-
-                component_ref.zip(pin)
-            });
+            .find_map(Self::parse_no_connect_pin);
 
         Ok(no_connect_data.map(|(component_ref, pin)| KicadNoConnect { component_ref, pin }))
+    }
+
+    fn parse_no_connect_pin(child: &Pair<Rule>) -> Option<(String, String)> {
+        let inner_children: Vec<_> = child.clone().into_inner().collect();
+        let component_ref = Self::find_inner_str(&inner_children, Rule::comp_ref);
+        let pin = Self::find_inner_str(&inner_children, Rule::pin);
+        component_ref.zip(pin)
     }
 
     fn parse_spice_command(directive: &str) -> Result<SimulationCommand, FrontendError> {
@@ -548,51 +532,9 @@ impl KicadFrontend {
 
         match parts[0].to_lowercase().as_str() {
             ".op" => Ok(SimulationCommand::Op),
-            ".tran" => {
-                // Parse .tran parameters: .tran <tstep> <tstop>
-                if parts.len() >= 3 {
-                    let tstep = parts[1].parse::<Numeric>().unwrap_or(1e-6);
-                    let tstop = parts[2].parse::<Numeric>().unwrap_or(1e-3);
-                    Ok(SimulationCommand::Tran(tstep, tstop))
-                } else {
-                    Err(FrontendError::ParseError(
-                        ".tran requires at least 2 parameters".into(),
-                    ))
-                }
-            }
-            ".dc" => {
-                // Parse .dc parameters: .dc <src> <start> <stop> <step>
-                if parts.len() >= 5 {
-                    let src: Arc<str> = parts[1].into();
-                    let start = parts[2].parse::<Numeric>().unwrap_or(0.0);
-                    let stop = parts[3].parse::<Numeric>().unwrap_or(10.0);
-                    let step = parts[4].parse::<Numeric>().unwrap_or(1.0);
-                    Ok(SimulationCommand::Dc(src, start, stop, step, None))
-                } else {
-                    Err(FrontendError::ParseError(
-                        ".dc requires 4 parameters".into(),
-                    ))
-                }
-            }
-            ".ac" => {
-                // Parse .ac parameters: .ac <mode> <npoints> <fstart> <fstop>
-                if parts.len() >= 5 {
-                    let mode_str = parts[1].to_lowercase();
-                    let mode = match mode_str.as_str() {
-                        "dec" => crate::sim::commands::ACMode::Dec,
-                        "oct" => crate::sim::commands::ACMode::Oct,
-                        _ => crate::sim::commands::ACMode::Lin, // default to lin
-                    };
-                    let npoints = parts[2].parse::<usize>().unwrap_or(10);
-                    let fstart = parts[3].parse::<Numeric>().unwrap_or(1.0);
-                    let fstop = parts[4].parse::<Numeric>().unwrap_or(1e6);
-                    Ok(SimulationCommand::Ac(fstart, fstop, npoints, mode))
-                } else {
-                    Err(FrontendError::ParseError(
-                        ".ac requires 4 parameters".into(),
-                    ))
-                }
-            }
+            ".tran" => Self::parse_tran_command(&parts),
+            ".dc" => Self::parse_dc_command(&parts),
+            ".ac" => Self::parse_ac_command(&parts),
             _ => Err(FrontendError::ParseError(format!(
                 "Unknown SPICE command: {}",
                 parts[0]
@@ -600,79 +542,139 @@ impl KicadFrontend {
         }
     }
 
+    fn parse_tran_command(parts: &[&str]) -> Result<SimulationCommand, FrontendError> {
+        // Parse .tran parameters: .tran <tstep> <tstop>
+        if parts.len() < 3 {
+            return Err(FrontendError::ParseError(
+                ".tran requires at least 2 parameters".into(),
+            ));
+        }
+        let tstep = parts[1].parse::<Numeric>().unwrap_or(1e-6);
+        let tstop = parts[2].parse::<Numeric>().unwrap_or(1e-3);
+        Ok(SimulationCommand::Tran(tstep, tstop))
+    }
+
+    fn parse_dc_command(parts: &[&str]) -> Result<SimulationCommand, FrontendError> {
+        // Parse .dc parameters: .dc <src> <start> <stop> <step>
+        if parts.len() < 5 {
+            return Err(FrontendError::ParseError(
+                ".dc requires 4 parameters".into(),
+            ));
+        }
+        let src: Arc<str> = parts[1].into();
+        let start = parts[2].parse::<Numeric>().unwrap_or(0.0);
+        let stop = parts[3].parse::<Numeric>().unwrap_or(10.0);
+        let step = parts[4].parse::<Numeric>().unwrap_or(1.0);
+        Ok(SimulationCommand::Dc(src, start, stop, step, None))
+    }
+
+    fn parse_ac_command(parts: &[&str]) -> Result<SimulationCommand, FrontendError> {
+        // Parse .ac parameters: .ac <mode> <npoints> <fstart> <fstop>
+        if parts.len() < 5 {
+            return Err(FrontendError::ParseError(
+                ".ac requires 4 parameters".into(),
+            ));
+        }
+        let mode = match parts[1].to_lowercase().as_str() {
+            "dec" => crate::sim::commands::ACMode::Dec,
+            "oct" => crate::sim::commands::ACMode::Oct,
+            _ => crate::sim::commands::ACMode::Lin, // default to lin
+        };
+        let npoints = parts[2].parse::<usize>().unwrap_or(10);
+        let fstart = parts[3].parse::<Numeric>().unwrap_or(1.0);
+        let fstop = parts[4].parse::<Numeric>().unwrap_or(1e6);
+        Ok(SimulationCommand::Ac(fstart, fstop, npoints, mode))
+    }
+
     fn build_net_map(schematic: &KicadSchematic) -> HashMap<String, String> {
         // Log hierarchical sheet information for debugging
         // Full hierarchical support would recursively load child schematics here
-        schematic.hierarchical_sheets.iter().for_each(|sheet| {
-            trace!(
-                "Hierarchical sheet '{}': file='{}', pins={}",
-                sheet.name,
-                sheet.file,
-                sheet.pins.len()
-            );
-            sheet.pins.iter().for_each(|pin| {
-                trace!(
-                    "  Sheet pin '{}' with electrical type '{}'",
-                    pin.name, pin.electrical_type
-                );
-            });
-        });
-
-        // Log hierarchical labels for debugging
-        schematic.hierarchical_labels.iter().for_each(|hier_label| {
-            trace!(
-                "Hierarchical label '{}' with shape '{}'",
-                hier_label.name, hier_label.shape
-            );
-        });
+        schematic
+            .hierarchical_sheets
+            .iter()
+            .for_each(Self::log_sheet);
+        schematic
+            .hierarchical_labels
+            .iter()
+            .for_each(Self::log_hierarchical_label);
 
         // Combine all entries, with nets taking precedence, then components, then power flags
-        schematic
+        let net_entries = schematic
             .nets
             .iter()
-            .flat_map(|net| {
-                net.nodes.iter().map(move |(ref_name, pin_num)| {
-                    let key = format!("{ref_name}.{pin_num}");
-                    // CHECK: if this net is a global label and log its shape for debugging
-                    if Self::is_global_label(&net.name, &schematic.global_labels) {
-                        let shape = schematic
-                            .global_labels
-                            .iter()
-                            .find(|gl| gl.name == net.name)
-                            .map(|gl| gl.shape.as_str())
-                            .unwrap_or("passive");
-                        trace!("Global net '{}' with shape '{}'", net.name, shape);
-                    }
-                    (key, net.name.clone())
-                })
-            })
-            .chain(schematic.components.iter().flat_map(|comp| {
-                comp.pins.iter().map(|(pin_num, net_name)| {
-                    let key = format!("{}.{}", comp.reference, pin_num);
-                    (key, net_name.clone())
-                })
-            }))
-            .chain(schematic.power_flags.iter().filter_map(|power_flag| {
-                power_flag.label.as_ref().map(|label| {
-                    // Power flags create implicit connections to global nets
-                    // The position is used for UI rendering, but the label defines the net
-                    if let Some(pos) = power_flag.position {
-                        trace!(
-                            "Power flag at ({}, {}) connected to global net: {}",
-                            pos.0, pos.1, label
-                        );
-                    } else {
-                        trace!("Power flag connected to global net: {}", label);
-                    }
-                    (format!("PWR_{label}"), label.clone())
-                })
-            }))
+            .flat_map(|net| Self::net_entries(schematic, net));
+        let component_entries = schematic
+            .components
+            .iter()
+            .flat_map(Self::component_entries);
+        let power_flags = schematic
+            .power_flags
+            .iter()
+            .filter_map(Self::power_flag_entry);
+        net_entries
+            .chain(component_entries)
+            .chain(power_flags)
             .collect()
     }
 
-    /// CHECK: if a net name corresponds to a global label
-    fn is_global_label(net_name: &str, global_labels: &[KicadGlobalLabel]) -> bool {
-        global_labels.iter().any(|gl| gl.name == net_name)
+    fn log_sheet(sheet: &KicadHierarchicalSheet) {
+        trace!(
+            "Hierarchical sheet '{}': file='{}', pins={}",
+            sheet.name,
+            sheet.file,
+            sheet.pins.len()
+        );
+        sheet.pins.iter().for_each(|pin| {
+            trace!(
+                "  Sheet pin '{}' with electrical type '{}'",
+                pin.name, pin.electrical_type
+            );
+        });
+    }
+
+    fn log_hierarchical_label(hier_label: &KicadHierarchicalLabel) {
+        trace!(
+            "Hierarchical label '{}' with shape '{}'",
+            hier_label.name, hier_label.shape
+        );
+    }
+
+    fn net_entries(schematic: &KicadSchematic, net: &KicadNet) -> Vec<(String, String)> {
+        if let Some(gl) = schematic
+            .global_labels
+            .iter()
+            .find(|gl| gl.name == net.name)
+        {
+            trace!("Global net '{}' with shape '{}'", net.name, gl.shape);
+        }
+        net.nodes
+            .iter()
+            .map(|(ref_name, pin_num)| (format!("{ref_name}.{pin_num}"), net.name.clone()))
+            .collect()
+    }
+
+    fn component_entries(comp: &KicadComponent) -> Vec<(String, String)> {
+        comp.pins
+            .iter()
+            .map(|(pin_num, net_name)| {
+                (format!("{}.{}", comp.reference, pin_num), net_name.clone())
+            })
+            .collect()
+    }
+
+    fn power_flag_entry(power_flag: &KicadPowerFlag) -> Option<(String, String)> {
+        let label = power_flag.label.as_ref()?;
+        // Power flags create implicit connections to global nets.
+        // The position is used for UI rendering, but the label defines the net.
+        if let Some(pos) = power_flag.position {
+            trace!(
+                "Power flag at ({}, {}) connected to global net: {}",
+                pos.0, pos.1, label
+            );
+        } else {
+            trace!("Power flag connected to global net: {}", label);
+        }
+        Some((format!("PWR_{label}"), label.clone()))
     }
 
     pub fn parse_value(value: &str) -> Result<Numeric, FrontendError> {
@@ -709,90 +711,57 @@ impl KicadFrontend {
     /// Parse BJT model parameters from value string
     /// Supports: "Q2N2222" (model name) or "beta=100,is=1e-14,n=1" (parameters)
     fn parse_bjt_model(value: &str) -> Bjt0Options {
-        if !value.contains('=') {
+        let Some(params) = Self::parse_model_params(value) else {
             return Bjt0Options::default();
-        }
-
-        let params: Vec<_> = value
-            .split(',')
-            .filter_map(|part| {
-                let parts: Vec<_> = part.split('=').collect();
-                if parts.len() == 2 {
-                    let key = parts[0].trim().to_lowercase();
-                    let val = parts[1].trim().parse::<Numeric>().ok()?;
-                    Some((key, val))
-                } else {
-                    None
-                }
-            })
-            .collect();
-
-        let is_val = params
-            .iter()
-            .find(|(k, _)| k == "is")
-            .map(|(_, v)| *v)
-            .unwrap_or(1e-14);
-
-        let n_val = params
-            .iter()
-            .find(|(k, _)| k == "n")
-            .map(|(_, v)| *v)
-            .unwrap_or(1.0);
-
-        let beta_val = params
-            .iter()
-            .find(|(k, _)| matches!(k.as_str(), "beta" | "bf"))
-            .map(|(_, v)| *v)
-            .unwrap_or(100.0);
-
-        let va_val = params
-            .iter()
-            .find(|(k, _)| matches!(k.as_str(), "va" | "vaf"))
-            .map(|(_, v)| *v)
-            .unwrap_or(100.0);
+        };
 
         Bjt0Options {
-            is: is_val,
-            n: n_val,
-            beta: beta_val,
-            early_voltage: va_val,
+            is: Self::param_or(&params, &["is"], 1e-14),
+            n: Self::param_or(&params, &["n"], 1.0),
+            beta: Self::param_or(&params, &["beta", "bf"], 100.0),
+            early_voltage: Self::param_or(&params, &["va", "vaf"], 100.0),
         }
     }
 
     /// Parse MOSFET model parameters from value string
     /// Supports: "IRF540" (model name) or "kp=118e-6,vt0=0.43" (parameters)
     fn parse_mosfet_model(value: &str) -> crate::models::mosfet::Mos0Options {
-        if !value.contains('=') {
+        let Some(params) = Self::parse_model_params(value) else {
             return crate::models::mosfet::Mos0Options::default();
+        };
+        let kp = Self::param_or(&params, &["kp"], 118e-6);
+        let vt0 = Self::param_or(&params, &["vt0", "vto", "vt"], 0.43);
+        crate::models::mosfet::Mos0Options::new(kp, vt0)
+    }
+
+    /// Parse a `key=value` model parameter, or `None` when the format is invalid.
+    fn parse_param(part: &str) -> Option<(String, Numeric)> {
+        let parts: Vec<_> = part.split('=').collect();
+        if parts.len() != 2 {
+            return None;
         }
+        let key = parts[0].trim().to_lowercase();
+        let val = parts[1].trim().parse::<Numeric>().ok()?;
+        Some((key, val))
+    }
 
-        let params: Vec<_> = value
-            .split(',')
-            .filter_map(|part| {
-                let parts: Vec<_> = part.split('=').collect();
-                if parts.len() == 2 {
-                    let key = parts[0].trim().to_lowercase();
-                    let val = parts[1].trim().parse::<Numeric>().ok()?;
-                    Some((key, val))
-                } else {
-                    None
-                }
-            })
-            .collect();
+    /// Parse all comma-separated model parameters, or `None` when the value is
+    /// a bare model name rather than a parameter list.
+    fn parse_model_params(value: &str) -> Option<Vec<(String, Numeric)>> {
+        if !value.contains('=') {
+            return None;
+        }
+        Some(value.split(',').filter_map(Self::parse_param).collect())
+    }
 
-        let kp_val = params
+    /// Look up the first parameter matching any of `names`, falling back to
+    /// `default`.
+    fn param_or(params: &[(String, Numeric)], names: &[&str], default: Numeric) -> Numeric {
+        params
             .iter()
-            .find(|(k, _)| k == "kp")
+            .find(|(k, _)| names.contains(&k.as_str()))
             .map(|(_, v)| *v)
-            .unwrap_or(118e-6);
-
-        let vt0_val = params
-            .iter()
-            .find(|(k, _)| matches!(k.as_str(), "vt0" | "vto" | "vt"))
-            .map(|(_, v)| *v)
-            .unwrap_or(0.43);
-
-        crate::models::mosfet::Mos0Options::new(kp_val, vt0_val)
+            .unwrap_or(default)
     }
 
     fn get_node_name(ref_name: &str, pin: &str, net_map: &HashMap<String, String>) -> String {
@@ -865,10 +834,9 @@ impl KicadFrontend {
             'F' => Self::process_cccs(comp, net_map, elements, variables, var_map, node_idx),
             'H' => Self::process_ccvs(comp, net_map, elements, variables, var_map, node_idx),
             '#' => {
-                trace!(
-                    "Recognized power symbol: {} (value: {})",
-                    comp.reference, comp.value
-                );
+                let reference = comp.reference.clone();
+                let value = comp.value.clone();
+                trace!("Recognized power symbol: {} (value: {})", reference, value);
                 Ok(())
             }
             _ => {
@@ -1357,25 +1325,33 @@ impl KicadFrontend {
         &self,
         schematic: &KicadSchematic,
         net_map: &HashMap<String, String>,
-    ) -> Result<(Vec<Element>, Vec<Variable>), FrontendError> {
+    ) -> Result<ProcessedComponents, FrontendError> {
+        let initial = (Vec::new(), Vec::new(), HashMap::new(), 0usize);
         schematic
             .components
             .iter()
-            .try_fold(
-                (Vec::new(), Vec::new(), HashMap::new(), 0usize),
-                |(mut elements, mut variables, mut var_map, mut node_idx), comp| {
-                    Self::process_component(
-                        comp,
-                        net_map,
-                        &schematic.no_connects,
-                        &mut elements,
-                        &mut variables,
-                        &mut var_map,
-                        &mut node_idx,
-                    )?;
-                    Ok((elements, variables, var_map, node_idx))
-                },
-            )
+            .try_fold(initial, |state, comp| {
+                Self::accumulate_component(state, comp, net_map, &schematic.no_connects)
+            })
             .map(|(elements, variables, _, _)| (elements, variables))
+    }
+
+    fn accumulate_component(
+        state: ComponentState,
+        comp: &KicadComponent,
+        net_map: &HashMap<String, String>,
+        no_connects: &HashSet<KicadNoConnect>,
+    ) -> Result<ComponentState, FrontendError> {
+        let (mut elements, mut variables, mut var_map, mut node_idx) = state;
+        Self::process_component(
+            comp,
+            net_map,
+            no_connects,
+            &mut elements,
+            &mut variables,
+            &mut var_map,
+            &mut node_idx,
+        )?;
+        Ok((elements, variables, var_map, node_idx))
     }
 }

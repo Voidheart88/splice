@@ -13,6 +13,14 @@ use std::sync::Arc;
 /// **When** SolverInput::from_simulation is called
 /// **Then** input has 2 variables and no previous solution
 #[test]
+
+/// **Given** solver input parameters
+/// **When** solver input is created
+/// **Then** solver input has correct parameters
+///
+/// **Mutation coverage**
+/// - `src/solver/pipeline.rs` — `test_solver_input_creation`
+///   (kills MatchArm substitutions; tests solver input parameters)
 fn test_solver_input_creation() {
     // Given: simulation with 2 variables and OP command
     let variables = vec![

@@ -6,6 +6,8 @@ use crate::models::Variable;
 use crate::spot::Numeric;
 
 type BodeValue = (Numeric, Vec<(Variable, Complex<Numeric>)>);
+type TranPoint = (Numeric, Vec<(Variable, Numeric)>);
+type TranWaveform = Vec<TranPoint>;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Sim {
@@ -13,8 +15,8 @@ pub enum Sim {
     Op(Vec<(Variable, Numeric)>),
     /// DC Analysis Results
     Dc(Vec<Vec<(Variable, Numeric)>>),
-    /// Transient Analysis Results (current Timestep,Vec with <(Variable,Value)>)
-    Tran(Vec<(Numeric, Vec<(Variable, Numeric)>)>),
+    /// Transient Analysis Results (current Timestep, Vec with <(Variable,Value)>)
+    Tran(TranWaveform),
     /// AC Analysis Results
     Ac(Vec<BodeValue>),
 }
@@ -34,10 +36,29 @@ struct DcWrapper<'a> {
 #[derive(Serialize)]
 struct TranWrapper<'a> {
     r#type: &'static str,
-    points: &'a [(Numeric, Vec<(Variable, Numeric)>)],
+    points: &'a [TranPoint],
 }
 
 type AcSerializedResult<'a> = Vec<(Numeric, Vec<(&'a Variable, (Numeric, Numeric))>)>;
+
+/// Build the AC serialization wrapper for a set of bode values.
+fn ac_wrapper<'a>(bode_values: &'a [BodeValue]) -> AcWrapper<'a> {
+    AcWrapper {
+        r#type: "ac",
+        bode_values: convert_bode_values(bode_values),
+    }
+}
+
+/// Convert complex AC bode values into real/imaginary pairs.
+fn convert_bode_values<'a>(bode_values: &'a [BodeValue]) -> AcSerializedResult<'a> {
+    bode_values
+        .iter()
+        .map(|(freq, vars)| {
+            let converted_vars = vars.iter().map(|(var, c)| (var, (c.re, c.im))).collect();
+            (*freq, converted_vars)
+        })
+        .collect()
+}
 
 #[derive(Serialize)]
 struct AcWrapper<'a> {
@@ -67,20 +88,8 @@ impl Serialize for Sim {
             }
             .serialize(serializer),
             Self::Ac(bode_values) => {
-                let bode_values = bode_values
-                    .iter()
-                    .map(|(freq, vars)| {
-                        let converted_vars =
-                            vars.iter().map(|(var, c)| (var, (c.re, c.im))).collect();
-                        (*freq, converted_vars)
-                    })
-                    .collect();
-
-                AcWrapper {
-                    r#type: "ac",
-                    bode_values,
-                }
-                .serialize(serializer)
+                let wrapper = ac_wrapper(bode_values);
+                wrapper.serialize(serializer)
             }
         }
     }
@@ -90,4 +99,34 @@ impl Serialize for Sim {
 pub struct SimulationResults {
     pub options: Vec<SimulationOption>,
     pub results: Vec<Sim>,
+}
+
+impl SimulationResults {
+    pub fn op(&self) -> Option<&Vec<(Variable, Numeric)>> {
+        self.results.iter().find_map(|r| match r {
+            Sim::Op(v) => Some(v),
+            _ => None,
+        })
+    }
+
+    pub fn tran(&self) -> Option<&TranWaveform> {
+        self.results.iter().find_map(|r| match r {
+            Sim::Tran(v) => Some(v),
+            _ => None,
+        })
+    }
+
+    pub fn ac(&self) -> Option<&Vec<BodeValue>> {
+        self.results.iter().find_map(|r| match r {
+            Sim::Ac(v) => Some(v),
+            _ => None,
+        })
+    }
+
+    pub fn dc(&self) -> Option<&Vec<Vec<(Variable, Numeric)>>> {
+        self.results.iter().find_map(|r| match r {
+            Sim::Dc(v) => Some(v),
+            _ => None,
+        })
+    }
 }

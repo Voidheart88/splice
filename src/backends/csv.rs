@@ -1,6 +1,17 @@
 use super::{Backend, OutputData};
 use crate::BackendError;
 
+/// Build a validation error for unexpected analysis metadata.
+fn metadata_error(analysis: &str, expected: &str, got: &impl std::fmt::Debug) -> BackendError {
+    let message = format!("{analysis} analysis requires {expected} metadata, got {got:?}");
+    BackendError::ValidationError(message)
+}
+
+/// Build a validation error for missing analysis metadata.
+fn missing_metadata(message: &str) -> BackendError {
+    BackendError::ValidationError(message.to_string())
+}
+
 /// A backend for outputting simulation results as CSV.
 #[derive(Default)]
 pub struct CsvBackend {}
@@ -43,13 +54,8 @@ impl CsvBackend {
 
         // Print data
         data.data.iter().for_each(|row| {
-            println!(
-                "{}",
-                row.iter()
-                    .map(|v| format!("{v}"))
-                    .collect::<Vec<_>>()
-                    .join(",")
-            )
+            let values: Vec<String> = row.iter().map(|v| format!("{v}")).collect();
+            println!("{}", values.join(","));
         });
 
         Ok(())
@@ -66,17 +72,8 @@ impl CsvBackend {
             Some(crate::backends::pipeline::Metadata::Dc { parameter, values }) => {
                 (parameter.as_str(), values.as_slice())
             }
-            Some(other) => {
-                return Err(BackendError::ValidationError(format!(
-                    "DC analysis requires Dc metadata, got {:?}",
-                    other
-                )));
-            }
-            None => {
-                return Err(BackendError::ValidationError(
-                    "DC analysis requires metadata with sweep parameter".to_string(),
-                ));
-            }
+            Some(other) => return Err(metadata_error("DC", "Dc", other)),
+            None => return Err(missing_metadata("DC sweep parameter missing")),
         };
 
         // Print header with sweep parameter
@@ -105,17 +102,8 @@ impl CsvBackend {
         // Get frequencies from metadata
         let frequencies = match &data.metadata {
             Some(crate::backends::pipeline::Metadata::Ac { frequencies }) => frequencies,
-            Some(other) => {
-                return Err(BackendError::ValidationError(format!(
-                    "AC analysis requires Ac metadata, got {:?}",
-                    other
-                )));
-            }
-            None => {
-                return Err(BackendError::ValidationError(
-                    "AC analysis requires metadata with frequencies".to_string(),
-                ));
-            }
+            Some(other) => return Err(metadata_error("AC", "Ac", other)),
+            None => return Err(missing_metadata("AC frequencies missing")),
         };
 
         // Print header
@@ -144,17 +132,8 @@ impl CsvBackend {
         // Get time points from metadata
         let time_points = match &data.metadata {
             Some(crate::backends::pipeline::Metadata::Tran { time_points }) => time_points,
-            Some(other) => {
-                return Err(BackendError::ValidationError(format!(
-                    "TRAN analysis requires Tran metadata, got {:?}",
-                    other
-                )));
-            }
-            None => {
-                return Err(BackendError::ValidationError(
-                    "TRAN analysis requires metadata with time points".to_string(),
-                ));
-            }
+            Some(other) => return Err(metadata_error("TRAN", "Tran", other)),
+            None => return Err(missing_metadata("TRAN time points missing")),
         };
 
         // Print header

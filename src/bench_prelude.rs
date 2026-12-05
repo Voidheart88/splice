@@ -58,15 +58,7 @@ pub fn generate_solvable_system(
     });
 
     let a: Vec<Vec<Numeric>> = (0..n)
-        .map(|i| {
-            (0..n)
-                .map(|j| {
-                    l[i].iter()
-                        .zip(l[j].iter())
-                        .fold(Numeric::zero(), |acc, (&lik, &ljk)| lik.mul_add(ljk, acc))
-                })
-                .collect()
-        })
+        .map(|i| (0..n).map(|j| dot_row(&l, i, j)).collect::<Vec<_>>())
         .collect();
 
     let x_true: Vec<Numeric> = (0..n)
@@ -83,6 +75,51 @@ pub fn generate_solvable_system(
         .collect();
 
     (a, b, x_true)
+}
+
+/// Frobenius inner product of rows `i` and `j`.
+fn dot_row(l: &[Vec<Numeric>], i: usize, j: usize) -> Numeric {
+    l[i].iter()
+        .zip(l[j].iter())
+        .fold(Numeric::zero(), |acc, (&lik, &ljk)| lik.mul_add(ljk, acc))
+}
+
+/// Push a 1kΩ resistor between two node indices.
+fn push_resistor(elements: &mut Vec<SerdeElement>, name: String, node0: usize, node1: usize) {
+    elements.push(SerdeElement::Resistor(SerdeResistor {
+        name,
+        node0: node0.to_string(),
+        node1: node1.to_string(),
+        value: 1000.0,
+    }));
+}
+
+/// Expand one grid row into horizontal and vertical resistors.
+fn expand_row(
+    elements: Vec<SerdeElement>,
+    node_counter: usize,
+    row: usize,
+    rows: usize,
+    cols: usize,
+) -> (Vec<SerdeElement>, usize) {
+    let (mut elements, node_counter) =
+        (0..cols).fold((elements, node_counter), |(mut elements, mut node_counter), col| {
+            let current_node = if row == 0 && col == 0 { 1 } else { node_counter - 1 };
+            let next_node = if col == cols - 1 { 0 } else { node_counter };
+
+            if next_node != 0 {
+                push_resistor(&mut elements, format!("R{row}_{col}"), current_node, next_node);
+                node_counter += 1;
+            }
+            (elements, node_counter)
+        });
+
+    if row < rows - 1 {
+        let start_node = if row == 0 { 1 } else { node_counter - cols };
+        push_resistor(&mut elements, format!("Rvert_{row}"), start_node, node_counter);
+    }
+
+    (elements, node_counter)
 }
 
 /// Generate a simple RC circuit for benchmarking
@@ -146,13 +183,10 @@ pub fn create_medium_circuit(size: usize) -> SerdeCircuit {
 
     let resistors: Vec<_> = (1..=size)
         .map(|i| {
+            let node0 = if i == 1 { "n1".to_string() } else { format!("n{i}") };
             SerdeElement::Resistor(SerdeResistor {
                 name: format!("R{i}"),
-                node0: if i == 1 {
-                    "n1".to_string()
-                } else {
-                    format!("n{i}")
-                },
+                node0,
                 node1: format!("n{}", i + 1),
                 value: 1000.0,
             })
@@ -206,41 +240,7 @@ pub fn create_large_circuit(rows: usize, cols: usize) -> SerdeCircuit {
     // Create resistor grid using fold to thread node_counter state
     let (grid_resistors, _) =
         (0..rows).fold((Vec::new(), 2usize), |(elements, node_counter), row| {
-            let (mut elements, node_counter) = (0..cols).fold(
-                (elements, node_counter),
-                |(mut elements, mut node_counter), col| {
-                    let current_node = if row == 0 && col == 0 {
-                        1
-                    } else {
-                        node_counter - 1
-                    };
-                    let next_node = if col == cols - 1 { 0 } else { node_counter };
-
-                    if next_node != 0 {
-                        elements.push(SerdeElement::Resistor(SerdeResistor {
-                            name: format!("R{}_{}", row, col),
-                            node0: current_node.to_string(),
-                            node1: next_node.to_string(),
-                            value: 1000.0,
-                        }));
-                        node_counter += 1;
-                    }
-                    (elements, node_counter)
-                },
-            );
-
-            if row < rows - 1 {
-                let start_node = if row == 0 { 1 } else { node_counter - cols };
-                let end_node = node_counter;
-                elements.push(SerdeElement::Resistor(SerdeResistor {
-                    name: format!("Rvert_{}", row),
-                    node0: start_node.to_string(),
-                    node1: end_node.to_string(),
-                    value: 1000.0,
-                }));
-            }
-
-            (elements, node_counter)
+            expand_row(elements, node_counter, row, rows, cols)
         });
 
     let elements: Vec<_> = std::iter::once(voltage_source)

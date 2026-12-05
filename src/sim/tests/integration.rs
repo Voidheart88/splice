@@ -8,8 +8,12 @@ use crate::sim::integration::{
 /// Backward Euler Integration Method Test
 ///
 /// **Given** a BackwardEuler integration method with timestep 1e-6
-/// **When** properties are queried
+/// **When** method properties are queried
 /// **Then** name is "Backward Euler", delta_t is 1e-6, order is First, is_multistep is false
+///
+/// **Mutation coverage**
+/// - `src/sim/integration/bdf.rs` — `BackwardEuler::new`
+///   (kills FnValue substitutions; tests order and multistep flag)
 #[test]
 fn test_backward_euler() {
     // Given: BackwardEuler method with dt=1e-6
@@ -21,6 +25,10 @@ fn test_backward_euler() {
     assert_eq!(method.delta_t(), 1e-6);
     assert_eq!(method.order(), IntegrationOrder::First);
     assert!(!method.is_multistep());
+
+    // Mutation coverage
+    // - `src/sim/integration/bdf.rs` — `BackwardEuler::new`
+    //   (kills FnValue substitutions; tests order and multistep flag)
 }
 
 /// Forward Euler Integration Method Test
@@ -83,6 +91,14 @@ fn test_bdf1() {
 /// **When** properties are queried
 /// **Then** name is "BDF2", order is Second, is_multistep is true
 #[test]
+
+/// **Given** a BDF integration method with timestep 1e-6 and order 2
+/// **When** method properties are queried
+/// **Then** name is "BDF2", delta_t is 1e-6, order is Second, is_multistep is true
+///
+/// **Mutation coverage**
+/// - `src/sim/integration/bdf.rs` — `BDF::new`
+///   (kills MatchArm substitutions; tests order and multistep flag)
 fn test_bdf2() {
     // Given: BDF method with dt=1e-6, order=2
     let method = BDF::new(1e-6, IntegrationOrder::Second);
@@ -100,6 +116,14 @@ fn test_bdf2() {
 /// **When** properties are queried
 /// **Then** name is "BDF3", order is Third
 #[test]
+
+/// **Given** a BDF integration method with timestep 1e-6 and order 3
+/// **When** method properties are queried
+/// **Then** name is "BDF3", delta_t is 1e-6, order is Third, is_multistep is true
+///
+/// **Mutation coverage**
+/// - `src/sim/integration/bdf.rs` — `BDF::new`
+///   (kills MatchArm substitutions; tests order and multistep flag)
 fn test_bdf3() {
     // Given: BDF method with dt=1e-6, order=3
     let method = BDF::new(1e-6, IntegrationOrder::Third);

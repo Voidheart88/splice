@@ -18,6 +18,22 @@ pub struct FlakyTestLogger {
     enabled: bool,
 }
 
+/// Track the worst error across compared solution pairs.
+fn update_max_errors(
+    max_abs_error: &mut Numeric,
+    max_rel_error: &mut Numeric,
+    max_error_idx: &mut usize,
+    abs_error: Numeric,
+    rel_error: Numeric,
+    idx: usize,
+) {
+    if abs_error > *max_abs_error {
+        *max_abs_error = abs_error;
+        *max_rel_error = rel_error;
+        *max_error_idx = idx;
+    }
+}
+
 impl FlakyTestLogger {
     /// Create a new flaky test logger
     pub fn new() -> Self {
@@ -73,12 +89,11 @@ impl FlakyTestLogger {
         writeln!(file, "=== MATRIX A ({}x{}) ===", size, size)?;
         matrix_a.iter().enumerate().for_each(|(i, row)| {
             write!(file, "[").unwrap();
-            row.iter().enumerate().for_each(|(j, val)| {
-                write!(file, "{:.15e}", val).unwrap();
-                if j < row.len() - 1 {
-                    write!(file, ", ").unwrap();
-                }
-            });
+            let rendered: Vec<String> = row
+                .iter()
+                .map(|val| format!("{val:.15e}"))
+                .collect();
+            write!(file, "{}", rendered.join(", ")).unwrap();
             writeln!(file, "], // Row {}", i).unwrap();
         });
         writeln!(file)?;
@@ -97,23 +112,28 @@ impl FlakyTestLogger {
         // Write Expected Solution
         writeln!(file, "=== EXPECTED SOLUTION ===")?;
         write!(file, "[").unwrap();
-        expected_solution.iter().enumerate().for_each(|(i, val)| {
-            write!(file, "{:.15e}", val).unwrap();
-            if i < expected_solution.len() - 1 {
-                write!(file, ", ").unwrap();
-            }
-        });
+        write!(
+            file,
+            "[{}]",
+            expected_solution
+                .iter()
+                .map(|val| format!("{val:.15e}"))
+                .collect::<Vec<_>>()
+                .join(", ")
+        )?;
         writeln!(file, "]\n")?;
 
         // Write Actual Solution
         writeln!(file, "=== ACTUAL SOLUTION ===")?;
-        write!(file, "[").unwrap();
-        actual_solution.iter().enumerate().for_each(|(i, val)| {
-            write!(file, "{:.15e}", val).unwrap();
-            if i < actual_solution.len() - 1 {
-                write!(file, ", ").unwrap();
-            }
-        });
+        write!(
+            file,
+            "[{}]",
+            actual_solution
+                .iter()
+                .map(|val| format!("{val:.15e}"))
+                .collect::<Vec<_>>()
+                .join(", ")
+        )?;
         writeln!(file, "]\n")?;
 
         // Write error analysis
@@ -131,11 +151,14 @@ impl FlakyTestLogger {
             .for_each(|(i, (expected, actual))| {
                 let abs_error = (expected - actual).abs();
                 let rel_error = abs_error / expected.abs().max(1e-15);
-                if abs_error > max_abs_error {
-                    max_abs_error = abs_error;
-                    max_rel_error = rel_error;
-                    max_error_idx = i;
-                }
+                update_max_errors(
+                    &mut max_abs_error,
+                    &mut max_rel_error,
+                    &mut max_error_idx,
+                    abs_error,
+                    rel_error,
+                    i,
+                );
             });
         writeln!(
             file,

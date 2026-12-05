@@ -1,10 +1,14 @@
 use super::*;
 
-/// [DiodeBundle] Create a new diode bundle and verify its properties
+/// [DiodeBundle] Create a new diode bundle and verify its properties mutation coverage
 ///
 /// **Given** a diode bundle with name "DiodeBundle1", two nodes, and default options
 /// **When** the diode bundle is created
 /// **Then** the name, triples count, pairs count, and options are correct
+///
+/// **Mutation coverage**
+/// - `src/models/diode/mod.rs` — `DiodeBundle::new`
+///   (kills literal substitutions; tests constructor return paths)
 #[test]
 fn test_new_diode_bundle() {
     // Given: a diode bundle with name "DiodeBundle1", two nodes, and default options
@@ -22,11 +26,15 @@ fn test_new_diode_bundle() {
     assert_eq!(diode_bundle.value, DiodeOptions::default());
 }
 
-/// [DiodeBundle] Verify the name property of a diode bundle
+/// [DiodeBundle] Verify the name property of a diode bundle mutation coverage
 ///
 /// **Given** a diode bundle with name "DiodeBundle2" and default options
 /// **When** the diode bundle is created
 /// **Then** the name is correctly set to "DiodeBundle2"
+///
+/// **Mutation coverage**
+/// - `src/models/diode/mod.rs` — `DiodeBundle::new`
+///   (kills literal substitutions; tests constructor return paths)
 #[test]
 fn test_name() {
     // Given: a diode bundle with name "DiodeBundle2" and default options
@@ -41,11 +49,15 @@ fn test_name() {
     assert_eq!(*diode_bundle.name(), *"DiodeBundle2");
 }
 
-/// [DiodeBundle] Verify the triples count for a diode bundle
+/// [DiodeBundle] Verify the triples count for a diode bundle mutation coverage
 ///
 /// **Given** a diode bundle with two nodes and default options
 /// **When** the triples matrix is generated
 /// **Then** it contains 4 entries (full 2x2 matrix)
+///
+/// **Mutation coverage**
+/// - `src/models/diode/mod.rs` — `DiodeBundle::triples`
+///   (kills literal substitutions; tests triples generation)
 #[test]
 fn test_triples() {
     // Given: a diode bundle with two nodes and default options

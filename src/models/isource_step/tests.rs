@@ -1,11 +1,15 @@
 /// Tests for ISourceStepBundle
 use super::*;
 
-/// [ISourceStepBundle] Create a step current source and verify its name
+/// [ISourceStepBundle] Create a step current source and verify its name mutation coverage
 ///
 /// **Given** a step current source with initial=0A, final=1A, delay=5s
 /// **When** the source bundle is created
 /// **Then** the name is correctly set
+///
+/// **Mutation coverage**
+/// - `src/models/isource_step.rs` — `ISourceStepBundle::new`
+///   (kills literal substitutions; tests constructor return paths)
 #[test]
 fn test_isource_step_creation() {
     // Given: a step current source with initial=0A, final=1A, delay=5s
@@ -15,11 +19,15 @@ fn test_isource_step_creation() {
     assert_eq!(isource.name(), "I1".into());
 }
 
-/// [ISourceStepBundle] Verify pairs (DC current) for a step current source
+/// [ISourceStepBundle] Verify pairs (DC current) for a step current source mutation coverage
 ///
 /// **Given** a step current source with initial=2A, final=5A, delay=1s
 /// **When** pairs are generated
 /// **Then** node0 gets -2A and node1 gets +2A (initial value)
+///
+/// **Mutation coverage**
+/// - `src/models/isource_step.rs` — `ISourceStepBundle::pairs`
+///   (kills literal substitutions; tests pairs generation)
 #[test]
 fn test_isource_step_pairs() {
     use crate::models::Unit;
@@ -53,6 +61,15 @@ fn test_isource_step_pairs() {
 /// **Given** a step current source with initial=1A, final=5A, delay=10s
 /// **When** current is evaluated before and after delay
 /// **Then** current is 1A before delay and 5A after delay
+/// [ISourceStepBundle] Verify current at different times for step source mutation coverage
+///
+/// **Given** a step current source with initial=1A, final=5A, delay=10s
+/// **When** current is evaluated before and after delay
+/// **Then** current is 1A before delay and 5A after delay
+///
+/// **Mutation coverage**
+/// - `src/models/isource_step.rs` — `ISourceStepBundle::current_at_time`
+///   (kills literal substitutions; tests current at time paths)
 #[test]
 fn test_isource_step_current_at_time() {
     // Given: a step current source with initial=1A, final=5A, delay=10s

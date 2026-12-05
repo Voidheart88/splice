@@ -102,20 +102,13 @@ impl PlotBackend {
             .zip(values.iter())
             .enumerate()
             .try_for_each(|(i, (var, value))| -> Result<(), BackendError> {
-                let color = if var.name.starts_with('V') || var.unit == "V" {
-                    BLUE
-                } else {
-                    RED
-                };
-
+                let color = Self::op_color(var);
                 // Draw a vertical line from 0 to value
-                chart.draw_series(LineSeries::new(
-                    vec![(i, 0.0), (i, *value)],
-                    color.stroke_width(3),
-                ))?;
-
+                let points = vec![(i, 0.0), (i, *value)];
+                chart.draw_series(LineSeries::new(points, color.stroke_width(3)))?;
                 // Draw a point at the top
-                chart.draw_series(std::iter::once(Circle::new((i, *value), 5, color.filled())))?;
+                let top = Circle::new((i, *value), 5, color.filled());
+                chart.draw_series(std::iter::once(top))?;
                 Ok(())
             })?;
 
@@ -132,14 +125,12 @@ impl PlotBackend {
             return Ok(());
         }
 
-        let (parameter, sweep_values) = match &data.metadata {
-            Some(Metadata::Dc { parameter, values }) => (parameter.as_str(), values.as_slice()),
-            _ => {
-                return Err(BackendError::ValidationError(
-                    "DC analysis requires Dc metadata".into(),
-                ));
-            }
+        let Some(Metadata::Dc { parameter, values }) = &data.metadata else {
+            return Err(BackendError::ValidationError(
+                "DC analysis requires Dc metadata".into(),
+            ));
         };
+        let (parameter, sweep_values) = (parameter.as_str(), values.as_slice());
 
         let filename = format!("{}/{}_dc.svg", self.output_dir, self.prefix);
 
@@ -169,24 +160,11 @@ impl PlotBackend {
         data.variables.iter().enumerate().try_for_each(
             |(var_idx, var)| -> Result<(), BackendError> {
                 // Plotters requires f64 for coordinate types - this is the crate boundary
-                let points: Vec<(f64, f64)> = sweep_values
-                    .iter()
-                    .enumerate()
-                    .map(|(i, x)| (*x, data.data[i][var_idx]))
-                    .collect();
-
-                let color = match var_idx % 5 {
-                    0 => BLUE,
-                    1 => RED,
-                    2 => GREEN,
-                    3 => CYAN,
-                    _ => MAGENTA,
-                };
-
-                chart
-                    .draw_series(LineSeries::new(points, color.stroke_width(2)))?
-                    .label(var.name.clone())
-                    .legend(move |(x, y)| PathElement::new(vec![(x, y), (x + 20, y)], color));
+                let points = Self::dc_points(sweep_values, &data.data, var_idx);
+                let color = Self::series_color(var_idx);
+                let legend = move |(x, y)| PathElement::new(vec![(x, y), (x + 20, y)], color);
+                let series = chart.draw_series(LineSeries::new(points, color.stroke_width(2)))?;
+                series.label(var.name.clone()).legend(legend);
                 Ok(())
             },
         )?;
@@ -208,13 +186,10 @@ impl PlotBackend {
             return Ok(());
         }
 
-        let frequencies = match &data.metadata {
-            Some(Metadata::Ac { frequencies }) => frequencies,
-            _ => {
-                return Err(BackendError::ValidationError(
-                    "AC analysis requires Ac metadata".into(),
-                ));
-            }
+        let Some(Metadata::Ac { frequencies }) = &data.metadata else {
+            return Err(BackendError::ValidationError(
+                "AC analysis requires Ac metadata".into(),
+            ));
         };
 
         let filename = format!("{}/{}_ac.svg", self.output_dir, self.prefix);
@@ -239,11 +214,7 @@ impl PlotBackend {
         let data_db: Vec<Vec<f64>> = data
             .data
             .iter()
-            .map(|row| {
-                row.iter()
-                    .map(|v| if *v > 0.0 { 20.0 * v.log10() } else { -100.0 })
-                    .collect()
-            })
+            .map(|row| row.iter().map(|v| Self::db_scale(*v)).collect())
             .collect();
 
         let db_max = self.get_max_value_for_all_vars(&data_db);
@@ -264,24 +235,11 @@ impl PlotBackend {
         data.variables.iter().enumerate().try_for_each(
             |(var_idx, var)| -> Result<(), BackendError> {
                 // Plotters requires f64 for coordinate types - crate boundary
-                let points: Vec<(f64, f64)> = frequencies
-                    .iter()
-                    .enumerate()
-                    .map(|(i, freq)| (freq.log10(), data_db[i][var_idx]))
-                    .collect();
-
-                let color = match var_idx % 5 {
-                    0 => BLUE,
-                    1 => RED,
-                    2 => GREEN,
-                    3 => CYAN,
-                    _ => MAGENTA,
-                };
-
-                chart
-                    .draw_series(LineSeries::new(points, color.stroke_width(2)))?
-                    .label(var.name.clone())
-                    .legend(move |(x, y)| PathElement::new(vec![(x, y), (x + 20, y)], color));
+                let points = Self::ac_points(frequencies, &data_db, var_idx);
+                let color = Self::series_color(var_idx);
+                let legend = move |(x, y)| PathElement::new(vec![(x, y), (x + 20, y)], color);
+                let series = chart.draw_series(LineSeries::new(points, color.stroke_width(2)))?;
+                series.label(var.name.clone()).legend(legend);
                 Ok(())
             },
         )?;
@@ -304,13 +262,10 @@ impl PlotBackend {
             return Ok(());
         }
 
-        let time_points = match &data.metadata {
-            Some(Metadata::Tran { time_points }) => time_points,
-            _ => {
-                return Err(BackendError::ValidationError(
-                    "TRAN analysis requires Tran metadata".into(),
-                ));
-            }
+        let Some(Metadata::Tran { time_points }) = &data.metadata else {
+            return Err(BackendError::ValidationError(
+                "TRAN analysis requires Tran metadata".into(),
+            ));
         };
 
         let filename = format!("{}/{}_tran.svg", self.output_dir, self.prefix);
@@ -337,24 +292,11 @@ impl PlotBackend {
         // Draw lines for each variable
         data.variables.iter().enumerate().try_for_each(
             |(var_idx, var)| -> Result<(), BackendError> {
-                let points: Vec<(f64, f64)> = time_points
-                    .iter()
-                    .enumerate()
-                    .map(|(i, time)| (*time, data.data[i][var_idx]))
-                    .collect();
-
-                let color = match var_idx % 5 {
-                    0 => BLUE,
-                    1 => RED,
-                    2 => GREEN,
-                    3 => CYAN,
-                    _ => MAGENTA,
-                };
-
-                chart
-                    .draw_series(LineSeries::new(points, color.stroke_width(2)))?
-                    .label(var.name.clone())
-                    .legend(move |(x, y)| PathElement::new(vec![(x, y), (x + 20, y)], color));
+                let points = Self::tran_points(time_points, &data.data, var_idx);
+                let color = Self::series_color(var_idx);
+                let legend = move |(x, y)| PathElement::new(vec![(x, y), (x + 20, y)], color);
+                let series = chart.draw_series(LineSeries::new(points, color.stroke_width(2)))?;
+                series.label(var.name.clone()).legend(legend);
                 Ok(())
             },
         )?;
@@ -365,6 +307,62 @@ impl PlotBackend {
             .draw()?;
 
         Ok(())
+    }
+
+    /// Helper: color cycle for multi-variable plots
+    fn series_color(var_idx: usize) -> RGBColor {
+        match var_idx % 5 {
+            0 => BLUE,
+            1 => RED,
+            2 => GREEN,
+            3 => CYAN,
+            _ => MAGENTA,
+        }
+    }
+
+    /// Helper: choose the operating-point bar color based on variable kind
+    fn op_color(var: &crate::backends::pipeline::OutputVariable) -> RGBColor {
+        if var.name.starts_with('V') || var.unit == "V" {
+            BLUE
+        } else {
+            RED
+        }
+    }
+
+    /// Helper: convert a magnitude to decibels for plotting
+    fn db_scale(value: f64) -> f64 {
+        if value > 0.0 {
+            20.0 * value.log10()
+        } else {
+            -100.0
+        }
+    }
+
+    /// Helper: build DC sweep points for one variable
+    fn dc_points(sweep_values: &[f64], data: &[Vec<f64>], var_idx: usize) -> Vec<(f64, f64)> {
+        sweep_values
+            .iter()
+            .enumerate()
+            .map(|(i, x)| (*x, data[i][var_idx]))
+            .collect()
+    }
+
+    /// Helper: build AC points (log-frequency, dB) for one variable
+    fn ac_points(frequencies: &[f64], data_db: &[Vec<f64>], var_idx: usize) -> Vec<(f64, f64)> {
+        frequencies
+            .iter()
+            .enumerate()
+            .map(|(i, freq)| (freq.log10(), data_db[i][var_idx]))
+            .collect()
+    }
+
+    /// Helper: build transient points for one variable
+    fn tran_points(time_points: &[f64], data: &[Vec<f64>], var_idx: usize) -> Vec<(f64, f64)> {
+        time_points
+            .iter()
+            .enumerate()
+            .map(|(i, time)| (*time, data[i][var_idx]))
+            .collect()
     }
 
     /// Helper: Find min and max values in a slice

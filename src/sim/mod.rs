@@ -111,7 +111,10 @@ pub use preparation::prepare_simulation;
 // Note: NewtonArmijo and ArmijoParameters are now pub(crate) - internal only
 
 use crate::Simulation;
-use crate::models::{Element, Variable};
+use crate::models::{
+    Bjt0Bundle, CoupledInductorsBundle, DiodeBundle, Element, InductorBundle, VSourceBundle,
+    Variable,
+};
 use crate::sim::ac::AcSimulation;
 use crate::sim::dc::DcSimulation;
 use crate::sim::op::OpSimulation;
@@ -164,12 +167,9 @@ impl<SO: Solver> Simulator<SO> {
     fn get_integration_method(&self) -> IntegrationMethodEnum {
         self.options
             .iter()
-            .find_map(|opt| {
-                if let SimulationOption::IntegrationMethod(method) = opt {
-                    Some(method.clone())
-                } else {
-                    None
-                }
+            .find_map(|opt| match opt {
+                SimulationOption::IntegrationMethod(method) => Some(method.clone()),
+                _ => None,
             })
             .unwrap_or(IntegrationMethodEnum::BackwardEuler)
     }
@@ -179,12 +179,9 @@ impl<SO: Solver> Simulator<SO> {
     fn get_gmin(&self) -> Numeric {
         self.options
             .iter()
-            .find_map(|opt| {
-                if let SimulationOption::GMin(value) = opt {
-                    Some(*value)
-                } else {
-                    None
-                }
+            .find_map(|opt| match opt {
+                SimulationOption::GMin(value) => Some(*value),
+                _ => None,
             })
             .unwrap_or(crate::sim::options::defaults::GMIN)
     }
@@ -194,12 +191,9 @@ impl<SO: Solver> Simulator<SO> {
     fn get_rshunt(&self) -> Numeric {
         self.options
             .iter()
-            .find_map(|opt| {
-                if let SimulationOption::RShunt(value) = opt {
-                    Some(*value)
-                } else {
-                    None
-                }
+            .find_map(|opt| match opt {
+                SimulationOption::RShunt(value) => Some(*value),
+                _ => None,
             })
             .unwrap_or(crate::sim::options::defaults::RSHUNT)
     }
@@ -416,59 +410,9 @@ impl<SO: Solver> Simulator<SO> {
         self.elements.iter().for_each(|element| {
             let mut local_guess = vec![0.0; len];
             match element {
-                Element::VSource(vsource) => {
-                    let value = vsource.value();
-                    if let Some(node0_idx) = vsource.node0_idx() {
-                        local_guess[node0_idx] = -value;
-                    }
-                    if let Some(node1_idx) = vsource.node1_idx() {
-                        local_guess[node1_idx] = value;
-                    }
-                }
-                Element::Diode(diode) => {
-                    let a_idx = diode.a_idx();
-                    let c_idx = diode.c_idx();
-
-                    match (a_idx, c_idx) {
-                        (None, Some(c_idx)) => {
-                            local_guess[c_idx] = -DIO_GUESS / (Numeric::one() + Numeric::one())
-                        }
-                        (Some(a_idx), None) => local_guess[a_idx] = DIO_GUESS,
-                        (Some(a_idx), Some(c_idx)) => {
-                            local_guess[a_idx] = DIO_GUESS / (Numeric::one() + Numeric::one());
-                            local_guess[c_idx] = -DIO_GUESS / (Numeric::one() + Numeric::one());
-                        }
-                        _ => {}
-                    }
-                }
-                Element::Bjt0(bjt) => {
-                    // BJT initial guess: Vbe ≈ 0.7V for forward-active operation
-                    let b_idx = bjt.b_idx();
-                    let c_idx = bjt.c_idx();
-                    let e_idx = bjt.e_idx();
-
-                    // Assume Vbe ≈ 0.7V, Vbc ≈ 0V (reverse-biased)
-                    // Set base voltage relative to emitter
-                    match (b_idx, e_idx) {
-                        (Some(b), Some(e)) => {
-                            local_guess[b] = DIO_GUESS; // Vb ≈ 0.7V above ground
-                            local_guess[e] = 0.0; // Ve = 0 (emitter at ground reference)
-                        }
-                        (Some(b), None) => {
-                            // Emitter grounded
-                            local_guess[b] = DIO_GUESS;
-                        }
-                        (None, Some(e)) => {
-                            // Base grounded (unusual)
-                            local_guess[e] = -DIO_GUESS;
-                        }
-                        _ => {}
-                    }
-                    // Collector voltage: assume some bias, start at 0
-                    if let Some(c) = c_idx {
-                        local_guess[c] = 0.0;
-                    }
-                }
+                Element::VSource(vsource) => Self::guess_vsource(vsource, &mut local_guess),
+                Element::Diode(diode) => Self::guess_diode(diode, &mut local_guess),
+                Element::Bjt0(bjt) => Self::guess_bjt(bjt, &mut local_guess),
                 _ => {}
             }
 
@@ -479,6 +423,46 @@ impl<SO: Solver> Simulator<SO> {
         });
 
         acc
+    }
+
+    fn guess_vsource(vsource: &VSourceBundle, local_guess: &mut [Numeric]) {
+        let value = vsource.value();
+        if let Some(node0_idx) = vsource.node0_idx() {
+            local_guess[node0_idx] = -value;
+        }
+        if let Some(node1_idx) = vsource.node1_idx() {
+            local_guess[node1_idx] = value;
+        }
+    }
+
+    fn guess_diode(diode: &DiodeBundle, local_guess: &mut [Numeric]) {
+        let half = DIO_GUESS / (Numeric::one() + Numeric::one());
+        match (diode.a_idx(), diode.c_idx()) {
+            (None, Some(c_idx)) => local_guess[c_idx] = -half,
+            (Some(a_idx), None) => local_guess[a_idx] = DIO_GUESS,
+            (Some(a_idx), Some(c_idx)) => {
+                local_guess[a_idx] = half;
+                local_guess[c_idx] = -half;
+            }
+            _ => {}
+        }
+    }
+
+    fn guess_bjt(bjt: &Bjt0Bundle, local_guess: &mut [Numeric]) {
+        // Assume Vbe ≈ 0.7V, Vbc ≈ 0V (reverse-biased)
+        match (bjt.b_idx(), bjt.e_idx()) {
+            (Some(b), Some(e)) => {
+                local_guess[b] = DIO_GUESS; // Vb ≈ 0.7V above ground
+                local_guess[e] = 0.0; // Ve = 0 (emitter at ground reference)
+            }
+            (Some(b), None) => local_guess[b] = DIO_GUESS, // emitter grounded
+            (None, Some(e)) => local_guess[e] = -DIO_GUESS, // base grounded
+            _ => {}
+        }
+        // Collector voltage: assume some bias, start at 0
+        if let Some(c) = bjt.c_idx() {
+            local_guess[c] = 0.0;
+        }
     }
 
     /// Check if the Newton iteration has converged
@@ -546,20 +530,65 @@ impl<SO: Solver> Simulator<SO> {
             })
             .for_each(|cap| {
                 // Calculate voltage across capacitor: V = V(node0) - V(node1)
-                let v_node0 = cap
-                    .node0
-                    .as_ref()
-                    .map_or_else(Numeric::zero, |n| x_vec[n.idx()]);
-                let v_node1 = cap
-                    .node1
-                    .as_ref()
-                    .map_or_else(Numeric::zero, |n| x_vec[n.idx()]);
-                let voltage_across = v_node0 - v_node1;
-
-                // Always update with the actual voltage across the capacitor
-                // This works for both OP initialization and transient steps
-                cap.update_previous_voltage(voltage_across);
+                let v_node0 = Self::node_voltage(cap.node0.as_ref(), x_vec);
+                let v_node1 = Self::node_voltage(cap.node1.as_ref(), x_vec);
+                // Always update with the actual voltage across the capacitor.
+                // This works for both OP initialization and transient steps.
+                cap.update_previous_voltage(v_node0 - v_node1);
             });
+    }
+
+    /// Resolve a node's voltage, treating a missing node as ground.
+    fn node_voltage(node: Option<&Variable>, x_vec: &[Numeric]) -> Numeric {
+        node.map_or_else(Numeric::zero, |n| x_vec[n.idx()])
+    }
+
+    /// Compute the updated current for one inductor.
+    fn inductor_current(
+        ind: &InductorBundle,
+        x_vec: &[Numeric],
+        delta_t: &Numeric,
+    ) -> (Arc<str>, Numeric) {
+        let voltage = Self::node_voltage(ind.node0.as_ref(), x_vec)
+            - Self::node_voltage(ind.node1.as_ref(), x_vec);
+        // Backward Euler: I_k = I_{k-1} + (dt/L) * V_k
+        let current = f64::mul_add(delta_t / ind.value, voltage, ind.previous_current());
+        (ind.name.clone(), current)
+    }
+
+    /// Compute the voltage across one inductor.
+    fn inductor_voltage(ind: &InductorBundle, x_vec: &[Numeric]) -> (Arc<str>, Numeric) {
+        let voltage = Self::node_voltage(ind.node0.as_ref(), x_vec)
+            - Self::node_voltage(ind.node1.as_ref(), x_vec);
+        (ind.name.clone(), voltage)
+    }
+
+    /// Apply cached current/voltage values to one inductor.
+    fn apply_inductor_update(
+        ind: &mut InductorBundle,
+        currents: &HashMap<Arc<str>, Numeric>,
+        voltages: &HashMap<Arc<str>, Numeric>,
+    ) {
+        if let Some(&current) = currents.get(&ind.name) {
+            ind.update_previous_current(current);
+        }
+        if let Some(&voltage) = voltages.get(&ind.name) {
+            ind.set_previous_voltage(voltage);
+        }
+    }
+
+    /// Apply cached currents to one coupled-inductor pair.
+    fn apply_coupled_update(
+        coupled: &mut CoupledInductorsBundle,
+        currents: &HashMap<Arc<str>, Numeric>,
+    ) {
+        let (Some(&current1), Some(&current2)) = (
+            currents.get(&coupled.inductor1()),
+            currents.get(&coupled.inductor2()),
+        ) else {
+            return;
+        };
+        coupled.update_previous_currents(current1, current2);
     }
 
     /// This is crucial for correct integration of inductor behavior
@@ -569,21 +598,7 @@ impl<SO: Solver> Simulator<SO> {
             .elements
             .iter()
             .filter_map(|element| match element {
-                Element::Inductor(ind) => {
-                    let v_node0 = ind
-                        .node0
-                        .as_ref()
-                        .map_or_else(Numeric::zero, |n| x_vec[n.idx()]);
-                    let v_node1 = ind
-                        .node1
-                        .as_ref()
-                        .map_or_else(Numeric::zero, |n| x_vec[n.idx()]);
-                    let voltage_across = v_node0 - v_node1;
-                    // Backward Euler: I_k = I_{k-1} + (dt/L) * V_k
-                    let current =
-                        f64::mul_add(delta_t / ind.value, voltage_across, ind.previous_current());
-                    Some((ind.name.clone(), current))
-                }
+                Element::Inductor(ind) => Some(Self::inductor_current(ind, x_vec, delta_t)),
                 _ => None,
             })
             .collect();
@@ -592,18 +607,7 @@ impl<SO: Solver> Simulator<SO> {
             .elements
             .iter()
             .filter_map(|element| match element {
-                Element::Inductor(ind) => {
-                    let v_node0 = ind
-                        .node0
-                        .as_ref()
-                        .map_or_else(Numeric::zero, |n| x_vec[n.idx()]);
-                    let v_node1 = ind
-                        .node1
-                        .as_ref()
-                        .map_or_else(Numeric::zero, |n| x_vec[n.idx()]);
-                    let voltage_across = v_node0 - v_node1;
-                    Some((ind.name.clone(), voltage_across))
-                }
+                Element::Inductor(ind) => Some(Self::inductor_voltage(ind, x_vec)),
                 _ => None,
             })
             .collect();
@@ -616,12 +620,7 @@ impl<SO: Solver> Simulator<SO> {
                 _ => None,
             })
             .for_each(|ind| {
-                if let Some(&current) = inductor_currents.get(&ind.name) {
-                    ind.update_previous_current(current);
-                }
-                if let Some(&voltage) = inductor_voltages.get(&ind.name) {
-                    ind.set_previous_voltage(voltage);
-                }
+                Self::apply_inductor_update(ind, &inductor_currents, &inductor_voltages);
             });
 
         // Update coupled inductor currents
@@ -631,17 +630,7 @@ impl<SO: Solver> Simulator<SO> {
                 Element::CoupledInductors(coupled) => Some(coupled),
                 _ => None,
             })
-            .for_each(|coupled| {
-                let inductor1_name = coupled.inductor1();
-                let inductor2_name = coupled.inductor2();
-
-                if let (Some(&current1), Some(&current2)) = (
-                    inductor_currents.get(&inductor1_name),
-                    inductor_currents.get(&inductor2_name),
-                ) {
-                    coupled.update_previous_currents(current1, current2);
-                }
-            });
+            .for_each(|coupled| Self::apply_coupled_update(coupled, &inductor_currents));
     }
 }
 

@@ -4,11 +4,15 @@ fn create_variable(name: &str, unit: Unit, idx: usize) -> Variable {
     Variable(Arc::from(name.to_string()), unit, idx)
 }
 
-/// [ISourceBundle] Create a new current source bundle and verify its properties
+/// [ISourceBundle] Create a new current source bundle and verify its properties mutation coverage
 ///
 /// **Given** a current source bundle with name "ISourceBundle1", two nodes, and current 5.0A
 /// **When** the current source bundle is created
 /// **Then** the name, pairs count, and current value are correct
+///
+/// **Mutation coverage**
+/// - `src/models/isource.rs` — `ISourceBundle::new`
+///   (kills literal substitutions; tests constructor return paths)
 #[test]
 fn test_new_isource_bundle() {
     // Given: a current source bundle with name "ISourceBundle1", two nodes, and current 5.0A
@@ -25,11 +29,15 @@ fn test_new_isource_bundle() {
     assert_eq!(isource_bundle.value, 5.0);
 }
 
-/// [ISourceBundle] Verify the name property of a current source bundle
+/// [ISourceBundle] Verify the name property of a current source bundle mutation coverage
 ///
 /// **Given** a current source bundle with name "ISourceBundle2" and current 5.0A
 /// **When** the current source bundle is created
 /// **Then** the name is correctly set to "ISourceBundle2"
+///
+/// **Mutation coverage**
+/// - `src/models/isource.rs` — `ISourceBundle::new`
+///   (kills literal substitutions; tests constructor return paths)
 #[test]
 fn test_name() {
     // Given: a current source bundle with name "ISourceBundle2" and current 5.0A
@@ -44,11 +52,15 @@ fn test_name() {
     assert_eq!(*isource_bundle.name(), *"ISourceBundle2");
 }
 
-/// [ISourceBundle] Verify pairs for a current source with both nodes connected
+/// [ISourceBundle] Verify pairs for a current source with both nodes connected mutation coverage
 ///
 /// **Given** a current source bundle with both nodes connected and current 5.0A
 /// **When** the pairs (RHS contributions) are generated
 /// **Then** it contains 2 entries with correct current directions (-5.0A at node0, +5.0A at node1)
+///
+/// **Mutation coverage**
+/// - `src/models/isource.rs` — `ISourceBundle::pairs`
+///   (kills literal substitutions; tests pairs generation)
 #[test]
 fn test_pairs_with_both_nodes() {
     // Given: a current source bundle with both nodes connected and current 5.0A

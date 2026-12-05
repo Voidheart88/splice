@@ -80,6 +80,11 @@ enum ApplicationError {
 ///
 /// Follows the transformation pipeline pattern:
 /// CLI → Frontend → Simulation → Solver → Results → Backend → Output
+/// Wrap an I/O error as a backend error.
+fn to_backend_error(e: std::io::Error) -> BackendError {
+    BackendError::IoError(e.to_string())
+}
+
 fn main() -> Result<()> {
     let cli = Cli::parse();
     initialize_logging(cli.verbose)?;
@@ -238,13 +243,10 @@ impl TryFrom<BackendRequest<'_>> for Box<dyn Backend> {
             Backends::Raw => Box::new(RawBackend::new("raw".into(), path.to_string())),
             Backends::Plot => Box::new(PlotBackend::new("plots".into(), path.to_string())),
             Backends::Network => {
-                let addr = std::env::var("SPLICE_NETWORK_ADDR")
-                    .unwrap_or_else(|_| "0.0.0.0:8081".to_string());
-                let listener = std::net::TcpListener::bind(&addr)
-                    .map_err(|e| BackendError::IoError(e.to_string()))?;
-                let (stream, _) = listener
-                    .accept()
-                    .map_err(|e| BackendError::IoError(e.to_string()))?;
+                let default_addr = "0.0.0.0:8081".to_string();
+                let addr = std::env::var("SPLICE_NETWORK_ADDR").unwrap_or(default_addr);
+                let listener = std::net::TcpListener::bind(&addr).map_err(to_backend_error)?;
+                let (stream, _) = listener.accept().map_err(to_backend_error)?;
                 Box::new(NetworkBackend::new(stream))
             }
             Backends::Html => Box::new(HtmlBackend::new(

@@ -65,34 +65,42 @@ impl<SO: Solver> ResidualNorm for Simulator<SO> {
         // Compute ||F(x)||₂ = sqrt(sum(F_i(x)^2))
         // F(x) = A(x)*x - b(x), the residual of the nonlinear system
         // We compute this by evaluating the residual at each node
-
-        let mut residual_sq = 0.0;
-
-        // For each variable, compute the residual contribution
-        x.iter().enumerate().for_each(|(i, _)| {
-            // Accumulate residual from elements connected to this node
-            self.elements.iter().for_each(|element| {
-                if let Some(triples) = element.get_nonlinear_triples(x) {
-                    triples.iter().for_each(|&(row, col, val)| {
-                        if row == i {
-                            // Contribution to row i: A[i,col] * x[col]
-                            residual_sq += (val * x[col]).powi(2);
-                        }
-                    });
-                }
-                if let Some(pairs) = element.get_nonlinear_pairs(x) {
-                    pairs.iter().for_each(|&(row, val)| {
-                        if row == i {
-                            // Contribution to row i: -b[i]
-                            residual_sq += val.powi(2);
-                        }
-                    });
-                }
-            });
-        });
+        let residual_sq: Numeric = (0..x.len()).map(|i| self.row_residual_sq(x, i)).sum();
 
         residual_sq.sqrt()
     }
+}
+
+impl<SO: Solver> Simulator<SO> {
+    /// Compute the squared residual contribution of all elements to `row`.
+    fn row_residual_sq(&self, x: &[Numeric], row: usize) -> Numeric {
+        self.elements
+            .iter()
+            .map(|element| element_residual_sq(element, x, row))
+            .sum()
+    }
+}
+
+/// Compute the squared residual contribution of one element to `row`.
+fn element_residual_sq(element: &crate::models::Element, x: &[Numeric], row: usize) -> Numeric {
+    let mut sum = 0.0;
+    if let Some(triples) = element.get_nonlinear_triples(x) {
+        triples.iter().for_each(|&(r, col, val)| {
+            if r == row {
+                // Contribution to row i: A[i,col] * x[col]
+                sum += (val * x[col]).powi(2);
+            }
+        });
+    }
+    if let Some(pairs) = element.get_nonlinear_pairs(x) {
+        pairs.iter().for_each(|&(r, val)| {
+            if r == row {
+                // Contribution to row i: -b[i]
+                sum += val.powi(2);
+            }
+        });
+    }
+    sum
 }
 
 /// Newton-Raphson with Armijo step size control
@@ -168,6 +176,7 @@ impl NewtonArmijo {
         let mut difficulty_count = 0;
 
         // Main Newton iteration loop - requires early return for convergence/error handling
+        // FIXME: This can easily be written as an iterator
         for _ in 0..MAXITER {
             // Build system matrices at current x using the provided strategy
             build_matrices(simulator, &x);
@@ -176,15 +185,7 @@ impl NewtonArmijo {
             let residual_norm = simulator.compute_residual_norm(&x);
 
             // Solve: the solver returns the new solution x_new
-            let x_new = match simulator.solver.solve() {
-                Ok(solution) => solution.clone(),
-                Err(_) => {
-                    return Err(SimulatorError::NonConvergentMaxIter {
-                        max_iter: MAXITER,
-                        tol: tolerance,
-                    });
-                }
-            };
+            let x_new = Self::solve_linear(simulator, tolerance)?;
 
             // Check convergence using has_converged method
             if simulator.has_converged(&x, &x_new, tolerance) {
@@ -202,24 +203,67 @@ impl NewtonArmijo {
             difficulty_count += 1;
 
             // Apply Armijo backtracking for difficult cases or when residual doesn't decrease
-            x = if difficulty_count > 2 {
-                self.armijo_backtrack(
-                    simulator,
-                    &x,
-                    &delta,
-                    residual_norm,
-                    tolerance,
-                    &build_matrices,
-                )
-            } else {
-                x_new
-            };
+            x = self.next_iterate(
+                simulator,
+                x_new,
+                difficulty_count > 2,
+                x,
+                delta,
+                residual_norm,
+                tolerance,
+                &build_matrices,
+            );
         }
 
         Err(SimulatorError::NonConvergentMaxIter {
             max_iter: MAXITER,
             tol: tolerance,
         })
+    }
+
+    /// Compute the next iterate, applying Armijo backtracking if the step was difficult.
+    #[allow(clippy::too_many_arguments)]
+    fn next_iterate<SO: Solver, F>(
+        &self,
+        simulator: &mut Simulator<SO>,
+        x_new: Vec<Numeric>,
+        use_backtrack: bool,
+        x: Vec<Numeric>,
+        delta: Vec<Numeric>,
+        residual_norm: Numeric,
+        tolerance: Numeric,
+        build_matrices: &F,
+    ) -> Vec<Numeric>
+    where
+        F: Fn(&mut Simulator<SO>, &[Numeric]),
+    {
+        if use_backtrack {
+            self.armijo_backtrack(
+                simulator,
+                &x,
+                &delta,
+                residual_norm,
+                tolerance,
+                build_matrices,
+            )
+        } else {
+            x_new
+        }
+    }
+
+    /// Solve the linearized system, mapping solver failure to a convergence error.
+    fn solve_linear<SO: Solver>(
+        simulator: &mut Simulator<SO>,
+        tolerance: Numeric,
+    ) -> Result<Vec<Numeric>, SimulatorError> {
+        simulator
+            .solver
+            .solve()
+            .cloned()
+            .map_err(|_| SimulatorError::NonConvergentMaxIter {
+                max_iter: MAXITER,
+                tol: tolerance,
+            })
     }
 
     /// Perform Armijo backtracking line search

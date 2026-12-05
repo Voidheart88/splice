@@ -241,22 +241,19 @@ fn test_kicad_parse_voltage_divider() {
 
     simulation.elements.iter().for_each(|ele| {
         match ele {
-            crate::frontends::Element::VSource(v) => {
-                if v.name().as_ref() == "V1" {
-                    voltage_source_found = true;
-                    assert_eq!(v.value(), 5.0);
-                    // Voltage source should have a branch variable
-                    assert!(v.branch_idx() < usize::MAX); // Just verify it exists
-                }
+            crate::frontends::Element::VSource(v) if v.name().as_ref() == "V1" => {
+                voltage_source_found = true;
+                assert_eq!(v.value(), 5.0);
+                // Voltage source should have a branch variable
+                assert!(v.branch_idx() < usize::MAX); // Just verify it exists
             }
-            crate::frontends::Element::Resistor(r) => {
-                if r.name().as_ref() == "R1" {
-                    r1_found = true;
-                    assert_eq!(r.value(), 1000.0);
-                } else if r.name().as_ref() == "R2" {
-                    r2_found = true;
-                    assert_eq!(r.value(), 2000.0);
-                }
+            crate::frontends::Element::Resistor(r) if r.name().as_ref() == "R1" => {
+                r1_found = true;
+                assert_eq!(r.value(), 1000.0);
+            }
+            crate::frontends::Element::Resistor(r) if r.name().as_ref() == "R2" => {
+                r2_found = true;
+                assert_eq!(r.value(), 2000.0);
             }
             _ => {}
         }
@@ -304,11 +301,9 @@ fn test_kicad_parse_current_source() {
 
     simulation.elements.iter().for_each(|ele| {
         match ele {
-            crate::frontends::Element::ISource(i) => {
-                if i.name().as_ref() == "I1" {
-                    current_source_found = true;
-                    // ISourceBundle doesn't expose value publicly, just verify it exists
-                }
+            crate::frontends::Element::ISource(i) if i.name().as_ref() == "I1" => {
+                current_source_found = true;
+                // ISourceBundle doesn't expose value publicly, just verify it exists
             }
             crate::frontends::Element::Resistor(r) if r.name().as_ref() == "R1" => {
                 resistor_found = true;

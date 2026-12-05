@@ -1,5 +1,3 @@
-''' The CI for this project. DO NOT CHANGE! '''
-
 from collections.abc import Iterable, Iterator
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
@@ -12,15 +10,19 @@ import sys
 DEFAULT_WORKERS = 4
 MAX_WORKERS = 16
 MAX_FILE_BYTES = 2 * 1024 * 1024
+MIN_FILE_BYTES = 1024
+MAX_LINE_LENGTH = 120
 FILE_GLOB = "*.rs"
 
 FOR_LOOP_PATTERN = re.compile(r"^\s*(?:async\s+)?for\b")
+DEEP_INDENT_PATTERN = re.compile(r"^(?:\t{5}|(?: {4}){5})")
 
 
 @dataclass(frozen=True)
-class Match:
+class Finding:
     path: Path
     line_no: int
+    kind: str
     line: str
 
 
@@ -33,31 +35,50 @@ def iter_source_files(root: Path, max_bytes: int) -> Iterator[Path]:
         yield path
 
 
-def find_for_loops_in_file(path: Path) -> list[Match]:
+def iter_line_findings(path: Path, raw_line: str, line_no: int) -> Iterator[Finding]:
+    stripped = raw_line.strip()
+    if FOR_LOOP_PATTERN.search(raw_line):
+        yield Finding(path=path, line_no=line_no, kind="for-loop", line=stripped)
+    if DEEP_INDENT_PATTERN.search(raw_line):
+        yield Finding(path=path, line_no=line_no, kind="deep-indent", line=stripped)
+
+
+def scan_file(path: Path) -> list[Finding]:
     content = path.read_text(encoding="utf-8", errors="replace")
-    return [
-        Match(path=path, line_no=idx, line=raw_line.strip())
-        for idx, raw_line in enumerate(content.splitlines(), start=1)
-        if FOR_LOOP_PATTERN.search(raw_line)
-    ]
+    lines = content.splitlines()
+    findings = (
+        finding
+        for idx, raw_line in enumerate(lines, start=1)
+        for finding in iter_line_findings(path, raw_line, idx)
+    )
+    return list(findings)
 
 
-def scan_for_loops(files: Iterable[Path], workers: int) -> list[Match]:
+def scan_files(files: Iterable[Path], workers: int) -> list[Finding]:
     file_list = list(files)
     if not file_list:
         return []
 
-    matches: list[Match] = []
+    batches: list[list[Finding]] = []
+    # Bound in-flight work to configured worker count to keep memory predictable.
     with ThreadPoolExecutor(max_workers=workers) as pool:
-        futures = [pool.submit(find_for_loops_in_file, path) for path in file_list]
+        futures = [pool.submit(scan_file, path) for path in file_list]
         for future in as_completed(futures):
-            matches.extend(future.result())
+            batches.append(future.result())
 
-    return sorted(matches, key=lambda m: (str(m.path), m.line_no))
+    merged = [item for batch in batches for item in batch]
+    return sorted(merged, key=lambda f: (str(f.path), f.line_no, f.kind))
+
+
+def summarize_findings(findings: Iterable[Finding]) -> dict[str, int]:
+    counts = {"for-loop": 0, "deep-indent": 0}
+    for finding in findings:
+        counts[finding.kind] = counts.get(finding.kind, 0) + 1
+    return counts
 
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Find Rust for loops")
+    parser = argparse.ArgumentParser(description="Check Rust source quality metrics")
     parser.add_argument("target", nargs="?", type=Path, default=Path("src"))
     parser.add_argument("--workers", type=int, default=DEFAULT_WORKERS)
     parser.add_argument("--max-file-bytes", type=int, default=MAX_FILE_BYTES)
@@ -72,15 +93,27 @@ def main() -> int:
         return 1
 
     workers = max(1, min(args.workers, MAX_WORKERS))
-    max_bytes = max(1024, args.max_file_bytes)
+    max_bytes = max(MIN_FILE_BYTES, args.max_file_bytes)
 
-    hits = scan_for_loops(iter_source_files(target, max_bytes), workers)
-    if not hits:
-        print("No for loops found.")
+    files = list(iter_source_files(target, max_bytes))
+    print(f"Scanning {len(files)} Rust files with {workers} workers...")
+
+    findings = scan_files(files, workers)
+    summary = summarize_findings(findings)
+    print(
+        f"Summary: for-loops={summary['for-loop']}, "
+        f"deep-indent={summary['deep-indent']}, total={len(findings)}"
+    )
+
+    if not findings:
+        print("No quality findings.")
         return 0
 
-    for hit in hits:
-        print(f"{hit.path}:{hit.line_no} {hit.line}", file=sys.stderr)
+    for finding in findings:
+        print(
+            f"{finding.path}:{finding.line_no} [{finding.kind}] {finding.line}",
+            file=sys.stderr,
+        )
     return 1
 
 

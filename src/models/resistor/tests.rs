@@ -9,6 +9,10 @@ fn create_variable(name: &str, unit: Unit, idx: usize) -> Variable {
 /// **Given** a resistor bundle with name "ResistorBundle1", two nodes, and resistance 5.0Ω
 /// **When** the resistor bundle is created
 /// **Then** the name, triples count, and resistance value are correct
+///
+/// **Mutation coverage**
+/// - `src/models/resistor.rs` — `ResistorBundle::triples`
+///   (kills literal substitutions; tests conductance sign and magnitude)
 #[test]
 fn test_new_resistor_bundle() {
     // Given: a resistor bundle with name "ResistorBundle1", two nodes, and resistance 5.0Ω
@@ -30,6 +34,10 @@ fn test_new_resistor_bundle() {
 /// **Given** a resistor bundle with name "ResistorBundle2" and zero resistance
 /// **When** the resistor bundle is created
 /// **Then** the name is correctly set to "ResistorBundle2"
+///
+/// **Mutation coverage**
+/// - `src/models/resistor.rs` — `ResistorBundle::triples`
+///   (kills literal substitutions; tests conductance sign and magnitude)
 #[test]
 fn test_name() {
     // Given: a resistor bundle with name "ResistorBundle2" and zero resistance

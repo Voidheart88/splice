@@ -465,14 +465,10 @@ D1 in 0
             );
 
             // Verify all values are finite (not NaN or infinite)
-            for (_freq, vars) in points.iter() {
-                for (_var, value) in vars.iter() {
-                    assert!(
-                        value.re.is_finite() && value.im.is_finite(),
-                        "AC values should be finite"
-                    );
-                }
-            }
+            points.iter().flat_map(|(_, vars)| vars.iter()).for_each(|(_, value)| {
+                let finite = value.re.is_finite() && value.im.is_finite();
+                assert!(finite, "AC values should be finite");
+            });
         }
     });
 }

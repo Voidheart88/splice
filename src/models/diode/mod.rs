@@ -39,6 +39,16 @@ impl Default for DiodeOptions {
     }
 }
 
+/// Symmetric conductance pattern between two terminals.
+fn conductance_triples(a: usize, c: usize, g: Numeric) -> Triples<Numeric, 4> {
+    Triples::new(&[(a, a, g), (c, c, g), (a, c, -g), (c, a, -g)])
+}
+
+/// Symmetric conductance index pattern between two terminals.
+fn conductance_idx(a: usize, c: usize) -> TripleIdx<4> {
+    TripleIdx::new(&[(a, a), (c, c), (a, c), (c, a)])
+}
+
 impl DiodeBundle {
     /// Creates a new `DiodeBundle` object.
     ///
@@ -124,14 +134,7 @@ impl DiodeBundle {
             return match_two_terminal(
                 self.a_idx(),
                 self.c_idx(),
-                |a_idx, c_idx| {
-                    Triples::new(&[
-                        (a_idx, a_idx, g),
-                        (c_idx, c_idx, g),
-                        (a_idx, c_idx, -g),
-                        (c_idx, a_idx, -g),
-                    ])
-                },
+                |a_idx, c_idx| conductance_triples(a_idx, c_idx, g),
                 |a_idx| Triples::new(&[(a_idx, a_idx, g)]),
                 |c_idx| Triples::new(&[(c_idx, c_idx, g)]),
                 || Triples::new(&[]),
@@ -151,15 +154,7 @@ impl DiodeBundle {
         match_two_terminal(
             self.a_idx(),
             self.c_idx(),
-            |a_idx, c_idx| {
-                // Both terminals connected
-                Triples::new(&[
-                    (a_idx, a_idx, cond),
-                    (c_idx, c_idx, cond),
-                    (a_idx, c_idx, -cond),
-                    (c_idx, a_idx, -cond),
-                ])
-            },
+            |a_idx, c_idx| conductance_triples(a_idx, c_idx, cond),
             |a_idx| {
                 // Only anode connected
                 Triples::new(&[(a_idx, a_idx, cond)])
@@ -180,14 +175,7 @@ impl DiodeBundle {
         match_two_terminal(
             self.a_idx(),
             self.c_idx(),
-            |a_idx, c_idx| {
-                Some(TripleIdx::new(&[
-                    (a_idx, a_idx),
-                    (c_idx, c_idx),
-                    (a_idx, c_idx),
-                    (c_idx, a_idx),
-                ]))
-            },
+            |a_idx, c_idx| Some(conductance_idx(a_idx, c_idx)),
             |a_idx| Some(TripleIdx::new(&[(a_idx, a_idx)])),
             |c_idx| Some(TripleIdx::new(&[(c_idx, c_idx)])),
             || None,

@@ -1,0 +1,8 @@
+# Mutation coverage ratchet allowlist.
+#
+# Each line is a function that still has missed mutants and no test
+# docstring under **Mutation coverage**. Remove a line as soon as the
+# function gets a real kill test. Regenerate with:
+#   python3 scripts/mutants_report.py gen-allowlist
+# Source: mutants.out/outcomes.json
+
