@@ -13,8 +13,9 @@ use std::sync::Arc;
 
 /// Parse a summer gain string into a numeric gain.
 fn parse_gain(s: &str, name: &str) -> Result<Numeric, FrontendError> {
-    s.parse::<Numeric>()
-        .map_err(|_| FrontendError::ParseError(format!("Invalid gain '{s}' in summer block '{name}'")))
+    s.parse::<Numeric>().map_err(|_| {
+        FrontendError::ParseError(format!("Invalid gain '{s}' in summer block '{name}'"))
+    })
 }
 
 impl ProcessSpiceElement for SummerBundle {

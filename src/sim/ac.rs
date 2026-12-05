@@ -126,37 +126,54 @@ fn extract_small_signal_parameters<SO: Solver>(
     op_voltages: &std::collections::HashMap<std::sync::Arc<str>, Numeric>,
 ) -> Result<crate::sim::SmallSignalParams, SimulatorError> {
     let mut params = crate::sim::SmallSignalParams::new();
-    // FIXME: This can be written as an iterator and it is too complex to parse as a for loop
-    for element in &simulation.elements {
-        match element {
-            crate::models::Element::Diode(diode) => {
-                let Some(v_d) = diode_voltage(diode, op_voltages) else { continue; };
-                let g_d = extract_diode_params(diode, v_d);
-                params.diode_g.insert(diode.name().to_string(), g_d);
-            }
 
-            crate::models::Element::Bjt0(bjt) => {
-                let Some((v_be, v_ce)) = bjt_bias(bjt, op_voltages) else { continue; };
-                let ac_params = extract_bjt_params(bjt, v_be, v_ce);
-                params.bjt_params.insert(bjt.name().to_string(), ac_params);
-            }
-
-            crate::models::Element::Bjt1(_) => {
-                return Err(bjt1_ac_error());
-            }
-
-            crate::models::Element::Mos0(mos) => {
-                let Some((v_gs, v_ds)) = mos_bias(mos, op_voltages) else { continue; };
-                let v_bs = 0.0; // Assume body connected to source
-                let ac_params = extract_mosfet_params(mos, v_gs, v_ds, v_bs);
-                params.mos_params.insert(mos.name().to_string(), ac_params);
-            }
-
-            _ => {} // Linear devices don't need linearization
-        }
-    }
+    simulation
+        .elements
+        .iter()
+        .for_each(|element| process_element_for_small_signal(element, op_voltages, &mut params));
 
     Ok(params)
+}
+
+/// Process a single element for small-signal parameter extraction
+fn process_element_for_small_signal(
+    element: &crate::models::Element,
+    op_voltages: &std::collections::HashMap<std::sync::Arc<str>, Numeric>,
+    params: &mut crate::sim::SmallSignalParams,
+) {
+    match element {
+        crate::models::Element::Diode(diode) => {
+            let Some(v_d) = diode_voltage(diode, op_voltages) else {
+                return;
+            };
+            let g_d = extract_diode_params(diode, v_d);
+            params.diode_g.insert(diode.name().to_string(), g_d);
+        }
+
+        crate::models::Element::Bjt0(bjt) => {
+            let Some((v_be, v_ce)) = bjt_bias(bjt, op_voltages) else {
+                return;
+            };
+            let ac_params = extract_bjt_params(bjt, v_be, v_ce);
+            params.bjt_params.insert(bjt.name().to_string(), ac_params);
+        }
+
+        crate::models::Element::Bjt1(_) => {
+            // BJT1 AC analysis not yet supported - skip for now
+            // Error handling moved to linearize_circuit_for_ac
+        }
+
+        crate::models::Element::Mos0(mos) => {
+            let Some((v_gs, v_ds)) = mos_bias(mos, op_voltages) else {
+                return;
+            };
+            let v_bs = 0.0; // Assume body connected to source
+            let ac_params = extract_mosfet_params(mos, v_gs, v_ds, v_bs);
+            params.mos_params.insert(mos.name().to_string(), ac_params);
+        }
+
+        _ => {} // Linear devices don't need linearization
+    }
 }
 
 /// Voltage across a diode, or `None` when both terminals are grounded.
@@ -216,31 +233,48 @@ fn linearize_circuit_for_ac<SO: Solver>(
     simulation: &mut Simulator<SO>,
     params: &crate::sim::SmallSignalParams,
 ) -> Result<(), SimulatorError> {
-    // FIXME: This can be written as an iterator and it nests too deep
-    for element in simulation.elements.iter_mut() {
-        match element {
-            crate::models::Element::Diode(diode) => {
-                let name = diode.name().to_string();
-                if let Some(&g) = params.diode_g.get(&name) { diode.set_ac_mode(g); }
-            }
+    simulation
+        .elements
+        .iter_mut()
+        .try_for_each(|element| linearize_element_for_ac(element, params))?;
 
-            crate::models::Element::Bjt0(bjt) => {
-                let name = bjt.name().to_string();
-                if let Some(p) = params.bjt_params.get(&name) { bjt.set_ac_mode(p.clone()); }
-            }
+    Ok(())
+}
 
-            crate::models::Element::Bjt1(_bjt) => {
-                // Bjt1 doesn't have set_ac_mode yet, skip for now
+/// Linearize a single element for AC analysis
+fn linearize_element_for_ac(
+    element: &mut crate::models::Element,
+    params: &crate::sim::SmallSignalParams,
+) -> Result<(), SimulatorError> {
+    match element {
+        crate::models::Element::Diode(diode) => {
+            let name = diode.name().to_string();
+            if let Some(&g) = params.diode_g.get(&name) {
+                diode.set_ac_mode(g);
             }
-
-            crate::models::Element::Mos0(mos) => {
-                let name = mos.name().to_string();
-                if let Some(p) = params.mos_params.get(&name) { mos.set_ac_mode(p.clone()); }
-            }
-
-            _ => {} // Linear devices unchanged
         }
+
+        crate::models::Element::Bjt0(bjt) => {
+            let name = bjt.name().to_string();
+            if let Some(p) = params.bjt_params.get(&name) {
+                bjt.set_ac_mode(p.clone());
+            }
+        }
+
+        crate::models::Element::Bjt1(_) => {
+            return Err(bjt1_ac_error());
+        }
+
+        crate::models::Element::Mos0(mos) => {
+            let name = mos.name().to_string();
+            if let Some(p) = params.mos_params.get(&name) {
+                mos.set_ac_mode(p.clone());
+            }
+        }
+
+        _ => {} // Linear devices unchanged
     }
+
     Ok(())
 }
 

@@ -9,6 +9,14 @@ use crate::sim::simulation_result::Sim;
 use crate::solver::Solver;
 use crate::spot::*;
 
+/// Helper function to set voltage source voltage
+/// Extracted to reduce nesting depth in DC sweep
+fn set_vsource_voltage(element: &mut Element, voltage: Numeric) {
+    if let Element::VSource(source) = element {
+        source.set_voltage(voltage);
+    }
+}
+
 pub(super) trait DcSimulation<SO: Solver> {
     fn run_dc(
         &mut self,
@@ -50,9 +58,7 @@ impl<SO: Solver> DcSimulation<SO> for Simulator<SO> {
         // Perform DC sweep: set voltage and solve operating point for each value
         let dc_results: Vec<_> = sweep_values
             .map(|voltage| {
-                if let Element::VSource(source) = &mut self.elements[vsource1_idx] {
-                    source.set_voltage(voltage);
-                }
+                set_vsource_voltage(&mut self.elements[vsource1_idx], voltage);
                 self.find_op()
             })
             .collect::<Result<_, _>>()?;

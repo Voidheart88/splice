@@ -654,10 +654,8 @@ impl Element {
 
         elements.iter().for_each(|element| {
             if let Self::Inductor(ind) = element {
-                inductor_map.insert(
-                    ind.name.clone(),
-                    (ind.node0_idx(), ind.node1_idx(), ind.value),
-                );
+                let inductor_data = create_inductor_map_entry(ind);
+                inductor_map.insert(ind.name.clone(), inductor_data);
             }
         });
 
@@ -862,6 +860,12 @@ fn validate_inductor_connections(
 /// Check if an inductor has valid connections (at least one node)
 const fn has_valid_connections(node0_idx: Option<usize>, node1_idx: Option<usize>) -> bool {
     node0_idx.is_some() || node1_idx.is_some()
+}
+
+/// Helper function to create inductor map entry data
+/// Extracts node indices and value from an inductor into a tuple
+fn create_inductor_map_entry(ind: &InductorBundle) -> (Option<usize>, Option<usize>, Numeric) {
+    (ind.node0_idx(), ind.node1_idx(), ind.value)
 }
 
 #[cfg(test)]

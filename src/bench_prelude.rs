@@ -5,6 +5,7 @@
 
 pub use crate::frontends::create_simulation_from_spice;
 pub use crate::frontends::serde::{SerdeCircuit, SerdeElement, SerdeOption, SerdeSimulation};
+pub use crate::models::resistor::serde::SerdeResistor;
 pub use crate::models::{Unit, Variable};
 pub use crate::run_sim_for_benchmark;
 pub use crate::run_sim_with_results;
@@ -102,21 +103,33 @@ fn expand_row(
     rows: usize,
     cols: usize,
 ) -> (Vec<SerdeElement>, usize) {
-    let (mut elements, node_counter) =
-        (0..cols).fold((elements, node_counter), |(mut elements, mut node_counter), col| {
-            let current_node = if row == 0 && col == 0 { 1 } else { node_counter - 1 };
+    let (mut elements, node_counter) = (0..cols).fold(
+        (elements, node_counter),
+        |(mut elements, mut node_counter), col| {
+            let current_node = if row == 0 && col == 0 {
+                1
+            } else {
+                node_counter - 1
+            };
             let next_node = if col == cols - 1 { 0 } else { node_counter };
 
             if next_node != 0 {
-                push_resistor(&mut elements, format!("R{row}_{col}"), current_node, next_node);
+                let name = format!("R{row}_{col}");
+                push_resistor(&mut elements, name, current_node, next_node);
                 node_counter += 1;
             }
             (elements, node_counter)
-        });
+        },
+    );
 
     if row < rows - 1 {
         let start_node = if row == 0 { 1 } else { node_counter - cols };
-        push_resistor(&mut elements, format!("Rvert_{row}"), start_node, node_counter);
+        push_resistor(
+            &mut elements,
+            format!("Rvert_{row}"),
+            start_node,
+            node_counter,
+        );
     }
 
     (elements, node_counter)
@@ -129,7 +142,6 @@ fn expand_row(
 /// - One resistor (1kOhm)
 /// - OP simulation
 pub fn create_simple_rc_circuit() -> SerdeCircuit {
-    use crate::models::resistor::serde::SerdeResistor;
     use crate::models::vsource::serde::SerdeVSource;
 
     SerdeCircuit {
@@ -170,7 +182,6 @@ pub fn create_simple_rc_circuit() -> SerdeCircuit {
 /// - One end resistor to ground
 /// - OP simulation
 pub fn create_medium_circuit(size: usize) -> SerdeCircuit {
-    use crate::models::resistor::serde::SerdeResistor;
     use crate::models::vsource::serde::SerdeVSource;
 
     let voltage_source = SerdeElement::VSource(SerdeVSource {
@@ -183,7 +194,11 @@ pub fn create_medium_circuit(size: usize) -> SerdeCircuit {
 
     let resistors: Vec<_> = (1..=size)
         .map(|i| {
-            let node0 = if i == 1 { "n1".to_string() } else { format!("n{i}") };
+            let node0 = if i == 1 {
+                "n1".to_string()
+            } else {
+                format!("n{i}")
+            };
             SerdeElement::Resistor(SerdeResistor {
                 name: format!("R{i}"),
                 node0,
@@ -226,7 +241,6 @@ pub fn create_medium_circuit(size: usize) -> SerdeCircuit {
 ///
 /// Returns a SerdeCircuit with a resistor grid pattern
 pub fn create_large_circuit(rows: usize, cols: usize) -> SerdeCircuit {
-    use crate::models::resistor::serde::SerdeResistor;
     use crate::models::vsource::serde::SerdeVSource;
 
     let voltage_source = SerdeElement::VSource(SerdeVSource {
@@ -238,8 +252,8 @@ pub fn create_large_circuit(rows: usize, cols: usize) -> SerdeCircuit {
     });
 
     // Create resistor grid using fold to thread node_counter state
-    let (grid_resistors, _) =
-        (0..rows).fold((Vec::new(), 2usize), |(elements, node_counter), row| {
+    let (grid_resistors, _) = (0..rows)
+        .fold((Vec::new(), 2usize), |(elements, node_counter), row| {
             expand_row(elements, node_counter, row, rows, cols)
         });
 

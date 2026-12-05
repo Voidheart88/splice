@@ -14,8 +14,6 @@ pub struct Bjt1Options {
     pub n: Numeric,    // Emission coefficient
     pub beta: Numeric, // Forward current gain
     pub va: Numeric,   // Early voltage
-                       // Placeholder for future parameters
-                       // pub rb: Numeric, // Base resistance
 }
 impl Default for Bjt1Options {
     fn default() -> Self {

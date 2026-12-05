@@ -140,9 +140,11 @@ impl SummerBundle {
         // Build complex triples
         let output_triple = (output_idx, output_idx, ComplexNumeric::one());
 
-        let input_triples = self.inputs.iter().zip(self.gains.iter()).map(|(input, &gain)| {
-            (output_idx, input.idx(), ComplexNumeric { re: -gain, im: 0.0 })
-        });
+        let input_triples = self
+            .inputs
+            .iter()
+            .zip(self.gains.iter())
+            .map(|(input, &gain)| create_summer_triple(output_idx, input, gain));
 
         Triples::new(
             &std::iter::once(output_triple)
@@ -172,6 +174,20 @@ impl SummerBundle {
         self.inputs.push(input);
         self.gains.push(Numeric::one());
     }
+}
+
+/// Helper function to create summer triple data
+/// Extracts tuple construction to reduce nesting
+fn create_summer_triple(
+    output_idx: usize,
+    input: &Variable,
+    gain: Numeric,
+) -> (usize, usize, ComplexNumeric) {
+    (
+        output_idx,
+        input.idx(),
+        ComplexNumeric { re: -gain, im: 0.0 },
+    )
 }
 
 #[cfg(test)]

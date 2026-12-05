@@ -56,13 +56,10 @@ impl<'a> SpiceParser<'a> {
         element_type: &str,
         node_desc: &str,
     ) -> Result<String, FrontendError> {
+        let error_msg = format!("Missing {node_desc} node for {element_type} element");
         self.inner
             .next()
-            .ok_or_else(|| {
-                FrontendError::ParseError(format!(
-                    "Missing {node_desc} node for {element_type} element"
-                ))
-            })
+            .ok_or(FrontendError::ParseError(error_msg))
             .map(|p| p.as_str().to_string())
     }
 

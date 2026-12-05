@@ -209,18 +209,13 @@ where
     // 1. Solver detects it as singular and returns MatrixNonInvertible
     // 2. Solver manages to solve it (with potential numerical errors)
     match result {
-        Ok(solution) => {
-            // If it succeeds, check that the solution is reasonable
-            // The solution should not contain NaN or infinite values
-            if solution.iter().any(|val| !val.is_finite()) {
-                let message = format!(
-                    "Solver {} produced non-finite values for ill-conditioned matrix",
-                    std::any::type_name::<SolverT>()
-                );
-                return Err(message);
-            }
-            Ok(())
+        Ok(solution) if solution.iter().any(|val| !val.is_finite()) => {
+            let solver_type = std::any::type_name::<SolverT>();
+            Err(format!(
+                "Solver {solver_type} produced non-finite values for ill-conditioned matrix"
+            ))
         }
+        Ok(_) => Ok(()),
         Err(SolverError::MatrixNonInvertible) => Ok(()),
     }
 }

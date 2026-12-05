@@ -70,12 +70,12 @@ impl ProcessSpiceElement for VSourceSinBundle {
         })?;
 
         // Optional phase value
+        let phase_error_msg =
+            format!("Invalid phase in sine voltage source '{name}': must be a number");
         let phase = match values.get(3) {
-            Some(phase_str) => phase_str.parse::<Numeric>().map_err(|_| {
-                FrontendError::ParseError(format!(
-                    "Invalid phase in sine voltage source '{name}': must be a number"
-                ))
-            })?,
+            Some(phase_str) => phase_str
+                .parse::<Numeric>()
+                .map_err(|_| FrontendError::ParseError(phase_error_msg))?,
             None => 0.0, // Default value when not specified
         };
 

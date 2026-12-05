@@ -185,8 +185,8 @@ impl ISourcePulseBundle {
         if effective_time < rise_end {
             // Rising edge - linear interpolation
             if self.rise_time > Numeric::zero() {
-                (self.pulsed_value - self.initial_value)
-                    .mul_add(effective_time / self.rise_time, self.initial_value)
+                let slope = effective_time / self.rise_time;
+                (self.pulsed_value - self.initial_value).mul_add(slope, self.initial_value)
             } else {
                 self.pulsed_value
             }

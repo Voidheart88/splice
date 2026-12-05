@@ -166,10 +166,9 @@ impl VSourceSinBundle {
     pub fn pairs(&self, time: Option<&Numeric>) -> Pairs<Numeric, 2> {
         let value = time.map_or(self.dc_offset, |t| {
             // For transient analysis: AC component only (sinusoidal part)
-            self.amplitude
-                * (Numeric::from(2.0) * NUMERIC_PI * self.frequency)
-                    .mul_add(*t, self.phase)
-                    .sin()
+            let angular_freq = Numeric::from(2.0) * NUMERIC_PI * self.frequency;
+            let phase_angle = angular_freq.mul_add(*t, self.phase);
+            self.amplitude * phase_angle.sin()
         });
         Pairs::new(&[(self.branch_idx(), value)])
     }

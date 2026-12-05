@@ -14,7 +14,11 @@ fn dense_pattern(n: usize) -> Vec<(usize, usize)> {
 /// Assert every value in `solution` is finite.
 fn assert_all_finite(solution: &[Numeric], solver_idx: usize) {
     solution.iter().for_each(|val| {
-        assert!(val.is_finite(), "Solver {} produced non-finite values", solver_idx);
+        assert!(
+            val.is_finite(),
+            "Solver {} produced non-finite values",
+            solver_idx
+        );
     });
 }
 
@@ -30,7 +34,11 @@ fn assert_close(diff: Numeric, tolerance: Numeric, solver_idx: usize, axis: &str
 
 /// Insert one entry of a diagonally dominant test matrix.
 fn insert_diag_dominant(solver: &mut dyn Solver, row: usize, col: usize, size: usize) {
-    let value = if row == col { size as Numeric + 1.0 } else { 1.0 };
+    let value = if row == col {
+        size as Numeric + 1.0
+    } else {
+        1.0
+    };
     solver.insert_a(&(row, col, value));
 }
 
@@ -225,9 +233,11 @@ fn test_ill_conditioned_consistency_helper() -> Result<(), String> {
         match result {
             Ok(solution) => {
                 // Check that solution is reasonable (finite values)
-                assert_all_finite(&solution, i);
+                assert_all_finite(solution, i);
                 results.push(solution.clone());
-                println!("Solver {i} succeeded: x = {}, y = {}", solution[0], solution[1]);
+                let x_val = solution[0];
+                let y_val = solution[1];
+                println!("Solver {i} succeeded: x = {x_val}, y = {y_val}");
             }
             Err(SolverError::MatrixNonInvertible) => {
                 println!("Solver {} detected matrix as non-invertible", i);
@@ -388,7 +398,16 @@ fn test_sparse_system_consistency_helper() -> Result<(), String> {
 
     solvers.iter_mut().enumerate().for_each(|(i, solver)| {
         // Initialize the solver with sparse pattern
-        let pattern = vec![(0, 0), (0, 3), (1, 1), (1, 2), (2, 1), (2, 2), (3, 0), (3, 3)];
+        let pattern = vec![
+            (0, 0),
+            (0, 3),
+            (1, 1),
+            (1, 2),
+            (2, 1),
+            (2, 2),
+            (3, 0),
+            (3, 3),
+        ];
         solver
             .try_init(pattern, vec![])
             .expect("solver init failed");

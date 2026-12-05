@@ -18,20 +18,28 @@ pub struct FlakyTestLogger {
     enabled: bool,
 }
 
-/// Track the worst error across compared solution pairs.
-fn update_max_errors(
-    max_abs_error: &mut Numeric,
-    max_rel_error: &mut Numeric,
-    max_error_idx: &mut usize,
-    abs_error: Numeric,
-    rel_error: Numeric,
-    idx: usize,
-) {
-    if abs_error > *max_abs_error {
-        *max_abs_error = abs_error;
-        *max_rel_error = rel_error;
-        *max_error_idx = idx;
-    }
+/// Find the maximum absolute error and its index across solution pairs.
+fn find_max_error(
+    expected: &[Numeric],
+    actual: &[Numeric],
+    current_max: Numeric,
+) -> (Numeric, Numeric, usize) {
+    let errors: Vec<(Numeric, Numeric, usize)> = expected
+        .iter()
+        .zip(actual.iter())
+        .enumerate()
+        .map(|(i, (exp, act))| {
+            let abs_error = (exp - act).abs();
+            let rel_error = abs_error / exp.abs().max(1e-15);
+            (abs_error, rel_error, i)
+        })
+        .filter(|(abs, _, _)| *abs > current_max)
+        .collect();
+
+    errors
+        .iter()
+        .max_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal))
+        .map_or((current_max, 0.0, 0usize), |&(abs, rel, i)| (abs, rel, i))
 }
 
 impl FlakyTestLogger {
@@ -89,10 +97,7 @@ impl FlakyTestLogger {
         writeln!(file, "=== MATRIX A ({}x{}) ===", size, size)?;
         matrix_a.iter().enumerate().for_each(|(i, row)| {
             write!(file, "[").unwrap();
-            let rendered: Vec<String> = row
-                .iter()
-                .map(|val| format!("{val:.15e}"))
-                .collect();
+            let rendered: Vec<String> = row.iter().map(|val| format!("{val:.15e}")).collect();
             write!(file, "{}", rendered.join(", ")).unwrap();
             writeln!(file, "], // Row {}", i).unwrap();
         });
@@ -138,28 +143,11 @@ impl FlakyTestLogger {
 
         // Write error analysis
         writeln!(file, "=== ERROR ANALYSIS ===")?;
-        let mut max_abs_error = 0.0;
-        let mut max_rel_error = 0.0;
-        let mut max_error_idx = 0;
         const ABS_TOLERANCE: Numeric = 1e-12;
         const REL_TOLERANCE: Numeric = 1e-10;
 
-        expected_solution
-            .iter()
-            .zip(actual_solution.iter())
-            .enumerate()
-            .for_each(|(i, (expected, actual))| {
-                let abs_error = (expected - actual).abs();
-                let rel_error = abs_error / expected.abs().max(1e-15);
-                update_max_errors(
-                    &mut max_abs_error,
-                    &mut max_rel_error,
-                    &mut max_error_idx,
-                    abs_error,
-                    rel_error,
-                    i,
-                );
-            });
+        let (max_abs_error, max_rel_error, max_error_idx) =
+            find_max_error(expected_solution, actual_solution, 0.0);
         writeln!(
             file,
             "Maximum absolute error: {:.15e} (at index {})",

@@ -106,32 +106,13 @@ impl Solver for RSparseSolver {
 
         // Perform symbolic factorization if not already done
         if self.symb.is_none() {
-            let result =
-                panic::catch_unwind(AssertUnwindSafe(|| rsparse::sqr(&self.sprs, 1, false)));
-
-            match result {
-                Ok(symb) => {
-                    self.symb = Some(symb);
-                }
-                Err(_) => {
-                    return Err(SolverError::MatrixNonInvertible);
-                }
-            }
+            self.symb = try_symbolic_factorization(&self.sprs)?;
         }
 
         let mut symb = self.symb.take().ok_or(SolverError::MatrixNonInvertible)?;
 
         // Wrap LU decomposition in catch_unwind
-        let result = panic::catch_unwind(AssertUnwindSafe(|| {
-            rsparse::lu(&self.sprs, &mut symb, 1e-6)
-        }));
-
-        self.lu = match result {
-            Ok(Ok(lu)) => lu,
-            Ok(Err(_)) | Err(_) => {
-                return Err(SolverError::MatrixNonInvertible);
-            }
-        };
+        self.lu = try_lu_decomposition(&self.sprs, &mut symb)?;
 
         ipvec(self.sprs.n, &self.lu.pinv, &self.b_vec, &mut self.x_vec[..]);
         lsolve(&self.lu.l, &mut self.x_vec);
@@ -173,10 +154,7 @@ impl Solver for RSparseSolver {
         cplx_a_matrix: Vec<(usize, usize)>,
     ) -> Result<(), SolverError> {
         // Validate input matrices
-        if a_matrix.is_empty() {
-            return Err(SolverError::MatrixNonInvertible);
-        }
-        if cplx_a_matrix.is_empty() {
+        if a_matrix.is_empty() || cplx_a_matrix.is_empty() {
             return Err(SolverError::MatrixNonInvertible);
         }
 
@@ -212,31 +190,14 @@ impl Solver for RSparseSolver {
         let mut sprs = Sprs::new();
         sprs.from_trpl(&trpl);
 
-        // Wrap RSparse symbolic factorization in catch_unwind for the real matrix
-        let result = panic::catch_unwind(AssertUnwindSafe(|| rsparse::sqr(&sprs, 1, false)));
-
-        match result {
-            Ok(symb) => {
-                self.symb = Some(symb);
-            }
-            Err(_) => {
-                return Err(SolverError::MatrixNonInvertible);
-            }
-        }
+        self.symb = try_symbolic_factorization(&sprs)?;
 
         let mut cplx_sprs = Sprs::new();
         cplx_sprs.from_trpl(&cplx_trpl);
 
-        // Wrap RSparse symbolic factorization in catch_unwind for the complex matrix
-        let result = panic::catch_unwind(AssertUnwindSafe(|| rsparse::sqr(&cplx_sprs, 1, false)));
+        self.cplx_symb = try_symbolic_factorization(&cplx_sprs)?;
 
-        match result {
-            Ok(symb) => {
-                self.cplx_symb = Some(symb);
-                Ok(())
-            }
-            Err(_) => Err(SolverError::MatrixNonInvertible),
-        }
+        Ok(())
     }
 
     fn reset(&mut self) {
@@ -286,14 +247,7 @@ impl RSparseSolver {
         let mut entries: Vec<_> = self
             .cplx_a_mat
             .iter()
-            .flat_map(|(&(row, col), &val)| {
-                [
-                    (row, col, val.re),
-                    (row, col + self.vars, val.im),
-                    (row + self.vars, col, -val.im),
-                    (row + self.vars, col + self.vars, val.re),
-                ]
-            })
+            .flat_map(|(&(row, col), &val)| generate_complex_entries(row, col, val, self.vars))
             .collect();
 
         entries.sort_unstable_by(
@@ -393,9 +347,77 @@ fn ipvec(n: usize, p: &Option<Vec<isize>>, b: &[Numeric], x: &mut [Numeric]) {
     }
 }
 
+/// Helper function to perform symbolic factorization with panic handling
+fn try_symbolic_factorization(sprs: &Sprs<Numeric>) -> Result<Option<Symb>, SolverError> {
+    let result = panic::catch_unwind(AssertUnwindSafe(|| rsparse::sqr(sprs, 1, false)));
+
+    result
+        .map(Some)
+        .map_err(|_| SolverError::MatrixNonInvertible)
+}
+
+/// Helper function to perform LU decomposition with panic handling
+fn try_lu_decomposition(
+    sprs: &Sprs<Numeric>,
+    symb: &mut Symb,
+) -> Result<Nmrc<Numeric>, SolverError> {
+    let result = panic::catch_unwind(AssertUnwindSafe(|| rsparse::lu(sprs, symb, 1e-6)));
+
+    match result {
+        Ok(Ok(lu)) => Ok(lu),
+        Ok(Err(_)) | Err(_) => Err(SolverError::MatrixNonInvertible),
+    }
+}
+
+/// Generate complex matrix entries from a single complex value
+fn generate_complex_entries(
+    row: usize,
+    col: usize,
+    val: ComplexNumeric,
+    vars: usize,
+) -> [(usize, usize, Numeric); 4] {
+    [
+        (row, col, val.re),
+        (row, col + vars, val.im),
+        (row + vars, col, -val.im),
+        (row + vars, col + vars, val.re),
+    ]
+}
+
 //Opens some Methods for Testing reasons
 #[cfg(test)]
 impl RSparseSolver {
+    /// Set matrix element with bounds checking and error logging
+    fn set_matrix_element(
+        matrix: &mut [Vec<Numeric>],
+        row: usize,
+        col: isize,
+        val: Numeric,
+        index: usize,
+        m: usize,
+        n: usize,
+    ) {
+        if row < m && col < n as isize {
+            matrix[row][col as usize] = val;
+        } else {
+            log::error!(
+                "Index out of bounds detected for element at index {index} (row={row}, col={col}, dims={m}x{n}). Skipping.",
+            );
+        }
+    }
+
+    /// Print a single matrix row in formatted style
+    fn print_matrix_row(row_data: &[Numeric], n: usize) {
+        print!("[");
+        row_data.iter().take(n).enumerate().for_each(|(col, val)| {
+            print!("{:>8.2}", val);
+            if col < n - 1 {
+                print!(", ");
+            }
+        });
+        println!("]");
+    }
+
     /// Returns the length of the vector `b_vec`.
     pub fn b_vec_len(&self) -> usize {
         self.b_vec.len()
@@ -454,25 +476,12 @@ impl RSparseSolver {
             .zip(x.iter())
             .enumerate()
             .for_each(|(k, ((&row, &col), &val))| {
-                if row < m && col < n as isize {
-                    matrix[row][col as usize] = val;
-                } else {
-                    log::error!(
-                        "Index out of bounds detected for element at index {k} (row={row}, col={col}, dims={m}x{n}). Skipping.",
-                    );
-                }
+                Self::set_matrix_element(&mut matrix, row, col, val, k, m, n);
             });
 
         // Print the matrix in a formatted way.
         matrix.iter().take(m).for_each(|row_data| {
-            print!("[");
-            row_data.iter().take(n).enumerate().for_each(|(col, val)| {
-                print!("{:>8.2}", val);
-                if col < n - 1 {
-                    print!(", ");
-                }
-            });
-            println!("]");
+            Self::print_matrix_row(row_data, n);
         });
     }
 }

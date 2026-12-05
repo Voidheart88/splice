@@ -465,10 +465,7 @@ D1 in 0
             );
 
             // Verify all values are finite (not NaN or infinite)
-            points.iter().flat_map(|(_, vars)| vars.iter()).for_each(|(_, value)| {
-                let finite = value.re.is_finite() && value.im.is_finite();
-                assert!(finite, "AC values should be finite");
-            });
+            verify_ac_values_finite(points);
         }
     });
 }
@@ -749,4 +746,20 @@ fn get_tran_final_voltage(results: &SimulationResults, node_name: &str) -> Optio
             None
         }
     })
+}
+
+/// Verify all AC analysis values are finite (not NaN or infinite).
+fn verify_ac_values_finite(
+    points: &[(
+        f64,
+        Vec<(crate::models::Variable, crate::spot::ComplexNumeric)>,
+    )],
+) {
+    points
+        .iter()
+        .flat_map(|(_, vars)| vars.iter())
+        .for_each(|(_, value)| {
+            let is_finite = value.re.is_finite() && value.im.is_finite();
+            assert!(is_finite, "AC values should be finite");
+        });
 }

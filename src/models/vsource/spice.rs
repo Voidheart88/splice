@@ -31,12 +31,9 @@ impl ProcessSpiceElement for VSourceBundle {
         };
 
         // Create branch variable
+        let error_msg = format!("Failed to create branch variable for voltage source: {name}");
         let branch_var = get_variable(&format!("{name}#branch"), Unit::Ampere, variables, var_map)
-            .ok_or_else(|| {
-                FrontendError::ParseError(format!(
-                    "Failed to create branch variable for voltage source: {name}"
-                ))
-            })?;
+            .ok_or(FrontendError::ParseError(error_msg))?;
 
         let src = Self::new(
             Arc::from(name),
