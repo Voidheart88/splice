@@ -121,6 +121,32 @@ pub struct SelectFrontend {}
 
 impl SelectFrontend {
     /// Automatically select a frontend from a file extension
+    ///
+    /// # Arguments
+    ///
+    /// * `pth` - Path to the circuit file
+    ///
+    /// # Returns
+    ///
+    /// * `Ok(Box<dyn Frontend>)` - The appropriate frontend for the file extension
+    /// * `Err(FrontendError::FrontendNotFound)` - Unknown file extension
+    ///
+    /// # Supported Extensions
+    ///
+    /// - `.yml`, `.yaml` - YAML format (SerdeFrontend)
+    /// - `.json` - JSON format (SerdeFrontend)
+    /// - `.kicad_sch` - KiCad schematic (KicadFrontend)
+    /// - `.cir`, `.lib` - SPICE netlist (SpiceFrontend)
+    ///
+    /// **Mutation coverage**
+    /// - `src/frontends/mod.rs` — `SelectFrontend::try_from_path`
+    ///   - Kills mutant: `delete match arm "yml" in SelectFrontend::try_from_path` (tested by `test_try_from_path_yml_extension`)
+    ///   - Kills mutant: `delete match arm "yaml" in SelectFrontend::try_from_path` (tested by `test_try_from_path_yaml_extension`)
+    ///   - Kills mutant: `delete match arm "json" in SelectFrontend::try_from_path` (tested by `test_try_from_path_json_extension`)
+    ///   - Kills mutant: `delete match arm "kicad_sch" in SelectFrontend::try_from_path` (tested by `test_try_from_path_kicad_sch_extension`)
+    ///   - Kills mutant: `delete match arm "cir" in SelectFrontend::try_from_path` (tested by `test_try_from_path_cir_extension`)
+    ///   - Kills mutant: `delete match arm "lib" in SelectFrontend::try_from_path` (tested by `test_try_from_path_lib_extension`)
+    ///   - Kills mutant: `replace _ => Err(FrontendError::FrontendNotFound) with Ok(...)` (tested by `test_try_from_path_unknown_extension`, `test_try_from_path_no_extension`)
     pub fn try_from_path(pth: String) -> Result<Box<dyn Frontend>, FrontendError> {
         let end = pth
             .split(".")

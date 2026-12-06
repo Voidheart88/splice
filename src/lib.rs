@@ -136,5 +136,9 @@ pub mod bench_prelude;
 // Regression tests for identified issues
 #[cfg(test)]
 mod tests {
+    pub mod api_coverage;
+    pub mod cli_coverage;
+    pub mod frontends_coverage;
+    pub mod lib_coverage;
     pub mod regression;
 }

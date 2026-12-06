@@ -494,3 +494,37 @@ pub fn newton_raphson_test() {
 
     println!("Solution: {x_current:?}");
 }
+
+/// FaerSolver Reset Clears Matrix Test
+///
+/// **Given** a FaerSolver with inserted values in A matrix and b vector
+/// **When** reset() is called
+/// **Then** all matrix and vector entries are zeroed
+///
+/// **Mutation coverage**
+/// - `src/solver/faer.rs` — `FaerSolver::reset`
+///   (kills MatchArm substitutions; if reset() returns () without clearing, values remain)
+#[test]
+fn test_faer_solver_reset_clears_matrix() {
+    // Given: FaerSolver with inserted values
+    let mut solver = FaerSolver::new(2).unwrap();
+    solver.insert_a(&(0, 0, 5.0));
+    solver.insert_a(&(0, 1, 3.0));
+    solver.insert_a(&(1, 0, 2.0));
+    solver.insert_b(&(0, 10.0));
+    solver.insert_b(&(1, 7.0));
+
+    // Verify values are present before reset
+    let a_before = solver.a_mat();
+    assert!(a_before[(0, 0)] != 0.0 || a_before[(0, 1)] != 0.0);
+
+    // When: reset() is called
+    solver.reset();
+
+    // Then: Matrix and vector are cleared (zeros)
+    let a_after = solver.a_mat();
+    assert_eq!(a_after[(0, 0)], 0.0, "A[0,0] should be zero after reset");
+    assert_eq!(a_after[(0, 1)], 0.0, "A[0,1] should be zero after reset");
+    assert_eq!(a_after[(1, 0)], 0.0, "A[1,0] should be zero after reset");
+    assert_eq!(solver.b_vec_len(), 2);
+}

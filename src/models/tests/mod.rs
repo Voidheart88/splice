@@ -1,3 +1,4 @@
+mod dispatch_coverage;
 mod integration_tests;
 mod pairs;
 mod spice_utils;

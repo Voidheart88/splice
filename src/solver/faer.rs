@@ -226,4 +226,11 @@ impl FaerSolver {
     pub fn b_vec_len(&self) -> usize {
         self.b_vec.nrows()
     }
+
+    /// Returns a reference to the matrix `a_mat`.
+    ///
+    /// This is used for testing purposes to verify matrix contents after reset.
+    pub fn a_mat(&self) -> &Mat<Numeric> {
+        &self.a_mat
+    }
 }

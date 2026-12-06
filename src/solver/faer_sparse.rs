@@ -162,4 +162,11 @@ impl FaerSparseSolver {
     pub fn b_vec_len(&self) -> usize {
         self.b_vec.nrows()
     }
+
+    /// Returns the number of entries in the sparse matrix `a_mat`.
+    ///
+    /// This is used for testing purposes to verify the matrix is cleared after reset.
+    pub fn a_mat_len(&self) -> usize {
+        self.a_mat.len()
+    }
 }

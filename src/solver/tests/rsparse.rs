@@ -681,3 +681,62 @@ pub fn newton_raphson_test() {
 
     println!("Solution: {x_current:?}");
 }
+
+/// RSparseSolver Reset Clears Matrix Test
+///
+/// **Given** an RSparseSolver with inserted values in A matrix (HashMap) and b vector
+/// **When** reset() is called
+/// **Then** both real and complex HashMaps are cleared and b vectors are zeroed
+///
+/// **Mutation coverage**
+/// - `src/solver/rsparse.rs` — `RSparseSolver::reset`
+///   (kills MatchArm substitutions; if reset() returns () without clearing, values remain)
+#[test]
+fn test_rsparse_solver_reset_clears_matrix() {
+    // Given: RSparseSolver with inserted values
+    let mut solver = RSparseSolver::new(2).unwrap();
+    solver.insert_a(&(0, 0, 5.0));
+    solver.insert_a(&(0, 1, 3.0));
+    solver.insert_b(&(0, 10.0));
+    solver.insert_b(&(1, 7.0));
+
+    // Verify values are present before reset
+    assert_eq!(
+        solver.a_mat().len(),
+        2,
+        "Should have 2 entries before reset"
+    );
+
+    // When: reset() is called
+    solver.reset();
+
+    // Then: HashMap is empty and b vector is cleared
+    assert_eq!(
+        solver.a_mat().len(),
+        0,
+        "HashMap should be empty after reset"
+    );
+    assert_eq!(solver.b_vec_len(), 2);
+
+    // Also test complex matrix reset
+    let mut solver_cplx = RSparseSolver::new(2).unwrap();
+    solver_cplx.insert_cplx_a(&(0, 0, ComplexNumeric { re: 5.0, im: 3.0 }));
+    solver_cplx.insert_cplx_a(&(1, 0, ComplexNumeric { re: 2.0, im: 1.0 }));
+    solver_cplx.insert_cplx_b(&(0, ComplexNumeric { re: 10.0, im: 5.0 }));
+
+    assert_eq!(
+        solver_cplx.cplx_a_mat().len(),
+        2,
+        "Should have 2 complex entries before reset"
+    );
+
+    // When: reset() is called
+    solver_cplx.reset();
+
+    // Then: Complex HashMap is also cleared
+    assert_eq!(
+        solver_cplx.cplx_a_mat().len(),
+        0,
+        "Complex HashMap should be empty after reset"
+    );
+}

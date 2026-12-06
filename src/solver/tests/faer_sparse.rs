@@ -388,3 +388,36 @@ pub fn faer_solve() {
         );
     });
 }
+
+/// FaerSparseSolver Reset Clears Matrix Test
+///
+/// **Given** a FaerSparseSolver with inserted values in A matrix (triplets) and b vector
+/// **When** reset() is called
+/// **Then** triplet list is empty and b vector is zeroed
+///
+/// **Mutation coverage**
+/// - `src/solver/faer_sparse.rs` — `FaerSparseSolver::reset`
+///   (kills MatchArm substitutions; if reset() returns () without clearing, values remain)
+#[test]
+fn test_faer_sparse_solver_reset_clears_matrix() {
+    // Given: FaerSparseSolver with inserted values
+    let mut solver = FaerSparseSolver::new(2).unwrap();
+    solver.insert_a(&(0, 0, 5.0));
+    solver.insert_a(&(0, 1, 3.0));
+    solver.insert_b(&(0, 10.0));
+    solver.insert_b(&(1, 7.0));
+
+    // Verify values are present before reset
+    assert_eq!(solver.a_mat_len(), 2, "Should have 2 triplets before reset");
+
+    // When: reset() is called
+    solver.reset();
+
+    // Then: Triplet list is empty and b vector is cleared
+    assert_eq!(
+        solver.a_mat_len(),
+        0,
+        "Triplet list should be empty after reset"
+    );
+    assert_eq!(solver.b_vec_len(), 2);
+}
