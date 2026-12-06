@@ -946,7 +946,7 @@ fn test_dc_linear_resistor() {
     let result = simulator.run().unwrap();
 
     let dc_results = match &result.results[0] {
-        Sim::Dc(results) => results,
+        Sim::Dc(results) => &results.steps,
         _ => panic!("Expected DC results"),
     };
 
@@ -1048,7 +1048,7 @@ fn test_dc_resistor_divider() {
     let result = simulator.run().unwrap();
 
     let dc_results = match &result.results[0] {
-        Sim::Dc(results) => results,
+        Sim::Dc(results) => &results.steps,
         _ => panic!("Expected DC results"),
     };
 

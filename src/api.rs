@@ -12,7 +12,7 @@
 //! // Create schematic
 //! let mut schematic = Schematic::new();
 //! schematic.add_element(Element::resistor("R1", "in", "out", 1000.0))?;
-//! schematic.add_element(Element::capacitor("C1", "out", "gnd", 1e-6))?;
+//! schematic.add_element(Element::capacitor("C1", "out", "0", 1e-6))?;
 //!
 //! // Configure simulation
 //! let mut options = SimOptions::new();
@@ -28,10 +28,12 @@
 
 use crate::frontends;
 use crate::models::Variable;
+use crate::models::variable_utils::VariableBuilder;
 use crate::sim;
 use crate::sim::simulation_result::SimulationResults;
 use crate::solver;
 use num::Complex;
+use std::collections::HashMap;
 use std::sync::Arc;
 
 // ============================================================================
@@ -48,7 +50,7 @@ use std::sync::Arc;
 ///
 /// let mut schematic = Schematic::new();
 /// schematic.add_element(Element::resistor("R1", "in", "out", 1000.0))?;
-/// schematic.add_element(Element::capacitor("C1", "out", "gnd", 1e-6))?;
+/// schematic.add_element(Element::capacitor("C1", "out", "0", 1e-6))?;
 /// # Ok::<(), splice::api::SchematicError>(())
 /// ```
 pub struct Schematic {
@@ -93,6 +95,10 @@ impl Schematic {
 
     /// Add a circuit element to the schematic
     ///
+    /// Node names on elements created via [`Element::resistor`],
+    /// [`Element::capacitor`], [`Element::inductor`] and [`Element::vsource`]
+    /// are resolved to MNA variable indices here.
+    ///
     /// # Arguments
     ///
     /// * `element` - The element to add (resistor, capacitor, etc.)
@@ -101,7 +107,7 @@ impl Schematic {
     ///
     /// * `Ok(())` on success
     /// * `Err(SchematicError)` if element is invalid
-    pub fn add_element(&mut self, element: Element) -> Result<(), SchematicError> {
+    pub fn add_element(&mut self, mut element: Element) -> Result<(), SchematicError> {
         // Validate element name uniqueness
         let element_name = element.name();
 
@@ -114,6 +120,25 @@ impl Schematic {
         {
             return Err(SchematicError::DuplicateElement(element_name.to_string()));
         }
+
+        // Assign variable indices. Elements built with the convenience
+        // constructors only carry node names, not final indices, so every
+        // node/branch variable is looked up (or created) in the schematic's
+        // variable table.
+        let mut var_map: HashMap<Arc<str>, usize> = self
+            .simulation
+            .variables
+            .iter()
+            .enumerate()
+            .map(|(idx, var)| (var.name(), idx))
+            .collect();
+        let mut builder = VariableBuilder::with_index(self.simulation.variables.len());
+        element.resolve_variables(&mut |var| {
+            let (name, unit) = (var.name(), var.unit());
+            builder
+                .get_or_create(&name, unit, &mut var_map, &mut self.simulation.variables)
+                .unwrap_or_else(|| var.clone())
+        });
 
         self.simulation.elements.push(element);
         Ok(())
@@ -390,7 +415,7 @@ impl SimResults {
     pub fn dc(&self, node: &str) -> Option<impl Iterator<Item = Numeric> + '_> {
         let dc_data = self.results.dc()?;
         let node_name = node.to_string();
-        Some(dc_data.iter().flat_map(move |values| {
+        Some(dc_data.steps.iter().flat_map(move |values| {
             Self::find_var_value(values, |var| var.name().as_ref() == node_name)
         }))
     }

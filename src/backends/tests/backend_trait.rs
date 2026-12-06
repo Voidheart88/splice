@@ -5,7 +5,7 @@
 
 use crate::backends::{Backend, OutputData, RawBackend};
 use crate::models::{Unit, Variable};
-use crate::sim::simulation_result::{Sim, SimulationResults};
+use crate::sim::simulation_result::{DcResult, Sim, SimulationResults};
 use crate::spot::Numeric;
 use std::fs;
 use std::path::PathBuf;
@@ -209,11 +209,15 @@ fn test_backend_output_dc_analysis() {
 
     let results = SimulationResults {
         options: vec![],
-        results: vec![Sim::Dc(vec![
-            vec![(test_var("Vout", Unit::Volt, 0), 1.0)],
-            vec![(test_var("Vout", Unit::Volt, 0), 2.0)],
-            vec![(test_var("Vout", Unit::Volt, 0), 3.0)],
-        ])],
+        results: vec![Sim::Dc(DcResult {
+            parameter: Arc::from("V1"),
+            values: vec![0.0, 1.0, 2.0],
+            steps: vec![
+                vec![(test_var("Vout", Unit::Volt, 0), 1.0)],
+                vec![(test_var("Vout", Unit::Volt, 0), 2.0)],
+                vec![(test_var("Vout", Unit::Volt, 0), 3.0)],
+            ],
+        })],
     };
 
     // When: output() is called

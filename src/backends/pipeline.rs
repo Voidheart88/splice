@@ -21,7 +21,7 @@
 //! ```
 
 use crate::models::Variable;
-use crate::sim::simulation_result::{Sim, SimulationResults};
+use crate::sim::simulation_result::{DcResult, Sim, SimulationResults};
 use crate::spot::Numeric;
 use num::Complex;
 use serde::Serialize;
@@ -186,13 +186,13 @@ pub fn prepare_op_output(data: &[(Variable, Numeric)]) -> OutputData {
 }
 
 /// Transform DC sweep analysis results
-fn prepare_dc_output(data: &[Vec<(Variable, Numeric)>]) -> OutputData {
-    if data.is_empty() {
+fn prepare_dc_output(data: &DcResult) -> OutputData {
+    if data.steps.is_empty() {
         return OutputData::new("dc".to_string(), vec![], vec![], None);
     }
 
     // Extract variables from first data point
-    let variables: Vec<OutputVariable> = data[0]
+    let variables: Vec<OutputVariable> = data.steps[0]
         .iter()
         .map(|(var, _)| OutputVariable {
             name: format_variable(var),
@@ -202,11 +202,20 @@ fn prepare_dc_output(data: &[Vec<(Variable, Numeric)>]) -> OutputData {
 
     // Convert to 2D data array
     let output_data: Vec<Vec<Numeric>> = data
+        .steps
         .iter()
         .map(|point| point.iter().map(|(_, value)| *value).collect())
         .collect();
 
-    OutputData::new("dc".to_string(), variables, output_data, None)
+    OutputData::new(
+        "dc".to_string(),
+        variables,
+        output_data,
+        Some(Metadata::Dc {
+            parameter: data.parameter.to_string(),
+            values: data.values.clone(),
+        }),
+    )
 }
 
 /// Transform transient analysis results

@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use num::Complex;
 use serde::Serialize;
 
@@ -9,12 +11,23 @@ type BodeValue = (Numeric, Vec<(Variable, Complex<Numeric>)>);
 type TranPoint = (Numeric, Vec<(Variable, Numeric)>);
 type TranWaveform = Vec<TranPoint>;
 
+/// DC sweep analysis results
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct DcResult {
+    /// Name of the swept parameter (e.g. the voltage source name)
+    pub parameter: Arc<str>,
+    /// Values the parameter was swept over
+    pub values: Vec<Numeric>,
+    /// Operating point results for each sweep value
+    pub steps: Vec<Vec<(Variable, Numeric)>>,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum Sim {
     /// Operating Point Analysis Results
     Op(Vec<(Variable, Numeric)>),
     /// DC Analysis Results
-    Dc(Vec<Vec<(Variable, Numeric)>>),
+    Dc(DcResult),
     /// Transient Analysis Results (current Timestep, Vec with <(Variable,Value)>)
     Tran(TranWaveform),
     /// AC Analysis Results
@@ -30,6 +43,8 @@ struct OpWrapper<'a> {
 #[derive(Serialize)]
 struct DcWrapper<'a> {
     r#type: &'static str,
+    parameter: &'a str,
+    values: &'a [Numeric],
     steps: &'a [Vec<(Variable, Numeric)>],
 }
 
@@ -77,9 +92,11 @@ impl Serialize for Sim {
                 variables: vars,
             }
             .serialize(serializer),
-            Self::Dc(steps) => DcWrapper {
+            Self::Dc(dc) => DcWrapper {
                 r#type: "dc",
-                steps,
+                parameter: &dc.parameter,
+                values: &dc.values,
+                steps: &dc.steps,
             }
             .serialize(serializer),
             Self::Tran(points) => TranWrapper {
@@ -123,7 +140,7 @@ impl SimulationResults {
         })
     }
 
-    pub fn dc(&self) -> Option<&Vec<Vec<(Variable, Numeric)>>> {
+    pub fn dc(&self) -> Option<&DcResult> {
         self.results.iter().find_map(|r| match r {
             Sim::Dc(v) => Some(v),
             _ => None,

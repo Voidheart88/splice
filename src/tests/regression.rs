@@ -11,18 +11,17 @@ use crate::sim::{Simulator, prepare_simulation, simulation_result::Sim};
 use crate::solver::FaerSolver;
 
 // ============================================================================
-// CRITICAL: API Panic Tests
+// CRITICAL: API with constructed elements
 // ============================================================================
 
-/// [Regression] API panic with constructed elements
+/// [Regression] API simulation with constructed elements
 ///
-/// **Given** a Schematic with Element constructor elements (nodes not resolved)
+/// **Given** a Schematic with Element constructor elements (node names only)
 /// **When** simulate() is called
-/// **Then** it panics with "row < self.nrows()" (vars=0)
+/// **Then** node names are resolved to variable indices and the OP succeeds
 #[test]
-#[should_panic(expected = "row < self.nrows()")]
-fn test_api_simulate_panics_with_constructed_elements() {
-    // Given: Schematic with elements from constructors (nodes discarded)
+fn test_api_simulate_with_constructed_elements() {
+    // Given: Schematic with elements from constructors (nodes are names)
     let mut schematic = Schematic::new();
     schematic
         .add_element(Element::resistor("R1", "in", "out", 1000.0))
@@ -34,34 +33,57 @@ fn test_api_simulate_panics_with_constructed_elements() {
     // When: simulate() is called
     let mut options = SimOptions::new();
     options.op();
-    let _ = simulate(&schematic, &options).unwrap();
-    // Then: panics with "row < self.nrows()"
+    let results = simulate(&schematic, &options).unwrap();
+
+    // Then: the source voltage appears at node "in"
+    let v_in = results.voltage("in").expect("V(in) should be present");
+    assert!((v_in - 5.0).abs() < 1e-9, "V(in) = {v_in}, expected 5.0");
 }
 
-/// [Documentation] Resistor constructor discards node names
+/// [Regression] Constructed element node names are kept
 ///
 /// **Given** an Element::resistor() call with node names
-/// **When** the element is created
-/// **Then** the element exists but node names are discarded
+/// **When** it is added to a Schematic
+/// **Then** both nodes become variables of the schematic
 #[test]
-fn test_resistor_constructor_issue_documented() {
-    // Given: resistor with node names
-    let elem = Element::resistor("R1", "nodeA", "nodeB", 1000.0);
-    // Then: element exists with correct name (nodes are discarded internally)
-    assert_eq!(&elem.name()[..], "R1");
+fn test_resistor_constructor_nodes_resolved() {
+    // Given: a resistor with node names
+    let mut schematic = Schematic::new();
+    schematic
+        .add_element(Element::resistor("R1", "nodeA", "nodeB", 1000.0))
+        .unwrap();
+
+    // Then: both node names exist as variables
+    let names: Vec<_> = schematic
+        .simulation
+        .variables
+        .iter()
+        .map(|var| var.name().to_string())
+        .collect();
+    assert_eq!(names, vec!["nodeA", "nodeB"]);
 }
 
-/// [Documentation] VSource constructor discards node names
+/// [Regression] Constructed vsource keeps branch and node variables
 ///
 /// **Given** an Element::vsource() call with node names
-/// **When** the element is created
-/// **Then** the element exists but node names are discarded
+/// **When** it is added to a Schematic
+/// **Then** the branch and both nodes become variables of the schematic
 #[test]
-fn test_vsource_constructor_issue_documented() {
-    // Given: vsource with node names
-    let elem = Element::vsource("V1", "nodeA", "nodeB", 5.0);
-    // Then: element exists with correct name (nodes are discarded internally)
-    assert_eq!(&elem.name()[..], "V1");
+fn test_vsource_constructor_nodes_resolved() {
+    // Given: a voltage source with node names
+    let mut schematic = Schematic::new();
+    schematic
+        .add_element(Element::vsource("V1", "nodeA", "nodeB", 5.0))
+        .unwrap();
+
+    // Then: branch current and both node names exist as variables
+    let names: Vec<_> = schematic
+        .simulation
+        .variables
+        .iter()
+        .map(|var| var.name().to_string())
+        .collect();
+    assert_eq!(names, vec!["I(V1)", "nodeA", "nodeB"]);
 }
 
 // ============================================================================
@@ -659,6 +681,41 @@ R1 1 2 1000
     // Then: DC results are generated
     let has_dc = results.results.iter().any(|r| matches!(r, Sim::Dc(_)));
     assert!(has_dc, "DC results should be present");
+}
+
+/// [Regression] DC sweep metadata reaches the output pipeline
+///
+/// **Given** a DC sweep circuit (`.dc V1 0 2 1`)
+/// **When** the simulation results are transformed via prepare_output()
+/// **Then** the output carries the sweep parameter and sweep values
+#[test]
+fn test_dc_output_has_sweep_metadata() {
+    use crate::backends::{Metadata, prepare_output};
+
+    // Given: a resistor driven by a swept voltage source
+    let netlist = r#"
+V1 0 1 0
+R1 1 0 1000
+.dc V1 0 2 1
+"#;
+    let sim = create_simulation_from_spice(netlist).expect("parse");
+    let sim = prepare_simulation(sim, false).expect("prepare");
+    let mut simulator: Simulator<FaerSolver> = Simulator::from(sim);
+    let results = simulator.run().expect("simulate");
+
+    // When: results are transformed for the backends
+    let output = prepare_output(&results);
+
+    // Then: DC metadata contains the swept parameter and its values
+    assert_eq!(output.len(), 1, "one output per simulation command");
+    assert_eq!(output[0].data.len(), 3, "three sweep points");
+    match &output[0].metadata {
+        Some(Metadata::Dc { parameter, values }) => {
+            assert_eq!(parameter, "V1");
+            assert_eq!(values, &vec![0.0, 1.0, 2.0]);
+        }
+        other => panic!("expected DC metadata, got {other:?}"),
+    }
 }
 
 // ============================================================================

@@ -12,10 +12,9 @@ use splice::Element;
 
 // Create a circuit
 let mut schematic = Schematic::new();
-schematic
-    .resistor("R1", "in", "out", 1000.0)?
-    .capacitor("C1", "out", "gnd", 1e-6)?
-    .vsource("V1", "gnd", "in", 5.0)?;
+schematic.add_element(Element::resistor("R1", "in", "out", 1000.0))?;
+schematic.add_element(Element::capacitor("C1", "out", "0", 1e-6))?;
+schematic.add_element(Element::vsource("V1", "0", "in", 5.0))?;
 
 // Configure simulation
 let mut options = SimOptions::new();
@@ -47,12 +46,12 @@ For quick simulations from the command line:
 cargo build --release
 
 # Run a simulation
-./target/release/splice run test/simple_ac.cir
+./target/release/splice test/simple_ac.cir
 ```
 
 Or run directly without installing:
 ```bash
-cargo run -- run test/simple_ac.cir
+cargo run -- test/simple_ac.cir
 ```
 
 ## Features

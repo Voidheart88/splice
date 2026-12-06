@@ -16,6 +16,10 @@ FILE_GLOB = "*.rs"
 
 FOR_LOOP_PATTERN = re.compile(r"^\s*(?:async\s+)?for\b")
 DEEP_INDENT_PATTERN = re.compile(r"^(?:\t{5}|(?: {4}){5})")
+# Names like `_node0` or `_optional` mark values that are deliberately
+# discarded/unused - a common hiding place for dropped functionality.
+UNDERSCORE_BINDING_PATTERN = re.compile(r"\b_[a-zA-Z][a-zA-Z0-9_]*\b")
+STRING_LITERAL_PATTERN = re.compile(r'"(?:\\.|[^"\\])*"')
 
 
 @dataclass(frozen=True)
@@ -35,12 +39,23 @@ def iter_source_files(root: Path, max_bytes: int) -> Iterator[Path]:
         yield path
 
 
+def strip_strings_and_comments(raw_line: str) -> str:
+    """Remove string literals and comments so identifier patterns only match code."""
+    code = STRING_LITERAL_PATTERN.sub('""', raw_line)
+    return code.split("//", 1)[0]
+
+
 def iter_line_findings(path: Path, raw_line: str, line_no: int) -> Iterator[Finding]:
     stripped = raw_line.strip()
     if FOR_LOOP_PATTERN.search(raw_line):
         yield Finding(path=path, line_no=line_no, kind="for-loop", line=stripped)
     if DEEP_INDENT_PATTERN.search(raw_line):
         yield Finding(path=path, line_no=line_no, kind="deep-indent", line=stripped)
+    code = strip_strings_and_comments(raw_line)
+    if UNDERSCORE_BINDING_PATTERN.search(code):
+        yield Finding(
+            path=path, line_no=line_no, kind="underscore-binding", line=stripped
+        )
 
 
 def scan_file(path: Path) -> list[Finding]:
@@ -71,7 +86,7 @@ def scan_files(files: Iterable[Path], workers: int) -> list[Finding]:
 
 
 def summarize_findings(findings: Iterable[Finding]) -> dict[str, int]:
-    counts = {"for-loop": 0, "deep-indent": 0}
+    counts = {"for-loop": 0, "deep-indent": 0, "underscore-binding": 0}
     for finding in findings:
         counts[finding.kind] = counts.get(finding.kind, 0) + 1
     return counts
@@ -102,7 +117,9 @@ def main() -> int:
     summary = summarize_findings(findings)
     print(
         f"Summary: for-loops={summary['for-loop']}, "
-        f"deep-indent={summary['deep-indent']}, total={len(findings)}"
+        f"deep-indent={summary['deep-indent']}, "
+        f"underscore-bindings={summary['underscore-binding']}, "
+        f"total={len(findings)}"
     )
 
     if not findings:

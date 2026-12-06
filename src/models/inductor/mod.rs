@@ -64,6 +64,12 @@ impl InductorBundle {
         self.name.clone()
     }
 
+    /// Reassign the node variable indices.
+    pub(crate) fn resolve_variables(&mut self, resolve: &mut impl FnMut(&Variable) -> Variable) {
+        self.node0 = self.node0.as_ref().map(|var| resolve(var));
+        self.node1 = self.node1.as_ref().map(|var| resolve(var));
+    }
+
     /// Returns the previous current through the inductor
     pub const fn previous_current(&self) -> Numeric {
         self.previous_current

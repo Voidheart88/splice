@@ -3,7 +3,7 @@
 //! These tests target specific mutants in `src/api.rs` that were previously missed.
 //! Each test is designed to kill 1-3 specific mutants by verifying actual returned values.
 //!
-//! Note: Tests use SPICE frontend due to known issue with `Element` constructors discarding node names.
+//! Note: Most tests use the SPICE frontend for concise netlist definitions.
 
 use crate::api::SimResults;
 use crate::frontends::create_simulation_from_spice;
@@ -696,9 +696,8 @@ V1 in 0 5
     assert!((v_in - 5.0).abs() < 0.1, "V(in) should be ~5V, got {v_in}");
 
     // Additional test for "delete ! in simulate" mutant:
-    // Test simulate() with empty output_nodes using Schematic API
-    // Note: This test documents the expected behavior; the Schematic API
-    // has a known issue with node names being discarded
+    // Covered by tests::regression::test_api_simulate_with_constructed_elements,
+    // which exercises the Schematic API without output nodes.
 }
 
 /// Test `simulate()` error classification with convergence-related errors

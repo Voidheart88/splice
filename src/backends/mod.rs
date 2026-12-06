@@ -8,7 +8,7 @@ mod raw;
 pub use csv::CsvBackend;
 pub use html::HtmlBackend;
 pub use network::NetworkBackend;
-pub use pipeline::{OutputData, prepare_output};
+pub use pipeline::{Metadata, OutputData, prepare_output};
 pub use plot::PlotBackend;
 pub use raw::RawBackend;
 

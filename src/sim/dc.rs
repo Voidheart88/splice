@@ -5,7 +5,7 @@ use crate::models::Element;
 use crate::sim::SimulatorError;
 use crate::sim::get_vsource_value;
 use crate::sim::is_vsource_with_name;
-use crate::sim::simulation_result::Sim;
+use crate::sim::simulation_result::{DcResult, Sim};
 use crate::solver::Solver;
 use crate::spot::*;
 
@@ -53,11 +53,14 @@ impl<SO: Solver> DcSimulation<SO> for Simulator<SO> {
 
         // Generate sweep values using iterator chain
         let steps = ((*vstop - *vstart) / *vstep).floor() as usize;
-        let sweep_values = (0..=steps).map(|i| (i as Numeric).mul_add(*vstep, *vstart));
+        let sweep_values: Vec<Numeric> = (0..=steps)
+            .map(|i| (i as Numeric).mul_add(*vstep, *vstart))
+            .collect();
 
         // Perform DC sweep: set voltage and solve operating point for each value
         let dc_results: Vec<_> = sweep_values
-            .map(|voltage| {
+            .iter()
+            .map(|&voltage| {
                 set_vsource_voltage(&mut self.elements[vsource1_idx], voltage);
                 self.find_op()
             })
@@ -68,6 +71,10 @@ impl<SO: Solver> DcSimulation<SO> for Simulator<SO> {
             source.set_voltage(voltage_0);
         }
 
-        Ok(Sim::Dc(dc_results))
+        Ok(Sim::Dc(DcResult {
+            parameter: srcnam.clone(),
+            values: sweep_values,
+            steps: dc_results,
+        }))
     }
 }

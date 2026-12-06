@@ -65,8 +65,8 @@
 //! use splice::Element;
 //!
 //! let r = Element::resistor("R1", "in", "out", 1000.0);
-//! let c = Element::capacitor("C1", "out", "gnd", 1e-6);
-//! let v = Element::vsource("V1", "gnd", "in", 5.0);
+//! let c = Element::capacitor("C1", "out", "0", 1e-6);
+//! let v = Element::vsource("V1", "0", "in", 5.0);
 //! ```
 //!
 //! For advanced configuration, construct bundles directly:
@@ -108,7 +108,7 @@
 //! # use splice::Element;
 //! let mut schematic = Schematic::new();
 //! schematic.add_element(Element::resistor("R1", "in", "out", 1000.0))?;
-//! schematic.add_element(Element::capacitor("C1", "out", "gnd", 1e-6))?;
+//! schematic.add_element(Element::capacitor("C1", "out", "0", 1e-6))?;
 //!
 //! let options = SimOptions::new();
 //! let results = simulate(&schematic, &options)?;
@@ -242,6 +242,11 @@ impl Variable {
     /// Creates a new Variable with an updated unit
     pub fn with_unit(&self, unit: Unit) -> Self {
         Self(self.0.clone(), unit, self.2)
+    }
+
+    /// Creates a new Variable with an updated index
+    pub fn with_index(&self, index: usize) -> Self {
+        Self(self.0.clone(), self.1, index)
     }
 }
 
@@ -671,6 +676,9 @@ impl Element {
 
     /// Create a resistor element
     ///
+    /// Node indices are assigned when the element is added to a
+    /// [`crate::api::Schematic`].
+    ///
     /// # Arguments
     ///
     /// * `name` - Element name (e.g., "R1")
@@ -684,40 +692,46 @@ impl Element {
     /// use splice::Element;
     /// let r = Element::resistor("R1", "in", "out", 1000.0);
     /// ```
-    pub fn resistor(name: &str, _node0: &str, _node1: &str, value: Numeric) -> Self {
+    pub fn resistor(name: &str, node0: &str, node1: &str, value: Numeric) -> Self {
         Self::Resistor(ResistorBundle::new(
             Arc::from(name),
-            None, // node0 - will be set during simulation setup
-            None, // node1 - will be set during simulation setup
+            api_node(node0),
+            api_node(node1),
             value,
         ))
     }
 
     /// Create a capacitor element
     ///
+    /// Node indices are assigned when the element is added to a
+    /// [`crate::api::Schematic`].
+    ///
     /// # Arguments
     ///
     /// * `name` - Element name (e.g., "C1")
     /// * `node0` - First node name (e.g., "out")
-    /// * `node1` - Second node name (e.g., "gnd")
+    /// * `node1` - Second node name (e.g., "0" for ground)
     /// * `value` - Capacitance in farads
     ///
     /// # Example
     ///
     /// ```
     /// use splice::Element;
-    /// let c = Element::capacitor("C1", "out", "gnd", 1e-6);
+    /// let c = Element::capacitor("C1", "out", "0", 1e-6);
     /// ```
-    pub fn capacitor(name: &str, _node0: &str, _node1: &str, value: Numeric) -> Self {
+    pub fn capacitor(name: &str, node0: &str, node1: &str, value: Numeric) -> Self {
         Self::Capacitor(CapacitorBundle::new(
             Arc::from(name),
-            None, // node0 - will be set during simulation setup
-            None, // node1 - will be set during simulation setup
+            api_node(node0),
+            api_node(node1),
             value,
         ))
     }
 
     /// Create an inductor element
+    ///
+    /// Node indices are assigned when the element is added to a
+    /// [`crate::api::Schematic`].
     ///
     /// # Arguments
     ///
@@ -725,16 +739,19 @@ impl Element {
     /// * `node0` - First node name
     /// * `node1` - Second node name
     /// * `value` - Inductance in henrys
-    pub fn inductor(name: &str, _node0: &str, _node1: &str, value: Numeric) -> Self {
+    pub fn inductor(name: &str, node0: &str, node1: &str, value: Numeric) -> Self {
         Self::Inductor(InductorBundle::new(
             Arc::from(name),
-            None, // node0 - will be set during simulation setup
-            None, // node1 - will be set during simulation setup
+            api_node(node0),
+            api_node(node1),
             value,
         ))
     }
 
     /// Create a voltage source element
+    ///
+    /// Node indices are assigned when the element is added to a
+    /// [`crate::api::Schematic`].
     ///
     /// # Arguments
     ///
@@ -742,19 +759,43 @@ impl Element {
     /// * `node0` - Positive node name
     /// * `node1` - Negative node name
     /// * `value` - Voltage in volts
-    pub fn vsource(name: &str, _node0: &str, _node1: &str, value: Numeric) -> Self {
-        // Create a placeholder branch variable with index 0
-        // The actual index will be assigned during simulation setup
-        let branch = Variable::new(Arc::from(format!("I{}", name)), Unit::Ampere, 0);
+    pub fn vsource(name: &str, node0: &str, node1: &str, value: Numeric) -> Self {
+        // The branch variable index is assigned when the element is added to a schematic
+        let branch = Variable::new(Arc::from(format!("I({name})")), Unit::Ampere, 0);
         Self::VSource(VSourceBundle::new(
             Arc::from(name),
             branch,
-            None, // node0 - will be set during simulation setup
-            None, // node1 - will be set during simulation setup
+            api_node(node0),
+            api_node(node1),
             value,
             None, // ac_value
         ))
     }
+
+    /// Reassign node/branch variable indices for elements created via the
+    /// convenience constructors.
+    ///
+    /// Elements produced by a frontend already carry resolved indices, so
+    /// this is a no-op for them.
+    pub(crate) fn resolve_variables(&mut self, resolve: &mut impl FnMut(&Variable) -> Variable) {
+        match self {
+            Self::Resistor(ele) => ele.resolve_variables(resolve),
+            Self::Capacitor(ele) => ele.resolve_variables(resolve),
+            Self::Inductor(ele) => ele.resolve_variables(resolve),
+            Self::VSource(ele) => ele.resolve_variables(resolve),
+            _ => {}
+        }
+    }
+}
+
+/// Convert a node name into a placeholder variable for the convenience
+/// constructors.
+///
+/// Node `"0"` is the ground reference and has no variable. The index is a
+/// placeholder that [`crate::api::Schematic::add_element`] replaces with the
+/// real index.
+fn api_node(name: &str) -> Option<Variable> {
+    (name != "0").then(|| Variable::new(Arc::from(name), Unit::Volt, 0))
 }
 
 /// Type alias for inductor map to reduce type complexity

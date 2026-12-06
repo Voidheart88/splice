@@ -26,7 +26,7 @@
 
 use crate::frontends::Simulation;
 use crate::sim::commands::SimulationCommand;
-use crate::sim::simulation_result::{Sim, SimulationResults};
+use crate::sim::simulation_result::{DcResult, Sim, SimulationResults};
 use crate::spot::Numeric;
 use nalgebra::DVector;
 
@@ -117,7 +117,7 @@ impl SolverOutput {
     pub fn failed(command: SimulationCommand, iterations: usize) -> Self {
         let result = match command {
             SimulationCommand::Op => Sim::Op(vec![]),
-            SimulationCommand::Dc(..) => Sim::Dc(vec![]),
+            SimulationCommand::Dc(..) => Sim::Dc(DcResult::default()),
             SimulationCommand::Ac(..) => Sim::Ac(vec![]),
             SimulationCommand::Tran(..) => Sim::Tran(vec![]),
         };

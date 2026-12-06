@@ -92,3 +92,30 @@ impl From<SourceData> for TargetData {
 - Add more `Element` convenience methods (inductor, diode, mosfet, etc.)
 - SPICE netlist parsing in library API (currently CLI-only)
 
+---
+
+## 🔍 Open Findings: `underscore-binding` check (2026-12-06)
+
+`scripts/ci.py` now flags `_XYZ` identifiers: values that are deliberately
+unused/discarded and a common hiding place for dropped functionality
+(54 findings as of this entry; line numbers may drift). Triage list:
+
+### High Priority (suspected dropped functionality)
+- [ ] `src/api.rs` - `reltol`, `abstol`, `maxiter` are no-op setters (`_tol`, `_iter` discarded)
+- [ ] `src/sim/dc.rs` - `_optional`: second DC sweep source is parsed but ignored
+- [ ] `src/models/bjt/bjt0.rs` - `_g_m` / `_g_mr`: dead code from a previous implementation (FIXME)
+- [ ] `src/models/coupled_inductors/mod.rs` - computed node indices discarded (`_node0_idx1` ...)
+- [ ] `src/frontends/kicad.rs` - `_ccvs_branch` created then dropped
+- [ ] `src/frontends/spice_parser_helpers.rs` - unused parser parameters (`_element_type`, `_element_name`, `_value_name`)
+
+### Review
+- [ ] `src/frontends/spice.rs`, `src/frontends/serde.rs` - unused `_variables` / `_var_map` parameters
+- [ ] `src/models/bjt/spice.rs` - `_model` parsed then dropped
+- [ ] Trait-mandated unused params (likely fine): `models/{gain,summer,inductor,integrator}/mod.rs`, `models/mod.rs`, `solver/{faer,faer_sparse}.rs`, `sim/integration/bdf.rs`
+- [ ] Test-only bindings (replace with `_` or remove): `src/sim/tests.rs`, `src/tests/regression.rs`, `src/tests/lib_coverage.rs`, `src/frontends/tests/kicad_tests.rs`
+
+### Already Fixed
+- [x] `Element::resistor/capacitor/inductor/vsource` discarding `_node0` / `_node1`
+- [x] `Sim::Dc` losing sweep parameter/values (DC export)
+
+

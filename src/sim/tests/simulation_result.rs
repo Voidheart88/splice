@@ -34,7 +34,11 @@ fn test_serialize_op() {
 fn test_serialize_dc() {
     // Given: DC result with single sweep point
     let var = Variable::new(Arc::from("node1"), Unit::Volt, 0);
-    let sim = Sim::Dc(vec![vec![(var, 0.5)]]);
+    let sim = Sim::Dc(crate::sim::simulation_result::DcResult {
+        parameter: Arc::from("V1"),
+        values: vec![0.0],
+        steps: vec![vec![(var, 0.5)]],
+    });
 
     // When: serialized to JSON
     let json = serde_json::to_string(&sim).unwrap();
