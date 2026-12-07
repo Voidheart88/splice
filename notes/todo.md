@@ -1,6 +1,6 @@
 # ToDos
 
-**Last Updated:** 2026-12-06
+**Last Updated:** 2026-12-07
 **Status:** Open items are tracked below.
 
 ---
@@ -100,3 +100,23 @@ unused/discarded and a common hiding place for dropped functionality
 - [x] `Element::resistor/capacitor/inductor/vsource` discarding `_node0` / `_node1`
 - [x] `Sim::Dc` losing sweep parameter/values (DC export)
 - [x] `src/models/bjt/bjt0.rs` - `_g_m` / `_g_mr` dead code removed
+
+---
+
+## 🔍 New Findings (2026-12-07)
+
+- [ ] `scripts/compare_circuits_extended.py` still generates invalid ngspice
+  netlists: the `.model` line is first (ngspice treats it as the title),
+  devices do not reference the model, and BJT lines use invalid syntax
+  (`Q1 2 0 3 NPN_IS=1e-14 N=1`). Same bugs that were just fixed in
+  `scripts/compare_circuits.py`.
+- [ ] Edge-alternating 2D R/D mesh (every grid edge alternates resistor/diode)
+  does not converge in Splice even at 4x4 nodes, independent of diode
+  orientation, while ngspice solves it. Investigate Newton convergence on
+  2D diode meshes. The comparison script uses the shunt-alternating grid
+  instead, which converges.
+- [ ] Accuracy plots only cover OP analyses (R, RD, Checkerboard). Add
+  transient accuracy (RC ladder, Chessboard-RC) against ngspice.
+- [ ] `cargo fmt --check` fails at HEAD on `src/sim/tests/mod.rs` and
+  `src/sim/tests/options.rs` (left over from the test-split commit). Run
+  `cargo fmt` and commit the formatting fix.

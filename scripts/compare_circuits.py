@@ -11,6 +11,8 @@ Circuit types supported:
 - RC - Ladders (resistor-capacitor ladders)
 - RLC - Ladders (resistor-capacitor-inductor ladders)
 - RD - Ladders (resistor-diode ladders) - now with ngspice support
+- Checkerboard - 2D grid alternating resistors and diodes (non-linear)
+- Chessboard - 2D grid alternating resistors and capacitors (transient)
 """
 
 import subprocess
@@ -261,10 +263,28 @@ def generate_rd_ladder_raw(n_sections):
     return "\n".join(lines)
 
 
+def generate_r_ladder_ngspice(n_sections):
+    """Generate R-ladder netlist for ngspice (title line required)."""
+    return "R-ladder test\n" + generate_r_ladder(n_sections)
+
+
+def generate_rc_ladder_ngspice(n_sections):
+    """Generate RC-ladder netlist for ngspice (title line required)."""
+    return "RC-ladder test\n" + generate_rc_ladder(n_sections)
+
+
+def generate_rlc_ladder_ngspice(n_sections):
+    """Generate RLC-ladder netlist for ngspice (title line required)."""
+    return "RLC-ladder test\n" + generate_rlc_ladder(n_sections)
+
+
 def generate_rd_ladder_ngspice(n_sections):
     """Generate RD-ladder netlist WITH .model statement (for ngspice)."""
     lines = []
-    lines.append(DIODE_MODEL_LINE)  # Add .model statement first
+    # ngspice treats the first line as the circuit title, so it must not be
+    # the .model statement.
+    lines.append("RD-ladder test")
+    lines.append(DIODE_MODEL_LINE)
     lines.append(f"V1 1 0 5")  # 5V source
     r_val = 100  # Ohm
     
@@ -272,23 +292,108 @@ def generate_rd_ladder_ngspice(n_sections):
     lines.append(f"R1 1 2 {r_val}")
     
     # First diode to ground (referencing model D1)
-    lines.append(f"D1 2 0")
+    lines.append(f"D1 2 0 D1")
     
     # Middle sections: resistor then diode to ground
     for i in range(2, n_sections + 1):
         lines.append(f"R{i} {i} {i + 1} {r_val}")
-        lines.append(f"D{i} {i + 1} 0")
+        lines.append(f"D{i} {i + 1} 0 D1")
     
     # Last resistor
     lines.append(f"R{n_sections + 1} {n_sections + 1} 0 {r_val}")
     
     # Last diode
-    lines.append(f"D{n_sections + 1} {n_sections + 1} 0")
+    lines.append(f"D{n_sections + 1} {n_sections + 1} 0 D1")
     
     # Operating point
     lines.append(f".op")
     
     return "\n".join(lines)
+
+
+# Grid circuits (Chessboard / Checkerboard)
+#
+# An n x n lattice of nodes is built (row-major numbering starting at 1, ground
+# is node 0). Every horizontal and vertical edge is a series resistor; nodes of
+# odd parity additionally get a shunt element to ground, alternating like the
+# squares of a checkerboard. This is the 2D extension of the ladder circuits.
+R_VAL = 100   # Ohm
+C_VAL = 1e-6  # Farad
+
+
+def grid_edges(n_sections):
+    """Return (node_a, node_b) for every edge of an n x n node grid."""
+    n = n_sections
+
+    def node(row, col):
+        return row * n + col + 1
+
+    edges = []
+    for row in range(n):
+        for col in range(n):
+            if col + 1 < n:
+                edges.append((node(row, col), node(row, col + 1)))
+            if row + 1 < n:
+                edges.append((node(row, col), node(row + 1, col)))
+    return edges
+
+
+def grid_shunt_nodes(n_sections):
+    """Return the odd-parity nodes that get the alternating shunt element."""
+    n = n_sections
+    return [
+        row * n + col + 1
+        for row in range(n)
+        for col in range(n)
+        if (row + col) % 2 == 1
+    ]
+
+
+def _grid_netlist(n_sections, alt_element, alt_value, model_name=None):
+    """Build the shared body of a checkerboard-style grid netlist."""
+    lines = [f"V1 1 0 5"]  # 5V source at the corner node
+    r_idx = 0
+    alt_idx = 0
+    # Series resistor mesh
+    for node_a, node_b in grid_edges(n_sections):
+        r_idx += 1
+        lines.append(f"R{r_idx} {node_a} {node_b} {R_VAL}")
+    # Alternating shunt elements to ground
+    for node in grid_shunt_nodes(n_sections):
+        alt_idx += 1
+        suffix = f" {model_name}" if model_name else ""
+        lines.append(f"{alt_element}{alt_idx} {node} 0 {alt_value}{suffix}")
+    return lines
+
+
+def generate_checkerboard_raw(n_sections):
+    """Generate checkerboard R/D grid (resistors and diodes, no .model)."""
+    lines = _grid_netlist(n_sections, "D", "")
+    lines.append(".op")
+    return "\n".join(lines)
+
+
+def generate_checkerboard_ngspice(n_sections):
+    """Generate checkerboard R/D grid WITH .model statement (for ngspice)."""
+    lines = ["Checkerboard RD grid"]
+    lines.append(DIODE_MODEL_LINE)
+    lines.extend(_grid_netlist(n_sections, "D", "", model_name="D1"))
+    lines.append(".op")
+    return "\n".join(lines)
+
+
+def generate_chessboard_raw(n_sections):
+    """Generate chessboard R/C grid (resistors and capacitors)."""
+    lines = _grid_netlist(n_sections, "C", C_VAL)
+    lines.append(".op")
+    lines.append(".tran 1m 10m")
+    return "\n".join(lines)
+
+
+def generate_chessboard_ngspice(n_sections):
+    """Generate chessboard R/C grid for ngspice (title line required)."""
+    # ngspice treats the first line as the circuit title.
+    return "Chessboard RC grid\n" + generate_chessboard_raw(n_sections)
 
 
 def main():
@@ -344,13 +449,17 @@ def main():
         "rc_ladder": generate_rc_ladder,
         "rlc_ladder": generate_rlc_ladder,
         "rd_ladder": generate_rd_ladder_raw,
+        "checkerboard": generate_checkerboard_raw,
+        "chessboard": generate_chessboard_raw,
     }
     
     generators_ngspice = {
-        "r_ladder": generate_r_ladder,
-        "rc_ladder": generate_rc_ladder,
-        "rlc_ladder": generate_rlc_ladder,
+        "r_ladder": generate_r_ladder_ngspice,
+        "rc_ladder": generate_rc_ladder_ngspice,
+        "rlc_ladder": generate_rlc_ladder_ngspice,
         "rd_ladder": generate_rd_ladder_ngspice,
+        "checkerboard": generate_checkerboard_ngspice,
+        "chessboard": generate_chessboard_ngspice,
     }
     
     # Circuit type names user-facing
@@ -359,6 +468,8 @@ def main():
         "rc_ladder": "RC-Ladder",
         "rlc_ladder": "RLC-Ladder",
         "rd_ladder": "RD-Ladder",
+        "checkerboard": "Checkerboard-RD",
+        "chessboard": "Chessboard-RC",
     }
     
     results = []
@@ -378,6 +489,10 @@ def main():
                 # Determine n_sections
                 if circuit_key == "rd_ladder":
                     n_sections = max(1, nelem // 2)
+                elif circuit_key in ("checkerboard", "chessboard"):
+                    # Grid has ~2*n^2 series resistors plus ~n^2/2 shunts,
+                    # so n ~= sqrt(nelem * 2 / 5)
+                    n_sections = max(2, math.isqrt(max(1, nelem * 2 // 5)))
                 else:
                     n_sections = max(1, nelem)
                 
