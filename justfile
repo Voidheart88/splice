@@ -5,3 +5,7 @@ check:
     cargo test
     cargo doc --no-deps
     python3 scripts/ci.py src
+
+check-performance:
+    cargo fmt
+    
