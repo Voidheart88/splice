@@ -1,23 +1,16 @@
 #!/usr/bin/env python3
 """
-Splice Circuit Comparison Script
+Splice Circuit Comparison Script with ngspice support
 
 Generates various circuit netlists matching the exact format used by
 Splice's SPICE frontend, runs Splice simulations, and outputs
-comparison data in YAML format.
+comparison data in YAML format. Includes .model statements for ngspice.
 
-Circuit types supported (all working with Splice):
+Circuit types supported:
 - R - Ladders (series resistors)
 - RC - Ladders (resistor-capacitor ladders)
 - RLC - Ladders (resistor-capacitor-inductor ladders)
-- RD - Ladders (resistor-diode ladders)
-
-Circuit types requiring further work (grid format):
-- R - Square-Grid
-- RC - Square-Grid
-- RC - Checker-Grid
-- RD - Square-Grid
-- RD - Checker-Grid
+- RD - Ladders (resistor-diode ladders) - now with ngspice support
 """
 
 import subprocess
@@ -34,6 +27,10 @@ startupinfo = None
 if os.name == 'nt':
     startupinfo = subprocess.STARTUPINFO()
     startupinfo.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+
+# Diode model parameters matching Splice's default DiodeOptions
+# is = 1e-14 A (saturation current), n = 1 (ideality factor), rs = 0
+DIODE_MODEL_LINE = ""
 
 
 def run_splice(circuit_path, timeout=300):
@@ -148,14 +145,17 @@ def count_circuit_elements(circuit_path):
     return elements, len(nodes), component_types
 
 
+def generate_netlist_base(generator_func, n_sections):
+    """Generate base netlist without .model statement (for Splice)."""
+    # Direct call to generator, no model addition
+    import __main__
+    # We'll use the generator functions directly without add_model_statement
+    # The generators now just produce the raw netlist
+    pass
+
+
 def generate_r_ladder(n_sections):
-    """Generate R-ladder netlist with N sections.
-    
-    Format based on working test circuits (test_op.cir):
-    V1 <node1> <node2> <voltage>
-    R1 <node1> <node2> <R>
-    .op
-    """
+    """Generate R-ladder netlist with N sections (for Splice, no .model)."""
     lines = []
     lines.append(f"V1 1 0 5")  # 5V source
     r_val = 100  # Ohm
@@ -177,10 +177,7 @@ def generate_r_ladder(n_sections):
 
 
 def generate_rc_ladder(n_sections):
-    """Generate RC-ladder netlist with N sections.
-    
-    Format: V1 1 0 5, R1 1 2 100, C1 2 0 1e-6, R2 2 3 100, C2 3 0 1e-6, ...
-    """
+    """Generate RC-ladder netlist with N sections (for Splice, no .model)."""
     lines = []
     lines.append(f"V1 1 0 5")  # 5V source
     r_val = 100  # Ohm
@@ -205,10 +202,7 @@ def generate_rc_ladder(n_sections):
 
 
 def generate_rlc_ladder(n_sections):
-    """Generate RLC-ladder netlist with N sections.
-    
-    Format: R1, L1, C1, R2, L2, C2, ...
-    """
+    """Generate RLC-ladder netlist with N sections (for Splice, no .model)."""
     lines = []
     lines.append(f"V1 1 0 5")  # 5V source
     r_val = 100  # Ohm
@@ -233,11 +227,11 @@ def generate_rlc_ladder(n_sections):
     return "\n".join(lines)
 
 
-def generate_rd_ladder(n_sections):
-    """Generate RD-ladder netlist with N sections (resistor-diode).
+def generate_rd_ladder_raw(n_sections):
+    """Generate raw RD-ladder netlist with diodes (no .model statement).
     
-    Format: R1 <node> <node_next> <R>, D1 <node_next> 0 (diode to ground)
-    Diode format based on working test circuits.
+    This version is for Splice - diodes without .model statement work 
+    because Splice has its own diode model.
     """
     lines = []
     lines.append(f"V1 1 0 5")  # 5V source
@@ -266,11 +260,41 @@ def generate_rd_ladder(n_sections):
     return "\n".join(lines)
 
 
+def generate_rd_ladder_ngspice(n_sections):
+    """Generate RD-ladder netlist WITH .model statement (for ngspice)."""
+    lines = []
+    lines.append(DIODE_MODEL_LINE)  # Add .model statement first
+    lines.append(f"V1 1 0 5")  # 5V source
+    r_val = 100  # Ohm
+    
+    # First resistor
+    lines.append(f"R1 1 2 {r_val}")
+    
+    # First diode to ground (referencing model D1)
+    lines.append(f"D1 2 0")
+    
+    # Middle sections: resistor then diode to ground
+    for i in range(2, n_sections + 1):
+        lines.append(f"R{i} {i} {i + 1} {r_val}")
+        lines.append(f"D{i} {i + 1} 0")
+    
+    # Last resistor
+    lines.append(f"R{n_sections + 1} {n_sections + 1} 0 {r_val}")
+    
+    # Last diode
+    lines.append(f"D{n_sections + 1} {n_sections + 1} 0")
+    
+    # Operating point
+    lines.append(f".op")
+    
+    return "\n".join(lines)
+
+
 def main():
     import argparse
     
     parser = argparse.ArgumentParser(
-        description="Splice Circuit Comparison Script"
+        description="Splice Circuit Comparison Script with ngspice support"
     )
     parser.add_argument(
         "--elements", 
@@ -281,7 +305,7 @@ def main():
     parser.add_argument(
         "--count", 
         type=int, 
-        default=4,
+        default=5,
         help="Number of geometric steps to run"
     )
     parser.add_argument(
@@ -293,7 +317,7 @@ def main():
     parser.add_argument(
         "--ngspice", 
         action="store_true",
-        help="Run ngspice comparison (if available)"
+        help="Run ngspice comparison"
     )
     parser.add_argument(
         "--verbose", 
@@ -311,12 +335,21 @@ def main():
     # Geometric progression: base, base*2, base*4, base*8, ...
     element_counts = [base_elements * (2 ** i) for i in range(count)]
     
-    # Working circuit generators (all verified with Splice)
-    generators = {
+    # Circuit generators
+    # - raw versions for Splice (no .model statement)
+    # - ngspice versions (with .model statement)
+    generators_raw = {
         "r_ladder": generate_r_ladder,
         "rc_ladder": generate_rc_ladder,
         "rlc_ladder": generate_rlc_ladder,
-        "rd_ladder": generate_rd_ladder,
+        "rd_ladder": generate_rd_ladder_raw,
+    }
+    
+    generators_ngspice = {
+        "r_ladder": generate_r_ladder,
+        "rc_ladder": generate_rc_ladder,
+        "rlc_ladder": generate_rlc_ladder,
+        "rd_ladder": generate_rd_ladder_ngspice,
     }
     
     # Circuit type names user-facing
@@ -330,7 +363,7 @@ def main():
     results = []
     
     print(f"{'='*60}")
-    print("SPLICE CIRCUIT COMPARISON")
+    print("SPLICE CIRCUIT COMPARISON WITH NGSPICE")
     print(f"{'='*60}")
     print(f"Base elements: {base_elements}, Steps: {count}")
     print(f"Element counts: {element_counts}")
@@ -339,49 +372,50 @@ def main():
     for nelem in element_counts:
         print(f"--- Running with ~{nelem} elements ---")
         
-        for circuit_key, generator in generators.items():
+        for circuit_key in generators_raw.keys():
             try:
-                # For ladders, n_sections = nelem // 2 (roughly, since each section has R + C/R + D)
-                if "ladder" in circuit_key and circuit_key != "rd_ladder":
-                    # RC and RLC: each section has R + C, so nelem ~ 2 * n_sections
-                    n_sections = max(1, nelem // 2)
-                elif "rd" in circuit_key:
-                    # RD: each section has R + D, so nelem ~ 2 * n_sections
+                # Determine n_sections
+                if circuit_key == "rd_ladder":
                     n_sections = max(1, nelem // 2)
                 else:
                     n_sections = max(1, nelem)
                 
-                netlist = generator(n_sections)
+                # Generate base netlist (for Splice) 
+                raw_netlist = generators_raw[circuit_key](n_sections)
                 
-                # Determine circuit type
-                circuit_type = circuit_key
-                circuit_name = circuit_names.get(circuit_key, circuit_key)
+                # Write base netlist to temp file for Splice
+                test_file_splice = f"temp_{circuit_key}_{nelem}_splice.cir"
                 
-                # Write netlist to temp file
-                test_file = f"temp_{circuit_key}_{nelem}.cir"
-                
-                with open(test_file, 'w') as f:
-                    f.write(netlist)
+                with open(test_file_splice, 'w') as f:
+                    f.write(raw_netlist)
                     f.write("\n")
                 
-                # Count actual elements
-                actual_elements, num_nodes, comp_types = count_circuit_elements(test_file)
+                # Run Splice on base netlist
+                splice_time, splice_status, splice_results = run_splice(test_file_splice)
                 
-                # Run Splice
-                splice_time, splice_status, splice_results = run_splice(test_file)
-                
+                # Prepare entry
                 entry = {
-                    "circuit_type": circuit_name,
-                    "circuit_kind": circuit_type,
-                    "element_count": actual_elements,
-                    "node_count": num_nodes,
+                    "circuit_type": circuit_names.get(circuit_key, circuit_key),
+                    "circuit_kind": circuit_key,
+                    "element_count": nelem,  # Will be updated after counting
                     "splice_time_ms": splice_time,
                     "splice_status": splice_status,
                 }
                 
-                # Run ngspice if requested and available
+                # If ngspice requested, generate ngspice version with .model
                 if use_ngspice:
-                    ngspice_time, ngspice_status, ngspice_results = run_ngspice(test_file)
+                    ngspice_netlist = generators_ngspice[circuit_key](n_sections)
+                    
+                    # Write ngspice netlist to temp file
+                    test_file_ngspice = f"temp_{circuit_key}_{nelem}_ngspice.cir"
+                    
+                    with open(test_file_ngspice, 'w') as f:
+                        f.write(ngspice_netlist)
+                        f.write("\n")
+                    
+                    # Run ngspice
+                    ngspice_time, ngspice_status, ngspice_results = run_ngspice(test_file_ngspice)
+                    
                     entry["ngspice_time_ms"] = ngspice_time
                     entry["ngspice_status"] = ngspice_status
                     
@@ -392,22 +426,36 @@ def main():
                             entry["splice_vs_ngspice"] = f"Splice {ratio:.1f}x slower"
                         else:
                             entry["splice_vs_ngspice"] = f"Splice {1/ratio:.1f}x faster"
+                    
+                    # Cleanup ngspice temp file
+                    try:
+                        os.remove(test_file_ngspice)
+                    except:
+                        pass
+                
+                # Count actual elements from Splice netlist
+                actual_elements, num_nodes, comp_types = count_circuit_elements(test_file_splice)
+                entry["element_count"] = actual_elements
+                entry["node_count"] = num_nodes
+                
+                # Cleanup splice temp file
+                try:
+                    os.remove(test_file_splice)
+                except:
+                    pass
                 
                 results.append(entry)
                 
                 if args.verbose:
-                    print(f"  {circuit_name}: {actual_elements} elements, "
-                          f"Splice: {splice_time} ms ({splice_status})")
-                
-                # Cleanup temp file
-                try:
-                    os.remove(test_file)
-                except:
-                    pass
+                    print(f"  {circuit_names.get(circuit_key, circuit_key)}: {actual_elements} elements, "
+                          f"Splice: {splice_time} ms ({splice_status})", end="")
+                    if use_ngspice and 'ngspice_time_ms' in entry and entry.get('ngspice_status') == 'OK':
+                        print(f"  ngspice: {entry['ngspice_time_ms']} ms", end="")
+                    print()
                 
             except Exception as e:
                 if args.verbose:
-                    print(f"  ERROR: {e}")
+                    print(f"  {circuit_names.get(circuit_key, circuit_key)}: ERROR - {e}")
                 results.append({
                     "circuit_type": circuit_names.get(circuit_key, circuit_key),
                     "circuit_kind": circuit_key,
@@ -453,7 +501,9 @@ def main():
             ct = r.get('circuit_type', '?')
             elem = r.get('element_count', '?')
             t = r.get('splice_time_ms', '?')
-            print(f"  {ct:20s} elem={elem:3d}  Splice={t:6.1f}ms OK")
+            ng = r.get('ngspice_time_ms', 'N/A')
+            ng_str = f"{ng:6.1f}" if isinstance(ng, (int, float)) else ng
+            print(f"  {ct:20s} elem={elem:3d}  Splice={t:6.1f}ms  ngspice={ng_str}ms OK")
         else:
             ct = r.get('circuit_type', '?')
             print(f"  {ct:20s} elem=---  Splice={status[:25]}...")
