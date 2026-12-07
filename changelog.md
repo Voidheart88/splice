@@ -1,3 +1,9 @@
+## 0.6.5
+**Test Suite Refactoring**
+- Split giant `src/sim/tests.rs` into topical modules: `op.rs`, `tran.rs`, `ac.rs`, `dc.rs`, `options.rs`, `initial_guess.rs`, `assembly.rs`
+- Created `src/sim/tests/mod.rs` root with `mod` declarations
+- All 780 tests pass after split
+
 ## 0.6.1
 **Patch Release - Functional Refactoring & Code Quality**
 
