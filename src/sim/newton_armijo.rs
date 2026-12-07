@@ -1,5 +1,5 @@
+use crate::sim::Simulator;
 use crate::sim::SimulatorError;
-use crate::sim::{MAXITER, Simulator};
 use crate::solver::Solver;
 /// Newton-Raphson method with Armijo step size control for global convergence
 ///
@@ -177,7 +177,7 @@ impl NewtonArmijo {
 
         // Main Newton iteration loop - requires early return for convergence/error handling
         // FIXME: This can easily be written as an iterator
-        for _ in 0..MAXITER {
+        for _ in 0..simulator.get_maxiter() {
             // Build system matrices at current x using the provided strategy
             build_matrices(simulator, &x);
 
@@ -188,7 +188,7 @@ impl NewtonArmijo {
             let x_new = Self::solve_linear(simulator, tolerance)?;
 
             // Check convergence using has_converged method
-            if simulator.has_converged(&x, &x_new, tolerance) {
+            if simulator.has_converged(&x, &x_new) {
                 return Ok(x_new);
             }
 
@@ -210,13 +210,12 @@ impl NewtonArmijo {
                 x,
                 delta,
                 residual_norm,
-                tolerance,
                 &build_matrices,
             );
         }
 
         Err(SimulatorError::NonConvergentMaxIter {
-            max_iter: MAXITER,
+            max_iter: simulator.get_maxiter(),
             tol: tolerance,
         })
     }
@@ -231,21 +230,13 @@ impl NewtonArmijo {
         x: Vec<Numeric>,
         delta: Vec<Numeric>,
         residual_norm: Numeric,
-        tolerance: Numeric,
         build_matrices: &F,
     ) -> Vec<Numeric>
     where
         F: Fn(&mut Simulator<SO>, &[Numeric]),
     {
         if use_backtrack {
-            self.armijo_backtrack(
-                simulator,
-                &x,
-                &delta,
-                residual_norm,
-                tolerance,
-                build_matrices,
-            )
+            self.armijo_backtrack(simulator, &x, &delta, residual_norm, build_matrices)
         } else {
             x_new
         }
@@ -261,7 +252,7 @@ impl NewtonArmijo {
             .solve()
             .cloned()
             .map_err(|_| SimulatorError::NonConvergentMaxIter {
-                max_iter: MAXITER,
+                max_iter: simulator.get_maxiter(),
                 tol: tolerance,
             })
     }
@@ -276,7 +267,6 @@ impl NewtonArmijo {
     /// * `x` - Current point
     /// * `d` - Newton direction
     /// * `residual_norm` - ||F(x)|| at current point
-    /// * `tolerance` - Convergence tolerance
     /// * `build_matrices` - Closure to build system matrices
     fn armijo_backtrack<SO: Solver, F>(
         &self,
@@ -284,7 +274,6 @@ impl NewtonArmijo {
         x: &[Numeric],
         d: &[Numeric],
         residual_norm: Numeric,
-        tolerance: Numeric,
         build_matrices: &F,
     ) -> Vec<Numeric>
     where
@@ -316,7 +305,7 @@ impl NewtonArmijo {
             let x_new = compute_step(alpha);
 
             // Check if converged
-            if simulator.has_converged(x, &x_new, tolerance) {
+            if simulator.has_converged(x, &x_new) {
                 return Some(x_new);
             }
 

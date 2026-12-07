@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use crate::Simulator;
-use crate::models::Element;
+use crate::models::{Element, Variable};
 use crate::sim::SimulatorError;
 use crate::sim::get_vsource_value;
 use crate::sim::is_vsource_with_name;
@@ -17,6 +17,51 @@ fn set_vsource_voltage(element: &mut Element, voltage: Numeric) {
     }
 }
 
+/// Generates the values of one sweep: `start, start+step, ... <= stop`.
+fn sweep_values(start: Numeric, stop: Numeric, step: Numeric) -> Vec<Numeric> {
+    let steps = ((stop - start) / step).floor() as usize;
+    (0..=steps)
+        .map(|i| (i as Numeric).mul_add(step, start))
+        .collect()
+}
+
+/// Applies one sweep point to the circuit's voltage sources.
+fn apply_sweep_point(
+    elements: &mut [Element],
+    first_idx: usize,
+    second_idx: Option<usize>,
+    values: (Numeric, Option<Numeric>),
+) {
+    set_vsource_voltage(&mut elements[first_idx], values.0);
+    if let (Some(idx2), Some(inner)) = (second_idx, values.1) {
+        set_vsource_voltage(&mut elements[idx2], inner);
+    }
+}
+
+/// Finds the element index of a voltage source by name.
+fn find_vsource_index(elements: &[Element], srcnam: &Arc<str>) -> Result<usize, SimulatorError> {
+    elements
+        .iter()
+        .position(|element| is_vsource_with_name(element, srcnam))
+        .ok_or_else(|| SimulatorError::VoltageSourceNotFound(srcnam.to_string()))
+}
+
+/// Builds the sweep grid as `(outer, inner)` pairs in outer-major order.
+///
+/// The first source is the outer loop, the optional second source the inner
+/// loop, matching SPICE's `.dc V1 ... V2 ...` semantics.
+fn sweep_pairs(outer: &[Numeric], inner: Option<&[Numeric]>) -> Vec<(Numeric, Option<Numeric>)> {
+    inner.map_or_else(
+        || outer.iter().map(|&o| (o, None)).collect(),
+        |values| {
+            outer
+                .iter()
+                .flat_map(|&o| values.iter().map(move |&i| (o, Some(i))))
+                .collect()
+        },
+    )
+}
+
 pub(super) trait DcSimulation<SO: Solver> {
     fn run_dc(
         &mut self,
@@ -24,8 +69,28 @@ pub(super) trait DcSimulation<SO: Solver> {
         vstart: &Numeric,
         vstop: &Numeric,
         vstep: &Numeric,
-        _optional: &Option<(Arc<str>, Numeric, Numeric, Numeric)>,
+        optional: &Option<(Arc<str>, Numeric, Numeric, Numeric)>,
     ) -> Result<Sim, SimulatorError>;
+}
+
+impl<SO: Solver> Simulator<SO> {
+    /// Sets the sweep sources and solves the operating point for every grid
+    /// point. `points` is outer-major and the source voltages are restored by
+    /// the caller afterwards.
+    fn sweep_dc_points(
+        &mut self,
+        first_idx: usize,
+        second_idx: Option<usize>,
+        points: &[(Numeric, Option<Numeric>)],
+    ) -> Result<Vec<Vec<(Variable, Numeric)>>, SimulatorError> {
+        points
+            .iter()
+            .map(|&(value1, value2)| {
+                apply_sweep_point(&mut self.elements, first_idx, second_idx, (value1, value2));
+                self.find_op()
+            })
+            .collect()
+    }
 }
 
 impl<SO: Solver> DcSimulation<SO> for Simulator<SO> {
@@ -35,46 +100,44 @@ impl<SO: Solver> DcSimulation<SO> for Simulator<SO> {
         vstart: &Numeric,
         vstop: &Numeric,
         vstep: &Numeric,
-        _optional: &Option<(Arc<str>, Numeric, Numeric, Numeric)>,
+        optional: &Option<(Arc<str>, Numeric, Numeric, Numeric)>,
     ) -> Result<Sim, SimulatorError> {
-        let vsource1_idx = self
-            .elements
-            .iter()
-            .enumerate()
-            .find(|&(_, element)| is_vsource_with_name(element, srcnam))
-            .map(|(index, _)| index)
-            .ok_or_else(|| SimulatorError::VoltageSourceNotFound(srcnam.to_string()))?;
-
+        let first_idx = find_vsource_index(&self.elements, srcnam)?;
         let voltage_0 = self
             .elements
-            .get_mut(vsource1_idx)
+            .get_mut(first_idx)
             .and_then(get_vsource_value)
             .expect("Element should be a VSource");
 
-        // Generate sweep values using iterator chain
-        let steps = ((*vstop - *vstart) / *vstep).floor() as usize;
-        let sweep_values: Vec<Numeric> = (0..=steps)
-            .map(|i| (i as Numeric).mul_add(*vstep, *vstart))
-            .collect();
+        let second_idx = optional
+            .as_ref()
+            .map(|(name, ..)| find_vsource_index(&self.elements, name))
+            .transpose()?;
+        let second_voltage_0 = second_idx
+            .and_then(|idx| self.elements.get_mut(idx))
+            .and_then(get_vsource_value);
 
-        // Perform DC sweep: set voltage and solve operating point for each value
-        let dc_results: Vec<_> = sweep_values
-            .iter()
-            .map(|&voltage| {
-                set_vsource_voltage(&mut self.elements[vsource1_idx], voltage);
-                self.find_op()
-            })
-            .collect::<Result<_, _>>()?;
+        let outer_values = sweep_values(*vstart, *vstop, *vstep);
+        let inner_values = optional
+            .as_ref()
+            .map(|(_, start, stop, step)| sweep_values(*start, *stop, *step));
+        let points = sweep_pairs(&outer_values, inner_values.as_deref());
 
-        // Reset source voltage after sweep
-        if let Element::VSource(source) = &mut self.elements[vsource1_idx] {
-            source.set_voltage(voltage_0);
+        // Perform DC sweep: set voltages and solve operating point for each pair
+        let dc_results = self.sweep_dc_points(first_idx, second_idx, &points)?;
+
+        // Reset source voltages after sweep
+        set_vsource_voltage(&mut self.elements[first_idx], voltage_0);
+        if let (Some(idx2), Some(value2)) = (second_idx, second_voltage_0) {
+            set_vsource_voltage(&mut self.elements[idx2], value2);
         }
 
         Ok(Sim::Dc(DcResult {
             parameter: srcnam.clone(),
-            values: sweep_values,
+            values: outer_values,
             steps: dc_results,
+            second_parameter: optional.as_ref().map(|(name, ..)| name.clone()),
+            second_values: inner_values,
         }))
     }
 }

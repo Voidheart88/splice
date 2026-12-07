@@ -251,6 +251,30 @@ impl SimOptions {
         self
     }
 
+    /// Enable a nested DC sweep over two sources
+    ///
+    /// The first source is swept in the outer loop, the second source in the
+    /// inner loop (SPICE `.dc V1 ... V2 ...` order).
+    ///
+    /// # Arguments
+    ///
+    /// * `first` - `(source, start, stop, step)` of the outer sweep
+    /// * `second` - `(source, start, stop, step)` of the inner sweep
+    pub fn dc_nested(
+        &mut self,
+        first: (&str, Numeric, Numeric, Numeric),
+        second: (&str, Numeric, Numeric, Numeric),
+    ) -> &mut Self {
+        self.commands.push(sim::commands::SimulationCommand::Dc(
+            Arc::from(first.0),
+            first.1,
+            first.2,
+            first.3,
+            Some((Arc::from(second.0), second.1, second.2, second.3)),
+        ));
+        self
+    }
+
     /// Specify output node to save
     pub fn output_node(&mut self, node: &str) -> &mut Self {
         self.output_nodes.push(Arc::from(node));
@@ -273,27 +297,28 @@ impl SimOptions {
         self
     }
 
-    /// Set relative tolerance
-    // Cannot be const: takes &mut self for builder pattern chaining
-    pub fn reltol(&mut self, _tol: Numeric) -> &mut Self {
-        // Note: reltol is handled internally by the solver
-        // This is a placeholder for API compatibility
+    /// Set relative tolerance for Newton convergence
+    ///
+    /// Convergence requires `|Δx| <= reltol * |x| + abstol`.
+    pub fn reltol(&mut self, tol: Numeric) -> &mut Self {
+        self.options
+            .push(sim::options::SimulationOption::RelTol(tol));
         self
     }
 
-    /// Set absolute tolerance
-    // Cannot be const: takes &mut self for builder pattern chaining
-    pub fn abstol(&mut self, _tol: Numeric) -> &mut Self {
-        // Note: abstol is handled internally by the solver
-        // This is a placeholder for API compatibility
+    /// Set absolute tolerance for Newton convergence
+    ///
+    /// Convergence requires `|Δx| <= reltol * |x| + abstol`.
+    pub fn abstol(&mut self, tol: Numeric) -> &mut Self {
+        self.options
+            .push(sim::options::SimulationOption::AbsTol(tol));
         self
     }
 
-    /// Set maximum iterations
-    // Cannot be const: takes &mut self for builder pattern chaining
-    pub fn maxiter(&mut self, _iter: usize) -> &mut Self {
-        // Note: maxiter is handled internally by the Newton-Raphson solver
-        // This is a placeholder for API compatibility
+    /// Set maximum number of Newton iterations
+    pub fn maxiter(&mut self, iter: usize) -> &mut Self {
+        self.options
+            .push(sim::options::SimulationOption::MaxIter(iter));
         self
     }
 }

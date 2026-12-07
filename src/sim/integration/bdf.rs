@@ -98,11 +98,11 @@ impl BDF {
         let alpha0 = coeffs[0]; // Coefficient for current value
 
         // Sum of weighted history values: sum(-alpha[i]/alpha[0] * V[i])
+        // History is capped at the order, so every stored value has a coefficient.
         let contribution: Numeric = self
             .capacitor_history
             .iter()
             .enumerate()
-            .filter(|(i, _)| *i < coeffs.len() - 1)
             .map(|(i, &v)| {
                 let coeff = -coeffs[i + 1] / alpha0;
                 coeff.mul_add(v, NUMERIC_ZERO)
@@ -127,7 +127,6 @@ impl BDF {
             .inductor_history
             .iter()
             .enumerate()
-            .filter(|(i, _)| *i < coeffs.len() - 1)
             .map(|(i, &i_val)| {
                 let coeff = -coeffs[i + 1] / alpha0;
                 coeff.mul_add(i_val, 0.0)
@@ -257,19 +256,13 @@ impl MultiStepMethod for BDF {
     fn push_capacitor_history(&mut self, voltage: Numeric) {
         self.capacitor_history.insert(0, voltage);
         // Keep only the required number of history values
-        let order = self.order.as_usize();
-        if self.capacitor_history.len() > order {
-            self.capacitor_history.truncate(order);
-        }
+        self.capacitor_history.truncate(self.order.as_usize());
     }
 
     fn push_inductor_history(&mut self, current: Numeric) {
         self.inductor_history.insert(0, current);
         // Keep only the required number of history values
-        let order = self.order.as_usize();
-        if self.inductor_history.len() > order {
-            self.inductor_history.truncate(order);
-        }
+        self.inductor_history.truncate(self.order.as_usize());
     }
 
     fn capacitor_history(&self) -> &[Numeric] {

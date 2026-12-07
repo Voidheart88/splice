@@ -85,15 +85,17 @@ fn test_cccs_triple_indices() {
 // CCVS tests
 /// [CCVSBundle] Create a CCVS and verify its name
 ///
-/// **Given** a CCVS with name "H1" and no connections
+/// **Given** a CCVS with name "H1" and branch variable
 /// **When** the CCVS bundle is created
 /// **Then** the name is correctly set
 #[test]
 fn test_ccvs_creation() {
     use crate::models::controlled_sources::CCVSBundle;
+    use crate::models::{Unit, Variable};
 
-    // Given: a CCVS with name "H1" and no connections
-    let ccvs = CCVSBundle::new("H1".into(), None, None, None, None);
+    // Given: a CCVS with name "H1" and branch variable
+    let branch = Variable::new("H1#branch".into(), Unit::Ampere, 0);
+    let ccvs = CCVSBundle::new("H1".into(), branch, None, None, None, None);
 
     // Then: the name is correctly set
     assert_eq!(ccvs.name(), "H1".into());
@@ -103,7 +105,11 @@ fn test_ccvs_creation() {
 ///
 /// **Given** a CCVS with gain 5.0 and all terminals connected
 /// **When** the triples matrix is generated
-/// **Then** it contains 2 entries with correct gain values
+/// **Then** it contains the KCL entries and the branch equation entries
+///
+/// **Mutation coverage**
+/// - `src/models/controlled_sources/ccvs.rs` - `CCVSBundle::triples`
+///   (kills entry, sign and gain substitutions)
 #[test]
 fn test_ccvs_triples() {
     use crate::models::Unit;
@@ -115,9 +121,11 @@ fn test_ccvs_triples() {
     let ctrl_branch = Variable::new("V1#branch".into(), Unit::Ampere, 0);
     let v1 = Variable::new("1".into(), Unit::Volt, 1);
     let v2 = Variable::new("2".into(), Unit::Volt, 2);
+    let branch = Variable::new("H1#branch".into(), Unit::Ampere, 3);
 
     let ccvs = CCVSBundle::new(
         "H1".into(),
+        branch,
         Some(v1),
         Some(v2),
         Some(ctrl_branch),
@@ -127,14 +135,57 @@ fn test_ccvs_triples() {
     // When: the triples matrix is generated
     let triples = ccvs.triples();
 
-    // Then: it contains 2 entries with correct gain values
-    assert_eq!(triples.len(), 2);
+    // Then: it contains 5 entries with correct MNA stamp values
+    assert_eq!(triples.len(), 5);
 
     // Check specific triple values
     // CCVS: V(out) = gain * I(control)
     let data = triples.data();
-    assert_eq!(data[0], (1, 0, 5.0)); // pos-ctrl_branch with gain
-    assert_eq!(data[1], (2, 0, -5.0)); // neg-ctrl_branch with -gain
+    assert_eq!(data[0], (1, 3, 1.0)); // pos KCL
+    assert_eq!(data[1], (2, 3, -1.0)); // neg KCL
+    assert_eq!(data[2], (3, 1, 1.0)); // branch, pos
+    assert_eq!(data[3], (3, 2, -1.0)); // branch, neg
+    assert_eq!(data[4], (3, 0, -5.0)); // branch, ctrl
+}
+
+/// [CCVSBundle] Grounded terminal only skips its own entries
+///
+/// **Given** a CCVS whose negative output node is ground (`None`)
+/// **When** `triples()` is called
+/// **Then** only the negative entries are omitted; the rest of the stamp remains
+///
+/// **Mutation coverage**
+/// - `src/models/controlled_sources/ccvs.rs` - `CCVSBundle::triples`
+///   (kills early-return/all-or-nothing substitutions on the optional nodes)
+#[test]
+fn test_ccvs_triples_grounded_negative() {
+    use crate::models::Unit;
+    use crate::models::Variable;
+    use crate::models::controlled_sources::CCVSBundle;
+    use crate::models::controlled_sources::ccvs::CCVSOptions;
+
+    // Given: a CCVS with the negative output node connected to ground
+    let ctrl_branch = Variable::new("V1#branch".into(), Unit::Ampere, 0);
+    let pos = Variable::new("out".into(), Unit::Volt, 1);
+    let branch = Variable::new("H1#branch".into(), Unit::Ampere, 2);
+
+    let ccvs = CCVSBundle::new(
+        "H1".into(),
+        branch,
+        Some(pos),
+        None,
+        Some(ctrl_branch),
+        Some(CCVSOptions { gain: 2.0 }),
+    );
+
+    // When: the triples matrix is generated
+    let data = ccvs.triples().data();
+
+    // Then: the ground node contributes no entries, the other three remain
+    assert_eq!(ccvs.triples().len(), 3);
+    assert_eq!(data[0], (1, 2, 1.0)); // pos KCL
+    assert_eq!(data[1], (2, 1, 1.0)); // branch, pos
+    assert_eq!(data[2], (2, 0, -2.0)); // branch, ctrl
 }
 
 /// [CCVSBundle] Verify triple indices for a CCVS
@@ -152,16 +203,68 @@ fn test_ccvs_triple_indices() {
     let ctrl_branch = Variable::new("V1#branch".into(), Unit::Ampere, 0);
     let v1 = Variable::new("1".into(), Unit::Volt, 1);
     let v2 = Variable::new("2".into(), Unit::Volt, 2);
+    let branch = Variable::new("H1#branch".into(), Unit::Ampere, 3);
 
-    let ccvs = CCVSBundle::new("H1".into(), Some(v1), Some(v2), Some(ctrl_branch), None);
+    let ccvs = CCVSBundle::new(
+        "H1".into(),
+        branch,
+        Some(v1),
+        Some(v2),
+        Some(ctrl_branch),
+        None,
+    );
 
     // When: the triple indices are generated
     let indices = ccvs.triple_idx().unwrap();
     let data = indices.data();
 
     // Then: they map to correct matrix positions
-    assert_eq!(data[0], (1, 0));
-    assert_eq!(data[1], (2, 0));
+    assert_eq!(data[0], (1, 3));
+    assert_eq!(data[1], (2, 3));
+    assert_eq!(data[2], (3, 1));
+    assert_eq!(data[3], (3, 2));
+    assert_eq!(data[4], (3, 0));
+}
+
+/// [CCVSBundle] Exact AC stamp values
+///
+/// **Given** a CCVS with gain 2 and all terminals connected
+/// **When** `ac_triples()` is called
+/// **Then** the complex MNA entries match the CCVS equations
+///
+/// **Mutation coverage**
+/// - `src/models/controlled_sources/ccvs.rs` - `CCVSBundle::ac_triples`
+///   (kills entry, sign and gain substitutions)
+#[test]
+fn test_ccvs_ac_triples_exact() {
+    use crate::models::Unit;
+    use crate::models::Variable;
+    use crate::models::controlled_sources::CCVSBundle;
+    use crate::models::controlled_sources::ccvs::CCVSOptions;
+    use num::Complex;
+
+    // Given: gain 2, branch 3, pos 1, neg 2, ctrl 0
+    let branch = Variable::new("H1#branch".into(), Unit::Ampere, 3);
+    let ccvs = CCVSBundle::new(
+        "H1".into(),
+        branch,
+        Some(Variable::new("p".into(), Unit::Volt, 1)),
+        Some(Variable::new("n".into(), Unit::Volt, 2)),
+        Some(Variable::new("V1#branch".into(), Unit::Ampere, 0)),
+        Some(CCVSOptions { gain: 2.0 }),
+    );
+
+    // When: the AC stamp is generated
+    let data = ccvs.ac_triples().data();
+
+    // Then: exact complex entries
+    let one = Complex::new(1.0, 0.0);
+    let minus_one = Complex::new(-1.0, 0.0);
+    assert_eq!(data[0], (1, 3, one));
+    assert_eq!(data[1], (2, 3, minus_one));
+    assert_eq!(data[2], (3, 1, one));
+    assert_eq!(data[3], (3, 2, minus_one));
+    assert_eq!(data[4], (3, 0, Complex::new(-2.0, 0.0)));
 }
 
 // VCCS tests
@@ -448,4 +551,157 @@ fn test_vccs_ac_triples_mutation() {
         has_positive || has_negative,
         "Expected at least some non-zero transconductance"
     );
+}
+
+/// [VCCSBundle] Node indices preserve terminal order
+///
+/// **Given** a VCCS with positive=3, negative=5, ctrl+=7, ctrl-=9
+/// **When** `node_indices()` is called
+/// **Then** it returns `(Some(3), Some(5), Some(7), Some(9))`
+///
+/// **Mutation coverage**
+/// - `src/models/controlled_sources/vccs.rs` - `VCCSBundle::node_indices`
+///   (kills all tuple-field substitutions, `FnValue`; exact 4-tuple assertion)
+#[test]
+fn test_vccs_node_indices_preserves_terminal_order() {
+    use crate::models::Unit;
+    use crate::models::Variable;
+    use crate::models::controlled_sources::VCCSBundle;
+
+    // Given: four distinct terminal indices
+    let vccs = VCCSBundle::new(
+        "G1".into(),
+        Some(Variable::new("p".into(), Unit::Volt, 3)),
+        Some(Variable::new("n".into(), Unit::Volt, 5)),
+        Some(Variable::new("cp".into(), Unit::Volt, 7)),
+        Some(Variable::new("cn".into(), Unit::Volt, 9)),
+        None,
+    );
+
+    // When/Then: the tuple keeps terminal order
+    assert_eq!(vccs.node_indices(), (Some(3), Some(5), Some(7), Some(9)));
+
+    // And: missing terminals are None
+    let empty = VCCSBundle::new("G2".into(), None, None, None, None, None);
+    assert_eq!(empty.node_indices(), (None, None, None, None));
+}
+
+/// [VCVSBundle] Node indices preserve terminal order
+///
+/// **Given** a VCVS with positive=3, negative=5, ctrl+=7, ctrl-=9
+/// **When** `node_indices()` is called
+/// **Then** it returns `(Some(3), Some(5), Some(7), Some(9))`
+///
+/// **Mutation coverage**
+/// - `src/models/controlled_sources/vcvrs.rs` - `VCVSBundle::node_indices`
+///   (kills all tuple-field substitutions, `FnValue`; exact 4-tuple assertion)
+#[test]
+fn test_vcvs_node_indices_preserves_terminal_order() {
+    use crate::models::Unit;
+    use crate::models::Variable;
+    use crate::models::controlled_sources::VCVSBundle;
+
+    // Given: four distinct terminal indices and a branch
+    let branch = Variable::new("E1#branch".into(), Unit::Ampere, 11);
+    let vcvs = VCVSBundle::new(
+        "E1".into(),
+        branch,
+        Some(Variable::new("p".into(), Unit::Volt, 3)),
+        Some(Variable::new("n".into(), Unit::Volt, 5)),
+        Some(Variable::new("cp".into(), Unit::Volt, 7)),
+        Some(Variable::new("cn".into(), Unit::Volt, 9)),
+        None,
+    );
+
+    // When/Then: the tuple keeps terminal order
+    assert_eq!(vcvs.node_indices(), (Some(3), Some(5), Some(7), Some(9)));
+
+    // And: missing terminals are None
+    let branch = Variable::new("E2#branch".into(), Unit::Ampere, 0);
+    let empty = VCVSBundle::new("E2".into(), branch, None, None, None, None, None);
+    assert_eq!(empty.node_indices(), (None, None, None, None));
+}
+
+/// [VCVSBundle] Exact AC stamp values
+///
+/// **Given** a VCVS with gain 2 and all terminals connected
+/// **When** `ac_triples()` is called
+/// **Then** the complex MNA entries match the VCVS equations
+///
+/// **Mutation coverage**
+/// - `src/models/controlled_sources/vcvrs.rs` - `VCVSBundle::ac_triples`
+///   (kills entry, sign and gain substitutions)
+#[test]
+fn test_vcvs_ac_triples_exact() {
+    use crate::models::Unit;
+    use crate::models::Variable;
+    use crate::models::controlled_sources::VCVSBundle;
+    use crate::models::controlled_sources::vcvrs::VCVSOptions;
+    use num::Complex;
+
+    // Given: gain 2, branch 4, pos 2, neg 3, ctrl+ 0, ctrl- 1
+    let branch = Variable::new("E1#branch".into(), Unit::Ampere, 4);
+    let vcvs = VCVSBundle::new(
+        "E1".into(),
+        branch,
+        Some(Variable::new("p".into(), Unit::Volt, 2)),
+        Some(Variable::new("n".into(), Unit::Volt, 3)),
+        Some(Variable::new("cp".into(), Unit::Volt, 0)),
+        Some(Variable::new("cn".into(), Unit::Volt, 1)),
+        Some(VCVSOptions { gain: 2.0 }),
+    );
+
+    // When: the AC stamp is generated
+    let data = vcvs.ac_triples().data();
+
+    // Then: exact complex entries
+    let one = Complex::new(1.0, 0.0);
+    let minus_one = Complex::new(-1.0, 0.0);
+    assert_eq!(data[0], (2, 4, one));
+    assert_eq!(data[1], (4, 2, one));
+    assert_eq!(data[2], (3, 4, minus_one));
+    assert_eq!(data[3], (4, 3, minus_one));
+    assert_eq!(data[4], (4, 0, Complex::new(-2.0, 0.0)));
+    assert_eq!(data[5], (4, 1, Complex::new(2.0, 0.0)));
+}
+
+/// [VCCSBundle] Exact AC stamp values
+///
+/// **Given** a VCCS with transconductance 0.05 and all terminals connected
+/// **When** `ac_triples()` is called
+/// **Then** the complex entries match the transconductance pattern
+///
+/// **Mutation coverage**
+/// - `src/models/controlled_sources/vccs.rs` - `VCCSBundle::ac_triples`
+///   (kills entry and sign substitutions)
+#[test]
+fn test_vccs_ac_triples_exact() {
+    use crate::models::Unit;
+    use crate::models::Variable;
+    use crate::models::controlled_sources::VCCSBundle;
+    use crate::models::controlled_sources::vccs::VCCSOptions;
+    use num::Complex;
+
+    // Given: gm 0.05, pos 2, neg 3, ctrl+ 0, ctrl- 1
+    let vccs = VCCSBundle::new(
+        "G1".into(),
+        Some(Variable::new("p".into(), Unit::Volt, 2)),
+        Some(Variable::new("n".into(), Unit::Volt, 3)),
+        Some(Variable::new("cp".into(), Unit::Volt, 0)),
+        Some(Variable::new("cn".into(), Unit::Volt, 1)),
+        Some(VCCSOptions {
+            transconductance: 0.05,
+        }),
+    );
+
+    // When: the AC stamp is generated
+    let data = vccs.ac_triples().data();
+
+    // Then: exact complex entries
+    let gm = Complex::new(0.05, 0.0);
+    let minus_gm = Complex::new(-0.05, 0.0);
+    assert_eq!(data[0], (2, 0, gm));
+    assert_eq!(data[1], (2, 1, minus_gm));
+    assert_eq!(data[2], (3, 0, minus_gm));
+    assert_eq!(data[3], (3, 1, gm));
 }

@@ -59,6 +59,18 @@ pub const VECTOL: Numeric = 1e-3;
 #[doc(hidden)]
 pub const MAXITER: usize = 1000;
 
+/// Default relative tolerance for Newton convergence.
+///
+/// Zero by default so the historical absolute check (`abstol`) governs;
+/// set `SimulationOption::RelTol` to add a relative term.
+pub const DEFAULT_RELTOL: Numeric = 0.0;
+
+/// Default absolute tolerance for Newton convergence.
+pub const DEFAULT_ABSTOL: Numeric = VECTOL;
+
+/// Default maximum number of Newton iterations.
+pub const DEFAULT_MAXITER: usize = MAXITER;
+
 /// Constants for adaptive timestep control
 #[doc(hidden)]
 pub(crate) const ADAPTIVE_MIN_TIMESTEP: Numeric = 1e-9;

@@ -198,6 +198,39 @@ impl<SO: Solver> Simulator<SO> {
             .unwrap_or(crate::sim::options::defaults::RSHUNT)
     }
 
+    /// Returns the relative tolerance for Newton convergence.
+    fn get_reltol(&self) -> Numeric {
+        self.options
+            .iter()
+            .find_map(|opt| match opt {
+                SimulationOption::RelTol(value) => Some(*value),
+                _ => None,
+            })
+            .unwrap_or(DEFAULT_RELTOL)
+    }
+
+    /// Returns the absolute tolerance for Newton convergence.
+    fn get_abstol(&self) -> Numeric {
+        self.options
+            .iter()
+            .find_map(|opt| match opt {
+                SimulationOption::AbsTol(value) => Some(*value),
+                _ => None,
+            })
+            .unwrap_or(DEFAULT_ABSTOL)
+    }
+
+    /// Returns the maximum number of Newton iterations.
+    pub(crate) fn get_maxiter(&self) -> usize {
+        self.options
+            .iter()
+            .find_map(|opt| match opt {
+                SimulationOption::MaxIter(value) => Some(*value),
+                _ => None,
+            })
+            .unwrap_or(DEFAULT_MAXITER)
+    }
+
     pub fn run(&mut self) -> Result<SimulationResults, SimulatorError> {
         //Inits matrices and sparsity patterns
         self.init_solver()?;
@@ -397,11 +430,17 @@ impl<SO: Solver> Simulator<SO> {
             return;
         }
 
-        // Add conductance from each node to ground (node 0)
-        // Skip ground node (index 0)
-        (1..self.vars.len()).for_each(|idx| {
-            self.solver.insert_a(&(idx, idx, g_total));
-        });
+        // Add conductance from each node to ground (node 0).
+        // Only node (voltage) variables get a shunt - branch current
+        // unknowns must not be regularized, otherwise genuinely singular
+        // circuits (e.g. two parallel ideal voltage sources) solve to
+        // numerical garbage instead of reporting MatrixNonInvertible.
+        // Ground itself is never a variable, so no index needs to be skipped.
+        (0..self.vars.len())
+            .filter(|&idx| self.vars[idx].unit() == crate::models::Unit::Volt)
+            .for_each(|idx| {
+                self.solver.insert_a(&(idx, idx, g_total));
+            });
     }
 
     pub(crate) fn generate_initial_guess(&self) -> Vec<Numeric> {
@@ -466,17 +505,16 @@ impl<SO: Solver> Simulator<SO> {
     }
 
     /// Check if the Newton iteration has converged
-    /// Returns true if all components changed by less than tolerance
-    pub(crate) fn has_converged(
-        &self,
-        x_old: &[Numeric],
-        x_new: &[Numeric],
-        tolerance: Numeric,
-    ) -> bool {
-        x_old
-            .iter()
-            .zip(x_new.iter())
-            .all(|(&old, &new)| (old - new).abs() < tolerance)
+    ///
+    /// Returns true if every component changed by at most
+    /// `reltol * max(|old|, |new|) + abstol`. With the default `reltol = 0`
+    /// this is the historical absolute tolerance check.
+    pub(crate) fn has_converged(&self, x_old: &[Numeric], x_new: &[Numeric]) -> bool {
+        let reltol = self.get_reltol();
+        let abstol = self.get_abstol();
+        x_old.iter().zip(x_new.iter()).all(|(&old, &new)| {
+            (old - new).abs() <= reltol.mul_add(old.abs().max(new.abs()), abstol)
+        })
     }
 
     /// Adjusts the timestep based on error estimation for adaptive timestep control

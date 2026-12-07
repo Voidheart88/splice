@@ -72,16 +72,15 @@ impl<'a> SpiceElementParser<'a> {
     /// Parse a numeric value with a default if not present
     pub fn parse_value_or_default(
         &mut self,
-        _element_type: &str,
-        _element_name: &str,
-        _value_name: &str,
+        element_type: &str,
+        element_name: &str,
+        value_name: &str,
         default: Numeric,
     ) -> Result<Numeric, FrontendError> {
         // Try to parse the value, return default if not available
         self.inner.next().map_or(Ok(default), |pair| {
-            crate::models::spice_utils::parse_spice_value(self.span_str(pair.as_span())).ok_or_else(
-                || FrontendError::ParseError(format!("Invalid {_value_name} - must be a number")),
-            )
+            crate::models::spice_utils::parse_spice_value(self.span_str(pair.as_span()))
+                .ok_or_else(|| invalid_value_error(element_type, element_name, value_name))
         })
     }
 

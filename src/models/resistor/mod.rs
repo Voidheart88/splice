@@ -53,8 +53,8 @@ impl ResistorBundle {
 
     /// Reassign the node variable indices.
     pub(crate) fn resolve_variables(&mut self, resolve: &mut impl FnMut(&Variable) -> Variable) {
-        self.node0 = self.node0.as_ref().map(|var| resolve(var));
-        self.node1 = self.node1.as_ref().map(|var| resolve(var));
+        self.node0 = self.node0.as_ref().map(&mut *resolve);
+        self.node1 = self.node1.as_ref().map(resolve);
     }
     /// Returns the index of node0 if it exists.
     pub fn node0_idx(&self) -> Option<usize> {

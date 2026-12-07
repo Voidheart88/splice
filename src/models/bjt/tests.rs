@@ -1,7 +1,7 @@
 use super::bjt0::BJTACParams;
 use super::bjt1::Bjt1Options;
 use super::*;
-use crate::models::{Unit, Variable};
+use crate::models::{Pairs, Triples, Unit, Variable};
 use crate::spot::Numeric;
 
 use std::sync::Arc;
@@ -232,4 +232,412 @@ fn test_bjt0_default_not_ac_mode() {
     // When: is_in_ac_mode is called
     // Then: it returns false
     assert!(!bjt.is_in_ac_mode());
+}
+
+// ============================================================================
+// Exact-value tests for the Ebers-Moll Jacobian and hybrid-pi stamps
+// ============================================================================
+
+/// Relative-tolerance comparison for floating point stamp entries
+fn approx(a: Numeric, b: Numeric) -> bool {
+    (a - b).abs() <= 1e-12 * b.abs().max(1.0)
+}
+
+/// Expected junction conductance for a forward-biased junction
+fn expected_g(v: Numeric, is: Numeric, n: Numeric) -> Numeric {
+    let vt = n * crate::spot::UT;
+    is * (v / vt).exp() / vt
+}
+
+/// Sum of all values stamped at (row, col) - stamps may contain duplicates
+fn triple_at(triples: &Triples<Numeric, 16>, row: usize, col: usize) -> Numeric {
+    let matches: Vec<_> = triples
+        .as_slice()
+        .iter()
+        .filter(|(r, c, _)| *r == row && *c == col)
+        .map(|(_, _, v)| *v)
+        .collect();
+    assert!(!matches.is_empty(), "no triple at ({row}, {col})");
+    matches.iter().sum()
+}
+
+/// Find the value stamped at pair index
+fn pair_at(pairs: &Pairs<Numeric, 3>, idx: usize) -> Numeric {
+    pairs
+        .as_slice()
+        .iter()
+        .find(|(i, _)| *i == idx)
+        .map(|(_, v)| *v)
+        .unwrap_or_else(|| panic!("no pair at {idx}"))
+}
+
+/// A 3-terminal BJT with default options
+fn bjt_all() -> Bjt0Bundle {
+    Bjt0Bundle::new(
+        Arc::from("Q1"),
+        Some(var("B", 0)),
+        Some(var("C", 1)),
+        Some(var("E", 2)),
+        None,
+    )
+}
+
+/// [Bjt0Bundle] Exact Ebers-Moll Jacobian for all terminals
+///
+/// **Given** a 3-terminal BJT and bias [0.7, 0.3, 0.2]
+/// **When** triples() is called
+/// **Then** every Jacobian entry equals the Ebers-Moll derivative
+///
+/// **Mutation coverage**
+/// - `src/models/bjt/bjt0.rs` - `BjtConductances::all`
+///   (kills entry substitutions)
+/// - `src/models/bjt/bjt0.rs` - `BjtConductances::ib_derivatives`
+///   (kills `+`→`-`, `/`→`*` and unary substitutions)
+/// - `src/models/bjt/bjt0.rs` - `BjtConductances::ic_derivatives`
+///   (kills `+`→`-`, `*`→`+`, `/`→`*` and unary substitutions)
+/// - `src/models/bjt/bjt0.rs` - `BjtConductances::ie_derivatives`
+///   (kills `+`→`-`, `*`→`+`, `/`→`*` and unary substitutions)
+#[test]
+fn test_bjt0_triples_exact_all_terminals() {
+    // Given: 3-terminal BJT at [0.7, 0.3, 0.2] -> v_be = 0.5, v_bc = 0.4
+    let bjt = bjt_all();
+    let is = 1e-14;
+    let beta = 100.0;
+    let br = 1.0;
+    let gcc = expected_g(0.5, is, 1.0);
+    let gec = expected_g(0.4, is, 1.0);
+
+    // When: the Jacobian is stamped
+    let triples = bjt.triples(&[0.7, 0.3, 0.2]);
+
+    // Then: every entry matches the derivative formulas
+    let ib_dvb = gcc / beta + gec / br;
+    let ib_dvc = -gec / br;
+    let ib_dve = -gcc / beta;
+    let ic_dvb = gec.mul_add(-(1.0 + 1.0 / br), gcc);
+    let ic_dvc = gec * (1.0 + 1.0 / br);
+    let ic_dve = -gcc;
+    let ie_dvb = gcc.mul_add(-(1.0 + 1.0 / beta), gec);
+    let ie_dvc = -gec;
+    let ie_dve = gcc * (1.0 + 1.0 / beta);
+
+    assert_eq!(triples.len(), 9);
+    assert!(approx(triple_at(&triples, 0, 0), ib_dvb));
+    assert!(approx(triple_at(&triples, 0, 1), ib_dvc));
+    assert!(approx(triple_at(&triples, 0, 2), ib_dve));
+    assert!(approx(triple_at(&triples, 1, 0), ic_dvb));
+    assert!(approx(triple_at(&triples, 1, 1), ic_dvc));
+    assert!(approx(triple_at(&triples, 1, 2), ic_dve));
+    assert!(approx(triple_at(&triples, 2, 0), ie_dvb));
+    assert!(approx(triple_at(&triples, 2, 1), ie_dvc));
+    assert!(approx(triple_at(&triples, 2, 2), ie_dve));
+}
+
+/// [Bjt0Bundle] Exact Jacobian with one terminal grounded
+///
+/// **Given** a BJT with only base and collector, or only base and emitter
+/// **When** triples() is called
+/// **Then** the reduced Jacobian blocks match the derivatives
+///
+/// **Mutation coverage**
+/// - `src/models/bjt/bjt0.rs` - `BjtConductances::first_second`
+///   (kills entry substitutions)
+/// - `src/models/bjt/bjt0.rs` - `BjtConductances::first_third`
+///   (kills `+`→`-`, `*`→`+`, `/`→`*` and unary substitutions)
+#[test]
+fn test_bjt0_triples_exact_grounded_terminals() {
+    // Given: BJT with base+collector (emitter grounded)
+    let bjt_bc = Bjt0Bundle::new(
+        Arc::from("Q1"),
+        Some(var("B", 0)),
+        Some(var("C", 1)),
+        None,
+        None,
+    );
+    let is = 1e-14;
+    let beta = 100.0;
+    let br = 1.0;
+    let gcc = expected_g(0.7, is, 1.0);
+    let gec = expected_g(0.4, is, 1.0);
+
+    // When: stamped
+    let triples = bjt_bc.triples(&[0.7, 0.3]);
+
+    // Then: base/collector block
+    assert_eq!(triples.len(), 4);
+    assert!(approx(triple_at(&triples, 0, 0), gcc / beta + gec / br));
+    assert!(approx(triple_at(&triples, 0, 1), -gec / br));
+    assert!(approx(
+        triple_at(&triples, 1, 0),
+        gec.mul_add(-(1.0 + 1.0 / br), gcc)
+    ));
+    assert!(approx(triple_at(&triples, 1, 1), gec * (1.0 + 1.0 / br)));
+
+    // Given: BJT with base+emitter (collector grounded)
+    let bjt_be = Bjt0Bundle::new(
+        Arc::from("Q1"),
+        Some(var("B", 0)),
+        None,
+        Some(var("E", 2)),
+        None,
+    );
+
+    // When: stamped (emitter index 2, collector grounded -> v_be = 0.5)
+    let gcc = expected_g(0.5, is, 1.0);
+    let triples = bjt_be.triples(&[0.7, 0.0, 0.2]);
+
+    // Then: base/emitter block
+    assert_eq!(triples.len(), 4);
+    assert!(approx(triple_at(&triples, 0, 0), gcc / beta));
+    assert!(approx(triple_at(&triples, 0, 2), -gcc / beta));
+    assert!(approx(triple_at(&triples, 2, 0), -gcc * (1.0 + 1.0 / beta)));
+    assert!(approx(triple_at(&triples, 2, 2), gcc * (1.0 + 1.0 / beta)));
+}
+
+/// [Bjt0Bundle] Degenerate terminal configurations stamp zeros or nothing
+///
+/// **Given** BJTs with only one terminal or none
+/// **When** triples() is called
+/// **Then** single terminals stamp a zero diagonal and no terminals stamp nothing
+#[test]
+fn test_bjt0_triples_degenerate_terminals() {
+    // Given/When/Then: one terminal -> zero diagonal entry
+    let one = Bjt0Bundle::new(Arc::from("Q1"), Some(var("B", 0)), None, None, None);
+    assert_eq!(one.triples(&[0.7]).as_slice(), &[(0, 0, 0.0)]);
+
+    // Given/When/Then: no terminals -> empty stamp
+    let none = Bjt0Bundle::new(Arc::from("Q1"), None, None, None, None);
+    assert!(none.triples(&[]).as_slice().is_empty());
+}
+
+/// [Bjt0Bundle] Exact hybrid-pi AC stamps
+///
+/// **Given** a BJT in AC mode with gm=0.04, gpi=0.001, go=0.0001
+/// **When** triples() is called for every terminal configuration
+/// **Then** every stamp entry matches the hybrid-pi model
+///
+/// **Mutation coverage**
+/// - `src/models/bjt/bjt0.rs` - `AcConductances::all`
+///   (kills entry and sign substitutions)
+/// - `src/models/bjt/bjt0.rs` - `AcConductances::first_second`
+///   (kills entry substitutions)
+/// - `src/models/bjt/bjt0.rs` - `AcConductances::first_third`
+///   (kills entry and sign substitutions)
+/// - `src/models/bjt/bjt0.rs` - `Bjt0Bundle::ac_triples`
+///   (kills match-arm substitutions for partial terminals)
+#[test]
+fn test_bjt0_ac_mode_exact_stamps() {
+    // Given: AC mode with distinct parameters
+    let (gm, gpi, go) = (0.04, 0.001, 0.0001);
+    let mut bjt = bjt_all();
+    bjt.set_ac_mode(BJTACParams { gm, gpi, go });
+
+    // When: stamped with all terminals
+    let triples = bjt.triples(&[]);
+
+    // Then: the full hybrid-pi matrix
+    assert_eq!(triples.len(), 12);
+    assert!(approx(triple_at(&triples, 0, 0), gpi));
+    assert!(approx(triple_at(&triples, 2, 2), gpi + go + gm));
+    assert!(approx(triple_at(&triples, 0, 2), -gpi));
+    assert!(approx(triple_at(&triples, 2, 0), -gpi - gm));
+    assert!(approx(triple_at(&triples, 1, 1), go));
+    assert!(approx(triple_at(&triples, 1, 2), -(go + gm)));
+    assert!(approx(triple_at(&triples, 2, 1), -go));
+    assert!(approx(triple_at(&triples, 1, 0), gm));
+
+    // Given: AC mode with base+collector only
+    let mut bjt_bc = Bjt0Bundle::new(
+        Arc::from("Q1"),
+        Some(var("B", 0)),
+        Some(var("C", 1)),
+        None,
+        None,
+    );
+    bjt_bc.set_ac_mode(BJTACParams { gm, gpi, go });
+
+    // Then: the reduced block
+    let triples = bjt_bc.triples(&[]);
+    assert_eq!(triples.len(), 3);
+    assert!(approx(triple_at(&triples, 0, 0), gpi));
+    assert!(approx(triple_at(&triples, 1, 1), go));
+    assert!(approx(triple_at(&triples, 1, 0), gm));
+
+    // Given: AC mode with base+emitter only
+    let mut bjt_be = Bjt0Bundle::new(
+        Arc::from("Q1"),
+        Some(var("B", 0)),
+        None,
+        Some(var("E", 2)),
+        None,
+    );
+    bjt_be.set_ac_mode(BJTACParams { gm, gpi, go });
+
+    // Then: the base/emitter block
+    let triples = bjt_be.triples(&[]);
+    assert_eq!(triples.len(), 4);
+    assert!(approx(triple_at(&triples, 0, 0), gpi));
+    assert!(approx(triple_at(&triples, 2, 2), gpi));
+    assert!(approx(triple_at(&triples, 0, 2), -gpi));
+    assert!(approx(triple_at(&triples, 2, 0), -gpi));
+}
+
+/// [Bjt0Bundle] Exact Newton-Raphson RHS pairs
+///
+/// **Given** a 3-terminal BJT and bias [0.7, 0.3, 0.2]
+/// **When** pairs() is called
+/// **Then** every RHS entry equals the companion-current formula
+///
+/// **Mutation coverage**
+/// - `src/models/bjt/bjt0.rs` - `Bjt0Bundle::pairs`
+///   (kills `+`→`-`, `*`→`+`, and unary substitutions in the NR currents)
+#[test]
+fn test_bjt0_pairs_exact_all_terminals() {
+    // Given: 3-terminal BJT at [0.7, 0.3, 0.2]
+    let bjt = bjt_all();
+    let is = 1e-14;
+    let beta = 100.0;
+    let vt = crate::spot::UT;
+    let (e_be, e_bc) = ((0.5 / vt).exp(), (0.4 / vt).exp());
+    let i_be = is * (e_be - 1.0);
+    let g_be = is * e_be / vt;
+    let i_bc = is * (e_bc - 1.0);
+    let g_bc = is * e_bc / vt;
+    let i_ct = beta * i_be;
+    let g_m = beta * g_be;
+    let b_be = g_be.mul_add(0.5, -i_be);
+    let b_bc = g_bc.mul_add(0.4, -i_bc);
+    let b_ct = g_m.mul_add(0.5, -i_ct);
+
+    // When: the RHS is assembled
+    let pairs = bjt.pairs(&[0.7, 0.3, 0.2]);
+
+    // Then: terminal currents match
+    assert!(approx(pair_at(&pairs, 0), b_be + b_bc));
+    assert!(approx(pair_at(&pairs, 1), -b_bc - b_ct));
+    assert!(approx(pair_at(&pairs, 2), -b_be + b_ct));
+
+    // Given: BJT with base+emitter only
+    let bjt_be = Bjt0Bundle::new(
+        Arc::from("Q1"),
+        Some(var("B", 0)),
+        None,
+        Some(var("E", 2)),
+        None,
+    );
+
+    // When: the RHS is assembled (emitter index 2, collector grounded)
+    let pairs = bjt_be.pairs(&[0.7, 0.0, 0.2]);
+
+    // Then: only the base/emitter companion currents appear
+    assert!(approx(pair_at(&pairs, 0), b_be));
+    assert!(approx(pair_at(&pairs, 2), -b_be));
+
+    // Given: BJT with no terminals
+    let none = Bjt0Bundle::new(Arc::from("Q1"), None, None, None, None);
+
+    // Then: nothing is stamped
+    assert!(none.pairs(&[]).as_slice().is_empty());
+}
+
+/// [Bjt0Bundle] Small-signal parameters with zero Early voltage
+///
+/// **Given** a BJT with Early voltage 0
+/// **When** small_signal_params is called
+/// **Then** the output conductance falls back to 1e-6
+///
+/// **Mutation coverage**
+/// - `src/models/bjt/bjt0.rs` - `Bjt0Bundle::small_signal_params`
+///   (kills `>`→`>=` and the fallback substitution)
+#[test]
+fn test_bjt0_small_signal_params_zero_early_voltage() {
+    // Given: Early voltage 0
+    let bjt = Bjt0Bundle::new(
+        Arc::from("Q1"),
+        Some(var("B", 0)),
+        Some(var("C", 1)),
+        Some(var("E", 2)),
+        Some(Bjt0Options {
+            early_voltage: 0.0,
+            ..Bjt0Options::default()
+        }),
+    );
+
+    // When: parameters are computed
+    let params = bjt.small_signal_params(0.7, 5.0, 1e-3, 1e-5);
+
+    // Then: the fallback conductance is used
+    assert_eq!(params.go, 1e-6);
+}
+
+/// [Bjt0Bundle] Triple indices for every terminal configuration
+///
+/// **Given** BJTs with every combination of connected terminals
+/// **When** triple_idx() is called
+/// **Then** the exact index list is returned (None when disconnected)
+#[test]
+fn test_bjt0_triple_idx_all_configurations() {
+    // Given/When/Then: all terminals
+    let all = bjt_all();
+    assert_eq!(
+        all.triple_idx().unwrap().to_vec(),
+        vec![
+            (0, 0),
+            (2, 2),
+            (0, 2),
+            (2, 0),
+            (0, 0),
+            (1, 1),
+            (0, 1),
+            (1, 0),
+            (1, 0),
+            (0, 1),
+            (1, 2),
+            (2, 1)
+        ]
+    );
+
+    // Given/When/Then: pairs of terminals
+    let bc = Bjt0Bundle::new(
+        Arc::from("Q1"),
+        Some(var("B", 0)),
+        Some(var("C", 1)),
+        None,
+        None,
+    );
+    assert_eq!(
+        bc.triple_idx().unwrap().to_vec(),
+        vec![(0, 0), (1, 1), (0, 1), (1, 0)]
+    );
+    let be = Bjt0Bundle::new(
+        Arc::from("Q1"),
+        Some(var("B", 0)),
+        None,
+        Some(var("E", 2)),
+        None,
+    );
+    assert_eq!(
+        be.triple_idx().unwrap().to_vec(),
+        vec![(0, 0), (2, 2), (0, 2), (2, 0)]
+    );
+    let ce = Bjt0Bundle::new(
+        Arc::from("Q1"),
+        None,
+        Some(var("C", 1)),
+        Some(var("E", 2)),
+        None,
+    );
+    assert_eq!(ce.triple_idx().unwrap().to_vec(), vec![(1, 1), (2, 2)]);
+
+    // Given/When/Then: single terminals
+    let b = Bjt0Bundle::new(Arc::from("Q1"), Some(var("B", 0)), None, None, None);
+    assert_eq!(b.triple_idx().unwrap().to_vec(), vec![(0, 0)]);
+    let c = Bjt0Bundle::new(Arc::from("Q1"), None, Some(var("C", 1)), None, None);
+    assert_eq!(c.triple_idx().unwrap().to_vec(), vec![(1, 1)]);
+    let e = Bjt0Bundle::new(Arc::from("Q1"), None, None, Some(var("E", 2)), None);
+    assert_eq!(e.triple_idx().unwrap().to_vec(), vec![(2, 2)]);
+
+    // Given/When/Then: no terminals
+    let none = Bjt0Bundle::new(Arc::from("Q1"), None, None, None, None);
+    assert_eq!(none.triple_idx(), None);
 }

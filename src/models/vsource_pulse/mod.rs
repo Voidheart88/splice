@@ -116,24 +116,17 @@ impl VSourcePulseBundle {
         let fall_end = pulse_end + self.fall_time;
 
         if effective_time < rise_end {
-            // Rising edge - linear interpolation
-            if self.rise_time > Numeric::zero() {
-                let slope = effective_time / self.rise_time;
-                (self.pulsed_value - self.initial_value).mul_add(slope, self.initial_value)
-            } else {
-                self.pulsed_value
-            }
+            // effective_time is non-negative, so rise_time > 0 here.
+            let slope = effective_time / self.rise_time;
+            (self.pulsed_value - self.initial_value).mul_add(slope, self.initial_value)
         } else if effective_time < pulse_end {
             // At pulsed value
             self.pulsed_value
         } else if effective_time < fall_end {
             // Falling edge - linear interpolation
-            if self.fall_time > Numeric::zero() {
-                let fall_progress = (effective_time - pulse_end) / self.fall_time;
-                (self.pulsed_value - self.initial_value).mul_add(-fall_progress, self.pulsed_value)
-            } else {
-                self.initial_value
-            }
+            // effective_time >= pulse_end, so fall_time > 0 here.
+            let fall_progress = (effective_time - pulse_end) / self.fall_time;
+            (self.pulsed_value - self.initial_value).mul_add(-fall_progress, self.pulsed_value)
         } else {
             // After pulse - back to initial value
             self.initial_value

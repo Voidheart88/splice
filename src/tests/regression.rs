@@ -237,6 +237,83 @@ R1 out 0 1000.0
 }
 
 // ============================================================================
+// CRITICAL: CCVS Mis-stamped
+// ============================================================================
+
+/// [Regression] CCVS gain simulation with floating output
+///
+/// **Given** a CCVS circuit (gain=1000, I(V1)=-1mA) with both output nodes
+/// connected through equal load resistors
+/// **When** OP analysis runs
+/// **Then** V(out)-V(mid) = gain × I(V1) = -1V, split symmetrically as -0.5V/+0.5V
+#[test]
+fn test_ccvs_gain_simulation() {
+    // Given: CCVS with gain=1000 controlled by V1's branch current
+    let netlist = r#"
+V1 in 0 1.0
+R1 in 0 1000.0
+H1 out mid V1 1000.0
+R2 out 0 1000.0
+R3 mid 0 1000.0
+.op
+"#;
+
+    // When: simulation runs
+    let sim = create_simulation_from_spice(netlist).expect("parse");
+    let sim = prepare_simulation(sim, false).expect("prepare");
+    let mut simulator: Simulator<FaerSolver> = Simulator::from(sim);
+    let results = simulator.run().expect("simulate");
+
+    // Then: the branch equation forces V(out)-V(mid) = gain × I(V1)
+    let v_out = get_op_voltage(&results, "out").expect("node out should exist");
+    let v_mid = get_op_voltage(&results, "mid").expect("node mid should exist");
+    assert!(
+        (v_out - (-0.5)).abs() < 1e-4,
+        "V(out) should be -0.5V, got {v_out}"
+    );
+    assert!(
+        (v_mid - 0.5).abs() < 1e-4,
+        "V(mid) should be 0.5V, got {v_mid}"
+    );
+    assert!(
+        ((v_out - v_mid) - (-1.0)).abs() < 1e-4,
+        "V(out)-V(mid) should be gain×I(V1) = -1V, got {}",
+        v_out - v_mid
+    );
+}
+
+/// [Regression] CCVS with grounded output terminal
+///
+/// **Given** a CCVS whose negative output terminal is ground
+/// **When** OP analysis runs
+/// **Then** V(out) = gain × I(V1) = -1V
+/// (previously the whole stamp was dropped when any terminal was ground)
+#[test]
+fn test_ccvs_grounded_terminal_simulation() {
+    // Given: CCVS with the negative output terminal at ground
+    let netlist = r#"
+V1 in 0 1.0
+R1 in 0 1000.0
+H1 out 0 V1 1000.0
+R2 out 0 1000.0
+.op
+"#;
+
+    // When: simulation runs
+    let sim = create_simulation_from_spice(netlist).expect("parse");
+    let sim = prepare_simulation(sim, false).expect("prepare");
+    let mut simulator: Simulator<FaerSolver> = Simulator::from(sim);
+    let results = simulator.run().expect("simulate");
+
+    // Then: V(out) = gain × I(V1), with I(V1) = -1mA
+    let v_out = get_op_voltage(&results, "out").expect("node out should exist");
+    assert!(
+        (v_out - (-1.0)).abs() < 1e-4,
+        "V(out) should be -1V (gain×I(V1)), got {v_out}"
+    );
+}
+
+// ============================================================================
 // CRITICAL: Coupled Inductors M=0
 // ============================================================================
 
@@ -630,17 +707,20 @@ fn test_triples_data_padding() {
 
 /// [Regression] FaerSolver singular matrix error reporting
 ///
-/// **Given** an ill-posed circuit (floating capacitor node)
+/// **Given** a singular circuit (two ideal voltage sources in parallel)
 /// **When** simulation is attempted
-/// **Then** solver should return an error for singular matrix
+/// **Then** solver returns an error for the singular matrix
+///
+/// Note: floating nodes alone are not singular - GMIN/RSHUNT keep the
+/// matrix invertible - so the test uses contradicting ideal sources.
 #[test]
-#[ignore = "known issue: singular matrix not reported cleanly by FaerSolver"]
 fn test_faer_solver_singular_matrix() {
-    // Given: ill-posed circuit with floating capacitor node
+    // Given: two ideal voltage sources in parallel with different values
     let netlist = r#"
-V1 0 1 5.0
-C1 1 2 0.000001
-.tran 0.000001 0.001
+V1 1 0 5.0
+V2 1 0 10.0
+R1 1 0 1000
+.op
 "#;
 
     // When: simulation is attempted
@@ -650,7 +730,7 @@ C1 1 2 0.000001
     let result = simulator.run();
 
     // Then: solver should return an error
-    assert!(result.is_err(), "Should error on singular/ill-posed matrix");
+    assert!(result.is_err(), "Should error on singular matrix");
 }
 
 // ============================================================================
@@ -659,17 +739,22 @@ C1 1 2 0.000001
 
 /// [Regression] DC sweep with two voltage sources
 ///
-/// **Given** a circuit with two voltage sources and a DC sweep command
+/// **Given** a circuit with two voltage sources and a nested DC sweep command
 /// **When** DC sweep simulation is executed
-/// **Then** DC results are generated for both sources
+/// **Then** both sources are swept, outer-major, and every step reflects the
+/// applied source values
+///
+/// **Mutation coverage**
+/// - `src/sim/dc.rs` - `sweep_values`
+///   (kills `-`→`+`: the sweep starts at a non-zero value)
 #[test]
 fn test_dc_sweep_two_sources() {
-    // Given: circuit with two voltage sources and DC sweep command
+    // Given: circuit with two voltage sources and nested DC sweep command
     let netlist = r#"
-V1 0 1 0
-V2 0 2 0
+V1 1 0 0
+V2 2 0 0
 R1 1 2 1000
-.dc V1 0 5 1 V2 0 5 1
+.dc V1 1 3 1 V2 0 2 1
 "#;
 
     // When: DC sweep simulation is executed
@@ -678,9 +763,70 @@ R1 1 2 1000
     let mut simulator: Simulator<FaerSolver> = Simulator::from(sim);
     let results = simulator.run().expect("simulate");
 
-    // Then: DC results are generated
-    let has_dc = results.results.iter().any(|r| matches!(r, Sim::Dc(_)));
-    assert!(has_dc, "DC results should be present");
+    // Then: both parameters are recorded
+    let dc = results.dc().expect("DC result should be present");
+    assert_eq!(&dc.parameter[..], "V1");
+    assert_eq!(dc.values, vec![1.0, 2.0, 3.0]);
+    assert_eq!(dc.second_parameter.as_deref(), Some("V2"));
+    assert_eq!(
+        dc.second_values.as_deref(),
+        Some([0.0, 1.0, 2.0].as_slice())
+    );
+    assert_eq!(dc.steps.len(), 9, "three outer x three inner points");
+
+    // Then: the grid is outer-major and each step has the applied voltages
+    let expected = [
+        (1.0, 0.0),
+        (1.0, 1.0),
+        (1.0, 2.0),
+        (2.0, 0.0),
+        (2.0, 1.0),
+        (2.0, 2.0),
+        (3.0, 0.0),
+        (3.0, 1.0),
+        (3.0, 2.0),
+    ];
+    dc.steps.iter().zip(expected).for_each(|(step, (v1, v2))| {
+        let node_value = |name: &str| {
+            step.iter()
+                .find(|(var, _)| var.name().as_ref() == name)
+                .map(|(_, value)| *value)
+                .unwrap_or_else(|| panic!("node {name} missing in step"))
+        };
+        assert!((node_value("1") - v1).abs() < 1e-9, "V(1) should be {v1}");
+        assert!((node_value("2") - v2).abs() < 1e-9, "V(2) should be {v2}");
+    });
+}
+
+/// [Regression] DC sweep step size is divided, not multiplied
+///
+/// **Given** a sweep from 0V to 1V in 0.25V steps
+/// **When** the DC sweep runs
+/// **Then** there are 5 sweep values (a `*` instead of `/` would yield 1)
+///
+/// **Mutation coverage**
+/// - `src/sim/dc.rs` - `sweep_values`
+///   (kills `/`→`*`: a fractional step only gives the expected point count
+///   when the span is divided by the step)
+#[test]
+fn test_dc_sweep_fractional_step() {
+    // Given: a resistor driven by a swept voltage source with a fractional step
+    let netlist = r#"
+V1 1 0 0
+R1 1 0 1000
+.dc V1 0 1 0.25
+"#;
+
+    // When: DC sweep simulation is executed
+    let sim = create_simulation_from_spice(netlist).expect("parse");
+    let sim = prepare_simulation(sim, false).expect("prepare");
+    let mut simulator: Simulator<FaerSolver> = Simulator::from(sim);
+    let results = simulator.run().expect("simulate");
+
+    // Then: five evenly spaced sweep points
+    let dc = results.dc().expect("DC result should be present");
+    assert_eq!(dc.values, vec![0.0, 0.25, 0.5, 0.75, 1.0]);
+    assert_eq!(dc.steps.len(), 5);
 }
 
 /// [Regression] DC sweep metadata reaches the output pipeline
@@ -710,7 +856,9 @@ R1 1 0 1000
     assert_eq!(output.len(), 1, "one output per simulation command");
     assert_eq!(output[0].data.len(), 3, "three sweep points");
     match &output[0].metadata {
-        Some(Metadata::Dc { parameter, values }) => {
+        Some(Metadata::Dc {
+            parameter, values, ..
+        }) => {
             assert_eq!(parameter, "V1");
             assert_eq!(values, &vec![0.0, 1.0, 2.0]);
         }

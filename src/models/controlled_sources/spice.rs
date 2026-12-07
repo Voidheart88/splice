@@ -151,6 +151,7 @@ pub fn process_ccvs(
 
     // Use VariableBuilder for clean variable creation
     let mut builder = VariableBuilder::with_index(variables.len());
+    let branch_var = builder.create_branch(&name_str, Unit::Ampere, var_map, variables);
     let (pos_var, neg_var, ctrl_branch_var) = builder.get_or_create_controlled_source(
         &pos_node,
         &neg_node,
@@ -162,6 +163,7 @@ pub fn process_ccvs(
     // Create CCVS bundle
     let ccvs = CCVSBundle::new(
         Arc::from(name_str),
+        branch_var,
         pos_var,
         neg_var,
         Some(ctrl_branch_var),

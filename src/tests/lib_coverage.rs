@@ -303,12 +303,12 @@ V1 in 0 5
                 );
                 // Both should be in 0-5V range for this circuit
                 assert!(
-                    v_first >= 0.0 && v_first <= 5.5,
+                    (0.0..=5.5).contains(&v_first),
                     "V(out) initial should be in [0, 5.5]V, got {}",
                     v_first
                 );
                 assert!(
-                    v_last >= 0.0 && v_last <= 5.5,
+                    (0.0..=5.5).contains(&v_last),
                     "V(out) final should be in [0, 5.5]V, got {}",
                     v_last
                 );

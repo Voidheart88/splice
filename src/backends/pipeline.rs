@@ -99,6 +99,12 @@ pub enum Metadata {
         parameter: String,
         /// Sweep values
         values: Vec<Numeric>,
+        /// Second sweep parameter name for nested sweeps
+        #[serde(skip_serializing_if = "Option::is_none")]
+        second_parameter: Option<String>,
+        /// Second sweep values (inner loop) for nested sweeps
+        #[serde(skip_serializing_if = "Option::is_none")]
+        second_values: Option<Vec<Numeric>>,
     },
 }
 
@@ -214,6 +220,8 @@ fn prepare_dc_output(data: &DcResult) -> OutputData {
         Some(Metadata::Dc {
             parameter: data.parameter.to_string(),
             values: data.values.clone(),
+            second_parameter: data.second_parameter.as_ref().map(ToString::to_string),
+            second_values: data.second_values.clone(),
         }),
     )
 }

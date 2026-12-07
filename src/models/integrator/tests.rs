@@ -362,7 +362,7 @@ fn test_integrator_reset() {
 ///
 /// **Given** an integrator with gain 2.0 at frequency 1kHz
 /// **When** AC triples are generated
-/// **Then** output->input = -gain (simplified AC model)
+/// **Then** the entries encode H(jω) = gain/(jω) as V(out) - H·V(in) = 0
 #[test]
 fn test_integrator_ac_triples() {
     use crate::models::Unit;
@@ -378,14 +378,35 @@ fn test_integrator_ac_triples() {
     // When: AC triples are generated
     let ac_triples = integrator.ac_triples(freq);
 
-    // Then: output->input = -gain (simplified AC model)
-    assert_eq!(ac_triples.len(), 1);
+    // Then: V(out) has a unit diagonal and the input is scaled by -H = j·gain/ω
+    assert_eq!(ac_triples.len(), 2);
     let data = ac_triples.data();
-    // Simplified AC model: just the gain
-    assert_eq!(data[0].0, 1); // output_idx
-    assert_eq!(data[0].1, 0); // input_idx
-    assert_eq!(data[0].2.re, -2.0); // -gain
-    assert_eq!(data[0].2.im, 0.0);
+    assert_eq!((data[0].0, data[0].1), (1, 1)); // output diagonal
+    assert_eq!((data[0].2.re, data[0].2.im), (1.0, 0.0));
+    assert_eq!((data[1].0, data[1].1), (1, 0)); // output <- input
+    assert_eq!(data[1].2.re, 0.0);
+    let expected_im = 2.0 / (2.0 * std::f64::consts::PI * freq);
+    assert!(
+        (data[1].2.im - expected_im).abs() < 1e-12,
+        "expected imag {expected_im}, got {}",
+        data[1].2.im
+    );
+}
+
+/// [IntegratorBundle] AC triples at DC are degenerate
+///
+/// **Given** an integrator at frequency 0
+/// **When** AC triples are generated
+/// **Then** no triples are returned (gain 1/(jω) is unbounded)
+#[test]
+fn test_integrator_ac_triples_dc_returns_empty() {
+    // Given: an integrator at frequency 0
+    let input = Variable::new("in".into(), Unit::Volt, 0);
+    let output = Variable::new("out".into(), Unit::Volt, 1);
+    let integrator = IntegratorBundle::new("INT1".into(), Some(input), Some(output), 2.0, 0.0);
+
+    // When/Then: no triples are generated at DC
+    assert!(integrator.ac_triples(0.0).is_empty());
 }
 
 /// [IntegratorBundle] Verify integration over multiple time steps

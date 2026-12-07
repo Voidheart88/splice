@@ -53,8 +53,10 @@ pub fn prepare_simulation(
     mut simulation: Simulation,
     autotune: bool,
 ) -> Result<Simulation, FrontendError> {
-    // Stage 1: Setup coupled inductors
-    setup_coupled_inductors(&mut simulation)?; // CHECK: Why the extra step? Should'nt this be done in the sim setup? 
+    // Stage 1: Setup coupled inductors.
+    // This must run after parsing: coupling needs the node indices and values
+    // of the coupled inductors, which are only known once every element exists.
+    setup_coupled_inductors(&mut simulation)?;
 
     // Stage 2: Apply autotune (if enabled)
     if autotune {

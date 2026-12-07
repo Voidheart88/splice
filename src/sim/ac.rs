@@ -63,14 +63,11 @@ impl<SO: Solver> AcSimulation<SO> for Simulator<SO> {
 fn extract_op_voltages_from_op_result(
     op_data: &[(crate::models::Variable, Numeric)],
 ) -> Result<std::collections::HashMap<std::sync::Arc<str>, Numeric>, SimulatorError> {
-    let mut voltages = std::collections::HashMap::new();
-    // FIXME: This can be written as an iterator
-    for (var, value) in op_data {
-        if var.unit() == crate::models::Unit::Volt {
-            voltages.insert(var.name(), *value);
-        }
-    }
-    Ok(voltages)
+    Ok(op_data
+        .iter()
+        .filter(|(var, _)| var.unit() == crate::models::Unit::Volt)
+        .map(|(var, value)| (var.name(), *value))
+        .collect())
 }
 
 /// Get voltage for a node, treating None as ground (0V)

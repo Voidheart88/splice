@@ -320,7 +320,7 @@ impl Element {
             Self::VCVS(ele) => Some(ele.triples()),
             Self::VCCS(ele) => Some(triples4_to_6(ele.triples())),
             Self::CCCS(ele) => Some(triples4_to_6(ele.triples())),
-            Self::CCVS(ele) => Some(triples4_to_6(ele.triples())),
+            Self::CCVS(ele) => Some(ele.triples()),
             _ => None,
         }
     }
@@ -522,7 +522,7 @@ impl Element {
             Self::VCVS(vcvs) => Some(vcvs.ac_triples()),
             Self::VCCS(vccs) => Some(triples4_to_6(vccs.ac_triples())),
             Self::CCCS(cccs) => Some(triples4_to_6(cccs.ac_triples())),
-            Self::CCVS(ccvs) => Some(triples4_to_6(ccvs.ac_triples())),
+            Self::CCVS(ccvs) => Some(ccvs.ac_triples()),
         }
     }
 

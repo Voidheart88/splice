@@ -168,6 +168,7 @@ impl ProcessSerdeElement for SerdeCCVS {
     ) -> Element {
         // Use VariableBuilder for clean variable creation
         let mut builder = VariableBuilder::with_index(variables.len());
+        let branch_var = builder.create_branch(&self.name, Unit::Ampere, var_map, variables);
         let (pos_var, neg_var, ctrl_branch_var) = builder.get_or_create_controlled_source(
             &self.positive,
             &self.negative,
@@ -179,6 +180,7 @@ impl ProcessSerdeElement for SerdeCCVS {
         // Create CCVS bundle
         let ccvs = CCVSBundle::new(
             Arc::from(self.name.as_str()),
+            branch_var,
             pos_var,
             neg_var,
             Some(ctrl_branch_var),

@@ -38,6 +38,8 @@ fn test_serialize_dc() {
         parameter: Arc::from("V1"),
         values: vec![0.0],
         steps: vec![vec![(var, 0.5)]],
+        second_parameter: None,
+        second_values: None,
     });
 
     // When: serialized to JSON

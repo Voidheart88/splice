@@ -1,7 +1,7 @@
 # Splice Project Status
 
-**Last Updated:** November 30, 2026  
-**Version:** 0.5.1
+**Last Updated:** December 6, 2026  
+**Version:** 0.6.3
 
 ## 🎯 Project Overview
 
@@ -76,11 +76,11 @@ Splice is a blazingly fast circuit simulator written in Rust, designed for high-
 - ✅ **RSparse** - alternative sparse solver
 
 ### Testing & Quality
-- ✅ **399 tests passing** (comprehensive test suite)
+- ✅ **767 unit + 5 integration + 32 doc tests passing** (2 ignored performance tests)
 - ✅ **Unit tests** for all modules
 - ✅ **Integration tests** for full simulation flows
 - ✅ **Benchmarks** for performance tracking
-- ✅ **Known flaky test documented** (`faer_solve` - numerical precision)
+- ✅ **Mutation testing** campaign documented in `notes/MUTATION_TESTING.md`
 
 ### Documentation
 - ✅ **Auto-generated element documentation** from Rust docstrings
@@ -93,15 +93,15 @@ Splice is a blazingly fast circuit simulator written in Rust, designed for high-
 
 ### KiCad Frontend Enhancement
 - 🔧 Voltage and current sources - **COMPLETED** ✅
-- 🔧 BJT/MOSFET support - Planned
-- 🔧 Controlled sources - Planned
+- 🔧 BJT/MOSFET support - **COMPLETED** ✅
+- 🔧 Controlled sources - **COMPLETED** ✅
 - 🔧 SPICE directives from KiCad properties - Planned
 
 ## 📋 Roadmap
 
 ### Short Term (v0.6)
-- [ ] Complete semiconductor support in KiCad frontend
-- [ ] Add controlled source support in KiCad frontend
+- [x] Complete semiconductor support in KiCad frontend
+- [x] Add controlled source support in KiCad frontend
 - [ ] Implement SPICE directive parsing from KiCad
 - [ ] Improve error messages for unsupported components
 - [ ] Add example circuits for documentation
@@ -124,12 +124,13 @@ Splice is a blazingly fast circuit simulator written in Rust, designed for high-
 
 | Metric | Value |
 |--------|-------|
-| **Test Coverage** | 399 tests passing |
-| **Supported Elements** | 20+ element types |
-| **Frontends** | 3 (SPICE, KiCad, YAML/JSON) |
+| **Test Coverage** | 767 unit + 5 integration + 32 doc tests passing |
+| **Supported Elements** | 20+ element types (23 `Element` variants) |
+| **Frontends** | 4 (SPICE, KiCad, YAML/JSON, Network) |
 | **Solver Backends** | 4 (Faer, FaerSparse, Nalgebra, RSparse) |
-| **Lines of Code** | ~15,000+ Rust |
-| **Documentation Pages** | 15+ element references + architecture |
+| **Backends** | 5 (CSV, Plot, HTML, Raw, Network) |
+| **Lines of Code** | ~48,800 Rust (`src`, `benches`, `test`) |
+| **Documentation Pages** | 15+ element references + architecture + integration guide |
 
 ## 🔧 Development Tools
 

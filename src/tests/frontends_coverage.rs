@@ -251,7 +251,7 @@ fn test_try_from_path_lib_extension() {
 /// **Mutation coverage**
 /// - `src/frontends/mod.rs` — `SelectFrontend::try_from_path`
 ///   (kills mutant: `replace _ => Err(FrontendError::FrontendNotFound) with Ok(...)`
-///    by verifying error is returned for unknown extensions)
+///   by verifying error is returned for unknown extensions)
 #[test]
 fn test_try_from_path_unknown_extension() {
     // Given: temporary file with unknown extension

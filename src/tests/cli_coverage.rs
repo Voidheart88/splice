@@ -272,7 +272,7 @@ V1 in 0 5
     let prepared_sim = prepare_simulation(simulation, false).expect("prepare");
 
     // When: simulation is run with Faer solver (most stable)
-    let result = run_simulation(prepared_sim.clone(), Solvers::Faer);
+    let result = run_simulation(prepared_sim, Solvers::Faer);
 
     // Then: should succeed with actual results
     assert!(result.is_ok(), "Solver should succeed");
@@ -303,7 +303,7 @@ fn run_simulation(
         .first()
         .cloned()
         .unwrap_or(SimulationCommand::Op);
-    let input = SolverInput::from_simulation(simulation.clone(), command.clone(), None);
+    let input = SolverInput::from_simulation(simulation, command.clone(), None);
 
     match solver {
         Solvers::Rsparse => {
@@ -391,24 +391,16 @@ fn test_backend_creation_succeeds() {
     use crate::backends::{CsvBackend, HtmlBackend, PlotBackend, RawBackend};
 
     // Test CSV backend
-    let csv_backend = CsvBackend::new();
-    assert!(true, "CSV backend created");
-    drop(csv_backend);
+    let _csv_backend = CsvBackend::new();
 
     // Test Raw backend
-    let raw_backend = RawBackend::new("raw".into(), "output".into());
-    assert!(true, "Raw backend created");
-    drop(raw_backend);
+    let _raw_backend = RawBackend::new("raw".into(), "output".into());
 
     // Test Plot backend
-    let plot_backend = PlotBackend::new("plots".into(), "output".into());
-    assert!(true, "Plot backend created");
-    drop(plot_backend);
+    let _plot_backend = PlotBackend::new("plots".into(), "output".into());
 
     // Test Html backend
-    let html_backend = HtmlBackend::new("reports".into(), "Simulation Report: output".into());
-    assert!(true, "Html backend created");
-    drop(html_backend);
+    let _html_backend = HtmlBackend::new("reports".into(), "Simulation Report: output".into());
 }
 
 // ============================================================================

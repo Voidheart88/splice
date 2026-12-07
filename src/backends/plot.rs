@@ -125,12 +125,27 @@ impl PlotBackend {
             return Ok(());
         }
 
-        let Some(Metadata::Dc { parameter, values }) = &data.metadata else {
+        let Some(Metadata::Dc {
+            parameter,
+            values,
+            second_parameter,
+            second_values,
+        }) = &data.metadata
+        else {
             return Err(BackendError::ValidationError(
                 "DC analysis requires Dc metadata".into(),
             ));
         };
-        let (parameter, sweep_values) = (parameter.as_str(), values.as_slice());
+
+        // A nested sweep has more points than outer sweep values: plot against
+        // the point index instead so no data points are silently dropped.
+        let (caption, x_values): (String, Vec<f64>) = match (second_parameter, second_values) {
+            (Some(second), Some(_)) => (
+                format!("DC Sweep (nested): {parameter} x {second}"),
+                (0..data.data.len()).map(|i| i as f64).collect(),
+            ),
+            _ => (format!("DC Sweep: {parameter}"), values.clone()),
+        };
 
         let filename = format!("{}/{}_dc.svg", self.output_dir, self.prefix);
 
@@ -142,14 +157,11 @@ impl PlotBackend {
         let root = SVGBackend::new(&filename, (800, 600)).into_drawing_area();
         root.fill(&WHITE)?;
 
-        let (x_min, x_max) = self.find_min_max(sweep_values);
+        let (x_min, x_max) = self.find_min_max(&x_values);
         let y_max = self.get_max_value_for_all_vars(&data.data);
 
         let mut chart = ChartBuilder::on(&root)
-            .caption(
-                format!("DC Sweep: {}", parameter).as_str(),
-                ("sans-serif", 30).into_font(),
-            )
+            .caption(caption.as_str(), ("sans-serif", 30).into_font())
             .x_label_area_size(50)
             .y_label_area_size(60)
             .build_cartesian_2d(x_min..x_max, 0.0..y_max)?;
@@ -160,7 +172,7 @@ impl PlotBackend {
         data.variables.iter().enumerate().try_for_each(
             |(var_idx, var)| -> Result<(), BackendError> {
                 // Plotters requires f64 for coordinate types - this is the crate boundary
-                let points = Self::dc_points(sweep_values, &data.data, var_idx);
+                let points = Self::dc_points(&x_values, &data.data, var_idx);
                 let color = Self::series_color(var_idx);
                 let legend = move |(x, y)| PathElement::new(vec![(x, y), (x + 20, y)], color);
                 let series = chart.draw_series(LineSeries::new(points, color.stroke_width(2)))?;

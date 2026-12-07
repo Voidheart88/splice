@@ -15,6 +15,12 @@ pub enum SimulationOption {
     /// Shunt resistance from every node to ground (default: 1e9 Ω)
     /// Alternative to GMIN, prevents floating nodes
     RShunt(Numeric),
+    /// Relative tolerance for Newton convergence
+    RelTol(Numeric),
+    /// Absolute tolerance for Newton convergence
+    AbsTol(Numeric),
+    /// Maximum number of Newton iterations
+    MaxIter(usize),
 }
 
 /// Default values for simulation options
@@ -90,15 +96,15 @@ struct IntegrationMethodWrapper<'a> {
 }
 
 #[derive(Serialize)]
-struct GMinWrapper {
+struct NumericOptionWrapper {
     r#type: &'static str,
     value: Numeric,
 }
 
 #[derive(Serialize)]
-struct RShuntWrapper {
+struct MaxIterWrapper {
     r#type: &'static str,
-    value: Numeric,
+    value: usize,
 }
 
 impl Serialize for SimulationOption {
@@ -117,13 +123,28 @@ impl Serialize for SimulationOption {
                 method,
             }
             .serialize(serializer),
-            Self::GMin(value) => GMinWrapper {
+            Self::GMin(value) => NumericOptionWrapper {
                 r#type: "gmin",
                 value: *value,
             }
             .serialize(serializer),
-            Self::RShunt(value) => RShuntWrapper {
+            Self::RShunt(value) => NumericOptionWrapper {
                 r#type: "rshunt",
+                value: *value,
+            }
+            .serialize(serializer),
+            Self::RelTol(value) => NumericOptionWrapper {
+                r#type: "reltol",
+                value: *value,
+            }
+            .serialize(serializer),
+            Self::AbsTol(value) => NumericOptionWrapper {
+                r#type: "abstol",
+                value: *value,
+            }
+            .serialize(serializer),
+            Self::MaxIter(value) => MaxIterWrapper {
+                r#type: "maxiter",
                 value: *value,
             }
             .serialize(serializer),

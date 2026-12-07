@@ -277,11 +277,6 @@ impl Bjt0Bundle {
             };
             (gbe, gbc)
         };
-        // FIXME: Dead code left by a previous implementation. These values are
-        // never read and must be removed instead of covered by mutation tests.
-        let _g_m = beta * g_be;
-        let _g_mr = beta * g_bc; // reverse beta = beta for simplicity
-
         // KCL with currents into nodes:
         // Ib = Ibe/beta? No, use simple: Ib = Ibe + Ibc, Ic = beta*Ibe - (1+beta)*Ibc?
         // Use standard: Icc=Is(exp(Vbe/Vt)-1), Iec=Is(exp(Vbc/Vt)-1)

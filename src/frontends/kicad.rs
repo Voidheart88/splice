@@ -1254,7 +1254,7 @@ impl KicadFrontend {
             var_map,
             variables,
         );
-        let _ccvs_branch = builder.create_branch(&comp.reference, Unit::Ampere, var_map, variables);
+        let ccvs_branch = builder.create_branch(&comp.reference, Unit::Ampere, var_map, variables);
         let controlling_branch =
             builder.create_branch(&ctrl_source_ref, Unit::Ampere, var_map, variables);
         *node_idx = builder.next_index();
@@ -1263,6 +1263,7 @@ impl KicadFrontend {
 
         elements.push(Element::CCVS(CCVSBundle::new(
             comp.reference.clone().into(),
+            ccvs_branch,
             out_plus,
             out_minus,
             Some(controlling_branch),

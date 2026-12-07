@@ -437,7 +437,7 @@ V1 in 0 5
     #[test]
     fn test_main_pipeline_components() {
         // Test that Cli parsing works (first step of main)
-        let args = vec![
+        let args = [
             "splice",
             "--frontend",
             "spice",
@@ -468,7 +468,7 @@ V1 in 0 5
         );
 
         // Test with network/network configuration
-        let args = vec!["splice", "--frontend", "network", "--backend", "network"];
+        let args = ["splice", "--frontend", "network", "--backend", "network"];
         let cli = Cli::parse_from(args.iter());
         let should_run_network =
             cli.frontend == Frontends::Network && cli.backend == Backends::Network;

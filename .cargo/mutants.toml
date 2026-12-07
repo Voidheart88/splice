@@ -17,6 +17,3 @@ minimum_test_timeout = 30
 
 # Source files whose mutants should never be generated.
 exclude_globs = []
-
-# Mutant names (file, function, or replacement) that are intentionally skipped.
-exclude_re = []

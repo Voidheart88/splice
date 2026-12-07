@@ -188,7 +188,8 @@ entry to `.cargo/mutants.toml` and record it here:
 
 | Mutant/file | Reason | Date |
 |---|---|---|
-| _(none yet)_ | | |
+| `<impl IntegrationMethod for BDF>::capacitor_history_current` | Returns the placeholder `0.0` by design (BDF history is handled by `capacitor_history_contribution`); replacing it with `Default::default()` is equivalent. | 2026-12-06 |
+| `<impl IntegrationMethod for BDF>::inductor_history_current` | Returns the placeholder `0.0` by design (BDF history is handled by `inductor_history_contribution`); replacing it with `Default::default()` is equivalent. | 2026-12-06 |
 
 Guidelines:
 
@@ -201,16 +202,9 @@ Guidelines:
 
 ## Known Cleanup Items
 
-The baseline contains dead code that should be removed before writing tests for
-it. These are marked with `FIXME:` in production code as a temporary exception
-to the general no-FIXME rule.
-
-- `src/models/bjt/bjt0.rs` — `Bjt0Bundle::triples`
-  - `_g_m` and `_g_mr` are never read.
-  - The `_d_ib_dvb`, `_d_ib_dvc`, `_d_ib_dve`, `_d_ic_dvb`, `_d_ic_dvc`, and
-    `_d_ic_dve` calculations in the `match_three_terminal(...).all(...)` closure
-    are never read; the real derivatives are computed below them.
-  - Remove this dead code in P3; do not add tests for its equivalent mutants.
+_None remaining._ The baseline dead code in `src/models/bjt/bjt0.rs`
+(`_g_m`, `_g_mr`, and the unused derivative calculations in the
+`match_three_terminal(...).all(...)` closure) has been removed.
 
 ## Tooling
 
@@ -250,6 +244,39 @@ cargo mutants --shard 1/4 --iterate
 | P4 | Pending | 215 | | |
 | P5 | Pending | 205 | | |
 | P6 | Pending | 96 | | |
+
+### Verified progress (2026-12-06)
+
+Scoped `cargo mutants` runs against the current test suite:
+
+| File | Baseline missed | Mutants | Caught | Unviable | Missed after |
+|---|---:|---:|---:|---:|---:|
+| `src/models/pairs.rs` | 7 | 34 | 30 | 4 | 0 |
+| `src/models/triples.rs` | 35 | 52 | 46 | 6 | 0 |
+| `src/sim/integration/forward_euler.rs` | 16 | 22 | 21 | 1 | 0 |
+| `src/sim/integration/backward_euler.rs` | 0 | 22 | 21 | 1 | 0 |
+| `src/sim/integration/trapezoidal.rs` | 19 | 30 | 29 | 1 | 0 |
+| `src/sim/integration/mod.rs` | 10 | 14 | 13 | 1 | 0 |
+| `src/sim/integration/bdf.rs` | 84 | 86 | 84 | 2 | 0 |
+| `src/models/vsource_pulse/mod.rs` | 31 | 85 | 58 | 27 | 0 |
+| `src/models/controlled_sources/ccvs.rs` | – | 58 | 44 | 14 | 0 |
+| `src/sim/dc.rs` | – | 17 | 15 | 2 | 0 |
+| `src/sim/options.rs` | – | 10 | 8 | 2 | 0 |
+| `src/sim/simulation_result.rs` | – | 17 | 14 | 3 | 0 |
+| `src/solver/faer.rs` | – | 20 | 20 | 0 | 0 |
+
+Kill tests were added for the `Triples`/`TripleIdx` containers (length,
+indexing, iteration, size hints) and for the integration formulas
+(Forward/Backward Euler, Trapezoidal, BDF coefficients and history
+contributions).
+
+Later scoped runs added kill tests for the CCVS MNA stamp (KCL + branch
+equation), nested DC sweeps (outer-major grid, non-zero start, fractional
+step), BDF method names for every order, the integrator AC stamp
+(`H(jω) = gain/(jω)`), and singular-matrix detection (dense pivot check and
+sparse non-finite guard).
+
+The `_g_m` / `_g_mr` dead code in `src/models/bjt/bjt0.rs` was removed.
 
 ## Success Criteria
 

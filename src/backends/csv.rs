@@ -68,25 +68,44 @@ impl CsvBackend {
         }
 
         // Get DC sweep info from metadata
-        let (parameter, sweep_values) = match &data.metadata {
-            Some(crate::backends::pipeline::Metadata::Dc { parameter, values }) => {
-                (parameter.as_str(), values.as_slice())
-            }
+        let (parameter, sweep_values, second) = match &data.metadata {
+            Some(crate::backends::pipeline::Metadata::Dc {
+                parameter,
+                values,
+                second_parameter,
+                second_values,
+            }) => (
+                parameter.as_str(),
+                values.as_slice(),
+                second_parameter.as_deref().zip(second_values.as_deref()),
+            ),
             Some(other) => return Err(metadata_error("DC", "Dc", other)),
             None => return Err(missing_metadata("DC sweep parameter missing")),
         };
 
-        // Print header with sweep parameter
-        let headers = std::iter::once(parameter.to_string())
-            .chain(data.variables.iter().map(|v| v.name.clone()))
-            .collect::<Vec<_>>();
+        // Print header with sweep parameter(s)
+        let mut headers = vec![parameter.to_string()];
+        if let Some((second_parameter, _)) = second {
+            headers.push(second_parameter.to_string());
+        }
+        headers.extend(data.variables.iter().map(|v| v.name.clone()));
         println!("{}", headers.join(","));
 
-        // Print data with sweep values
+        // Print data with sweep values; points are outer-major, so the
+        // outer value repeats once per inner value.
+        let inner_len = second.map_or(1, |(_, values)| values.len().max(1));
         data.data.iter().enumerate().for_each(|(i, row)| {
-            let values = std::iter::once(format!("{}", sweep_values.get(i).unwrap_or(&0.0)))
-                .chain(row.iter().map(|v| format!("{v}")))
-                .collect::<Vec<_>>();
+            let mut values = vec![format!(
+                "{}",
+                sweep_values.get(i / inner_len).unwrap_or(&0.0)
+            )];
+            if let Some((_, inner_values)) = second {
+                values.push(format!(
+                    "{}",
+                    inner_values.get(i % inner_len).unwrap_or(&0.0)
+                ));
+            }
+            values.extend(row.iter().map(|v| format!("{v}")));
             println!("{}", values.join(","));
         });
 

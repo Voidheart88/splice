@@ -295,11 +295,11 @@ V1 in 0 5
 
     // Verify voltages are in expected range (0V to 5V)
     assert!(
-        first_voltage >= 0.0 && first_voltage <= 5.5,
+        (0.0..=5.5).contains(&first_voltage),
         "Initial V(out) should be in [0, 5.5]V, got {first_voltage}"
     );
     assert!(
-        last_voltage >= 4.0 && last_voltage <= 5.5,
+        (4.0..=5.5).contains(&last_voltage),
         "Final V(out) should be ~5V (charged), got {last_voltage}"
     );
 
@@ -684,9 +684,7 @@ V1 in 0 5
     let mut simulator: Simulator<FaerSolver> = Simulator::from(sim);
     let results = simulator.run().expect("simulate should succeed");
 
-    let sim_results = SimResults {
-        results: results.clone(),
-    };
+    let sim_results = SimResults { results };
 
     // When: voltage is requested (tests that simulation succeeded)
     let v_in = sim_results.voltage("in");
@@ -837,9 +835,7 @@ V1 in 0 5
     let mut simulator: Simulator<FaerSolver> = Simulator::from(sim);
     let results = simulator.run().expect("simulate");
 
-    let sim_results = SimResults {
-        results: results.clone(),
-    };
+    let sim_results = SimResults { results };
 
     // When: current is requested for V1 and for non-existent elements
     let i_v1 = sim_results.current("V1");

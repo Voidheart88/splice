@@ -129,30 +129,32 @@ impl IntegratorBundle {
 
     /// Returns the AC triples for small-signal analysis.
     ///
-    /// In the frequency domain, an integrator has transfer function H(s) = gain/s.
-    /// For AC analysis at frequency f, s = j*2*pi*f.
-    /// This is handled by the simulator, so we return a simple gain relationship.
-    pub fn ac_triples(&self, _freq: Numeric) -> Triples<ComplexNumeric, 4> {
-        // AC analysis for integrators is frequency-dependent
-        // This is a placeholder - full implementation would need complex gain
-        let input_idx = match self.input_idx() {
-            Some(idx) => idx,
-            None => return Triples::new(&[]),
+    /// In the frequency domain an integrator has transfer function
+    /// `H(jω) = gain / (jω)` with `ω = 2πf`, so the MNA row is
+    /// `V(out) - H·V(in) = 0`. Returns no triples for non-positive
+    /// frequencies, where the integrator gain is unbounded.
+    pub fn ac_triples(&self, freq: Numeric) -> Triples<ComplexNumeric, 4> {
+        let (Some(input_idx), Some(output_idx)) = (self.input_idx(), self.output_idx()) else {
+            return Triples::new(&[]);
         };
-        let output_idx = match self.output_idx() {
-            Some(idx) => idx,
-            None => return Triples::new(&[]),
-        };
+        let omega = NUMERIC_TWO * NUMERIC_PI * freq;
+        if omega <= NUMERIC_ZERO {
+            return Triples::new(&[]);
+        }
 
-        // For AC, we use a simplified model
-        Triples::new(&[(
-            output_idx,
-            input_idx,
-            ComplexNumeric {
-                re: -self.gain,
-                im: 0.0,
-            },
-        )])
+        // -H = -gain/(jω) = j·gain/ω
+        Triples::new(&[
+            (
+                output_idx,
+                output_idx,
+                ComplexNumeric::new(NUMERIC_ONE, NUMERIC_ZERO),
+            ),
+            (
+                output_idx,
+                input_idx,
+                ComplexNumeric::new(NUMERIC_ZERO, self.gain / omega),
+            ),
+        ])
     }
 
     /// Updates the previous output value for the next time step.

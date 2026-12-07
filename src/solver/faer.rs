@@ -1,8 +1,25 @@
 use faer::prelude::*;
+use faer::traits::ComplexField;
+use faer::traits::math_utils::abs;
 use num::Zero;
 
 use super::{Solver, SolverError};
 use crate::spot::*;
+
+/// Returns true when the `U` factor of an LU decomposition has a zero pivot,
+/// i.e. the factorized matrix is exactly singular.
+///
+/// Subnormal pivots are treated as zero: after elimination they carry no
+/// usable significance. The check is deliberately conservative - merely
+/// ill-conditioned matrices (huge pivot spread) are still handed to the
+/// solver, because Newton iteration can recover from a bad step.
+fn has_zero_pivot<T>(u: MatRef<'_, T>) -> bool
+where
+    T: ComplexField<Real = f64>,
+{
+    let dim = u.nrows().min(u.ncols());
+    (0..dim).any(|i| abs(&u[(i, i)]) <= f64::MIN_POSITIVE)
+}
 
 /// A backend implementation using the Faer library.
 ///
@@ -116,6 +133,10 @@ impl Solver for FaerSolver {
         //
         // Returns `SolverError::MatrixNonInvertible` if the matrix is singular and cannot be inverted.
         let lu = self.a_mat.partial_piv_lu();
+        if has_zero_pivot(lu.U()) {
+            self.reset();
+            return Err(SolverError::MatrixNonInvertible);
+        }
         let res = lu.solve(&self.b_vec);
 
         self.x_vec = res.col_as_slice(0).to_vec();
@@ -149,6 +170,10 @@ impl Solver for FaerSolver {
         //
         // Returns `SolverError::MatrixNonInvertible` if the matrix is singular and cannot be inverted.
         let lu = self.cplx_a_mat.partial_piv_lu();
+        if has_zero_pivot(lu.U()) {
+            self.reset();
+            return Err(SolverError::MatrixNonInvertible);
+        }
         let res = lu.solve(&self.cplx_b_vec);
 
         self.cplx_x_vec = res.col_as_slice(0).to_vec();

@@ -45,7 +45,7 @@ Each stage:
 - Transforms it
 - Passes to next stage
 
-See [`TRANSFORMATION_PIPELINE.md`](./TRANSFORMATION_PIPELINE.md) for details.
+See [`doc/en/architecture.md`](../doc/en/architecture.md) for details.
 
 ---
 
@@ -270,22 +270,18 @@ result.unwrap_or(default_value());  // default_value() always called
 
 ---
 
-#### 7. `clippy::missing_const_for_fn` (Nursery)
+#### 7. `clippy::missing_const_for_fn` (Nursery) - **Disabled**
 
-Mark functions as `const` when they can be evaluated at compile-time.
+This lint is allowed in `Cargo.toml` and `src/lib.rs` because it is too noisy for
+this codebase. Mark functions `const` when it is natural, but do not contort the
+code for it:
 
 ```rust
-// ✅ Good: Compile-time evaluation
+// Good when it comes for free
 pub const fn new(value: i32) -> Self {
     Self { value }
 }
-
-pub const fn get_value(&self) -> i32 {
-    self.value
-}
 ```
-
-**Benefits**: Enables compile-time evaluation, better optimization
 
 ---
 
@@ -377,33 +373,21 @@ if !inner.valid() { return; }
 Avoid artificial blocks for borrow checker. Extract to helper functions instead:
 
 ```rust
-// ❌ Bad: Artificial block
-while voltage <= *vstop {
-    {
-        let source = match &mut self.elements[vsource1_idx] {
-            Element::VSource(ref mut vs) => vs,
-            _ => unreachable!(),
-        };
-        source.set_voltage(voltage);
-    }
-    dc_results.push(self.find_op()?);
-    voltage += vstep;
-}
+// ❌ Bad: Artificial block around a mutation
+let source = match &mut self.elements[vsource1_idx] {
+    Element::VSource(vs) => vs,
+    _ => unreachable!(),
+};
+source.set_voltage(voltage);
 
-// ✅ Good: Helper function
-fn set_voltage_on_source(elements: &mut [Element], vsource1_idx: usize, voltage: Numeric) {
-    if let Element::VSource(ref mut vs) = elements[vsource1_idx] {
-        vs.set_voltage(voltage);
-    } else {
-        unreachable!();
-    }
-}
-
-while voltage <= *vstop {
-    set_voltage_on_source(&mut self.elements, vsource1_idx, voltage);
-    dc_results.push(self.find_op()?);
-    voltage += vstep;
-}
+// ✅ Good: Helper function, iterated functionally
+let dc_results: Vec<_> = sweep_values
+    .iter()
+    .map(|&voltage| {
+        set_vsource_voltage(&mut self.elements[vsource1_idx], voltage);
+        self.find_op()
+    })
+    .collect::<Result<_, _>>()?;
 ```
 
 ---
@@ -485,8 +469,8 @@ Include examples for non-trivial functions showing common use cases.
 ## Testing Guidelines
 
 ### Test Organization
-- Unit tests: `src/module/tests.rs` (dedicated test files, not inline modules)
-- Integration tests: `tests/integration/`
+- Unit tests: inline `#[cfg(test)] mod tests` or a sibling `tests.rs` / `tests/` module
+- Integration tests: `src/<module>/tests/` and `src/tests/`
 - Benchmark tests: `benches/` (feature-gated)
 
 This keeps production code focused and makes tests easier to navigate.
@@ -626,8 +610,8 @@ When a test fails due to a **known implementation bug**, mark it as ignored with
 /// **When** OP analysis runs
 /// **Then** V(out) = 10V (gain × Vin)
 #[test]
-#[ignore = "FIXME: VCVS stamping bug - output branch variable incorrect"]
-fn test_vcvs_gain_simulation() {
+#[ignore = "known issue: singular matrix not reported cleanly by FaerSolver"]
+fn test_faer_solver_singular_matrix() {
     // Test implementation
 }
 ```

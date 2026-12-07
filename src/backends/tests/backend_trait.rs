@@ -217,6 +217,8 @@ fn test_backend_output_dc_analysis() {
                 vec![(test_var("Vout", Unit::Volt, 0), 2.0)],
                 vec![(test_var("Vout", Unit::Volt, 0), 3.0)],
             ],
+            second_parameter: None,
+            second_values: None,
         })],
     };
 
@@ -257,7 +259,7 @@ fn test_backend_output_dc_analysis() {
 fn test_backend_output_empty_results() {
     // Given: a RawBackend and empty SimulationResults
     let dir = create_temp_dir();
-    let backend = RawBackend::new(dir.clone(), "test_empty".into());
+    let backend = RawBackend::new(dir, "test_empty".into());
 
     let results = SimulationResults {
         options: vec![],

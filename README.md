@@ -79,9 +79,6 @@ cargo run -- test/simple_ac.cir
 ## Documentation
 
 ```bash
-# Generate element documentation
-cargo run --bin gen_element_docs
-
 # Compile full documentation (requires Typst)
 typst compile doc/en/splice.typ
 ```
@@ -100,12 +97,12 @@ Splice uses a clean, modular architecture:
 └─────────────┘    └──────────────┘    └──────────┘    └───────────┘
 ```
 
-- **Frontends** - Parsers for KiCad, SPICE netlists, YAML, JSON
+- **Frontends** - Parsers for KiCad, SPICE netlists, YAML/JSON, network input
 - **Simulation** - MNA matrix assembly and command execution
 - **Solver** - Numerical linear algebra backends
-- **Backends** - Output formats (CSV, plots, network)
+- **Backends** - Output formats (CSV, plots, HTML, raw, network)
 
-For detailed architecture, see [`notes/TRANSFORMATION_PIPELINE.md`](notes/TRANSFORMATION_PIPELINE.md).
+For detailed architecture, see [`doc/en/architecture.md`](doc/en/architecture.md).
 
 ## Testing
 
@@ -120,11 +117,11 @@ cargo test -- --nocapture
 ## Benchmarking
 
 ```bash
-# Run benchmarks
-cargo bench
-
-# Benchmark internal functions
+# Run benchmarks (the bench targets require the bench-internals feature)
 cargo bench --features bench-internals
+
+# Run a specific benchmark
+cargo bench --bench performance --features bench-internals
 ```
 
 Benchmark results are stored in `target/criterion/`.
@@ -133,11 +130,11 @@ Benchmark results are stored in `target/criterion/`.
 
 ```
 src/
-├── frontends/     # Parsers (KiCad, SPICE, YAML, JSON)
-├── backends/      # Output (CSV, Plot, Network)
+├── frontends/     # Parsers (KiCad, SPICE, YAML/JSON, Network)
+├── backends/      # Output (CSV, Plot, HTML, Raw, Network)
 ├── models/        # Circuit elements (R, L, C, V, I, D, BJT, MOSFET)
 ├── sim/           # Simulation orchestration (AC, DC, OP, TRAN)
-├── solver/        # Numerical solvers (Faer, Nalgebra, RSparse)
+├── solver/        # Numerical solvers (Faer, FaerSparse, Nalgebra, RSparse)
 └── main.rs        # CLI entry point
 ```
 

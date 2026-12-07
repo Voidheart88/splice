@@ -219,7 +219,9 @@ impl RawBackend {
                 writer.write_all(&num_times.to_le_bytes())?;
                 write_numerics(writer, time_points.iter().copied());
             }
-            Some(Metadata::Dc { parameter, values }) => {
+            Some(Metadata::Dc {
+                parameter, values, ..
+            }) => {
                 writer.write_all(&[3u8])?; // DC metadata
                 let param_bytes = parameter.as_bytes();
                 writer.write_all(&[param_bytes.len() as u8])?;
@@ -362,6 +364,8 @@ mod tests {
         let metadata = Metadata::Dc {
             parameter: "Vsource".into(),
             values: vec![0.0, 1.0, 2.0],
+            second_parameter: None,
+            second_values: None,
         };
         let output_data = OutputData::new("dc".into(), variables, data, Some(metadata));
 

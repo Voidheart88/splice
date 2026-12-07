@@ -340,7 +340,7 @@ impl From<SerdeOption> for SimulationOption {
             let integration_method = match method.as_str() {
                 "be" | "backward_euler" => IntegrationMethodEnum::BackwardEuler,
                 "forward_euler" => IntegrationMethodEnum::ForwardEuler,
-                "trapezoidal" => IntegrationMethodEnum::Trapezoidal, // CHECK: Maybe add "TRAPS" as a solver?
+                "trapezoidal" | "traps" => IntegrationMethodEnum::Trapezoidal,
                 "gear" | "bdf" => IntegrationMethodEnum::GearBdf { order: 2 },
                 _ => IntegrationMethodEnum::BackwardEuler,
             };

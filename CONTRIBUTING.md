@@ -44,24 +44,21 @@ must fail for the mutant it claims to cover.
 Benchmarks use the Criterion framework. To run them:
 
 ```bash
-# Run all benchmarks
-cargo bench
+# Run all benchmarks (bench targets require the bench-internals feature)
+cargo bench --features bench-internals
 
 # Run a specific benchmark
-cargo bench --bench performance
-
-# Run benchmarks with access to internal functions
-cargo bench --features bench-internals
+cargo bench --bench performance --features bench-internals
 ```
 
 ### The `bench-internals` Feature
 
-Splice uses a `bench-internals` feature to control visibility of internal modules:
+Splice exposes internal modules as `#[doc(hidden)] pub` so external benchmark
+binaries can use them. The `bench-internals` feature additionally enables the
+benchmark prelude module:
 
-- **Default build**: Internal implementation details are `pub(crate)` only
-- **With `bench-internals`**: Internal modules become accessible to benchmarks
-
-This keeps the public API clean while allowing comprehensive benchmarking.
+- **Default build**: internal modules are available but hidden from docs
+- **With `bench-internals`**: `splice::bench_prelude` is compiled as well
 
 **For Benchmark Authors:**
 
@@ -108,7 +105,7 @@ This reduces boilerplate in benchmark files and ensures consistency across the b
 
 ## Code Style
 
-Please follow the style guide in [`notes/CODING_STYLE.md`](notes/CODING_STYLE.md). Key points:
+Please follow the style guide in [`notes/style-guide.md`](notes/style-guide.md). Key points:
 
 ### Transformation Pipeline Pattern
 
@@ -162,15 +159,16 @@ The following Clippy lints are **enforced at compile time** via `#![warn()]` in 
 
 **Check your code:**
 ```bash
-cargo clippy-check
+cargo clippy --all-targets --all-features -- -D warnings
 ```
 
-**Or simply:**
+CI additionally enables nursery lints:
 ```bash
-cargo build  # Lints are checked automatically!
+cargo clippy --all-targets --all-features -- -D warnings -W clippy::nursery
 ```
 
-The lints will fail the build if violated, ensuring consistent code quality across the project.
+The lints are warnings by default; CI promotes them to errors with `-D warnings`,
+ensuring consistent code quality across the project.
 
 ### Code Organization
 
@@ -179,16 +177,17 @@ The lints will fail the build if violated, ensuring consistent code quality acro
 - **Function documentation**: Public functions must document inputs, outputs, and errors
 - **Error handling**: Use contextual error messages
 
-See [`notes/CODING_STYLE.md`](notes/CODING_STYLE.md) for complete guidelines with examples.
+See [`notes/style-guide.md`](notes/style-guide.md) for complete guidelines with examples.
 
 ## Adding New Models
 
 1. Create a new module in `src/models/your_model/`
-2. Implement the `Element` trait
-3. Add serde support in `serde.rs`
-4. Add SPICE parser support in `spice.rs`
-5. Add tests in `tests.rs`
-6. Re-export from `src/models/mod.rs`
+2. Implement the element bundle (see existing bundles such as `ResistorBundle`)
+3. Add a variant to the `Element` enum in `src/models/mod.rs`
+4. Add serde support in `serde.rs`
+5. Add SPICE parser support in `spice.rs`
+6. Add tests in `tests.rs`
+7. Re-export from `src/models/mod.rs`
 
 Example structure:
 ```rust
@@ -210,9 +209,8 @@ impl ResistorBundle {
     }
 }
 
-impl Element for ResistorBundle {
-    // ...
-}
+// Add a variant to the `Element` enum in `src/models/mod.rs`:
+// Resistor(ResistorBundle),
 
 #[cfg(test)]
 mod tests {
@@ -254,14 +252,12 @@ mod tests {
 
 ### Generating Element Documentation
 
-Splice includes auto-generated element documentation:
+Element reference pages live in `doc/en/chapters/` as Typst sources, compiled
+together with the rest of the manual:
 
 ```bash
-# Generate element docs from Rust docstrings
-cargo run --bin gen_element_docs
+typst compile doc/en/splice.typ
 ```
-
-This generates Typst documentation in `doc/en/chapters/`.
 
 ### Writing Documentation
 
@@ -305,7 +301,6 @@ If you encounter performance problems:
   - ✅ `NetworkBackend` implemented in `src/backends/network.rs`
   - ✅ Network tests exist in `src/frontends/tests/network_tests.rs`
   - ❌ No user-facing documentation or usage examples
-  - Note: `docs/integration.md` covers numerical integration methods, not network mode
 
 ### Medium Priority
 - [~] Add more semiconductor models
@@ -331,7 +326,7 @@ If you encounter performance problems:
 
 - [x] Enhanced plotting backend
   - ✅ **Implemented:** SVG plots for all analysis types (OP, DC, AC, TRAN)
-  - ✅ **Location:** `src/backends/plot.rs` (462 lines, 7 tests)
+  - ✅ **Location:** `src/backends/plot.rs` (~525 lines, 7 tests)
   - ✅ **Features:** Bar charts (OP), line plots (DC, TRAN), Bode plots (AC)
   - 💡 **Future enhancements:** PNG/PDF export, interactive plots, styling options
 

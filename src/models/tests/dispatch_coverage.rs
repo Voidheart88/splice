@@ -238,6 +238,7 @@ fn test_get_time_variant_pairs_cccs_returns_none() {
 fn test_get_time_variant_pairs_ccvs_returns_none() {
     let ccvs = Element::CCVS(CCVSBundle::new(
         Arc::from("H1"),
+        Variable::new(Arc::from("H1#branch"), Unit::Ampere, 10),
         None,
         None,
         None,
@@ -440,6 +441,7 @@ fn test_get_time_variant_pairs_bdf_cccs_returns_none() {
 fn test_get_time_variant_pairs_bdf_ccvs_returns_none() {
     let ccvs = Element::CCVS(CCVSBundle::new(
         Arc::from("H1"),
+        Variable::new(Arc::from("H1#branch"), Unit::Ampere, 10),
         None,
         None,
         None,
@@ -693,6 +695,7 @@ fn test_get_time_variant_pairs_trapezoidal_cccs_returns_none() {
 fn test_get_time_variant_pairs_trapezoidal_ccvs_returns_none() {
     let ccvs = Element::CCVS(CCVSBundle::new(
         Arc::from("H1"),
+        Variable::new(Arc::from("H1#branch"), Unit::Ampere, 10),
         None,
         None,
         None,
@@ -816,6 +819,7 @@ fn test_get_nonlinear_triples_cccs_returns_none() {
 fn test_get_nonlinear_triples_ccvs_returns_none() {
     let ccvs = Element::CCVS(CCVSBundle::new(
         Arc::from("H1"),
+        Variable::new(Arc::from("H1#branch"), Unit::Ampere, 10),
         None,
         None,
         None,
@@ -939,6 +943,7 @@ fn test_get_nonlinear_pairs_cccs_returns_none() {
 fn test_get_nonlinear_pairs_ccvs_returns_none() {
     let ccvs = Element::CCVS(CCVSBundle::new(
         Arc::from("H1"),
+        Variable::new(Arc::from("H1#branch"), Unit::Ampere, 10),
         None,
         None,
         None,
@@ -1091,7 +1096,7 @@ fn test_validate_coupled_inductor_invalid_coupling() {
 
 #[test]
 fn test_validate_inductor_connections_no_nodes() {
-    let mut coupled =
+    let coupled =
         CoupledInductorsBundle::new(Arc::from("K1"), Arc::from("L1"), Arc::from("L2"), 0.9);
 
     let mut elements = vec![
@@ -1148,7 +1153,7 @@ fn test_get_constant_triples_gain_strong() {
     assert!(triples.is_some());
     let triples = triples.unwrap();
     // Verify non-empty result to catch mutants
-    assert!(triples.len() > 0);
+    assert!(!triples.is_empty());
     let data = triples.as_slice();
     // Verify at least one triple has the expected gain relationship
     assert_eq!(data[0].0, 2);
@@ -1170,7 +1175,7 @@ fn test_get_constant_triples_summer_strong() {
     let triples = summer.get_constant_triples();
     assert!(triples.is_some());
     let triples = triples.unwrap();
-    assert!(triples.len() > 0);
+    assert!(!triples.is_empty());
 }
 
 #[test]
@@ -1193,7 +1198,7 @@ fn test_get_constant_triples_vccs_strong() {
     let triples = vccs.get_constant_triples();
     assert!(triples.is_some());
     let triples = triples.unwrap();
-    assert!(triples.len() > 0);
+    assert!(!triples.is_empty());
 }
 
 #[test]
@@ -1212,7 +1217,7 @@ fn test_get_constant_triples_cccs_strong() {
     let triples = cccs.get_constant_triples();
     assert!(triples.is_some());
     let triples = triples.unwrap();
-    assert!(triples.len() > 0);
+    assert!(!triples.is_empty());
 }
 
 #[test]
@@ -1220,8 +1225,10 @@ fn test_get_constant_triples_ccvs_strong() {
     let pos = Variable::new(Arc::from("out+"), Unit::Volt, 1);
     let neg = Variable::new(Arc::from("out-"), Unit::Volt, 2);
     let ctrl_branch = Variable::new(Arc::from("Ictrl"), Unit::Ampere, 3);
+    let branch = Variable::new(Arc::from("H1#branch"), Unit::Ampere, 4);
     let ccvs = Element::CCVS(CCVSBundle::new(
         Arc::from("H1"),
+        branch,
         Some(pos),
         Some(neg),
         Some(ctrl_branch),
@@ -1231,7 +1238,7 @@ fn test_get_constant_triples_ccvs_strong() {
     let triples = ccvs.get_constant_triples();
     assert!(triples.is_some());
     let triples = triples.unwrap();
-    assert!(triples.len() > 0);
+    assert!(!triples.is_empty());
 }
 
 #[test]
@@ -1334,12 +1341,6 @@ fn test_get_time_variant_triples_integrator_strong() {
 
 #[test]
 fn test_numeric_triples_to_complex_conversion_strong() {
-    use crate::models::Triples;
-    use num::Complex;
-
-    let numeric_triples: Triples<Numeric, 3> =
-        Triples::new(&[(0, 0, 1.0), (1, 1, 2.5), (2, 0, -3.0)]);
-
     // Access the internal function through a test helper
     // Since numeric_triples_to_complex is internal, we test through get_ac_triples
     let node0 = Variable::new(Arc::from("n1"), Unit::Volt, 1);
@@ -1354,7 +1355,7 @@ fn test_numeric_triples_to_complex_conversion_strong() {
     let ac_triples = resistor.get_ac_triples(1000.0);
     assert!(ac_triples.is_some());
     let ac_triples = ac_triples.unwrap();
-    assert!(ac_triples.len() > 0);
+    assert!(!ac_triples.is_empty());
     // Verify the conversion produces non-zero complex values
     let data = ac_triples.as_slice();
     assert!(data[0].2.re != 0.0 || data[0].2.im != 0.0);
@@ -1376,7 +1377,7 @@ fn test_get_nonlinear_triples_diode_strong() {
     assert!(triples.is_some());
     let triples = triples.unwrap();
     // Verify non-empty result to catch to_vec mutants
-    assert!(triples.len() > 0);
+    assert!(!triples.is_empty());
 }
 
 #[test]
@@ -1395,7 +1396,7 @@ fn test_get_nonlinear_pairs_diode_strong() {
     assert!(pairs.is_some());
     let pairs = pairs.unwrap();
     // Verify non-empty result to catch to_vec mutants
-    assert!(pairs.len() > 0);
+    assert!(!pairs.is_empty());
 }
 
 #[test]
@@ -1513,7 +1514,7 @@ fn test_get_nonlinear_triples_mos0_strong() {
     let triples = mos.get_nonlinear_triples(&x_vec);
     assert!(triples.is_some());
     let triples = triples.unwrap();
-    assert!(triples.len() > 0);
+    assert!(!triples.is_empty());
 }
 
 #[test]
@@ -1533,7 +1534,7 @@ fn test_get_nonlinear_pairs_mos0_strong() {
     let pairs = mos.get_nonlinear_pairs(&x_vec);
     assert!(pairs.is_some());
     let pairs = pairs.unwrap();
-    assert!(pairs.len() > 0);
+    assert!(!pairs.is_empty());
 }
 
 #[test]
@@ -1553,7 +1554,7 @@ fn test_get_nonlinear_triples_bjt1_strong() {
     let triples = bjt.get_nonlinear_triples(&x_vec);
     assert!(triples.is_some());
     let triples = triples.unwrap();
-    assert!(triples.len() > 0);
+    assert!(!triples.is_empty());
 }
 
 #[test]
@@ -1573,7 +1574,7 @@ fn test_get_nonlinear_pairs_bjt1_strong() {
     let pairs = bjt.get_nonlinear_pairs(&x_vec);
     assert!(pairs.is_some());
     let pairs = pairs.unwrap();
-    assert!(pairs.len() > 0);
+    assert!(!pairs.is_empty());
 }
 
 // Test for && vs || mutant in validate_and_setup_coupled_inductor
@@ -1581,7 +1582,7 @@ fn test_get_nonlinear_pairs_bjt1_strong() {
 fn test_validate_coupled_inductor_both_invalid_should_not_setup() {
     // When both inductors have invalid connections, the && should prevent setup
     // If mutant changes && to ||, it would incorrectly try to setup
-    let mut coupled =
+    let coupled =
         CoupledInductorsBundle::new(Arc::from("K1"), Arc::from("L1"), Arc::from("L2"), 0.9);
     // Don't set node indices - both inductors will have no connections
 

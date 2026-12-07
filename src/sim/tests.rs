@@ -1374,6 +1374,51 @@ mod options_tests {
         assert!(!method.is_multistep());
     }
 
+    /// Tolerance and MaxIter Option Serialization Test
+    ///
+    /// **Given** `RelTol`, `AbsTol` and `MaxIter` simulation options
+    /// **When** serialized to JSON
+    /// **Then** each carries its type tag and value
+    #[test]
+    fn test_serialize_tolerance_options() {
+        // Given/When/Then: each option serializes with its type tag
+        assert_eq!(
+            serde_json::to_string(&SimulationOption::RelTol(0.5)).unwrap(),
+            r#"{"type":"reltol","value":0.5}"#
+        );
+        assert_eq!(
+            serde_json::to_string(&SimulationOption::AbsTol(0.25)).unwrap(),
+            r#"{"type":"abstol","value":0.25}"#
+        );
+        assert_eq!(
+            serde_json::to_string(&SimulationOption::MaxIter(42)).unwrap(),
+            r#"{"type":"maxiter","value":42}"#
+        );
+    }
+
+    /// BDF Integration Method Names Test
+    ///
+    /// **Given** GearBdf orders 1 to 6 and the out-of-range order 7
+    /// **When** `IntegrationMethodEnum::name()` is called
+    /// **Then** each order reports its own name, with "BDF" as fallback
+    ///
+    /// **Mutation coverage**
+    /// - `src/sim/options.rs` - `IntegrationMethodEnum::name`
+    ///   (kills `delete match arm 1..6` and the `_` arm replacement)
+    #[test]
+    fn test_bdf_integration_method_names() {
+        // Given/When/Then: every supported order has a distinct name
+        let expected = ["BDF1", "BDF2", "BDF3", "BDF4", "BDF5", "BDF6"];
+        expected.iter().enumerate().for_each(|(i, name)| {
+            let method = IntegrationMethodEnum::GearBdf { order: i + 1 };
+            assert_eq!(method.name(), *name, "wrong name for order {}", i + 1);
+        });
+
+        // And: an out-of-range order falls back to the generic name
+        let fallback = IntegrationMethodEnum::GearBdf { order: 7 };
+        assert_eq!(fallback.name(), "BDF");
+    }
+
     /// BDF Integration Method Conversion Test
     ///
     /// **Given** IntegrationMethodEnum::GearBdf with order 2
@@ -1391,6 +1436,70 @@ mod options_tests {
         assert_eq!(method.name(), "BDF2");
         assert!(method.is_multistep());
     }
+}
+
+/// RelTol Option Affects Convergence Test
+///
+/// **Given** two solution vectors differing by 0.5 at magnitude ~100
+/// **When** `has_converged` is called with default options vs. `RelTol(1e-2)`
+/// **Then** the default absolute tolerance rejects the change while the
+/// relative tolerance accepts it
+#[test]
+fn test_reltol_option_affects_convergence() {
+    // Given: a simulator with default options
+    let variables = vec![Variable::new(Arc::from("1"), Unit::Volt, 1)];
+    let sim_default = Simulation {
+        commands: vec![],
+        options: vec![],
+        elements: vec![],
+        variables: variables.clone(),
+    };
+    let simulator_default: Simulator<FaerSolver> = Simulator::from(sim_default);
+
+    // When/Then: with the default absolute tolerance the change is too large
+    let x_old = vec![100.0];
+    let x_new = vec![100.5];
+    assert!(
+        !simulator_default.has_converged(&x_old, &x_new),
+        "default abstol should reject a 0.5 change"
+    );
+
+    // Given: a simulator with a relative tolerance
+    let sim_reltol = Simulation {
+        commands: vec![],
+        options: vec![SimulationOption::RelTol(1e-2)],
+        elements: vec![],
+        variables,
+    };
+    let simulator_reltol: Simulator<FaerSolver> = Simulator::from(sim_reltol);
+
+    // Then: 0.5 <= 1e-2 * 100.5 + abstol, so it converges
+    assert!(
+        simulator_reltol.has_converged(&x_old, &x_new),
+        "reltol should accept a 0.5 change at magnitude 100"
+    );
+}
+
+/// MaxIter Option Wiring Test
+///
+/// **Given** a simulation configured with `MaxIter(7)`
+/// **When** the simulator is created
+/// **Then** `get_maxiter` returns the configured value instead of the default
+#[test]
+fn test_maxiter_option_is_read() {
+    // Given: a simulation configured with a custom iteration cap
+    let sim = Simulation {
+        commands: vec![],
+        options: vec![SimulationOption::MaxIter(7)],
+        elements: vec![],
+        variables: vec![],
+    };
+
+    // When: the simulator is created
+    let simulator: Simulator<FaerSolver> = Simulator::from(sim);
+
+    // Then: the configured cap is used
+    assert_eq!(simulator.get_maxiter(), 7);
 }
 
 /// GMin Option Affects Convergence Test
@@ -1438,8 +1547,8 @@ fn test_gmin_option_affects_simulation() {
     let sim_explicit = Simulation {
         commands: vec![SimulationCommand::Op],
         options: vec![SimulationOption::GMin(1e-12)],
-        elements: elements.clone(),
-        variables: variables.clone(),
+        elements,
+        variables,
     };
     let mut simulator_explicit: Simulator<FaerSolver> = Simulator::from(sim_explicit);
     let result_explicit = simulator_explicit.run().unwrap();
@@ -1512,8 +1621,8 @@ fn test_rshunt_option_affects_simulation() {
     let sim_small_rshunt = Simulation {
         commands: vec![SimulationCommand::Op],
         options: vec![SimulationOption::RShunt(1e6)], // 1MΩ instead of 1e15Ω
-        elements: elements.clone(),
-        variables: variables.clone(),
+        elements,
+        variables,
     };
     let mut simulator_small_rshunt: Simulator<FaerSolver> = Simulator::from(sim_small_rshunt);
     let result_small_rshunt = simulator_small_rshunt.run().unwrap();
@@ -1603,8 +1712,8 @@ fn test_integration_method_option_affects_simulation() {
         options: vec![SimulationOption::IntegrationMethod(
             IntegrationMethodEnum::GearBdf { order: 2 },
         )],
-        elements: elements.clone(),
-        variables: variables.clone(),
+        elements,
+        variables,
     };
     let mut simulator_bdf: Simulator<NalgebraSolver> = Simulator::from(sim_bdf);
     let result_bdf = simulator_bdf.run().unwrap();
@@ -2579,7 +2688,7 @@ fn test_generate_initial_guess_vsource() {
     ));
 
     let elements = vec![vsource, resistor];
-    let variables = vec![branch_1.clone(), node_1.clone()];
+    let variables = vec![branch_1, node_1];
 
     let sim = Simulation {
         commands: vec![SimulationCommand::Op],
@@ -2649,7 +2758,7 @@ fn test_generate_initial_guess_diode() {
     ));
 
     let elements = vec![vsource, resistor, diode];
-    let variables = vec![branch_1.clone(), node_1.clone(), node_2.clone()];
+    let variables = vec![branch_1, node_1, node_2];
 
     let sim = Simulation {
         commands: vec![SimulationCommand::Op],
@@ -2701,7 +2810,7 @@ fn test_generate_initial_guess_bjt() {
     ));
 
     let elements = vec![bjt];
-    let variables = vec![node_b.clone(), node_c.clone(), node_e.clone()];
+    let variables = vec![node_b, node_c, node_e];
 
     let sim = Simulation {
         commands: vec![SimulationCommand::Op],
@@ -2747,8 +2856,8 @@ fn test_guess_vsource_value() {
     let vsource = VSourceBundle::new(
         Arc::from("V1"),
         node_0.clone(), // Using as branch var for simplicity
-        Some(node_0.clone()),
-        Some(node_1.clone()),
+        Some(node_0),
+        Some(node_1),
         12.0,
         None,
     );
@@ -2787,12 +2896,7 @@ fn test_guess_diode_voltage_both_nodes() {
     let node_a = Variable::new(Arc::from("a"), Unit::Volt, 0);
     let node_c = Variable::new(Arc::from("c"), Unit::Volt, 1);
 
-    let diode = crate::models::DiodeBundle::new(
-        Arc::from("D1"),
-        Some(node_a.clone()),
-        Some(node_c.clone()),
-        None,
-    );
+    let diode = crate::models::DiodeBundle::new(Arc::from("D1"), Some(node_a), Some(node_c), None);
 
     // When: guess_diode is called
     let mut local_guess = vec![0.0; 2];
@@ -2829,7 +2933,7 @@ fn test_guess_diode_voltage_anode_only() {
 
     let diode = crate::models::DiodeBundle::new(
         Arc::from("D1"),
-        Some(node_a.clone()),
+        Some(node_a),
         None, // cathode is ground
         None,
     );
@@ -2863,7 +2967,7 @@ fn test_guess_diode_voltage_cathode_only() {
     let diode = crate::models::DiodeBundle::new(
         Arc::from("D1"),
         None, // anode is ground
-        Some(node_c.clone()),
+        Some(node_c),
         None,
     );
 
@@ -3238,8 +3342,8 @@ fn test_build_nonlinear_a_mat_changes_with_voltage() {
     let sim = Simulation {
         commands: vec![SimulationCommand::Op],
         options: vec![],
-        elements: elements.clone(),
-        variables: variables.clone(),
+        elements,
+        variables,
     };
 
     let mut simulator: Simulator<FaerSolver> = Simulator::from(sim);
@@ -3256,7 +3360,7 @@ fn test_build_nonlinear_a_mat_changes_with_voltage() {
 
     // Note: Nonlinear matrices alone may not be solvable without
     // the constant matrix contributions, so we just verify execution
-    assert!(true, "build_nonlinear_a_mat should execute without panic");
+    // completes without panic.
 }
 
 /// Build AC A Matrix - Has Complex Entries Test
@@ -3678,7 +3782,10 @@ fn test_has_converged_correctly_detects() {
 
     let sim = Simulation {
         commands: vec![SimulationCommand::Op],
-        options: vec![],
+        options: vec![
+            SimulationOption::AbsTol(1e-6),
+            SimulationOption::RelTol(0.0),
+        ],
         elements,
         variables,
     };
@@ -3688,10 +3795,9 @@ fn test_has_converged_correctly_detects() {
     // Test case 1: vectors are identical (should converge)
     let x1 = vec![1.0, 2.0];
     let x2 = vec![1.0, 2.0];
-    let tolerance = 1e-6;
 
     assert!(
-        simulator.has_converged(&x1, &x2, tolerance),
+        simulator.has_converged(&x1, &x2),
         "Identical vectors should converge"
     );
 
@@ -3700,7 +3806,7 @@ fn test_has_converged_correctly_detects() {
     let x4 = vec![1.0 + 1e-7, 2.0 + 1e-7];
 
     assert!(
-        simulator.has_converged(&x3, &x4, tolerance),
+        simulator.has_converged(&x3, &x4),
         "Small difference should converge"
     );
 
@@ -3709,7 +3815,7 @@ fn test_has_converged_correctly_detects() {
     let x6 = vec![1.0 + 1e-5, 2.0 + 1e-5];
 
     assert!(
-        !simulator.has_converged(&x5, &x6, tolerance),
+        !simulator.has_converged(&x5, &x6),
         "Large difference should not converge"
     );
 }
@@ -3761,8 +3867,8 @@ fn test_inductor_current_formula() {
 
     let mut ind = crate::models::InductorBundle::new(
         Arc::from("L1"),
-        Some(node_0.clone()),
-        Some(node_1.clone()),
+        Some(node_0),
+        Some(node_1),
         0.001, // L = 1mH
     );
     ind.update_previous_current(0.5); // I_{k-1} = 0.5A
@@ -3774,7 +3880,7 @@ fn test_inductor_current_formula() {
     let (name, current) = Simulator::<FaerSolver>::inductor_current(&ind, &x_vec, &delta_t);
 
     // Then: I_k = 0.5 + (1e-6 / 0.001) * (-2) = 0.5 - 0.002 = 0.498
-    let expected = 0.5 + (delta_t / 0.001) * (0.0 - 2.0);
+    let expected = (delta_t / 0.001).mul_add(0.0 - 2.0, 0.5);
     assert_eq!(name, Arc::from("L1"), "Name should match");
     assert!(
         (current - expected).abs() < 1e-10,

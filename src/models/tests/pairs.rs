@@ -137,3 +137,95 @@ fn test_pairs_capacity_exceeded() {
     let _ = Pairs::<Numeric, 2>::new(&[(0, 1.0), (1, 2.0), (2, 3.0)]);
     // Then: it should panic with capacity exceeded message
 }
+
+/// Test Pairs as_slice exposes only valid entries
+///
+/// **Given** a Pairs with two entries and capacity 4
+/// **When** as_slice() is called
+/// **Then** only the two valid entries are returned
+#[test]
+fn test_pairs_as_slice() {
+    // Given: two valid entries
+    let pairs: Pairs<Numeric, 4> = Pairs::new(&[(2, 5.0), (7, 9.0)]);
+
+    // When/Then: the slice has exactly the valid entries
+    assert_eq!(pairs.as_slice(), &[(2, 5.0), (7, 9.0)]);
+}
+
+/// Test Pairs index_mut writes valid entries
+///
+/// **Given** a Pairs with one entry
+/// **When** index 0 is assigned
+/// **Then** the new value is stored
+///
+/// **Mutation coverage**
+/// - `src/models/pairs.rs` - `<impl IndexMut<usize> for Pairs<T, N>>::index_mut`
+///   (kills `Box::leak` substitution and `>=`→`<`)
+#[test]
+fn test_pairs_index_mut() {
+    // Given: one entry
+    let mut pairs: Pairs<Numeric, 4> = Pairs::new(&[(2, 5.0)]);
+
+    // When: index 0 is assigned
+    pairs[0] = (9, 11.0);
+
+    // Then: the new value is stored
+    assert_eq!(pairs[0], (9, 11.0));
+}
+
+/// Test Pairs index_mut panics at the length boundary
+///
+/// **Given** a Pairs with one entry
+/// **When** index 1 is assigned
+/// **Then** it panics with the bounds message
+#[test]
+#[should_panic(expected = "Index 1 out of bounds for Pairs with length 1")]
+fn test_pairs_index_mut_out_of_bounds() {
+    // Given: one entry
+    let mut pairs: Pairs<Numeric, 2> = Pairs::new(&[(0, 1.0)]);
+
+    // When: index 1 is assigned
+    pairs[1] = (1, 2.0);
+    // Then: it panics
+}
+
+/// Test Pairs iterator size_hint and len count down
+///
+/// **Given** a Pairs with three entries
+/// **When** one entry is consumed
+/// **Then** size_hint and len report the remaining count
+///
+/// **Mutation coverage**
+/// - `src/models/pairs.rs` - `<impl Iterator for PairsIter<'a, T, N>>::size_hint`
+///   (kills `-`→`+` and `Some`→`None` substitutions)
+/// - `src/models/pairs.rs` - `<impl ExactSizeIterator for PairsIter<'_, T, N>>::len`
+///   (kills `-`→`+`)
+#[test]
+fn test_pairs_size_hint_counts_down() {
+    // Given: three entries
+    let pairs: Pairs<Numeric, 3> = Pairs::new(&[(0, 1.0), (1, 2.0), (2, 3.0)]);
+
+    // When: one entry is consumed
+    let mut iter = pairs.into_iter();
+    assert_eq!(iter.size_hint(), (3, Some(3)));
+    assert_eq!(iter.len(), 3);
+    iter.next();
+
+    // Then: remaining count is two
+    assert_eq!(iter.size_hint(), (2, Some(2)));
+    assert_eq!(iter.len(), 2);
+}
+
+/// Test Pairs data padding
+///
+/// **Given** a Pairs with one entry and capacity 4
+/// **When** data() is called
+/// **Then** the padded array is returned
+#[test]
+fn test_pairs_data_padding() {
+    // Given: one entry
+    let pairs: Pairs<Numeric, 4> = Pairs::new(&[(3, 7.0)]);
+
+    // When/Then: data returns the entry plus zero padding
+    assert_eq!(pairs.data(), [(3, 7.0), (0, 0.0), (0, 0.0), (0, 0.0)]);
+}

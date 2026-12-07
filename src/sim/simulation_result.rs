@@ -18,8 +18,15 @@ pub struct DcResult {
     pub parameter: Arc<str>,
     /// Values the parameter was swept over
     pub values: Vec<Numeric>,
-    /// Operating point results for each sweep value
+    /// Operating point results for each sweep value.
+    ///
+    /// For a nested sweep the points are ordered outer-major: all inner
+    /// sweep points of the first outer value come first.
     pub steps: Vec<Vec<(Variable, Numeric)>>,
+    /// Name of the second swept parameter, if this is a nested sweep
+    pub second_parameter: Option<Arc<str>>,
+    /// Values the second parameter was swept over (inner loop)
+    pub second_values: Option<Vec<Numeric>>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -46,6 +53,10 @@ struct DcWrapper<'a> {
     parameter: &'a str,
     values: &'a [Numeric],
     steps: &'a [Vec<(Variable, Numeric)>],
+    #[serde(skip_serializing_if = "Option::is_none")]
+    second_parameter: Option<&'a str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    second_values: Option<&'a [Numeric]>,
 }
 
 #[derive(Serialize)]
@@ -97,6 +108,8 @@ impl Serialize for Sim {
                 parameter: &dc.parameter,
                 values: &dc.values,
                 steps: &dc.steps,
+                second_parameter: dc.second_parameter.as_deref(),
+                second_values: dc.second_values.as_deref(),
             }
             .serialize(serializer),
             Self::Tran(points) => TranWrapper {

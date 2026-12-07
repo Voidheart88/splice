@@ -79,9 +79,16 @@ impl Solver for FaerSparseSolver {
         };
 
         let res = lu.solve(&self.b_vec);
+        let solution = res.col_as_slice(0);
+        // A numerical zero pivot does not make sp_lu() fail; the solution
+        // becomes non-finite instead. Report that as a singular matrix.
+        if solution.iter().any(|value| !value.is_finite()) {
+            self.reset();
+            return Err(SolverError::MatrixNonInvertible);
+        }
         self.x_vec
             .iter_mut()
-            .zip(res.col_as_slice(0).iter())
+            .zip(solution.iter())
             .for_each(|(dest, src)| *dest = *src);
 
         self.a_mat.clear();
@@ -106,9 +113,19 @@ impl Solver for FaerSparseSolver {
         };
 
         let res = lu.solve(&self.cplx_b_vec);
+        let solution = res.col_as_slice(0);
+        // Same as the real path: a numerical zero pivot shows up as a
+        // non-finite solution rather than a sp_lu() error.
+        if solution
+            .iter()
+            .any(|value| !value.re.is_finite() || !value.im.is_finite())
+        {
+            self.reset();
+            return Err(SolverError::MatrixNonInvertible);
+        }
         self.cplx_x_vec
             .iter_mut()
-            .zip(res.col_as_slice(0).iter())
+            .zip(solution.iter())
             .for_each(|(dest, &src)| *dest = src);
 
         Ok(&self.cplx_x_vec)
