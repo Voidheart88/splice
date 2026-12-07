@@ -94,6 +94,17 @@ impl Solver for NalgebraSolver {
         Ok(self.cplx_x_vec.data.as_vec())
     }
 
+    fn residual_norm(&self, x: &[Numeric]) -> Numeric {
+        let x_vec = na::DVector::from_column_slice(x);
+        let residual = &self.a_mat * x_vec - &self.b_vec;
+        residual.norm()
+    }
+
+    fn clear_values(&mut self) {
+        self.a_mat.fill(Numeric::zero());
+        self.b_vec.fill(Numeric::zero());
+    }
+
     fn try_init(
         &mut self,
         a_matrix: Vec<(usize, usize)>,

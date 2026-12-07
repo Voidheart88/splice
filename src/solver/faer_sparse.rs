@@ -99,6 +99,29 @@ impl Solver for FaerSparseSolver {
         Ok(&self.x_vec)
     }
 
+    fn residual_norm(&self, x: &[Numeric]) -> Numeric {
+        let n = self.b_vec.nrows();
+        let mut residual = vec![0.0; n];
+        for triplet in &self.a_mat {
+            let (r, c, val) = (triplet.row, triplet.col, triplet.val);
+            if r < n && c < x.len() {
+                residual[r] = val.mul_add(x[c], residual[r]);
+            }
+        }
+        for (r, res) in residual.iter_mut().enumerate() {
+            *res -= self.b_vec[(r, 0)];
+        }
+        residual.iter().map(|v| v * v).sum::<Numeric>().sqrt()
+    }
+
+    fn clear_values(&mut self) {
+        self.a_mat.clear();
+        self.b_vec
+            .row_iter_mut()
+            .flat_map(|row| row.iter_mut())
+            .for_each(|val| *val = Numeric::zero());
+    }
+
     fn solve_cplx(&mut self) -> Result<&Vec<ComplexNumeric>, SolverError> {
         let a_mat = SparseColMat::try_new_from_triplets(
             self.x_vec.len(),

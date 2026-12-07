@@ -146,7 +146,7 @@ pub fn nalgebra_update(c: &mut Criterion) {
                 solver
             },
             |mut solver| {
-                solver.update_from_hashmap();
+                solver.build_from_entries();
                 black_box(());
             },
             BatchSize::SmallInput,
@@ -169,7 +169,7 @@ pub fn nalgebra_update(c: &mut Criterion) {
                 solver
             },
             |mut solver| {
-                solver.update_from_hashmap();
+                solver.build_from_entries();
                 black_box(());
             },
             BatchSize::SmallInput,
@@ -192,7 +192,7 @@ pub fn nalgebra_update(c: &mut Criterion) {
                 solver
             },
             |mut solver| {
-                solver.update_from_hashmap();
+                solver.build_from_entries();
                 black_box(());
             },
             BatchSize::SmallInput,

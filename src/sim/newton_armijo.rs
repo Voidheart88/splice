@@ -1,3 +1,4 @@
+use super::newton_profiling::Timer;
 use crate::sim::Simulator;
 use crate::sim::SimulatorError;
 use crate::solver::Solver;
@@ -22,7 +23,37 @@ use crate::solver::Solver;
 /// - ρ (rho): Reduction factor (typically 0.5 to 0.8), controls step size reduction
 /// - `α_min`: Minimum step size before giving up
 use crate::spot::Numeric;
+use crate::spot::UT;
 use num::{One, Zero};
+use std::time::Instant;
+
+/// Junction-style limiting of node-voltage changes (cf. SPICE `pnjlim`).
+///
+/// For a proposed change `delta` at a voltage variable, the accepted magnitude
+/// is at most `UT * ln(1 + |delta| / UT)`. This keeps exponential device
+/// characteristics from being evaluated at wildly out-of-range voltages while
+/// still allowing logarithmic climb toward the operating point.
+fn limit_voltage_changes(
+    x_old: &[Numeric],
+    x_new: &[Numeric],
+    voltage_mask: &[bool],
+) -> Vec<Numeric> {
+    let limit_threshold = 2.0 * UT;
+    x_new
+        .iter()
+        .zip(x_old.iter())
+        .enumerate()
+        .map(|(idx, (&new, &old))| {
+            let delta = new - old;
+            if voltage_mask.get(idx).copied().unwrap_or(false) && delta.abs() > limit_threshold {
+                let limited = UT * (Numeric::one() + delta.abs() / UT).ln();
+                old + limited.copysign(delta)
+            } else {
+                new
+            }
+        })
+        .collect()
+}
 
 /// Armijo line search parameters
 pub struct ArmijoParameters {
@@ -62,45 +93,11 @@ pub trait ResidualNorm {
 
 impl<SO: Solver> ResidualNorm for Simulator<SO> {
     fn compute_residual_norm(&self, x: &[Numeric]) -> Numeric {
-        // Compute ||F(x)||₂ = sqrt(sum(F_i(x)^2))
-        // F(x) = A(x)*x - b(x), the residual of the nonlinear system
-        // We compute this by evaluating the residual at each node
-        let residual_sq: Numeric = (0..x.len()).map(|i| self.row_residual_sq(x, i)).sum();
-
-        residual_sq.sqrt()
+        // ‖A·x − b‖₂ from the actually assembled system, so the merit function
+        // matches the linear system being solved for every analysis type
+        // (including transient companion models).
+        self.solver.residual_norm(x)
     }
-}
-
-impl<SO: Solver> Simulator<SO> {
-    /// Compute the squared residual contribution of all elements to `row`.
-    fn row_residual_sq(&self, x: &[Numeric], row: usize) -> Numeric {
-        self.elements
-            .iter()
-            .map(|element| element_residual_sq(element, x, row))
-            .sum()
-    }
-}
-
-/// Compute the squared residual contribution of one element to `row`.
-fn element_residual_sq(element: &crate::models::Element, x: &[Numeric], row: usize) -> Numeric {
-    let mut sum = 0.0;
-    if let Some(triples) = element.get_nonlinear_triples(x) {
-        triples.iter().for_each(|&(r, col, val)| {
-            if r == row {
-                // Contribution to row i: A[i,col] * x[col]
-                sum += (val * x[col]).powi(2);
-            }
-        });
-    }
-    if let Some(pairs) = element.get_nonlinear_pairs(x) {
-        pairs.iter().for_each(|&(r, val)| {
-            if r == row {
-                // Contribution to row i: -b[i]
-                sum += val.powi(2);
-            }
-        });
-    }
-    sum
 }
 
 /// Newton-Raphson with Armijo step size control
@@ -175,20 +172,53 @@ impl NewtonArmijo {
         let mut x = x;
         let mut difficulty_count = 0;
 
+        // Profiling: reset counters for this solve and start timing
+        super::newton_profiling::start_profile();
+        let total_start = Instant::now();
+        let mut jacobian_time = 0.0;
+        let mut solve_time = 0.0;
+        let mut residual_time = 0.0;
+        let mut iterations = 0;
+        let mut armijo_steps = 0;
+
         // Main Newton iteration loop - requires early return for convergence/error handling
         // FIXME: This can easily be written as an iterator
-        for _ in 0..simulator.get_maxiter() {
-            // Build system matrices at current x using the provided strategy
+        for iter in 0..simulator.get_maxiter() {
+            iterations = iter + 1;
+
+            // Build system matrices at current x using the provided strategy.
+            // Clear first: previous trial evaluations may have left stamps behind.
+            let jacobian_start = Timer::start();
+            simulator.solver.clear_values();
             build_matrices(simulator, &x);
+            jacobian_time += jacobian_start.elapsed_ms();
 
             // Compute current residual norm ||F(x)||
+            let residual_start = Timer::start();
             let residual_norm = simulator.compute_residual_norm(&x);
+            residual_time += residual_start.elapsed_ms();
 
             // Solve: the solver returns the new solution x_new
+            let solve_start = Timer::start();
             let x_new = Self::solve_linear(simulator, tolerance)?;
+            solve_time += solve_start.elapsed_ms();
 
-            // Check convergence using has_converged method
-            if simulator.has_converged(&x, &x_new) {
+            // Check convergence: step size AND residual must both be small.
+            // The step-size test alone accepts stalled iterations, so require
+            // the residual to be within the absolute tolerance as well.
+            let final_residual = simulator.compute_residual_norm(&x_new);
+            if simulator.has_converged(&x, &x_new) && final_residual <= simulator.get_abstol() {
+                let total_time = total_start.elapsed().as_secs_f64() * 1000.0;
+                super::newton_profiling::update_profile(
+                    iterations,
+                    armijo_steps,
+                    jacobian_time,
+                    solve_time,
+                    residual_time,
+                    total_time,
+                    final_residual,
+                    true,
+                );
                 return Ok(x_new);
             }
 
@@ -203,7 +233,7 @@ impl NewtonArmijo {
             difficulty_count += 1;
 
             // Apply Armijo backtracking for difficult cases or when residual doesn't decrease
-            x = self.next_iterate(
+            let (x_next, backtracks) = self.next_iterate(
                 simulator,
                 x_new,
                 difficulty_count > 2,
@@ -212,7 +242,24 @@ impl NewtonArmijo {
                 residual_norm,
                 &build_matrices,
             );
+            x = x_next;
+            armijo_steps += backtracks;
         }
+
+        let total_time = total_start.elapsed().as_secs_f64() * 1000.0;
+        let final_residual = simulator.compute_residual_norm(&x);
+
+        // Update profiling data (failed to converge)
+        super::newton_profiling::update_profile(
+            iterations,
+            armijo_steps,
+            jacobian_time,
+            solve_time,
+            residual_time,
+            total_time,
+            final_residual,
+            false,
+        );
 
         Err(SimulatorError::NonConvergentMaxIter {
             max_iter: simulator.get_maxiter(),
@@ -221,6 +268,7 @@ impl NewtonArmijo {
     }
 
     /// Compute the next iterate, applying Armijo backtracking if the step was difficult.
+    /// Returns the new iterate and the number of rejected trial steps.
     #[allow(clippy::too_many_arguments)]
     fn next_iterate<SO: Solver, F>(
         &self,
@@ -231,14 +279,16 @@ impl NewtonArmijo {
         delta: Vec<Numeric>,
         residual_norm: Numeric,
         build_matrices: &F,
-    ) -> Vec<Numeric>
+    ) -> (Vec<Numeric>, usize)
     where
         F: Fn(&mut Simulator<SO>, &[Numeric]),
     {
         if use_backtrack {
             self.armijo_backtrack(simulator, &x, &delta, residual_norm, build_matrices)
         } else {
-            x_new
+            // Apply junction limiting to the full step as well
+            let voltage_mask = simulator.voltage_var_mask();
+            (limit_voltage_changes(&x, &x_new, &voltage_mask), 0)
         }
     }
 
@@ -267,7 +317,7 @@ impl NewtonArmijo {
     /// * `x` - Current point
     /// * `d` - Newton direction
     /// * `residual_norm` - ||F(x)|| at current point
-    /// * `build_matrices` - Closure to build system matrices
+    /// * `build_matrices` - Closure to build system matrices at a trial point
     fn armijo_backtrack<SO: Solver, F>(
         &self,
         simulator: &mut Simulator<SO>,
@@ -275,7 +325,7 @@ impl NewtonArmijo {
         d: &[Numeric],
         residual_norm: Numeric,
         build_matrices: &F,
-    ) -> Vec<Numeric>
+    ) -> (Vec<Numeric>, usize)
     where
         F: Fn(&mut Simulator<SO>, &[Numeric]),
     {
@@ -292,15 +342,24 @@ impl NewtonArmijo {
         })
         .take(max_backtrack);
 
+        // Junction-style voltage limiting applied to every trial point
+        let voltage_mask = simulator.voltage_var_mask();
+
         // Helper to compute x_new for a given alpha
         let compute_step = |alpha: Numeric| -> Vec<Numeric> {
-            x.iter()
+            let raw: Vec<Numeric> = x
+                .iter()
                 .zip(d.iter())
                 .map(|(&xi, &di)| Numeric::mul_add(alpha, di, xi))
-                .collect()
+                .collect();
+            limit_voltage_changes(x, &raw, &voltage_mask)
         };
 
-        // Try each alpha value until convergence or Armijo condition is met
+        // Try each alpha value until convergence or Armijo condition is met.
+        // NOTE: no matrix build here - the solver state must not be stamped
+        // outside of the main iteration, and the residual is computed directly
+        // from the device models.
+        let backtracks = std::cell::Cell::new(0usize);
         let result = alpha_sequence.into_iter().find_map(|alpha| {
             let x_new = compute_step(alpha);
 
@@ -309,23 +368,30 @@ impl NewtonArmijo {
                 return Some(x_new);
             }
 
-            // Build matrices at x_new and compute new residual
+            // Assemble the system at the trial point and compute its residual
+            simulator.solver.clear_values();
             build_matrices(simulator, &x_new);
             let new_residual_norm = simulator.compute_residual_norm(&x_new);
 
-            // Check Armijo condition: ||F(x_new)|| ≤ (1 - β*α) * ||F(x)||
+            // Armijo condition: ||F(x_new)|| ≤ (1 - β*α) * ||F(x)||
+            // Accept any decrease as well: with strongly nonlinear devices the
+            // Newton direction often only gives linear decrease.
             let armijo_threshold =
                 beta.mul_add(-alpha, Numeric::one()).max(Numeric::zero()) * residual_norm;
 
-            if new_residual_norm <= armijo_threshold {
+            if new_residual_norm < residual_norm || new_residual_norm <= armijo_threshold {
                 Some(x_new)
             } else {
+                backtracks.set(backtracks.get() + 1);
                 None
             }
         });
 
         // Return the accepted step or the fallback with alpha_min
-        result.unwrap_or_else(|| compute_step(alpha_min))
+        (
+            result.unwrap_or_else(|| compute_step(alpha_min)),
+            backtracks.get(),
+        )
     }
 }
 

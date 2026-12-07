@@ -156,6 +156,31 @@ impl Solver for FaerSolver {
         Ok(&self.x_vec)
     }
 
+    fn residual_norm(&self, x: &[Numeric]) -> Numeric {
+        let n = self.b_vec.nrows();
+        let mut sum = 0.0;
+        for i in 0..n {
+            let mut acc = 0.0;
+            for (j, &xj) in x.iter().enumerate() {
+                acc = self.a_mat[(i, j)].mul_add(xj, acc);
+            }
+            let d = acc - self.b_vec[(i, 0)];
+            sum = d.mul_add(d, sum);
+        }
+        sum.sqrt()
+    }
+
+    fn clear_values(&mut self) {
+        self.a_mat
+            .row_iter_mut()
+            .flat_map(|row| row.iter_mut())
+            .for_each(|val| *val = Numeric::zero());
+        self.b_vec
+            .row_iter_mut()
+            .flat_map(|row| row.iter_mut())
+            .for_each(|val| *val = Numeric::zero());
+    }
+
     fn solve_cplx(&mut self) -> Result<&Vec<ComplexNumeric>, SolverError> {
         // Solves the system of equations `Ax = b` for complex numbers.
         //

@@ -44,6 +44,25 @@ fn conductance_triples(a: usize, c: usize, g: Numeric) -> Triples<Numeric, 4> {
     Triples::new(&[(a, a, g), (c, c, g), (a, c, -g), (c, a, -g)])
 }
 
+/// Maximum exponential argument for the junction law.
+/// exp(40) ≈ 2.4e17 stays finite in f64, so currents and conductances never overflow.
+const EXP_ARG_LIMIT: Numeric = 40.0;
+
+/// Exponential with linear extension beyond `EXP_ARG_LIMIT`.
+///
+/// Prevents `exp` overflow during Newton iterations when a trial voltage is far
+/// from the solution (cf. junction voltage limiting in SPICE). The function is
+/// continuous and monotonically increasing, so Newton still sees a valid
+/// (finite) current/conductance pair.
+fn limited_exp(arg: Numeric) -> Numeric {
+    if arg > EXP_ARG_LIMIT {
+        let e = Numeric::exp(EXP_ARG_LIMIT);
+        e.mul_add(arg - EXP_ARG_LIMIT, e)
+    } else {
+        Numeric::exp(arg)
+    }
+}
+
 /// Symmetric conductance index pattern between two terminals.
 fn conductance_idx(a: usize, c: usize) -> TripleIdx<4> {
     TripleIdx::new(&[(a, a), (c, c), (a, c), (c, a)])
@@ -146,9 +165,9 @@ impl DiodeBundle {
         let c_voltage = self.c_idx().map_or_else(Numeric::zero, |idx| x_vec[idx]);
         let v_diode = a_voltage - c_voltage;
 
-        // Conductance of this diode - Schokley equation
-        let cond = (self.value.is * (Numeric::exp(v_diode / (self.value.n * UT)) - Numeric::one()))
-            / (self.value.n * UT);
+        // Conductance of this diode - Schokley equation (overflow-safe exponential)
+        let exp_v = limited_exp(v_diode / (self.value.n * UT));
+        let cond = (self.value.is * (exp_v - Numeric::one())) / (self.value.n * UT);
 
         // Use terminal_utils for clean terminal matching
         match_two_terminal(
@@ -188,18 +207,18 @@ impl DiodeBundle {
         let c_voltage = self.c_idx().map_or_else(Numeric::zero, |idx| x_vec[idx]);
         let v_diode = a_voltage - c_voltage;
 
-        // Conductance of this diode - Schokley equation
-        let cond = (self.value.is * (Numeric::exp(v_diode / (self.value.n * UT)) - Numeric::one()))
-            / (self.value.n * UT);
+        // Conductance of this diode - Schokley equation (overflow-safe exponential)
+        let exp_v = limited_exp(v_diode / (self.value.n * UT));
+        let cond = (self.value.is * (exp_v - Numeric::one())) / (self.value.n * UT);
 
-        let ca = self.value.is.mul_add(
-            -(Numeric::exp(v_diode / (self.value.n * UT)) - Numeric::one()),
-            cond * v_diode,
-        );
-        let cc = self.value.is.mul_add(
-            -(Numeric::exp(v_diode / (self.value.n * UT)) - Numeric::one()),
-            -cond * v_diode,
-        );
+        let ca = self
+            .value
+            .is
+            .mul_add(-(exp_v - Numeric::one()), cond * v_diode);
+        let cc = self
+            .value
+            .is
+            .mul_add(-(exp_v - Numeric::one()), -cond * v_diode);
 
         // Use terminal_utils for clean terminal matching
         match_two_terminal(

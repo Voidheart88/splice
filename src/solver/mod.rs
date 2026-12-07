@@ -89,6 +89,14 @@ pub trait Solver {
     /// Solves the complex valued system
     fn solve_cplx(&mut self) -> Result<&Vec<ComplexNumeric>, SolverError>;
 
+    /// Computes the L2 norm of the residual `‖A·x − b‖₂` of the currently
+    /// assembled system. Used by the Newton line search and convergence check.
+    fn residual_norm(&self, x: &[Numeric]) -> Numeric;
+
+    /// Clears the assembled matrix and right-hand side values while keeping
+    /// any cached sparsity structure. Used before re-stamping at a new point.
+    fn clear_values(&mut self);
+
     /// Resets the solver to a clean state, clearing all matrices and vectors.
     fn reset(&mut self);
 }

@@ -265,13 +265,13 @@ fn insert_add_a() {
     solver.insert_a(&(1, 0, 2.0));
     solver.insert_a(&(1, 1, 1.0));
 
-    println!("{:?}", solver.a_mat());
+    println!("{:?}", solver.a_entries());
 
     // Then: they should be accumulated to 5.0 each
-    assert_eq!(*solver.a_mat().get(&(0usize, 0usize)).unwrap(), 5.0);
-    assert_eq!(*solver.a_mat().get(&(1usize, 0usize)).unwrap(), 5.0);
-    assert_eq!(*solver.a_mat().get(&(0usize, 1usize)).unwrap(), 5.0);
-    assert_eq!(*solver.a_mat().get(&(1usize, 1usize)).unwrap(), 5.0);
+    assert_eq!(solver.a_entry(0usize, 0usize).unwrap(), 5.0);
+    assert_eq!(solver.a_entry(1usize, 0usize).unwrap(), 5.0);
+    assert_eq!(solver.a_entry(0usize, 1usize).unwrap(), 5.0);
+    assert_eq!(solver.a_entry(1usize, 1usize).unwrap(), 5.0);
 }
 
 /// Test RSparseSolver with small electrical circuit system
@@ -413,13 +413,13 @@ fn insert_after_solve3() {
     assert_eq!(solution_0, solution_2)
 }
 
-/// Test RSparseSolver update_from_hashmap basic
+/// Test RSparseSolver build_from_entries basic
 ///
 /// **Given** a solver with 4 matrix entries
-/// **When** update_from_hashmap() is called
+/// **When** build_from_entries() is called
 /// **Then** the sparse matrix should have correct structure
 #[test]
-fn test_update_from_hashmap_basic() {
+fn test_build_from_entries_basic() {
     // Given: a solver with 4 matrix entries
     let mut solver = RSparseSolver::new(3).unwrap();
     solver.insert_a(&(0, 0, 1.0));
@@ -427,8 +427,8 @@ fn test_update_from_hashmap_basic() {
     solver.insert_a(&(2, 0, 3.0));
     solver.insert_a(&(0, 2, 4.0));
 
-    // When: update_from_hashmap() is called
-    solver.update_from_hashmap();
+    // When: build_from_entries() is called
+    solver.build_from_entries();
 
     // Then: the sparse matrix should have correct structure
     assert_eq!(solver.sprs().nzmax, 4);
@@ -439,17 +439,17 @@ fn test_update_from_hashmap_basic() {
     assert_eq!(solver.sprs().x, vec![1.0, 3.0, 2.0, 4.0]);
 }
 
-/// Test RSparseSolver update_from_hashmap with empty matrix
+/// Test RSparseSolver build_from_entries with empty matrix
 ///
 /// **Given** a solver with no entries
-/// **When** update_from_hashmap() is called
+/// **When** build_from_entries() is called
 /// **Then** the sparse matrix should be empty
 #[test]
-fn test_update_from_hashmap_empty() {
+fn test_build_from_entries_empty() {
     // Given: a solver with no entries
     let mut solver = RSparseSolver::new(0).unwrap();
-    // When: update_from_hashmap() is called
-    solver.update_from_hashmap();
+    // When: build_from_entries() is called
+    solver.build_from_entries();
 
     // Then: the sparse matrix should be empty
     assert_eq!(solver.sprs().nzmax, 0);
@@ -460,18 +460,18 @@ fn test_update_from_hashmap_empty() {
     assert!(solver.sprs().x.is_empty());
 }
 
-/// Test RSparseSolver update_from_hashmap with single element
+/// Test RSparseSolver build_from_entries with single element
 ///
 /// **Given** a solver with a single entry at (5, 7)
-/// **When** update_from_hashmap() is called
+/// **When** build_from_entries() is called
 /// **Then** the sparse matrix should have correct dimensions and structure
 #[test]
-fn test_update_from_hashmap_single_element() {
+fn test_build_from_entries_single_element() {
     // Given: a solver with a single entry at (5, 7)
     let mut solver = RSparseSolver::new(7).unwrap();
     solver.insert_a(&(5usize, 7usize, 100.0f64));
-    // When: update_from_hashmap() is called
-    solver.update_from_hashmap();
+    // When: build_from_entries() is called
+    solver.build_from_entries();
 
     // Then: the sparse matrix should have correct dimensions and structure
     assert_eq!(solver.sprs().nzmax, 1);
@@ -527,10 +527,10 @@ pub fn rsparse_solve() {
     });
 }
 
-/// Test RSparseSolver update_from_hashmap creates identity matrix
+/// Test RSparseSolver build_from_entries creates identity matrix
 ///
 /// **Given** a solver with diagonal entries
-/// **When** update_from_hashmap() is called
+/// **When** build_from_entries() is called
 /// **Then** the sparse matrix should have correct structure
 #[test]
 pub fn rsparse_update_sprs() {
@@ -539,8 +539,8 @@ pub fn rsparse_update_sprs() {
     solver.insert_a(&(0, 0, 1.0));
     solver.insert_a(&(1, 1, 1.0));
     solver.insert_a(&(2, 2, 1.0));
-    // When: update_from_hashmap() is called
-    solver.update_from_hashmap();
+    // When: build_from_entries() is called
+    solver.build_from_entries();
 
     // Then: the sparse matrix should have correct structure
     assert_eq!(solver.sprs().nzmax, 3);
@@ -554,7 +554,7 @@ pub fn rsparse_update_sprs() {
 /// Test RSparseSolver b_vec update
 ///
 /// **Given** a solver with b vector entries
-/// **When** update_from_hashmap() is called
+/// **When** build_from_entries() is called
 /// **Then** b_vec should contain the correct values
 #[test]
 pub fn rsparse_update_b_vec() {
@@ -563,8 +563,8 @@ pub fn rsparse_update_b_vec() {
     solver.insert_b(&(0, 1.0));
     solver.insert_b(&(1, 2.0));
     solver.insert_b(&(2, 3.0));
-    // When: update_from_hashmap() is called
-    solver.update_from_hashmap();
+    // When: build_from_entries() is called
+    solver.build_from_entries();
 
     // Then: b_vec should contain the correct values
     assert_eq!(solver.b_vec().len(), 3);
@@ -588,11 +588,11 @@ fn insert_after_solve_test() {
     solver.insert_b(&(0, 3.0));
     solver.insert_b(&(1, 1.0));
 
-    println!("a_mat: {:?}", solver.a_mat());
+    println!("a_entries: {:?}", solver.a_entries());
     println!("b_vec: {:?}", solver.b_vec());
     println!("x_vec: {:?}", solver.x_vec());
     let solution_0 = solver.solve().unwrap().clone();
-    println!("a_mat: {:?}", solver.a_mat());
+    println!("a_entries: {:?}", solver.a_entries());
     println!("b_vec: {:?}", solver.b_vec());
     println!("x_vec: {:?}", solver.x_vec());
 
@@ -702,7 +702,7 @@ fn test_rsparse_solver_reset_clears_matrix() {
 
     // Verify values are present before reset
     assert_eq!(
-        solver.a_mat().len(),
+        solver.a_entries().len(),
         2,
         "Should have 2 entries before reset"
     );
@@ -710,11 +710,11 @@ fn test_rsparse_solver_reset_clears_matrix() {
     // When: reset() is called
     solver.reset();
 
-    // Then: HashMap is empty and b vector is cleared
+    // Then: entry list is empty and b vector is cleared
     assert_eq!(
-        solver.a_mat().len(),
+        solver.a_entries().len(),
         0,
-        "HashMap should be empty after reset"
+        "Entry list should be empty after reset"
     );
     assert_eq!(solver.b_vec_len(), 2);
 
@@ -725,7 +725,7 @@ fn test_rsparse_solver_reset_clears_matrix() {
     solver_cplx.insert_cplx_b(&(0, ComplexNumeric { re: 10.0, im: 5.0 }));
 
     assert_eq!(
-        solver_cplx.cplx_a_mat().len(),
+        solver_cplx.cplx_a_entries().len(),
         2,
         "Should have 2 complex entries before reset"
     );
@@ -733,10 +733,10 @@ fn test_rsparse_solver_reset_clears_matrix() {
     // When: reset() is called
     solver_cplx.reset();
 
-    // Then: Complex HashMap is also cleared
+    // Then: complex entry list is also cleared
     assert_eq!(
-        solver_cplx.cplx_a_mat().len(),
+        solver_cplx.cplx_a_entries().len(),
         0,
-        "Complex HashMap should be empty after reset"
+        "Complex entry list should be empty after reset"
     );
 }

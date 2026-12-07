@@ -81,6 +81,7 @@
 pub(crate) mod commands;
 pub mod integration;
 pub(crate) mod newton_armijo;
+pub(crate) mod newton_profiling;
 pub mod options;
 pub mod preparation;
 pub mod simulation_result;
@@ -318,6 +319,14 @@ impl<SO: Solver> Simulator<SO> {
         let x = self.generate_initial_guess();
         let x_current = armijo_solver.solve(&mut *self, x, VECTOL)?;
 
+        // Profiling: report Newton-Raphson statistics when requested
+        if std::env::var("SPLICE_PROFILE_NEWTON").is_ok() {
+            let profile = crate::sim::newton_profiling::get_profile();
+            if profile.iterations > 0 {
+                profile.print_report("Nonlinear OP Analysis");
+            }
+        }
+
         let res = self.add_var_name(x_current);
         Ok(res)
     }
@@ -515,6 +524,15 @@ impl<SO: Solver> Simulator<SO> {
         x_old.iter().zip(x_new.iter()).all(|(&old, &new)| {
             (old - new).abs() <= reltol.mul_add(old.abs().max(new.abs()), abstol)
         })
+    }
+
+    /// Returns a mask indicating which solution entries are node voltages
+    /// (as opposed to branch currents). Used for junction-style step limiting.
+    pub(crate) fn voltage_var_mask(&self) -> Vec<bool> {
+        self.vars
+            .iter()
+            .map(|var| var.unit() == crate::models::Unit::Volt)
+            .collect()
     }
 
     /// Adjusts the timestep based on error estimation for adaptive timestep control

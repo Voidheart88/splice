@@ -26,7 +26,14 @@ impl<SO: Solver> OpSimulation<SO> for Simulator<SO> {
         // Use Newton-Raphson with Armijo step size control for global convergence
         let armijo_solver = NewtonArmijo::with_parameters(ArmijoParameters::default());
         let x = self.generate_initial_guess();
-        let x_current = armijo_solver.solve(&mut *self, x, VECTOL)?;
+        let solve_result = armijo_solver.solve(&mut *self, x, VECTOL);
+
+        // Profiling: report Newton-Raphson statistics when requested
+        if std::env::var("SPLICE_PROFILE_NEWTON").is_ok() {
+            crate::sim::newton_profiling::get_profile().print_report("OP Analysis (run_op)");
+        }
+
+        let x_current = solve_result?;
 
         let res = self.add_var_name(x_current);
         Ok(Sim::Op(res))
