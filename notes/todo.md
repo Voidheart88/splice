@@ -120,3 +120,32 @@ unused/discarded and a common hiding place for dropped functionality
 - [ ] `cargo fmt --check` fails at HEAD on `src/sim/tests/mod.rs` and
   `src/sim/tests/options.rs` (left over from the test-split commit). Run
   `cargo fmt` and commit the formatting fix.
+- [ ] Bump the crate version: `changelog.md` already has a 0.6.5 entry while
+  `Cargo.toml` still says 0.6.4.
+
+### RSHUNT / GMIN behaviour (2026-12-07)
+
+RSHUNT is not per device: in every simulator checked it is a single shunt
+from every node to ground. GMIN is the per-junction option.
+
+| Simulator | Option | Default | Semantics |
+|---|---|---|---|
+| Splice | `rshunt` + `gmin` | 1e9 Ohm + 1e-12 S | one node-to-ground conductance `gmin + 1/rshunt` |
+| ngspice | `rshunt` | none | resistor from each analog node to ground (XSPICE); `gmin` sits on nonlinear junctions |
+| LTspice | `gshunt` | 0 | conductance from every node to ground (`rshunt` not recognized) |
+| HSPICE | `gshunt` | 0 | conductance from each node to ground |
+| PSpice | `gshunt` | 0 | conductance from every node to ground |
+| T-Spice | `gshunt` | 0 | conductance between every node and ground |
+| ISSPICE | `rshunt` | - | resistor from every node to ground |
+| Proteus VSM | `rshunt` | 1e12 | from every voltage node to ground |
+| SPICE OPUS | `rshunt` | undefined | shunt resistance from analog nodes to ground |
+| Keysight ADS | `rshunt` | - | small resistor from each node to ground |
+
+- [ ] Splice folds GMIN into the node-to-ground shunt, ngspice keeps GMIN on
+  nonlinear devices only. Purely linear circuits therefore still differ after
+  matching `rshunt` (visible in `notes/accuracy_comparison.png`).
+- [ ] `.options` cannot be parsed by Splice at all: `CMD_OP` (`^".op"`)
+  matches the `.op` prefix of `.options`, so `.options gmin=... rshunt=...`
+  fails. Fix the pest grammar (word boundary or rule order).
+- [ ] Decide whether Splice's node-to-ground GMIN semantics should match
+  ngspice (GMIN per nonlinear junction), or be documented as intentional.
