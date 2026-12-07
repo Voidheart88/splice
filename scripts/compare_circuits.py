@@ -30,7 +30,8 @@ if os.name == 'nt':
 
 # Diode model parameters matching Splice's default DiodeOptions
 # is = 1e-14 A (saturation current), n = 1 (ideality factor), rs = 0
-DIODE_MODEL_LINE = ""
+# Format: .model D1 D(is=1e-14 n=1 rs=0) - space-separated per ngspice test
+DIODE_MODEL_LINE = ".model D1 D(is=1e-14 n=1 rs=0)"
 
 
 def run_splice(circuit_path, timeout=300):
