@@ -105,6 +105,11 @@ unused/discarded and a common hiding place for dropped functionality
 
 ## 🔍 New Findings (2026-12-07)
 
+- [ ] Triage the 862 missed mutants from the 2026-12-07 cargo-mutants run
+  (3392 total; 1788 caught, 740 unviable, 2 timeout). Full list per file:
+  `notes/missed-mutants.md`. Biggest clusters: `kicad.rs` (92), `plot.rs` (71),
+  `ac.rs` (65), `bench_prelude.rs` (59), `autotune.rs` (41).
+
 - [ ] `scripts/compare_circuits_extended.py` still generates invalid ngspice
   netlists: the `.model` line is first (ngspice treats it as the title),
   devices do not reference the model, and BJT lines use invalid syntax
