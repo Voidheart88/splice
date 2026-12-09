@@ -36,6 +36,7 @@ fn test_dc_linear_resistor() {
     let variables = vec![branch_1, node_1];
 
     let sim = Simulation {
+        subcircuits: vec![],
         commands,
         options,
         elements,
@@ -138,6 +139,7 @@ fn test_dc_resistor_divider() {
     let variables = vec![branch_1, node_1, node_2];
 
     let sim = Simulation {
+        subcircuits: vec![],
         commands,
         options,
         elements,

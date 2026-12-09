@@ -720,6 +720,7 @@ fn test_get_nonlinear_triples_diode() {
         Some(node0),
         Some(node1),
         None,
+        None, // model_name
     ));
     // x_vec needs to be sized for indices 1 and 2 (index 0 unused)
     let x_vec: Vec<Numeric> = vec![0.0, 0.0, 0.7];
@@ -844,6 +845,7 @@ fn test_get_nonlinear_pairs_diode() {
         Some(node0),
         Some(node1),
         None,
+        None, // model_name
     ));
     // x_vec needs to be sized for indices 1 and 2 (index 0 unused)
     let x_vec: Vec<Numeric> = vec![0.0, 0.0, 0.7];
@@ -1370,6 +1372,7 @@ fn test_get_nonlinear_triples_diode_strong() {
         Some(node0),
         Some(node1),
         None,
+        None, // model_name
     ));
     let x_vec: Vec<Numeric> = vec![0.0, 0.0, 0.7];
 
@@ -1389,6 +1392,7 @@ fn test_get_nonlinear_pairs_diode_strong() {
         Some(node0),
         Some(node1),
         None,
+        None, // model_name
     ));
     let x_vec: Vec<Numeric> = vec![0.0, 0.0, 0.7];
 

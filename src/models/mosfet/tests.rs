@@ -46,7 +46,7 @@ fn test_mosfet_creation() {
 #[test]
 fn test_mosfet_default_options() {
     // Given: default MOSFET options
-    let _options = Mos0Options::default();
+    Mos0Options::default();
     // Then: creation succeeds without panicking
     // Test that default options can be created
     // Fields are private, so we can't access them directly, but we can test

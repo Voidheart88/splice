@@ -943,7 +943,7 @@ fn get_op_voltage(results: &SimulationResults, node_name: &str) -> Option<f64> {
 fn get_tran_final_voltage(results: &SimulationResults, node_name: &str) -> Option<f64> {
     results.results.iter().find_map(|result| {
         if let Sim::Tran(points) = result {
-            let (_t, vars) = points.last()?;
+            let (_, vars) = points.last()?;
             vars.iter()
                 .find(|(v, _)| &v.name()[..] == node_name)
                 .map(|(_, v)| *v)

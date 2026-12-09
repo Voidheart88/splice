@@ -143,11 +143,11 @@ impl Solver for RSparseSolver {
 
     fn residual_norm(&self, x: &[Numeric]) -> Numeric {
         let mut residual = vec![0.0; self.b_vec.len()];
-        for &(r, c, val) in &self.a_entries {
-            if r < residual.len() && c < x.len() {
-                residual[r] = val.mul_add(x[c], residual[r]);
-            }
-        }
+        let (n, x_len) = (residual.len(), x.len());
+        self.a_entries
+            .iter()
+            .filter(|(r, c, _)| *r < n && *c < x_len)
+            .for_each(|&(r, c, val)| residual[r] = val.mul_add(x[c], residual[r]));
         residual
             .iter_mut()
             .zip(self.b_vec.iter())
@@ -338,20 +338,14 @@ impl RSparseSolver {
         );
 
         // Accumulate duplicates and build unique entries
-        let mut unique_entries: Vec<(usize, usize, Numeric)> =
-            Vec::with_capacity(self.a_entries.len());
-        let mut prev: Option<(usize, usize)> = None;
-
-        for &(row, col, val) in &self.a_entries {
-            if prev == Some((row, col)) {
-                // Duplicate - accumulate into last entry
-                unique_entries.last_mut().unwrap().2 += val;
-            } else {
-                // New entry
-                unique_entries.push((row, col, val));
-                prev = Some((row, col));
-            }
-        }
+        let unique_entries: Vec<(usize, usize, Numeric)> = self
+            .a_entries
+            .chunk_by(|a, b| (a.0, a.1) == (b.0, b.1))
+            .map(|group| {
+                let (row, col, _) = group[0];
+                (row, col, group.iter().map(|(_, _, v)| v).sum())
+            })
+            .collect();
 
         // Replace with deduplicated entries
         self.a_entries = unique_entries;
@@ -393,12 +387,13 @@ impl RSparseSolver {
     fn build_entry_index_cache(&mut self) {
         let mut index_map = vec![None; self.vars * self.vars];
 
-        for (idx, &(row, col, _)) in self.a_entries.iter().enumerate() {
-            let flat_idx = row * self.vars + col;
-            if flat_idx < index_map.len() {
-                index_map[flat_idx] = Some(idx);
-            }
-        }
+        let vars = self.vars;
+        let cache_len = index_map.len();
+        self.a_entries
+            .iter()
+            .enumerate()
+            .filter(|(_, (row, col, _))| *row * vars + *col < cache_len)
+            .for_each(|(idx, &(row, col, _))| index_map[row * vars + col] = Some(idx));
 
         self.entry_index = Some(index_map);
     }
@@ -415,9 +410,9 @@ impl RSparseSolver {
         // Structure unchanged - just copy values into existing matrix structure
         self.sprs.x.clear();
         self.sprs.x.reserve(self.a_entries.len());
-        for &(_, _, val) in &self.a_entries {
-            self.sprs.x.push(val);
-        }
+        self.sprs
+            .x
+            .extend(self.a_entries.iter().map(|&(_, _, val)| val));
     }
 }
 
@@ -497,15 +492,13 @@ impl RSparseSolver {
     /// Looks up the accumulated value at `(row, col)`, if present.
     /// Sums duplicates that may exist before `build_from_entries` merges them.
     pub fn a_entry(&self, row: usize, col: usize) -> Option<Numeric> {
-        let mut sum = 0.0;
-        let mut found = false;
-        for &(r, c, v) in &self.a_entries {
-            if r == row && c == col {
-                sum += v;
-                found = true;
-            }
-        }
-        found.then_some(sum)
+        let matching: Vec<Numeric> = self
+            .a_entries
+            .iter()
+            .filter(|(r, c, _)| *r == row && *c == col)
+            .map(|(_, _, v)| *v)
+            .collect();
+        (!matching.is_empty()).then(|| matching.iter().sum())
     }
 
     /// Returns a mutable reference to the matrix entries `a_entries`.

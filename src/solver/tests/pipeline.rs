@@ -32,6 +32,7 @@ fn test_solver_input_creation() {
     let options = vec![];
 
     let simulation = Simulation {
+        subcircuits: vec![],
         elements,
         variables,
         commands,
@@ -93,6 +94,7 @@ fn test_solver_input_with_previous_solution() {
     // Given: simulation with previous solution
     let variables = vec![Variable::new(Arc::from("V1"), Unit::Volt, 0)];
     let simulation = Simulation {
+        subcircuits: vec![],
         elements: vec![],
         variables,
         commands: vec![SimulationCommand::Tran(0.1, 1.0)],
@@ -119,6 +121,7 @@ fn test_solver_input_tran_command() {
     // Given: simulation with TRAN command
     let variables = vec![Variable::new(Arc::from("V1"), Unit::Volt, 0)];
     let simulation = Simulation {
+        subcircuits: vec![],
         elements: vec![],
         variables,
         commands: vec![SimulationCommand::Tran(0.01, 0.1)],

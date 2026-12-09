@@ -8,9 +8,11 @@
 //!
 //! # Example
 //!
-//! ```no_run
-//! // Create KiCad frontend and parse schematic
-//! // let frontend = KicadFrontend::new();
+//! Create KiCad frontend and parse schematic:
+//!
+//! ```ignore
+//! # use splice::frontends::kicad::KicadFrontend;
+//! let frontend = KicadFrontend::new();
 //! // Requires a valid KiCad schematic file path via try_new_from_path()
 //! // let simulation = frontend.simulation()?;
 //! ```
@@ -1316,6 +1318,7 @@ impl Frontend for KicadFrontend {
             options: Vec::new(),
             elements,
             variables,
+            subcircuits: vec![],
         })
     }
 }

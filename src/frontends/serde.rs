@@ -11,11 +11,12 @@
 //!
 //! # Example
 //!
-//! ```no_run
-//! // Load circuit from YAML or JSON file
-//! // Requires a valid circuit file path
-//! // let frontend = SerdeFrontend::try_new_from_path("circuit.yaml", SerdeFormat::Yaml)?;
-//! // let simulation = frontend.simulation()?;
+//! Load circuit from YAML or JSON file:
+//!
+//! ```ignore
+//! # use splice::frontends::serde::{SerdeFrontend, SerdeFormat};
+//! let frontend = SerdeFrontend::try_new_from_path("circuit.yaml", SerdeFormat::Yaml)?;
+//! let simulation = frontend.simulation()?;
 //! ```
 
 use std::collections::HashMap;
@@ -367,6 +368,7 @@ impl Frontend for SerdeFrontend {
             options: self.options.clone(),
             elements: self.elements.clone(),
             variables: self.variables.clone(),
+            subcircuits: vec![],
         })
     }
 }
@@ -425,11 +427,7 @@ impl ProcessSerdeElement for SerdeElement {
 }
 
 impl ProcessSerdeElement for SerdeCoupledInductors {
-    fn process(
-        &self,
-        _variables: &mut Vec<Variable>,
-        _var_map: &mut HashMap<Arc<str>, usize>,
-    ) -> Element {
+    fn process(&self, _: &mut Vec<Variable>, _: &mut HashMap<Arc<str>, usize>) -> Element {
         let coupled_inductors = crate::models::CoupledInductorsBundle::new(
             Arc::from(self.name.as_str()),
             Arc::from(self.inductor1.as_str()),

@@ -37,6 +37,7 @@ fn test_build_constant_a_mat_has_entries() {
     let variables = vec![branch_1, node_1];
 
     let sim = Simulation {
+        subcircuits: vec![],
         commands: vec![SimulationCommand::Op],
         options: vec![],
         elements,
@@ -96,12 +97,14 @@ fn test_build_nonlinear_a_mat_changes_with_voltage() {
         Some(node_2.clone()),
         None,
         None,
+        None, // model_name
     ));
 
     let elements = vec![vsource, resistor, diode];
     let variables = vec![branch_1, node_1, node_2];
 
     let sim = Simulation {
+        subcircuits: vec![],
         commands: vec![SimulationCommand::Op],
         options: vec![],
         elements,
@@ -168,6 +171,7 @@ fn test_build_ac_a_mat_has_complex_entries() {
     let variables = vec![branch_1, node_1, node_2];
 
     let sim = Simulation {
+        subcircuits: vec![],
         commands: vec![SimulationCommand::Ac(100.0, 100.0, 1, ACMode::Lin)],
         options: vec![],
         elements,
@@ -235,6 +239,7 @@ fn test_build_time_variant_uses_integration_method() {
 
     // Test with Trapezoidal method
     let sim_trap = Simulation {
+        subcircuits: vec![],
         commands: vec![SimulationCommand::Tran(1e-4, 5e-4)],
         options: vec![SimulationOption::IntegrationMethod(
             IntegrationMethodEnum::Trapezoidal,
@@ -247,6 +252,7 @@ fn test_build_time_variant_uses_integration_method() {
 
     // Test with BDF method
     let sim_bdf = Simulation {
+        subcircuits: vec![],
         commands: vec![SimulationCommand::Tran(1e-4, 5e-4)],
         options: vec![SimulationOption::IntegrationMethod(
             IntegrationMethodEnum::GearBdf { order: 2 },
@@ -329,6 +335,7 @@ fn test_init_solver_initializes_matrices() {
     let variables = vec![branch_1, node_1];
 
     let sim = Simulation {
+        subcircuits: vec![],
         commands: vec![SimulationCommand::Op],
         options: vec![],
         elements,
@@ -382,6 +389,7 @@ fn test_add_gmin_rshunt_skips_when_both_zero() {
     let variables = vec![branch_1, node_1];
 
     let sim = Simulation {
+        subcircuits: vec![],
         commands: vec![SimulationCommand::Op],
         options: vec![SimulationOption::GMin(0.0), SimulationOption::RShunt(0.0)], // Both zero
         elements,
@@ -437,6 +445,7 @@ fn test_add_gmin_rshunt_modifies_matrix() {
     let variables = vec![branch_1, node_1, node_2];
 
     let sim = Simulation {
+        subcircuits: vec![],
         commands: vec![SimulationCommand::Op],
         options: vec![],
         elements,
@@ -447,6 +456,7 @@ fn test_add_gmin_rshunt_modifies_matrix() {
 
     // Build matrix without GMIN/RSHUNT first (temporarily set to zero)
     let sim_no_gmin = Simulation {
+        subcircuits: vec![],
         commands: vec![SimulationCommand::Op],
         options: vec![SimulationOption::GMin(0.0), SimulationOption::RShunt(0.0)],
         elements: vec![

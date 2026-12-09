@@ -22,7 +22,7 @@ pub struct CapacitorBundle {
     /// This stores the voltage from the last time step for proper integration
     pub previous_voltage: Numeric,
     /// History of voltages for multi-step integration methods (BDF)
-    /// history[0] = most recent, history[1] = previous, etc.
+    /// `history[0]` = most recent, `history[1]` = previous, etc.
     pub voltage_history: Vec<Numeric>,
 }
 

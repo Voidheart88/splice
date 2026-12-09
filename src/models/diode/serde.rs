@@ -25,6 +25,7 @@ impl ProcessSerdeElement for SerdeDiode {
             get_variable(self.anode.as_str(), Unit::Volt, variables, var_map),
             get_variable(self.cathode.as_str(), Unit::Volt, variables, var_map),
             None,
+            None,
         );
         Element::Diode(res)
     }

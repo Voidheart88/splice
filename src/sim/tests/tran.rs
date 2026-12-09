@@ -37,6 +37,7 @@ fn run_sim_tran() {
     let variables = vec![branch_1, node_1];
 
     let sim = Simulation {
+        subcircuits: vec![],
         commands,
         options,
         elements,
@@ -107,6 +108,7 @@ fn test_vsource_sin_tran() {
     let variables = vec![branch_1, node_1];
 
     let sim = Simulation {
+        subcircuits: vec![],
         commands,
         options,
         elements,
@@ -124,11 +126,7 @@ fn test_vsource_sin_tran() {
     };
 
     // Then: voltage follows sinusoidal waveform at key points (t=0, 0.25, 0.5, 0.75, 1.0s)
-    let _dc_offset = 10.0;
-    let _amplitude = 1.0;
-    let _frequency = 1.0;
     let resistance = 10.0;
-    let _phase = 0.0;
 
     // Test at t = 0s: V = DC_offset + amplitude * sin(phase) = 10.0 + 1.0 * sin(0) = 10.0V
     // Test at t = 0.25s: V = 10.0 + 1.0 * sin(π/2) = 10.0 + 1.0 = 11.0V
@@ -235,6 +233,7 @@ fn test_rc_sinusoidal_tran() {
     let variables = vec![branch_1, node_1, node_2];
 
     let sim = Simulation {
+        subcircuits: vec![],
         commands,
         options,
         elements,
@@ -397,6 +396,7 @@ fn test_rc_constant_tran() {
     let variables = vec![branch_1, node_1, node_2];
 
     let sim = Simulation {
+        subcircuits: vec![],
         commands,
         options,
         elements,
@@ -493,6 +493,7 @@ fn test_rc_step_response() {
     let variables = vec![branch_1, node_1, node_2];
 
     let sim = Simulation {
+        subcircuits: vec![],
         commands,
         options,
         elements,
@@ -620,6 +621,7 @@ fn test_rc_bdf_transient() {
     let variables = vec![branch_1, node_1, node_2];
 
     let sim = Simulation {
+        subcircuits: vec![],
         commands,
         options,
         elements,
@@ -703,6 +705,7 @@ fn test_inductor_current_voltage_calculation() {
     let variables = vec![branch_1, node_1];
 
     let sim = Simulation {
+        subcircuits: vec![],
         commands: vec![SimulationCommand::Op],
         options: vec![],
         elements,
@@ -776,6 +779,7 @@ fn test_coupled_inductors_update() {
     let variables = vec![branch_p, node_1, branch_s, node_2];
 
     let sim = Simulation {
+        subcircuits: vec![],
         commands: vec![SimulationCommand::Op],
         options: vec![],
         elements,
@@ -789,7 +793,7 @@ fn test_coupled_inductors_update() {
 
     // Then: simulation completes without error
     match &result.results[0] {
-        Sim::Op(_items) => {
+        Sim::Op(..) => {
             // Coupled inductors are modeled correctly at DC
             // (secondary voltage should be 0 at DC since transformer doesn't pass DC)
         }
@@ -836,6 +840,7 @@ fn test_capacitor_voltage_update() {
     let variables = vec![branch_1, node_1, node_2];
 
     let sim = Simulation {
+        subcircuits: vec![],
         commands: vec![SimulationCommand::Tran(0.0001, 0.005)],
         options: vec![],
         elements,
@@ -851,12 +856,9 @@ fn test_capacitor_voltage_update() {
     match &result.results[0] {
         Sim::Tran(items) => {
             let get_v2 = |time_idx: usize| -> Numeric {
-                items[time_idx]
-                    .1
-                    .iter()
-                    .find(|(v, _)| v.name() == Arc::from("2"))
-                    .map(|(_, val)| *val)
-                    .unwrap_or(0.0)
+                let point = &items[time_idx];
+                let node = point.1.iter().find(|(v, _)| v.name() == Arc::from("2"));
+                node.map_or(0.0, |(_, val)| *val)
             };
 
             let initial_v = get_v2(0);
@@ -918,6 +920,7 @@ fn test_timestep_adjustment() {
     let variables = vec![branch_1, node_1, node_2];
 
     let sim = Simulation {
+        subcircuits: vec![],
         commands: vec![SimulationCommand::Tran(0.00001, 0.005)], // Small timestep
         options: vec![],
         elements,
@@ -988,6 +991,7 @@ fn test_adjust_timestep_increases_on_fast_convergence() {
     let variables = vec![branch_1, node_1];
 
     let sim = Simulation {
+        subcircuits: vec![],
         commands: vec![SimulationCommand::Op],
         options: vec![],
         elements,
@@ -1056,6 +1060,7 @@ fn test_adjust_timestep_decreases_on_slow_convergence() {
     let variables = vec![branch_1, node_1];
 
     let sim = Simulation {
+        subcircuits: vec![],
         commands: vec![SimulationCommand::Op],
         options: vec![],
         elements,
@@ -1123,6 +1128,7 @@ fn test_adjust_timestep_clamped_to_minimum() {
     let variables = vec![branch_1, node_1];
 
     let sim = Simulation {
+        subcircuits: vec![],
         commands: vec![SimulationCommand::Op],
         options: vec![],
         elements,
@@ -1182,6 +1188,7 @@ fn test_adjust_timestep_clamped_to_maximum() {
     let variables = vec![branch_1, node_1];
 
     let sim = Simulation {
+        subcircuits: vec![],
         commands: vec![SimulationCommand::Op],
         options: vec![],
         elements,
@@ -1285,6 +1292,7 @@ fn test_update_capacitor_voltages_stores() {
     let variables = vec![branch_1, node_1];
 
     let sim = Simulation {
+        subcircuits: vec![],
         commands: vec![SimulationCommand::Op],
         options: vec![],
         elements,
@@ -1305,18 +1313,21 @@ fn test_update_capacitor_voltages_stores() {
     simulator.update_capacitor_voltages(&solution);
 
     // Then: capacitor's previous_voltage should be updated
-    // Extract capacitor from elements and check
-    for element in &simulator.elements {
-        if let Element::Capacitor(cap) = element {
-            // Capacitor is connected between node_1 (5V) and ground (0V)
-            // So previous_voltage should be ~5V
+    // Capacitor is connected between node_1 (5V) and ground (0V), so ~5V
+    simulator
+        .elements
+        .iter()
+        .filter_map(|element| match element {
+            Element::Capacitor(cap) => Some(cap),
+            _ => None,
+        })
+        .for_each(|cap| {
             assert!(
                 (cap.previous_voltage() - 5.0).abs() < 0.1,
                 "Capacitor voltage should be ~5V, got {}",
                 cap.previous_voltage()
             );
-        }
-    }
+        });
 }
 
 /// Update Inductor Currents - Stores Current Test
@@ -1354,6 +1365,7 @@ fn test_update_inductor_currents_stores() {
     let variables = vec![branch_1, node_1];
 
     let sim = Simulation {
+        subcircuits: vec![],
         commands: vec![SimulationCommand::Op],
         options: vec![],
         elements,
@@ -1375,21 +1387,24 @@ fn test_update_inductor_currents_stores() {
     simulator.update_inductor_currents(&solution, &delta_t);
 
     // Then: inductor's previous_current should be updated
-    for element in &simulator.elements {
-        if let Element::Inductor(ind) = element {
-            // At DC, inductor is short, current flows through the circuit
-            // Current should be non-zero (actual value depends on circuit)
+    // At DC, inductor is short, so current flows and should be non-zero
+    simulator
+        .elements
+        .iter()
+        .filter_map(|element| match element {
+            Element::Inductor(ind) => Some(ind),
+            _ => None,
+        })
+        .for_each(|ind| {
             assert!(
                 ind.previous_current().is_finite(),
                 "Inductor current should be finite, got {}",
                 ind.previous_current()
             );
-            // Current should be non-zero
             assert!(
                 ind.previous_current().abs() > 0.001,
                 "Inductor current should be non-zero, got {}",
                 ind.previous_current()
             );
-        }
-    }
+        });
 }

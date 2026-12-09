@@ -37,6 +37,7 @@ fn init_sim_rsparse() {
     let variables = vec![branch_1, node_1];
 
     let sim = Simulation {
+        subcircuits: vec![],
         commands,
         options,
         elements,
@@ -115,6 +116,7 @@ fn init_sim_faer() {
     let variables = vec![branch_1, node_1];
 
     let sim = Simulation {
+        subcircuits: vec![],
         commands,
         options,
         elements,
@@ -193,6 +195,7 @@ fn init_sim_nalgebra() {
     let variables = vec![branch_1, node_1];
 
     let sim = Simulation {
+        subcircuits: vec![],
         commands,
         options,
         elements,
@@ -272,6 +275,7 @@ fn test_vsource_sin_op() {
     let variables = vec![branch_1, node_1];
 
     let sim = Simulation {
+        subcircuits: vec![],
         commands,
         options,
         elements,
@@ -324,7 +328,6 @@ fn test_vsource_sin_op() {
 }
 
 /// Assign a measured variable value to the matching probe.
-
 /// Circuit Without Nonlinear Elements Test
 ///
 /// **Given** a purely linear circuit (resistors and voltage sources only)
@@ -364,6 +367,7 @@ fn test_linear_circuit_without_nonlinear_elements() {
     let variables = vec![branch_1, node_1, node_2];
 
     let sim = Simulation {
+        subcircuits: vec![],
         commands: vec![SimulationCommand::Op],
         options: vec![],
         elements,
@@ -432,12 +436,14 @@ fn test_initial_guess_diode_circuit() {
             n: 1.0,    // n
             rs: None,
         }),
+        None, // model_name
     ));
 
     let elements = vec![vsource, resistor, diode];
     let variables = vec![branch_1, node_1, node_2];
 
     let sim = Simulation {
+        subcircuits: vec![],
         commands: vec![SimulationCommand::Op],
         options: vec![],
         elements,
@@ -500,6 +506,7 @@ fn test_convergence_detection() {
     let variables = vec![branch_1, node_1];
 
     let sim = Simulation {
+        subcircuits: vec![],
         commands: vec![SimulationCommand::Op],
         options: vec![],
         elements,
@@ -562,6 +569,7 @@ fn test_find_op_linear_circuit_takes_direct_solve_path() {
     let variables = vec![branch_1, node_1, node_2];
 
     let sim = Simulation {
+        subcircuits: vec![],
         commands: vec![SimulationCommand::Op],
         options: vec![],
         elements,
@@ -629,12 +637,14 @@ fn test_find_op_nonlinear_circuit_takes_newton_path() {
         Some(node_2.clone()),
         None,
         None,
+        None, // model_name
     ));
 
     let elements = vec![vsource, resistor, diode];
     let variables = vec![branch_1, node_1, node_2];
 
     let sim = Simulation {
+        subcircuits: vec![],
         commands: vec![SimulationCommand::Op],
         options: vec![],
         elements,
@@ -697,6 +707,7 @@ fn test_has_nonlinear_elements_detection() {
     ));
 
     let linear_sim = Simulation {
+        subcircuits: vec![],
         commands: vec![SimulationCommand::Op],
         options: vec![],
         elements: vec![vsource, resistor],
@@ -729,9 +740,11 @@ fn test_has_nonlinear_elements_detection() {
         Some(node_2.clone()),
         None,
         None,
+        None, // model_name
     ));
 
     let nonlinear_sim = Simulation {
+        subcircuits: vec![],
         commands: vec![SimulationCommand::Op],
         options: vec![],
         elements: vec![vsource2, diode],
@@ -767,6 +780,7 @@ fn test_add_var_name_preserves_association() {
     let solution = vec![1.0, 2.0, 3.0];
 
     let sim = Simulation {
+        subcircuits: vec![],
         commands: vec![SimulationCommand::Op],
         options: vec![],
         elements: vec![],
@@ -823,6 +837,7 @@ fn test_has_converged_correctly_detects() {
     let variables = vec![branch_1, node_1];
 
     let sim = Simulation {
+        subcircuits: vec![],
         commands: vec![SimulationCommand::Op],
         options: vec![
             SimulationOption::AbsTol(1e-6),
@@ -877,7 +892,6 @@ fn test_node_voltage_handles_ground() {
     let x_vec = vec![0.0, 5.0, 10.0];
 
     let node_1 = Variable::new(Arc::from("1"), Unit::Volt, 1);
-    let _node_2 = Variable::new(Arc::from("2"), Unit::Volt, 2);
 
     // When: node_voltage is called with Some node
     let v1 = Simulator::<FaerSolver>::node_voltage(Some(&node_1), &x_vec);

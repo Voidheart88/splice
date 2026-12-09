@@ -221,11 +221,14 @@ impl Bjt0Bundle {
         self.ac_mode.is_some()
     }
 
-    /// Compute small-signal hybrid-π parameters at operating point
+    /// Compute small-signal hybrid-π parameters at operating point.
+    ///
+    /// The operating-point voltages are part of the call signature but the
+    /// simplified hybrid-π model derives its parameters from the currents.
     pub fn small_signal_params(
         &self,
-        _v_be: Numeric,
-        _v_ce: Numeric,
+        _: Numeric,
+        _: Numeric,
         i_c: Numeric,
         i_b: Numeric,
     ) -> BJTACParams {

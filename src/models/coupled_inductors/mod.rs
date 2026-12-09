@@ -210,11 +210,6 @@ impl CoupledInductorsBundle {
             return Pairs::new(&[]);
         }
 
-        let _node0_idx1 = self.node0_idx1.unwrap();
-        let _node1_idx1 = self.node1_idx1.unwrap();
-        let _node0_idx2 = self.node0_idx2.unwrap();
-        let _node1_idx2 = self.node1_idx2.unwrap();
-
         // For transient simulation, the current contributions depend on the previous currents
         // and the mutual inductance. However, we need access to the previous voltages and
         // the time step to calculate the correct contributions.

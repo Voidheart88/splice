@@ -1,4 +1,4 @@
-# set shell := ["powershell.exe", "-NoLogo", "-Command"]
+set shell := ["powershell.exe", "-NoLogo", "-Command"]
 check:
     cargo fmt
     cargo clippy --all-targets --all-features -- -D warnings -D clippy::nursery
@@ -8,4 +8,11 @@ check:
 
 check-performance:
     cargo fmt
+    cargo bench
+
+check-mutants: # This WILL Take hours
+    cargo fmt
+    cargo test
+    cargo mutants
+
     

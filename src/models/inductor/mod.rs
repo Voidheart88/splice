@@ -25,7 +25,7 @@ pub struct InductorBundle {
     /// This stores the voltage from the last time step for proper integration
     pub previous_voltage: Numeric,
     /// History of currents for multi-step integration methods (BDF)
-    /// history[0] = most recent, history[1] = previous, etc.
+    /// `history[0]` = most recent, `history[1]` = previous, etc.
     pub current_history: Vec<Numeric>,
 }
 
@@ -170,7 +170,7 @@ impl InductorBundle {
     /// Returns the pairs representing the right-hand side (RHS) for transient simulation.
     /// Backward Euler companion model: I_k = I_{k-1} + (dt/L) * V_k.
     /// With G_eq = dt/L, the history current source contributes +-I_{k-1} to RHS.
-    pub fn pairs(&self, _delta_t: &Numeric) -> Pairs<Numeric, 2> {
+    pub fn pairs(&self, _: &Numeric) -> Pairs<Numeric, 2> {
         let i_prev = self.previous_current;
 
         let node0_idx = if let Some(idx) = self.node0_idx() {
@@ -224,7 +224,7 @@ impl InductorBundle {
 
     /// Returns the pairs representing the right-hand side (RHS) for BDF integration.
     /// History current source contribution: +-I_hist.
-    pub fn pairs_bdf(&self, _delta_t: &Numeric) -> Pairs<Numeric, 2> {
+    pub fn pairs_bdf(&self, _: &Numeric) -> Pairs<Numeric, 2> {
         let i_hist = if !self.current_history.is_empty() {
             self.current_history[0]
         } else {

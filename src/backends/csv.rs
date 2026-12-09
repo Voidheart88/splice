@@ -95,15 +95,9 @@ impl CsvBackend {
         // outer value repeats once per inner value.
         let inner_len = second.map_or(1, |(_, values)| values.len().max(1));
         data.data.iter().enumerate().for_each(|(i, row)| {
-            let mut values = vec![format!(
-                "{}",
-                sweep_values.get(i / inner_len).unwrap_or(&0.0)
-            )];
+            let mut values = vec![sweep_values.get(i / inner_len).unwrap_or(&0.0).to_string()];
             if let Some((_, inner_values)) = second {
-                values.push(format!(
-                    "{}",
-                    inner_values.get(i % inner_len).unwrap_or(&0.0)
-                ));
+                values.push(inner_values.get(i % inner_len).unwrap_or(&0.0).to_string());
             }
             values.extend(row.iter().map(|v| format!("{v}")));
             println!("{}", values.join(","));

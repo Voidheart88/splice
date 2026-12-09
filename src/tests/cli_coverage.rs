@@ -234,12 +234,10 @@ C1 1 2 1u
         Solvers::FaerSparse,
     ];
 
-    for solver in solvers {
-        let result = run_simulation(prepared_sim.clone(), solver);
-
+    solvers.into_iter().for_each(|solver| {
         // Then: may succeed or fail depending on solver
         // The key is exercising the error path
-        match result {
+        match run_simulation(prepared_sim.clone(), solver) {
             Ok(_) => {
                 // Some solvers handle singular matrices gracefully
             }
@@ -247,7 +245,7 @@ C1 1 2 1u
                 // Error as expected for ill-posed circuit
             }
         }
-    }
+    });
 }
 
 /// Test simulation succeeds with valid circuit
@@ -391,16 +389,16 @@ fn test_backend_creation_succeeds() {
     use crate::backends::{CsvBackend, HtmlBackend, PlotBackend, RawBackend};
 
     // Test CSV backend
-    let _csv_backend = CsvBackend::new();
+    CsvBackend::new();
 
     // Test Raw backend
-    let _raw_backend = RawBackend::new("raw".into(), "output".into());
+    RawBackend::new("raw".into(), "output".into());
 
     // Test Plot backend
-    let _plot_backend = PlotBackend::new("plots".into(), "output".into());
+    PlotBackend::new("plots".into(), "output".into());
 
     // Test Html backend
-    let _html_backend = HtmlBackend::new("reports".into(), "Simulation Report: output".into());
+    HtmlBackend::new("reports".into(), "Simulation Report: output".into());
 }
 
 // ============================================================================
@@ -504,22 +502,20 @@ fn test_all_solver_variants() {
         Solvers::FaerSparse,
     ];
 
-    for solver in &solvers {
-        match solver {
-            Solvers::Rsparse => {
-                // Rsparse arm
-            }
-            Solvers::Nalgebra => {
-                // Nalgebra arm
-            }
-            Solvers::Faer => {
-                // Faer arm
-            }
-            Solvers::FaerSparse => {
-                // FaerSparse arm
-            }
+    solvers.iter().for_each(|solver| match solver {
+        Solvers::Rsparse => {
+            // Rsparse arm
         }
-    }
+        Solvers::Nalgebra => {
+            // Nalgebra arm
+        }
+        Solvers::Faer => {
+            // Faer arm
+        }
+        Solvers::FaerSparse => {
+            // FaerSparse arm
+        }
+    });
 }
 
 /// Test all frontend variants are handled
@@ -543,28 +539,26 @@ fn test_all_frontend_variants() {
         Frontends::Select,
     ];
 
-    for frontend in &frontends {
-        match frontend {
-            Frontends::Spice => {
-                // Spice arm
-            }
-            Frontends::Yaml => {
-                // Yaml arm
-            }
-            Frontends::Json => {
-                // Json arm
-            }
-            Frontends::Network => {
-                // Network arm
-            }
-            Frontends::Kicad => {
-                // Kicad arm
-            }
-            Frontends::Select => {
-                // Select arm
-            }
+    frontends.iter().for_each(|frontend| match frontend {
+        Frontends::Spice => {
+            // Spice arm
         }
-    }
+        Frontends::Yaml => {
+            // Yaml arm
+        }
+        Frontends::Json => {
+            // Json arm
+        }
+        Frontends::Network => {
+            // Network arm
+        }
+        Frontends::Kicad => {
+            // Kicad arm
+        }
+        Frontends::Select => {
+            // Select arm
+        }
+    });
 }
 
 /// Test all backend variants are handled
@@ -589,23 +583,21 @@ fn test_all_backend_variants() {
         Backends::Html,
     ];
 
-    for backend in &backends {
-        match backend {
-            Backends::Csv => {
-                // Csv arm
-            }
-            Backends::Raw => {
-                // Raw arm
-            }
-            Backends::Plot => {
-                // Plot arm
-            }
-            Backends::Network => {
-                // Network arm
-            }
-            Backends::Html => {
-                // Html arm
-            }
+    backends.iter().for_each(|backend| match backend {
+        Backends::Csv => {
+            // Csv arm
         }
-    }
+        Backends::Raw => {
+            // Raw arm
+        }
+        Backends::Plot => {
+            // Plot arm
+        }
+        Backends::Network => {
+            // Network arm
+        }
+        Backends::Html => {
+            // Html arm
+        }
+    });
 }

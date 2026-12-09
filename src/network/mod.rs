@@ -42,21 +42,19 @@ pub fn network_loop(solver: Solvers) {
 
     info!("Network server listening on {addr}");
 
-    // Server loop: inherently stateful and infinite - kept as imperative pattern
-    // This is the standard TCP server pattern for accepting connections
-    for stream_res in listener.incoming() {
+    // Server loop: runs forever, handling each incoming connection.
+    listener.incoming().for_each(|stream_res| {
         let stream = match stream_res {
             Ok(s) => s,
             Err(e) => {
                 error!("Accept error: {e}");
-                continue;
+                return;
             }
         };
-
         if let Err(e) = handle_network_connection(stream, solver) {
             error!("Connection handling error: {e}");
         }
-    }
+    });
 }
 
 /// Handle a single network connection with request-response pattern
@@ -139,6 +137,7 @@ impl TryFrom<SerdeCircuit> for Simulation {
             commands,
             options,
             variables,
+            subcircuits: vec![],
         })
     }
 }

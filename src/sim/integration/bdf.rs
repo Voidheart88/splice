@@ -12,14 +12,13 @@ use crate::spot::{NUMERIC_ZERO, Numeric};
 /// - etc.
 ///
 /// For circuit simulation, we need to store history values for:
-/// - Capacitor voltages: `V_prev`[0] = most recent, `V_prev`[1] = previous, etc.
-/// - Inductor currents: `I_prev`[0] = most recent, `I_prev`[1] = previous, etc.
+/// - Capacitor voltages: `V_prev[0]` = most recent, `V_prev[1]` = previous, etc.
+/// - Inductor currents: `I_prev[0]` = most recent, `I_prev[1]` = previous, etc.
 ///
 /// The history array stores values in reverse chronological order:
-/// history[0] = value at t
-/// history[1] = value at t-dt
-/// history[2] = value at t-2*dt
-/// etc.
+/// - `history[0]` = value at t
+/// - `history[1]` = value at t-dt
+/// - `history[2]` = value at t-2*dt
 #[derive(Debug, Clone)]
 pub struct BDF {
     delta_t: Numeric,
@@ -168,22 +167,14 @@ impl IntegrationMethod for BDF {
         (self.delta_t * Self::bdf_coefficients(self.order)[0]) / inductance
     }
 
-    fn capacitor_history_current(
-        &self,
-        _capacitance: Numeric,
-        _previous_voltage: Numeric,
-    ) -> Numeric {
+    fn capacitor_history_current(&self, _: Numeric, _: Numeric) -> Numeric {
         // For BDF, the history contribution is calculated using capacitor_history_contribution
         // This is a simplified version that returns 0 - the actual history contribution
         // is handled by the BDF-specific method
         0.0
     }
 
-    fn inductor_history_current(
-        &self,
-        _inductance: Numeric,
-        _previous_current: Numeric,
-    ) -> Numeric {
+    fn inductor_history_current(&self, _: Numeric, _: Numeric) -> Numeric {
         0.0
     }
 

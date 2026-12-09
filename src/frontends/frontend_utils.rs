@@ -11,12 +11,17 @@
 //!
 //! # Example
 //!
-//! ```no_run
-//! // Use VariableBuilder for consistent variable creation
-//! // let mut builder = VariableBuilder::new();
-//! // let mut variables = Vec::new();
-//! // let mut var_map: HashMap<Arc<str>, usize> = HashMap::new();
-//! // let var = builder.get_or_create("V(1)", Unit::Volt, &mut variables, &mut var_map);
+//! Use VariableBuilder for consistent variable creation:
+//!
+//! ```ignore
+//! # use splice::frontends::frontend_utils::VariableBuilder;
+//! # use crate::models::{Unit, Variable};
+//! # use std::collections::HashMap;
+//! # use std::sync::Arc;
+//! let mut builder = VariableBuilder::new();
+//! let mut variables = Vec::new();
+//! let mut var_map: HashMap<Arc<str>, usize> = HashMap::new();
+//! let var = builder.get_or_create("V(1)", Unit::Volt, &mut variables, &mut var_map);
 //! ```
 
 use std::collections::HashMap;
@@ -32,21 +37,24 @@ use crate::models::{Element, Unit, Variable};
 ///
 /// # Example
 ///
-/// ```no_run
-/// // Use VariableBuilder for consistent variable creation
-/// // let mut builder = VariableBuilder::new();
+/// Use VariableBuilder for consistent variable creation:
 ///
-/// // Get or create a single variable
-/// // let mut variables = Vec::new();
-/// // let mut var_map: HashMap<Arc<str>, usize> = HashMap::new();
-/// // let var = builder.get_or_create("V(1)", Unit::Volt, &mut variables, &mut var_map);
+/// ```ignore
+/// # use splice::frontends::frontend_utils::VariableBuilder;
+/// # use crate::models::Unit;
+/// # use std::collections::HashMap;
+/// # use std::sync::Arc;
+/// let mut builder = VariableBuilder::new();
 ///
-/// // Get or create multiple variables at once
-/// // let (var1, var2) = builder.get_pair(
-/// //     "V(1)", "V(2)",
-/// //     Unit::Volt,
-/// //     &mut variables, &mut var_map,
-/// // );
+/// let mut variables = Vec::new();
+/// let mut var_map: HashMap<Arc<str>, usize> = HashMap::new();
+/// let var = builder.get_or_create("V(1)", Unit::Volt, &mut variables, &mut var_map);
+///
+/// let (var1, var2) = builder.get_pair(
+///     "V(1)", "V(2)",
+///     Unit::Volt,
+///     &mut variables, &mut var_map,
+/// );
 /// ```
 pub struct VariableBuilder {
     next_index: usize,
@@ -217,6 +225,7 @@ pub const fn build_simulation(
         variables,
         commands,
         options,
+        subcircuits: vec![],
     }
 }
 

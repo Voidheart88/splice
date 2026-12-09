@@ -8,6 +8,7 @@ use std::sync::Arc;
 use num::{One, Zero};
 
 use super::*;
+use crate::frontends::spice::ModelParams;
 use crate::models::terminal_utils::match_two_terminal;
 use crate::spot::*;
 
@@ -19,6 +20,7 @@ pub struct DiodeBundle {
     cathode: Option<Variable>,
     value: DiodeOptions,
     ac_mode: Option<Numeric>, // Small-signal conductance (None = nonlinear mode)
+    model_name: Option<Arc<str>>,
 }
 
 /// An struct representing possible Diode options.
@@ -83,11 +85,24 @@ impl DiodeBundle {
     /// # Returns
     ///
     /// A new `DiodeBundle` object.
+    ///
+    /// # Arguments
+    ///
+    /// * `name` - The name of the diode bundle.
+    /// * `anode` - The name of the first node.
+    /// * `cathode` - The name of the second node.
+    /// * `value` - The value of the diode.
+    /// * `model_name` - Optional model name from `.model` directive.
+    ///
+    /// # Returns
+    ///
+    /// A new `DiodeBundle` object.
     pub fn new(
         name: Arc<str>,
         anode: Option<Variable>,
         cathode: Option<Variable>,
         value: Option<DiodeOptions>,
+        model_name: Option<Arc<str>>,
     ) -> Self {
         let value = value.unwrap_or_default();
 
@@ -97,6 +112,7 @@ impl DiodeBundle {
             cathode,
             value,
             ac_mode: None,
+            model_name,
         }
     }
 
@@ -129,13 +145,12 @@ impl DiodeBundle {
     ///
     /// # Arguments
     ///
-    /// * `v_d` - Diode voltage (V)
-    /// * `i_d` - Diode current (A)
+    /// * `i_d` - Diode current (A); the voltage argument is kept for API stability
     ///
     /// # Returns
     ///
     /// Small-signal conductance in Siemens
-    pub fn small_signal_conductance(&self, _v_d: Numeric, i_d: Numeric) -> Numeric {
+    pub fn small_signal_conductance(&self, _: Numeric, i_d: Numeric) -> Numeric {
         if i_d > Numeric::from(1e-12) {
             // Forward bias: g_d = I_D / V_T
             i_d / UT
@@ -252,6 +267,23 @@ impl DiodeBundle {
     /// Returns the diode options
     pub const fn options(&self) -> &DiodeOptions {
         &self.value
+    }
+
+    /// Returns the model name if a `.model` directive was found
+    pub fn model_name(&self) -> Option<&Arc<str>> {
+        self.model_name.as_ref()
+    }
+
+    /// Resolve model parameters from the model registry.
+    /// If a model name is set and found in the registry, overrides `value.is` and `value.n`.
+    /// Called once during simulation setup, NOT inside `triples()` (performance critical path).
+    pub fn resolve_model(&mut self, model_registry: &HashMap<String, ModelParams>) {
+        if let Some(model_name) = &self.model_name
+            && let Some(model_params) = model_registry.get(model_name.as_ref())
+        {
+            self.value.is = model_params.is;
+            self.value.n = model_params.n;
+        }
     }
 }
 

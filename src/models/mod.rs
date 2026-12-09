@@ -527,7 +527,7 @@ impl Element {
     }
 
     /// Returns the AC pairs of the element, if applicable.
-    pub(crate) fn get_ac_pairs(&self, _freq: Numeric) -> Option<Pairs<ComplexNumeric, 2>> {
+    pub(crate) fn get_ac_pairs(&self, _: Numeric) -> Option<Pairs<ComplexNumeric, 2>> {
         match self {
             Self::Diode(_) => None,
             Self::Mos0(_) => None,

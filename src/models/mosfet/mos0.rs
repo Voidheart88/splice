@@ -107,12 +107,15 @@ impl Mos0Bundle {
         self.ac_mode.is_some()
     }
 
-    /// Compute small-signal parameters at operating point
+    /// Compute small-signal parameters at operating point.
+    ///
+    /// The body-source voltage is part of the call signature but the
+    /// simplified model uses a constant body transconductance.
     pub fn small_signal_params(
         &self,
         v_gs: Numeric,
         v_ds: Numeric,
-        _v_bs: Numeric,
+        _: Numeric,
         i_d: Numeric,
     ) -> MOSFETACParams {
         let v_overdrive = v_gs - self.options.vt0;

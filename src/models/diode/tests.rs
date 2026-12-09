@@ -17,6 +17,7 @@ fn test_new_diode_bundle() {
         Some(Variable::new(Arc::from("Node0"), Unit::Volt, 0)),
         Some(Variable::new(Arc::from("Node1"), Unit::Volt, 1)),
         Some(DiodeOptions::default()),
+        None, // model_name
     );
 
     // Then: the name, triples count, pairs count, and options are correct
@@ -43,6 +44,7 @@ fn test_name() {
         Some(Variable::new(Arc::from("Node0"), Unit::Volt, 0)),
         Some(Variable::new(Arc::from("Node1"), Unit::Volt, 1)),
         Some(DiodeOptions::default()),
+        None, // model_name
     );
 
     // Then: the name is correctly set to "DiodeBundle2"
@@ -66,6 +68,7 @@ fn test_triples() {
         Some(Variable::new(Arc::from("Node0"), Unit::Volt, 0)),
         Some(Variable::new(Arc::from("Node1"), Unit::Volt, 1)),
         Some(DiodeOptions::default()),
+        None, // model_name
     );
 
     // Then: it contains 4 entries (full 2x2 matrix)
@@ -85,6 +88,7 @@ fn test_pairs() {
         Some(Variable::new(Arc::from("Node0"), Unit::Volt, 0)),
         Some(Variable::new(Arc::from("Node1"), Unit::Volt, 1)),
         Some(DiodeOptions::default()),
+        None, // model_name
     );
 
     // When: the pairs (RHS contributions) are generated
@@ -105,6 +109,7 @@ fn test_pairs2() {
         Some(Variable::new(Arc::from("Node0"), Unit::Volt, 0)),
         None,
         Some(DiodeOptions::default()),
+        None, // model_name
     );
 
     // When: the pairs (RHS contributions) are generated
@@ -125,6 +130,7 @@ fn test_pairs3() {
         None,
         Some(Variable::new(Arc::from("Node0"), Unit::Volt, 0)),
         Some(DiodeOptions::default()),
+        None, // model_name
     );
 
     // When: the pairs (RHS contributions) are generated

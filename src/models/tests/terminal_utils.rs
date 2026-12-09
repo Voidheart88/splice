@@ -37,7 +37,7 @@ fn test_two_terminal_first() {
     let result = match_two_terminal(
         Some(0),
         None,
-        |_a, _c| "Both".to_string(),
+        |_, _| "Both".to_string(),
         |a| format!("First: {}", a),
         |_| "Second".to_string(),
         || "None".to_string(),

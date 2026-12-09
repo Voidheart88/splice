@@ -179,6 +179,8 @@ pub struct Simulation {
     pub options: Vec<SimulationOption>,
     pub elements: Vec<Element>,
     pub variables: Vec<Variable>,
+    /// Parsed subcircuit definitions from `.subckt` / `.ends` directives
+    pub subcircuits: Vec<crate::frontends::spice::SubCircuit>,
 }
 
 /// The Frontend trait defines the interface between the choosen frontend

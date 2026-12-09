@@ -45,6 +45,7 @@ fn test_ac_rc_cutoff_frequency() {
     let variables = vec![branch_1, node_1, node_2];
 
     let sim = Simulation {
+        subcircuits: vec![],
         commands,
         options,
         elements,

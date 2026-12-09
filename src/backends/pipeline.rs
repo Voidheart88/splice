@@ -11,12 +11,13 @@
 //!
 //! # Example
 //!
-//! ```no_run
-//! // Transform results to output data using prepare_output()
-//! // let results: SimulationResults = /* ... */;
-//! // let output_data = prepare_output(&results)?;
+//! Transform results to output data and write using a backend:
 //!
-//! // Write using backend
+//! ```ignore
+//! # use splice::backends::pipeline::prepare_output;
+//! # use splice::sim::simulation_result::SimulationResults;
+//! let results: SimulationResults = /* ... */;
+//! let output_data = prepare_output(&results)?;
 //! // backend.output_data(output_data)?;
 //! ```
 
@@ -54,7 +55,7 @@ pub struct OutputData {
     /// Variables being output (with their units)
     pub variables: Vec<OutputVariable>,
 
-    /// Data points (2D array: [point][variable])
+    /// Data points (2D array: `[point][variable]`)
     pub data: Vec<Vec<Numeric>>,
 
     /// Optional metadata (frequencies for AC, time points for TRAN, etc.)
@@ -154,14 +155,17 @@ impl OutputData {
 ///
 /// # Example
 ///
-/// ```no_run
-/// // Transform simulation results to output data
-/// // let results = simulator.run()?;
-/// // let output_data = prepare_output(&results);
+/// Transform simulation results to output data:
 ///
-/// // for data in output_data {
-/// //     backend.output_data(data)?;
-/// // }
+/// ```ignore
+/// # use splice::backends::pipeline::prepare_output;
+/// # use splice::sim::simulation_result::SimulationResults;
+/// let results = /* simulator.run()? */;
+/// let output_data = prepare_output(&results);
+///
+/// for data in output_data {
+///     // backend.output_data(data)?;
+/// }
 /// ```
 pub fn prepare_output(results: &SimulationResults) -> Vec<OutputData> {
     results

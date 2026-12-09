@@ -216,7 +216,7 @@ pub fn validate_solver_result(
         .iter()
         .zip(expected.iter())
         .enumerate()
-        .find(|(_idx, (sol, exp))| {
+        .find(|(_, (sol, exp))| {
             let abs_error = (**sol - **exp).abs();
             let rel_error = abs_error / exp.abs().max(1e-15);
             !(abs_error < ABS_TOLERANCE || rel_error < REL_TOLERANCE)

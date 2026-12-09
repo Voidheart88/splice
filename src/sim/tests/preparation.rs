@@ -16,6 +16,7 @@ use crate::sim::preparation::prepare_simulation;
 fn test_prepare_simulation_without_autotune() {
     // Given: empty simulation
     let sim = Simulation {
+        subcircuits: vec![],
         elements: vec![],
         variables: vec![],
         commands: vec![],
@@ -42,6 +43,7 @@ fn test_prepare_simulation_without_autotune() {
 fn test_prepare_simulation_with_autotune() {
     // Given: empty simulation
     let sim = Simulation {
+        subcircuits: vec![],
         elements: vec![],
         variables: vec![],
         commands: vec![],

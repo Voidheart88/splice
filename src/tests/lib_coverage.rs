@@ -72,6 +72,7 @@ fn test_run_sim_for_benchmark_with_invalid_circuit() {
     );
 
     let sim = Simulation {
+        subcircuits: vec![],
         commands: vec![SimulationCommand::Ac(100.0, 10000.0, 10, ACMode::Dec)],
         options: vec![],
         elements: vec![Element::Bjt1(bjt1)],
@@ -133,44 +134,45 @@ V1 in 0 5
 
     // And: verify we can extract meaningful voltage values
     // This proves the results are not just Default::default()
-    let mut found_voltage = false;
-    for sim_result in &results.results {
-        if let crate::sim::simulation_result::Sim::Op(vars) = sim_result {
-            for (var, value) in vars {
-                // Verify voltage values are finite and reasonable
-                assert!(
-                    value.is_finite(),
-                    "voltage at '{}' should be finite, got {}",
-                    var.name(),
-                    value
-                );
+    let op_nodes: Vec<_> = results
+        .results
+        .iter()
+        .filter_map(|sim_result| match sim_result {
+            crate::sim::simulation_result::Sim::Op(vars) => Some(vars),
+            _ => None,
+        })
+        .flatten()
+        .cloned()
+        .collect();
 
-                // Node "in" should be ~5V (connected to V1)
-                if &var.name()[..] == "in" {
-                    assert!(
-                        (value - 5.0).abs() < 0.1,
-                        "V(in) should be ~5V, got {}",
-                        value
-                    );
-                    found_voltage = true;
-                }
+    // Verify voltage values are finite and reasonable
+    op_nodes.iter().for_each(|(var, value)| {
+        assert!(
+            value.is_finite(),
+            "voltage at '{}' should be finite, got {}",
+            var.name(),
+            value
+        );
+    });
 
-                // Node "out" should be ~2.5V (voltage divider)
-                if &var.name()[..] == "out" {
-                    assert!(
-                        (value - 2.5).abs() < 0.1,
-                        "V(out) should be ~2.5V (voltage divider), got {}",
-                        value
-                    );
-                    found_voltage = true;
-                }
-            }
-        }
-    }
-
+    let node_voltage = |node: &str| {
+        op_nodes
+            .iter()
+            .find(|(var, _)| &var.name()[..] == node)
+            .map(|(_, value)| *value)
+    };
+    // Node "in" should be ~5V (connected to V1) and "out" ~2.5V (voltage divider)
+    let v_in = node_voltage("in").expect("should have found node 'in'");
+    let v_out = node_voltage("out").expect("should have found node 'out'");
     assert!(
-        found_voltage,
-        "should have found at least one expected voltage (in or out)"
+        (v_in - 5.0).abs() < 0.1,
+        "V(in) should be ~5V, got {}",
+        v_in
+    );
+    assert!(
+        (v_out - 2.5).abs() < 0.1,
+        "V(out) should be ~2.5V (voltage divider), got {}",
+        v_out
     );
 }
 
@@ -201,6 +203,7 @@ fn test_run_sim_with_results_with_invalid_circuit() {
     );
 
     let sim = Simulation {
+        subcircuits: vec![],
         commands: vec![SimulationCommand::Ac(100.0, 10000.0, 10, ACMode::Dec)],
         options: vec![],
         elements: vec![Element::Bjt1(bjt1)],
@@ -251,75 +254,70 @@ V1 in 0 5
     let results = result.expect("run_sim_with_results should succeed for valid RC circuit");
 
     // And: results contain transient data with multiple time points
-    let mut found_transient = false;
-    for sim_result in &results.results {
-        if let crate::sim::simulation_result::Sim::Tran(points) = sim_result {
-            assert!(
-                points.len() > 5,
-                "transient should have multiple time points, got {}",
-                points.len()
-            );
-            found_transient = true;
-
-            // And: all voltage values are finite
-            for (_time, vars) in points {
-                for (var, value) in vars {
-                    assert!(
-                        value.is_finite(),
-                        "voltage at '{}' should be finite at t={}",
-                        var.name(),
-                        _time
-                    );
-                }
-            }
-
-            // And: verify capacitor behavior (voltage changes over time)
-            // Note: Initial voltage depends on simulation initial conditions
-            let first_point = points.first().expect("should have first point");
-            let last_point = points.last().expect("should have last point");
-
-            let v_out_first = first_point
-                .1
-                .iter()
-                .find(|(v, _)| &v.name()[..] == "out")
-                .map(|(_, v)| *v);
-            let v_out_last = last_point
-                .1
-                .iter()
-                .find(|(v, _)| &v.name()[..] == "out")
-                .map(|(_, v)| *v);
-
-            if let (Some(v_first), Some(v_last)) = (v_out_first, v_out_last) {
-                // Verify voltages are finite and in reasonable range
-                assert!(
-                    v_first.is_finite(),
-                    "V(out) initial should be finite, got {}",
-                    v_first
-                );
-                assert!(
-                    v_last.is_finite(),
-                    "V(out) final should be finite, got {}",
-                    v_last
-                );
-                // Both should be in 0-5V range for this circuit
-                assert!(
-                    (0.0..=5.5).contains(&v_first),
-                    "V(out) initial should be in [0, 5.5]V, got {}",
-                    v_first
-                );
-                assert!(
-                    (0.0..=5.5).contains(&v_last),
-                    "V(out) final should be in [0, 5.5]V, got {}",
-                    v_last
-                );
-            }
-        }
-    }
-
+    let tran_points: Vec<_> = results
+        .results
+        .iter()
+        .filter_map(|sim_result| match sim_result {
+            crate::sim::simulation_result::Sim::Tran(points) => Some(points),
+            _ => None,
+        })
+        .collect();
     assert!(
-        found_transient,
+        !tran_points.is_empty(),
         "should have found transient analysis results"
     );
+
+    tran_points.iter().for_each(|points| {
+        assert!(
+            points.len() > 5,
+            "transient should have multiple time points, got {}",
+            points.len()
+        );
+
+        // And: all voltage values are finite
+        #[rustfmt::skip]
+        points
+            .iter()
+            .flat_map(|(time, vars)| vars.iter().map(move |(var, value)| (var, value, time)))
+            .for_each(|(var, value, time)| {
+                assert!(value.is_finite(), "voltage at '{}' should be finite at t={}", var.name(), time);
+            });
+
+        // And: verify capacitor behavior (voltage changes over time)
+        // Note: Initial voltage depends on simulation initial conditions
+        let v_out_first = points
+            .first()
+            .and_then(|(_, vars)| vars.iter().find(|(v, _)| &v.name()[..] == "out"))
+            .map(|(_, v)| *v);
+        let v_out_last = points
+            .last()
+            .and_then(|(_, vars)| vars.iter().find(|(v, _)| &v.name()[..] == "out"))
+            .map(|(_, v)| *v);
+
+        // Verify voltages are finite and in a reasonable range (0-5V here)
+        if let (Some(v_first), Some(v_last)) = (v_out_first, v_out_last) {
+            assert!(
+                v_first.is_finite(),
+                "V(out) initial should be finite, got {}",
+                v_first
+            );
+            assert!(
+                v_last.is_finite(),
+                "V(out) final should be finite, got {}",
+                v_last
+            );
+            assert!(
+                (0.0..=5.5).contains(&v_first),
+                "V(out) initial out of range: {}",
+                v_first
+            );
+            assert!(
+                (0.0..=5.5).contains(&v_last),
+                "V(out) final out of range: {}",
+                v_last
+            );
+        }
+    });
 }
 
 /// Test `run_sim_with_results()` with AC analysis
@@ -351,47 +349,53 @@ V1 in 0 0 AC 1
     let results = result.expect("run_sim_with_results should succeed for valid AC circuit");
 
     // And: results contain AC data with frequency sweep
-    let mut found_ac = false;
-    for sim_result in &results.results {
-        if let crate::sim::simulation_result::Sim::Ac(points) = sim_result {
-            assert!(
-                !points.is_empty(),
-                "AC sweep should produce frequency points"
-            );
-            found_ac = true;
+    let ac_points: Vec<_> = results
+        .results
+        .iter()
+        .filter_map(|sim_result| match sim_result {
+            crate::sim::simulation_result::Sim::Ac(points) => Some(points),
+            _ => None,
+        })
+        .collect();
+    assert!(
+        !ac_points.is_empty(),
+        "should have found AC analysis results"
+    );
 
-            // And: all values are finite
-            for (freq, vars) in points {
-                assert!(
-                    freq.is_finite() && *freq > 0.0,
-                    "frequency should be positive and finite, got {}",
-                    freq
-                );
-                for (var, value) in vars {
-                    assert!(
-                        value.re.is_finite() && value.im.is_finite(),
-                        "AC voltage at '{}' should be finite at f={}",
-                        var.name(),
-                        freq
-                    );
-                }
-            }
+    ac_points.iter().for_each(|points| {
+        assert!(
+            !points.is_empty(),
+            "AC sweep should produce frequency points"
+        );
 
-            // And: frequency range matches specification (100 Hz to 10 kHz)
-            let first_freq = points.first().expect("should have first point").0;
-            let last_freq = points.last().expect("should have last point").0;
+        // And: all values are finite
+        #[rustfmt::skip]
+        points
+            .iter()
+            .flat_map(|(freq, vars)| vars.iter().map(move |(var, value)| (var, value, freq)))
+            .for_each(|(var, value, freq)| {
+                assert!(value.re.is_finite() && value.im.is_finite(), "AC voltage at '{}' should be finite at f={}", var.name(), freq);
+            });
+        points.iter().for_each(|(freq, _)| {
             assert!(
-                (first_freq - 100.0).abs() < 10.0,
-                "first frequency should be ~100 Hz, got {}",
-                first_freq
+                freq.is_finite() && *freq > 0.0,
+                "frequency should be positive and finite, got {}",
+                freq
             );
-            assert!(
-                (last_freq - 10000.0).abs() < 1000.0,
-                "last frequency should be ~10 kHz, got {}",
-                last_freq
-            );
-        }
-    }
+        });
 
-    assert!(found_ac, "should have found AC analysis results");
+        // And: frequency range matches specification (100 Hz to 10 kHz)
+        let first_freq = points.first().expect("should have first point").0;
+        let last_freq = points.last().expect("should have last point").0;
+        assert!(
+            (first_freq - 100.0).abs() < 10.0,
+            "first frequency should be ~100 Hz, got {}",
+            first_freq
+        );
+        assert!(
+            (last_freq - 10000.0).abs() < 1000.0,
+            "last frequency should be ~10 kHz, got {}",
+            last_freq
+        );
+    });
 }

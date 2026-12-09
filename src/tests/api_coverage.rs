@@ -269,23 +269,22 @@ V1 in 0 5
     );
 
     // And: all voltage values should be finite
-    for (time, voltage) in &points {
+    points.iter().for_each(|(time, voltage)| {
         assert!(
             voltage.is_finite(),
             "transient voltage should be finite at t={time}, got {voltage}"
         );
         assert!(time.is_finite(), "time should be finite, got {time}");
-    }
+    });
 
     // And: time values should be monotonically increasing (non-decreasing)
-    let mut prev_time = -1.0;
-    for (time, _) in &points {
+    points.windows(2).for_each(|pair| {
+        let (prev_time, time) = (pair[0].0, pair[1].0);
         assert!(
-            *time >= prev_time,
+            time >= prev_time,
             "time should be monotonically increasing: {prev_time} -> {time}"
         );
-        prev_time = *time;
-    }
+    });
 
     // And: verify correct node values (kills "replace == with !=" mutant)
     // Node "out" is connected to 5V source through resistor
@@ -389,7 +388,7 @@ V1 in 0 0 AC 1
 
     // And: all frequency values should be positive and finite
     // And: all complex voltages should be finite
-    for (freq, voltage) in &points {
+    points.iter().for_each(|(freq, voltage)| {
         assert!(
             freq.is_finite() && *freq > 0.0,
             "frequency should be positive and finite, got {freq}"
@@ -404,7 +403,7 @@ V1 in 0 0 AC 1
             "AC voltage imag part should be finite at f={freq}, got {}",
             voltage.im
         );
-    }
+    });
 
     // And: frequency values should span the expected range (100 Hz to 10 kHz)
     let first_freq = points.first().unwrap().0;
@@ -507,12 +506,12 @@ V1 in 0 0
     );
 
     // And: all voltage values should be finite
-    for voltage in &voltages {
+    voltages.iter().for_each(|voltage| {
         assert!(
             voltage.is_finite(),
             "DC voltage should be finite, got {voltage}"
         );
-    }
+    });
 
     // And: voltages should follow voltage divider formula (Vout = Vin/2)
     // With Vin sweeping 0->5V in 1V steps, Vout should be 0->2.5V in 0.5V steps
@@ -522,13 +521,13 @@ V1 in 0 0
         "should have 6 points (0,1,2,3,4,5V sweep)"
     );
 
-    for (i, &voltage) in voltages.iter().enumerate() {
+    voltages.iter().enumerate().for_each(|(i, &voltage)| {
         let expected = (i as f64) * 0.5;
         assert!(
             (voltage - expected).abs() < 0.1,
             "V(out) at step {i} should be ~{expected}V, got {voltage}"
         );
-    }
+    });
 }
 
 /// Test `SimResults::dc()` returns None when no DC data exists
@@ -646,11 +645,11 @@ D1 1 0
         Err(e) => {
             // If it fails, verify error is properly formatted
             let error_str = format!("{e}");
+            let descriptive = ["converge", "iteration", "matrix", "singular"]
+                .iter()
+                .any(|needle| error_str.contains(needle));
             assert!(
-                error_str.contains("converge")
-                    || error_str.contains("iteration")
-                    || error_str.contains("matrix")
-                    || error_str.contains("singular"),
+                descriptive,
                 "error message should be descriptive, got: {error_str}"
             );
         }
@@ -744,11 +743,11 @@ V1 in 0 5
             let error_str = format!("{e:?}");
             // The || to && mutant would misclassify errors with only one keyword
             // We verify the error handling path is valid
+            let descriptive = ["converge", "iteration", "matrix", "singular"]
+                .iter()
+                .any(|needle| error_str.contains(needle));
             assert!(
-                error_str.contains("converge")
-                    || error_str.contains("iteration")
-                    || error_str.contains("matrix")
-                    || error_str.contains("singular"),
+                descriptive,
                 "Error should contain relevant keywords, got: {error_str}"
             );
         }
@@ -916,9 +915,9 @@ C1 2 0 1u
 
     // And: node 1 should be constant 5V (connected to DC source)
     let points_1: Vec<_> = waveform_1.unwrap().collect();
-    for (_, v) in &points_1 {
-        assert!((v - 5.0).abs() < 0.1, "V(1) should be ~5V, got {v}");
-    }
+    points_1
+        .iter()
+        .for_each(|(_, v)| assert!((v - 5.0).abs() < 0.1, "V(1) should be ~5V, got {v}"));
 
     // And: node 2 should charge toward 5V (RC charging)
     // Note: Initial voltage depends on circuit configuration; we verify charging behavior

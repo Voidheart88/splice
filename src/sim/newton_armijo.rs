@@ -25,7 +25,26 @@ use crate::solver::Solver;
 use crate::spot::Numeric;
 use crate::spot::UT;
 use num::{One, Zero};
+use std::ops::ControlFlow;
 use std::time::Instant;
+
+/// Mutable counters accumulated during one Newton solve.
+#[derive(Default)]
+struct NewtonStats {
+    iterations: usize,
+    armijo_steps: usize,
+    difficulty_count: usize,
+    jacobian_time: f64,
+    solve_time: f64,
+    residual_time: f64,
+}
+
+/// Parameters for a single Newton iteration.
+struct NewtonIterationParams {
+    iter: usize,
+    tolerance: Numeric,
+    total_start: Instant,
+}
 
 /// Junction-style limiting of node-voltage changes (cf. SPICE `pnjlim`).
 ///
@@ -170,101 +189,124 @@ impl NewtonArmijo {
         F: Fn(&mut Simulator<SO>, &[Numeric]),
     {
         let mut x = x;
-        let mut difficulty_count = 0;
+        let mut stats = NewtonStats::default();
 
         // Profiling: reset counters for this solve and start timing
         super::newton_profiling::start_profile();
         let total_start = Instant::now();
-        let mut jacobian_time = 0.0;
-        let mut solve_time = 0.0;
-        let mut residual_time = 0.0;
-        let mut iterations = 0;
-        let mut armijo_steps = 0;
 
-        // Main Newton iteration loop - requires early return for convergence/error handling
-        // FIXME: This can easily be written as an iterator
-        for iter in 0..simulator.get_maxiter() {
-            iterations = iter + 1;
+        // Main Newton iteration: stops on convergence or a linear-solve failure.
+        let outcome = (0..simulator.get_maxiter()).try_for_each(|iter| {
+            let params = NewtonIterationParams {
+                iter,
+                tolerance,
+                total_start,
+            };
+            self.newton_step(simulator, &mut x, params, &mut stats, &build_matrices)
+        });
 
-            // Build system matrices at current x using the provided strategy.
-            // Clear first: previous trial evaluations may have left stamps behind.
-            let jacobian_start = Timer::start();
-            simulator.solver.clear_values();
-            build_matrices(simulator, &x);
-            jacobian_time += jacobian_start.elapsed_ms();
-
-            // Compute current residual norm ||F(x)||
-            let residual_start = Timer::start();
-            let residual_norm = simulator.compute_residual_norm(&x);
-            residual_time += residual_start.elapsed_ms();
-
-            // Solve: the solver returns the new solution x_new
-            let solve_start = Timer::start();
-            let x_new = Self::solve_linear(simulator, tolerance)?;
-            solve_time += solve_start.elapsed_ms();
-
-            // Check convergence: step size AND residual must both be small.
-            // The step-size test alone accepts stalled iterations, so require
-            // the residual to be within the absolute tolerance as well.
-            let final_residual = simulator.compute_residual_norm(&x_new);
-            if simulator.has_converged(&x, &x_new) && final_residual <= simulator.get_abstol() {
-                let total_time = total_start.elapsed().as_secs_f64() * 1000.0;
-                super::newton_profiling::update_profile(
-                    iterations,
-                    armijo_steps,
-                    jacobian_time,
-                    solve_time,
-                    residual_time,
-                    total_time,
-                    final_residual,
-                    true,
-                );
-                return Ok(x_new);
-            }
-
-            // Compute Newton direction: d = x_new - x
-            let delta: Vec<Numeric> = x_new
-                .iter()
-                .zip(x.iter())
-                .map(|(&new, &old)| new - old)
-                .collect();
-
-            // Track difficulty
-            difficulty_count += 1;
-
-            // Apply Armijo backtracking for difficult cases or when residual doesn't decrease
-            let (x_next, backtracks) = self.next_iterate(
-                simulator,
-                x_new,
-                difficulty_count > 2,
-                x,
-                delta,
-                residual_norm,
-                &build_matrices,
-            );
-            x = x_next;
-            armijo_steps += backtracks;
+        if let ControlFlow::Break(result) = outcome {
+            return result;
         }
 
+        // Reached the iteration cap without converging.
         let total_time = total_start.elapsed().as_secs_f64() * 1000.0;
         let final_residual = simulator.compute_residual_norm(&x);
-
-        // Update profiling data (failed to converge)
-        super::newton_profiling::update_profile(
-            iterations,
-            armijo_steps,
-            jacobian_time,
-            solve_time,
-            residual_time,
-            total_time,
-            final_residual,
-            false,
-        );
+        Self::update_profile(&stats, total_time, final_residual, false);
 
         Err(SimulatorError::NonConvergentMaxIter {
             max_iter: simulator.get_maxiter(),
             tol: tolerance,
         })
+    }
+
+    /// Run one Newton iteration.
+    ///
+    /// Returns `Break` with the converged solution, or with the solver error
+    /// that stopped the iteration; `Continue` means another iteration is needed.
+    fn newton_step<SO: Solver, F>(
+        &self,
+        simulator: &mut Simulator<SO>,
+        x: &mut Vec<Numeric>,
+        params: NewtonIterationParams,
+        stats: &mut NewtonStats,
+        build_matrices: &F,
+    ) -> ControlFlow<Result<Vec<Numeric>, SimulatorError>>
+    where
+        F: Fn(&mut Simulator<SO>, &[Numeric]),
+    {
+        stats.iterations = params.iter + 1;
+
+        // Build system matrices at current x using the provided strategy.
+        // Clear first: previous trial evaluations may have left stamps behind.
+        let jacobian_start = Timer::start();
+        simulator.solver.clear_values();
+        build_matrices(simulator, x);
+        stats.jacobian_time += jacobian_start.elapsed_ms();
+
+        // Compute current residual norm ||F(x)||
+        let residual_start = Timer::start();
+        let residual_norm = simulator.compute_residual_norm(x);
+        stats.residual_time += residual_start.elapsed_ms();
+
+        // Solve: the solver returns the new solution x_new
+        let solve_start = Timer::start();
+        let x_new = match Self::solve_linear(simulator, params.tolerance) {
+            Ok(solution) => solution,
+            Err(error) => return ControlFlow::Break(Err(error)),
+        };
+        stats.solve_time += solve_start.elapsed_ms();
+
+        // Check convergence: step size AND residual must both be small.
+        // The step-size test alone accepts stalled iterations, so require
+        // the residual to be within the absolute tolerance as well.
+        let final_residual = simulator.compute_residual_norm(&x_new);
+        if simulator.has_converged(x, &x_new) && final_residual <= simulator.get_abstol() {
+            let total_time = params.total_start.elapsed().as_secs_f64() * 1000.0;
+            Self::update_profile(stats, total_time, final_residual, true);
+            return ControlFlow::Break(Ok(x_new));
+        }
+
+        // Compute Newton direction: d = x_new - x
+        let delta: Vec<Numeric> = x_new
+            .iter()
+            .zip(x.iter())
+            .map(|(&new, &old)| new - old)
+            .collect();
+
+        // Track difficulty and apply Armijo backtracking for difficult cases
+        stats.difficulty_count += 1;
+        let (x_next, backtracks) = self.next_iterate(
+            simulator,
+            x_new,
+            stats.difficulty_count > 2,
+            x.as_slice(),
+            delta,
+            residual_norm,
+            build_matrices,
+        );
+        *x = x_next;
+        stats.armijo_steps += backtracks;
+        ControlFlow::Continue(())
+    }
+
+    /// Send the accumulated Newton statistics to the profiling counters.
+    fn update_profile(
+        stats: &NewtonStats,
+        total_time: f64,
+        final_residual: Numeric,
+        converged: bool,
+    ) {
+        super::newton_profiling::update_profile(
+            stats.iterations,
+            stats.armijo_steps,
+            stats.jacobian_time,
+            stats.solve_time,
+            stats.residual_time,
+            total_time,
+            final_residual,
+            converged,
+        );
     }
 
     /// Compute the next iterate, applying Armijo backtracking if the step was difficult.
@@ -275,7 +317,7 @@ impl NewtonArmijo {
         simulator: &mut Simulator<SO>,
         x_new: Vec<Numeric>,
         use_backtrack: bool,
-        x: Vec<Numeric>,
+        x: &[Numeric],
         delta: Vec<Numeric>,
         residual_norm: Numeric,
         build_matrices: &F,
@@ -284,11 +326,11 @@ impl NewtonArmijo {
         F: Fn(&mut Simulator<SO>, &[Numeric]),
     {
         if use_backtrack {
-            self.armijo_backtrack(simulator, &x, &delta, residual_norm, build_matrices)
+            self.armijo_backtrack(simulator, x, &delta, residual_norm, build_matrices)
         } else {
             // Apply junction limiting to the full step as well
             let voltage_mask = simulator.voltage_var_mask();
-            (limit_voltage_changes(&x, &x_new, &voltage_mask), 0)
+            (limit_voltage_changes(x, &x_new, &voltage_mask), 0)
         }
     }
 

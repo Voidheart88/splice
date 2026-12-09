@@ -9,7 +9,7 @@ use std::sync::Arc;
 /// A structure representing a summing block (adder).
 ///
 /// The summer computes a weighted sum of multiple inputs:
-/// output = gain[0] * input[0] + gain[1] * input[1] + ... + gain[n] * input[n]
+/// `output = gain[0] * input[0] + gain[1] * input[1] + ... + gain[n] * input[n]`
 ///
 /// This is useful for combining signals in analog circuit models.
 #[derive(Debug, Clone, PartialEq, PartialOrd)]
@@ -120,7 +120,7 @@ impl SummerBundle {
     /// Returns the pairs representing the vector b (RHS) for the summer.
     ///
     /// For a pure summer, there is no constant term, so b is zero.
-    pub fn pairs(&self, _x_vec: &[Numeric]) -> Pairs<Numeric, 0> {
+    pub fn pairs(&self, _: &[Numeric]) -> Pairs<Numeric, 0> {
         Pairs::new(&[])
     }
 

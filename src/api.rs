@@ -85,6 +85,7 @@ impl Schematic {
     pub const fn new() -> Self {
         Self {
             simulation: frontends::Simulation {
+                subcircuits: vec![],
                 elements: Vec::new(),
                 variables: Vec::new(),
                 commands: Vec::new(),
@@ -594,6 +595,7 @@ pub fn simulate(schematic: &Schematic, options: &SimOptions) -> Result<SimResult
     }
 }
 
+// FIXME: Again you made tests in the wrong place. Use the tests folder for this!!!
 #[cfg(test)]
 mod tests {
     use super::*;

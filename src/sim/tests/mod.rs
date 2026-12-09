@@ -1,6 +1,5 @@
 //! Simulation tests
 
-use std::sync::Arc;
 use crate::SimulationResults;
 use crate::frontends::Simulation;
 use crate::models::{
@@ -15,15 +14,16 @@ use crate::sim::options::{IntegrationMethodEnum, SimulationOption};
 use crate::sim::simulation_result::Sim;
 use crate::solver::{FaerSolver, NalgebraSolver, RSparseSolver, Solver};
 use crate::spot::*;
+use std::sync::Arc;
 
-mod integration;
-mod newton_armijo;
-mod preparation;
-mod simulation_result;
 mod ac;
 mod assembly;
 mod dc;
 mod initial_guess;
+mod integration;
+mod newton_armijo;
 mod op;
 mod options;
+mod preparation;
+mod simulation_result;
 mod tran;

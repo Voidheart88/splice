@@ -90,7 +90,7 @@ impl GainBundle {
 
     /// Returns the pairs representing the vector b for the gain.
     /// For a pure gain, there is no constant term, so b is zero.
-    pub fn pairs(&self, _x_vec: &[Numeric]) -> Pairs<Numeric, 0> {
+    pub fn pairs(&self, _: &[Numeric]) -> Pairs<Numeric, 0> {
         Pairs::new(&[])
     }
 

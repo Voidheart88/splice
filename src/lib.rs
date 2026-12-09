@@ -35,7 +35,7 @@
 //!
 //! # Feature Flags
 //!
-//! - `bench-internals` - Enables benchmark utilities via [`bench_prelude`]
+//! - `bench-internals` - Enables benchmark utilities
 
 // Public API module
 pub mod api;
@@ -136,9 +136,9 @@ pub mod bench_prelude;
 // Regression tests for identified issues
 #[cfg(test)]
 mod tests {
-    pub mod api_coverage;
-    pub mod cli_coverage;
-    pub mod frontends_coverage;
-    pub mod lib_coverage;
-    pub mod regression;
+    pub mod api_coverage; // FIXME: Just put a mod.rs in the tests folder and do this there
+    pub mod cli_coverage; // FIXME: Just put a mod.rs in the tests folder and do this there
+    pub mod frontends_coverage; // FIXME: Just put a mod.rs in the tests folder and do this there
+    pub mod lib_coverage; // FIXME: Just put a mod.rs in the tests folder and do this there
+    pub mod regression; // FIXME: Just put a mod.rs in the tests folder and do this there
 }

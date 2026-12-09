@@ -37,6 +37,7 @@ fn test_generate_initial_guess_vsource() {
     let variables = vec![branch_1, node_1];
 
     let sim = Simulation {
+        subcircuits: vec![],
         commands: vec![SimulationCommand::Op],
         options: vec![],
         elements,
@@ -101,12 +102,14 @@ fn test_generate_initial_guess_diode() {
         Some(node_2.clone()),
         None,
         None,
+        None, // model_name
     ));
 
     let elements = vec![vsource, resistor, diode];
     let variables = vec![branch_1, node_1, node_2];
 
     let sim = Simulation {
+        subcircuits: vec![],
         commands: vec![SimulationCommand::Op],
         options: vec![],
         elements,
@@ -159,6 +162,7 @@ fn test_generate_initial_guess_bjt() {
     let variables = vec![node_b, node_c, node_e];
 
     let sim = Simulation {
+        subcircuits: vec![],
         commands: vec![SimulationCommand::Op],
         options: vec![],
         elements,
@@ -242,7 +246,8 @@ fn test_guess_diode_voltage_both_nodes() {
     let node_a = Variable::new(Arc::from("a"), Unit::Volt, 0);
     let node_c = Variable::new(Arc::from("c"), Unit::Volt, 1);
 
-    let diode = crate::models::DiodeBundle::new(Arc::from("D1"), Some(node_a), Some(node_c), None);
+    let diode =
+        crate::models::DiodeBundle::new(Arc::from("D1"), Some(node_a), Some(node_c), None, None); // model_name
 
     // When: guess_diode is called
     let mut local_guess = vec![0.0; 2];
@@ -282,6 +287,7 @@ fn test_guess_diode_voltage_anode_only() {
         Some(node_a),
         None, // cathode is ground
         None,
+        None, // model_name
     );
 
     // When: guess_diode is called
@@ -315,6 +321,7 @@ fn test_guess_diode_voltage_cathode_only() {
         None, // anode is ground
         Some(node_c),
         None,
+        None, // model_name
     );
 
     // When: guess_diode is called

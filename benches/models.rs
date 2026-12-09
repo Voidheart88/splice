@@ -16,6 +16,7 @@ pub fn diode_triples_benchmark(c: &mut Criterion) {
         Some(anode_var),
         Some(cathode_var),
         Some(DiodeOptions::default()),
+        None, // model_name
     );
 
     let x_vec = vec![0.5, 0.2];
@@ -36,6 +37,7 @@ pub fn diode_pairs_benchmark(c: &mut Criterion) {
         Some(anode_var),
         Some(cathode_var),
         Some(DiodeOptions::default()),
+        None, // model_name
     );
 
     let x_vec = vec![0.5, 0.2];

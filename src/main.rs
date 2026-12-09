@@ -31,6 +31,7 @@
 use clap::Parser;
 use log::info;
 use miette::{Diagnostic, Result};
+use splice::sim::prepare_simulation;
 use thiserror::Error;
 
 use splice::backends::{
@@ -94,9 +95,10 @@ fn main() -> Result<()> {
     }
 
     info!("Splice - a blazingly fast circuit simulator");
+    // FIXME: I like to reduce the let bindings here - is zero possible?
     let frontend: Box<dyn Frontend> = (&cli).try_into()?;
-    let simulation = frontend.simulation()?;
-    let prepared_sim = splice::sim::prepare_simulation(simulation, cli.autotune)?;
+    let simulation = frontend.simulation()?; //FIXME: Rewrite to frontend.try_into() this should enable us to get rid of the le binding
+    let prepared_sim = prepare_simulation(simulation, cli.autotune)?; // FIXME: Rewrite to: simulation.prepare(). If this is a clear data transformation that is always necessary this could use a new type
     let results: SimulationResults = SimulationRequest(prepared_sim, cli.solver)
         .try_into()
         .map_err(|e: SimulatorError| miette::miette!(e))?;
@@ -131,6 +133,7 @@ fn initialize_logging(level: log::Level) -> Result<()> {
 /// - **Network**: Receives circuits over TCP
 /// - **Select**: Auto-detects format from file extension
 impl TryFrom<&Cli> for Box<dyn Frontend> {
+    // FIXME: This belongs to the frontends module
     type Error = miette::Report;
 
     fn try_from(cli: &Cli) -> Result<Self> {
@@ -175,9 +178,10 @@ impl TryFrom<&Cli> for Box<dyn Frontend> {
 /// - **Nalgebra**: Dense linear algebra library
 /// - **Faer**: Fast Rust linear algebra
 /// - **FaerSparse**: Sparse variant of Faer
-struct SimulationRequest(splice::frontends::Simulation, Solvers);
+struct SimulationRequest(splice::frontends::Simulation, Solvers); // FIXME: This belongs to the sim module
 
 impl TryFrom<SimulationRequest> for SimulationResults {
+    // FIXME: This belongs to the sim module
     type Error = SimulatorError;
 
     fn try_from(
@@ -235,6 +239,7 @@ fn run_sim_pipeline<T: splice::solver::Solver + 'static>(
 struct BackendRequest<'a>(&'a Cli, &'a str);
 
 impl TryFrom<BackendRequest<'_>> for Box<dyn Backend> {
+    // FIXME: This belongs to the backends module
     type Error = miette::Report;
 
     fn try_from(BackendRequest(cli, path): BackendRequest<'_>) -> Result<Self> {
@@ -265,6 +270,7 @@ impl TryFrom<BackendRequest<'_>> for Box<dyn Backend> {
 
 #[cfg(test)]
 mod tests {
+    // FIXME: ALL of this belongs to the tests module you broke testing code with this!!!
     use super::*;
 
     /// Test that initialize_logging actually calls simple_logger::init_with_level
@@ -407,23 +413,20 @@ V1 in 0 5
         );
 
         // Verify the result contains actual values (not zeros/defaults)
-        for sim_result in &results.results {
-            use splice::sim::simulation_result::Sim;
-            match sim_result {
-                Sim::Op(vars) => {
-                    assert!(
-                        !vars.is_empty(),
-                        "OP analysis should have non-empty variable list"
-                    );
-                    // Check that at least some values are non-zero
-                    let has_nonzero = vars.iter().any(|&(_, v)| v.abs() > 1e-12);
-                    assert!(has_nonzero, "Simulation should produce non-zero values");
-                }
-                _ => {
-                    // Other analysis types are also valid
-                }
-            }
-        }
+        use splice::sim::simulation_result::Sim;
+        #[rustfmt::skip]
+        results
+            .results
+            .iter()
+            .filter_map(|sim_result| match sim_result {
+                Sim::Op(vars) => Some(vars),
+                _ => None,
+            })
+            .for_each(|vars| {
+                assert!(!vars.is_empty(), "OP analysis should have non-empty variable list");
+                let has_nonzero = vars.iter().any(|&(_, v)| v.abs() > 1e-12);
+                assert!(has_nonzero, "Simulation should produce non-zero values");
+            });
     }
 
     /// Test that main function structure is correct (exercises main logic)

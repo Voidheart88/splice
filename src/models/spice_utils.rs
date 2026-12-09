@@ -5,14 +5,17 @@
 //!
 //! # Usage
 //!
-//! ```no_run
-//! // SpiceParser provides a fluent interface for extracting tokens from SPICE lines
-//! // Requires pest::iterators::Pair with Rule type from SPICE parser
-//! // let pairs: Pair<Rule> = /* ... */;
-//! // let mut parser = SpiceParser::new(pairs);
-//! // let name = parser.parse_name("R1")?;
-//! // let node = parser.parse_node("R1", "positive")?;
-//! // let value = parser.parse_value("R1", "resistance")?;
+//! SpiceParser provides a fluent interface for extracting tokens from SPICE lines:
+//!
+//! ```ignore
+//! # use splice::models::spice_utils::SpiceParser;
+//! # use pest::iterators::Pair;
+//! # use crate::frontends::spice::Rule;
+//! let pairs: Pair<Rule> = /* ... */;
+//! let mut parser = SpiceParser::new(pairs);
+//! let name = parser.parse_name("R1")?;
+//! let node = parser.parse_node("R1", "positive")?;
+//! let value = parser.parse_value("R1", "resistance")?;
 //! ```
 
 use crate::FrontendError;

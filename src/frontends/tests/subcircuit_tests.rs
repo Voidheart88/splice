@@ -106,31 +106,29 @@ fn test_subcircuit_mixed_elements() {
 
     assert_eq!(sim.elements.len(), 3);
 
-    let mut has_resistor = false;
-    let mut has_capacitor = false;
-    let mut has_inductor = false;
+    let names: Vec<String> = sim
+        .elements
+        .iter()
+        .map(|elem| match elem {
+            Element::Resistor(r) => r.name().to_string(),
+            Element::Capacitor(c) => c.name().to_string(),
+            Element::Inductor(l) => l.name().to_string(),
+            _ => String::new(),
+        })
+        .collect();
 
-    for elem in &sim.elements {
-        match elem {
-            Element::Resistor(r) => {
-                has_resistor = true;
-                assert!(r.name().contains("X1_R1"));
-            }
-            Element::Capacitor(c) => {
-                has_capacitor = true;
-                assert!(c.name().contains("X1_C1"));
-            }
-            Element::Inductor(l) => {
-                has_inductor = true;
-                assert!(l.name().contains("X1_L1"));
-            }
-            _ => {}
-        }
-    }
-
-    assert!(has_resistor, "Should have resistor");
-    assert!(has_capacitor, "Should have capacitor");
-    assert!(has_inductor, "Should have inductor");
+    assert!(
+        names.iter().any(|n| n.contains("X1_R1")),
+        "Should have resistor X1_R1"
+    );
+    assert!(
+        names.iter().any(|n| n.contains("X1_C1")),
+        "Should have capacitor X1_C1"
+    );
+    assert!(
+        names.iter().any(|n| n.contains("X1_L1")),
+        "Should have inductor X1_L1"
+    );
 }
 
 #[test]

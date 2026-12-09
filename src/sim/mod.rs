@@ -79,15 +79,15 @@
 //! - [`crate::models`] - Circuit element definitions
 
 pub(crate) mod commands;
-pub mod integration;
+pub mod integration; // FIXME: Is this Pub necessary?
 pub(crate) mod newton_armijo;
 pub(crate) mod newton_profiling;
-pub mod options;
-pub mod preparation;
-pub mod simulation_result;
+pub mod options; // FIXME: Is this Pub necessary?
+pub mod preparation; // FIXME: Is this Pub necessary?
+pub mod simulation_result; // FIXME: Is this Pub necessary?
 
 mod ac;
-pub mod autotune;
+pub mod autotune; // FIXME: Is this Pub necessary?
 mod dc;
 mod op;
 mod tran;
@@ -103,6 +103,7 @@ use thiserror::Error;
 
 use crate::models::bjt::BJTACParams;
 use crate::models::mosfet::MOSFETACParams;
+use crate::sim::newton_armijo::NewtonArmijo;
 
 // Re-export for convenience
 pub use commands::SimulationCommand;
@@ -116,19 +117,19 @@ use crate::models::{
     Bjt0Bundle, CoupledInductorsBundle, DiodeBundle, Element, InductorBundle, VSourceBundle,
     Variable,
 };
-use crate::sim::ac::AcSimulation;
-use crate::sim::dc::DcSimulation;
-use crate::sim::op::OpSimulation;
-use crate::sim::tran::TranSimulation;
 use crate::solver::{Solver, SolverError};
 use crate::spot::*;
+use ac::AcSimulation;
+use dc::DcSimulation;
+use op::OpSimulation;
 use simulation_result::Sim;
 use simulation_result::SimulationResults;
+use tran::TranSimulation;
 
 #[derive(Debug, Error, Diagnostic)]
 pub enum SimulatorError {
     #[error("{0}")]
-    BackendError(SolverError),
+    BackendError(SolverError), // FIXME: The naming can cause irritation since backends mean in this project output generators and not solver
 
     #[error("The Simulation did not converge after {max_iter} steps (VECTOL={tol})")]
     #[diagnostic(help("Try increasing VECTOL (current: {tol}) or check for unstable elements"))]
@@ -215,6 +216,7 @@ impl<SO: Solver> Simulator<SO> {
         self.options
             .iter()
             .find_map(|opt| match opt {
+                // FIXME: Since this pattern is often seen, you might want to make a generic helper here
                 SimulationOption::AbsTol(value) => Some(*value),
                 _ => None,
             })
@@ -226,6 +228,7 @@ impl<SO: Solver> Simulator<SO> {
         self.options
             .iter()
             .find_map(|opt| match opt {
+                // FIXME: Since this pattern is often seen, you might want to make a generic helper here
                 SimulationOption::MaxIter(value) => Some(*value),
                 _ => None,
             })
@@ -234,7 +237,7 @@ impl<SO: Solver> Simulator<SO> {
 
     pub fn run(&mut self) -> Result<SimulationResults, SimulatorError> {
         //Inits matrices and sparsity patterns
-        self.init_solver()?;
+        self.init_solver()?; // CHECK: Can this be rewritten as a typestate pattern? I'm very confident it could
 
         let commands = self.commands.clone();
         let results_vec = commands
@@ -244,11 +247,16 @@ impl<SO: Solver> Simulator<SO> {
 
         Ok(SimulationResults {
             results: results_vec,
+            // FIXME: This Clone is expensive. Since the options are part of the
+            // simulation and are necessary in later stages (like output), this
+            // Object should be part of the data transformation and should not
+            // be used after this point.
             options: self.options.clone(),
         })
     }
 
     fn init_solver(&mut self) -> Result<(), SimulatorError> {
+        // FIXME: This is a good opportunity for a typestate pattern
         let a_mat: Vec<(usize, usize)> = self
             .elements
             .iter()
@@ -315,7 +323,7 @@ impl<SO: Solver> Simulator<SO> {
         }
 
         // Use Newton-Raphson with Armijo step size control for global convergence
-        let armijo_solver = crate::sim::newton_armijo::NewtonArmijo::new();
+        let armijo_solver = NewtonArmijo::new();
         let x = self.generate_initial_guess();
         let x_current = armijo_solver.solve(&mut *self, x, VECTOL)?;
 
@@ -425,6 +433,7 @@ impl<SO: Solver> Simulator<SO> {
     /// Adds GMIN and RSHUNT conductances from every node to ground
     /// This prevents singular matrices in circuits with floating nodes
     fn add_gmin_rshunt(&mut self) {
+        // FIXME: Since its task is to prevent singular matrices we could put the gmin only to floating nodes, could'nd we?
         let gmin = self.get_gmin();
         let rshunt = self.get_rshunt();
 
@@ -456,6 +465,7 @@ impl<SO: Solver> Simulator<SO> {
         let len = self.vars.len();
         let mut acc = vec![0.0; len];
         self.elements.iter().for_each(|element| {
+            // FIXME: I'd like to have the inner iterator in a helper function
             let mut local_guess = vec![0.0; len];
             match element {
                 Element::VSource(vsource) => Self::guess_vsource(vsource, &mut local_guess),
@@ -552,7 +562,7 @@ impl<SO: Solver> Simulator<SO> {
                 let denominator = prev.abs().max(curr.abs()).max(1e-12);
                 (curr - prev).abs() / denominator
             })
-            .sum();
+            .sum(); // FIXME this is a sum of differences and sounds so generic, that it can be a generic math. helper
 
         // Normalize the error estimate by the number of variables
         let normalized_error = error_estimate / x_prev.len().max(1) as Numeric;
@@ -703,6 +713,7 @@ impl<SO: Solver> From<Simulation> for Simulator<SO> {
             options,
             elements,
             variables,
+            ..
         } = sim;
 
         let backend = SO::new(variables.len())

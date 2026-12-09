@@ -12,10 +12,10 @@ use std::sync::Arc;
 /// output(t) = ∫ input(t) dt
 ///
 /// In discrete time using backward Euler:
-/// output[n] = output[n-1] + dt * input[n]
+/// `output[n] = output[n-1] + dt * input[n]`
 ///
 /// Rearranged for MNA stamp:
-/// output[n] - dt * input[n] = output[n-1]
+/// `output[n] - dt * input[n] = output[n-1]`
 #[derive(Debug, Clone, PartialEq, PartialOrd)]
 pub struct IntegratorBundle {
     name: Arc<str>,
@@ -117,7 +117,7 @@ impl IntegratorBundle {
     /// Returns the pairs representing the vector b (RHS) for the integrator.
     ///
     /// The RHS contains the history term: output[n-1]
-    pub fn pairs(&self, _x_vec: &[Numeric]) -> Pairs<Numeric, 2> {
+    pub fn pairs(&self, _: &[Numeric]) -> Pairs<Numeric, 2> {
         let output_idx = match self.output_idx() {
             Some(idx) => idx,
             None => return Pairs::new(&[]),

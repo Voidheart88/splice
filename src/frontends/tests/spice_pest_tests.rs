@@ -26,6 +26,7 @@ fn parse_resistor1() {
         options: _,
         elements,
         variables,
+        subcircuits: _,
     } = parser.simulation().unwrap();
 
     // Then: verify parsed elements match expected values
@@ -64,6 +65,7 @@ fn parse_resistor2() {
         options: _,
         elements,
         variables,
+        subcircuits: _,
     } = parser.simulation().unwrap();
 
     // Then: verify parsed elements match expected values
@@ -111,6 +113,7 @@ fn parse_vsource1() {
         options: _,
         elements,
         variables,
+        subcircuits: _,
     } = parser.simulation().unwrap();
 
     // Then: verify parsed elements match expected values
@@ -151,6 +154,7 @@ fn parse_vsource2() {
         options: _,
         elements,
         variables,
+        subcircuits: _,
     } = parser.simulation().unwrap();
 
     // Then: verify parsed elements match expected values
@@ -207,6 +211,7 @@ fn parse_vr() {
         options: _,
         elements,
         variables,
+        subcircuits: _,
     } = parser.simulation().unwrap();
 
     // Then: verify parsed elements match expected values
@@ -253,7 +258,8 @@ fn parse_wrong1() {
     let parser = SpiceFrontend::new("src/frontends/tests/spice_files/parse_wrong1.cir".to_string());
     // When: SPICE frontend attempts to parse (should panic)
     let Simulation {
-        commands: _optional,
+        subcircuits: _,
+        commands: _,
         options: _,
         elements,
         variables: _,
@@ -278,6 +284,7 @@ fn parse_diode1() {
         options: _,
         elements,
         variables,
+        subcircuits: _,
     } = parser.simulation().unwrap();
 
     // Then: verify parsed elements match expected values
@@ -293,6 +300,7 @@ fn parse_diode1() {
         None,
         Some(Variable::new(Arc::from("1"), Unit::Volt, 0)),
         None,
+        None, // model_name
     );
 
     assert_eq!(res, &expected);
@@ -315,6 +323,7 @@ fn parse_diode2() {
         options: _,
         elements,
         variables,
+        subcircuits: _,
     } = parser.simulation().unwrap();
 
     // Then: verify parsed elements match expected values
@@ -333,12 +342,14 @@ fn parse_diode2() {
         None,
         Some(Variable::new(Arc::from("1"), Unit::Volt, 0)),
         None,
+        None, // model_name
     );
     let expected2 = DiodeBundle::new(
         Arc::from("D2"),
         Some(Variable::new(Arc::from("1"), Unit::Volt, 0)),
         Some(Variable::new(Arc::from("2"), Unit::Volt, 1)),
         None,
+        None, // model_name
     );
     assert_eq!(res1, &expected1);
     assert_eq!(res2, &expected2);
@@ -362,6 +373,7 @@ fn parse_regression1() {
         options: _,
         elements,
         variables,
+        subcircuits: _,
     } = parser.simulation().unwrap();
 
     // Then: verify counts of parsed elements
@@ -389,6 +401,7 @@ fn parse_isource1() {
         options: _,
         elements,
         variables,
+        subcircuits: _,
     } = parser.simulation().unwrap();
 
     // Then: verify parsed elements match expected values
@@ -427,6 +440,7 @@ fn parse_isource2() {
         options: _,
         elements,
         variables,
+        subcircuits: _,
     } = parser.simulation().unwrap();
 
     // Then: verify parsed elements match expected values
@@ -480,6 +494,7 @@ fn parse_with_include() {
         options: _,
         elements,
         variables,
+        subcircuits: _,
     } = parser.simulation().unwrap();
 
     // Then: verify included file elements are parsed correctly
@@ -538,6 +553,7 @@ fn parse_ac() {
         options: _,
         elements,
         variables,
+        subcircuits: _,
     } = parser.simulation().unwrap();
 
     // Then: verify variables, elements, and AC command
@@ -576,6 +592,7 @@ fn parse_ac_lin() {
         options: _,
         elements,
         variables,
+        subcircuits: _,
     } = parser.simulation().unwrap();
 
     // Then: verify AC command uses Lin mode
@@ -614,6 +631,7 @@ fn parse_ac_dec() {
         options: _,
         elements,
         variables,
+        subcircuits: _,
     } = parser.simulation().unwrap();
 
     // Then: verify AC command uses Dec mode
@@ -652,6 +670,7 @@ fn parse_ac_oct() {
         options: _,
         elements,
         variables,
+        subcircuits: _,
     } = parser.simulation().unwrap();
 
     // Then: verify AC command uses Oct mode
@@ -690,6 +709,7 @@ fn parse_vsource_ac_option() {
         options: _,
         elements,
         variables,
+        subcircuits: _,
     } = parser.simulation().unwrap();
 
     // Then: verify VSource has AC value and AC command exists
@@ -738,6 +758,7 @@ fn parse_dc_single() {
         options: _,
         elements,
         variables,
+        subcircuits: _,
     } = parser.simulation().unwrap();
 
     // Then: verify DC command parameters
@@ -776,6 +797,7 @@ fn parse_dc_double() {
         options: _,
         elements,
         variables,
+        subcircuits: _,
     } = parser.simulation().unwrap();
 
     // Then: verify nested DC command parameters
@@ -827,6 +849,7 @@ fn parse_mosfet() {
         options: _,
         elements,
         variables,
+        subcircuits: _,
     } = parser.simulation().unwrap();
 
     // Then: verify MOSFET element and DC command
@@ -865,6 +888,7 @@ fn parse_out1() {
 
     // When: SPICE frontend parses the file
     let Simulation {
+        subcircuits: _,
         commands: _,
         options: _,
         elements: _,
@@ -885,6 +909,7 @@ fn parse_minimal_circuit() {
 
     // When: SPICE frontend parses the file
     let Simulation {
+        subcircuits: _,
         commands,
         options,
         elements,
@@ -911,6 +936,7 @@ fn parse_minimal_tran() {
 
     // When: SPICE frontend parses the file
     let Simulation {
+        subcircuits: _,
         commands,
         options,
         elements,
@@ -937,6 +963,7 @@ fn parse_gain() {
 
     // When: SPICE frontend parses the file
     let Simulation {
+        subcircuits: _,
         commands,
         options,
         elements,
@@ -963,6 +990,7 @@ fn parse_sine() {
 
     // When: SPICE frontend parses the file
     let Simulation {
+        subcircuits: _,
         commands,
         options,
         elements,

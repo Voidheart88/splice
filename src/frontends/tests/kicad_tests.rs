@@ -657,7 +657,7 @@ fn test_kicad_parse_rlc_filter() {
         crate::frontends::Element::VSource(v) if v.name().as_ref() == "V1" => {
             voltage_found = true;
         }
-        crate::frontends::Element::Resistor(_r) => {
+        crate::frontends::Element::Resistor(..) => {
             resistors += 1;
         }
         crate::frontends::Element::Inductor(l) if l.name().as_ref() == "L1" => {

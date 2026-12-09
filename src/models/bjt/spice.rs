@@ -18,12 +18,7 @@ impl ProcessSpiceElement for Bjt0Bundle {
         let collector = parser.parse_node("bjt", name, "collector")?;
         let base = parser.parse_node("bjt", name, "base")?;
         let emitter = parser.parse_node("bjt", name, "emitter")?;
-        // Optional model name is ignored for now (BJT0 default options).
-        let _model = if parser.has_more() {
-            Some(parser.parse_node("bjt", name, "model")?)
-        } else {
-            None
-        };
+        // An optional model name may follow; BJT0 currently uses default options.
 
         let bjt = Self::new(
             Arc::from(name),

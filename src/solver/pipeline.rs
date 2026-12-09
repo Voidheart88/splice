@@ -11,11 +11,15 @@
 //!
 //! # Example
 //!
-//! ```no_run
-//! // Wrap simulation in solver input
-//! // let simulation: Simulation = /* ... */;
-//! // let command = SimulationCommand::Op;
-//! // let input = SolverInput::from_simulation(simulation, command, None);
+//! Wrap simulation in solver input and output:
+//!
+//! ```ignore
+//! # use splice::frontends::Simulation;
+//! # use splice::sim::commands::SimulationCommand;
+//! # use splice::solver::pipeline::{SolverInput, SolverOutput};
+//! let simulation: Simulation = /* ... */;
+//! let command = SimulationCommand::Op;
+//! let input = SolverInput::from_simulation(simulation, command, None);
 //!
 //! // Run through simulator (existing API)
 //! // let results = simulator.run()?;

@@ -11,10 +11,13 @@
 //!
 //! # Example
 //!
-//! ```no_run
-//! // Prepare simulation for execution with validation and autotune
-//! // let raw_sim: Simulation = frontend.simulation()?;
-//! // let prepared_sim = prepare_simulation(raw_sim, true)?;
+//! Prepare simulation for execution with validation and autotune:
+//!
+//! ```ignore
+//! # use splice::frontends::Simulation;
+//! # use splice::sim::preparation::prepare_simulation;
+//! let raw_sim: Simulation = /* frontend.simulation()? */;
+//! let prepared_sim = prepare_simulation(raw_sim, true)?;
 //! // let results = simulator.run()?;
 //! ```
 
