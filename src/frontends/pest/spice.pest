@@ -12,7 +12,7 @@ SPICE = { SOI ~ NEWLINE* ~ (_COMMENT | DIRECTIVE)* ~ NEWLINE* ~ WHITE_SPACE* ~ E
 // -------------------------------------------------------------------------------------------------
 // A directive: either an element definition or a simulation command
 // -------------------------------------------------------------------------------------------------
-DIRECTIVE = { (ELEMENT ~ NEWLINE*) | (COMMAND ~ NEWLINE*) | (DIRECTIVE_NODE_UNITS ~ NEWLINE*) }
+DIRECTIVE = { (ELEMENT ~ NEWLINE*) | (COMMAND ~ NEWLINE*) | (DIRECTIVE_NODE_UNITS ~ NEWLINE*) | (SUBCKT_DEF ~ NEWLINE*) }
 
 // -------------------------------------------------------------------------------------------------
 // Comments start with '*' and end at the next newline.
@@ -67,6 +67,7 @@ ELEMENT = {
   | ELE_VCCS
   | ELE_CCCS
   | ELE_CCVS
+  | ELE_XINSTANCE
 }
 
 // -------------------------------------------------------------------------------------------------
@@ -331,4 +332,24 @@ ELE_COUPLED_INDUCTORS = {
     ~ ELEMENT_NAME ~ WHITE_SPACE+ 
     ~ ELEMENT_NAME ~ WHITE_SPACE+ 
     ~ VALUE ~ WHITE_SPACE*
+}
+
+// -------------------------------------------------------------------------------------------------
+// Subcircuit Support
+// -------------------------------------------------------------------------------------------------
+
+// Subcircuit instance: X<name> <node1> <node2> ... <subckt_name>
+ELE_XINSTANCE = {
+    ^"x" 
+    ~ ELEMENT_NAME ~ WHITE_SPACE+ 
+    ~ NODE ~ (WHITE_SPACE+ ~ NODE)* ~ WHITE_SPACE+ 
+    ~ ELEMENT_NAME
+}
+
+// Subcircuit definition: .subckt NAME node1 node2 ... element1 element2 ... .ends
+SUBCKT_DEF = {
+    ^".subckt" ~ WHITE_SPACE+ 
+    ~ ELEMENT_NAME ~ (WHITE_SPACE+ ~ NODE)+ ~ NEWLINE+
+    ~ (ELEMENT ~ NEWLINE*)*
+    ~ ^".ends" ~ WHITE_SPACE* ~ (ELEMENT_NAME)? ~ WHITE_SPACE*
 }

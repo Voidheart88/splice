@@ -28,7 +28,7 @@ use pest_derive::Parser;
 use super::{
     Bjt0Bundle, CCCSBundle, CCVSBundle, CapacitorBundle, CoupledInductorsBundle, DiodeBundle,
     Element, GainBundle, ISourceBundle, InductorBundle, Mos0Bundle, ResistorBundle, Unit,
-    VCCSBundle, VCVSBundle, Variable,
+    VCCSBundle, VCVSBundle, Variable, get_variable,
 };
 use super::{Frontend, FrontendError, Simulation, validate_unique_elements};
 use crate::models::VSourceBundle;
@@ -36,7 +36,7 @@ use crate::models::vsource_sine::VSourceSinBundle;
 use crate::models::vsource_step::VSourceStepBundle;
 use crate::sim::commands::{ACMode, SimulationCommand};
 use crate::sim::options::SimulationOption;
-use crate::spot::*;
+use crate::spot::Numeric;
 
 #[derive(Parser, Debug)]
 #[grammar = "frontends/pest/spice.pest"]
@@ -51,6 +51,33 @@ pub struct SpiceComponents {
     pub options: Vec<SimulationOption>,
 }
 
+/// An element within a subcircuit.
+#[derive(Debug, Clone)]
+pub struct SubCircuitElement {
+    pub elem_type: String,
+    pub name: String,
+    pub node_pos: usize,
+    pub node_neg: usize,
+    pub value: String,
+    pub params: Vec<String>,
+}
+
+/// A subcircuit definition.
+#[derive(Debug, Clone)]
+pub struct SubCircuit {
+    pub name: String,
+    pub nodes: Vec<usize>,
+    pub elements: Vec<SubCircuitElement>,
+}
+
+/// Model parameters from .model directive
+#[derive(Debug, Clone, PartialEq)]
+pub struct ModelParams {
+    pub is: Numeric,
+    pub n: Numeric,
+    pub extra: HashMap<String, Numeric>,
+}
+
 /// Accumulated state while walking a SPICE netlist.
 #[derive(Default)]
 struct SpiceState {
@@ -59,6 +86,7 @@ struct SpiceState {
     elements: Vec<Element>,
     variables: Vec<Variable>,
     var_map: HashMap<Arc<str>, usize>,
+    subcircuits: Vec<SubCircuit>,
 }
 
 impl SpiceState {
@@ -68,6 +96,7 @@ impl SpiceState {
             options: self.options,
             elements: self.elements,
             variables: self.variables,
+            subcircuits: self.subcircuits,
         }
     }
 
@@ -143,6 +172,7 @@ impl Frontend for SpiceFrontend {
             options,
             elements,
             variables,
+            subcircuits: vec![],
         })
     }
 }
@@ -180,6 +210,7 @@ impl SpiceFrontend {
                 Rule::ELEMENT => self.process_element(inner, state),
                 Rule::COMMAND => self.process_command(inner, state),
                 Rule::DIRECTIVE_NODE_UNITS => self.process_node_units(inner, state),
+                Rule::SUBCKT_DEF => self.process_subckt_def(inner, state),
                 _ => Ok(()),
             })
     }
@@ -560,6 +591,345 @@ impl SpiceFrontend {
         }
     }
 
+    fn process_subckt_def(
+        &self,
+        subckt_def: Pair<Rule>,
+        state: &mut SpiceState,
+    ) -> Result<(), FrontendError> {
+        let all_parts: Vec<_> = subckt_def.into_inner().collect();
+
+        // First part is subcircuit name
+        let subckt_name = all_parts
+            .first()
+            .ok_or_else(|| FrontendError::ParseError("Missing subcircuit name".into()))?
+            .as_str()
+            .to_string();
+
+        let mut nodes: Vec<usize> = Vec::new();
+        let mut elements: Vec<SubCircuitElement> = Vec::new();
+
+        // Parse nodes (numeric values after name)
+        let mut idx = 1;
+        while idx < all_parts.len() {
+            let part_str = all_parts[idx].as_str();
+            if part_str == ".ends" {
+                break;
+            }
+
+            if let Ok(n) = part_str.parse::<usize>() {
+                nodes.push(n);
+                idx += 1;
+            } else {
+                break; // Start of elements
+            }
+        }
+
+        // Parse elements - each element consists of: name, node_pos, node_neg, [value], [params...]
+        while idx < all_parts.len() {
+            let part_str = all_parts[idx].as_str();
+            if part_str == ".ends" || part_str == ".subckt" {
+                break;
+            }
+
+            // Check if this looks like an element name (starts with letter followed by alphanumeric)
+            if !part_str.chars().next().is_some_and(|c| c.is_alphabetic()) || part_str.len() < 2 {
+                idx += 1;
+                continue;
+            }
+
+            // First part of element is the name (e.g., "R1", "C1")
+            let elem_name = part_str;
+            let elem_type: String = elem_name
+                .chars()
+                .take_while(|c| c.is_alphabetic())
+                .collect();
+
+            // Next parts are nodes and value
+            idx += 1;
+            let node_pos = if idx < all_parts.len() {
+                all_parts[idx].as_str().parse().unwrap_or(0)
+            } else {
+                0
+            };
+            idx += 1;
+
+            let node_neg = if idx < all_parts.len() {
+                all_parts[idx].as_str().parse().unwrap_or(0)
+            } else {
+                0
+            };
+            idx += 1;
+
+            let value = if idx < all_parts.len() {
+                let val_str = all_parts[idx].as_str();
+                if val_str == ".ends" || val_str == ".subckt" {
+                    break; // End of subcircuit
+                }
+                // Check if this looks like a value (starts with digit or has SI suffix)
+                let is_value = val_str
+                    .chars()
+                    .next()
+                    .is_some_and(|c| c.is_numeric() || c == '.');
+                if is_value {
+                    idx += 1;
+                    val_str.to_string()
+                } else {
+                    String::new()
+                }
+            } else {
+                String::new()
+            };
+
+            // Only add if it's a valid element type (R, C, L, D, Q, M, V, I, E, F, G, H, K)
+            if [
+                "R", "C", "L", "D", "Q", "M", "V", "I", "E", "F", "G", "H", "K",
+            ]
+            .contains(&elem_type.as_str())
+            {
+                elements.push(SubCircuitElement {
+                    elem_type,
+                    name: elem_name.to_string(),
+                    node_pos,
+                    node_neg,
+                    value,
+                    params: Vec::new(),
+                });
+            }
+        }
+
+        state.subcircuits.push(SubCircuit {
+            name: subckt_name,
+            nodes,
+            elements,
+        });
+        Ok(())
+    }
+
+    /// Parse SPICE value with suffix (k=1e3, M=1e6, m=1e-3, u=1e-6, n=1e-9, p=1e-12)
+    fn parse_spice_value(val_str: &str) -> Numeric {
+        if val_str.is_empty() {
+            return 1.0;
+        }
+
+        let val_str = val_str.trim();
+        let multiplier = match val_str.chars().last() {
+            Some('k') | Some('K') => 1e3,
+            Some('M') => 1e6,
+            Some('m') => 1e-3,
+            Some('u') | Some('µ') => 1e-6,
+            Some('n') => 1e-9,
+            Some('p') => 1e-12,
+            _ => 1.0,
+        };
+
+        let num_str = if multiplier != 1.0 {
+            &val_str[..val_str.len() - 1]
+        } else {
+            val_str
+        };
+
+        num_str.parse::<f64>().unwrap_or(1.0) * multiplier
+    }
+
+    /// Create a branch current variable (always creates, never returns None)
+    fn create_branch_variable(
+        &self,
+        name: &str,
+        unit: Unit,
+        variables: &mut Vec<Variable>,
+        var_map: &mut HashMap<Arc<str>, usize>,
+    ) -> Variable {
+        let name_arc = Arc::from(name);
+
+        if let Some(&index) = var_map.get(&name_arc) {
+            return variables[index].clone();
+        }
+
+        let new_variable = Variable::new(name_arc.clone(), unit, variables.len());
+        var_map.insert(name_arc, variables.len());
+        variables.push(new_variable.clone());
+
+        new_variable
+    }
+
+    fn process_x_instance(
+        &self,
+        instance: Pair<Rule>,
+        state: &mut SpiceState,
+    ) -> Result<(), FrontendError> {
+        // Parse from the string representation - may contain multiple X instances on separate lines
+        let inst_str = instance.as_str();
+
+        // Split by newlines to handle multiple X instances that the grammar matched as one
+        for line in inst_str.lines() {
+            let line = line.trim();
+            if line.is_empty() {
+                continue;
+            }
+
+            let parts: Vec<&str> = line.split_whitespace().collect();
+            if parts.is_empty() || !parts[0].to_lowercase().starts_with('x') {
+                continue;
+            }
+
+            // First part is instance name (e.g., "X1"), rest are nodes and subcircuit name
+            let inst_name = parts[0];
+            let mut conn_nodes: Vec<&str> = parts[1..].to_vec();
+            let subckt_name = conn_nodes.pop().ok_or_else(|| {
+                FrontendError::ParseError(format!("Missing subcircuit name in '{}'", line))
+            })?;
+
+            let subckt = state
+                .subcircuits
+                .iter()
+                .find(|s| s.name == subckt_name)
+                .ok_or_else(|| {
+                    FrontendError::ParseError(format!("Subcircuit '{}' not found", subckt_name))
+                })?;
+
+            let mut node_map: HashMap<usize, &str> = HashMap::new();
+            for (i, pin) in subckt.nodes.iter().enumerate() {
+                if let Some(&node) = conn_nodes.get(i) {
+                    node_map.insert(*pin, node);
+                }
+            }
+
+            let offset = state.variables.len() + state.elements.len() * 100;
+            let map_node = |idx: usize| -> String {
+                node_map
+                    .get(&idx)
+                    .copied()
+                    .map(|s| s.to_string())
+                    .unwrap_or_else(|| format!("{}_{}", offset + idx, inst_name))
+            };
+
+            for elem in &subckt.elements {
+                let n_pos = map_node(elem.node_pos);
+                let n_neg = map_node(elem.node_neg);
+                let uname = format!("X{}_{}", inst_name, elem.name);
+                let uname_arc = Arc::from(uname.as_str());
+
+                let n_pos_var = if n_pos == "0" {
+                    None
+                } else {
+                    Some(get_variable(
+                        &n_pos,
+                        Unit::Volt,
+                        &mut state.variables,
+                        &mut state.var_map,
+                    ))
+                }
+                .flatten();
+                let n_neg_var = if n_neg == "0" {
+                    None
+                } else {
+                    Some(get_variable(
+                        &n_neg,
+                        Unit::Volt,
+                        &mut state.variables,
+                        &mut state.var_map,
+                    ))
+                }
+                .flatten();
+                // Parse SPICE value with suffix (k, M, m, u, n, p, etc.)
+                let val: Numeric = Self::parse_spice_value(&elem.value);
+
+                let new_elem = match elem.elem_type.as_str() {
+                    "R" => {
+                        Element::Resistor(ResistorBundle::new(uname_arc, n_pos_var, n_neg_var, val))
+                    }
+                    "C" => Element::Capacitor(CapacitorBundle::new(
+                        uname_arc, n_pos_var, n_neg_var, val,
+                    )),
+                    "L" => {
+                        Element::Inductor(InductorBundle::new(uname_arc, n_pos_var, n_neg_var, val))
+                    }
+                    "V" => {
+                        // Voltage source - must create branch current variable
+                        let branch_var = self.create_branch_variable(
+                            &uname,
+                            Unit::Ampere,
+                            &mut state.variables,
+                            &mut state.var_map,
+                        );
+                        Element::VSource(VSourceBundle::new(
+                            uname_arc, branch_var, n_pos_var, n_neg_var, val, None,
+                        ))
+                    }
+                    "I" => {
+                        Element::ISource(ISourceBundle::new(uname_arc, n_pos_var, n_neg_var, val))
+                    }
+                    "D" => Element::Diode(DiodeBundle::new(
+                        uname_arc, n_pos_var, n_neg_var,
+                        None, // Model name handled separately
+                        None,
+                    )),
+                    "Q" => {
+                        // BJT: collector (node_pos), base (node_neg), emitter (params[0])
+                        let emitter_var = elem
+                            .params
+                            .first()
+                            .and_then(|n| {
+                                let n_trimmed = n.trim();
+                                if n_trimmed == "0" {
+                                    None
+                                } else {
+                                    Some(get_variable(
+                                        n_trimmed,
+                                        Unit::Volt,
+                                        &mut state.variables,
+                                        &mut state.var_map,
+                                    ))
+                                }
+                            })
+                            .flatten();
+                        Element::Bjt0(Bjt0Bundle::new(
+                            uname_arc,
+                            n_pos_var,
+                            n_neg_var,
+                            emitter_var,
+                            None,
+                        ))
+                    }
+                    "M" => {
+                        // MOSFET: drain (node_pos), gate (node_neg), source (params[0])
+                        let source_var = elem
+                            .params
+                            .first()
+                            .and_then(|n| {
+                                let n_trimmed = n.trim();
+                                if n_trimmed == "0" {
+                                    None
+                                } else {
+                                    Some(get_variable(
+                                        n_trimmed,
+                                        Unit::Volt,
+                                        &mut state.variables,
+                                        &mut state.var_map,
+                                    ))
+                                }
+                            })
+                            .flatten();
+                        Element::Mos0(Mos0Bundle::new(
+                            uname_arc, n_pos_var, n_neg_var, source_var, None,
+                        ))
+                    }
+                    "E" | "G" | "F" | "H" => {
+                        // Controlled sources - use resistor placeholder for now
+                        // TODO: Implement proper controlled source instantiation
+                        Element::Resistor(ResistorBundle::new(uname_arc, n_pos_var, n_neg_var, val))
+                    }
+                    _ => {
+                        // Unknown element types - use resistor placeholder
+                        Element::Resistor(ResistorBundle::new(uname_arc, n_pos_var, n_neg_var, val))
+                    }
+                };
+                state.elements.push(new_elem);
+            }
+        }
+        Ok(())
+    }
+
     fn process_element(
         &self,
         element: Pair<Rule>,
@@ -618,6 +988,11 @@ impl SpiceFrontend {
             }
             Rule::ELE_CCVS => {
                 CCVSBundle::process(element, &mut state.variables, &mut state.var_map)?
+            }
+            Rule::ELE_XINSTANCE => {
+                // element is already the ELE_XINSTANCE pair with full content
+                self.process_x_instance(element, state)?;
+                return Ok(());
             }
             _ => return Ok(()),
         };
