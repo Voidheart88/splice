@@ -61,6 +61,9 @@ ELEMENT = {
   | ELE_COUPLED_INDUCTORS
   | ELE_MOSFET
   | ELE_BJT
+  | ELE_JFET
+  | ELE_SWITCH
+  | ELE_CSWITCH
   | ELE_GAIN
   | ELE_VSOURCE_STEP
   | ELE_VCVS
@@ -196,6 +199,43 @@ ELE_BJT = {
 }
 
 // -------------------------------------------------------------------------------------------------
+// JFET – drain, gate, source, optional model name
+// Syntax: J1 drain gate source [model]
+// -------------------------------------------------------------------------------------------------
+ELE_JFET = {
+    ^"j"
+    ~ ELEMENT_NAME ~ WHITE_SPACE+
+    ~ NODE ~ WHITE_SPACE+
+    ~ NODE ~ WHITE_SPACE+
+    ~ NODE ~ (WHITE_SPACE+ ~ ELEMENT_NAME)? ~ WHITE_SPACE*
+}
+
+// -------------------------------------------------------------------------------------------------
+// Voltage-controlled switch – node1, node2, ctrl+, ctrl-, model
+// Syntax: S1 node1 node2 ctrl+ ctrl- [model]
+// -------------------------------------------------------------------------------------------------
+ELE_SWITCH = {
+    ^"s"
+    ~ ELEMENT_NAME ~ WHITE_SPACE+
+    ~ NODE ~ WHITE_SPACE+
+    ~ NODE ~ WHITE_SPACE+
+    ~ NODE ~ WHITE_SPACE+
+    ~ NODE ~ (WHITE_SPACE+ ~ ELEMENT_NAME)? ~ WHITE_SPACE*
+}
+
+// -------------------------------------------------------------------------------------------------
+// Current-controlled switch – node1, node2, Vname, model
+// Syntax: W1 node1 node2 Vname [model]
+// -------------------------------------------------------------------------------------------------
+ELE_CSWITCH = {
+    ^"w"
+    ~ ELEMENT_NAME ~ WHITE_SPACE+
+    ~ NODE ~ WHITE_SPACE+
+    ~ NODE ~ WHITE_SPACE+
+    ~ ELEMENT_NAME ~ (WHITE_SPACE+ ~ ELEMENT_NAME)? ~ WHITE_SPACE*
+}
+
+// -------------------------------------------------------------------------------------------------
 // Gain element – special case of a dependent voltage source
 // -------------------------------------------------------------------------------------------------
 ELE_GAIN = {
@@ -281,7 +321,7 @@ CMD_OPTIONS_RSHUNT = { ^"rshunt" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
 CMD_MODEL = {
     ^".model" ~ WHITE_SPACE+ 
     ~ ELEMENT_NAME ~ WHITE_SPACE+ 
-    ~ (^"D" | ^"NPN" | ^"PNP") ~ WHITE_SPACE* 
+    ~ (^"D" | ^"NPN" | ^"PNP" | ^"NJF" | ^"PJF" | ^"SW" | ^"CSW") ~ WHITE_SPACE* 
     ~ ^"(" ~ WHITE_SPACE* 
     ~ MODEL_PARAM ~ (WHITE_SPACE* ~ ","? ~ WHITE_SPACE* ~ MODEL_PARAM)* 
     ~ WHITE_SPACE* ~ ^")"
@@ -313,6 +353,12 @@ MODEL_PARAM = {
     | MODEL_PAR_NSUB | MODEL_PAR_UO | MODEL_PAR_LD
     // MOSFET LEVEL=3 parameters (Short-channel)
     | MODEL_PAR_THETA | MODEL_PAR_DELTA | MODEL_PAR_RDS
+    // JFET parameters
+    | MODEL_PAR_BETA | MODEL_PAR_IKF_JFET | MODEL_PAR_CGD | MODEL_PAR_CGS
+    | MODEL_PAR_FC | MODEL_PAR_BR_JFET | MODEL_PAR_NRS | MODEL_PAR_NRD
+    // SWITCH parameters
+    | MODEL_PAR_RON | MODEL_PAR_ROFF | MODEL_PAR_VON | MODEL_PAR_VOFF
+    | MODEL_PAR_ION | MODEL_PAR_IOFF
 }
 MODEL_PAR_IS = { ^"is" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
 MODEL_PAR_N = { ^"n" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
@@ -455,6 +501,24 @@ ELE_COUPLED_INDUCTORS = {
     ~ ELEMENT_NAME ~ WHITE_SPACE+ 
     ~ VALUE ~ WHITE_SPACE*
 }
+
+// JFET parameters
+MODEL_PAR_BETA = { ^"beta" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
+MODEL_PAR_IKF_JFET = { ^"ikf" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
+MODEL_PAR_CGD = { ^"cgd" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
+MODEL_PAR_CGS = { ^"cgs" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
+MODEL_PAR_FC = { ^"fc" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
+MODEL_PAR_BR_JFET = { ^"br" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
+MODEL_PAR_NRS = { ^"nrs" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
+MODEL_PAR_NRD = { ^"nrd" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
+
+// SWITCH parameters
+MODEL_PAR_RON = { ^"ron" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
+MODEL_PAR_ROFF = { ^"roff" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
+MODEL_PAR_VON = { ^"von" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
+MODEL_PAR_VOFF = { ^"voff" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
+MODEL_PAR_ION = { ^"ion" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
+MODEL_PAR_IOFF = { ^"ioff" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
 
 // -------------------------------------------------------------------------------------------------
 // Subcircuit Support
