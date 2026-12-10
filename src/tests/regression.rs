@@ -108,6 +108,7 @@ fn test_bjt_nonlinear_stamping_wired() {
         Some(Variable::new(Arc::from("B"), crate::models::Unit::Volt, 1)),
         Some(Variable::new(Arc::from("E"), crate::models::Unit::Volt, 2)),
         Some(Bjt0Options::default()),
+        None,
     );
 
     let elem = Element::Bjt0(bjt);

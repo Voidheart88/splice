@@ -1,8 +1,34 @@
+//! BJT Gummel-Poon model with full NPN/PNP support.
 use std::sync::Arc;
 
 use super::super::*;
+use crate::models::spice_utils::limited_exp;
 use crate::models::terminal_utils::match_three_terminal;
 use crate::spot::*;
+
+/// BJT transistor type
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum TransistorType {
+    Npn, // NPN transistor
+    Pnp, // PNP transistor
+}
+
+impl Default for TransistorType {
+    fn default() -> Self {
+        TransistorType::Npn
+    }
+}
+
+impl TransistorType {
+    /// Get the sign multiplier for transistor type
+    /// NPN: +1.0, PNP: -1.0
+    pub fn sign(&self) -> f64 {
+        match self {
+            TransistorType::Npn => 1.0,
+            TransistorType::Pnp => -1.0,
+        }
+    }
+}
 
 /// Small-signal hybrid-π parameters for AC analysis
 #[derive(Debug, Clone, PartialEq, PartialOrd)]
@@ -21,24 +47,104 @@ pub struct Bjt0Bundle {
     emitter: Option<Variable>,
     value: Bjt0Options,
     ac_mode: Option<BJTACParams>, // Small-signal parameters (None = nonlinear mode)
+    model_name: Option<Arc<str>>, // Model name from .model directive
 }
 
-/// An enum representing possible Bjt Ebers Moll options.
+/// Gummel-Poon BJT model parameters (P0-P1: DC + leakage parameters)
 #[derive(Debug, Clone, PartialEq, PartialOrd)]
 pub struct Bjt0Options {
-    pub(crate) is: Numeric,
-    pub(crate) n: Numeric,
-    pub(crate) beta: Numeric,
-    pub(crate) early_voltage: Numeric, // Early voltage for output conductance
+    // Transistor type
+    pub(crate) transistor_type: TransistorType, // NPN or PNP
+    // Transport model parameters
+    pub(crate) is: Numeric,            // IS - Transport saturation current
+    pub(crate) n: Numeric,             // NF - Forward emission coefficient
+    pub(crate) beta: Numeric,          // BF - Ideal forward beta
+    pub(crate) early_voltage: Numeric, // VAF - Forward Early voltage
+    // P0 additions: Reverse operation parameters
+    pub(crate) br: Numeric,  // BR - Ideal reverse beta
+    pub(crate) nr: Numeric,  // NR - Reverse emission coefficient
+    pub(crate) var: Numeric, // VAR - Reverse Early voltage
+    // P0 additions: High-current effects
+    pub(crate) ikf: Option<Numeric>, // IKF - Forward beta high-current roll-off
+    pub(crate) ikr: Option<Numeric>, // IKR - Reverse beta high-current roll-off
+    // P0 additions: Ohmic resistances
+    pub(crate) rb: Option<Numeric>, // RB - Zero-bias base resistance
+    pub(crate) re: Option<Numeric>, // RE - Emitter resistance
+    pub(crate) rc: Option<Numeric>, // RC - Collector resistance
+    // P1 additions: Leakage currents (space-charge region recombination)
+    pub(crate) ise: Option<Numeric>, // ISE - B-E leakage saturation current
+    pub(crate) isc: Option<Numeric>, // ISC - B-C leakage saturation current
+    pub(crate) ne: Numeric,          // NE - B-E leakage emission coefficient (default 1.5)
+    pub(crate) nc: Numeric,          // NC - B-C leakage emission coefficient (default 2.0)
+    // P1 additions: Junction capacitances (depletion + diffusion)
+    pub(crate) cje: Option<Numeric>, // CJE - B-E zero-bias depletion capacitance
+    pub(crate) cjc: Option<Numeric>, // CJC - B-C zero-bias depletion capacitance
+    pub(crate) vje: Numeric,         // VJE - B-E built-in potential (default 0.75V)
+    pub(crate) vjc: Numeric,         // VJC - B-C built-in potential (default 0.75V)
+    pub(crate) mje: Numeric,         // MJE - B-E junction exponential factor (default 0.33)
+    pub(crate) mjc: Numeric,         // MJC - B-C junction exponential factor (default 0.33)
+    // P1 additions: Transit times (diffusion capacitance)
+    pub(crate) tf: Option<Numeric>, // TF - Ideal forward transit time
+    pub(crate) tr: Option<Numeric>, // TR - Ideal reverse transit time
+    // P2 additions: Temperature modeling
+    pub(crate) xti: Numeric,  // XTI - IS temperature exponent (default 3.0)
+    pub(crate) eg: Numeric,   // EG - Bandgap voltage (default 1.11 eV for Si)
+    pub(crate) tnom: Numeric, // TNOM - Nominal temperature (default 27°C = 300.15K)
+    // P2 additions: Bias-dependent transit time (Gummel-Poon charge control)
+    pub(crate) xtf: Option<Numeric>, // XTF - Coefficient for bias-dependent TF
+    pub(crate) vtf: Option<Numeric>, // VTF - Voltage parameter for TF modulation
+    pub(crate) itf: Option<Numeric>, // ITF - Current parameter for TF modulation
+    pub(crate) ptf: Option<Numeric>, // PTF - Excess phase at Vbe=0
+    // P2 additions: Flicker noise coefficients (stored for future noise analysis)
+    pub(crate) kf: Option<Numeric>, // KF - Flicker noise coefficient
+    pub(crate) af: Option<Numeric>, // AF - Flicker noise exponent
+    // P2 additions: Substrate capacitance (for integrated BJTs)
+    pub(crate) cjs: Option<Numeric>, // CJS - Zero-bias collector-substrate capacitance
+    pub(crate) mjs: Numeric,         // MJS - Substrate junction grading coefficient (default 0.5)
+    pub(crate) vjs: Numeric,         // VJS - Substrate built-in potential (default 0.75V)
 }
 
 impl Default for Bjt0Options {
     fn default() -> Self {
         Self {
-            is: 1e-14,
-            n: 1.0,
-            beta: 100.0,
-            early_voltage: 100.0, // Default Early voltage
+            transistor_type: TransistorType::default(), // Default NPN
+            is: 1e-16,                                  // Default IS (transport saturation current)
+            n: 1.0,                                     // Default NF (forward emission coefficient)
+            beta: 100.0,                                // Default BF (forward beta)
+            early_voltage: 100.0,                       // Default VAF (forward Early voltage)
+            br: 1.0,                                    // Default BR (reverse beta)
+            nr: 1.0,                                    // Default NR (reverse emission coefficient)
+            var: 100.0,                                 // Default VAR (reverse Early voltage)
+            ikf: None,                                  // No forward beta roll-off by default
+            ikr: None,                                  // No reverse beta roll-off by default
+            rb: None,                                   // No base resistance by default
+            re: None,                                   // No emitter resistance by default
+            rc: None,                                   // No collector resistance by default
+            ise: None,                                  // No B-E leakage by default
+            isc: None,                                  // No B-C leakage by default
+            ne: 1.5,                                    // Default NE (B-E leakage emission coeff)
+            nc: 2.0,                                    // Default NC (B-C leakage emission coeff)
+            cje: None,                                  // No B-E depletion capacitance by default
+            cjc: None,                                  // No B-C depletion capacitance by default
+            vje: 0.75,                                  // Default VJE (B-E built-in potential)
+            vjc: 0.75,                                  // Default VJC (B-C built-in potential)
+            mje: 0.33,                                  // Default MJE (B-E grading coefficient)
+            mjc: 0.33,                                  // Default MJC (B-C grading coefficient)
+            tf: None,                                   // No forward transit time by default
+            tr: None,                                   // No reverse transit time by default
+            // P2 defaults: Temperature and advanced effects
+            xti: 3.0,     // Default XTI (IS temperature exponent)
+            eg: 1.11,     // Default EG (Si bandgap at 0K)
+            tnom: 300.15, // Default TNOM (27°C in Kelvin)
+            xtf: None,    // No bias-dependent TF by default
+            vtf: None,    // No voltage modulation of TF
+            itf: None,    // No current modulation of TF
+            ptf: None,    // No excess phase by default
+            kf: None,     // No flicker noise by default
+            af: None,     // No flicker noise exponent by default
+            cjs: None,    // No substrate capacitance by default
+            mjs: 0.5,     // Default MJS (substrate grading coeff)
+            vjs: 0.75,    // Default VJS (substrate built-in potential)
         }
     }
 }
@@ -119,6 +225,37 @@ impl BjtConductances {
     }
 }
 
+/// BJT base-emitter leakage current (space-charge region recombination).
+///
+/// Models carrier recombination in the B-E depletion region:
+/// I_le_be = ISE * (exp(V_be / (NE * V_T)) - 1)
+fn be_leakage_current(v_be: Numeric, ise: Numeric, ne: Numeric) -> Numeric {
+    let exp_arg = v_be / (ne * UT);
+    let exp_v = limited_exp(exp_arg);
+    ise * (exp_v - Numeric::one())
+}
+
+/// BJT base-emitter leakage conductance.
+fn be_leakage_conductance(v_be: Numeric, ise: Numeric, ne: Numeric) -> Numeric {
+    let exp_arg = v_be / (ne * UT);
+    let exp_v = limited_exp(exp_arg);
+    (ise * exp_v) / (ne * UT)
+}
+
+/// BJT base-collector leakage current.
+fn bc_leakage_current(v_bc: Numeric, isc: Numeric, nc: Numeric) -> Numeric {
+    let exp_arg = v_bc / (nc * UT);
+    let exp_v = limited_exp(exp_arg);
+    isc * (exp_v - Numeric::one())
+}
+
+/// BJT base-collector leakage conductance.
+fn bc_leakage_conductance(v_bc: Numeric, isc: Numeric, nc: Numeric) -> Numeric {
+    let exp_arg = v_bc / (nc * UT);
+    let exp_v = limited_exp(exp_arg);
+    (isc * exp_v) / (nc * UT)
+}
+
 /// Small-signal conductances for the hybrid-π AC model.
 #[derive(Debug, Clone, Copy)]
 struct AcConductances {
@@ -174,6 +311,7 @@ impl Bjt0Bundle {
         collector: Option<Variable>,
         emitter: Option<Variable>,
         value: Option<Bjt0Options>,
+        model_name: Option<Arc<str>>,
     ) -> Self {
         let value = value.unwrap_or_default();
 
@@ -184,6 +322,7 @@ impl Bjt0Bundle {
             emitter,
             value,
             ac_mode: None,
+            model_name,
         }
     }
 
@@ -221,46 +360,193 @@ impl Bjt0Bundle {
         self.ac_mode.is_some()
     }
 
+    /// Returns the model name if a `.model` directive was found
+    pub fn model_name(&self) -> Option<&Arc<str>> {
+        self.model_name.as_ref()
+    }
+
+    /// Resolve model parameters from the model registry.
+    /// If a model name is set and found in the registry, overrides BJT parameters.
+    /// Called once during simulation setup, NOT inside `triples()` (performance critical path).
+    pub fn resolve_model(
+        &mut self,
+        model_registry: &HashMap<String, crate::frontends::spice::ModelParams>,
+    ) {
+        if let Some(model_name) = &self.model_name
+            && let Some(model_params) = model_registry.get(model_name.as_ref())
+        {
+            // Set transistor type from model type
+            if model_params.model_type == "PNP" {
+                self.value.transistor_type = TransistorType::Pnp;
+            } else {
+                self.value.transistor_type = TransistorType::Npn;
+            }
+
+            // Extract DC transport model parameters
+            if let Some(bf) = model_params.extra.get("bf").copied() {
+                self.value.beta = bf;
+            }
+            if let Some(br) = model_params.extra.get("br").copied() {
+                self.value.br = br;
+            }
+            if let Some(nf) = model_params.extra.get("nf").copied() {
+                self.value.n = nf;
+            }
+            if let Some(nr) = model_params.extra.get("nr").copied() {
+                self.value.nr = nr;
+            }
+            if let Some(vaf) = model_params.extra.get("vaf").copied() {
+                self.value.early_voltage = vaf;
+            }
+            if let Some(var) = model_params.extra.get("var").copied() {
+                self.value.var = var;
+            }
+            // Extract high-current parameters
+            if let Some(ikf) = model_params.extra.get("ikf").copied() {
+                self.value.ikf = Some(ikf);
+            }
+            if let Some(ikr) = model_params.extra.get("ikr").copied() {
+                self.value.ikr = Some(ikr);
+            }
+            // Extract ohmic resistances
+            if let Some(rb) = model_params.extra.get("rb").copied() {
+                self.value.rb = Some(rb);
+            }
+            if let Some(rbm) = model_params.extra.get("rbm").copied() {
+                self.value.rb = Some(rbm); // Use rbm as minimum rb
+            }
+            if let Some(re) = model_params.extra.get("re").copied() {
+                self.value.re = Some(re);
+            }
+            if let Some(rc) = model_params.extra.get("rc").copied() {
+                self.value.rc = Some(rc);
+            }
+            // Extract P1 leakage parameters
+            if let Some(ise) = model_params.extra.get("ise").copied() {
+                self.value.ise = Some(ise);
+            }
+            if let Some(isc) = model_params.extra.get("isc").copied() {
+                self.value.isc = Some(isc);
+            }
+            if let Some(ne) = model_params.extra.get("ne").copied() {
+                self.value.ne = ne;
+            }
+            if let Some(nc) = model_params.extra.get("nc").copied() {
+                self.value.nc = nc;
+            }
+            // Extract P1 junction capacitance parameters
+            if let Some(cje) = model_params.extra.get("cje").copied() {
+                self.value.cje = Some(cje);
+            }
+            if let Some(cjc) = model_params.extra.get("cjc").copied() {
+                self.value.cjc = Some(cjc);
+            }
+            if let Some(vje) = model_params.extra.get("vje").copied() {
+                self.value.vje = vje;
+            }
+            if let Some(vjc) = model_params.extra.get("vjc").copied() {
+                self.value.vjc = vjc;
+            }
+            if let Some(mje) = model_params.extra.get("mje").copied() {
+                self.value.mje = mje;
+            }
+            if let Some(mjc) = model_params.extra.get("mjc").copied() {
+                self.value.mjc = mjc;
+            }
+            // Extract transit time parameters
+            if let Some(tf) = model_params.extra.get("tf").copied() {
+                self.value.tf = Some(tf);
+            }
+            if let Some(tr) = model_params.extra.get("tr").copied() {
+                self.value.tr = Some(tr);
+            }
+            // Extract P2 temperature parameters
+            if let Some(xti) = model_params.extra.get("xti").copied() {
+                self.value.xti = xti;
+            }
+            if let Some(eg) = model_params.extra.get("eg").copied() {
+                self.value.eg = eg;
+            }
+            if let Some(tnom) = model_params.extra.get("tnom").copied() {
+                self.value.tnom = tnom;
+            }
+            // Extract P2 bias-dependent transit time parameters
+            if let Some(xtf) = model_params.extra.get("xtf").copied() {
+                self.value.xtf = Some(xtf);
+            }
+            if let Some(vtf) = model_params.extra.get("vtf").copied() {
+                self.value.vtf = Some(vtf);
+            }
+            if let Some(itf) = model_params.extra.get("itf").copied() {
+                self.value.itf = Some(itf);
+            }
+            if let Some(ptf) = model_params.extra.get("ptf").copied() {
+                self.value.ptf = Some(ptf);
+            }
+            // Extract P2 noise parameters
+            if let Some(kf) = model_params.extra.get("kf").copied() {
+                self.value.kf = Some(kf);
+            }
+            if let Some(af) = model_params.extra.get("af").copied() {
+                self.value.af = Some(af);
+            }
+            // Extract P2 substrate capacitance parameters
+            if let Some(cjs) = model_params.extra.get("cjs").copied() {
+                self.value.cjs = Some(cjs);
+            }
+            if let Some(mjs) = model_params.extra.get("mjs").copied() {
+                self.value.mjs = mjs;
+            }
+            if let Some(vjs) = model_params.extra.get("vjs").copied() {
+                self.value.vjs = vjs;
+            }
+        }
+    }
+
     /// Compute small-signal hybrid-π parameters at operating point.
     ///
-    /// The operating-point voltages are part of the call signature but the
-    /// simplified hybrid-π model derives its parameters from the currents.
-    pub fn small_signal_params(
-        &self,
-        _: Numeric,
-        _: Numeric,
-        i_c: Numeric,
-        i_b: Numeric,
-    ) -> BJTACParams {
+    /// The simplified hybrid-π model derives parameters from currents.
+    pub fn small_signal_params(&self, v_ce: Numeric, i_c: Numeric, i_b: Numeric) -> BJTACParams {
         const VT: Numeric = 0.026; // Thermal voltage
 
         let gm = i_c / VT;
         let gpi = i_b / VT; // or gm / beta
-        let go = if self.value.early_voltage > 0.0 {
-            i_c / self.value.early_voltage
+
+        // Use forward Early voltage for normal operation (V_ce > 0)
+        // Use reverse Early voltage for inverse operation (V_ce < 0)
+        let early_v = if v_ce >= Numeric::zero() {
+            self.value.early_voltage
         } else {
-            1e-6 // Default small output conductance
+            self.value.var
+        };
+
+        let go = if early_v > Numeric::zero() {
+            i_c.abs() / early_v
+        } else {
+            Numeric::from(1e-6) // Default small output conductance
         };
 
         BJTACParams { gm, gpi, go }
     }
 
-    /// Returns NR Jacobian stamps for a simplified Ebers-Moll NPN BJT.
+    /// Returns NR Jacobian stamps for Ebers-Moll BJT (supports both NPN and PNP).
     pub fn triples(&self, x_vec: &[Numeric]) -> Triples<Numeric, 16> {
         // Check for AC mode first
         if let Some(params) = &self.ac_mode {
             return self.ac_triples(params);
         }
 
-        // Nonlinear mode: existing Ebers-Moll implementation
+        // Nonlinear mode: Ebers-Moll with NPN/PNP support
         use num::Zero;
 
+        let sign = self.value.transistor_type.sign();
         let v_base = self.b_idx().map_or_else(Numeric::zero, |idx| x_vec[idx]);
         let v_collector = self.c_idx().map_or_else(Numeric::zero, |idx| x_vec[idx]);
         let v_emitter = self.e_idx().map_or_else(Numeric::zero, |idx| x_vec[idx]);
 
-        let v_be = v_base - v_emitter;
-        let v_bc = v_base - v_collector;
+        // For PNP: V_BE and V_BC are negative when forward-biased
+        let v_be = (v_base - v_emitter) * sign;
+        let v_bc = (v_base - v_collector) * sign;
 
         let is = self.value.is;
         let n = self.value.n;
@@ -280,14 +566,25 @@ impl Bjt0Bundle {
             };
             (gbe, gbc)
         };
+
+        // Add leakage conductances (if parameters specified)
+        let g_le_be = if let Some(ise) = self.value.ise {
+            be_leakage_conductance(v_be, ise, self.value.ne)
+        } else {
+            Numeric::zero()
+        };
+        let g_le_bc = if let Some(isc) = self.value.isc {
+            bc_leakage_conductance(v_bc, isc, self.value.nc)
+        } else {
+            Numeric::zero()
+        };
+
         // KCL with currents into nodes:
-        // Ib = Ibe/beta? No, use simple: Ib = Ibe + Ibc, Ic = beta*Ibe - (1+beta)*Ibc?
-        // Use standard: Icc=Is(exp(Vbe/Vt)-1), Iec=Is(exp(Vbc/Vt)-1)
-        // Ib = Icc/beta + Iec/beta_r, Ic = Icc - Iec*(1+1/beta_r), Ie = -Icc*(1+1/beta) + Iec
-        // with beta_r=1
-        let br = 1.0;
-        let gcc = g_be; // dIcc/dVbe
-        let gec = g_bc; // dIec/dVbc
+        // Use standard Ebers-Moll: Icc=Is(exp(Vbe/Vt)-1), Iec=Is(exp(Vbc/Vt)-1)
+        // Ib = Icc/beta + Iec/br + I_le_be + I_le_bc
+        let br = self.value.br;
+        let gcc = g_be + g_le_be; // Total B-E conductance
+        let gec = g_bc + g_le_bc; // Total B-C conductance
         let cond = BjtConductances { beta, br, gcc, gec };
 
         match_three_terminal(self.b_idx(), self.c_idx(), self.e_idx())
@@ -341,17 +638,19 @@ impl Bjt0Bundle {
             .build()
     }
 
-    /// Returns Newton-Raphson RHS companion current sources for the Ebers-Moll BJT.
+    /// Returns Newton-Raphson RHS companion current sources for the Ebers-Moll BJT (NPN/PNP).
     /// Uses Ieq = I(v) - G(v)*v for each nonlinear element.
     pub fn pairs(&self, x_vec: &[Numeric]) -> Pairs<Numeric, 3> {
-        use num::{One, Zero};
+        use num::Zero;
 
+        let sign = self.value.transistor_type.sign();
         let v_base = self.b_idx().map_or_else(Numeric::zero, |idx| x_vec[idx]);
         let v_collector = self.c_idx().map_or_else(Numeric::zero, |idx| x_vec[idx]);
         let v_emitter = self.e_idx().map_or_else(Numeric::zero, |idx| x_vec[idx]);
 
-        let v_be = v_base - v_emitter;
-        let v_bc = v_base - v_collector;
+        // For PNP: V_BE and V_BC are negative when forward-biased
+        let v_be = (v_base - v_emitter) * sign;
+        let v_bc = (v_base - v_collector) * sign;
 
         let is = self.value.is;
         let n = self.value.n;
@@ -360,38 +659,75 @@ impl Bjt0Bundle {
 
         let (i_be, g_be) = if v_be > crate::spot::BJT_MIN_JUNCTION_VOLTAGE {
             let e = Numeric::exp((v_be / vt).min(40.0));
-            (is * (e - Numeric::one()), is * e / vt)
+            (is * (e - Numeric::one()) * sign, is * e / vt)
         } else {
             (Numeric::zero(), is / vt)
         };
         let (i_bc, g_bc) = if v_bc > crate::spot::BJT_MIN_JUNCTION_VOLTAGE {
             let e = Numeric::exp((v_bc / vt).min(40.0));
-            (is * (e - Numeric::one()), is * e / vt)
+            (is * (e - Numeric::one()) * sign, is * e / vt)
         } else {
             (Numeric::zero(), is / vt)
         };
-        // Forward transport current Ic_t = beta * Ibe; simplified Ebers-Moll
-        let i_ct = beta * i_be;
-        let g_m = beta * g_be;
 
-        // NR equivalent currents: Ieq = I - G*V
+        // Add leakage currents (if parameters specified)
+        let (i_le_be, g_le_be) = if let Some(ise) = self.value.ise {
+            (
+                be_leakage_current(v_be, ise, self.value.ne),
+                be_leakage_conductance(v_be, ise, self.value.ne),
+            )
+        } else {
+            (Numeric::zero(), Numeric::zero())
+        };
+        let (i_le_bc, g_le_bc) = if let Some(isc) = self.value.isc {
+            (
+                bc_leakage_current(v_bc, isc, self.value.nc),
+                bc_leakage_conductance(v_bc, isc, self.value.nc),
+            )
+        } else {
+            (Numeric::zero(), Numeric::zero())
+        };
+
+        // Full Ebers-Moll with forward and reverse beta
+        let br = self.value.br;
+        let i_ct = beta * i_be; // Forward transport current
+        let i_et = br * i_bc; // Reverse transport current
+        let g_m = beta * g_be;
+        let g_mr = br * g_bc;
+
+        // NR equivalent currents: Ieq = I - G*V (transport + leakage)
         let ieq_be = f64::mul_add(g_be, -v_be, i_be);
         let ieq_bc = f64::mul_add(g_bc, -v_bc, i_bc);
         let ieq_ct = g_m.mul_add(-v_be, i_ct);
+        let ieq_et = g_mr.mul_add(-v_bc, i_et);
+        // Leakage NR currents
+        let ieq_le_be = f64::mul_add(g_le_be, -v_be, i_le_be);
+        let ieq_le_bc = f64::mul_add(g_le_bc, -v_bc, i_le_bc);
 
-        // Terminal currents (into device nodes): Ib = Ibe+Ibc, Ic = -beta*Ibe+Ibc, Ie = -Ibe+beta*Ibe-Ibc
-        // NR RHS contribution is -Ieq for KCL form A*x=b => b += -(I - Gv) = -Ieq
+        // Terminal currents (into device nodes) with reverse beta and leakage:
+        // Ib = Icc/beta + Iec/br + I_le_be + I_le_bc
         let b_be = -ieq_be;
         let b_bc = -ieq_bc;
         let b_ct = -ieq_ct;
+        let b_et = -ieq_et;
+        let b_le_be = -ieq_le_be;
+        let b_le_bc = -ieq_le_bc;
+
+        // Extract terminal currents for cleaner code
+        let i_base = b_be + b_bc + b_le_be + b_le_bc;
+        let i_collector = -b_bc - b_ct - b_et - b_le_bc;
+        let i_emitter = -b_be + b_ct + b_et + b_le_be;
 
         match_three_terminal(self.b_idx(), self.c_idx(), self.e_idx())
             .all(move |b, c, e| {
-                Pairs::new(&[(b, b_be + b_bc), (c, -b_bc - b_ct), (e, -b_be + b_ct)])
+                // Ebers-Moll KCL with leakage: Ib = Icc/beta + Iec/br + I_le_be + I_le_bc
+                Pairs::new(&[(b, i_base), (c, i_collector), (e, i_emitter)])
             })
-            .first_second(move |b, c| Pairs::new(&[(b, b_be + b_bc), (c, -b_bc - b_ct)]))
-            .first_third(move |b, e| Pairs::new(&[(b, b_be), (e, -b_be)]))
-            .second_third(move |c, e| Pairs::new(&[(c, Numeric::zero()), (e, Numeric::zero())]))
+            .first_second(move |b, c| Pairs::new(&[(b, i_base), (c, i_collector)]))
+            .first_third(move |b, e| Pairs::new(&[(b, b_be + b_le_be), (e, -b_be - b_le_be)]))
+            .second_third(move |c, e| {
+                Pairs::new(&[(c, -b_ct - b_et - b_le_bc), (e, b_ct + b_et + b_le_be)])
+            })
             .first_only(move |b| Pairs::new(&[(b, Numeric::zero())]))
             .second_only(move |c| Pairs::new(&[(c, Numeric::zero())]))
             .third_only(move |e| Pairs::new(&[(e, Numeric::zero())]))

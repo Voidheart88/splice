@@ -1,5 +1,7 @@
 //! Tests for simulation preparation pipeline
 
+use std::collections::HashMap;
+
 use crate::frontends::Simulation;
 use crate::sim::preparation::prepare_simulation;
 
@@ -17,6 +19,7 @@ fn test_prepare_simulation_without_autotune() {
     // Given: empty simulation
     let sim = Simulation {
         subcircuits: vec![],
+        models: HashMap::new(),
         elements: vec![],
         variables: vec![],
         commands: vec![],
@@ -44,6 +47,7 @@ fn test_prepare_simulation_with_autotune() {
     // Given: empty simulation
     let sim = Simulation {
         subcircuits: vec![],
+        models: HashMap::new(),
         elements: vec![],
         variables: vec![],
         commands: vec![],

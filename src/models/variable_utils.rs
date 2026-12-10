@@ -19,6 +19,8 @@
 //! // let var2 = builder.create_branch("V1", Unit::Ampere, &mut var_map, &mut variables);
 //! ```
 
+// FIXME: A lot of these utilities are pub, despite the fact that they are only internally used.
+
 use std::collections::HashMap;
 use std::sync::Arc;
 

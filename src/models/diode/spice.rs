@@ -18,21 +18,16 @@ impl ProcessSpiceElement for DiodeBundle {
         let node0 = parser.parse_node("diode", name, "node0")?;
         let node1 = parser.parse_node("diode", name, "node1")?;
 
-        // Extract model name from the element line (e.g., "D1 0 1 D1N4148")
-        // The model name is the last token if it doesn't start with a digit that's a node
-        let full_line = format!("{} {} {}", name, node0, node1);
-        let parts: Vec<&str> = full_line.split_whitespace().collect();
-        let model_name = if parts.len() > 3 {
-            // Check if the last token looks like a model name (starts with letter, not a node number)
-            let last = parts[parts.len() - 1];
-            if last.chars().next().is_some_and(|c| c.is_alphabetic()) {
-                Some(Arc::from(last))
+        // Extract model name from remaining token if present
+        let model_name = parser.peek_more().and_then(|model_str| {
+            let model_str = model_str.trim();
+            // If it looks like a model name (not starting with 'd' for inline params)
+            if !model_str.is_empty() && !model_str.to_lowercase().starts_with('d') {
+                Some(Arc::from(model_str))
             } else {
                 None
             }
-        } else {
-            None
-        };
+        });
 
         // Create the diode element
         let dio = Self::new(

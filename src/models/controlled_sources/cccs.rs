@@ -74,6 +74,7 @@ impl CCCSBundle {
     /// pos * gain * `ctrl_branch`
     /// neg * -gain * `ctrl_branch`
     pub fn triples(&self) -> Triples<Numeric, 4> {
+        // CHECK: This could be a Dual-Match
         if let (Some(pos_idx), Some(neg_idx), Some(ctrl_branch_idx)) = (
             self.positive.as_ref().map(|v| v.idx()),
             self.negative.as_ref().map(|v| v.idx()),
@@ -90,6 +91,7 @@ impl CCCSBundle {
 
     /// Returns the triple indices for the CCCS
     pub fn triple_idx(&self) -> Option<TripleIdx<4>> {
+        // CHECK: This could be a Dual-Match
         if let (Some(pos_idx), Some(neg_idx), Some(ctrl_branch_idx)) = (
             self.positive.as_ref().map(|v| v.idx()),
             self.negative.as_ref().map(|v| v.idx()),

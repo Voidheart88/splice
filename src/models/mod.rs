@@ -494,8 +494,8 @@ impl Element {
         match self {
             Self::Diode(diode) => {
                 // Diode should be linearized before AC analysis
-                // Use triples() which checks ac_mode internally
-                Some(numeric_triples_to_complex(&diode.triples(&[])))
+                // Use ac_triples() which includes both conductance and capacitive susceptance
+                Some(triples4_to_6(diode.ac_triples(freq)))
             }
             Self::Mos0(mos) => Some(triples4_to_6(mos.ac_triples())),
             Self::Bjt0(bjt) => {

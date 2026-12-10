@@ -16,16 +16,29 @@ impl ProcessSpiceElement for Mos0Bundle {
 
         // Parse using the abstracted helper methods
         let name = parser.parse_name("MOSFET")?;
-        let gate_node = parser.parse_node("MOSFET", name, "gate node")?;
         let drain_node = parser.parse_node("MOSFET", name, "drain node")?;
+        let gate_node = parser.parse_node("MOSFET", name, "gate node")?;
         let source_node = parser.parse_node("MOSFET", name, "source node")?;
+        // Bulk node is optional (4th terminal)
+        let bulk_node = parser.peek_more().and_then(|s| {
+            let s = s.trim();
+            if !s.is_empty() && !s.starts_with('.') {
+                Some(s.to_string())
+            } else {
+                None
+            }
+        });
 
-        // Create the MOSFET element
+        // Create the MOSFET element with 4 terminals
         let mosfet = Self::new(
             Arc::from(name),
             get_variable(gate_node, Unit::Volt, variables, var_map),
             get_variable(drain_node, Unit::Volt, variables, var_map),
             get_variable(source_node, Unit::Volt, variables, var_map),
+            bulk_node
+                .as_ref()
+                .map(|s| get_variable(s, Unit::Volt, variables, var_map))
+                .flatten(),
             None,
         );
         Ok(Element::Mos0(mosfet))

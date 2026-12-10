@@ -138,3 +138,323 @@ The `cargo clippy --all-targets --all-features -- -D warnings` check fails on te
 4. **Parameter sweeps (`.step`)** - commonly used ngspice feature
 
 The library code is complete and compiles correctly. The test file updates are a separate, large-scale refactoring task.
+
+---
+
+## 🔌 MCP (Model Context Protocol) Integration
+
+**Status:** Research completed 2026-12-09 | **Priority:** High | **Effort:** 2-3 weeks
+
+### Background
+MCP servers for circuit simulation already exist and are production-ready:
+- **mcp-ltspice-qucs**: 141 tools for LTspice/ngspice/Qucs-S (RF filter design, EMC, Monte Carlo)
+- **breadboardhub/circuits**: 14 tools for web-based circuit simulation (free tier available)
+- Multiple LTspice-specific MCP servers for schematic editing and simulation
+
+### Unique Value Proposition for Splice
+| Feature | LTspice MCP | breadboardhub | **Splice MCP** |
+|---------|-------------|---------------|----------------|
+| Analytical Validation | ❌ | ❌ | ✅ (bench_prelude) |
+| Multi-Solver Comparison | ❌ | ❌ | ✅ (Faer/Nalgebra/Rsparse) |
+| Integration Method Study | ❌ | ❌ | ✅ (BE/FE/Trapezoidal/BDF) |
+| Numerical Error Metrics | ❌ | ❌ | ✅ (SSE computation) |
+| Rust Safety | ❌ (Python) | ❌ (JS) | ✅ |
+| Modern Solvers | ❌ | ❌ | ✅ (sparse, parallel) |
+
+**Splice's niche**: Academic/research tool for numerical accuracy validation and solver benchmarking
+
+### Implementation Options
+
+#### Option 1: Splice as MCP Server (Recommended)
+```rust
+// New crate: splice-mcp-server
+#[tool]
+async fn simulate_circuit(&self, netlist: String, analysis: AnalysisType) -> SimulationResult
+
+#[tool]
+async fn compare_with_analytical(&self, circuit: String, topology: CircuitTopology) -> ErrorReport
+
+#[tool]
+async fn benchmark_solver(&self, circuit: String, solvers: Vec<SolverType>) -> PerformanceReport
+```
+
+#### Option 2: Splice as MCP Client
+- Connect to existing servers (mcp-ltspice, breadboardhub)
+- Validate Splice results against LTspice/ngspice
+- Generate comparison reports
+
+#### Option 3: Hybrid Approach
+- Splice provides accuracy benchmarking tools
+- Consumes LTspice/Qucs-S for cross-validation
+- AI assistants can iterate designs across multiple simulators
+
+### Tasks
+
+#### Phase 1: MCP Client (Week 1-2)
+- [ ] Add `mcp-client` dependency to Splice
+- [ ] Implement connectors for:
+  - [ ] `mcp-ltspice` (ngspice backend)
+  - [ ] `breadboardhub` (HTTP transport)
+- [ ] Create comparison tools:
+  - [ ] `compare_accuracy(circuit, analysis)` → SSE report
+  - [ ] `compare_performance(circuit)` → timing comparison
+- [ ] Test with existing benchmark circuits (ladder_*.cir, rc_transient_test.cir)
+
+#### Phase 2: MCP Server (Week 3-4)
+- [ ] Create `splice-mcp` crate
+- [ ] Implement MCP server protocol (stdio + HTTP transport)
+- [ ] Expose Splice tools:
+  - [ ] `simulate_spice(netlist, analysis)` → JSON results
+  - [ ] `benchmark_accuracy(circuit_topology)` → analytical comparison
+  - [ ] `solver_comparison(circuit)` → multi-solver benchmark
+  - [ ] `integration_method_study(circuit)` → BE/FE/Trapezoidal/BDF comparison
+- [ ] Add to MCP registry (registry.modelcontextprotocol.io)
+- [ ] Create Claude Code integration example
+
+#### Phase 3: Integration & Documentation (Week 5-6)
+- [ ] Create demo workflow:
+  ```
+  "Design 5th-order Butterworth LPF at 1GHz,
+   compare Splice vs LTspice accuracy,
+   report component tolerance sensitivity"
+  ```
+- [ ] Write integration guide (`docs/mcp-integration.md`)
+- [ ] Add MCP server configuration examples:
+  - [ ] Claude Code (`.claude/mcp.json`)
+  - [ ] Cursor (`~/.cursor/mcp.json`)
+  - [ ] VS Code (`.vscode/mcp.json`)
+- [ ] Publish comparison reports (Splice vs LTspice vs ngspice)
+
+### Dependencies
+- `mcp-server` crate (Rust MCP SDK)
+- `mcp-client` crate (for consuming other MCP servers)
+- Existing Splice infrastructure:
+  - `bench_prelude.rs` (analytical solutions)
+  - `benches/error.rs` (SSE computation)
+  - `test/*.cir` (benchmark circuits)
+
+### Success Criteria
+- [ ] Claude/Cursor can simulate circuits via Splice MCP server
+- [ ] Automated accuracy comparison reports generated
+- [ ] At least 3 AI-assisted design workflows documented
+- [ ] Listed in MCP registry with ≥50 installs in first month
+
+### References
+- **mcp-ltspice-qucs**: `github.com/RFingAdam/mcp-ltspice-qucs`
+- **breadboardhub MCP**: `breadboardhub.com/mcp`
+- **MCP Specification**: `modelcontextprotocol.io/specification`
+- **MCP Registry**: `registry.modelcontextprotocol.io`
+
+---
+
+## 🎯 Model Feature Parity with ngspice
+
+**Status:** Analysis completed 2026-12-09 | **Priority:** Critical | **Effort:** 6-9 weeks  
+**Documentation:** `notes/model-feature-gap.md`
+
+### Background
+Splice currently implements **basic models** with 2-4 parameters each, while ngspice supports **20-40+ parameters** per device type. This gap prevents:
+- Accurate simulation of real-world components
+- Compatibility with vendor model libraries (1N4148, BC546, 2N7000, etc.)
+- Meaningful comparison with ngspice results
+
+**Current Coverage:**
+- **Diode:** 3/15 parameters (20%) - IS, N, RS (optional)
+- **BJT:** 4/30 parameters (13%) - IS, N, BF, VAF
+- **MOSFET:** 2/40 parameters (5%) - VTO, KP
+
+### Vendor Model Compatibility Examples
+
+| Model | Type | ngspice Params | Splice Params | Coverage |
+|-------|------|----------------|---------------|----------|
+| 1N4148 | Diode | 9 | 3 | 33% |
+| BC546 | NPN BJT | 18 | 4 | 22% |
+| 2N7000 | NMOS | 8 | 2 | 25% |
+
+**Blocked:** Cannot load vendor `.lib` files without full parameter support
+
+---
+
+### Implementation Phases
+
+#### Phase 1: Critical DC Parameters (Weeks 1-3)
+**Goal:** Support basic vendor models with DC accuracy
+
+**Diode:**
+- [ ] Add `BV` (breakdown voltage) and `IBV` (breakdown current)
+- [ ] Implement reverse breakdown equation: `I_rev = IBV * exp(V/BV)`
+- [ ] Test with Zener diode circuits
+
+**BJT:**
+- [ ] Rename `beta` → `bf` for ngspice compatibility
+- [ ] Add `BR` (reverse beta) - essential for symmetric operation
+- [ ] Add `RB`, `RE`, `RC` (ohmic resistances) - critical for power circuits
+- [ ] Add `IKF`, `IKR` (beta high-current roll-off)
+- [ ] Implement Gummel-Poon transport model with roll-off
+
+**MOSFET:**
+- [ ] Rename `vt0` → `vto` for ngspice compatibility
+- [ ] Add `LAMBDA` (channel-length modulation) - essential for output resistance
+- [ ] Implement saturation region with channel modulation
+
+**Infrastructure:**
+- [ ] Refactor `ModelParams` to enum-based type safety
+  ```rust
+  pub enum ModelType {
+      Diode(DiodeModelParams),
+      NPN(BjtModelParams),
+      PNP(BjtModelParams),
+      NMOS(MosfetModelParams),
+      PMOS(MosfetModelParams),
+  }
+  ```
+- [ ] Implement `.model` directive parser for BJT/MOSFET types
+- [ ] Update `resolve_model()` in `Bjt0Bundle` and `Mos0Bundle`
+- [ ] Parse model name from BJT element line (`Q1 c b e model`)
+- [ ] Parse model name from MOSFET element line (`M1 d g s b model`)
+
+**Acceptance Criteria:**
+- [ ] Simulate 1N4148 diode DC sweep with <5% error vs ngspice
+- [ ] Simulate BC546 common-emitter amplifier with <5% error vs ngspice
+- [ ] Simulate 2N7000 switch with <5% error vs ngspice
+
+---
+
+#### Phase 2: Essential Dynamic Parameters (Weeks 4-6)
+**Goal:** Support capacitance and switching behavior
+
+**Diode:**
+- [ ] Add `CJO` (zero-bias junction capacitance)
+- [ ] Add `VJ` (junction potential) and `M` (grading coefficient)
+- [ ] Implement depletion capacitance: `C_j = CJO / (1 - V/VJ)^M`
+- [ ] Add `TT` (transit time) for diffusion capacitance
+- [ ] Implement charge storage: `Q_diff = TT * I_D`
+
+**BJT:**
+- [ ] Add `ISE`, `ISC` (leakage saturation currents)
+- [ ] Add `NE`, `NC` (leakage emission coefficients)
+- [ ] Add `CJE`, `CJC` (depletion capacitances)
+- [ ] Add `VJE`, `VJC`, `MJE`, `MJC` (junction parameters)
+- [ ] Add `TF`, `TR` (forward/reverse transit times)
+- [ ] Implement charge storage for switching transients
+- [ ] Add `RBM`, `IRB` (base resistance modeling)
+
+**MOSFET:**
+- [ ] Add `GAMMA` (bulk threshold parameter)
+- [ ] Add `PHI` (surface inversion potential)
+- [ ] Implement body effect: `V_th = VTO + GAMMA * (sqrt(2*PHI + V_sb) - sqrt(2*PHI))`
+- [ ] Add `CGSO`, `CGDO`, `CGBO` (overlap capacitances)
+- [ ] Add `CBD`, `CBS` (bulk junction capacitances)
+- [ ] Add `PB`, `MJ` (bulk junction parameters)
+- [ ] Support LEVEL parameter (1, 2, 3)
+- [ ] Implement LEVEL=2 (Grove-Frohman) equations
+
+**Acceptance Criteria:**
+- [ ] Simulate diode reverse recovery with <10% error vs ngspice
+- [ ] Simulate BJT switching transient with <10% error vs ngspice
+- [ ] Simulate MOSFET capacitance with <10% error vs ngspice
+
+---
+
+#### Phase 3: Advanced Features (Weeks 7-9)
+**Goal:** Temperature, noise, and high-fidelity modeling
+
+**All Devices:**
+- [ ] Add `EG` (activation energy)
+- [ ] Add `XTI` (IS temperature exponent)
+- [ ] Implement temperature scaling: `IS(T) = IS(T0) * (T/T0)^(XTI/EG) * exp(...)`
+
+**Diode:**
+- [ ] Add `IKF` (high-injection knee current)
+- [ ] Add `ISR`, `NR` (recombination current)
+- [ ] Add `KF`, `AF` (flicker noise)
+
+**BJT:**
+- [ ] Add `XTB` (beta temperature exponent)
+- [ ] Add `XTF`, `VTF`, `ITF` (bias-dependent transit time)
+- [ ] Add `CJS` (substrate junction capacitance)
+- [ ] Implement full Gummel-Poon integral charge control
+
+**MOSFET:**
+- [ ] Add `THETA` (mobility modulation)
+- [ ] Add `DELTA` (depletion width factor)
+- [ ] Add `RDS` (drain/source resistance)
+- [ ] Add `TOX`, `NSUB`, `UO` (process parameters)
+- [ ] Implement short-channel effects (LEVEL=3)
+
+**Acceptance Criteria:**
+- [ ] Simulate temperature sweep (-40°C to 125°C) with <10% error vs ngspice
+- [ ] Load and simulate vendor model files without modification
+- [ ] Pass all ngspice comparison benchmarks
+
+---
+
+### Testing Strategy
+
+**Unit Tests:**
+- [ ] Test each parameter individually against ngspice equations
+- [ ] Verify default values match ngspice defaults
+- [ ] Test parameter boundary conditions (min/max values)
+
+**Integration Tests:**
+- [ ] Load vendor model files (1N4148, BC546, 2N7000)
+- [ ] Compare DC sweeps with ngspice (`.dc` analysis)
+- [ ] Compare transient response with ngspice (`.tran` analysis)
+- [ ] Compare AC response with ngspice (`.ac` analysis)
+
+**Regression Tests:**
+- [ ] Create test suite of circuits using vendor models
+- [ ] Store reference results from ngspice
+- [ ] Run automated comparison on CI
+
+---
+
+### Dependencies
+
+**Infrastructure:**
+- `.model` directive parsing (currently diode-only, needs BJT/MOSFET)
+- Temperature analysis support (`.temp` directive)
+- AC analysis for capacitance validation
+- Noise analysis for noise parameters (future)
+
+**External:**
+- ngspice installation for comparison testing
+- Vendor model library files
+- Test circuit netlists
+
+---
+
+### Success Metrics
+
+**Quantitative:**
+- [ ] Diode: 12/15 parameters implemented (80%)
+- [ ] BJT: 24/30 parameters implemented (80%)
+- [ ] MOSFET: 32/40 parameters implemented (80%)
+- [ ] Vendor model compatibility: ≥10 models tested
+- [ ] Accuracy: <5% error for DC, <10% error for transient
+
+**Qualitative:**
+- [ ] Can load and simulate standard vendor `.lib` files
+- [ ] Documentation includes parameter reference
+- [ ] Test coverage includes all major parameter combinations
+
+---
+
+### References
+
+- **ngspice Manual**: https://ngspice.sourceforge.io/docs/ngspice-manual.pdf
+- **BJT Models**: https://nmg.gitlab.io/ngspice-manual/bjts/bjtmodels_npn_pnp/gummel-poonbjtparameters_incl_modelextensions.html
+- **MOSFET Models**: https://nmg.gitlab.io/ngspice-manual/mosfets/mosfetmodels_nmos_pmos/ngspicelevel1,2,3and6parameters.html
+- **Model Parameters**: https://ngspice.sourceforge.io/modelparams.html
+- **Vendor Libraries**:
+  - Diodes Inc: https://www.diodes.com/design/tools/spice-models/
+  - Infineon: https://www.infineon.com/cms/en/tools/solution-finder/product-finder/simulation-model/
+  - Analog Devices: https://www.analog.com/en/design-center/simulation-models/spice-models.html
+
+---
+
+### Related Work
+
+- **MCP Integration**: Model parameters needed for `simulate_spice()` tool accuracy
+- **ngspice Comparison**: Model parity required for meaningful benchmarks
+- **Analytical Solutions**: Need parameter extraction for RC/RL/RLC with real components

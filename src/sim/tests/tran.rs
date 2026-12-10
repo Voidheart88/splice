@@ -1,5 +1,7 @@
 //! Transient analysis, timestep control and reactive element tests
 
+use std::sync::Arc;
+
 use super::*;
 
 /// Transient Simulation with Constant Voltage Source Test
@@ -38,6 +40,7 @@ fn run_sim_tran() {
 
     let sim = Simulation {
         subcircuits: vec![],
+        models: HashMap::new(),
         commands,
         options,
         elements,
@@ -109,6 +112,7 @@ fn test_vsource_sin_tran() {
 
     let sim = Simulation {
         subcircuits: vec![],
+        models: HashMap::new(),
         commands,
         options,
         elements,
@@ -234,6 +238,7 @@ fn test_rc_sinusoidal_tran() {
 
     let sim = Simulation {
         subcircuits: vec![],
+        models: HashMap::new(),
         commands,
         options,
         elements,
@@ -397,6 +402,7 @@ fn test_rc_constant_tran() {
 
     let sim = Simulation {
         subcircuits: vec![],
+        models: HashMap::new(),
         commands,
         options,
         elements,
@@ -494,6 +500,7 @@ fn test_rc_step_response() {
 
     let sim = Simulation {
         subcircuits: vec![],
+        models: HashMap::new(),
         commands,
         options,
         elements,
@@ -622,6 +629,7 @@ fn test_rc_bdf_transient() {
 
     let sim = Simulation {
         subcircuits: vec![],
+        models: HashMap::new(),
         commands,
         options,
         elements,
@@ -706,6 +714,7 @@ fn test_inductor_current_voltage_calculation() {
 
     let sim = Simulation {
         subcircuits: vec![],
+        models: HashMap::new(),
         commands: vec![SimulationCommand::Op],
         options: vec![],
         elements,
@@ -780,6 +789,7 @@ fn test_coupled_inductors_update() {
 
     let sim = Simulation {
         subcircuits: vec![],
+        models: HashMap::new(),
         commands: vec![SimulationCommand::Op],
         options: vec![],
         elements,
@@ -841,6 +851,7 @@ fn test_capacitor_voltage_update() {
 
     let sim = Simulation {
         subcircuits: vec![],
+        models: HashMap::new(),
         commands: vec![SimulationCommand::Tran(0.0001, 0.005)],
         options: vec![],
         elements,
@@ -921,6 +932,7 @@ fn test_timestep_adjustment() {
 
     let sim = Simulation {
         subcircuits: vec![],
+        models: HashMap::new(),
         commands: vec![SimulationCommand::Tran(0.00001, 0.005)], // Small timestep
         options: vec![],
         elements,
@@ -992,6 +1004,7 @@ fn test_adjust_timestep_increases_on_fast_convergence() {
 
     let sim = Simulation {
         subcircuits: vec![],
+        models: HashMap::new(),
         commands: vec![SimulationCommand::Op],
         options: vec![],
         elements,
@@ -1061,6 +1074,7 @@ fn test_adjust_timestep_decreases_on_slow_convergence() {
 
     let sim = Simulation {
         subcircuits: vec![],
+        models: HashMap::new(),
         commands: vec![SimulationCommand::Op],
         options: vec![],
         elements,
@@ -1129,6 +1143,7 @@ fn test_adjust_timestep_clamped_to_minimum() {
 
     let sim = Simulation {
         subcircuits: vec![],
+        models: HashMap::new(),
         commands: vec![SimulationCommand::Op],
         options: vec![],
         elements,
@@ -1189,6 +1204,7 @@ fn test_adjust_timestep_clamped_to_maximum() {
 
     let sim = Simulation {
         subcircuits: vec![],
+        models: HashMap::new(),
         commands: vec![SimulationCommand::Op],
         options: vec![],
         elements,
@@ -1293,6 +1309,7 @@ fn test_update_capacitor_voltages_stores() {
 
     let sim = Simulation {
         subcircuits: vec![],
+        models: HashMap::new(),
         commands: vec![SimulationCommand::Op],
         options: vec![],
         elements,
@@ -1366,6 +1383,7 @@ fn test_update_inductor_currents_stores() {
 
     let sim = Simulation {
         subcircuits: vec![],
+        models: HashMap::new(),
         commands: vec![SimulationCommand::Op],
         options: vec![],
         elements,

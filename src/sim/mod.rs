@@ -711,10 +711,20 @@ impl<SO: Solver> From<Simulation> for Simulator<SO> {
         let Simulation {
             commands,
             options,
-            elements,
+            mut elements,
             variables,
+            models,
             ..
         } = sim;
+
+        // Resolve model parameters for diodes (and other devices with models)
+        elements
+            .iter_mut()
+            .filter_map(|e| match e {
+                Element::Diode(d) => Some(d),
+                _ => None,
+            })
+            .for_each(|diode| diode.resolve_model(&models));
 
         let backend = SO::new(variables.len())
             .expect("Failed to create solver backend. This indicates a system resource limitation or invalid configuration.");
@@ -748,6 +758,7 @@ const fn get_vsource_value(element: &mut Element) -> Option<Numeric> {
 /// Small-signal parameters extracted from nonlinear devices
 pub(crate) struct SmallSignalParams {
     pub(crate) diode_g: HashMap<String, Numeric>,
+    pub(crate) diode_c: HashMap<String, Numeric>, // Junction + diffusion capacitance
     pub(crate) bjt_params: HashMap<String, BJTACParams>,
     pub(crate) mos_params: HashMap<String, MOSFETACParams>,
 }
@@ -756,6 +767,7 @@ impl SmallSignalParams {
     pub(crate) fn new() -> Self {
         Self {
             diode_g: HashMap::new(),
+            diode_c: HashMap::new(),
             bjt_params: HashMap::new(),
             mos_params: HashMap::new(),
         }

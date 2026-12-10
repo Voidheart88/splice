@@ -95,10 +95,9 @@ fn main() -> Result<()> {
     }
 
     info!("Splice - a blazingly fast circuit simulator");
-    // FIXME: I like to reduce the let bindings here - is zero possible?
     let frontend: Box<dyn Frontend> = (&cli).try_into()?;
-    let simulation = frontend.simulation()?; //FIXME: Rewrite to frontend.try_into() this should enable us to get rid of the le binding
-    let prepared_sim = prepare_simulation(simulation, cli.autotune)?; // FIXME: Rewrite to: simulation.prepare(). If this is a clear data transformation that is always necessary this could use a new type
+    let simulation = frontend.simulation()?;
+    let prepared_sim = prepare_simulation(simulation, cli.autotune)?;
     let results: SimulationResults = SimulationRequest(prepared_sim, cli.solver)
         .try_into()
         .map_err(|e: SimulatorError| miette::miette!(e))?;
@@ -188,6 +187,10 @@ impl TryFrom<SimulationRequest> for SimulationResults {
         SimulationRequest(simulation, solver_type): SimulationRequest,
     ) -> Result<Self, Self::Error> {
         info!("Simulate!");
+        eprintln!(
+            "DEBUG SimulationRequest: models.len() = {}",
+            simulation.models.len()
+        );
 
         let command = simulation
             .commands

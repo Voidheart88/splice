@@ -4,6 +4,8 @@ use crate::spot::Numeric;
 use serde::{Deserialize, Serialize};
 use std::net::TcpStream;
 
+// FIXME: Since network is not realy a front- or backend, we might refactor these parts to the network module
+
 #[derive(Debug, Serialize, Deserialize)]
 struct NetworkResponse {
     status: String,
@@ -32,8 +34,8 @@ impl Backend for NetworkBackend {
     fn output_data(&self, data: OutputData) -> Result<(), BackendError> {
         // Convert OutputData to network format and send
         let response = self.convert_output_data(&data)?;
-        let mut stream = self.stream.try_clone()?; // Todo - mut should not happen in a data transformation pattern codebase
-        msgpack_write(&mut stream, &response)?; // Todo - mut should not happen in a data transformation pattern codebase
+        let mut stream = self.stream.try_clone()?; // FIXME: mut should not happen in a data transformation pattern codebase
+        msgpack_write(&mut stream, &response)?; // FIXME: mut should not happen in a data transformation pattern codebase
         Ok(())
     }
 }

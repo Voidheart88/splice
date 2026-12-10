@@ -105,6 +105,7 @@ impl CCVSBundle {
         let mut data = [(0usize, 0usize, 0.0f64); 6];
         let mut n = 0usize;
 
+        // CHECK: This could be a Match
         // KCL entries: the output branch current.
         if let Some(pos_idx) = self.positive.as_ref().map(Variable::idx) {
             data[n] = (pos_idx, branch_idx, 1.0);
@@ -137,6 +138,7 @@ impl CCVSBundle {
         let mut data = [(0usize, 0usize); 6];
         let mut n = 0usize;
 
+        // CHECK: This could be a Match
         // KCL entries: the output branch current.
         if let Some(pos_idx) = self.positive.as_ref().map(Variable::idx) {
             data[n] = (pos_idx, branch_idx);
@@ -179,6 +181,7 @@ impl CCVSBundle {
         let mut data = [(0usize, 0usize, Complex::new(0.0, 0.0)); 6];
         let mut n = 0usize;
 
+        // CHECK: This could be a Match
         // KCL entries: the output branch current.
         if let Some(pos_idx) = self.positive.as_ref().map(Variable::idx) {
             data[n] = (pos_idx, branch_idx, one);

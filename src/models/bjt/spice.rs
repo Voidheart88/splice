@@ -18,7 +18,16 @@ impl ProcessSpiceElement for Bjt0Bundle {
         let collector = parser.parse_node("bjt", name, "collector")?;
         let base = parser.parse_node("bjt", name, "base")?;
         let emitter = parser.parse_node("bjt", name, "emitter")?;
-        // An optional model name may follow; BJT0 currently uses default options.
+
+        // Extract model name from remaining token if present
+        let model_name = parser.peek_more().and_then(|model_str| {
+            let model_str = model_str.trim();
+            if !model_str.is_empty() {
+                Some(Arc::from(model_str))
+            } else {
+                None
+            }
+        });
 
         let bjt = Self::new(
             Arc::from(name),
@@ -26,6 +35,7 @@ impl ProcessSpiceElement for Bjt0Bundle {
             get_variable(collector, Unit::Volt, variables, var_map),
             get_variable(emitter, Unit::Volt, variables, var_map),
             None,
+            model_name,
         );
         Ok(Element::Bjt0(bjt))
     }

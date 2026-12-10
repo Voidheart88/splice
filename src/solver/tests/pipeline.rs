@@ -1,11 +1,13 @@
 //! Tests for solver pipeline
 
+use std::collections::HashMap;
+use std::sync::Arc;
+
 use crate::frontends::Simulation;
 use crate::models::{Unit, Variable};
 use crate::sim::commands::SimulationCommand;
 use crate::sim::simulation_result::Sim;
 use crate::solver::pipeline::{SolverInput, SolverOutput};
-use std::sync::Arc;
 
 /// SolverInput Creation Test
 ///
@@ -37,6 +39,7 @@ fn test_solver_input_creation() {
         variables,
         commands,
         options,
+        models: HashMap::new(),
     };
 
     // When: SolverInput created
@@ -99,6 +102,7 @@ fn test_solver_input_with_previous_solution() {
         variables,
         commands: vec![SimulationCommand::Tran(0.1, 1.0)],
         options: vec![],
+        models: HashMap::new(),
     };
 
     let previous = Some(nalgebra::DVector::from_vec(vec![5.0]));
@@ -126,6 +130,7 @@ fn test_solver_input_tran_command() {
         variables,
         commands: vec![SimulationCommand::Tran(0.01, 0.1)],
         options: vec![],
+        models: HashMap::new(),
     };
 
     // When: SolverInput created

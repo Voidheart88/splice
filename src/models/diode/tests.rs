@@ -261,6 +261,7 @@ fn test_model_resolution_with_breakdown() {
     models.insert(
         "DZENER".to_string(),
         ModelParams {
+            model_type: "D".to_string(),
             is: 1e-9,
             n: 1.5,
             extra,
@@ -366,6 +367,7 @@ fn test_model_resolution_with_recombination() {
     models.insert(
         "DREC".to_string(),
         ModelParams {
+            model_type: "D".to_string(),
             is: 1e-14,
             n: 1.0,
             extra,

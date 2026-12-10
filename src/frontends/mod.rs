@@ -181,6 +181,8 @@ pub struct Simulation {
     pub variables: Vec<Variable>,
     /// Parsed subcircuit definitions from `.subckt` / `.ends` directives
     pub subcircuits: Vec<crate::frontends::spice::SubCircuit>,
+    /// Parsed model parameters from `.model` directives
+    pub models: HashMap<String, crate::frontends::spice::ModelParams>,
 }
 
 /// The Frontend trait defines the interface between the choosen frontend

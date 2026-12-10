@@ -1,5 +1,7 @@
 //! Matrix/rhs assembly and solver initialization tests
 
+use std::sync::Arc;
+
 use super::*;
 
 /// Build Constant A Matrix - Has Non-Empty Entries Test
@@ -38,6 +40,7 @@ fn test_build_constant_a_mat_has_entries() {
 
     let sim = Simulation {
         subcircuits: vec![],
+        models: HashMap::new(),
         commands: vec![SimulationCommand::Op],
         options: vec![],
         elements,
@@ -105,6 +108,7 @@ fn test_build_nonlinear_a_mat_changes_with_voltage() {
 
     let sim = Simulation {
         subcircuits: vec![],
+        models: HashMap::new(),
         commands: vec![SimulationCommand::Op],
         options: vec![],
         elements,
@@ -172,6 +176,7 @@ fn test_build_ac_a_mat_has_complex_entries() {
 
     let sim = Simulation {
         subcircuits: vec![],
+        models: HashMap::new(),
         commands: vec![SimulationCommand::Ac(100.0, 100.0, 1, ACMode::Lin)],
         options: vec![],
         elements,
@@ -240,6 +245,7 @@ fn test_build_time_variant_uses_integration_method() {
     // Test with Trapezoidal method
     let sim_trap = Simulation {
         subcircuits: vec![],
+        models: HashMap::new(),
         commands: vec![SimulationCommand::Tran(1e-4, 5e-4)],
         options: vec![SimulationOption::IntegrationMethod(
             IntegrationMethodEnum::Trapezoidal,
@@ -253,6 +259,7 @@ fn test_build_time_variant_uses_integration_method() {
     // Test with BDF method
     let sim_bdf = Simulation {
         subcircuits: vec![],
+        models: HashMap::new(),
         commands: vec![SimulationCommand::Tran(1e-4, 5e-4)],
         options: vec![SimulationOption::IntegrationMethod(
             IntegrationMethodEnum::GearBdf { order: 2 },
@@ -336,6 +343,7 @@ fn test_init_solver_initializes_matrices() {
 
     let sim = Simulation {
         subcircuits: vec![],
+        models: HashMap::new(),
         commands: vec![SimulationCommand::Op],
         options: vec![],
         elements,
@@ -390,6 +398,7 @@ fn test_add_gmin_rshunt_skips_when_both_zero() {
 
     let sim = Simulation {
         subcircuits: vec![],
+        models: HashMap::new(),
         commands: vec![SimulationCommand::Op],
         options: vec![SimulationOption::GMin(0.0), SimulationOption::RShunt(0.0)], // Both zero
         elements,
@@ -446,6 +455,7 @@ fn test_add_gmin_rshunt_modifies_matrix() {
 
     let sim = Simulation {
         subcircuits: vec![],
+        models: HashMap::new(),
         commands: vec![SimulationCommand::Op],
         options: vec![],
         elements,
@@ -457,6 +467,7 @@ fn test_add_gmin_rshunt_modifies_matrix() {
     // Build matrix without GMIN/RSHUNT first (temporarily set to zero)
     let sim_no_gmin = Simulation {
         subcircuits: vec![],
+        models: HashMap::new(),
         commands: vec![SimulationCommand::Op],
         options: vec![SimulationOption::GMin(0.0), SimulationOption::RShunt(0.0)],
         elements: vec![

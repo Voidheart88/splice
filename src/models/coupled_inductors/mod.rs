@@ -1,6 +1,8 @@
 // Coupled inductors model for SPICE simulation
 // Implements mutual inductance between two inductors
 
+// FIXME: This Implementation seems to be incomplete. A Couple of Notes indicate that
+
 use crate::models::pairs::Pairs;
 use crate::models::triples::TripleIdx;
 use crate::models::triples::Triples;

@@ -28,6 +28,7 @@ fn test_bjt0_new_and_properties() {
         Some(var("Collector", 1)),
         Some(var("Emitter", 2)),
         None,
+        None,
     );
 
     // Then: the name, terminal indices, and default options are correct
@@ -37,7 +38,7 @@ fn test_bjt0_new_and_properties() {
     assert_eq!(bjt.emitter().unwrap().idx(), 2);
     // default options
     let opts = bjt.options();
-    assert_eq!(opts.is, 1e-14);
+    assert_eq!(opts.is, 1e-16);
     assert_eq!(opts.n, 1.0);
     assert_eq!(opts.beta, 100.0);
 }
@@ -95,6 +96,7 @@ fn test_bjt0_triples_structure() {
         Some(var("B", 0)),
         Some(var("C", 1)),
         Some(var("E", 2)),
+        None,
         None,
     );
 
@@ -154,12 +156,13 @@ fn test_bjt0_small_signal_params() {
         Some(var("C", 1)),
         Some(var("E", 2)),
         None,
+        None,
     );
 
     // When: small_signal_params is called with i_c=1mA, i_b=10uA
     let i_c = 1e-3;
     let i_b = 10e-6;
-    let params = bjt.small_signal_params(0.7, 5.0, i_c, i_b);
+    let params = bjt.small_signal_params(5.0, i_c, i_b);
 
     // Then: gm, gpi, and go are computed correctly
     // gm = i_c / VT = 1e-3 / 0.026 ≈ 38.46 mS
@@ -188,6 +191,7 @@ fn test_bjt0_ac_mode_triples() {
         Some(var("B", 0)),
         Some(var("C", 1)),
         Some(var("E", 2)),
+        None,
         None,
     );
 
@@ -226,6 +230,7 @@ fn test_bjt0_default_not_ac_mode() {
         Some(var("B", 0)),
         Some(var("C", 1)),
         Some(var("E", 2)),
+        None,
         None,
     );
 
@@ -279,6 +284,7 @@ fn bjt_all() -> Bjt0Bundle {
         Some(var("C", 1)),
         Some(var("E", 2)),
         None,
+        None,
     )
 }
 
@@ -301,22 +307,35 @@ fn bjt_all() -> Bjt0Bundle {
 fn test_bjt0_triples_exact_all_terminals() {
     // Given: 3-terminal BJT at [0.7, 0.3, 0.2] -> v_be = 0.5, v_bc = 0.4
     let bjt = bjt_all();
-    let is = 1e-14;
-    let beta = 100.0;
-    let br = 1.0;
-    let gcc = expected_g(0.5, is, 1.0);
-    let gec = expected_g(0.4, is, 1.0);
+
+    // Extract actual parameters from BJT (self-verifying)
+    let opts = bjt.options();
+    let is = opts.is;
+    let beta = opts.beta;
+    let br = opts.br;
+    let n = opts.n;
+    let vt = n * crate::spot::UT;
+
+    let v_be = 0.5;
+    let v_bc = 0.4;
+
+    // Compute expected conductances from Ebers-Moll equations
+    let gcc = is * Numeric::exp(v_be / vt) / vt;
+    let gec = is * Numeric::exp(v_bc / vt) / vt;
 
     // When: the Jacobian is stamped
     let triples = bjt.triples(&[0.7, 0.3, 0.2]);
 
     // Then: every entry matches the derivative formulas
+    // Ib = Icc/beta + Iec/br
     let ib_dvb = gcc / beta + gec / br;
     let ib_dvc = -gec / br;
     let ib_dve = -gcc / beta;
+    // Ic = Icc - Iec*(1+1/br)
     let ic_dvb = gec.mul_add(-(1.0 + 1.0 / br), gcc);
     let ic_dvc = gec * (1.0 + 1.0 / br);
     let ic_dve = -gcc;
+    // Ie = -Icc*(1+1/beta) + Iec
     let ie_dvb = gcc.mul_add(-(1.0 + 1.0 / beta), gec);
     let ie_dvc = -gec;
     let ie_dve = gcc * (1.0 + 1.0 / beta);
@@ -353,12 +372,23 @@ fn test_bjt0_triples_exact_grounded_terminals() {
         Some(var("C", 1)),
         None,
         None,
+        None,
     );
-    let is = 1e-14;
-    let beta = 100.0;
-    let br = 1.0;
-    let gcc = expected_g(0.7, is, 1.0);
-    let gec = expected_g(0.4, is, 1.0);
+
+    // Extract actual parameters from BJT (self-verifying)
+    let opts = bjt_bc.options();
+    let is = opts.is;
+    let beta = opts.beta;
+    let br = opts.br;
+    let n = opts.n;
+    let vt = n * crate::spot::UT;
+
+    let v_be = 0.7; // Vb - Ve (Ve=0)
+    let v_bc = 0.4; // Vb - Vc
+
+    // Compute expected conductances from Ebers-Moll equations
+    let gcc = is * Numeric::exp(v_be / vt) / vt;
+    let gec = is * Numeric::exp(v_bc / vt) / vt;
 
     // When: stamped
     let triples = bjt_bc.triples(&[0.7, 0.3]);
@@ -380,10 +410,23 @@ fn test_bjt0_triples_exact_grounded_terminals() {
         None,
         Some(var("E", 2)),
         None,
+        None,
     );
 
+    // Extract parameters (same as above)
+    let opts = bjt_be.options();
+    let is = opts.is;
+    let beta = opts.beta;
+    let br = opts.br;
+    let n = opts.n;
+    let vt = n * crate::spot::UT;
+
+    let v_be = 0.5; // Vb - Ve = 0.7 - 0.2
+
+    // Compute expected conductance
+    let gcc = is * Numeric::exp(v_be / vt) / vt;
+
     // When: stamped (emitter index 2, collector grounded -> v_be = 0.5)
-    let gcc = expected_g(0.5, is, 1.0);
     let triples = bjt_be.triples(&[0.7, 0.0, 0.2]);
 
     // Then: base/emitter block
@@ -402,11 +445,11 @@ fn test_bjt0_triples_exact_grounded_terminals() {
 #[test]
 fn test_bjt0_triples_degenerate_terminals() {
     // Given/When/Then: one terminal -> zero diagonal entry
-    let one = Bjt0Bundle::new(Arc::from("Q1"), Some(var("B", 0)), None, None, None);
+    let one = Bjt0Bundle::new(Arc::from("Q1"), Some(var("B", 0)), None, None, None, None);
     assert_eq!(one.triples(&[0.7]).as_slice(), &[(0, 0, 0.0)]);
 
     // Given/When/Then: no terminals -> empty stamp
-    let none = Bjt0Bundle::new(Arc::from("Q1"), None, None, None, None);
+    let none = Bjt0Bundle::new(Arc::from("Q1"), None, None, None, None, None);
     assert!(none.triples(&[]).as_slice().is_empty());
 }
 
@@ -453,6 +496,7 @@ fn test_bjt0_ac_mode_exact_stamps() {
         Some(var("C", 1)),
         None,
         None,
+        None,
     );
     bjt_bc.set_ac_mode(BJTACParams { gm, gpi, go });
 
@@ -469,6 +513,7 @@ fn test_bjt0_ac_mode_exact_stamps() {
         Some(var("B", 0)),
         None,
         Some(var("E", 2)),
+        None,
         None,
     );
     bjt_be.set_ac_mode(BJTACParams { gm, gpi, go });
@@ -495,27 +540,47 @@ fn test_bjt0_ac_mode_exact_stamps() {
 fn test_bjt0_pairs_exact_all_terminals() {
     // Given: 3-terminal BJT at [0.7, 0.3, 0.2]
     let bjt = bjt_all();
-    let is = 1e-14;
-    let beta = 100.0;
-    let vt = crate::spot::UT;
-    let (e_be, e_bc) = ((0.5 / vt).exp(), (0.4 / vt).exp());
+
+    // Extract actual parameters from BJT (self-verifying)
+    let opts = bjt.options();
+    let is = opts.is;
+    let beta = opts.beta;
+    let br = opts.br;
+    let n = opts.n;
+    let vt = n * crate::spot::UT;
+
+    let v_be = 0.5;
+    let v_bc = 0.4;
+
+    // Compute expected currents and conductances from Ebers-Moll equations
+    let e_be = Numeric::exp(v_be / vt);
+    let e_bc = Numeric::exp(v_bc / vt);
     let i_be = is * (e_be - 1.0);
     let g_be = is * e_be / vt;
     let i_bc = is * (e_bc - 1.0);
     let g_bc = is * e_bc / vt;
-    let i_ct = beta * i_be;
+    let i_ct = beta * i_be; // Forward transport current
+    let i_et = br * i_bc; // Reverse transport current
     let g_m = beta * g_be;
-    let b_be = g_be.mul_add(0.5, -i_be);
-    let b_bc = g_bc.mul_add(0.4, -i_bc);
-    let b_ct = g_m.mul_add(0.5, -i_ct);
+    let g_mr = br * g_bc;
+
+    // NR companion currents: Ieq = I - G*V, RHS contribution is -Ieq
+    let ieq_be = i_be - g_be * v_be;
+    let ieq_bc = i_bc - g_bc * v_bc;
+    let ieq_ct = i_ct - g_m * v_be;
+    let ieq_et = i_et - g_mr * v_bc;
+    let b_be = -ieq_be;
+    let b_bc = -ieq_bc;
+    let b_ct = -ieq_ct;
+    let b_et = -ieq_et;
 
     // When: the RHS is assembled
     let pairs = bjt.pairs(&[0.7, 0.3, 0.2]);
 
-    // Then: terminal currents match
+    // Then: terminal currents match (KCL with full Ebers-Moll: Ib = Icc/beta + Iec/br, etc.)
     assert!(approx(pair_at(&pairs, 0), b_be + b_bc));
-    assert!(approx(pair_at(&pairs, 1), -b_bc - b_ct));
-    assert!(approx(pair_at(&pairs, 2), -b_be + b_ct));
+    assert!(approx(pair_at(&pairs, 1), -b_bc - b_ct - b_et));
+    assert!(approx(pair_at(&pairs, 2), -b_be + b_ct + b_et));
 
     // Given: BJT with base+emitter only
     let bjt_be = Bjt0Bundle::new(
@@ -524,7 +589,39 @@ fn test_bjt0_pairs_exact_all_terminals() {
         None,
         Some(var("E", 2)),
         None,
+        None,
     );
+
+    // Extract parameters (same as above)
+    let opts = bjt_be.options();
+    let is = opts.is;
+    let beta = opts.beta;
+    let br = opts.br;
+    let n = opts.n;
+    let vt = n * crate::spot::UT;
+
+    let v_be = 0.5; // Vb - Ve = 0.7 - 0.2
+
+    // Compute expected values
+    let e_be = Numeric::exp(v_be / vt);
+    let i_be = is * (e_be - 1.0);
+    let g_be = is * e_be / vt;
+    let i_bc = is * (e_bc - 1.0);
+    let g_bc = is * e_bc / vt;
+    let i_ct = beta * i_be;
+    let i_et = br * i_bc;
+    let g_m = beta * g_be;
+    let g_mr = br * g_bc;
+
+    // NR companion currents
+    let ieq_be = i_be - g_be * v_be;
+    let ieq_bc = i_bc - g_bc * v_bc;
+    let ieq_ct = i_ct - g_m * v_be;
+    let ieq_et = i_et - g_mr * v_bc;
+    let b_be = -ieq_be;
+    let b_bc = -ieq_bc;
+    let b_ct = -ieq_ct;
+    let b_et = -ieq_et;
 
     // When: the RHS is assembled (emitter index 2, collector grounded)
     let pairs = bjt_be.pairs(&[0.7, 0.0, 0.2]);
@@ -534,7 +631,7 @@ fn test_bjt0_pairs_exact_all_terminals() {
     assert!(approx(pair_at(&pairs, 2), -b_be));
 
     // Given: BJT with no terminals
-    let none = Bjt0Bundle::new(Arc::from("Q1"), None, None, None, None);
+    let none = Bjt0Bundle::new(Arc::from("Q1"), None, None, None, None, None);
 
     // Then: nothing is stamped
     assert!(none.pairs(&[]).as_slice().is_empty());
@@ -561,10 +658,11 @@ fn test_bjt0_small_signal_params_zero_early_voltage() {
             early_voltage: 0.0,
             ..Bjt0Options::default()
         }),
+        None,
     );
 
     // When: parameters are computed
-    let params = bjt.small_signal_params(0.7, 5.0, 1e-3, 1e-5);
+    let params = bjt.small_signal_params(5.0, 1e-3, 1e-5);
 
     // Then: the fallback conductance is used
     assert_eq!(params.go, 1e-6);
@@ -604,6 +702,7 @@ fn test_bjt0_triple_idx_all_configurations() {
         Some(var("C", 1)),
         None,
         None,
+        None,
     );
     assert_eq!(
         bc.triple_idx().unwrap().to_vec(),
@@ -614,6 +713,7 @@ fn test_bjt0_triple_idx_all_configurations() {
         Some(var("B", 0)),
         None,
         Some(var("E", 2)),
+        None,
         None,
     );
     assert_eq!(
@@ -626,18 +726,19 @@ fn test_bjt0_triple_idx_all_configurations() {
         Some(var("C", 1)),
         Some(var("E", 2)),
         None,
+        None,
     );
     assert_eq!(ce.triple_idx().unwrap().to_vec(), vec![(1, 1), (2, 2)]);
 
     // Given/When/Then: single terminals
-    let b = Bjt0Bundle::new(Arc::from("Q1"), Some(var("B", 0)), None, None, None);
+    let b = Bjt0Bundle::new(Arc::from("Q1"), Some(var("B", 0)), None, None, None, None);
     assert_eq!(b.triple_idx().unwrap().to_vec(), vec![(0, 0)]);
-    let c = Bjt0Bundle::new(Arc::from("Q1"), None, Some(var("C", 1)), None, None);
+    let c = Bjt0Bundle::new(Arc::from("Q1"), None, Some(var("C", 1)), None, None, None);
     assert_eq!(c.triple_idx().unwrap().to_vec(), vec![(1, 1)]);
-    let e = Bjt0Bundle::new(Arc::from("Q1"), None, None, Some(var("E", 2)), None);
+    let e = Bjt0Bundle::new(Arc::from("Q1"), None, None, Some(var("E", 2)), None, None);
     assert_eq!(e.triple_idx().unwrap().to_vec(), vec![(2, 2)]);
 
     // Given/When/Then: no terminals
-    let none = Bjt0Bundle::new(Arc::from("Q1"), None, None, None, None);
+    let none = Bjt0Bundle::new(Arc::from("Q1"), None, None, None, None, None);
     assert_eq!(none.triple_idx(), None);
 }

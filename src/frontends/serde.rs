@@ -369,6 +369,7 @@ impl Frontend for SerdeFrontend {
             elements: self.elements.clone(),
             variables: self.variables.clone(),
             subcircuits: vec![],
+            models: HashMap::new(),
         })
     }
 }

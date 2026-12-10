@@ -26,6 +26,7 @@ impl ProcessSerdeElement for SerdeMos0 {
             get_variable(&self.drain, Unit::Volt, variables, var_map),
             get_variable(&self.source, Unit::Volt, variables, var_map),
             None,
+            None,
         );
         Element::Mos0(ele)
     }

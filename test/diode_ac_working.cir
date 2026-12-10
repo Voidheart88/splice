@@ -1,0 +1,8 @@
+* Diode AC Test - Working Version
+.model DMOD D (IS=1e-9, N=1.5, CJO=1e-12, VJ=0.8, M=0.5, TT=1e-9)
+
+V1 0 1 0.6 ac 1
+R1 1 2 1k
+D1 2 0 DMOD
+
+.ac 1 100 10

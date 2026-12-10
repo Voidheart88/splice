@@ -1,5 +1,7 @@
 //! Initial guess generation tests
 
+use std::sync::Arc;
+
 use super::*;
 
 /// Generate Initial Guess - VSource Test
@@ -38,6 +40,7 @@ fn test_generate_initial_guess_vsource() {
 
     let sim = Simulation {
         subcircuits: vec![],
+        models: HashMap::new(),
         commands: vec![SimulationCommand::Op],
         options: vec![],
         elements,
@@ -110,6 +113,7 @@ fn test_generate_initial_guess_diode() {
 
     let sim = Simulation {
         subcircuits: vec![],
+        models: HashMap::new(),
         commands: vec![SimulationCommand::Op],
         options: vec![],
         elements,
@@ -156,6 +160,7 @@ fn test_generate_initial_guess_bjt() {
         Some(node_c.clone()),
         Some(node_e.clone()),
         None,
+        None,
     ));
 
     let elements = vec![bjt];
@@ -163,6 +168,7 @@ fn test_generate_initial_guess_bjt() {
 
     let sim = Simulation {
         subcircuits: vec![],
+        models: HashMap::new(),
         commands: vec![SimulationCommand::Op],
         options: vec![],
         elements,

@@ -1,5 +1,7 @@
 //! DC sweep tests
 
+use std::sync::Arc;
+
 use super::*;
 
 /// DC Sweep Linearity Test for Resistor
@@ -37,6 +39,7 @@ fn test_dc_linear_resistor() {
 
     let sim = Simulation {
         subcircuits: vec![],
+        models: HashMap::new(),
         commands,
         options,
         elements,
@@ -140,6 +143,7 @@ fn test_dc_resistor_divider() {
 
     let sim = Simulation {
         subcircuits: vec![],
+        models: HashMap::new(),
         commands,
         options,
         elements,

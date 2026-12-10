@@ -82,7 +82,7 @@ impl std::error::Error for SchematicError {}
 
 impl Schematic {
     /// Create a new empty schematic
-    pub const fn new() -> Self {
+    pub fn new() -> Self {
         Self {
             simulation: frontends::Simulation {
                 subcircuits: vec![],
@@ -90,6 +90,7 @@ impl Schematic {
                 variables: Vec::new(),
                 commands: Vec::new(),
                 options: Vec::new(),
+                models: HashMap::new(),
             },
         }
     }

@@ -27,6 +27,7 @@ fn parse_resistor1() {
         elements,
         variables,
         subcircuits: _,
+        models: _,
     } = parser.simulation().unwrap();
 
     // Then: verify parsed elements match expected values
@@ -66,6 +67,7 @@ fn parse_resistor2() {
         elements,
         variables,
         subcircuits: _,
+        models: _,
     } = parser.simulation().unwrap();
 
     // Then: verify parsed elements match expected values
@@ -114,6 +116,7 @@ fn parse_vsource1() {
         elements,
         variables,
         subcircuits: _,
+        models: _,
     } = parser.simulation().unwrap();
 
     // Then: verify parsed elements match expected values
@@ -155,6 +158,7 @@ fn parse_vsource2() {
         elements,
         variables,
         subcircuits: _,
+        models: _,
     } = parser.simulation().unwrap();
 
     // Then: verify parsed elements match expected values
@@ -212,6 +216,7 @@ fn parse_vr() {
         elements,
         variables,
         subcircuits: _,
+        models: _,
     } = parser.simulation().unwrap();
 
     // Then: verify parsed elements match expected values
@@ -263,6 +268,7 @@ fn parse_wrong1() {
         options: _,
         elements,
         variables: _,
+        models: _,
     } = parser.simulation().unwrap();
 
     println!("{elements:?}")
@@ -285,6 +291,7 @@ fn parse_diode1() {
         elements,
         variables,
         subcircuits: _,
+        models: _,
     } = parser.simulation().unwrap();
 
     // Then: verify parsed elements match expected values
@@ -324,6 +331,7 @@ fn parse_diode2() {
         elements,
         variables,
         subcircuits: _,
+        models: _,
     } = parser.simulation().unwrap();
 
     // Then: verify parsed elements match expected values
@@ -374,6 +382,7 @@ fn parse_regression1() {
         elements,
         variables,
         subcircuits: _,
+        models: _,
     } = parser.simulation().unwrap();
 
     // Then: verify counts of parsed elements
@@ -402,6 +411,7 @@ fn parse_isource1() {
         elements,
         variables,
         subcircuits: _,
+        models: _,
     } = parser.simulation().unwrap();
 
     // Then: verify parsed elements match expected values
@@ -441,6 +451,7 @@ fn parse_isource2() {
         elements,
         variables,
         subcircuits: _,
+        models: _,
     } = parser.simulation().unwrap();
 
     // Then: verify parsed elements match expected values
@@ -495,6 +506,7 @@ fn parse_with_include() {
         elements,
         variables,
         subcircuits: _,
+        models: _,
     } = parser.simulation().unwrap();
 
     // Then: verify included file elements are parsed correctly
@@ -554,6 +566,7 @@ fn parse_ac() {
         elements,
         variables,
         subcircuits: _,
+        models: _,
     } = parser.simulation().unwrap();
 
     // Then: verify variables, elements, and AC command
@@ -593,6 +606,7 @@ fn parse_ac_lin() {
         elements,
         variables,
         subcircuits: _,
+        models: _,
     } = parser.simulation().unwrap();
 
     // Then: verify AC command uses Lin mode
@@ -632,6 +646,7 @@ fn parse_ac_dec() {
         elements,
         variables,
         subcircuits: _,
+        models: _,
     } = parser.simulation().unwrap();
 
     // Then: verify AC command uses Dec mode
@@ -671,6 +686,7 @@ fn parse_ac_oct() {
         elements,
         variables,
         subcircuits: _,
+        models: _,
     } = parser.simulation().unwrap();
 
     // Then: verify AC command uses Oct mode
@@ -710,6 +726,7 @@ fn parse_vsource_ac_option() {
         elements,
         variables,
         subcircuits: _,
+        models: _,
     } = parser.simulation().unwrap();
 
     // Then: verify VSource has AC value and AC command exists
@@ -759,6 +776,7 @@ fn parse_dc_single() {
         elements,
         variables,
         subcircuits: _,
+        models: _,
     } = parser.simulation().unwrap();
 
     // Then: verify DC command parameters
@@ -798,6 +816,7 @@ fn parse_dc_double() {
         elements,
         variables,
         subcircuits: _,
+        models: _,
     } = parser.simulation().unwrap();
 
     // Then: verify nested DC command parameters
@@ -850,6 +869,7 @@ fn parse_mosfet() {
         elements,
         variables,
         subcircuits: _,
+        models: _,
     } = parser.simulation().unwrap();
 
     // Then: verify MOSFET element and DC command
@@ -893,6 +913,7 @@ fn parse_out1() {
         options: _,
         elements: _,
         variables: _,
+        models: _,
     } = parser.simulation().unwrap();
 }
 
@@ -914,6 +935,7 @@ fn parse_minimal_circuit() {
         options,
         elements,
         variables,
+        models: _,
     } = parser.simulation().unwrap();
 
     // Then: output parsed components for debugging
@@ -941,6 +963,7 @@ fn parse_minimal_tran() {
         options,
         elements,
         variables,
+        models: _,
     } = parser.simulation().unwrap();
 
     // Then: output parsed components for debugging
@@ -968,6 +991,7 @@ fn parse_gain() {
         options,
         elements,
         variables,
+        models: _,
     } = parser.simulation().unwrap();
 
     // Then: output parsed components for debugging
@@ -995,6 +1019,7 @@ fn parse_sine() {
         options,
         elements,
         variables,
+        models: _,
     } = parser.simulation().unwrap();
 
     // Then: output parsed components for debugging

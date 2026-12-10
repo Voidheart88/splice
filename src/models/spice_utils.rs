@@ -217,3 +217,17 @@ pub fn validate_min_token_count(
         Ok(())
     }
 }
+
+/// Exponential argument limit to prevent overflow
+const EXP_ARG_LIMIT: Numeric = 700.0;
+
+/// Prevents `exp` overflow during Newton iterations when a trial voltage is far
+/// from the solution (cf. junction voltage limiting in SPICE).
+pub fn limited_exp(arg: Numeric) -> Numeric {
+    if arg > EXP_ARG_LIMIT {
+        let e = Numeric::exp(EXP_ARG_LIMIT);
+        e.mul_add(arg - EXP_ARG_LIMIT, e)
+    } else {
+        Numeric::exp(arg)
+    }
+}

@@ -138,6 +138,7 @@ impl TryFrom<SerdeCircuit> for Simulation {
             options,
             variables,
             subcircuits: vec![],
+            models: HashMap::new(),
         })
     }
 }

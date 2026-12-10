@@ -1,0 +1,9 @@
+* Diode AC Test - High Frequency Sweep
+.model DMOD D (IS=1e-9 N=1.5 CJO=1e-9 VJ=0.8 M=0.5 TT=1e-6)
+
+* Forward biased diode - diffusion capacitance should dominate
+V1 1 0 0.6 ac 1
+R1 1 2 100
+D1 2 0 DMOD
+
+.ac 10 1000 10000000

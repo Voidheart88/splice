@@ -6,4 +6,4 @@ pub(crate) mod spice;
 #[cfg(test)]
 mod tests;
 
-pub use mos0::{MOSFETACParams, Mos0Bundle, Mos0Options};
+pub use mos0::{ChannelType, MOSFETACParams, Mos0Bundle, Mos0Options};

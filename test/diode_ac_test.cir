@@ -1,0 +1,27 @@
+* Diode AC Analysis Test
+* Tests junction capacitance in frequency domain
+
+.model D1N4148 D (
+    IS=2.495e-9
+    RS=0.4755
+    N=1.679
+    CJO=1.7e-12
+    VJ=1.0
+    M=0.1959
+    TT=3.03e-9
+    BV=100
+    IBV=1e-4
+)
+
+* Reverse bias - measure depletion capacitance
+VDC 1 0 DC -5
+VAC 1 0 AC 1
+R1 1 2 1k
+D1 0 2 D1N4148
+
+* Forward bias - measure diffusion capacitance
+* VDC 1 0 DC 0.6
+* VAC 1 0 AC 1
+
+.ac dec 10 1k 100meg
+.out V(2)

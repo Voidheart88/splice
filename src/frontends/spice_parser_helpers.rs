@@ -116,6 +116,11 @@ impl<'a> SpiceElementParser<'a> {
     pub fn has_more(&mut self) -> bool {
         self.inner.peek().is_some()
     }
+
+    /// Peek at the next token without consuming it (for model names)
+    pub fn peek_more(&mut self) -> Option<&'a str> {
+        self.inner.peek().map(|pair| pair.as_str())
+    }
 }
 
 /// Helper function to create a standard error message for missing elements

@@ -3,6 +3,8 @@
 //! These tests target specific mutants in `src/lib.rs` that were previously missed.
 //! Each test is designed to kill 1-2 specific mutants by verifying actual returned values.
 
+use std::collections::HashMap;
+
 use crate::frontends::create_simulation_from_spice;
 use crate::sim::prepare_simulation;
 use crate::solver::FaerSolver;
@@ -81,6 +83,7 @@ fn test_run_sim_for_benchmark_with_invalid_circuit() {
             Variable::new(Arc::from("B"), Unit::Volt, 1),
             Variable::new(Arc::from("E"), Unit::Volt, 2),
         ],
+        models: HashMap::new(),
     };
 
     // When: run_sim_for_benchmark is called with BJT1 + AC analysis
@@ -212,6 +215,7 @@ fn test_run_sim_with_results_with_invalid_circuit() {
             Variable::new(Arc::from("B"), Unit::Volt, 1),
             Variable::new(Arc::from("E"), Unit::Volt, 2),
         ],
+        models: HashMap::new(),
     };
 
     // When: run_sim_with_results is called with BJT1 + AC analysis

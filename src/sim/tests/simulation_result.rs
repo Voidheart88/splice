@@ -1,10 +1,11 @@
 //! Tests for simulation result serialization
 
+use std::sync::Arc;
+
 use crate::models::Unit;
 use crate::models::Variable;
 use crate::sim::simulation_result::Sim;
 use num::Complex;
-use std::sync::Arc;
 
 /// OP Result Serialization Test
 ///

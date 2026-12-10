@@ -173,14 +173,15 @@ DIODE_MODEL = { ^"d" ~ WHITE_SPACE* ~ DIODE_PAR_BV }
 DIODE_PAR_BV = { ^"bv" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
 
 // -------------------------------------------------------------------------------------------------
-// MOSFET – three nodes: gate, drain, source
+// MOSFET – three or four nodes: gate, drain, source, [bulk] + optional model name
+// Syntax: M<name> <drain> <gate> <source> [bulk] [model] [L=...] [W=...]
 // -------------------------------------------------------------------------------------------------
 ELE_MOSFET = {
     ^"m" 
     ~ ELEMENT_NAME ~ WHITE_SPACE+ 
     ~ NODE ~ WHITE_SPACE+ 
     ~ NODE ~ WHITE_SPACE+ 
-    ~ NODE ~ WHITE_SPACE*
+    ~ NODE ~ (WHITE_SPACE+ ~ NODE)? ~ (WHITE_SPACE+ ~ ELEMENT_NAME)? ~ WHITE_SPACE*
 }
 
 // -------------------------------------------------------------------------------------------------
@@ -275,21 +276,43 @@ CMD_OPTIONS_PARAM = {
 CMD_OPTIONS_GMIN = { ^"gmin" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
 CMD_OPTIONS_RSHUNT = { ^"rshunt" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
 
-// Model directive - supports diode models
-// Syntax: .model <name> D (IS=<val> N=<val> BV=<val> IBV=<val> RS=<val>)
+// Model directive - supports diode and BJT models
+// Syntax: .model <name> D (IS=<val> ...) or .model <name> NPN (IS=<val> BF=<val> ...)
 CMD_MODEL = {
     ^".model" ~ WHITE_SPACE+ 
     ~ ELEMENT_NAME ~ WHITE_SPACE+ 
-    ~ ^"D" ~ WHITE_SPACE* 
+    ~ (^"D" | ^"NPN" | ^"PNP") ~ WHITE_SPACE* 
     ~ ^"(" ~ WHITE_SPACE* 
     ~ MODEL_PARAM ~ (WHITE_SPACE* ~ ","? ~ WHITE_SPACE* ~ MODEL_PARAM)* 
     ~ WHITE_SPACE* ~ ^")"
 }
 MODEL_PARAM = {
+    // Diode parameters
     MODEL_PAR_IS | MODEL_PAR_N | MODEL_PAR_BV | MODEL_PAR_IBV | MODEL_PAR_RS
     | MODEL_PAR_CJO | MODEL_PAR_VJ | MODEL_PAR_M | MODEL_PAR_TT
     | MODEL_PAR_EG | MODEL_PAR_XTI | MODEL_PAR_IKF | MODEL_PAR_KF | MODEL_PAR_AF
     | MODEL_PAR_ISR | MODEL_PAR_NR
+    // BJT parameters
+    | MODEL_PAR_BF | MODEL_PAR_BR | MODEL_PAR_NF | MODEL_PAR_NR_BJT
+    | MODEL_PAR_VAF | MODEL_PAR_VAR | MODEL_PAR_IKR
+    | MODEL_PAR_RB | MODEL_PAR_RBM | MODEL_PAR_RE | MODEL_PAR_RC | MODEL_PAR_IRB
+    // BJT P1 parameters: Leakage and capacitance
+    | MODEL_PAR_ISE | MODEL_PAR_ISC | MODEL_PAR_NE | MODEL_PAR_NC
+    | MODEL_PAR_CJE | MODEL_PAR_CJC | MODEL_PAR_VJE | MODEL_PAR_VJC | MODEL_PAR_MJE | MODEL_PAR_MJC
+    | MODEL_PAR_TF | MODEL_PAR_TR
+    // BJT P2 parameters: Temperature, bias-dependent TF, noise, substrate
+    | MODEL_PAR_XTI | MODEL_PAR_EG | MODEL_PAR_TNOM
+    | MODEL_PAR_XTF | MODEL_PAR_VTF | MODEL_PAR_ITF | MODEL_PAR_PTF
+    | MODEL_PAR_KF | MODEL_PAR_AF
+    | MODEL_PAR_CJS | MODEL_PAR_MJS | MODEL_PAR_VJS
+    // MOSFET LEVEL=1 parameters (Shichman-Hodges)
+    | MODEL_PAR_VTO | MODEL_PAR_KP | MODEL_PAR_LAMBDA | MODEL_PAR_LEVEL
+    // MOSFET LEVEL=2 parameters (Grove-Frohman)
+    | MODEL_PAR_GAMMA | MODEL_PAR_PHI | MODEL_PAR_TOX | MODEL_PAR_CGSO | MODEL_PAR_CGDO | MODEL_PAR_CGBO
+    | MODEL_PAR_CBD | MODEL_PAR_CBS | MODEL_PAR_PB | MODEL_PAR_MJ | MODEL_PAR_IS_MOS
+    | MODEL_PAR_NSUB | MODEL_PAR_UO | MODEL_PAR_LD
+    // MOSFET LEVEL=3 parameters (Short-channel)
+    | MODEL_PAR_THETA | MODEL_PAR_DELTA | MODEL_PAR_RDS
 }
 MODEL_PAR_IS = { ^"is" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
 MODEL_PAR_N = { ^"n" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
@@ -307,6 +330,71 @@ MODEL_PAR_KF = { ^"kf" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
 MODEL_PAR_AF = { ^"af" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
 MODEL_PAR_ISR = { ^"isr" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
 MODEL_PAR_NR = { ^"nr" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
+// BJT parameters
+MODEL_PAR_BF = { ^"bf" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
+MODEL_PAR_BR = { ^"br" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
+MODEL_PAR_NF = { ^"nf" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
+MODEL_PAR_NR_BJT = { ^"nr" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
+MODEL_PAR_VAF = { ^"vaf" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
+MODEL_PAR_VAR = { ^"var" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
+MODEL_PAR_IKR = { ^"ikr" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
+MODEL_PAR_RB = { ^"rb" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
+MODEL_PAR_RBM = { ^"rbm" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
+MODEL_PAR_RE = { ^"re" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
+MODEL_PAR_RC = { ^"rc" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
+MODEL_PAR_IRB = { ^"irb" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
+// BJT P1 parameters: Leakage currents and junction capacitances
+MODEL_PAR_ISE = { ^"ise" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
+MODEL_PAR_ISC = { ^"isc" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
+MODEL_PAR_NE = { ^"ne" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
+MODEL_PAR_NC = { ^"nc" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
+MODEL_PAR_CJE = { ^"cje" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
+MODEL_PAR_CJC = { ^"cjc" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
+MODEL_PAR_VJE = { ^"vje" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
+MODEL_PAR_VJC = { ^"vjc" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
+MODEL_PAR_MJE = { ^"mje" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
+MODEL_PAR_MJC = { ^"mjc" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
+MODEL_PAR_TF = { ^"tf" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
+MODEL_PAR_TR = { ^"tr" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
+// BJT P2 parameters: Temperature, bias-dependent TF, noise, substrate
+// Note: XTI, EG, KF, AF already defined for diodes
+MODEL_PAR_TNOM = { ^"tnom" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
+MODEL_PAR_XTF = { ^"xtf" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
+MODEL_PAR_VTF = { ^"vtf" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
+MODEL_PAR_ITF = { ^"itf" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
+MODEL_PAR_PTF = { ^"ptf" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
+MODEL_PAR_CJS = { ^"cjs" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
+MODEL_PAR_MJS = { ^"mjs" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
+MODEL_PAR_VJS = { ^"vjs" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
+
+// MOSFET LEVEL=1 parameters (Shichman-Hodges)
+MODEL_PAR_VTO = { ^"vto" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
+MODEL_PAR_KP = { ^"kp" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
+MODEL_PAR_LAMBDA = { ^"lambda" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
+MODEL_PAR_LEVEL = { ^"level" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
+
+// MOSFET LEVEL=2 parameters (Grove-Frohman) - Body effect and capacitances
+MODEL_PAR_GAMMA = { ^"gamma" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
+MODEL_PAR_PHI = { ^"phi" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
+MODEL_PAR_TOX = { ^"tox" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
+MODEL_PAR_CGSO = { ^"cgso" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
+MODEL_PAR_CGDO = { ^"cgdo" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
+MODEL_PAR_CGBO = { ^"cgbo" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
+MODEL_PAR_CBD = { ^"cbd" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
+MODEL_PAR_CBS = { ^"cbs" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
+MODEL_PAR_PB = { ^"pb" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
+MODEL_PAR_MJ = { ^"mj" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
+MODEL_PAR_IS_MOS = { ^"is" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
+
+// MOSFET LEVEL=2 parameters - Process parameters
+MODEL_PAR_NSUB = { ^"nsub" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
+MODEL_PAR_UO = { ^"uo" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
+MODEL_PAR_LD = { ^"ld" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
+
+// MOSFET LEVEL=3 parameters (Short-channel effects)
+MODEL_PAR_THETA = { ^"theta" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
+MODEL_PAR_DELTA = { ^"delta" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
+MODEL_PAR_RDS = { ^"rds" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
 
 // -------------------------------------------------------------------------------------------------
 // Controlled Sources

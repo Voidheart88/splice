@@ -1,6 +1,7 @@
 //! Extended BJT model (placeholder for future Gummel‑Poon implementation).
 //! Currently forwards all calculations to the simple `Bjt0Bundle` implementation,
 //! providing a compatible API while allowing later extensions.
+// FIXME: Model is only a placeholder!
 
 use super::super::*; // bring common types (`Variable`, `Numeric`, `Triples`, `Pairs`, etc.)
 use crate::spot::*;
@@ -45,12 +46,46 @@ impl Bjt1Bundle {
     ) -> Self {
         // Convert Bjt1Options to Bjt0Options
         let opts0 = value.map(|v| super::bjt0::Bjt0Options {
+            transistor_type: super::bjt0::TransistorType::default(),
             is: v.is,
             n: v.n,
             beta: v.beta,
             early_voltage: v.va,
+            br: 1.0,
+            nr: 1.0,
+            var: 100.0,
+            ikf: None,
+            ikr: None,
+            rb: None,
+            re: None,
+            rc: None,
+            ise: None,
+            isc: None,
+            ne: 1.5,
+            nc: 2.0,
+            cje: None,
+            cjc: None,
+            vje: 0.75,
+            vjc: 0.75,
+            mje: 0.33,
+            mjc: 0.33,
+            tf: None,
+            tr: None,
+            // P2 defaults
+            xti: 3.0,
+            eg: 1.11,
+            tnom: 300.15,
+            xtf: None,
+            vtf: None,
+            itf: None,
+            ptf: None,
+            kf: None,
+            af: None,
+            cjs: None,
+            mjs: 0.5,
+            vjs: 0.75,
         });
-        let inner = super::bjt0::Bjt0Bundle::new(name, base, collector, emitter, opts0);
+        let inner = super::bjt0::Bjt0Bundle::new(name, base, collector, emitter, opts0, None);
         Self { inner }
     }
 

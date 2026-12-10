@@ -214,7 +214,7 @@ pub fn validate_unique_elements(elements: &[Element]) -> Result<(), FrontendErro
 /// # Returns
 ///
 /// A complete Simulation object
-pub const fn build_simulation(
+pub fn build_simulation(
     elements: Vec<Element>,
     variables: Vec<Variable>,
     commands: Vec<SimulationCommand>,
@@ -226,6 +226,7 @@ pub const fn build_simulation(
         commands,
         options,
         subcircuits: vec![],
+        models: HashMap::new(),
     }
 }
 

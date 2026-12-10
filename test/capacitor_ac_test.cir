@@ -1,0 +1,6 @@
+* Pure Capacitor AC Test - Verify capacitive AC analysis works
+V1 1 0 0 ac 1
+R1 1 2 100
+C1 2 0 1e-6
+
+.ac 10 100 10000

@@ -86,6 +86,7 @@ impl VCVSBundle {
         let mut data = [(0usize, 0usize, 0.0f64); 6];
         let mut n = 0usize;
 
+        // FIXME: This could be a match
         // First: all KCL entries
         if let Some(pos_idx) = self.positive.as_ref().map(Variable::idx) {
             data[n] = (pos_idx, branch_idx, 1.0);

@@ -1,0 +1,6 @@
+* Basic Diode AC Test
+V1 0 1 0.6 ac 1
+R1 1 2 1k
+D1 2 0 D
+
+.ac 1 100 10

@@ -17,6 +17,8 @@
 //! // let simulation = frontend.simulation()?;
 //! ```
 
+// FIXME: This File is a moloch - it should be split into a module-folder with mod.rs and subfiles
+
 use std::collections::{HashMap, HashSet};
 use std::fs::File;
 use std::io::Read;
@@ -29,7 +31,7 @@ use pest_derive::Parser;
 
 use super::{Frontend, FrontendError, Simulation, validate_unique_elements};
 use crate::frontends::{CapacitorBundle, Element, InductorBundle, ResistorBundle};
-use crate::models::bjt::{Bjt0Bundle, Bjt0Options};
+use crate::models::bjt::{Bjt0Bundle, Bjt0Options, TransistorType};
 use crate::models::controlled_sources::{
     CCCSBundle, CCCSOptions, CCVSBundle, CCVSOptions, VCCSBundle, VCCSOptions, VCVSBundle,
     VCVSOptions,
@@ -718,10 +720,48 @@ impl KicadFrontend {
         };
 
         Bjt0Options {
+            transistor_type: if Self::param_or(&params, &["type"], 0.0) == 1.0 {
+                TransistorType::Pnp
+            } else {
+                TransistorType::default()
+            },
             is: Self::param_or(&params, &["is"], 1e-14),
-            n: Self::param_or(&params, &["n"], 1.0),
+            n: Self::param_or(&params, &["n", "nf"], 1.0),
             beta: Self::param_or(&params, &["beta", "bf"], 100.0),
             early_voltage: Self::param_or(&params, &["va", "vaf"], 100.0),
+            br: Self::param_or(&params, &["br"], 1.0),
+            nr: Self::param_or(&params, &["nr"], 1.0),
+            var: Self::param_or(&params, &["var"], 100.0),
+            ikf: Self::param_or_opt(&params, &["ikf"]),
+            ikr: Self::param_or_opt(&params, &["ikr"]),
+            rb: Self::param_or_opt(&params, &["rb"]),
+            re: Self::param_or_opt(&params, &["re"]),
+            rc: Self::param_or_opt(&params, &["rc"]),
+            ise: Self::param_or_opt(&params, &["ise"]),
+            isc: Self::param_or_opt(&params, &["isc"]),
+            ne: Self::param_or(&params, &["ne"], 1.5),
+            nc: Self::param_or(&params, &["nc"], 2.0),
+            cje: Self::param_or_opt(&params, &["cje"]),
+            cjc: Self::param_or_opt(&params, &["cjc"]),
+            vje: Self::param_or(&params, &["vje"], 0.75),
+            vjc: Self::param_or(&params, &["vjc"], 0.75),
+            mje: Self::param_or(&params, &["mje"], 0.33),
+            mjc: Self::param_or(&params, &["mjc"], 0.33),
+            tf: Self::param_or_opt(&params, &["tf"]),
+            tr: Self::param_or_opt(&params, &["tr"]),
+            // P2 parameters
+            xti: Self::param_or(&params, &["xti"], 3.0),
+            eg: Self::param_or(&params, &["eg"], 1.11),
+            tnom: Self::param_or(&params, &["tnom"], 300.15),
+            xtf: Self::param_or_opt(&params, &["xtf"]),
+            vtf: Self::param_or_opt(&params, &["vtf"]),
+            itf: Self::param_or_opt(&params, &["itf"]),
+            ptf: Self::param_or_opt(&params, &["ptf"]),
+            kf: Self::param_or_opt(&params, &["kf"]),
+            af: Self::param_or_opt(&params, &["af"]),
+            cjs: Self::param_or_opt(&params, &["cjs"]),
+            mjs: Self::param_or(&params, &["mjs"], 0.5),
+            vjs: Self::param_or(&params, &["vjs"], 0.75),
         }
     }
 
@@ -731,9 +771,44 @@ impl KicadFrontend {
         let Some(params) = Self::parse_model_params(value) else {
             return crate::models::mosfet::Mos0Options::default();
         };
-        let kp = Self::param_or(&params, &["kp"], 118e-6);
-        let vt0 = Self::param_or(&params, &["vt0", "vto", "vt"], 0.43);
-        crate::models::mosfet::Mos0Options::new(kp, vt0)
+
+        crate::models::mosfet::Mos0Options {
+            // Channel type (determined from VTO sign or explicit parameter)
+            channel: if Self::param_or(&params, &["channel", "type"], 0.0) == 1.0 {
+                crate::models::mosfet::ChannelType::PChannel
+            } else {
+                crate::models::mosfet::ChannelType::default()
+            },
+            // P0 parameters
+            vt0: Self::param_or(&params, &["vt0", "vto", "vt"], 0.43),
+            kp: Self::param_or(&params, &["kp"], 118e-6),
+            lambda: Self::param_or_opt(&params, &["lambda"]),
+            level: Self::param_or(&params, &["level"], 1.0),
+            // P1: Body effect and capacitances
+            gamma: Self::param_or_opt(&params, &["gamma"]),
+            phi: Self::param_or(&params, &["phi"], 0.7),
+            tox: Self::param_or_opt(&params, &["tox"]),
+            cgso: Self::param_or_opt(&params, &["cgso"]),
+            cgdo: Self::param_or_opt(&params, &["cgdo"]),
+            cgbo: Self::param_or_opt(&params, &["cgbo"]),
+            cbd: Self::param_or_opt(&params, &["cbd"]),
+            cbs: Self::param_or_opt(&params, &["cbs"]),
+            pb: Self::param_or(&params, &["pb"], 0.8),
+            mj: Self::param_or(&params, &["mj"], 0.5),
+            is: Self::param_or_opt(&params, &["is"]),
+            // P1: Process parameters
+            nsub: Self::param_or_opt(&params, &["nsub"]),
+            uo: Self::param_or_opt(&params, &["uo"]),
+            ld: Self::param_or_opt(&params, &["ld"]),
+            // P2: Short-channel effects
+            theta: Self::param_or_opt(&params, &["theta"]),
+            delta: Self::param_or_opt(&params, &["delta"]),
+            rds: Self::param_or_opt(&params, &["rds"]),
+            // P2: Temperature
+            xti: Self::param_or(&params, &["xti"], 3.0),
+            eg: Self::param_or(&params, &["eg"], 1.11),
+            tnom: Self::param_or(&params, &["tnom"], 300.15),
+        }
     }
 
     /// Parse a `key=value` model parameter, or `None` when the format is invalid.
@@ -764,6 +839,14 @@ impl KicadFrontend {
             .find(|(k, _)| names.contains(&k.as_str()))
             .map(|(_, v)| *v)
             .unwrap_or(default)
+    }
+
+    /// Look up the first parameter matching any of `names`, returning None if not found.
+    fn param_or_opt(params: &[(String, Numeric)], names: &[&str]) -> Option<Numeric> {
+        params
+            .iter()
+            .find(|(k, _)| names.contains(&k.as_str()))
+            .map(|(_, v)| *v)
     }
 
     fn get_node_name(ref_name: &str, pin: &str, net_map: &HashMap<String, String>) -> String {
@@ -1070,6 +1153,7 @@ impl KicadFrontend {
             collector,
             emitter,
             Some(bjt_options),
+            None,
         )));
         Ok(())
     }
@@ -1104,6 +1188,7 @@ impl KicadFrontend {
             gate,
             drain,
             source,
+            None,
             Some(mosfet_options),
         )));
         Ok(())
@@ -1319,6 +1404,7 @@ impl Frontend for KicadFrontend {
             elements,
             variables,
             subcircuits: vec![],
+            models: HashMap::new(),
         })
     }
 }

@@ -1,6 +1,8 @@
 //! AC analysis tests
 
 use super::*;
+use std::collections::HashMap;
+use std::sync::Arc;
 
 /// RC Low-Pass Filter AC Analysis Test
 ///
@@ -46,6 +48,7 @@ fn test_ac_rc_cutoff_frequency() {
 
     let sim = Simulation {
         subcircuits: vec![],
+        models: HashMap::new(),
         commands,
         options,
         elements,

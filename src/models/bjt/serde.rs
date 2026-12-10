@@ -51,10 +51,44 @@ impl ProcessSerdeElement for SerdeBjt0 {
         var_map: &mut HashMap<Arc<str>, usize>,
     ) -> Element {
         let options = self.options.as_ref().map(|opts| super::bjt0::Bjt0Options {
+            transistor_type: super::bjt0::TransistorType::default(),
             is: opts.is,
             n: opts.n,
             beta: opts.beta,
             early_voltage: opts.early_voltage,
+            br: 1.0,
+            nr: 1.0,
+            var: 100.0,
+            ikf: None,
+            ikr: None,
+            rb: None,
+            re: None,
+            rc: None,
+            ise: None,
+            isc: None,
+            ne: 1.5,
+            nc: 2.0,
+            cje: None,
+            cjc: None,
+            vje: 0.75,
+            vjc: 0.75,
+            mje: 0.33,
+            mjc: 0.33,
+            tf: None,
+            tr: None,
+            // P2 defaults
+            xti: 3.0,
+            eg: 1.11,
+            tnom: 300.15,
+            xtf: None,
+            vtf: None,
+            itf: None,
+            ptf: None,
+            kf: None,
+            af: None,
+            cjs: None,
+            mjs: 0.5,
+            vjs: 0.75,
         });
 
         let bjt = Bjt0Bundle::new(
@@ -63,6 +97,7 @@ impl ProcessSerdeElement for SerdeBjt0 {
             get_variable(self.collector.as_str(), Unit::Volt, variables, var_map),
             get_variable(self.emitter.as_str(), Unit::Volt, variables, var_map),
             options,
+            None,
         );
         Element::Bjt0(bjt)
     }

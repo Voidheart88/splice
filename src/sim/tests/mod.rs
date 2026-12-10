@@ -14,7 +14,7 @@ use crate::sim::options::{IntegrationMethodEnum, SimulationOption};
 use crate::sim::simulation_result::Sim;
 use crate::solver::{FaerSolver, NalgebraSolver, RSparseSolver, Solver};
 use crate::spot::*;
-use std::sync::Arc;
+use std::collections::HashMap;
 
 mod ac;
 mod assembly;

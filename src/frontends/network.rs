@@ -19,6 +19,8 @@
 //! // let simulation = frontend.simulation()?;
 //! ```
 
+// FIXME: Since network is not realy a front- or backend, we might refactor these parts to the network module
+
 use std::collections::HashMap;
 use std::net::TcpListener;
 use std::sync::Arc;
@@ -82,6 +84,7 @@ impl NetworkFrontend {
             options,
             variables,
             subcircuits: vec![],
+            models: HashMap::new(),
         })
     }
 

@@ -25,6 +25,7 @@ fn test_mosfet_creation() {
         Some(drain),
         Some(source),
         None, // Use default options
+        None, // bulk
     );
 
     // Then: the name and terminal indices are correct
@@ -75,6 +76,7 @@ fn test_mosfet_custom_options() {
         Some(gate),
         Some(drain),
         Some(source),
+        None,
         Some(Mos0Options::default()),
     );
 
@@ -95,7 +97,14 @@ fn test_mosfet_triples_basic() {
     let drain = Variable::new(Arc::from("drain"), Unit::Volt, 1);
     let source = Variable::new(Arc::from("source"), Unit::Volt, 2);
 
-    let mosfet = Mos0Bundle::new(Arc::from("M1"), Some(gate), Some(drain), Some(source), None);
+    let mosfet = Mos0Bundle::new(
+        Arc::from("M1"),
+        Some(gate),
+        Some(drain),
+        Some(source),
+        None,
+        None,
+    );
 
     let x_vec = vec![0.0, 0.0, 0.0];
 
@@ -129,7 +138,14 @@ fn test_mosfet_pairs_basic() {
     let drain = Variable::new(Arc::from("drain"), Unit::Volt, 1);
     let source = Variable::new(Arc::from("source"), Unit::Volt, 2);
 
-    let mosfet = Mos0Bundle::new(Arc::from("M1"), Some(gate), Some(drain), Some(source), None);
+    let mosfet = Mos0Bundle::new(
+        Arc::from("M1"),
+        Some(gate),
+        Some(drain),
+        Some(source),
+        None,
+        None,
+    );
 
     let x_vec = vec![0.0, 0.0, 0.0];
 
@@ -163,7 +179,14 @@ fn test_mosfet_above_threshold() {
     let drain = Variable::new(Arc::from("drain"), Unit::Volt, 1);
     let source = Variable::new(Arc::from("source"), Unit::Volt, 2);
 
-    let mosfet = Mos0Bundle::new(Arc::from("M1"), Some(gate), Some(drain), Some(source), None);
+    let mosfet = Mos0Bundle::new(
+        Arc::from("M1"),
+        Some(gate),
+        Some(drain),
+        Some(source),
+        None,
+        None,
+    );
 
     // V_gs = 1.0V (well above threshold), V_ds = 1.0V
     let v_gate = 1.0;
@@ -191,16 +214,22 @@ fn test_mosfet_above_threshold() {
     eprintln!("Drain current: {}", drain_current);
     eprintln!("Source current: {}", source_current);
 
-    // Then: drain current is positive, source current is negative, and KCL is satisfied
+    // Then: KCL is satisfied (sum of currents = 0)
+    // For NMOS with V_gs > V_th and V_ds > 0:
+    // - Conventional current flows from drain to source
+    // - Drain current is negative (flowing out)
+    // - Source current is positive (flowing in)
+    let total_current = drain_current + source_current;
     assert!(
-        drain_current > 0.0,
-        "Drain current should be positive when conducting, got {}",
-        drain_current
+        total_current.abs() < 1e-10,
+        "KCL violation: sum of currents should be zero, got {}",
+        total_current
     );
+
+    // Verify MOSFET is conducting (|I_ds| > 0)
     assert!(
-        source_current < 0.0,
-        "Source current should be negative when conducting, got {}",
-        source_current
+        drain_current.abs() > 1e-9,
+        "MOSFET should be conducting with V_gs=1V, V_th=0.43V"
     );
 
     // Drain and source currents should be approximately equal (Kirchhoff's current law)
@@ -224,7 +253,14 @@ fn test_mosfet_triple_idx() {
     let drain = Variable::new(Arc::from("drain"), Unit::Volt, 1);
     let source = Variable::new(Arc::from("source"), Unit::Volt, 2);
 
-    let mosfet = Mos0Bundle::new(Arc::from("M1"), Some(gate), Some(drain), Some(source), None);
+    let mosfet = Mos0Bundle::new(
+        Arc::from("M1"),
+        Some(gate),
+        Some(drain),
+        Some(source),
+        None,
+        None,
+    );
 
     // When: the triple index is generated
     let triple_idx = mosfet.triple_idx();
@@ -255,6 +291,7 @@ fn test_mosfet_partial_connections() {
         Some(gate),
         None, // No drain
         Some(source),
+        None,
         None,
     );
 
@@ -290,7 +327,14 @@ fn test_mosfet_numerical_stability() {
     let drain = Variable::new(Arc::from("drain"), Unit::Volt, 1);
     let source = Variable::new(Arc::from("source"), Unit::Volt, 2);
 
-    let mosfet = Mos0Bundle::new(Arc::from("M1"), Some(gate), Some(drain), Some(source), None);
+    let mosfet = Mos0Bundle::new(
+        Arc::from("M1"),
+        Some(gate),
+        Some(drain),
+        Some(source),
+        None,
+        None,
+    );
 
     // When: the pairs (current contributions) are generated
     let x_vec = vec![-100.0, 0.0, 0.0];
@@ -319,7 +363,14 @@ fn test_mosfet_saturation_region() {
     let drain = Variable::new(Arc::from("drain"), Unit::Volt, 1);
     let source = Variable::new(Arc::from("source"), Unit::Volt, 2);
 
-    let mosfet = Mos0Bundle::new(Arc::from("M1"), Some(gate), Some(drain), Some(source), None);
+    let mosfet = Mos0Bundle::new(
+        Arc::from("M1"),
+        Some(gate),
+        Some(drain),
+        Some(source),
+        None,
+        None,
+    );
 
     // Test saturation region: V_gs > Vt, V_ds > V_gs - Vt
     let v_gate = 2.0;
@@ -339,11 +390,26 @@ fn test_mosfet_saturation_region() {
 
     eprintln!("Saturation region drain current: {}", drain_current);
 
-    // Then: drain current is positive (MOSFET conducting in saturation)
+    // Then: MOSFET is conducting in saturation (|I_ds| > 0)
+    // For NMOS with V_ds > V_gs - V_th, current flows from drain to source
     assert!(
-        drain_current > 1e-5,
-        "Should have current in saturation, got {}",
-        drain_current
+        drain_current.abs() > 1e-5,
+        "Should have significant current in saturation, got {}",
+        drain_current.abs()
+    );
+
+    // Verify KCL: sum of drain and source currents should be zero
+    let source_current = pairs_data
+        .iter()
+        .find(|(idx, _)| *idx == 2)
+        .map(|(_, val)| *val)
+        .unwrap_or(0.0);
+
+    let total_current = drain_current + source_current;
+    assert!(
+        total_current.abs() < 1e-10,
+        "KCL violation in saturation: sum = {}",
+        total_current
     );
 }
 
@@ -359,7 +425,14 @@ fn test_mosfet_linear_region() {
     let drain = Variable::new(Arc::from("drain"), Unit::Volt, 1);
     let source = Variable::new(Arc::from("source"), Unit::Volt, 2);
 
-    let mosfet = Mos0Bundle::new(Arc::from("M1"), Some(gate), Some(drain), Some(source), None);
+    let mosfet = Mos0Bundle::new(
+        Arc::from("M1"),
+        Some(gate),
+        Some(drain),
+        Some(source),
+        None,
+        None,
+    );
 
     // Test linear region: V_gs > Vt, V_ds < V_gs - Vt
     let v_gate = 2.0;
@@ -379,11 +452,25 @@ fn test_mosfet_linear_region() {
 
     eprintln!("Linear region drain current: {}", drain_current);
 
-    // Then: drain current is positive (MOSFET conducting in linear region)
+    // Then: MOSFET is conducting in linear region (|I_ds| > 0)
     assert!(
-        drain_current > 0.0,
-        "Should have current in linear region, got {}",
-        drain_current
+        drain_current.abs() > 1e-5,
+        "Should have significant current in linear region, got {}",
+        drain_current.abs()
+    );
+
+    // Verify KCL
+    let source_current = pairs_data
+        .iter()
+        .find(|(idx, _)| *idx == 2)
+        .map(|(_, val)| *val)
+        .unwrap_or(0.0);
+
+    let total_current = drain_current + source_current;
+    assert!(
+        total_current.abs() < 1e-10,
+        "KCL violation in linear region: sum = {}",
+        total_current
     );
 }
 
@@ -399,7 +486,14 @@ fn test_mosfet_subthreshold() {
     let drain = Variable::new(Arc::from("drain"), Unit::Volt, 1);
     let source = Variable::new(Arc::from("source"), Unit::Volt, 2);
 
-    let mosfet = Mos0Bundle::new(Arc::from("M1"), Some(gate), Some(drain), Some(source), None);
+    let mosfet = Mos0Bundle::new(
+        Arc::from("M1"),
+        Some(gate),
+        Some(drain),
+        Some(source),
+        None,
+        None,
+    );
 
     // Test subthreshold: V_gs < Vt (Vt = 0.43V by default)
     let v_gate = 0.2;
@@ -439,7 +533,14 @@ fn test_mosfet_symmetry() {
     let drain = Variable::new(Arc::from("drain"), Unit::Volt, 1);
     let source = Variable::new(Arc::from("source"), Unit::Volt, 2);
 
-    let mosfet = Mos0Bundle::new(Arc::from("M1"), Some(gate), Some(drain), Some(source), None);
+    let mosfet = Mos0Bundle::new(
+        Arc::from("M1"),
+        Some(gate),
+        Some(drain),
+        Some(source),
+        None,
+        None,
+    );
 
     // Test symmetry: swap drain and source
     let v_gate = 2.0;

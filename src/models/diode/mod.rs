@@ -318,19 +318,23 @@ impl DiodeBundle {
     /// Stamp AC admittance matrix for diode at operating point.
     fn stamp_ac_admittance(&self, y: ComplexNumeric, _freq: Numeric) -> Triples<ComplexNumeric, 4> {
         // Create admittance matrix stamps
+        let stamp_both = |a_idx, c_idx| {
+            let neg_y = -y;
+            Triples::new(&[
+                (a_idx, a_idx, y),
+                (c_idx, c_idx, y),
+                (a_idx, c_idx, neg_y),
+                (c_idx, a_idx, neg_y),
+            ])
+        };
+        let stamp_single = |idx| Triples::new(&[(idx, idx, y)]);
+
         match_two_terminal(
             self.a_idx(),
             self.c_idx(),
-            |a_idx, c_idx| {
-                Triples::new(&[
-                    (a_idx, a_idx, y),
-                    (c_idx, c_idx, y),
-                    (a_idx, c_idx, -y),
-                    (c_idx, a_idx, -y),
-                ])
-            },
-            |a_idx| Triples::new(&[(a_idx, a_idx, y)]),
-            |c_idx| Triples::new(&[(c_idx, c_idx, y)]),
+            stamp_both,
+            stamp_single,
+            stamp_single,
             || Triples::new(&[]),
         )
     }
@@ -443,23 +447,20 @@ impl DiodeBundle {
         let forward_current = self.value.is * (exp_v - Numeric::one());
 
         // Recombination current (if ISR is specified)
-        let (recombination_current, recombination_cond) = self.value.isr.map_or_else(
-            || (Numeric::zero(), Numeric::zero()),
-            |isr| {
-                (
-                    recombination_current(v_diode, isr, self.value.nr),
-                    recombination_conductance(v_diode, isr, self.value.nr),
-                )
-            },
-        );
+        let (recombination_current, recombination_cond) = if let Some(isr) = self.value.isr {
+            let i = recombination_current(v_diode, isr, self.value.nr);
+            let g = recombination_conductance(v_diode, isr, self.value.nr);
+            (i, g)
+        } else {
+            (Numeric::zero(), Numeric::zero())
+        };
 
         // Reverse breakdown current (if parameters are specified)
         let (breakdown_current, breakdown_cond) =
             if let (Some(bv), Some(ibv)) = (self.value.bv, self.value.ibv) {
-                (
-                    breakdown_current(v_diode, bv, ibv),
-                    breakdown_conductance(v_diode, bv, ibv),
-                )
+                let i = breakdown_current(v_diode, bv, ibv);
+                let g = breakdown_conductance(v_diode, bv, ibv);
+                (i, g)
             } else {
                 (Numeric::zero(), Numeric::zero())
             };

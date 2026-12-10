@@ -79,11 +79,28 @@ fn get_node_voltage(
         .unwrap_or(0.0)
 }
 
-/// Extract small-signal conductance from diode at operating point
-fn extract_diode_params(diode: &crate::models::DiodeBundle, v_d: Numeric) -> Numeric {
+/// Extract small-signal conductance and capacitance from diode at operating point
+fn extract_diode_params(diode: &crate::models::DiodeBundle, v_d: Numeric) -> (Numeric, Numeric) {
     let options = diode.options();
+
+    // Calculate diode current
     let i_d = options.is * (Numeric::exp(v_d / (options.n * UT)) - 1.0);
-    diode.small_signal_conductance(v_d, i_d)
+
+    // Extract conductance
+    let g_d = diode.small_signal_conductance(v_d, i_d);
+
+    // Extract capacitance (depletion + diffusion)
+    let c_d = crate::models::diode::total_capacitance(
+        v_d,
+        options.cjo,
+        options.vj,
+        options.m,
+        options.tt,
+        options.is,
+        options.n,
+    );
+
+    (g_d, c_d)
 }
 
 /// Extract BJT small-signal parameters at operating point
@@ -97,7 +114,7 @@ fn extract_bjt_params(
     let i_be = options.is * (Numeric::exp((v_be / vt).min(40.0)) - 1.0);
     let i_c = options.beta * i_be;
     let i_b = i_be / options.beta;
-    bjt.small_signal_params(v_be, v_ce, i_c, i_b)
+    bjt.small_signal_params(v_ce, i_c, i_b)
 }
 
 /// Extract MOSFET small-signal parameters at operating point
@@ -143,8 +160,9 @@ fn process_element_for_small_signal(
             let Some(v_d) = diode_voltage(diode, op_voltages) else {
                 return;
             };
-            let g_d = extract_diode_params(diode, v_d);
+            let (g_d, c_d) = extract_diode_params(diode, v_d);
             params.diode_g.insert(diode.name().to_string(), g_d);
+            params.diode_c.insert(diode.name().to_string(), c_d);
         }
 
         crate::models::Element::Bjt0(bjt) => {
@@ -246,9 +264,9 @@ fn linearize_element_for_ac(
     match element {
         crate::models::Element::Diode(diode) => {
             let name = diode.name().to_string();
-            if let Some(&g) = params.diode_g.get(&name) {
-                diode.set_ac_mode(g);
-            }
+            let g = params.diode_g.get(&name).copied().unwrap_or(0.0);
+            let c = params.diode_c.get(&name).copied().unwrap_or(0.0);
+            diode.set_ac_mode(g, c);
         }
 
         crate::models::Element::Bjt0(bjt) => {

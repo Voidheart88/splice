@@ -43,15 +43,6 @@ use crate::spot::Numeric;
 #[grammar = "frontends/pest/spice.pest"]
 pub struct SpiceParser;
 
-/// Result of processing SPICE directives
-/// Contains all components extracted from the netlist
-pub struct SpiceComponents {
-    pub elements: Vec<Element>,
-    pub variables: Vec<Variable>,
-    pub commands: Vec<SimulationCommand>,
-    pub options: Vec<SimulationOption>,
-}
-
 /// An element within a subcircuit.
 #[derive(Debug, Clone)]
 pub struct SubCircuitElement {
@@ -74,6 +65,7 @@ pub struct SubCircuit {
 /// Model parameters from .model directive
 #[derive(Debug, Clone, PartialEq)]
 pub struct ModelParams {
+    pub model_type: String, // "D", "NPN", "PNP", "NMOS", "PMOS"
     pub is: Numeric,
     pub n: Numeric,
     pub extra: HashMap<String, Numeric>,
@@ -88,6 +80,7 @@ struct SpiceState {
     variables: Vec<Variable>,
     var_map: HashMap<Arc<str>, usize>,
     subcircuits: Vec<SubCircuit>,
+    models: HashMap<String, ModelParams>,
 }
 
 /// Element type prefixes supported inside `.subckt` blocks.
@@ -103,15 +96,7 @@ impl SpiceState {
             elements: self.elements,
             variables: self.variables,
             subcircuits: self.subcircuits,
-        }
-    }
-
-    fn into_components(self) -> SpiceComponents {
-        SpiceComponents {
-            elements: self.elements,
-            variables: self.variables,
-            commands: self.commands,
-            options: self.options,
+            models: self.models,
         }
     }
 }
@@ -149,7 +134,7 @@ impl Frontend for SpiceFrontend {
     /// # Transformation Pipeline
     ///
     /// ```text
-    /// File → String → Tokens → Elements + Commands + Options → Simulation
+    /// File → String → Tokens → Elements + Commands + Options + Models → Simulation
     /// ```
     fn simulation(&self) -> Result<Simulation, FrontendError> {
         // Stage 1: Read file
@@ -160,26 +145,19 @@ impl Frontend for SpiceFrontend {
         trace!("Parse Schematic!");
         let tokens = self.parse_tokens(&circuit_string)?;
 
-        // Stage 3: Process directives (tokens → elements + commands + options)
-        let SpiceComponents {
-            elements,
-            variables,
-            commands,
-            options,
-        } = self.process_directives(tokens)?;
+        // Stage 3: Process directives into accumulated state
+        let mut state = SpiceState::default();
+        tokens
+            .into_inner()
+            .filter(|pair| pair.as_rule() == Rule::DIRECTIVE)
+            .try_for_each(|pair| self.process_directive(pair, &mut state))?;
 
         // Stage 4: Validate
         trace!("Check Schematic!");
-        validate_unique_elements(&elements)?;
+        validate_unique_elements(&state.elements)?;
 
-        // Stage 5: Assemble simulation
-        Ok(Simulation {
-            commands,
-            options,
-            elements,
-            variables,
-            subcircuits: vec![],
-        })
+        // Stage 5: Assemble simulation (preserving models from .model directives)
+        Ok(state.into_simulation())
     }
 }
 
@@ -189,16 +167,6 @@ impl SpiceFrontend {
         SpiceParser::parse(Rule::SPICE, circuit_string)?
             .next()
             .ok_or_else(|| FrontendError::ParseError("unexpected file end".into()))
-    }
-
-    /// Process all directives and extract components
-    fn process_directives(&self, tokens: Pair<Rule>) -> Result<SpiceComponents, FrontendError> {
-        let mut state = SpiceState::default();
-        tokens
-            .into_inner()
-            .filter(|pair| pair.as_rule() == Rule::DIRECTIVE)
-            .try_for_each(|pair| self.process_directive(pair, &mut state))?;
-        Ok(state.into_components())
     }
 
     pub const fn new(pth: String) -> Self {
@@ -239,6 +207,7 @@ impl SpiceFrontend {
             Rule::CMD_INCLUDE => self.process_include(command, state)?,
             Rule::CMD_OUT => self.process_out(command, &mut state.options)?,
             Rule::CMD_OPTIONS => self.process_options(command, &mut state.options)?,
+            Rule::CMD_MODEL => self.process_model(command, &mut state.models)?,
             _ => {}
         }
         Ok(())
@@ -529,6 +498,53 @@ impl SpiceFrontend {
         Ok(Some(wrap(value)))
     }
 
+    /// Parse `.model <name> D (IS=<val> N=<val> BV=<val> IBV=<val> RS=<val> CJO=<val> VJ=<val> M=<val> TT=<val>)` directive.
+    fn process_model(
+        &self,
+        command: Pair<Rule>,
+        models: &mut HashMap<String, ModelParams>,
+    ) -> Result<(), FrontendError> {
+        let mut inner = command.into_inner();
+
+        // Get model name
+        let model_name = inner
+            .next()
+            .ok_or_else(|| {
+                FrontendError::ParseError("Missing model name in .model directive".into())
+            })?
+            .as_str()
+            .to_string();
+
+        // Get model type (D, NPN, PNP, NMOS, PMOS)
+        let model_type = inner
+            .next()
+            .ok_or_else(|| {
+                FrontendError::ParseError("Missing model type in .model directive".into())
+            })?
+            .as_str()
+            .to_uppercase();
+
+        // Parse parameters from remaining tokens
+        let mut is = Numeric::from(1e-14); // Default IS
+        let mut n = Numeric::from(1.0); // Default N
+        let mut extra = HashMap::new();
+
+        inner.for_each(|param| {
+            self.parse_spice_model_param(param, &mut is, &mut n, &mut extra);
+        });
+
+        models.insert(
+            model_name,
+            ModelParams {
+                model_type,
+                is,
+                n,
+                extra,
+            },
+        );
+        Ok(())
+    }
+
     fn process_node_units(
         &self,
         command: Pair<Rule>,
@@ -557,6 +573,41 @@ impl SpiceFrontend {
             .try_for_each(|assignment| Self::apply_node_unit(state, assignment))?;
 
         Ok(())
+    }
+
+    /// Parse a single SPICE model parameter and update IS, N, or extra parameters.
+    fn parse_spice_model_param(
+        &self,
+        param: Pair<Rule>,
+        is: &mut Numeric,
+        n: &mut Numeric,
+        extra: &mut HashMap<String, Numeric>,
+    ) {
+        let param_str = param.as_str();
+        let param_lower = param_str.to_lowercase();
+
+        // Parse IS=<value>
+        if param_lower.starts_with("is=") {
+            let value_str = param_str[3..].trim();
+            if let Some(value) = crate::models::spice_utils::parse_spice_value(value_str) {
+                *is = value;
+            }
+        }
+        // Parse N=<value>
+        else if param_lower.starts_with("n=") {
+            let value_str = param_str[2..].trim();
+            if let Some(value) = crate::models::spice_utils::parse_spice_value(value_str) {
+                *n = value;
+            }
+        }
+        // Parse all other parameters as extra (BV, IBV, RS, CJO, VJ, M, TT, etc.)
+        else if let Some(eq_pos) = param_str.find('=') {
+            let param_name = param_str[..eq_pos].trim().to_lowercase();
+            let value_str = param_str[eq_pos + 1..].trim();
+            if let Some(value) = crate::models::spice_utils::parse_spice_value(value_str) {
+                extra.insert(param_name, value);
+            }
+        }
     }
 
     /// Apply a `node=unit` assignment from a `.node_units` directive.
@@ -815,7 +866,7 @@ impl SpiceFrontend {
         n_neg: Option<Variable>,
         emitter: Option<Variable>,
     ) -> Element {
-        Element::Bjt0(Bjt0Bundle::new(uname, n_pos, n_neg, emitter, None))
+        Element::Bjt0(Bjt0Bundle::new(uname, n_pos, n_neg, emitter, None, None))
     }
 
     fn mos0_element(
@@ -824,7 +875,7 @@ impl SpiceFrontend {
         n_neg: Option<Variable>,
         source: Option<Variable>,
     ) -> Element {
-        Element::Mos0(Mos0Bundle::new(uname, n_pos, n_neg, source, None))
+        Element::Mos0(Mos0Bundle::new(uname, n_pos, n_neg, source, None, None))
     }
 
     fn map_subckt_node(

@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use super::*;
 use crate::Simulation;
 use crate::Simulator;
@@ -5,7 +7,7 @@ use crate::sim::Sim;
 use crate::sim::SimulationCommand;
 use crate::sim::{IntegrationMethodEnum, SimulationOption};
 use crate::solver::FaerSolver;
-use std::sync::Arc;
+use std::collections::HashMap;
 
 /// SimulationOption::Out Serialization Test
 ///
@@ -101,6 +103,7 @@ fn test_reltol_option_affects_convergence() {
     let variables = vec![Variable::new(Arc::from("1"), Unit::Volt, 1)];
     let sim_default = Simulation {
         subcircuits: vec![],
+        models: HashMap::new(),
         commands: vec![],
         options: vec![],
         elements: vec![],
@@ -119,6 +122,7 @@ fn test_reltol_option_affects_convergence() {
     // Given: a simulator with a relative tolerance
     let sim_reltol = Simulation {
         subcircuits: vec![],
+        models: HashMap::new(),
         commands: vec![],
         options: vec![SimulationOption::RelTol(1e-2)],
         elements: vec![],
@@ -143,6 +147,7 @@ fn test_maxiter_option_is_read() {
     // Given: a simulation configured with a custom iteration cap
     let sim = Simulation {
         subcircuits: vec![],
+        models: HashMap::new(),
         commands: vec![],
         options: vec![SimulationOption::MaxIter(7)],
         elements: vec![],
@@ -190,6 +195,7 @@ fn test_gmin_option_affects_simulation() {
     // Test with default GMin (1e-12 S)
     let sim_default = Simulation {
         subcircuits: vec![],
+        models: HashMap::new(),
         commands: vec![SimulationCommand::Op],
         options: vec![],
         elements: elements.clone(),
@@ -201,6 +207,7 @@ fn test_gmin_option_affects_simulation() {
     // Test with explicitly set GMin
     let sim_explicit = Simulation {
         subcircuits: vec![],
+        models: HashMap::new(),
         commands: vec![SimulationCommand::Op],
         options: vec![SimulationOption::GMin(1e-12)],
         elements,
@@ -266,6 +273,7 @@ fn test_rshunt_option_affects_simulation() {
     // Test with default RShunt (1e15 Ω -> very small conductance)
     let sim_default = Simulation {
         subcircuits: vec![],
+        models: HashMap::new(),
         commands: vec![SimulationCommand::Op],
         options: vec![],
         elements: elements.clone(),
@@ -277,6 +285,7 @@ fn test_rshunt_option_affects_simulation() {
     // Test with smaller RShunt (more conductance to ground)
     let sim_small_rshunt = Simulation {
         subcircuits: vec![],
+        models: HashMap::new(),
         commands: vec![SimulationCommand::Op],
         options: vec![SimulationOption::RShunt(1e6)], // 1MΩ instead of 1e15Ω
         elements,
@@ -355,6 +364,7 @@ fn test_integration_method_option_affects_simulation() {
     // Test with BackwardEuler
     let sim_be = Simulation {
         subcircuits: vec![],
+        models: HashMap::new(),
         commands: vec![SimulationCommand::Tran(0.0001, 0.005)],
         options: vec![SimulationOption::IntegrationMethod(
             IntegrationMethodEnum::BackwardEuler,
@@ -368,6 +378,7 @@ fn test_integration_method_option_affects_simulation() {
     // Test with GearBDF order 2
     let sim_bdf = Simulation {
         subcircuits: vec![],
+        models: HashMap::new(),
         commands: vec![SimulationCommand::Tran(0.0001, 0.005)],
         options: vec![SimulationOption::IntegrationMethod(
             IntegrationMethodEnum::GearBdf { order: 2 },
@@ -444,6 +455,7 @@ fn test_get_integration_method_returns_default_backward_euler() {
 
     let sim = Simulation {
         subcircuits: vec![],
+        models: HashMap::new(),
         commands: vec![SimulationCommand::Op],
         options: vec![], // No integration method specified
         elements,
@@ -469,6 +481,7 @@ fn test_get_integration_method_returns_default_backward_euler() {
         .build();
     let sim_tran = Simulation {
         subcircuits: vec![],
+        models: HashMap::new(),
         commands: vec![SimulationCommand::Tran(0.0001, 0.001)],
         options: vec![], // Default should be BackwardEuler
         elements: vec![
@@ -542,6 +555,7 @@ fn test_get_integration_method_returns_explicit_gear_bdf() {
 
     let sim = Simulation {
         subcircuits: vec![],
+        models: HashMap::new(),
         commands: vec![SimulationCommand::Tran(0.0001, 0.001)],
         options: vec![SimulationOption::IntegrationMethod(
             IntegrationMethodEnum::GearBdf { order: 2 },
@@ -604,6 +618,7 @@ fn test_get_gmin_returns_default_value() {
 
     let sim = Simulation {
         subcircuits: vec![],
+        models: HashMap::new(),
         commands: vec![SimulationCommand::Op],
         options: vec![], // No GMin specified - should use default
         elements,
@@ -676,6 +691,7 @@ fn test_get_gmin_returns_explicit_value() {
 
     let sim = Simulation {
         subcircuits: vec![],
+        models: HashMap::new(),
         commands: vec![SimulationCommand::Op],
         options: vec![SimulationOption::GMin(explicit_gmin)],
         elements,
@@ -747,6 +763,7 @@ fn test_get_rshunt_returns_default_value() {
 
     let sim = Simulation {
         subcircuits: vec![],
+        models: HashMap::new(),
         commands: vec![SimulationCommand::Op],
         options: vec![], // No RShunt specified - should use default
         elements,
@@ -817,6 +834,7 @@ fn test_get_rshunt_returns_explicit_value() {
 
     let sim = Simulation {
         subcircuits: vec![],
+        models: HashMap::new(),
         commands: vec![SimulationCommand::Op],
         options: vec![SimulationOption::RShunt(explicit_rshunt)],
         elements,
@@ -886,6 +904,7 @@ fn test_get_integration_method_default_backward_euler() {
 
     let sim = Simulation {
         subcircuits: vec![],
+        models: HashMap::new(),
         commands: vec![SimulationCommand::Tran(1e-4, 5e-4)],
         options: vec![], // No integration method - must use default BackwardEuler
         elements,
@@ -955,6 +974,7 @@ fn test_get_integration_method_explicit_gear_bdf_order_3() {
 
     let sim = Simulation {
         subcircuits: vec![],
+        models: HashMap::new(),
         commands: vec![SimulationCommand::Tran(1e-4, 5e-4)],
         options: vec![SimulationOption::IntegrationMethod(
             IntegrationMethodEnum::GearBdf { order: 3 },
@@ -1017,6 +1037,7 @@ fn test_get_gmin_default_value_affects_simulation() {
 
     let sim = Simulation {
         subcircuits: vec![],
+        models: HashMap::new(),
         commands: vec![SimulationCommand::Op],
         options: vec![], // No GMin - must use default 1e-12
         elements,
@@ -1084,6 +1105,7 @@ fn test_get_gmin_explicit_value_affects_simulation() {
 
     let sim = Simulation {
         subcircuits: vec![],
+        models: HashMap::new(),
         commands: vec![SimulationCommand::Op],
         options: vec![SimulationOption::GMin(explicit_gmin)],
         elements,
@@ -1151,6 +1173,7 @@ fn test_get_rshunt_default_value_affects_simulation() {
 
     let sim = Simulation {
         subcircuits: vec![],
+        models: HashMap::new(),
         commands: vec![SimulationCommand::Op],
         options: vec![], // No RShunt - must use default 1e9
         elements,
@@ -1216,6 +1239,7 @@ fn test_get_rshunt_explicit_value_affects_simulation() {
 
     let sim = Simulation {
         subcircuits: vec![],
+        models: HashMap::new(),
         commands: vec![SimulationCommand::Op],
         options: vec![SimulationOption::RShunt(explicit_rshunt)],
         elements,

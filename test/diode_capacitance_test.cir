@@ -1,0 +1,24 @@
+* Diode Junction Capacitance Test
+* Tests CJO, VJ, M, and TT parameters
+
+.model D1N4148 D (
+    IS=2.495e-9
+    RS=0.4755
+    N=1.679
+    BV=100
+    IBV=1e-4
+    CJO=1.7e-12
+    VJ=1.0
+    M=0.1959
+    TT=3.03e-9
+)
+
+* Reverse bias capacitance measurement
+V1 1 0 DC 0
+R1 1 2 1k
+D1 0 2 D1N4148
+
+* Sweep reverse bias to measure C-V characteristic
+.dc V1 -10 0 0.1
+.ac dec 10 1k 100meg
+.out V(2)

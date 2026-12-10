@@ -740,6 +740,7 @@ fn test_get_nonlinear_triples_mos0() {
         Some(gate),
         Some(source),
         None,
+        None,
     ));
     let x_vec: Vec<Numeric> = vec![0.0, 5.0, 3.0, 0.0];
 
@@ -864,6 +865,7 @@ fn test_get_nonlinear_pairs_mos0() {
         Some(drain),
         Some(gate),
         Some(source),
+        None,
         None,
     ));
     let x_vec: Vec<Numeric> = vec![0.0, 5.0, 3.0, 0.0];
@@ -1512,6 +1514,7 @@ fn test_get_nonlinear_triples_mos0_strong() {
         Some(gate),
         Some(source),
         None,
+        None,
     ));
     let x_vec: Vec<Numeric> = vec![0.0, 5.0, 3.0, 0.0];
 
@@ -1531,6 +1534,7 @@ fn test_get_nonlinear_pairs_mos0_strong() {
         Some(drain),
         Some(gate),
         Some(source),
+        None,
         None,
     ));
     let x_vec: Vec<Numeric> = vec![0.0, 5.0, 3.0, 0.0];

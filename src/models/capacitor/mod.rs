@@ -107,6 +107,7 @@ impl CapacitorBundle {
         let equivalent_conductance =
             delta_t.map_or_else(Numeric::zero, |delta_t| self.value / delta_t);
 
+        // CHECK: Model is only a placeholder!
         let node0_idx = if let Some(idx) = self.node0_idx() {
             idx
         } else {

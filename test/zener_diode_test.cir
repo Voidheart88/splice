@@ -1,0 +1,12 @@
+* Zener Diode Breakdown Test
+* Tests reverse breakdown voltage modeling
+
+.model DZENER D (IS=1e-9 N=1.5 BV=5.0 IBV=1e-3)
+
+V1 1 0 DC 0
+R1 1 2 1k
+D1 0 2 DZENER
+
+.op
+.dc V1 -10 10 0.1
+.out V(2)
