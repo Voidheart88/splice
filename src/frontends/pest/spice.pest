@@ -207,7 +207,7 @@ ELE_GAIN = {
 }
 
 // -------------------------------------------------------------------------------------------------
-// Simulation commands (OP, DC, AC, TRAN, INCLUDE, OUT, OPTIONS)
+// Simulation commands (OP, DC, AC, TRAN, INCLUDE, OUT, OPTIONS, MODEL)
 // -------------------------------------------------------------------------------------------------
 COMMAND = {
     CMD_OP
@@ -217,6 +217,7 @@ COMMAND = {
   | CMD_INCLUDE
   | CMD_OUT
   | CMD_OPTIONS
+  | CMD_MODEL
 }
 
 // Open‑loop operating point calculation – `.op`
@@ -273,6 +274,39 @@ CMD_OPTIONS_PARAM = {
 }
 CMD_OPTIONS_GMIN = { ^"gmin" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
 CMD_OPTIONS_RSHUNT = { ^"rshunt" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
+
+// Model directive - supports diode models
+// Syntax: .model <name> D (IS=<val> N=<val> BV=<val> IBV=<val> RS=<val>)
+CMD_MODEL = {
+    ^".model" ~ WHITE_SPACE+ 
+    ~ ELEMENT_NAME ~ WHITE_SPACE+ 
+    ~ ^"D" ~ WHITE_SPACE* 
+    ~ ^"(" ~ WHITE_SPACE* 
+    ~ MODEL_PARAM ~ (WHITE_SPACE* ~ ","? ~ WHITE_SPACE* ~ MODEL_PARAM)* 
+    ~ WHITE_SPACE* ~ ^")"
+}
+MODEL_PARAM = {
+    MODEL_PAR_IS | MODEL_PAR_N | MODEL_PAR_BV | MODEL_PAR_IBV | MODEL_PAR_RS
+    | MODEL_PAR_CJO | MODEL_PAR_VJ | MODEL_PAR_M | MODEL_PAR_TT
+    | MODEL_PAR_EG | MODEL_PAR_XTI | MODEL_PAR_IKF | MODEL_PAR_KF | MODEL_PAR_AF
+    | MODEL_PAR_ISR | MODEL_PAR_NR
+}
+MODEL_PAR_IS = { ^"is" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
+MODEL_PAR_N = { ^"n" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
+MODEL_PAR_BV = { ^"bv" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
+MODEL_PAR_IBV = { ^"ibv" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
+MODEL_PAR_RS = { ^"rs" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
+MODEL_PAR_CJO = { ^"cjo" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
+MODEL_PAR_VJ = { ^"vj" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
+MODEL_PAR_M = { ^"m" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
+MODEL_PAR_TT = { ^"tt" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
+MODEL_PAR_EG = { ^"eg" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
+MODEL_PAR_XTI = { ^"xti" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
+MODEL_PAR_IKF = { ^"ikf" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
+MODEL_PAR_KF = { ^"kf" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
+MODEL_PAR_AF = { ^"af" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
+MODEL_PAR_ISR = { ^"isr" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
+MODEL_PAR_NR = { ^"nr" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
 
 // -------------------------------------------------------------------------------------------------
 // Controlled Sources

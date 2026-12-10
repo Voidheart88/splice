@@ -5,12 +5,20 @@ pub(crate) mod spice;
 
 use std::sync::Arc;
 
+use num::traits::FloatConst;
 use num::{One, Zero};
 
 use super::*;
 use crate::frontends::spice::ModelParams;
 use crate::models::terminal_utils::match_two_terminal;
 use crate::spot::*;
+
+/// Small-signal AC parameters for diode
+#[derive(Debug, Clone, PartialEq, PartialOrd)]
+pub struct DiodeACParams {
+    pub g: Numeric, // Small-signal conductance
+    pub c: Numeric, // Junction + diffusion capacitance
+}
 
 /// A structure representing a Diode with all their options.
 #[derive(Debug, Clone, PartialEq, PartialOrd)]
@@ -19,7 +27,7 @@ pub struct DiodeBundle {
     anode: Option<Variable>,
     cathode: Option<Variable>,
     value: DiodeOptions,
-    ac_mode: Option<Numeric>, // Small-signal conductance (None = nonlinear mode)
+    ac_mode: Option<DiodeACParams>, // Small-signal AC parameters (None = nonlinear mode)
     model_name: Option<Arc<str>>,
 }
 
@@ -29,6 +37,25 @@ pub struct DiodeOptions {
     pub is: Numeric,
     pub n: Numeric,
     pub rs: Option<Numeric>,
+    pub bv: Option<Numeric>,  // Reverse breakdown voltage
+    pub ibv: Option<Numeric>, // Current at breakdown voltage
+    // Junction capacitance parameters
+    pub cjo: Numeric, // Zero-bias junction capacitance (default 1pF)
+    pub vj: Numeric,  // Junction potential (built-in voltage) (default 0.8V)
+    pub m: Numeric,   // Grading coefficient (default 0.5 = abrupt junction)
+    pub tt: Numeric,  // Transit time (default 1e-7 s = small transit time)
+    // Temperature parameters
+    pub eg: Numeric,  // Bandgap voltage (default 1.11 eV for Si)
+    pub xti: Numeric, // IS temperature exponent (default 3.0)
+    // High-injection parameters
+    pub ikf: Option<Numeric>, // High-injection knee current (A)
+    // Recombination current parameters
+    pub isr: Option<Numeric>, // Recombination saturation current (A)
+    pub nr: Numeric,          // Recombination emission coefficient (default 2.0)
+    // Noise parameters (parsed but noise analysis not yet implemented)
+    // WARNING: These parameters are stored for future noise analysis support
+    pub kf: Option<Numeric>, // Flicker noise coefficient
+    pub af: Option<Numeric>, // Flicker noise exponent
 }
 
 impl Default for DiodeOptions {
@@ -37,6 +64,19 @@ impl Default for DiodeOptions {
             is: 1e-14,
             n: 1.0,
             rs: None,
+            bv: None,
+            ibv: None,
+            cjo: 1e-12, // Default 1pF zero-bias junction capacitance
+            vj: 0.8,    // Default 0.8V junction potential
+            m: 0.5,     // Default 0.5 = abrupt junction grading coefficient
+            tt: 1e-7,   // Default 1e-7 s = small transit time
+            eg: 1.11,   // Default 1.11 eV bandgap voltage (Si)
+            xti: 3.0,   // Default 3.0 IS temperature exponent
+            ikf: None,  // No high-injection knee current by default
+            isr: None,  // No recombination current by default
+            nr: 2.0,    // Default 2.0 recombination emission coefficient
+            kf: None,   // Flicker noise coefficient (noise analysis not implemented)
+            af: None,   // Flicker noise exponent (noise analysis not implemented)
         }
     }
 }
@@ -63,6 +103,123 @@ fn limited_exp(arg: Numeric) -> Numeric {
     } else {
         Numeric::exp(arg)
     }
+}
+
+/// Reverse breakdown current using exponential model.
+///
+/// When reverse voltage exceeds breakdown voltage (BV), current increases exponentially.
+/// Model: I_bd = -IBV * exp(-V_d / BV) for V_d < -BV
+/// This provides smooth transition into breakdown region for Newton-Raphson convergence.
+fn breakdown_current(v_diode: Numeric, bv: Numeric, ibv: Numeric) -> Numeric {
+    // Only conduct in reverse bias beyond breakdown
+    if v_diode < -bv {
+        // Exponential breakdown model: I = -IBV * exp((V_d + BV) / BV)
+        // Normalized so I = -IBV at V_d = -BV
+        let breakdown_arg = (v_diode + bv) / bv;
+        -ibv * limited_exp(breakdown_arg)
+    } else {
+        Numeric::zero()
+    }
+}
+
+/// Breakdown conductance (derivative of breakdown current).
+///
+/// g_bd = dI_bd/dV_d = -IBV/BV * exp((V_d + BV) / BV) for V_d < -BV
+fn breakdown_conductance(v_diode: Numeric, bv: Numeric, ibv: Numeric) -> Numeric {
+    if v_diode < -bv {
+        let breakdown_arg = (v_diode + bv) / bv;
+        -(ibv / bv) * limited_exp(breakdown_arg)
+    } else {
+        Numeric::zero()
+    }
+}
+
+/// Recombination current in the depletion region.
+///
+/// Models carrier recombination in the space-charge region:
+/// I_rec = ISR * (exp(V_d / (NR * V_T)) - 1)
+///
+/// where:
+/// - ISR: Recombination saturation current (A)
+/// - NR: Recombination emission coefficient (typically 2.0)
+/// - V_T: Thermal voltage (~26mV at 300K)
+///
+/// This current component dominates at low forward bias voltages
+/// and has a steeper exponential slope (NR ≈ 2) than diffusion current (N ≈ 1).
+fn recombination_current(v_diode: Numeric, isr: Numeric, nr: Numeric) -> Numeric {
+    let exp_arg = v_diode / (nr * UT);
+    let exp_v = limited_exp(exp_arg);
+    isr * (exp_v - Numeric::one())
+}
+
+/// Recombination conductance (derivative of recombination current).
+///
+/// g_rec = dI_rec/dV_d = ISR / (NR * V_T) * exp(V_d / (NR * V_T))
+fn recombination_conductance(v_diode: Numeric, isr: Numeric, nr: Numeric) -> Numeric {
+    let exp_arg = v_diode / (nr * UT);
+    let exp_v = limited_exp(exp_arg);
+    (isr * exp_v) / (nr * UT)
+}
+
+/// Junction depletion capacitance.
+///
+/// Models the voltage-dependent depletion layer capacitance:
+/// C_j = CJO / (1 - V_d/VJ)^M for V_d < FC*VJ
+/// C_j = CJO / (1 - FC)^(1+M) * (1 - FC*(1+M) + M*V_d/VJ) for V_d >= FC*VJ
+///
+/// where FC is the forward bias depletion capacitance coefficient (default 0.5).
+/// The linearized region for V_d >= FC*VJ prevents singularity at V_d = VJ.
+fn junction_capacitance(v_diode: Numeric, cjo: Numeric, vj: Numeric, m: Numeric) -> Numeric {
+    const FC: Numeric = 0.5; // Forward bias coefficient
+
+    let v_ratio = v_diode / vj;
+
+    if v_ratio < FC {
+        // Standard depletion capacitance formula
+        let denom = Numeric::one() - v_ratio;
+        cjo / denom.powf(m)
+    } else {
+        // Linearized region to prevent singularity
+        let fc_factor = Numeric::one() - FC;
+        let cjo_fc = cjo / fc_factor.powf(Numeric::one() + m);
+        cjo_fc * m.mul_add(-v_ratio, fc_factor * (Numeric::one() + m))
+    }
+}
+
+/// Diffusion capacitance (charge storage).
+///
+/// Models minority carrier charge storage in forward bias:
+/// C_d = TT * dI_D/dV_D = TT * g_d
+///
+/// where TT is the transit time and g_d is the diffusion conductance.
+fn diffusion_capacitance(v_diode: Numeric, is: Numeric, n: Numeric, tt: Numeric) -> Numeric {
+    if v_diode > Numeric::zero() {
+        let exp_arg = v_diode / (n * UT);
+        let exp_v = limited_exp(exp_arg);
+        let g_d = (is * exp_v) / (n * UT);
+        tt * g_d
+    } else {
+        Numeric::zero()
+    }
+}
+
+/// Total diode capacitance (depletion + diffusion).
+///
+/// Combines voltage-dependent depletion capacitance with diffusion capacitance.
+/// Used in AC small-signal analysis.
+pub fn total_capacitance(
+    v_diode: Numeric,
+    cjo: Numeric,
+    vj: Numeric,
+    m: Numeric,
+    tt: Numeric,
+    is: Numeric,
+    n: Numeric,
+) -> Numeric {
+    let c_depletion = junction_capacitance(v_diode, cjo, vj, m);
+    let c_diffusion = diffusion_capacitance(v_diode, is, n, tt);
+
+    c_depletion + c_diffusion
 }
 
 /// Symmetric conductance index pattern between two terminals.
@@ -121,9 +278,9 @@ impl DiodeBundle {
         self.name.clone()
     }
 
-    /// Set small-signal AC mode with given conductance.
-    pub fn set_ac_mode(&mut self, g: Numeric) {
-        self.ac_mode = Some(g);
+    /// Set small-signal AC mode with given conductance and capacitance.
+    pub fn set_ac_mode(&mut self, g: Numeric, c: Numeric) {
+        self.ac_mode = Some(DiodeACParams { g, c });
     }
 
     /// Clear AC mode, returning to nonlinear DC mode.
@@ -134,6 +291,48 @@ impl DiodeBundle {
     /// Check if diode is in AC small-signal mode.
     pub fn is_in_ac_mode(&self) -> bool {
         self.ac_mode.is_some()
+    }
+
+    /// Returns AC small-signal triples including conductance and capacitive susceptance.
+    ///
+    /// Admittance: Y = G + jωC
+    /// where G is small-signal conductance and C is junction + diffusion capacitance.
+    pub fn ac_triples(&self, freq: Numeric) -> Triples<ComplexNumeric, 4> {
+        use num::Complex;
+
+        self.ac_mode.as_ref().map_or_else(
+            || Triples::new(&[]),
+            |params| {
+                let pi: Numeric = FloatConst::PI();
+                let omega = Numeric::from(2.0) * pi * freq;
+                let susceptance = omega * params.c; // B = ωC
+
+                // Complex admittance Y = G + jB
+                let y = Complex::new(params.g, susceptance);
+
+                self.stamp_ac_admittance(y, freq)
+            },
+        )
+    }
+
+    /// Stamp AC admittance matrix for diode at operating point.
+    fn stamp_ac_admittance(&self, y: ComplexNumeric, _freq: Numeric) -> Triples<ComplexNumeric, 4> {
+        // Create admittance matrix stamps
+        match_two_terminal(
+            self.a_idx(),
+            self.c_idx(),
+            |a_idx, c_idx| {
+                Triples::new(&[
+                    (a_idx, a_idx, y),
+                    (c_idx, c_idx, y),
+                    (a_idx, c_idx, -y),
+                    (c_idx, a_idx, -y),
+                ])
+            },
+            |a_idx| Triples::new(&[(a_idx, a_idx, y)]),
+            |c_idx| Triples::new(&[(c_idx, c_idx, y)]),
+            || Triples::new(&[]),
+        )
     }
 
     /// Compute small-signal conductance at operating point.
@@ -163,39 +362,55 @@ impl DiodeBundle {
     /// Returns a reference to the triples representing matrix A.
     pub fn triples(&self, x_vec: &[Numeric]) -> Triples<Numeric, 4> {
         // Check AC mode first
-        if let Some(g) = self.ac_mode {
-            // AC mode: just a conductance
+        if let Some(params) = &self.ac_mode {
+            // AC mode: conductance only (capacitance handled in complex domain)
+            // Note: Capacitive susceptance jωC is added in get_ac_triples conversion
             return match_two_terminal(
                 self.a_idx(),
                 self.c_idx(),
-                |a_idx, c_idx| conductance_triples(a_idx, c_idx, g),
-                |a_idx| Triples::new(&[(a_idx, a_idx, g)]),
-                |c_idx| Triples::new(&[(c_idx, c_idx, g)]),
+                |a_idx, c_idx| conductance_triples(a_idx, c_idx, params.g),
+                |a_idx| Triples::new(&[(a_idx, a_idx, params.g)]),
+                |c_idx| Triples::new(&[(c_idx, c_idx, params.g)]),
                 || Triples::new(&[]),
             );
         }
 
-        // Nonlinear mode: existing implementation
+        // Nonlinear mode: diffusion + recombination + breakdown
         let a_voltage = self.a_idx().map_or_else(Numeric::zero, |idx| x_vec[idx]);
         let c_voltage = self.c_idx().map_or_else(Numeric::zero, |idx| x_vec[idx]);
         let v_diode = a_voltage - c_voltage;
 
-        // Conductance of this diode - Schokley equation (overflow-safe exponential)
+        // Forward diffusion conductance - Shockley equation (overflow-safe exponential)
         let exp_v = limited_exp(v_diode / (self.value.n * UT));
-        let cond = (self.value.is * (exp_v - Numeric::one())) / (self.value.n * UT);
+        let forward_cond = (self.value.is * (exp_v - Numeric::one())) / (self.value.n * UT);
+
+        // Recombination conductance (if ISR is specified)
+        let recombination_cond = self.value.isr.map_or_else(Numeric::zero, |isr| {
+            recombination_conductance(v_diode, isr, self.value.nr)
+        });
+
+        // Reverse breakdown conductance (if parameters are specified)
+        let breakdown_cond = if let (Some(bv), Some(ibv)) = (self.value.bv, self.value.ibv) {
+            breakdown_conductance(v_diode, bv, ibv)
+        } else {
+            Numeric::zero()
+        };
+
+        // Total conductance = diffusion + recombination + breakdown
+        let total_cond = forward_cond + recombination_cond + breakdown_cond;
 
         // Use terminal_utils for clean terminal matching
         match_two_terminal(
             self.a_idx(),
             self.c_idx(),
-            |a_idx, c_idx| conductance_triples(a_idx, c_idx, cond),
+            |a_idx, c_idx| conductance_triples(a_idx, c_idx, total_cond),
             |a_idx| {
                 // Only anode connected
-                Triples::new(&[(a_idx, a_idx, cond)])
+                Triples::new(&[(a_idx, a_idx, total_cond)])
             },
             |c_idx| {
                 // Only cathode connected
-                Triples::new(&[(c_idx, c_idx, cond)])
+                Triples::new(&[(c_idx, c_idx, total_cond)])
             },
             || {
                 // No terminals connected
@@ -222,18 +437,40 @@ impl DiodeBundle {
         let c_voltage = self.c_idx().map_or_else(Numeric::zero, |idx| x_vec[idx]);
         let v_diode = a_voltage - c_voltage;
 
-        // Conductance of this diode - Schokley equation (overflow-safe exponential)
+        // Forward diffusion current - Shockley equation (overflow-safe exponential)
         let exp_v = limited_exp(v_diode / (self.value.n * UT));
-        let cond = (self.value.is * (exp_v - Numeric::one())) / (self.value.n * UT);
+        let forward_cond = (self.value.is * (exp_v - Numeric::one())) / (self.value.n * UT);
+        let forward_current = self.value.is * (exp_v - Numeric::one());
 
-        let ca = self
-            .value
-            .is
-            .mul_add(-(exp_v - Numeric::one()), cond * v_diode);
-        let cc = self
-            .value
-            .is
-            .mul_add(-(exp_v - Numeric::one()), -cond * v_diode);
+        // Recombination current (if ISR is specified)
+        let (recombination_current, recombination_cond) = self.value.isr.map_or_else(
+            || (Numeric::zero(), Numeric::zero()),
+            |isr| {
+                (
+                    recombination_current(v_diode, isr, self.value.nr),
+                    recombination_conductance(v_diode, isr, self.value.nr),
+                )
+            },
+        );
+
+        // Reverse breakdown current (if parameters are specified)
+        let (breakdown_current, breakdown_cond) =
+            if let (Some(bv), Some(ibv)) = (self.value.bv, self.value.ibv) {
+                (
+                    breakdown_current(v_diode, bv, ibv),
+                    breakdown_conductance(v_diode, bv, ibv),
+                )
+            } else {
+                (Numeric::zero(), Numeric::zero())
+            };
+
+        // Total current and conductance = diffusion + recombination + breakdown
+        let total_current = forward_current + recombination_current + breakdown_current;
+        let total_cond = forward_cond + recombination_cond + breakdown_cond;
+
+        // Newton-Raphson companion model: I_eq = I(v) - G(v) * v
+        let ca = total_cond.mul_add(-v_diode, total_current);
+        let cc = total_cond.mul_add(v_diode, -total_current);
 
         // Use terminal_utils for clean terminal matching
         match_two_terminal(
@@ -275,7 +512,7 @@ impl DiodeBundle {
     }
 
     /// Resolve model parameters from the model registry.
-    /// If a model name is set and found in the registry, overrides `value.is` and `value.n`.
+    /// If a model name is set and found in the registry, overrides diode parameters.
     /// Called once during simulation setup, NOT inside `triples()` (performance critical path).
     pub fn resolve_model(&mut self, model_registry: &HashMap<String, ModelParams>) {
         if let Some(model_name) = &self.model_name
@@ -283,6 +520,51 @@ impl DiodeBundle {
         {
             self.value.is = model_params.is;
             self.value.n = model_params.n;
+            // Extract breakdown parameters from extra parameters if present
+            if let Some(bv) = model_params.extra.get("bv").copied() {
+                self.value.bv = Some(bv);
+            }
+            if let Some(ibv) = model_params.extra.get("ibv").copied() {
+                self.value.ibv = Some(ibv);
+            }
+            // Extract junction capacitance parameters
+            if let Some(cjo) = model_params.extra.get("cjo").copied() {
+                self.value.cjo = cjo;
+            }
+            if let Some(vj) = model_params.extra.get("vj").copied() {
+                self.value.vj = vj;
+            }
+            if let Some(m) = model_params.extra.get("m").copied() {
+                self.value.m = m;
+            }
+            if let Some(tt) = model_params.extra.get("tt").copied() {
+                self.value.tt = tt;
+            }
+            // Extract temperature parameters
+            if let Some(eg) = model_params.extra.get("eg").copied() {
+                self.value.eg = eg;
+            }
+            if let Some(xti) = model_params.extra.get("xti").copied() {
+                self.value.xti = xti;
+            }
+            // Extract high-injection parameters
+            if let Some(ikf) = model_params.extra.get("ikf").copied() {
+                self.value.ikf = Some(ikf);
+            }
+            // Extract recombination parameters
+            if let Some(isr) = model_params.extra.get("isr").copied() {
+                self.value.isr = Some(isr);
+            }
+            if let Some(nr) = model_params.extra.get("nr").copied() {
+                self.value.nr = nr;
+            }
+            // Extract noise parameters (stored for future noise analysis)
+            if let Some(kf) = model_params.extra.get("kf").copied() {
+                self.value.kf = Some(kf);
+            }
+            if let Some(af) = model_params.extra.get("af").copied() {
+                self.value.af = Some(af);
+            }
         }
     }
 }

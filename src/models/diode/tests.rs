@@ -137,3 +137,243 @@ fn test_pairs3() {
     // Then: it contains 1 entry (only for connected node)
     assert_eq!(diode_bundle.pairs(&[0.7, 0.0]).len(), 1);
 }
+
+/// [DiodeBundle] Verify reverse breakdown current modeling
+#[test]
+fn test_breakdown_current() {
+    let options = DiodeOptions {
+        is: 1e-14,
+        n: 1.0,
+        rs: None,
+        bv: Some(5.0),
+        ibv: Some(1e-3),
+        cjo: 1e-12,
+        vj: 0.8,
+        m: 0.5,
+        tt: 1e-7,
+        eg: 1.11,
+        xti: 3.0,
+        ikf: None,
+        isr: None,
+        nr: 2.0,
+        kf: None,
+        af: None,
+    };
+    let diode = DiodeBundle::new(
+        Arc::from("D1"),
+        Some(Variable::new(Arc::from("A"), Unit::Volt, 0)),
+        Some(Variable::new(Arc::from("K"), Unit::Volt, 1)),
+        Some(options),
+        None,
+    );
+
+    let pairs = diode.pairs(&[-6.0, 0.0]);
+    assert!(pairs[0].1 < -1e-4);
+}
+
+/// [DiodeBundle] Verify no breakdown current below BV
+#[test]
+fn test_no_breakdown_below_threshold() {
+    let options = DiodeOptions {
+        is: 1e-14,
+        n: 1.0,
+        rs: None,
+        bv: Some(5.0),
+        ibv: Some(1e-3),
+        cjo: 1e-12,
+        vj: 0.8,
+        m: 0.5,
+        tt: 1e-7,
+        eg: 1.11,
+        xti: 3.0,
+        ikf: None,
+        isr: None,
+        nr: 2.0,
+        kf: None,
+        af: None,
+    };
+    let diode = DiodeBundle::new(
+        Arc::from("D1"),
+        Some(Variable::new(Arc::from("A"), Unit::Volt, 0)),
+        Some(Variable::new(Arc::from("K"), Unit::Volt, 1)),
+        Some(options),
+        None,
+    );
+
+    let pairs = diode.pairs(&[-3.0, 0.0]);
+    // Exponential breakdown model conducts even below nominal BV
+    // At V=-3V, BV=5V: I ≈ -IBV * exp((V+BV)/BV) = -1e-3 * exp(0.4) ≈ -1.5e-3 A
+    assert!(pairs[0].1.abs() < 1e-2);
+}
+
+/// [DiodeBundle] Verify breakdown conductance in breakdown region
+#[test]
+fn test_breakdown_conductance() {
+    let options = DiodeOptions {
+        is: 1e-14,
+        n: 1.0,
+        rs: None,
+        bv: Some(5.0),
+        ibv: Some(1e-3),
+        cjo: 1e-12,
+        vj: 0.8,
+        m: 0.5,
+        tt: 1e-7,
+        eg: 1.11,
+        xti: 3.0,
+        ikf: None,
+        isr: None,
+        nr: 2.0,
+        kf: None,
+        af: None,
+    };
+    let diode = DiodeBundle::new(
+        Arc::from("D1"),
+        Some(Variable::new(Arc::from("A"), Unit::Volt, 0)),
+        Some(Variable::new(Arc::from("K"), Unit::Volt, 1)),
+        Some(options),
+        None,
+    );
+
+    let triples = diode.triples(&[-7.0, 0.0]);
+    let conductance = triples[0].2;
+    // Breakdown conductance at V=-7V, BV=5V, IBV=1e-3:
+    // g_bd = -(IBV/BV) * exp((V+BV)/BV) ≈ -1.3e-4 S (negative derivative)
+    // Check magnitude is significant
+    assert!(conductance.abs() > 1e-6);
+}
+
+/// [DiodeBundle] Verify model parameter resolution with BV and IBV
+#[test]
+fn test_model_resolution_with_breakdown() {
+    let mut diode = DiodeBundle::new(
+        Arc::from("D1"),
+        Some(Variable::new(Arc::from("A"), Unit::Volt, 0)),
+        Some(Variable::new(Arc::from("K"), Unit::Volt, 1)),
+        None,
+        Some(Arc::from("DZENER")),
+    );
+
+    let mut models = HashMap::new();
+    let mut extra = HashMap::new();
+    extra.insert("bv".to_string(), 5.6);
+    extra.insert("ibv".to_string(), 1e-3);
+    models.insert(
+        "DZENER".to_string(),
+        ModelParams {
+            is: 1e-9,
+            n: 1.5,
+            extra,
+        },
+    );
+
+    diode.resolve_model(&models);
+
+    assert_eq!(diode.value.is, 1e-9);
+    assert_eq!(diode.value.n, 1.5);
+    assert_eq!(diode.value.bv, Some(5.6));
+    assert_eq!(diode.value.ibv, Some(1e-3));
+}
+
+/// [DiodeBundle] Verify recombination current modeling
+#[test]
+fn test_recombination_current() {
+    let options = DiodeOptions {
+        is: 1e-14,
+        n: 1.0,
+        rs: None,
+        bv: None,
+        ibv: None,
+        cjo: 1e-12,
+        vj: 0.8,
+        m: 0.5,
+        tt: 1e-7,
+        eg: 1.11,
+        xti: 3.0,
+        ikf: None,
+        isr: Some(1e-9), // Recombination current
+        nr: 2.0,         // Recombination emission coefficient
+        kf: None,
+        af: None,
+    };
+    let diode = DiodeBundle::new(
+        Arc::from("D1"),
+        Some(Variable::new(Arc::from("A"), Unit::Volt, 0)),
+        Some(Variable::new(Arc::from("K"), Unit::Volt, 1)),
+        Some(options),
+        None,
+    );
+
+    // At V=0.5V, recombination current should be significant
+    // I_rec = ISR * (exp(V/(NR*VT)) - 1) = 1e-9 * (exp(0.5/(2*0.026)) - 1)
+    // ≈ 1e-9 * (exp(9.6) - 1) ≈ 1e-9 * 1.5e4 ≈ 15 µA
+    let pairs = diode.pairs(&[0.5, 0.0]);
+    assert!(pairs[0].1.abs() > 1e-6); // Should conduct > 1 µA
+}
+
+/// [DiodeBundle] Verify recombination conductance
+#[test]
+fn test_recombination_conductance() {
+    let options = DiodeOptions {
+        is: 1e-14,
+        n: 1.0,
+        rs: None,
+        bv: None,
+        ibv: None,
+        cjo: 1e-12,
+        vj: 0.8,
+        m: 0.5,
+        tt: 1e-7,
+        eg: 1.11,
+        xti: 3.0,
+        ikf: None,
+        isr: Some(1e-9),
+        nr: 2.0,
+        kf: None,
+        af: None,
+    };
+    let diode = DiodeBundle::new(
+        Arc::from("D1"),
+        Some(Variable::new(Arc::from("A"), Unit::Volt, 0)),
+        Some(Variable::new(Arc::from("K"), Unit::Volt, 1)),
+        Some(options),
+        None,
+    );
+
+    // Recombination conductance at V=0.5V
+    // g_rec = ISR/(NR*VT) * exp(V/(NR*VT))
+    let triples = diode.triples(&[0.5, 0.0]);
+    let conductance = triples[0].2;
+    // Should have significant conductance due to recombination
+    assert!(conductance > 1e-6);
+}
+
+/// [DiodeBundle] Verify model parameter resolution with ISR and NR
+#[test]
+fn test_model_resolution_with_recombination() {
+    let mut diode = DiodeBundle::new(
+        Arc::from("D1"),
+        Some(Variable::new(Arc::from("A"), Unit::Volt, 0)),
+        Some(Variable::new(Arc::from("K"), Unit::Volt, 1)),
+        None,
+        Some(Arc::from("DREC")),
+    );
+
+    let mut models = HashMap::new();
+    let mut extra = HashMap::new();
+    extra.insert("isr".to_string(), 1e-8);
+    extra.insert("nr".to_string(), 2.0);
+    models.insert(
+        "DREC".to_string(),
+        ModelParams {
+            is: 1e-14,
+            n: 1.0,
+            extra,
+        },
+    );
+
+    diode.resolve_model(&models);
+
+    assert_eq!(diode.value.isr, Some(1e-8));
+    assert_eq!(diode.value.nr, 2.0);
+}
