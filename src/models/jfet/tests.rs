@@ -1,0 +1,181 @@
+//! JFET model tests
+
+use super::*;
+use crate::models::{Unit, Variable};
+use std::sync::Arc;
+
+fn create_test_jfet(channel: ChannelType) -> Jfet0Bundle {
+    let options = JfetOptions {
+        beta: 1e-4,
+        vto: -2.0,
+        lambda: 0.0,
+        is: 1e-14,
+        n: 1.0,
+        pb: 0.8,
+        cgd: 0.0,
+        cgs: 0.0,
+        fc: 0.5,
+        ikf: f64::INFINITY,
+        br: 0.1,
+        nrs: 0.0,
+        nrd: 0.0,
+    };
+
+    Jfet0Bundle::with_indices(
+        Arc::from("J1"),
+        Some(Variable::new(Arc::from("vd"), Unit::Volt, 0)),
+        Some(Variable::new(Arc::from("vg"), Unit::Volt, 1)),
+        Some(Variable::new(Arc::from("vs"), Unit::Volt, 2)),
+        channel,
+        options,
+        None,
+    )
+}
+
+#[test]
+fn test_njf_cutoff() {
+    let jfet = create_test_jfet(ChannelType::NChannel);
+    let x_vec = vec![0.0, -3.0, 0.0]; // Vd=0, Vg=-3 (below Vto), Vs=0
+
+    let pairs = jfet.pairs(&x_vec);
+    let pairs_slice = pairs.as_slice();
+
+    // In cutoff, channel current should be ~0 (gate diode current may be non-zero)
+    let i_d = pairs_slice.iter().find(|(idx, _)| *idx == 0).map(|(_, i)| *i).unwrap_or(0.0);
+    assert!(i_d.abs() < 1e-12, "NJF channel should be in cutoff (i_d={})", i_d);
+}
+
+#[test]
+fn test_njf_triode() {
+    let jfet = create_test_jfet(ChannelType::NChannel);
+    let x_vec = vec![0.5, 0.0, 0.0]; // Vd=0.5, Vg=0, Vs=0
+
+    let pairs = jfet.pairs(&x_vec);
+    let pairs_slice = pairs.as_slice();
+
+    // In triode region, should have significant current
+    let i_d = pairs_slice.iter().find(|(idx, _)| *idx == 0).map(|(_, i)| *i).unwrap_or(0.0);
+    assert!(i_d.abs() > 1e-6, "JFET should conduct in triode region");
+}
+
+#[test]
+fn test_njf_saturation() {
+    let jfet = create_test_jfet(ChannelType::NChannel);
+    let x_vec = vec![5.0, 0.0, 0.0]; // Vd=5, Vg=0, Vs=0
+
+    let pairs = jfet.pairs(&x_vec);
+    let pairs_slice = pairs.as_slice();
+
+    // In saturation, should have significant current
+    let i_d = pairs_slice.iter().find(|(idx, _)| *idx == 0).map(|(_, i)| *i).unwrap_or(0.0);
+    assert!(i_d.abs() > 1e-6, "JFET should conduct in saturation");
+}
+
+#[test]
+fn test_pjf_cutoff() {
+    let mut jfet = create_test_jfet(ChannelType::PChannel);
+    // PJF has opposite polarity
+    jfet.options.vto = 2.0;
+
+    let x_vec = vec![0.0, 3.0, 0.0]; // Vd=0, Vg=3 (above Vto for PJF), Vs=0
+
+    let pairs = jfet.pairs(&x_vec);
+    let pairs_slice = pairs.as_slice();
+
+    // In cutoff, channel current should be ~0 (gate diode current may be non-zero)
+    // Drain current is at index 0
+    let i_d = pairs_slice.iter().find(|(idx, _)| *idx == 0).map(|(_, i)| *i).unwrap_or(0.0);
+    assert!(i_d.abs() < 1e-12, "PJF channel should be in cutoff (i_d={})", i_d);
+}
+
+#[test]
+fn test_pjf_triode() {
+    let mut jfet = create_test_jfet(ChannelType::PChannel);
+    jfet.options.vto = 2.0;
+
+    let x_vec = vec![-0.5, 0.0, 0.0]; // Vd=-0.5, Vg=0, Vs=0
+
+    let pairs = jfet.pairs(&x_vec);
+    let pairs_slice = pairs.as_slice();
+
+    // In triode region, should have significant current (negative for PJF)
+    let i_d = pairs_slice.iter().find(|(idx, _)| *idx == 0).map(|(_, i)| *i).unwrap_or(0.0);
+    assert!(i_d.abs() > 1e-6, "PJF should conduct in triode region");
+    assert!(i_d < 0.0, "PJF drain current should be negative");
+}
+
+#[test]
+fn test_jfet_conductances() {
+    let jfet = create_test_jfet(ChannelType::NChannel);
+    let x_vec = vec![0.5, 0.0, 0.0]; // Vd=0.5, Vg=0, Vs=0
+
+    let triples = jfet.triples(&x_vec);
+    let triples_slice = triples.as_slice();
+
+    // Should have non-zero conductances
+    assert!(!triples_slice.is_empty(), "Should have conductance entries");
+
+    // Check that diagonal entries are positive (for stability)
+    for &(row, col, val) in triples_slice {
+        if row == col {
+            assert!(val >= 0.0, "Diagonal conductance should be non-negative");
+        }
+    }
+}
+
+#[test]
+fn test_jfet_model_resolution() {
+    use crate::frontends::spice::ModelParams;
+    use std::collections::HashMap;
+
+    let mut jfet = create_test_jfet(ChannelType::NChannel);
+    jfet.model_name = Some(Arc::from("NJF"));
+
+    let mut models = HashMap::new();
+    let mut params = HashMap::new();
+    params.insert("beta".to_string(), 2e-4);
+    params.insert("vto".to_string(), -1.5);
+    models.insert(
+        "NJF".to_string(),
+        ModelParams {
+            model_type: "NJF".to_string(),
+            is: 1e-14,
+            n: 1.0,
+            extra: params,
+        },
+    );
+
+    jfet.resolve_model(&models);
+
+    assert_eq!(jfet.options.beta, 2e-4);
+    assert_eq!(jfet.options.vto, -1.5);
+    assert_eq!(jfet.channel, ChannelType::NChannel);
+}
+
+#[test]
+fn test_pjf_model_resolution() {
+    use crate::frontends::spice::ModelParams;
+    use std::collections::HashMap;
+
+    let mut jfet = create_test_jfet(ChannelType::NChannel);
+    jfet.model_name = Some(Arc::from("PJF"));
+
+    let mut models = HashMap::new();
+    let mut params = HashMap::new();
+    params.insert("beta".to_string(), 1e-4);
+    params.insert("vto".to_string(), 2.0);
+    models.insert(
+        "PJF".to_string(),
+        ModelParams {
+            model_type: "PJF".to_string(),
+            is: 1e-14,
+            n: 1.0,
+            extra: params,
+        },
+    );
+
+    jfet.resolve_model(&models);
+
+    assert_eq!(jfet.channel, ChannelType::PChannel);
+    assert_eq!(jfet.options.vto, 2.0);
+}

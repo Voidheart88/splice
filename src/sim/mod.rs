@@ -717,7 +717,7 @@ impl<SO: Solver> From<Simulation> for Simulator<SO> {
             ..
         } = sim;
 
-        // Resolve model parameters for diodes (and other devices with models)
+        // Resolve model parameters for devices with models
         elements
             .iter_mut()
             .filter_map(|e| match e {
@@ -725,6 +725,38 @@ impl<SO: Solver> From<Simulation> for Simulator<SO> {
                 _ => None,
             })
             .for_each(|diode| diode.resolve_model(&models));
+
+        elements
+            .iter_mut()
+            .filter_map(|e| match e {
+                Element::Bjt0(b) => Some(b),
+                _ => None,
+            })
+            .for_each(|bjt| bjt.resolve_model(&models));
+
+        elements
+            .iter_mut()
+            .filter_map(|e| match e {
+                Element::Jfet0(j) => Some(j),
+                _ => None,
+            })
+            .for_each(|jfet| jfet.resolve_model(&models));
+
+        elements
+            .iter_mut()
+            .filter_map(|e| match e {
+                Element::Sw(s) => Some(s),
+                _ => None,
+            })
+            .for_each(|sw| sw.resolve_model(&models));
+
+        elements
+            .iter_mut()
+            .filter_map(|e| match e {
+                Element::Csw(c) => Some(c),
+                _ => None,
+            })
+            .for_each(|csw| csw.resolve_model(&models));
 
         let backend = SO::new(variables.len())
             .expect("Failed to create solver backend. This indicates a system resource limitation or invalid configuration.");

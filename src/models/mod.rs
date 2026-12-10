@@ -125,6 +125,8 @@ pub mod capacitor;
 pub mod controlled_sources;
 pub mod coupled_inductors;
 pub mod diode;
+pub mod jfet;
+pub mod switch;
 pub mod gain;
 pub mod inductor;
 pub mod integrator;
@@ -178,6 +180,8 @@ pub use self::vsource_step::VSourceStepBundle;
 
 pub use self::bjt::Bjt0Bundle;
 pub use self::bjt::Bjt1Bundle;
+pub use self::jfet::Jfet0Bundle;
+pub use self::switch::{CswBundle, SwBundle};
 
 /// An Enum representing the Unit of the Value - Necessary for parsing and display.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize)]
@@ -268,6 +272,9 @@ pub enum Element {
     Mos0(Mos0Bundle),
     Bjt0(Bjt0Bundle),
     Bjt1(Bjt1Bundle),
+    Jfet0(Jfet0Bundle),
+    Sw(SwBundle),
+    Csw(CswBundle),
     VSource(VSourceBundle),
     VSourceSin(VSourceSinBundle),
     VSourceStep(VSourceStepBundle),
@@ -451,6 +458,9 @@ impl Element {
             Self::Mos0(ele) => Some(to_vec(ele.triples(x_vec))),
             Self::Bjt0(ele) => Some(to_vec(ele.triples(x_vec))),
             Self::Bjt1(ele) => Some(to_vec(ele.triples(x_vec))),
+            Self::Jfet0(ele) => Some(to_vec(ele.triples(x_vec))),
+            Self::Sw(ele) => Some(to_vec(ele.triples(x_vec))),
+            Self::Csw(ele) => Some(to_vec(ele.triples(x_vec, 0.0))),
             Self::VCVS(_) => None,
             Self::VCCS(_) => None,
             Self::CCCS(_) => None,
@@ -469,6 +479,9 @@ impl Element {
             Self::Mos0(ele) => Some(to_vec(ele.pairs(x_vec))),
             Self::Bjt0(ele) => Some(to_vec(ele.pairs(x_vec))),
             Self::Bjt1(ele) => Some(to_vec(ele.pairs(x_vec))),
+            Self::Jfet0(ele) => Some(to_vec(ele.pairs(x_vec))),
+            Self::Sw(ele) => Some(to_vec(ele.pairs(x_vec))),
+            Self::Csw(ele) => Some(to_vec(ele.pairs(x_vec, 0.0))),
             Self::VCVS(_) => None,
             Self::VCCS(_) => None,
             Self::CCCS(_) => None,
@@ -485,6 +498,9 @@ impl Element {
                 | Self::Mos0(_)
                 | Self::Bjt0(_)
                 | Self::Bjt1(_)
+                | Self::Jfet0(_)
+                | Self::Sw(_)
+                | Self::Csw(_)
                 | Self::CoupledInductors(_)
         )
     }
@@ -504,6 +520,9 @@ impl Element {
                 Some(numeric_triples_to_complex(&bjt.triples(&[])))
             }
             Self::Bjt1(_) => None,
+            Self::Jfet0(jfet) => Some(numeric_triples_to_complex(&jfet.triples(&[]))),
+            Self::Sw(sw) => Some(numeric_triples_to_complex(&sw.triples(&[]))),
+            Self::Csw(csw) => Some(numeric_triples_to_complex(&csw.triples(&[], 0.0))),
             Self::Capacitor(cap) => Some(triples4_to_6(cap.ac_triples(freq))),
             Self::Inductor(ind) => Some(triples4_to_6(ind.ac_triples(freq))),
             Self::CoupledInductors(coupled) => Some(triples4_to_6(coupled.get_ac_triples(freq))),
@@ -533,6 +552,9 @@ impl Element {
             Self::Mos0(_) => None,
             Self::Bjt0(_) => None,
             Self::Bjt1(_) => None,
+            Self::Jfet0(_) => None,
+            Self::Sw(_) => None,
+            Self::Csw(_) => None,
             Self::Capacitor(_) => None,
             Self::Inductor(_) => None,
             Self::Resistor(_) => None,
@@ -565,6 +587,9 @@ impl Element {
             Self::Mos0(ele) => ele.name(),
             Self::Bjt0(ele) => ele.name(),
             Self::Bjt1(ele) => ele.name(),
+            Self::Jfet0(ele) => ele.name(),
+            Self::Sw(ele) => ele.name(),
+            Self::Csw(ele) => ele.name(),
             Self::VSource(ele) => ele.name(),
             Self::VSourceStep(ele) => ele.name(),
             Self::VSourcePulse(ele) => ele.name(),
@@ -598,6 +623,9 @@ impl Element {
             Self::Mos0(ele) => ele.triple_idx().map(to_vec),
             Self::Bjt0(ele) => ele.triple_idx().map(to_vec),
             Self::Bjt1(ele) => ele.triple_idx().map(to_vec),
+            Self::Jfet0(ele) => ele.triple_idx().map(to_vec),
+            Self::Sw(ele) => ele.triple_idx().map(to_vec),
+            Self::Csw(ele) => ele.triple_idx().map(to_vec),
             Self::VSource(ele) => ele.triple_idx().map(to_vec),
             Self::VSourceStep(ele) => ele.triple_idx().map(to_vec),
             Self::VSourcePulse(ele) => ele.triple_idx().map(to_vec),
@@ -625,6 +653,9 @@ impl Element {
             Self::Mos0(mos) => mos.triple_idx().map(to_vec),
             Self::Bjt0(_) => None,
             Self::Bjt1(_) => None,
+            Self::Jfet0(_) => None,
+            Self::Sw(_) => None,
+            Self::Csw(_) => None,
             Self::Capacitor(cap) => cap.triple_idx().map(to_vec),
             Self::Inductor(ind) => ind.triple_idx().map(to_vec),
             Self::CoupledInductors(coupled) => coupled.get_cplx_triple_indices().map(to_vec),

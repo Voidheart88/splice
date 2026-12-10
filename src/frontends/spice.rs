@@ -27,8 +27,8 @@ use pest::{Parser, iterators::Pair};
 use pest_derive::Parser;
 
 use super::{
-    Bjt0Bundle, CCCSBundle, CCVSBundle, CapacitorBundle, CoupledInductorsBundle, DiodeBundle,
-    Element, GainBundle, ISourceBundle, InductorBundle, Mos0Bundle, ResistorBundle, Unit,
+    Bjt0Bundle, CCCSBundle, CCVSBundle, CapacitorBundle, CoupledInductorsBundle, CswBundle, DiodeBundle,
+    Element, GainBundle, ISourceBundle, InductorBundle, Jfet0Bundle, Mos0Bundle, ResistorBundle, SwBundle, Unit,
     VCCSBundle, VCVSBundle, Variable, get_variable,
 };
 use super::{Frontend, FrontendError, Simulation, validate_unique_elements};
@@ -937,6 +937,15 @@ impl SpiceFrontend {
             }
             Rule::ELE_BJT => {
                 Bjt0Bundle::process(element, &mut state.variables, &mut state.var_map)?
+            }
+            Rule::ELE_JFET => {
+                Jfet0Bundle::process(element, &mut state.variables, &mut state.var_map)?
+            }
+            Rule::ELE_SWITCH => {
+                SwBundle::process(element, &mut state.variables, &mut state.var_map)?
+            }
+            Rule::ELE_CSWITCH => {
+                CswBundle::process(element, &mut state.variables, &mut state.var_map)?
             }
             Rule::ELE_GAIN => {
                 GainBundle::process(element, &mut state.variables, &mut state.var_map)?
