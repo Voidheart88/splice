@@ -1,6 +1,6 @@
 # Data Transformation Pipeline Refactor
 
-**Status:** Stages 1, 2, 3 (options struct) and 4 implemented; Stage 5 and solver typestate open
+**Status:** Stages 1-5 implemented (solver typestate remains as future work)
 **Declared pipeline:** `CLI → Frontend → Simulation → Solver → Results → Backend → Output`
 
 ## Design principles
