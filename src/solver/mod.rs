@@ -8,6 +8,7 @@ pub mod nalgebra;
 pub mod pipeline;
 pub mod rsparse;
 pub mod selector;
+pub mod system;
 
 use clap::ValueEnum;
 use miette::Diagnostic;
@@ -19,6 +20,7 @@ pub use nalgebra::NalgebraSolver;
 pub use pipeline::{SolverInput, SolverOutput};
 pub use rsparse::RSparseSolver;
 pub use selector::{SolverSelectionStrategy, SolverSelector};
+pub use system::{LinearSystem, PatternReady, SolverState, Uninitialized};
 
 use crate::spot::{ComplexNumeric, Numeric};
 
@@ -99,6 +101,43 @@ pub trait Solver {
 
     /// Resets the solver to a clean state, clearing all matrices and vectors.
     fn reset(&mut self);
+
+    /// Assemble and solve a pure [`LinearSystem`].
+    ///
+    /// Default implementation: clear all values, replay the system's stamps
+    /// into the backend and solve. Backends may override it with a more
+    /// efficient path.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`SolverError`] if the matrix is not invertible.
+    fn solve_system(&mut self, system: &LinearSystem) -> Result<&Vec<Numeric>, SolverError> {
+        self.reset();
+        system.a().iter().for_each(|triplet| self.insert_a(triplet));
+        system.b().iter().for_each(|pair| self.insert_b(pair));
+        self.solve()
+    }
+
+    /// Assemble and solve the complex-valued part of a pure [`LinearSystem`].
+    ///
+    /// # Errors
+    ///
+    /// Returns [`SolverError`] if the matrix is not invertible.
+    fn solve_cplx_system(
+        &mut self,
+        system: &LinearSystem,
+    ) -> Result<&Vec<ComplexNumeric>, SolverError> {
+        self.reset();
+        system
+            .cplx_a()
+            .iter()
+            .for_each(|triplet| self.insert_cplx_a(triplet));
+        system
+            .cplx_b()
+            .iter()
+            .for_each(|pair| self.insert_cplx_b(pair));
+        self.solve_cplx()
+    }
 }
 
 #[cfg(test)]

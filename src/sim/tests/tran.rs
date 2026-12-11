@@ -1326,12 +1326,8 @@ fn test_update_capacitor_voltages_stores() {
     let mut simulator: Simulator<FaerSolver> = Simulator::from(sim);
 
     // Solve to get node voltages
-    simulator.build_constant_a_mat();
-    simulator.build_constant_b_vec();
-    let solution: Vec<Numeric> = {
-        let sol = simulator.solver.solve().unwrap();
-        sol.clone()
-    };
+    let system = simulator.assemble_constant();
+    let solution: Vec<Numeric> = simulator.solver.solve(&system).unwrap().clone();
 
     // When: update_capacitor_voltages is called
     simulator.update_capacitor_voltages(&solution, &CompanionCoeffs::dc());
@@ -1400,12 +1396,8 @@ fn test_update_inductor_currents_stores() {
     let mut simulator: Simulator<FaerSolver> = Simulator::from(sim);
 
     // Solve to get currents
-    simulator.build_constant_a_mat();
-    simulator.build_constant_b_vec();
-    let solution: Vec<Numeric> = {
-        let sol = simulator.solver.solve().unwrap();
-        sol.clone()
-    };
+    let system = simulator.assemble_constant();
+    let solution: Vec<Numeric> = simulator.solver.solve(&system).unwrap().clone();
 
     // When: update_inductor_currents is called
     let delta_t = 1e-6;

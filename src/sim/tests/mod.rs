@@ -12,7 +12,7 @@ use crate::sim::get_vsource_value;
 use crate::sim::is_vsource_with_name;
 use crate::sim::options::{IntegrationMethodEnum, SimulationOption};
 use crate::sim::simulation_result::Sim;
-use crate::solver::{FaerSolver, NalgebraSolver, RSparseSolver, Solver};
+use crate::solver::{FaerSolver, NalgebraSolver, RSparseSolver};
 use crate::spot::*;
 use std::collections::HashMap;
 

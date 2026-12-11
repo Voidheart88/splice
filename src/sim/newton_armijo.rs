@@ -2,6 +2,7 @@ use super::newton_profiling::Timer;
 use crate::sim::Simulator;
 use crate::sim::SimulatorError;
 use crate::solver::Solver;
+use crate::solver::system::LinearSystem;
 /// Newton-Raphson method with Armijo step size control for global convergence
 ///
 /// This module provides a globally convergent Newton-Raphson implementation
@@ -42,7 +43,6 @@ struct NewtonStats {
 /// Parameters for a single Newton iteration.
 struct NewtonIterationParams {
     iter: usize,
-    tolerance: Numeric,
     total_start: Instant,
 }
 
@@ -102,23 +102,6 @@ impl Default for ArmijoParameters {
     }
 }
 
-/// Trait for computing residual norm ||F(x)||₂
-/// Used for convergence checking in Newton-Armijo method
-pub trait ResidualNorm {
-    /// Computes the L2 norm of the residual vector: ||F(x)||₂
-    /// where F(x) = A(x)*x - b(x)
-    fn compute_residual_norm(&self, x: &[Numeric]) -> Numeric;
-}
-
-impl<SO: Solver> ResidualNorm for Simulator<SO> {
-    fn compute_residual_norm(&self, x: &[Numeric]) -> Numeric {
-        // ‖A·x − b‖₂ from the actually assembled system, so the merit function
-        // matches the linear system being solved for every analysis type
-        // (including transient companion models).
-        self.solver.residual_norm(x)
-    }
-}
-
 /// Newton-Raphson with Armijo step size control
 pub struct NewtonArmijo {
     parameters: ArmijoParameters,
@@ -145,7 +128,7 @@ impl NewtonArmijo {
     /// Perform Newton-Raphson iteration with Armijo backtracking
     ///
     /// # Arguments
-    /// * `simulator` - The simulator with built matrices
+    /// * `simulator` - The simulator
     /// * `x_initial` - Initial guess
     /// * `tolerance` - Convergence tolerance
     ///
@@ -158,13 +141,8 @@ impl NewtonArmijo {
         x: Vec<Numeric>,
         tolerance: Numeric,
     ) -> Result<Vec<Numeric>, SimulatorError> {
-        // Use the standard matrix building strategy
-        self.solve_with_strategy(simulator, x, tolerance, |sim, x| {
-            sim.build_constant_a_mat();
-            sim.build_constant_b_vec();
-            sim.build_nonlinear_a_mat(x);
-            sim.build_nonlinear_b_vec(x);
-        })
+        // Use the standard operating-point assembly strategy
+        self.solve_with_strategy(simulator, x, tolerance, Simulator::assemble_op)
     }
 
     /// Perform Newton-Raphson iteration with step damping for difficult cases
@@ -186,7 +164,7 @@ impl NewtonArmijo {
         build_matrices: F,
     ) -> Result<Vec<Numeric>, SimulatorError>
     where
-        F: Fn(&mut Simulator<SO>, &[Numeric]),
+        F: Fn(&Simulator<SO>, &[Numeric]) -> LinearSystem,
     {
         let mut x = x;
         let mut stats = NewtonStats::default();
@@ -197,11 +175,7 @@ impl NewtonArmijo {
 
         // Main Newton iteration: stops on convergence or a linear-solve failure.
         let outcome = (0..simulator.settings.maxiter).try_for_each(|iter| {
-            let params = NewtonIterationParams {
-                iter,
-                tolerance,
-                total_start,
-            };
+            let params = NewtonIterationParams { iter, total_start };
             self.newton_step(simulator, &mut x, params, &mut stats, &build_matrices)
         });
 
@@ -211,7 +185,7 @@ impl NewtonArmijo {
 
         // Reached the iteration cap without converging.
         let total_time = total_start.elapsed().as_secs_f64() * 1000.0;
-        let final_residual = simulator.compute_residual_norm(&x);
+        let final_residual = build_matrices(simulator, &x).residual_norm(&x);
         Self::update_profile(&stats, total_time, final_residual, false);
 
         Err(SimulatorError::NonConvergentMaxIter {
@@ -233,34 +207,32 @@ impl NewtonArmijo {
         build_matrices: &F,
     ) -> ControlFlow<Result<Vec<Numeric>, SimulatorError>>
     where
-        F: Fn(&mut Simulator<SO>, &[Numeric]),
+        F: Fn(&Simulator<SO>, &[Numeric]) -> LinearSystem,
     {
         stats.iterations = params.iter + 1;
 
-        // Build system matrices at current x using the provided strategy.
-        // Clear first: previous trial evaluations may have left stamps behind.
+        // Build the linear system at the current point (pure assembly).
         let jacobian_start = Timer::start();
-        simulator.solver.clear_values();
-        build_matrices(simulator, x);
+        let system = build_matrices(simulator, x);
         stats.jacobian_time += jacobian_start.elapsed_ms();
 
-        // Compute current residual norm ||F(x)||
+        // Compute the merit function ‖F(x)‖ from the assembled system.
         let residual_start = Timer::start();
-        let residual_norm = simulator.compute_residual_norm(x);
+        let residual_norm = system.residual_norm(x);
         stats.residual_time += residual_start.elapsed_ms();
 
-        // Solve: the solver returns the new solution x_new
+        // Solve the assembled system for the new solution.
         let solve_start = Timer::start();
-        let x_new = match Self::solve_linear(simulator, params.tolerance) {
-            Ok(solution) => solution,
-            Err(error) => return ControlFlow::Break(Err(error)),
+        let x_new = match simulator.solver.solve(&system) {
+            Ok(solution) => solution.clone(),
+            Err(error) => return ControlFlow::Break(Err(error.into())),
         };
         stats.solve_time += solve_start.elapsed_ms();
 
         // Check convergence: step size AND residual must both be small.
         // The step-size test alone accepts stalled iterations, so require
         // the residual to be within the absolute tolerance as well.
-        let final_residual = simulator.compute_residual_norm(&x_new);
+        let final_residual = build_matrices(simulator, &x_new).residual_norm(&x_new);
         if simulator.has_converged(x, &x_new) && final_residual <= simulator.settings.abstol {
             let total_time = params.total_start.elapsed().as_secs_f64() * 1000.0;
             Self::update_profile(stats, total_time, final_residual, true);
@@ -314,7 +286,7 @@ impl NewtonArmijo {
     #[allow(clippy::too_many_arguments)]
     fn next_iterate<SO: Solver, F>(
         &self,
-        simulator: &mut Simulator<SO>,
+        simulator: &Simulator<SO>,
         x_new: Vec<Numeric>,
         use_backtrack: bool,
         x: &[Numeric],
@@ -323,7 +295,7 @@ impl NewtonArmijo {
         build_matrices: &F,
     ) -> (Vec<Numeric>, usize)
     where
-        F: Fn(&mut Simulator<SO>, &[Numeric]),
+        F: Fn(&Simulator<SO>, &[Numeric]) -> LinearSystem,
     {
         if use_backtrack {
             self.armijo_backtrack(simulator, x, &delta, residual_norm, build_matrices)
@@ -332,21 +304,6 @@ impl NewtonArmijo {
             let voltage_mask = simulator.voltage_var_mask();
             (limit_voltage_changes(x, &x_new, &voltage_mask), 0)
         }
-    }
-
-    /// Solve the linearized system, mapping solver failure to a convergence error.
-    fn solve_linear<SO: Solver>(
-        simulator: &mut Simulator<SO>,
-        tolerance: Numeric,
-    ) -> Result<Vec<Numeric>, SimulatorError> {
-        simulator
-            .solver
-            .solve()
-            .cloned()
-            .map_err(|_| SimulatorError::NonConvergentMaxIter {
-                max_iter: simulator.settings.maxiter,
-                tol: tolerance,
-            })
     }
 
     /// Perform Armijo backtracking line search
@@ -359,17 +316,17 @@ impl NewtonArmijo {
     /// * `x` - Current point
     /// * `d` - Newton direction
     /// * `residual_norm` - ||F(x)|| at current point
-    /// * `build_matrices` - Closure to build system matrices at a trial point
+    /// * `build_matrices` - Pure assembly closure for a trial point
     fn armijo_backtrack<SO: Solver, F>(
         &self,
-        simulator: &mut Simulator<SO>,
+        simulator: &Simulator<SO>,
         x: &[Numeric],
         d: &[Numeric],
         residual_norm: Numeric,
         build_matrices: &F,
     ) -> (Vec<Numeric>, usize)
     where
-        F: Fn(&mut Simulator<SO>, &[Numeric]),
+        F: Fn(&Simulator<SO>, &[Numeric]) -> LinearSystem,
     {
         let params = self.parameters();
         let beta = params.beta;
@@ -411,9 +368,7 @@ impl NewtonArmijo {
             }
 
             // Assemble the system at the trial point and compute its residual
-            simulator.solver.clear_values();
-            build_matrices(simulator, &x_new);
-            let new_residual_norm = simulator.compute_residual_norm(&x_new);
+            let new_residual_norm = build_matrices(simulator, &x_new).residual_norm(&x_new);
 
             // Armijo condition: ||F(x_new)|| ≤ (1 - β*α) * ||F(x)||
             // Accept any decrease as well: with strongly nonlinear devices the

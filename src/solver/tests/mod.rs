@@ -10,6 +10,7 @@ mod reproduced_failures;
 mod rsparse;
 mod selector;
 mod solver_stability_analysis;
+mod system;
 
 use std::collections::HashMap;
 

@@ -118,7 +118,7 @@ use crate::models::{
     Bjt0Bundle, CapacitorBundle, CoupledInductorsBundle, DiodeBundle, Element, InductorBundle,
     Pairs, Triples, VSourceBundle, Variable,
 };
-use crate::solver::{Solver, SolverError};
+use crate::solver::{LinearSystem, PatternReady, Solver, SolverError, SolverState};
 use crate::spot::*;
 use ac::AcSimulation;
 use dc::DcSimulation;
@@ -160,15 +160,12 @@ pub struct Simulator<SO: Solver> {
     pub(crate) settings: SimulationOptions,
     /// The variables used in the simulation.
     vars: Vec<Variable>,
-    /// The backend used for solving the circuit equations.
-    pub(crate) solver: SO,
+    /// The solver backend, with its sparsity pattern initialized.
+    pub(crate) solver: SolverState<SO, PatternReady>,
 }
 
 impl<SO: Solver> Simulator<SO> {
     pub fn run(&mut self) -> Result<SimulationResults, SimulatorError> {
-        //Inits matrices and sparsity patterns
-        self.init_solver()?; // CHECK: Can this be rewritten as a typestate pattern? I'm very confident it could
-
         let commands = self.commands.clone();
         let results_vec = commands
             .iter()
@@ -178,28 +175,7 @@ impl<SO: Solver> Simulator<SO> {
         Ok(results_vec.into())
     }
 
-    fn init_solver(&mut self) -> Result<(), SimulatorError> {
-        // FIXME: This is a good opportunity for a typestate pattern
-        let a_mat: Vec<(usize, usize)> = self
-            .elements
-            .iter()
-            .filter_map(|ele| ele.get_triple_indices())
-            .flatten()
-            .collect();
-
-        let cplx_a_mat: Vec<(usize, usize)> = self
-            .elements
-            .iter()
-            .filter_map(|ele| ele.get_cplx_triple_indices())
-            .flatten()
-            .collect();
-
-        self.solver.try_init(a_mat, cplx_a_mat)?;
-        Ok(())
-    }
-
     fn execute_command(&mut self, comm: &SimulationCommand) -> Result<Sim, SimulatorError> {
-        self.solver.reset();
         let res = match comm {
             SimulationCommand::Op => self.run_op()?,
             SimulationCommand::Tran(tstep, tstop) => self.run_tran(tstep, tstop)?,
@@ -235,14 +211,10 @@ impl<SO: Solver> Simulator<SO> {
     }
 
     fn find_op(&mut self) -> Result<Vec<(Variable, Numeric)>, SimulatorError> {
-        self.solver.reset();
-        self.build_constant_a_mat();
-        self.build_constant_b_vec();
-
         if !self.has_nonlinear_elements() {
-            let x_vec = self.solver.solve()?.clone();
-            let res = self.add_var_name(x_vec);
-            return Ok(res);
+            let system = self.assemble_constant();
+            let x_vec = self.solver.solve(&system)?.clone();
+            return Ok(self.add_var_name(x_vec));
         }
 
         // Use Newton-Raphson with Armijo step size control for global convergence
@@ -258,119 +230,155 @@ impl<SO: Solver> Simulator<SO> {
             }
         }
 
-        let res = self.add_var_name(x_current);
-        Ok(res)
+        Ok(self.add_var_name(x_current))
     }
 
-    pub(crate) fn build_constant_a_mat(&mut self) {
-        self.stamp_triples(Element::get_constant_triples, |solver, triplet| {
-            solver.insert_a(&triplet);
+    /// Assemble the constant (topology-only) linear system.
+    pub(crate) fn assemble_constant(&self) -> LinearSystem {
+        let mut system = LinearSystem::new(self.vars.len());
+        self.stamp_triples(&mut system, Element::get_constant_triples, |sys, t| {
+            sys.stamp_a(t);
         });
-
+        self.stamp_pairs(&mut system, Element::get_constant_pairs, |sys, p| {
+            sys.stamp_b(p);
+        });
         // Add GMIN and RSHUNT conductances to prevent floating nodes
-        self.add_gmin_rshunt();
+        self.add_gmin_rshunt(&mut system);
+        system
     }
 
-    pub(crate) fn build_constant_b_vec(&mut self) {
-        self.stamp_pairs(Element::get_constant_pairs, |solver, pair| {
-            solver.insert_b(&pair);
-        });
-    }
-
-    fn build_time_variant_a_mat(&mut self, coeffs: &CompanionCoeffs) {
-        self.stamp_triples(
-            |ele| ele.get_time_variant_triples(coeffs),
-            |solver, triplet| solver.insert_a(&triplet),
-        );
-    }
-
-    fn build_time_variant_b_vec(&mut self, time: &Numeric, coeffs: &CompanionCoeffs) {
-        self.stamp_pairs(
-            |ele| ele.get_time_variant_pairs(Some(time), coeffs),
-            |solver, pair| solver.insert_b(&pair),
-        );
-    }
-
-    fn build_nonlinear_a_mat(&mut self, x_vec: &[Numeric]) {
+    /// Assemble the nonlinear contributions at `x_vec` on top of a base system.
+    fn stamp_nonlinear(&self, x_vec: &[Numeric], system: &mut LinearSystem) {
         self.stamp_items(
+            system,
             |ele| ele.get_nonlinear_triples(x_vec),
-            |solver, triplet| solver.insert_a(&triplet),
+            |sys, t| sys.stamp_a(t),
         );
-    }
-
-    fn build_nonlinear_b_vec(&mut self, x_vec: &[Numeric]) {
         self.stamp_items(
+            system,
             |ele| ele.get_nonlinear_pairs(x_vec),
-            |solver, pair| solver.insert_b(&pair),
+            |sys, p| sys.stamp_b(p),
         );
     }
 
-    fn build_ac_a_mat(&mut self, freq: Numeric) {
+    /// Assemble the operating-point system at `x_vec`.
+    pub(crate) fn assemble_op(&self, x_vec: &[Numeric]) -> LinearSystem {
+        let mut system = self.assemble_constant();
+        self.stamp_nonlinear(x_vec, &mut system);
+        system
+    }
+
+    /// Assemble the time-variant contributions on top of a base system.
+    fn stamp_time_variant(
+        &self,
+        coeffs: &CompanionCoeffs,
+        time: &Numeric,
+        system: &mut LinearSystem,
+    ) {
         self.stamp_triples(
-            |ele| ele.get_ac_triples(freq),
-            |solver, triplet| solver.insert_cplx_a(&triplet),
+            system,
+            |ele| ele.get_time_variant_triples(coeffs),
+            |sys, t| {
+                sys.stamp_a(t);
+            },
         );
-    }
-
-    fn build_ac_b_vec(&mut self, freq: Numeric) {
         self.stamp_pairs(
-            |ele| ele.get_ac_pairs(freq),
-            |solver, pair| solver.insert_cplx_b(&pair),
+            system,
+            |ele| ele.get_time_variant_pairs(Some(time), coeffs),
+            |sys, p| sys.stamp_b(p),
         );
     }
 
-    /// Stamps every element's fixed-size triple contribution into the solver.
+    /// Assemble the transient base (constant + time-variant) for one timestep.
+    pub(crate) fn assemble_tran_base(
+        &self,
+        coeffs: &CompanionCoeffs,
+        time: &Numeric,
+    ) -> LinearSystem {
+        let mut system = self.assemble_constant();
+        self.stamp_time_variant(coeffs, time, &mut system);
+        system
+    }
+
+    /// Assemble the AC system at a frequency (elements are linearized).
+    pub(crate) fn assemble_ac(&self, freq: Numeric) -> LinearSystem {
+        let mut system = LinearSystem::new(self.vars.len());
+        self.stamp_triples(
+            &mut system,
+            |ele| ele.get_ac_triples(freq),
+            |sys, t| {
+                sys.stamp_cplx_a(t);
+            },
+        );
+        self.stamp_pairs(
+            &mut system,
+            |ele| ele.get_ac_pairs(freq),
+            |sys, p| {
+                sys.stamp_cplx_b(p);
+            },
+        );
+        system
+    }
+
+    /// Stamps every element's fixed-size triple contribution into the system.
     ///
     /// `extract` returns the optional contribution of one element and
-    /// `stamp` inserts a single entry into the solver.
+    /// `stamp` inserts a single entry into the system.
     fn stamp_triples<T, const N: usize>(
-        &mut self,
+        &self,
+        system: &mut LinearSystem,
         extract: impl Fn(&Element) -> Option<Triples<T, N>>,
-        stamp: impl Fn(&mut SO, (usize, usize, T)),
+        stamp: impl Fn(&mut LinearSystem, (usize, usize, T)),
     ) where
         T: Copy + Default,
     {
         self.elements
             .iter()
             .filter_map(extract)
-            .for_each(|triples| Self::stamp_entries(&mut self.solver, triples.as_slice(), &stamp));
+            .for_each(|triples| Self::stamp_entries(system, triples.as_slice(), &stamp));
     }
 
-    /// Stamps every entry of one fixed-size contribution into the solver.
-    fn stamp_entries<E: Copy>(solver: &mut SO, entries: &[E], stamp: &impl Fn(&mut SO, E)) {
-        entries.iter().for_each(|&entry| stamp(solver, entry));
+    /// Stamps every entry of one fixed-size contribution into the system.
+    fn stamp_entries<E: Copy>(
+        system: &mut LinearSystem,
+        entries: &[E],
+        stamp: &impl Fn(&mut LinearSystem, E),
+    ) {
+        entries.iter().for_each(|&entry| stamp(system, entry));
     }
 
-    /// Stamps every element's fixed-size pair contribution into the solver.
+    /// Stamps every element's fixed-size pair contribution into the system.
     fn stamp_pairs<T, const N: usize>(
-        &mut self,
+        &self,
+        system: &mut LinearSystem,
         extract: impl Fn(&Element) -> Option<Pairs<T, N>>,
-        stamp: impl Fn(&mut SO, (usize, T)),
+        stamp: impl Fn(&mut LinearSystem, (usize, T)),
     ) where
         T: Copy + Default,
     {
         self.elements
             .iter()
             .filter_map(extract)
-            .for_each(|pairs| Self::stamp_entries(&mut self.solver, pairs.as_slice(), &stamp));
+            .for_each(|pairs| Self::stamp_entries(system, pairs.as_slice(), &stamp));
     }
 
-    /// Stamps every element's variable-length contribution into the solver.
+    /// Stamps every element's variable-length contribution into the system.
     fn stamp_items<T>(
-        &mut self,
+        &self,
+        system: &mut LinearSystem,
         extract: impl Fn(&Element) -> Option<Vec<T>>,
-        stamp: impl Fn(&mut SO, T),
+        stamp: impl Fn(&mut LinearSystem, T),
     ) {
         self.elements
             .iter()
             .filter_map(extract)
             .flatten()
-            .for_each(|item| stamp(&mut self.solver, item));
+            .for_each(|item| stamp(system, item));
     }
 
     /// Adds GMIN and RSHUNT conductances from every node to ground
     /// This prevents singular matrices in circuits with floating nodes
-    fn add_gmin_rshunt(&mut self) {
+    fn add_gmin_rshunt(&self, system: &mut LinearSystem) {
         // FIXME: Since its task is to prevent singular matrices we could put the gmin only to floating nodes, could'nd we?
         let gmin = self.settings.gmin;
         let rshunt = self.settings.rshunt;
@@ -395,7 +403,7 @@ impl<SO: Solver> Simulator<SO> {
         (0..self.vars.len())
             .filter(|&idx| self.vars[idx].unit() == crate::models::Unit::Volt)
             .for_each(|idx| {
-                self.solver.insert_a(&(idx, idx, g_total));
+                system.stamp_a((idx, idx, g_total));
             });
     }
 
@@ -721,11 +729,28 @@ impl<SO: Solver> From<Simulation> for Simulator<SO> {
         let backend = SO::new(variables.len())
             .expect("Failed to create solver backend. This indicates a system resource limitation or invalid configuration.");
 
+        // Collect the sparsity pattern once from the element topology and
+        // initialize the solver. The typestate guarantees this happens exactly
+        // once before any numerical solve.
+        let a_mat: Vec<(usize, usize)> = elements
+            .iter()
+            .filter_map(|ele| ele.get_triple_indices())
+            .flatten()
+            .collect();
+        let cplx_a_mat: Vec<(usize, usize)> = elements
+            .iter()
+            .filter_map(|ele| ele.get_cplx_triple_indices())
+            .flatten()
+            .collect();
+        let solver = SolverState::new(backend)
+            .with_pattern(a_mat, cplx_a_mat)
+            .expect("Failed to initialize the solver sparsity pattern. This indicates an invalid circuit topology.");
+
         Self {
             elements,
             commands,
             settings: options.into(),
-            solver: backend,
+            solver,
             vars: variables,
         }
     }

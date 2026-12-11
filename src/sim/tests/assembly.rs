@@ -49,12 +49,11 @@ fn test_build_constant_a_mat_has_entries() {
 
     let mut simulator: Simulator<FaerSolver> = Simulator::from(sim);
 
-    // When: build_constant_a_mat is called (via internal access through OP simulation)
-    simulator.build_constant_a_mat();
+    // When: the constant part of the system is assembled
+    let system = simulator.assemble_constant();
 
     // Then: matrix has been populated (verified by successful OP solve)
-    simulator.build_constant_b_vec();
-    let solution = simulator.solver.solve().unwrap();
+    let solution = simulator.solver.solve(&system).unwrap();
 
     // Solution should have values (not all zeros due to circuit excitation)
     assert!(
@@ -115,13 +114,13 @@ fn test_build_nonlinear_a_mat_changes_with_voltage() {
         variables,
     };
 
-    let mut simulator: Simulator<FaerSolver> = Simulator::from(sim);
+    let simulator: Simulator<FaerSolver> = Simulator::from(sim);
 
-    // When: build_nonlinear_a_mat is called with a diode voltage
+    // When: the operating-point system is assembled at a diode voltage
     // (This is called internally during Newton-Raphson iterations)
     let x = vec![0.0, 5.0, 0.6]; // Diode at ~0.6V forward bias
-    simulator.build_nonlinear_a_mat(&x);
-    simulator.build_nonlinear_b_vec(&x);
+    let system = simulator.assemble_op(&x);
+    assert!(!system.a().is_empty(), "nonlinear stamps should be present");
 
     // Then: function completes without error
     // The matrix is stamped (mutation would leave it empty)
@@ -185,13 +184,12 @@ fn test_build_ac_a_mat_has_complex_entries() {
 
     let mut simulator: Simulator<FaerSolver> = Simulator::from(sim);
 
-    // When: build_ac_a_mat is called at 100 Hz
+    // When: the AC system is assembled at 100 Hz
     let freq = 100.0;
-    simulator.build_ac_a_mat(freq);
+    let system = simulator.assemble_ac(freq);
 
     // Then: complex matrix has been populated (verified by AC solve)
-    simulator.build_ac_b_vec(freq);
-    let solution = simulator.solver.solve_cplx().unwrap();
+    let solution = simulator.solver.solve_cplx(&system).unwrap();
 
     // Solution should have non-zero complex values
     assert!(
@@ -493,14 +491,12 @@ fn test_add_gmin_rshunt_modifies_matrix() {
         ],
     };
     let mut simulator_no_gmin: Simulator<FaerSolver> = Simulator::from(sim_no_gmin);
-    simulator_no_gmin.build_constant_a_mat();
-    simulator_no_gmin.build_constant_b_vec();
-    let sol_no_gmin = simulator_no_gmin.solver.solve().unwrap();
+    let system_no_gmin = simulator_no_gmin.assemble_constant();
+    let sol_no_gmin = simulator_no_gmin.solver.solve(&system_no_gmin).unwrap();
 
     // Now with default GMIN/RSHUNT
-    simulator.build_constant_a_mat();
-    simulator.build_constant_b_vec();
-    let sol_with_gmin = simulator.solver.solve().unwrap();
+    let system = simulator.assemble_constant();
+    let sol_with_gmin = simulator.solver.solve(&system).unwrap();
 
     // Then: solutions should differ slightly due to GMIN/RSHUNT conductances
     let diff: Numeric = sol_no_gmin
