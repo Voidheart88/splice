@@ -399,7 +399,7 @@ R1 2 0 10
 /// **When** transient simulation runs with backward Euler method
 /// **Then** final voltage is finite and valid
 #[test]
-fn test_forward_euler_differs_from_backward_euler() {
+fn test_backward_euler_tran_finite() {
     // Given: RC circuit with DC voltage source
     let netlist = r#"
 V1 0 1 5.0
@@ -969,4 +969,55 @@ fn verify_ac_values_finite(
             let is_finite = value.re.is_finite() && value.im.is_finite();
             assert!(is_finite, "AC values should be finite");
         });
+}
+
+// ============================================================================
+// KNOWN BUG: BJT Newton limit cycle
+// ============================================================================
+
+/// [Regression] BJT operating point converges
+///
+/// **Given** a diode-connected NPN transistor biased through a base resistor
+/// **When** the operating point is simulated
+/// **Then** the simulation converges to V(base) ~ 0.48 V
+///
+/// **Known bug:** Newton enters a stable 2-cycle around V = 0.456-0.460 V and
+/// exhausts the iteration budget. The Jacobian was corrected (beta-scaled
+/// transport conductances), but a derivative inconsistency remains.
+/// Next step: compare every Jacobian stamp against a central-difference
+/// derivative of the stamped currents
+/// (see `notes/refactor-opportunities-plan.md`).
+#[test]
+#[ignore = "BJT Newton limit cycle: derivative inconsistency not yet isolated"]
+fn test_bjt_operating_point_converges() {
+    // Given: diode-connected NPN biased through a base resistor
+    let netlist = r#"
+Vbb 1 0 0.7
+Rb 1 2 10000
+Q1 2 2 0 NPN1
+.model NPN1 NPN (BF=100 IS=1e-15)
+.op
+"#;
+    let simulation = create_simulation_from_spice(netlist).expect("parse");
+    let prepared = prepare_simulation(simulation, false).expect("prepare");
+    let mut simulator: Simulator<FaerSolver> = Simulator::from(prepared);
+
+    // When: the operating point is simulated
+    let results = simulator
+        .run()
+        .expect("BJT operating point should converge");
+
+    // Then: the base voltage sits near the exponential knee
+    let v_base = results
+        .op()
+        .and_then(|op| {
+            op.iter()
+                .find(|(var, _)| var.name().as_ref() == "2")
+                .map(|(_, value)| *value)
+        })
+        .expect("V(2) should be present");
+    assert!(
+        (v_base - 0.48).abs() < 0.05,
+        "V(2) = {v_base}, expected ~0.48 V"
+    );
 }

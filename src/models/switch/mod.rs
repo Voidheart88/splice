@@ -233,6 +233,7 @@ pub struct CswBundle {
     pub node1: Option<crate::models::Variable>,
     pub node2: Option<crate::models::Variable>,
     pub control_vsource: Option<Arc<str>>, // Name of controlling voltage source
+    pub control_branch_idx: Option<usize>, // Resolved MNA index of the control branch current
     pub model_name: Option<Arc<str>>,
     pub options: SwitchOptions,
 }
@@ -244,6 +245,7 @@ impl CswBundle {
             node1: None,
             node2: None,
             control_vsource: None,
+            control_branch_idx: None,
             model_name,
             options,
         }
@@ -262,6 +264,7 @@ impl CswBundle {
             node1,
             node2,
             control_vsource,
+            control_branch_idx: None,
             model_name,
             options,
         }
@@ -315,15 +318,25 @@ impl CswBundle {
             if let Some(vh) = model_params.extra.get("vh").copied() {
                 self.options.vh = vh;
             }
+            // IT/IH (ngspice CSW threshold/hysteresis current)
+            if let Some(it) = model_params.extra.get("it").copied() {
+                self.options.vt = it;
+            }
+            if let Some(ih) = model_params.extra.get("ih").copied() {
+                self.options.vh = ih.abs();
+            }
         }
     }
 
+    /// Resolve the controlling voltage source branch to a variable index.
+    pub fn set_control_branch(&mut self, branch_idx: Option<usize>) {
+        self.control_branch_idx = branch_idx;
+    }
+
     /// Get control current from the controlling voltage source branch
-    /// Note: This requires the vsource branch index to be resolved during simulation setup
-    /// For now, returns 0 - this needs proper integration with simulation state
-    fn control_current(&self) -> Numeric {
-        // TODO: Resolve control_vsource name to branch index and return current
-        Numeric::zero()
+    fn control_current(&self, x_vec: &[Numeric]) -> Numeric {
+        self.control_branch_idx
+            .map_or_else(Numeric::zero, |idx| x_vec[idx])
     }
 
     /// Compute switch conductance based on control current
@@ -378,8 +391,8 @@ impl CswBundle {
     }
 
     /// Compute switch conductances for Newton-Raphson
-    pub fn triples(&self) -> Triples<Numeric, 4> {
-        let i_ctrl = self.control_current();
+    pub fn triples(&self, x_vec: &[Numeric]) -> Triples<Numeric, 4> {
+        let i_ctrl = self.control_current(x_vec);
         let g = self.switch_conductance(i_ctrl);
 
         crate::models::terminal_utils::match_two_terminal(

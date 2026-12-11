@@ -25,6 +25,8 @@ use crate::FrontendError;
 use crate::frontends::Simulation;
 use crate::models::Element;
 use log::{error, info};
+use std::collections::HashMap;
+use std::sync::Arc;
 
 /// Prepare a simulation for execution
 ///
@@ -61,12 +63,16 @@ pub fn prepare_simulation(
     // of the coupled inductors, which are only known once every element exists.
     setup_coupled_inductors(&mut simulation)?;
 
-    // Stage 2: Apply autotune (if enabled)
+    // Stage 2: Resolve current-controlled switch control branches.
+    // The controlling voltage source is only known once all variables exist.
+    setup_switch_control_branches(&mut simulation);
+
+    // Stage 3: Apply autotune (if enabled)
     if autotune {
         apply_autotune(&mut simulation)?;
     }
 
-    // Stage 3: Validate (already done by validate_unique_elements in frontends)
+    // Stage 4: Validate (already done by validate_unique_elements in frontends)
     // Additional validation can be added here
 
     Ok(simulation)
@@ -97,6 +103,35 @@ fn setup_coupled_inductors(simulation: &mut Simulation) -> Result<(), FrontendEr
     }
 
     Ok(())
+}
+
+/// Resolve the controlling voltage source of every current-controlled switch
+/// to the MNA index of its branch current variable.
+///
+/// The branch current of a voltage source `V1` is stored in the variable
+/// `V1#branch`, so the index is looked up by that name.
+fn setup_switch_control_branches(simulation: &mut Simulation) {
+    let branch_indices: HashMap<Arc<str>, usize> = simulation
+        .variables
+        .iter()
+        .enumerate()
+        .map(|(idx, var)| (var.name(), idx))
+        .collect();
+
+    simulation
+        .elements
+        .iter_mut()
+        .filter_map(|element| match element {
+            Element::Csw(csw) => Some(csw),
+            _ => None,
+        })
+        .for_each(|csw| {
+            let branch_idx = csw.control_vsource.as_ref().and_then(|source| {
+                let branch_name = format!("{source}#branch");
+                branch_indices.get(branch_name.as_str()).copied()
+            });
+            csw.set_control_branch(branch_idx);
+        });
 }
 
 /// Apply autotune analysis to simulation

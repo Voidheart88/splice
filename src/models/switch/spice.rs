@@ -60,29 +60,26 @@ impl ProcessSpiceElement for CswBundle {
         let node1 = parser.parse_node("cswitch", name, "node1")?;
         let node2 = parser.parse_node("cswitch", name, "node2")?;
 
-        // Control voltage source name (must start with V)
-        let vname_pair = parser.peek_more().ok_or_else(|| {
+        // Remaining tokens: <Vname> [model]
+        let remaining = parser.parse_remaining_values();
+        let missing_vname = || {
             crate::frontends::FrontendError::ParseError(
                 "Current-controlled switch requires controlling voltage source name".into(),
             )
-        })?;
-        let vname = vname_pair.trim();
+        };
+        let (vname, model_name) = match remaining.as_slice() {
+            [] => return Err(missing_vname()),
+            [vname, model, ..] => (*vname, Some(*model)),
+            [vname] => (*vname, None),
+        };
+        let vname = vname.trim();
         if !vname.starts_with('V') && !vname.starts_with('v') {
             return Err(crate::frontends::FrontendError::ParseError(
                 "Controlling source for CSW must be a voltage source (Vname)".into(),
             ));
         }
         let control_vsource = Some(Arc::from(vname));
-
-        // Extract model name from remaining token if present
-        let model_name = parser.peek_more().and_then(|model_str| {
-            let model_str = model_str.trim();
-            if !model_str.is_empty() {
-                Some(Arc::from(model_str))
-            } else {
-                None
-            }
-        });
+        let model_name = model_name.map(Arc::from);
 
         let csw = Self::with_indices(
             Arc::from(name),

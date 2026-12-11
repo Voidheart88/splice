@@ -55,42 +55,6 @@ fn test_serialize_integration_method() {
     );
 }
 
-/// BackwardEuler Integration Method Conversion Test
-///
-/// **Given** IntegrationMethodEnum::BackwardEuler
-/// **When** converted to IntegrationMethod object with timestep 1e-6
-/// **Then** method name is "Backward Euler" and is_multistep() returns false
-#[test]
-fn test_integration_method_to_object() {
-    // Given: BackwardEuler enum variant
-    let be = IntegrationMethodEnum::BackwardEuler;
-
-    // When: converted to IntegrationMethod object
-    let method = be.to_integration_method(1e-6);
-
-    // Then: properties are correct
-    assert_eq!(method.name(), "Backward Euler");
-    assert!(!method.is_multistep());
-}
-
-/// BDF Integration Method Conversion Test
-///
-/// **Given** IntegrationMethodEnum::GearBdf with order 2
-/// **When** converted to IntegrationMethod object with timestep 1e-6
-/// **Then** method name is "BDF2" and is_multistep() returns true
-#[test]
-fn test_bdf_integration_method_to_object() {
-    // Given: GearBDF order 2 enum variant
-    let bdf = IntegrationMethodEnum::GearBdf { order: 2 };
-
-    // When: converted to IntegrationMethod object
-    let method = bdf.to_integration_method(1e-6);
-
-    // Then: properties are correct
-    assert_eq!(method.name(), "BDF2");
-    assert!(method.is_multistep());
-}
-
 /// RelTol Option Affects Convergence Test
 ///
 /// **Given** two solution vectors differing by 0.5 at magnitude ~100

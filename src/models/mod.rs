@@ -398,7 +398,7 @@ impl Element {
             Self::Bjt1(ele) => Some(to_vec(ele.triples(x_vec))),
             Self::Jfet0(ele) => Some(to_vec(ele.triples(x_vec))),
             Self::Sw(ele) => Some(to_vec(ele.triples(x_vec))), // Sw computes control voltage internally
-            Self::Csw(ele) => Some(to_vec(ele.triples())),     // TODO: resolve control current
+            Self::Csw(ele) => Some(to_vec(ele.triples(x_vec))), // Csw resolves control branch current
             Self::VCVS(_) => None,
             Self::VCCS(_) => None,
             Self::CCCS(_) => None,
@@ -460,7 +460,7 @@ impl Element {
             Self::Bjt1(_) => None,
             Self::Jfet0(jfet) => Some(numeric_triples_to_complex(&jfet.triples(&[]))),
             Self::Sw(sw) => Some(numeric_triples_to_complex(&sw.triples(&[]))),
-            Self::Csw(csw) => Some(numeric_triples_to_complex(&csw.triples())),
+            Self::Csw(csw) => Some(numeric_triples_to_complex(&csw.triples(&[]))),
             Self::Capacitor(cap) => Some(triples4_to_6(cap.ac_triples(freq))),
             Self::Inductor(ind) => Some(triples4_to_6(ind.ac_triples(freq))),
             Self::CoupledInductors(coupled) => Some(triples4_to_6(coupled.get_ac_triples(freq))),

@@ -18,31 +18,23 @@
 #![cfg(feature = "bench-internals")]
 
 mod faer_error;
-mod faer_error_forward;
 mod faer_error_trapezoidal;
 mod faer_sparse_error;
-mod faer_sparse_error_forward;
 mod faer_sparse_error_trapezoidal;
 mod nalgebra_error;
-mod nalgebra_error_forward;
 mod nalgebra_error_trapezoidal;
 mod rsparse_error;
-mod rsparse_error_forward;
 mod rsparse_error_trapezoidal;
 
 // BDF benchmarks are kept in separate files for future use
 
 use faer_error::run_faer_error_test;
-use faer_error_forward::run_faer_error_test_forward;
 use faer_error_trapezoidal::run_faer_error_test_trapezoidal;
 use faer_sparse_error::run_faer_sparse_error_test;
-use faer_sparse_error_forward::run_faer_sparse_error_test_forward;
 use faer_sparse_error_trapezoidal::run_faer_sparse_error_test_trapezoidal;
 use nalgebra_error::run_nalgebra_error_test;
-use nalgebra_error_forward::run_nalgebra_error_test_forward;
 use nalgebra_error_trapezoidal::run_nalgebra_error_test_trapezoidal;
 use rsparse_error::run_rsparse_error_test;
-use rsparse_error_forward::run_rsparse_error_test_forward;
 use rsparse_error_trapezoidal::run_rsparse_error_test_trapezoidal;
 use splice::bench_prelude::{Numeric, generate_rc_step_circuit};
 
@@ -68,7 +60,6 @@ const T_TEST: Numeric = 10e-3; // 10ms (many time constants - steady state)
 fn get_integration_method_color(method: &str) -> &'static str {
     match method {
         "BackwardEuler" => "blue",
-        "ForwardEuler" => "green",
         "Trapezoidal" => "yellow",
         _ => "white",
     }
@@ -201,27 +192,6 @@ fn main() {
             tstep,
         );
         run_solver_test_sse("RSparse", "BackwardEuler", run_rsparse_error_test, tstep);
-
-        // Forward Euler
-        run_solver_test_sse(
-            "Nalgebra",
-            "ForwardEuler",
-            run_nalgebra_error_test_forward,
-            tstep,
-        );
-        run_solver_test_sse("Faer", "ForwardEuler", run_faer_error_test_forward, tstep);
-        run_solver_test_sse(
-            "FaerSparse",
-            "ForwardEuler",
-            run_faer_sparse_error_test_forward,
-            tstep,
-        );
-        run_solver_test_sse(
-            "RSparse",
-            "ForwardEuler",
-            run_rsparse_error_test_forward,
-            tstep,
-        );
 
         // Trapezoidal
         run_solver_test_sse(

@@ -336,7 +336,6 @@ impl Default for SimOptions {
 pub enum IntegrationMethod {
     Gear,
     Trapezoidal,
-    ForwardEuler,
     BackwardEuler,
 }
 
@@ -345,7 +344,6 @@ impl From<IntegrationMethod> for sim::options::IntegrationMethodEnum {
         match method {
             IntegrationMethod::Gear => Self::GearBdf { order: 2 },
             IntegrationMethod::Trapezoidal => Self::Trapezoidal,
-            IntegrationMethod::ForwardEuler => Self::ForwardEuler,
             IntegrationMethod::BackwardEuler => Self::BackwardEuler,
         }
     }

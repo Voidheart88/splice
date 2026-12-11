@@ -1,7 +1,6 @@
 use serde::Serialize;
 use std::sync::Arc;
 
-use crate::sim::integration::{BDF, BackwardEuler, ForwardEuler, IntegrationMethod, Trapezoidal};
 use crate::spot::Numeric;
 
 /// Simulation options that can be set via .options command
@@ -108,8 +107,6 @@ impl From<Vec<SimulationOption>> for SimulationOptions {
 pub enum IntegrationMethodEnum {
     #[serde(rename = "be")]
     BackwardEuler,
-    #[serde(rename = "forward_euler")]
-    ForwardEuler,
     #[serde(rename = "trapezoidal")]
     Trapezoidal,
     #[serde(rename = "gear")]
@@ -117,26 +114,10 @@ pub enum IntegrationMethodEnum {
 }
 
 impl IntegrationMethodEnum {
-    /// Convert the enum to an integration method trait object
-    pub fn to_integration_method(&self, delta_t: Numeric) -> Box<dyn IntegrationMethod> {
-        match self {
-            Self::BackwardEuler => Box::new(BackwardEuler::new(delta_t)),
-            Self::ForwardEuler => Box::new(ForwardEuler::new(delta_t)),
-            Self::Trapezoidal => Box::new(Trapezoidal::new(delta_t)),
-            Self::GearBdf { order } => {
-                use crate::sim::integration::IntegrationOrder;
-                let order_result = IntegrationOrder::try_from(*order);
-                let integration_order = order_result.unwrap_or(IntegrationOrder::First);
-                Box::new(BDF::new(delta_t, integration_order))
-            }
-        }
-    }
-
     /// Get the name of the integration method
     pub const fn name(&self) -> &'static str {
         match self {
             Self::BackwardEuler => "Backward Euler",
-            Self::ForwardEuler => "Forward Euler",
             Self::Trapezoidal => "Trapezoidal",
             Self::GearBdf { order } => match order {
                 1 => "BDF1",

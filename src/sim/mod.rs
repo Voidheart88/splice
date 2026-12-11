@@ -109,7 +109,6 @@ use crate::sim::newton_armijo::NewtonArmijo;
 
 // Re-export for convenience
 pub use commands::SimulationCommand;
-pub use integration::IntegrationMethod;
 pub use options::{IntegrationMethodEnum, SimulationOption, SimulationOptions};
 pub use preparation::prepare_simulation;
 // Note: NewtonArmijo and ArmijoParameters are now pub(crate) - internal only

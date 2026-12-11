@@ -44,10 +44,7 @@ fn bdf_coefficients(order: usize) -> &'static [Numeric] {
 /// the previous capacitor current and the previous inductor voltage.
 fn method_coefficients(method: &IntegrationMethodEnum) -> (&'static [Numeric], Numeric, Numeric) {
     match method {
-        // Forward Euler currently shares the Backward Euler companion model.
-        IntegrationMethodEnum::BackwardEuler | IntegrationMethodEnum::ForwardEuler => {
-            (&BACKWARD_EULER, Numeric::zero(), Numeric::zero())
-        }
+        IntegrationMethodEnum::BackwardEuler => (&BACKWARD_EULER, Numeric::zero(), Numeric::zero()),
         IntegrationMethodEnum::Trapezoidal => (&TRAPEZOIDAL, 1.0, 1.0),
         IntegrationMethodEnum::GearBdf { order } => {
             (bdf_coefficients(*order), Numeric::zero(), Numeric::zero())
