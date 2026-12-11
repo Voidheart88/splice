@@ -1338,7 +1338,7 @@ fn test_get_time_variant_triples_coupled_inductors_strong() {
     let triples = coupled_inductors.get_time_variant_triples(&be(delta_t));
     assert!(triples.is_some());
     let triples = triples.unwrap();
-    assert_eq!(triples.len(), 4);
+    assert_eq!(triples.len(), 16);
 }
 
 #[test]
@@ -1357,7 +1357,7 @@ fn test_get_time_variant_triples_integrator_strong() {
     let triples = integrator.get_time_variant_triples(&be(delta_t));
     assert!(triples.is_some());
     let triples = triples.unwrap();
-    assert_eq!(triples.len(), 2);
+    assert_eq!(triples.len(), 4);
 }
 
 #[test]

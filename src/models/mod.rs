@@ -120,6 +120,7 @@
 //! - [`crate::sim`] - Simulation engine that processes elements
 //! - [`API_GUIDE.md`](../../notes/API_GUIDE.md) - Public API documentation
 
+#![allow(clippy::collapsible_if)]
 pub mod bjt;
 pub mod capacitor;
 pub mod controlled_sources;
@@ -293,42 +294,56 @@ pub enum Element {
     CCVS(CCVSBundle),
 }
 
-fn triples4_to_6<T: Copy + Default>(t: Triples<T, 4>) -> Triples<T, 6> {
+fn triples4_to_16<T: Copy + Default>(t: Triples<T, 4>) -> Triples<T, 16> {
     let d = t.data();
     Triples::new(&[d[0], d[1], d[2], d[3]])
 }
 
-/// Convert Triples<Numeric, N> to Triples<ComplexNumeric, 6>
+fn triples6_to_16<T: Copy + Default>(t: Triples<T, 6>) -> Triples<T, 16> {
+    let d = t.data();
+    Triples::new(&[d[0], d[1], d[2], d[3], d[4], d[5]])
+}
+
+fn pairs2_to_4<T: Copy + Default>(p: Pairs<T, 2>) -> Pairs<T, 4> {
+    let d = p.as_slice();
+    match d {
+        [a, b] => Pairs::new(&[*a, *b]),
+        [a] => Pairs::new(&[*a]),
+        _ => Pairs::new(&[]),
+    }
+}
+
+/// Convert Triples<Numeric, N> to Triples<ComplexNumeric, 16>
 fn numeric_triples_to_complex<const N: usize>(
     t: &Triples<Numeric, N>,
-) -> Triples<ComplexNumeric, 6> {
-    let complex_data: [(usize, usize, ComplexNumeric); 6] = t
+) -> Triples<ComplexNumeric, 16> {
+    let complex_data: [(usize, usize, ComplexNumeric); 16] = t
         .as_slice()
         .iter()
-        .take(6)
+        .take(16)
         .map(|(r, c, v)| (*r, *c, Complex::new(*v, 0.0)))
         .chain(std::iter::repeat((0, 0, Complex::default())))
-        .take(6)
+        .take(16)
         .collect::<Vec<_>>()
         .try_into()
-        .unwrap_or_else(|_| [(0, 0, Complex::default()); 6]);
+        .unwrap_or_else(|_| [(0, 0, Complex::default()); 16]);
     Triples::new(&complex_data)
 }
 
 impl Element {
     /// Returns the constant triples of the element, if applicable.
-    pub(crate) fn get_constant_triples(&self) -> Option<Triples<Numeric, 6>> {
+    pub(crate) fn get_constant_triples(&self) -> Option<Triples<Numeric, 16>> {
         match self {
-            Self::VSourceSin(ele) => Some(triples4_to_6(ele.triples())),
-            Self::VSource(ele) => Some(triples4_to_6(ele.triples())),
-            Self::VSourceStep(ele) => Some(triples4_to_6(ele.triples())),
-            Self::Resistor(ele) => Some(triples4_to_6(ele.triples())),
-            Self::Gain(ele) => Some(triples4_to_6(ele.triples())), // Gain ist linear und konstant
-            Self::Summer(ele) => Some(triples4_to_6(ele.triples())), // Summer ist linear und konstant
-            Self::VCVS(ele) => Some(ele.triples()),
-            Self::VCCS(ele) => Some(triples4_to_6(ele.triples())),
-            Self::CCCS(ele) => Some(triples4_to_6(ele.triples())),
-            Self::CCVS(ele) => Some(ele.triples()),
+            Self::VSourceSin(ele) => Some(triples4_to_16(ele.triples())),
+            Self::VSource(ele) => Some(triples4_to_16(ele.triples())),
+            Self::VSourceStep(ele) => Some(triples4_to_16(ele.triples())),
+            Self::Resistor(ele) => Some(triples4_to_16(ele.triples())),
+            Self::Gain(ele) => Some(triples4_to_16(ele.triples())), // Gain ist linear und konstant
+            Self::Summer(ele) => Some(triples4_to_16(ele.triples())), // Summer ist linear und konstant
+            Self::VCVS(ele) => Some(triples6_to_16(ele.triples())),
+            Self::VCCS(ele) => Some(triples4_to_16(ele.triples())),
+            Self::CCCS(ele) => Some(triples4_to_16(ele.triples())),
+            Self::CCVS(ele) => Some(triples6_to_16(ele.triples())),
             _ => None,
         }
     }
@@ -348,12 +363,12 @@ impl Element {
     pub(crate) fn get_time_variant_triples(
         &self,
         coeffs: &CompanionCoeffs,
-    ) -> Option<Triples<Numeric, 4>> {
+    ) -> Option<Triples<Numeric, 16>> {
         match self {
-            Self::Capacitor(ele) => Some(ele.triples(coeffs)),
-            Self::Inductor(ele) => Some(ele.triples(coeffs)),
+            Self::Capacitor(ele) => Some(triples4_to_16(ele.triples(coeffs))),
+            Self::Inductor(ele) => Some(triples4_to_16(ele.triples(coeffs))),
             Self::CoupledInductors(ele) => Some(ele.get_time_variant_triples(coeffs)),
-            Self::Integrator(ele) => Some(ele.triples(coeffs)),
+            Self::Integrator(ele) => Some(triples4_to_16(ele.triples(coeffs))),
             _ => None,
         }
     }
@@ -363,17 +378,17 @@ impl Element {
         &self,
         time: Option<&Numeric>,
         coeffs: &CompanionCoeffs,
-    ) -> Option<Pairs<Numeric, 2>> {
+    ) -> Option<Pairs<Numeric, 4>> {
         match self {
-            Self::VSourceSin(ele) => Some(ele.pairs(time)),
-            Self::VSourceStep(ele) => Some(ele.pairs(time)),
-            Self::VSourcePulse(ele) => Some(ele.pairs(time)),
-            Self::ISourceSin(ele) => Some(ele.pairs_at_time(time)),
-            Self::ISourceStep(ele) => Some(ele.pairs_at_time(time)),
-            Self::ISourcePulse(ele) => Some(ele.pairs_at_time(time)),
-            Self::Capacitor(ele) => Some(ele.pairs(coeffs)),
-            Self::Inductor(ele) => Some(ele.pairs(coeffs)),
-            Self::CoupledInductors(ele) => Some(ele.get_pairs()),
+            Self::VSourceSin(ele) => Some(pairs2_to_4(ele.pairs(time))),
+            Self::VSourceStep(ele) => Some(pairs2_to_4(ele.pairs(time))),
+            Self::VSourcePulse(ele) => Some(pairs2_to_4(ele.pairs(time))),
+            Self::ISourceSin(ele) => Some(pairs2_to_4(ele.pairs_at_time(time))),
+            Self::ISourceStep(ele) => Some(pairs2_to_4(ele.pairs_at_time(time))),
+            Self::ISourcePulse(ele) => Some(pairs2_to_4(ele.pairs_at_time(time))),
+            Self::Capacitor(ele) => Some(pairs2_to_4(ele.pairs(coeffs))),
+            Self::Inductor(ele) => Some(pairs2_to_4(ele.pairs(coeffs))),
+            Self::CoupledInductors(ele) => Some(ele.get_pairs(coeffs)),
             Self::Integrator(_) => None, // Integrator pairs handled separately with x_vec
             Self::VCVS(_) => None,
             Self::VCCS(_) => None,
@@ -439,19 +454,18 @@ impl Element {
                 | Self::Jfet0(_)
                 | Self::Sw(_)
                 | Self::Csw(_)
-                | Self::CoupledInductors(_)
         )
     }
 
     /// Returns the AC triples. AC Triples are dependent on frequency f.
-    pub(crate) fn get_ac_triples(&self, freq: Numeric) -> Option<Triples<ComplexNumeric, 6>> {
+    pub(crate) fn get_ac_triples(&self, freq: Numeric) -> Option<Triples<ComplexNumeric, 16>> {
         match self {
             Self::Diode(diode) => {
                 // Diode should be linearized before AC analysis
                 // Use ac_triples() which includes both conductance and capacitive susceptance
-                Some(triples4_to_6(diode.ac_triples(freq)))
+                Some(triples4_to_16(diode.ac_triples(freq)))
             }
-            Self::Mos0(mos) => Some(triples4_to_6(mos.ac_triples())),
+            Self::Mos0(mos) => Some(triples4_to_16(mos.ac_triples())),
             Self::Bjt0(bjt) => {
                 // BJT should be linearized before AC analysis
                 // Use triples() which checks ac_mode internally
@@ -461,11 +475,11 @@ impl Element {
             Self::Jfet0(jfet) => Some(numeric_triples_to_complex(&jfet.triples(&[]))),
             Self::Sw(sw) => Some(numeric_triples_to_complex(&sw.triples(&[]))),
             Self::Csw(csw) => Some(numeric_triples_to_complex(&csw.triples(&[]))),
-            Self::Capacitor(cap) => Some(triples4_to_6(cap.ac_triples(freq))),
-            Self::Inductor(ind) => Some(triples4_to_6(ind.ac_triples(freq))),
-            Self::CoupledInductors(coupled) => Some(triples4_to_6(coupled.get_ac_triples(freq))),
-            Self::Resistor(res) => Some(triples4_to_6(res.ac_triples())),
-            Self::VSource(vsource) => Some(triples4_to_6(vsource.ac_triples())),
+            Self::Capacitor(cap) => Some(triples4_to_16(cap.ac_triples(freq))),
+            Self::Inductor(ind) => Some(triples4_to_16(ind.ac_triples(freq))),
+            Self::CoupledInductors(coupled) => Some(coupled.get_ac_triples(freq)),
+            Self::Resistor(res) => Some(triples4_to_16(res.ac_triples())),
+            Self::VSource(vsource) => Some(triples4_to_16(vsource.ac_triples())),
             Self::VSourceStep(_) => None,
             Self::VSourcePulse(_) => None,
             Self::VSourceSin(_) => None,
@@ -473,13 +487,13 @@ impl Element {
             Self::ISourcePulse(_) => None,
             Self::ISourceSin(_) => None,
             Self::ISourceStep(_) => None,
-            Self::Gain(gain) => Some(triples4_to_6(gain.ac_triples())),
-            Self::Integrator(ele) => Some(triples4_to_6(ele.ac_triples(freq))),
-            Self::Summer(ele) => Some(triples4_to_6(ele.ac_triples())),
-            Self::VCVS(vcvs) => Some(vcvs.ac_triples()),
-            Self::VCCS(vccs) => Some(triples4_to_6(vccs.ac_triples())),
-            Self::CCCS(cccs) => Some(triples4_to_6(cccs.ac_triples())),
-            Self::CCVS(ccvs) => Some(ccvs.ac_triples()),
+            Self::Gain(gain) => Some(triples4_to_16(gain.ac_triples())),
+            Self::Integrator(ele) => Some(triples4_to_16(ele.ac_triples(freq))),
+            Self::Summer(ele) => Some(triples4_to_16(ele.ac_triples())),
+            Self::VCVS(vcvs) => Some(triples6_to_16(vcvs.ac_triples())),
+            Self::VCCS(vccs) => Some(triples4_to_16(vccs.ac_triples())),
+            Self::CCCS(cccs) => Some(triples4_to_16(cccs.ac_triples())),
+            Self::CCVS(ccvs) => Some(triples6_to_16(ccvs.ac_triples())),
         }
     }
 
@@ -616,16 +630,15 @@ impl Element {
         }
     }
 
-    /// Setup coupled inductors by setting their node indices
-    /// This should be called after all elements are parsed and before simulation
-    /// Returns a list of validation errors, if any
+    /// Setup coupled inductors by setting their node indices.
+    /// This should be called after all elements are parsed and before simulation.
+    /// Returns a list of validation errors, if any.
     pub fn setup_coupled_inductors(elements: &mut [Self]) -> Vec<String> {
         let mut errors = Vec::new();
 
-        // First, collect all inductor names, node indices, and values.
+        // Collect inductor names, node indices, and values.
         let mut inductor_map: HashMap<Arc<str>, (Option<usize>, Option<usize>, Numeric)> =
             HashMap::new();
-
         elements.iter().for_each(|element| {
             if let Self::Inductor(ind) = element {
                 let inductor_data = create_inductor_map_entry(ind);
@@ -633,10 +646,25 @@ impl Element {
             }
         });
 
-        // Then, set up the coupled inductors with the node indices and mutual inductance.
+        // Set up coupled inductors and record which inductors they own.
+        let mut owned: Vec<Arc<str>> = Vec::new();
         elements.iter_mut().for_each(|element| {
             if let Self::CoupledInductors(coupled) = element {
-                validate_and_setup_coupled_inductor(coupled, &inductor_map, &mut errors);
+                if let Some((l1, l2)) =
+                    validate_and_setup_coupled_inductor(coupled, &inductor_map, &mut errors)
+                {
+                    owned.push(l1);
+                    owned.push(l2);
+                }
+            }
+        });
+
+        // Mark owned inductors so they are not stamped independently.
+        elements.iter_mut().for_each(|element| {
+            if let Self::Inductor(ind) = element {
+                if owned.iter().any(|name| name == &ind.name) {
+                    ind.coupled = true;
+                }
             }
         });
 
@@ -770,13 +798,13 @@ fn api_node(name: &str) -> Option<Variable> {
 /// Type alias for inductor map to reduce type complexity
 type InductorMap = HashMap<Arc<str>, (Option<usize>, Option<usize>, Numeric)>;
 
-/// Helper function to validate and setup a single coupled inductor
-/// This reduces nesting complexity by extracting the validation logic
+/// Helper function to validate and setup a single coupled inductor.
+/// Returns the owned inductor names on success.
 fn validate_and_setup_coupled_inductor(
     coupled: &mut CoupledInductorsBundle,
     inductor_map: &InductorMap,
     errors: &mut Vec<String>,
-) {
+) -> Option<(Arc<str>, Arc<str>)> {
     let coupled_name = coupled.name();
     let inductor1_name = coupled.inductor1();
     let inductor2_name = coupled.inductor2();
@@ -789,14 +817,14 @@ fn validate_and_setup_coupled_inductor(
         errors.push(format!(
             "Coupled inductors '{coupled_name}': Referenced inductor '{inductor1_name}' not found"
         ));
-        return;
+        return None;
     };
 
     let Some(&(node0_idx2, node1_idx2, l2)) = inductor_map.get(&inductor2_name) else {
         errors.push(format!(
             "Coupled inductors '{coupled_name}': Referenced inductor '{inductor2_name}' not found"
         ));
-        return;
+        return None;
     };
 
     // Check if inductors are distinct
@@ -804,8 +832,8 @@ fn validate_and_setup_coupled_inductor(
         errors.push(format!(
             "Coupled inductors '{coupled_name}': Inductor '{inductor1_name}' cannot be coupled to itself"
         ));
-        return;
-    }
+        return None;
+    };
 
     // Validate that inductors have proper node connections
     validate_inductor_connections(
@@ -828,14 +856,11 @@ fn validate_and_setup_coupled_inductor(
     if has_valid_connections(node0_idx1, node1_idx1)
         && has_valid_connections(node0_idx2, node1_idx2)
     {
-        coupled.set_node_indices(
-            Some(node0_idx1.unwrap_or(0)),
-            Some(node1_idx1.unwrap_or(0)),
-            Some(node0_idx2.unwrap_or(0)),
-            Some(node1_idx2.unwrap_or(0)),
-        );
+        coupled.set_node_indices(node0_idx1, node1_idx1, node0_idx2, node1_idx2);
         coupled.calculate_mutual_inductance(l1, l2);
+        return Some((inductor1_name, inductor2_name));
     }
+    None
 }
 
 /// Validate coupling factor is within valid range (0 < k < 1)

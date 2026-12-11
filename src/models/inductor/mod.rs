@@ -28,6 +28,9 @@ pub struct InductorBundle {
     /// History of currents for multi-step integration methods (BDF)
     /// `history[0]` = most recent, `history[1]` = previous, etc.
     pub current_history: Vec<Numeric>,
+    /// When true, this inductor's MNA stamps are owned by a coupled-inductor
+    /// element and must not be stamped independently.
+    pub coupled: bool,
 }
 
 impl InductorBundle {
@@ -57,6 +60,7 @@ impl InductorBundle {
             previous_current: Numeric::zero(), // Initialize to 0A
             previous_voltage: Numeric::zero(), // Initialize to 0V
             current_history: Vec::new(),
+            coupled: false,
         }
     }
 
@@ -108,6 +112,9 @@ impl InductorBundle {
     /// The inductor becomes a conductance `g = Δt/(a0·L)` between its nodes
     /// (or to ground if one node is missing).
     pub fn triples(&self, coeffs: &CompanionCoeffs) -> Triples<Numeric, 4> {
+        if self.coupled {
+            return Triples::new(&[]);
+        }
         let equivalent_conductance = coeffs.inductor_conductance(self.value);
 
         match (self.node0_idx(), self.node1_idx()) {
@@ -156,8 +163,12 @@ impl InductorBundle {
     /// given companion coefficients.
     ///
     /// The history current source is stamped with opposite signs on the two
-    /// nodes (single-node inductors to ground use one entry).
+    /// nodes (single-node inductors to ground use one entry). Coupled
+    /// inductors are stamped by their owning [`CoupledInductorsBundle`].
     pub fn pairs(&self, coeffs: &CompanionCoeffs) -> Pairs<Numeric, 2> {
+        if self.coupled {
+            return Pairs::new(&[]);
+        }
         let i_hist = coeffs.inductor_history_current(
             self.value,
             &self.current_history,
@@ -176,6 +187,9 @@ impl InductorBundle {
 
     /// Returns the triples representing the inductor's contribution to matrix A.
     pub fn ac_triples(&self, freq: Numeric) -> Triples<ComplexNumeric, 4> {
+        if self.coupled {
+            return Triples::new(&[]);
+        }
         let admittance = Complex {
             re: Numeric::zero(),
             im: -Numeric::one()

@@ -37,23 +37,17 @@ fn create_test_inductor(
         previous_current: Numeric::zero(),
         previous_voltage: Numeric::zero(),
         current_history: Vec::new(),
+        coupled: false,
     })
 }
 
 fn create_test_coupled(name: &str, inductor1: &str, inductor2: &str, coupling: Numeric) -> Element {
-    Element::CoupledInductors(CoupledInductorsBundle {
-        name: Arc::from(name),
-        inductor1: Arc::from(inductor1),
-        inductor2: Arc::from(inductor2),
-        coupling_factor: coupling,
-        mutual_inductance: 0.0,
-        node0_idx1: None,
-        node1_idx1: None,
-        node0_idx2: None,
-        node1_idx2: None,
-        previous_current1: Numeric::zero(),
-        previous_current2: Numeric::zero(),
-    })
+    Element::CoupledInductors(CoupledInductorsBundle::new(
+        Arc::from(name),
+        Arc::from(inductor1),
+        Arc::from(inductor2),
+        coupling,
+    ))
 }
 
 /// [CoupledInductorsBundle] Create coupled inductors and verify properties
@@ -159,19 +153,20 @@ fn test_get_triple_indices_no_indices() {
 /// **Then** Some is returned with 4 entries (limited by TripleIdx<4>)
 #[test]
 fn test_get_triple_indices_with_indices() {
-    // Given: coupled inductors with node indices set for both inductors
+    // Given: coupled inductors with node indices set and mutual inductance calculated
     let mut coupled =
         CoupledInductorsBundle::new(Arc::from("K1"), Arc::from("L1"), Arc::from("L2"), 0.999);
 
     coupled.set_node_indices(Some(0), Some(1), Some(2), Some(3));
+    coupled.calculate_mutual_inductance(1e-3, 1e-3);
 
     // When: triple indices are requested
     let indices = coupled.get_triple_indices();
 
-    // Then: Some is returned with 4 entries (limited by TripleIdx<4>)
+    // Then: Some is returned with 16 entries (full 2x2 coupling)
     assert!(indices.is_some());
     let idx = indices.unwrap();
-    assert_eq!(idx.data().len(), 4); // 4 combinations of nodes (limited by TripleIdx<4>)
+    assert_eq!(idx.data().len(), 16);
 }
 
 /// [CoupledInductorsBundle] Get time variant triples without node indices
@@ -323,15 +318,15 @@ fn test_coupled_inductors_mna_contributions() {
     // When: transient triples, AC triples, and triple indices are requested
     let transient_triples = coupled.get_time_variant_triples(&be(1e-6));
 
-    // Then: all return 4 entries (limited by Triples<TripleIdx<4>)
-    assert_eq!(transient_triples.len(), 4); // Should have 4 entries (limited by Triples<Numeric, 4>)
+    // Then: full 2x2 coupling stamps are emitted (4 blocks * 4 entries)
+    assert_eq!(transient_triples.len(), 16);
 
     // Test AC triples
     let ac_triples = coupled.get_ac_triples(1000.0);
-    assert_eq!(ac_triples.len(), 4); // Should have 4 entries (limited by Triples<ComplexNumeric, 4>)
+    assert_eq!(ac_triples.len(), 16);
 
     // Test triple indices
     let indices = coupled.get_triple_indices();
     assert!(indices.is_some());
-    assert_eq!(indices.unwrap().len(), 4); // Should have 4 entries (limited by TripleIdx<4>)
+    assert_eq!(indices.unwrap().len(), 16);
 }

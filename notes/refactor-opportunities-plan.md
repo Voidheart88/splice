@@ -6,7 +6,15 @@ reconciled with `notes/todo.md` (project priorities).
 
 ## Progress
 
-- **A1 (in progress)** -
+- **A1 (done)** -
+  - Diode companion sign fixed, `diode_series_dc` passes.
+  - MOSFET model resolution, KP*W/L, continuous region transition; LEVEL=1 error ~0.9%.
+  - BJT Jacobian fixed; Newton limit cycle for resistor-loaded BJT circuits remains.
+  - JFET gate diode, MOSFET LEVEL=2/3 convergence, remaining accuracy deltas (temp, LEVEL=3) open.
+- **B1 (done)** - `68ae245` (solver typestate) + `89fe8d9` (plan update).
+- **B2 (done)** - `e531dc1` (generic stamping helpers).
+- **B3 (blocked)** - depends on A5 (coupled-inductor branch indices).
+- **A5 (done)** - widened `Triples<T,16>`, `CoupledInductorsBundle` owns full 2x2 coupling, DC/OP path, coupled-owned marking, index-based inductor update.
   - Diode: companion current was stamped with the wrong sign (+I_eq
     instead of -I_eq); fixed, diode_series_dc now passes.
   - MOSFET: .model directives are now resolved (VTO/KP/LEVEL/L/W/GAMMA/PHI/
@@ -19,9 +27,11 @@ reconciled with `notes/todo.md` (project priorities).
   - ngspice correctness: 13 -> 14 passed, 2 xpassed (switch ON, diode series).
   - Open: BJT limit cycle, JFET gate diode, MOSFET LEVEL=2 convergence,
     remaining accuracy deltas (temperature defaults, LEVEL=3).
-- **B1 (done, branch efactor/solver-typestate)** - 68ae245.
+- **B1 (done, branch 
+efactor/solver-typestate)** - 68ae245.
   - Added src/solver/system.rs: pure LinearSystem (A/b/complex stamps,
-    esidual_norm(), mark()/truncate() for base reuse) and
+    
+esidual_norm(), mark()/truncate() for base reuse) and
     SolverState<SO, State> typestate (Uninitialized -> PatternReady via
     with_pattern()); solve methods exist only on PatternReady.
   - Solver trait gained default solve_system/solve_cplx_system; backends unchanged.

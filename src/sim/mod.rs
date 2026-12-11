@@ -78,6 +78,7 @@
 //! - [`docs/integration.md`](../../docs/integration.md) - Integration method comparison
 //! - [`crate::models`] - Circuit element definitions
 
+#![allow(clippy::collapsible_if)]
 pub(crate) mod commands;
 pub mod integration;
 pub(crate) mod newton_armijo;
@@ -115,8 +116,8 @@ pub use preparation::prepare_simulation;
 
 use crate::Simulation;
 use crate::models::{
-    Bjt0Bundle, CapacitorBundle, CoupledInductorsBundle, DiodeBundle, Element, InductorBundle,
-    Pairs, Triples, VSourceBundle, Variable,
+    Bjt0Bundle, CapacitorBundle, DiodeBundle, Element, InductorBundle, Pairs, Triples,
+    VSourceBundle, Variable,
 };
 use crate::solver::{LinearSystem, PatternReady, Solver, SolverError, SolverState};
 use crate::spot::*;
@@ -212,7 +213,7 @@ impl<SO: Solver> Simulator<SO> {
 
     fn find_op(&mut self) -> Result<Vec<(Variable, Numeric)>, SimulatorError> {
         if !self.has_nonlinear_elements() {
-            let system = self.assemble_constant();
+            let system = self.assemble_dc();
             let x_vec = self.solver.solve(&system)?.clone();
             return Ok(self.add_var_name(x_vec));
         }
@@ -261,9 +262,24 @@ impl<SO: Solver> Simulator<SO> {
         );
     }
 
+    /// Assemble the DC operating-point system (constant + DC reactive stamps).
+    pub(crate) fn assemble_dc(&self) -> LinearSystem {
+        let mut system = self.assemble_constant();
+        // Capacitor/inductor DC behavior (open/short) and coupled-inductor DC stamps.
+        let dc = CompanionCoeffs::dc();
+        self.stamp_triples(
+            &mut system,
+            |ele| ele.get_time_variant_triples(&dc),
+            |sys, t| {
+                sys.stamp_a(t);
+            },
+        );
+        system
+    }
+
     /// Assemble the operating-point system at `x_vec`.
     pub(crate) fn assemble_op(&self, x_vec: &[Numeric]) -> LinearSystem {
-        let mut system = self.assemble_constant();
+        let mut system = self.assemble_dc();
         self.stamp_nonlinear(x_vec, &mut system);
         system
     }
@@ -570,93 +586,79 @@ impl<SO: Solver> Simulator<SO> {
         ind: &InductorBundle,
         x_vec: &[Numeric],
         coeffs: &CompanionCoeffs,
-    ) -> (Arc<str>, Numeric) {
+    ) -> Numeric {
         let voltage = Self::node_voltage(ind.node0.as_ref(), x_vec)
             - Self::node_voltage(ind.node1.as_ref(), x_vec);
-        let current = coeffs.inductor_current(
+        coeffs.inductor_current(
             ind.value,
             voltage,
             &ind.current_history,
             ind.previous_voltage(),
-        );
-        (ind.name.clone(), current)
+        )
     }
 
     /// Compute the voltage across one inductor.
-    fn inductor_voltage(ind: &InductorBundle, x_vec: &[Numeric]) -> (Arc<str>, Numeric) {
-        let voltage = Self::node_voltage(ind.node0.as_ref(), x_vec)
-            - Self::node_voltage(ind.node1.as_ref(), x_vec);
-        (ind.name.clone(), voltage)
+    fn inductor_voltage(ind: &InductorBundle, x_vec: &[Numeric]) -> Numeric {
+        Self::node_voltage(ind.node0.as_ref(), x_vec)
+            - Self::node_voltage(ind.node1.as_ref(), x_vec)
     }
 
-    /// Apply cached current/voltage values to one inductor.
-    fn apply_inductor_update(
-        ind: &mut InductorBundle,
-        currents: &HashMap<Arc<str>, Numeric>,
-        voltages: &HashMap<Arc<str>, Numeric>,
-    ) {
-        if let Some(&current) = currents.get(&ind.name) {
-            ind.update_previous_current(current);
-        }
-        if let Some(&voltage) = voltages.get(&ind.name) {
-            ind.set_previous_voltage(voltage);
-        }
-    }
-
-    /// Apply cached currents to one coupled-inductor pair.
-    fn apply_coupled_update(
-        coupled: &mut CoupledInductorsBundle,
-        currents: &HashMap<Arc<str>, Numeric>,
-    ) {
-        let (Some(&current1), Some(&current2)) = (
-            currents.get(&coupled.inductor1()),
-            currents.get(&coupled.inductor2()),
-        ) else {
-            return;
-        };
-        coupled.update_previous_currents(current1, current2);
-    }
-
-    /// This is crucial for correct integration of inductor behavior
+    /// This is crucial for correct integration of inductor behavior.
     fn update_inductor_currents(&mut self, x_vec: &[Numeric], coeffs: &CompanionCoeffs) {
-        // First, collect all inductor currents and voltages
-        let inductor_currents: HashMap<Arc<str>, Numeric> = self
+        // Snapshot names of inductors that are owned by coupled elements.
+        let coupled_owned: Vec<Arc<str>> = self
             .elements
             .iter()
             .filter_map(|element| match element {
-                Element::Inductor(ind) => Some(Self::inductor_current(ind, x_vec, coeffs)),
+                Element::CoupledInductors(c) => Some((c.inductor1(), c.inductor2())),
                 _ => None,
             })
+            .flat_map(|(a, b)| vec![a, b])
             .collect();
 
-        let inductor_voltages: HashMap<Arc<str>, Numeric> = self
-            .elements
-            .iter()
-            .filter_map(|element| match element {
-                Element::Inductor(ind) => Some(Self::inductor_voltage(ind, x_vec)),
-                _ => None,
-            })
-            .collect();
+        // Update standalone inductors in place.
+        self.elements.iter_mut().for_each(|element| {
+            if let Element::Inductor(ind) = element {
+                let voltage = Self::inductor_voltage(ind, x_vec);
+                let current = Self::inductor_current(ind, x_vec, coeffs);
+                ind.set_previous_voltage(voltage);
+                ind.update_previous_current(current);
+            }
+        });
 
-        // Update inductor currents and voltages
-        self.elements
-            .iter_mut()
-            .filter_map(|element| match element {
-                Element::Inductor(ind) => Some(ind),
-                _ => None,
-            })
-            .for_each(|ind| {
-                Self::apply_inductor_update(ind, &inductor_currents, &inductor_voltages);
-            });
+        // Collect currents/voltages for coupled-owned inductors by name.
+        let mut coupled_values: HashMap<Arc<str>, (Numeric, Numeric)> = HashMap::new();
+        self.elements.iter().for_each(|element| {
+            if let Element::Inductor(ind) = element {
+                if coupled_owned.iter().any(|n| n == &ind.name) {
+                    let v = Self::node_voltage(ind.node0.as_ref(), x_vec)
+                        - Self::node_voltage(ind.node1.as_ref(), x_vec);
+                    let i = coeffs.inductor_current(
+                        ind.value,
+                        v,
+                        &ind.current_history,
+                        ind.previous_voltage(),
+                    );
+                    coupled_values.insert(ind.name.clone(), (i, v));
+                }
+            }
+        });
 
-        // Update coupled inductor currents
-        self.elements
-            .iter_mut()
-            .filter_map(|element| match element {
-                Element::CoupledInductors(coupled) => Some(coupled),
-                _ => None,
-            })
-            .for_each(|coupled| Self::apply_coupled_update(coupled, &inductor_currents));
+        // Update coupled elements.
+        self.elements.iter_mut().for_each(|element| {
+            if let Element::CoupledInductors(coupled) = element {
+                let v1 = coupled_values.get(&coupled.inductor1()).map(|x| x.1);
+                let v2 = coupled_values.get(&coupled.inductor2()).map(|x| x.1);
+                let i1 = coupled_values.get(&coupled.inductor1()).map(|x| x.0);
+                let i2 = coupled_values.get(&coupled.inductor2()).map(|x| x.0);
+                if let (Some(v1), Some(v2)) = (v1, v2) {
+                    coupled.update_previous_voltages(v1, v2);
+                }
+                if let (Some(i1), Some(i2)) = (i1, i2) {
+                    coupled.update_previous_currents(i1, i2);
+                }
+            }
+        });
     }
 }
 
