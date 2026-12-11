@@ -110,7 +110,7 @@ use crate::sim::newton_armijo::NewtonArmijo;
 // Re-export for convenience
 pub use commands::SimulationCommand;
 pub use integration::IntegrationMethod;
-pub use options::{IntegrationMethodEnum, SimulationOption};
+pub use options::{IntegrationMethodEnum, SimulationOption, SimulationOptions};
 pub use preparation::prepare_simulation;
 // Note: NewtonArmijo and ArmijoParameters are now pub(crate) - internal only
 
@@ -157,8 +157,8 @@ pub struct Simulator<SO: Solver> {
     elements: Vec<Element>,
     /// The simulation commands to be executed.
     commands: Vec<SimulationCommand>,
-    /// The simulation options for the backend.
-    options: Vec<SimulationOption>,
+    /// The typed simulation settings for the backend.
+    pub(crate) settings: SimulationOptions,
     /// The variables used in the simulation.
     vars: Vec<Variable>,
     /// The backend used for solving the circuit equations.
@@ -166,77 +166,6 @@ pub struct Simulator<SO: Solver> {
 }
 
 impl<SO: Solver> Simulator<SO> {
-    /// Returns the integration method to use for transient simulation
-    /// Defaults to `BackwardEuler` for stability
-    fn get_integration_method(&self) -> IntegrationMethodEnum {
-        self.options
-            .iter()
-            .find_map(|opt| match opt {
-                SimulationOption::IntegrationMethod(method) => Some(method.clone()),
-                _ => None,
-            })
-            .unwrap_or(IntegrationMethodEnum::BackwardEuler)
-    }
-
-    /// Returns the GMIN value (minimum conductance to ground)
-    /// Defaults to 1e-12 S if not specified
-    fn get_gmin(&self) -> Numeric {
-        self.options
-            .iter()
-            .find_map(|opt| match opt {
-                SimulationOption::GMin(value) => Some(*value),
-                _ => None,
-            })
-            .unwrap_or(crate::sim::options::defaults::GMIN)
-    }
-
-    /// Returns the RSHUNT value (shunt resistance to ground)
-    /// Defaults to 1e9 Ω if not specified
-    fn get_rshunt(&self) -> Numeric {
-        self.options
-            .iter()
-            .find_map(|opt| match opt {
-                SimulationOption::RShunt(value) => Some(*value),
-                _ => None,
-            })
-            .unwrap_or(crate::sim::options::defaults::RSHUNT)
-    }
-
-    /// Returns the relative tolerance for Newton convergence.
-    fn get_reltol(&self) -> Numeric {
-        self.options
-            .iter()
-            .find_map(|opt| match opt {
-                SimulationOption::RelTol(value) => Some(*value),
-                _ => None,
-            })
-            .unwrap_or(DEFAULT_RELTOL)
-    }
-
-    /// Returns the absolute tolerance for Newton convergence.
-    fn get_abstol(&self) -> Numeric {
-        self.options
-            .iter()
-            .find_map(|opt| match opt {
-                // FIXME: Since this pattern is often seen, you might want to make a generic helper here
-                SimulationOption::AbsTol(value) => Some(*value),
-                _ => None,
-            })
-            .unwrap_or(DEFAULT_ABSTOL)
-    }
-
-    /// Returns the maximum number of Newton iterations.
-    pub(crate) fn get_maxiter(&self) -> usize {
-        self.options
-            .iter()
-            .find_map(|opt| match opt {
-                // FIXME: Since this pattern is often seen, you might want to make a generic helper here
-                SimulationOption::MaxIter(value) => Some(*value),
-                _ => None,
-            })
-            .unwrap_or(DEFAULT_MAXITER)
-    }
-
     pub fn run(&mut self) -> Result<SimulationResults, SimulatorError> {
         //Inits matrices and sparsity patterns
         self.init_solver()?; // CHECK: Can this be rewritten as a typestate pattern? I'm very confident it could
@@ -405,8 +334,8 @@ impl<SO: Solver> Simulator<SO> {
     /// This prevents singular matrices in circuits with floating nodes
     fn add_gmin_rshunt(&mut self) {
         // FIXME: Since its task is to prevent singular matrices we could put the gmin only to floating nodes, could'nd we?
-        let gmin = self.get_gmin();
-        let rshunt = self.get_rshunt();
+        let gmin = self.settings.gmin;
+        let rshunt = self.settings.rshunt;
 
         // Convert RSHUNT to conductance (G = 1/R)
         let gshunt = if rshunt > 0.0 { 1.0 / rshunt } else { 0.0 };
@@ -500,8 +429,8 @@ impl<SO: Solver> Simulator<SO> {
     /// `reltol * max(|old|, |new|) + abstol`. With the default `reltol = 0`
     /// this is the historical absolute tolerance check.
     pub(crate) fn has_converged(&self, x_old: &[Numeric], x_new: &[Numeric]) -> bool {
-        let reltol = self.get_reltol();
-        let abstol = self.get_abstol();
+        let reltol = self.settings.reltol;
+        let abstol = self.settings.abstol;
         x_old.iter().zip(x_new.iter()).all(|(&old, &new)| {
             (old - new).abs() <= reltol.mul_add(old.abs().max(new.abs()), abstol)
         })
@@ -749,7 +678,7 @@ impl<SO: Solver> From<Simulation> for Simulator<SO> {
         Self {
             elements,
             commands,
-            options,
+            settings: options.into(),
             solver: backend,
             vars: variables,
         }

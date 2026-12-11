@@ -141,7 +141,7 @@ fn test_reltol_option_affects_convergence() {
 ///
 /// **Given** a simulation configured with `MaxIter(7)`
 /// **When** the simulator is created
-/// **Then** `get_maxiter` returns the configured value instead of the default
+/// **Then** `settings.maxiter` returns the configured value instead of the default
 #[test]
 fn test_maxiter_option_is_read() {
     // Given: a simulation configured with a custom iteration cap
@@ -158,7 +158,7 @@ fn test_maxiter_option_is_read() {
     let simulator: Simulator<FaerSolver> = Simulator::from(sim);
 
     // Then: the configured cap is used
-    assert_eq!(simulator.get_maxiter(), 7);
+    assert_eq!(simulator.settings.maxiter, 7);
 }
 
 /// GMin Option Affects Convergence Test
@@ -422,14 +422,14 @@ fn test_integration_method_option_affects_simulation() {
 /// Get Integration Method Option Test
 ///
 /// **Given** a Simulator with default options (no IntegrationMethod specified)
-/// **When** `get_integration_method()` is called
+/// **When** `settings.integration` is called
 /// **Then** it returns `IntegrationMethodEnum::BackwardEuler` (the default)
 ///
 /// **Mutation coverage**
-/// - `src/sim/mod.rs` — `Simulator::get_integration_method`
+/// - `src/sim/mod.rs` — `Simulator::settings.integration`
 ///   (kills default value substitution; verifies BackwardEuler default)
 #[test]
-fn test_get_integration_method_returns_default_backward_euler() {
+fn test_settings_integration_returns_default_backward_euler() {
     // Given: simulator with no integration method option
     let node_1 = Variable::new(Arc::from("1"), Unit::Volt, 1);
     let branch_1 = Variable::new(Arc::from("V1#branch"), Unit::Ampere, 0);
@@ -467,7 +467,7 @@ fn test_get_integration_method_returns_default_backward_euler() {
     // When/Then: no integration method was specified, so the default
     // BackwardEuler (L-stable, dissipative) is used for transient simulation
     assert_eq!(
-        simulator.get_integration_method(),
+        simulator.settings.integration,
         crate::sim::options::IntegrationMethodEnum::BackwardEuler
     );
 
@@ -515,14 +515,14 @@ fn test_get_integration_method_returns_default_backward_euler() {
 /// Get Integration Method With Explicit Option Test
 ///
 /// **Given** a Simulator with explicit IntegrationMethod::GearBdf { order: 2 }
-/// **When** `get_integration_method()` is called
+/// **When** `settings.integration` is called
 /// **Then** it returns `IntegrationMethodEnum::GearBdf { order: 2 }`
 ///
 /// **Mutation coverage**
-/// - `src/sim/mod.rs` — `Simulator::get_integration_method`
+/// - `src/sim/mod.rs` — `Simulator::settings.integration`
 ///   (kills option extraction logic; verifies custom value is returned)
 #[test]
-fn test_get_integration_method_returns_explicit_gear_bdf() {
+fn test_settings_integration_returns_explicit_gear_bdf() {
     // Given: simulator with explicit GearBDF integration method
     let node_1 = Variable::new(Arc::from("1"), Unit::Volt, 1);
     let branch_1 = Variable::new(Arc::from("V1#branch"), Unit::Ampere, 0);
@@ -584,14 +584,14 @@ fn test_get_integration_method_returns_explicit_gear_bdf() {
 /// Get GMin Option Test - Default Value
 ///
 /// **Given** a Simulator with no GMin option specified
-/// **When** `get_gmin()` is called internally during simulation
+/// **When** `settings.gmin` is called internally during simulation
 /// **Then** it returns the default value `defaults::GMIN` (1e-12 S)
 ///
 /// **Mutation coverage**
-/// - `src/sim/mod.rs` — `Simulator::get_gmin`
+/// - `src/sim/mod.rs` — `Simulator::settings.gmin`
 ///   (kills default value substitution; verifies GMIN default is 1e-12)
 #[test]
-fn test_get_gmin_returns_default_value() {
+fn test_settings_gmin_returns_default_value() {
     // Given: simulator with no GMin option (should use default 1e-12)
     let node_1 = Variable::new(Arc::from("1"), Unit::Volt, 1);
     let branch_1 = Variable::new(Arc::from("V1#branch"), Unit::Ampere, 0);
@@ -627,7 +627,7 @@ fn test_get_gmin_returns_default_value() {
 
     let mut simulator: Simulator<FaerSolver> = Simulator::from(sim);
 
-    // When: OP simulation runs (uses get_gmin internally)
+    // When: OP simulation runs (uses settings.gmin internally)
     let result = simulator.run().unwrap();
 
     // Then: simulation completes with default GMin applied
@@ -655,14 +655,14 @@ fn test_get_gmin_returns_default_value() {
 /// Get GMin Option Test - Explicit Value
 ///
 /// **Given** a Simulator with explicit GMin option set to 1e-9
-/// **When** `get_gmin()` is called internally during simulation
+/// **When** `settings.gmin` is called internally during simulation
 /// **Then** it returns the explicit value 1e-9 S
 ///
 /// **Mutation coverage**
-/// - `src/sim/mod.rs` — `Simulator::get_gmin`
+/// - `src/sim/mod.rs` — `Simulator::settings.gmin`
 ///   (kills option extraction logic; verifies custom GMin value is used)
 #[test]
-fn test_get_gmin_returns_explicit_value() {
+fn test_settings_gmin_returns_explicit_value() {
     // Given: simulator with explicit GMin option
     let node_1 = Variable::new(Arc::from("1"), Unit::Volt, 1);
     let branch_1 = Variable::new(Arc::from("V1#branch"), Unit::Ampere, 0);
@@ -730,14 +730,14 @@ fn test_get_gmin_returns_explicit_value() {
 /// Get RShunt Option Test - Default Value
 ///
 /// **Given** a Simulator with no RShunt option specified
-/// **When** `get_rshunt()` is called internally during simulation
+/// **When** `settings.rshunt` is called internally during simulation
 /// **Then** it returns the default value `defaults::RSHUNT` (1e15 Ω, effectively open)
 ///
 /// **Mutation coverage**
-/// - `src/sim/mod.rs` — `Simulator::get_rshunt`
+/// - `src/sim/mod.rs` — `Simulator::settings.rshunt`
 ///   (kills default value substitution; verifies RSHUNT default is 1e15)
 #[test]
-fn test_get_rshunt_returns_default_value() {
+fn test_settings_rshunt_returns_default_value() {
     // Given: simulator with no RShunt option (should use default 1e15 Ω)
     let node_1 = Variable::new(Arc::from("1"), Unit::Volt, 1);
     let branch_1 = Variable::new(Arc::from("V1#branch"), Unit::Ampere, 0);
@@ -772,7 +772,7 @@ fn test_get_rshunt_returns_default_value() {
 
     let mut simulator: Simulator<FaerSolver> = Simulator::from(sim);
 
-    // When: OP simulation runs (uses get_rshunt internally)
+    // When: OP simulation runs (uses settings.rshunt internally)
     let result = simulator.run().unwrap();
 
     // Then: simulation completes with default RShunt applied
@@ -799,14 +799,14 @@ fn test_get_rshunt_returns_default_value() {
 /// Get RShunt Option Test - Explicit Value
 ///
 /// **Given** a Simulator with explicit RShunt option set to 1e6 Ω
-/// **When** `get_rshunt()` is called internally during simulation
+/// **When** `settings.rshunt` is called internally during simulation
 /// **Then** it returns the explicit value 1e6 Ω
 ///
 /// **Mutation coverage**
-/// - `src/sim/mod.rs` — `Simulator::get_rshunt`
+/// - `src/sim/mod.rs` — `Simulator::settings.rshunt`
 ///   (kills option extraction logic; verifies custom RShunt value is used)
 #[test]
-fn test_get_rshunt_returns_explicit_value() {
+fn test_settings_rshunt_returns_explicit_value() {
     // Given: simulator with explicit RShunt option
     let node_1 = Variable::new(Arc::from("1"), Unit::Volt, 1);
     let branch_1 = Variable::new(Arc::from("V1#branch"), Unit::Ampere, 0);
@@ -871,14 +871,14 @@ fn test_get_rshunt_returns_explicit_value() {
 /// Get Integration Method - Default BackwardEuler Test
 ///
 /// **Given** a Simulator with no IntegrationMethod option
-/// **When** transient simulation runs (uses get_integration_method internally)
+/// **When** transient simulation runs (uses settings.integration internally)
 /// **Then** simulation uses BackwardEuler as default
 ///
 /// **Mutation coverage**
-/// - `src/sim/mod.rs` — `Simulator::get_integration_method`
+/// - `src/sim/mod.rs` — `Simulator::settings.integration`
 ///   (line 171: kills match arm returning Some; line 183: kills unwrap_or default)
 #[test]
-fn test_get_integration_method_default_backward_euler() {
+fn test_settings_integration_default_backward_euler() {
     // Given: simulator with no integration method option
     let node_1 = Variable::new(Arc::from("1"), Unit::Volt, 1);
     let branch_1 = Variable::new(Arc::from("V1#branch"), Unit::Ampere, 0);
@@ -945,10 +945,10 @@ fn test_get_integration_method_default_backward_euler() {
 /// **Then** simulation uses GearBDF order 3
 ///
 /// **Mutation coverage**
-/// - `src/sim/mod.rs` — `Simulator::get_integration_method`
+/// - `src/sim/mod.rs` — `Simulator::settings.integration`
 ///   (line 171: kills match arm; verifies explicit option extraction)
 #[test]
-fn test_get_integration_method_explicit_gear_bdf_order_3() {
+fn test_settings_integration_explicit_gear_bdf_order_3() {
     // Given: simulator with explicit GearBDF order 3
     let node_1 = Variable::new(Arc::from("1"), Unit::Volt, 1);
     let branch_1 = Variable::new(Arc::from("V1#branch"), Unit::Ampere, 0);
@@ -1003,14 +1003,14 @@ fn test_get_integration_method_explicit_gear_bdf_order_3() {
 /// Get GMin - Default Value Test
 ///
 /// **Given** a Simulator with no GMin option
-/// **When** OP simulation runs (uses get_gmin internally via add_gmin_rshunt)
+/// **When** OP simulation runs (uses settings.gmin internally via add_gmin_rshunt)
 /// **Then** simulation uses defaults::GMIN (1e-12 S)
 ///
 /// **Mutation coverage**
-/// - `src/sim/mod.rs` — `Simulator::get_gmin`
+/// - `src/sim/mod.rs` — `Simulator::settings.gmin`
 ///   (line 180: kills match arm; line 183: kills unwrap_or default)
 #[test]
-fn test_get_gmin_default_value_affects_simulation() {
+fn test_settings_gmin_default_value_affects_simulation() {
     // Given: high-resistance circuit where GMin matters
     let node_1 = Variable::new(Arc::from("1"), Unit::Volt, 1);
     let branch_1 = Variable::new(Arc::from("V1#branch"), Unit::Ampere, 0);
@@ -1046,7 +1046,7 @@ fn test_get_gmin_default_value_affects_simulation() {
 
     let mut simulator: Simulator<FaerSolver> = Simulator::from(sim);
 
-    // When: OP simulation runs (uses get_gmin internally)
+    // When: OP simulation runs (uses settings.gmin internally)
     let result = simulator.run().unwrap();
 
     // Then: simulation completes with default GMin applied
@@ -1074,10 +1074,10 @@ fn test_get_gmin_default_value_affects_simulation() {
 /// **Then** simulation uses explicit GMin value 1e-6 S
 ///
 /// **Mutation coverage**
-/// - `src/sim/mod.rs` — `Simulator::get_gmin`
+/// - `src/sim/mod.rs` — `Simulator::settings.gmin`
 ///   (line 180: kills match arm; verifies explicit value extraction)
 #[test]
-fn test_get_gmin_explicit_value_affects_simulation() {
+fn test_settings_gmin_explicit_value_affects_simulation() {
     // Given: circuit with explicit GMin
     let node_1 = Variable::new(Arc::from("1"), Unit::Volt, 1);
     let branch_1 = Variable::new(Arc::from("V1#branch"), Unit::Ampere, 0);
@@ -1139,14 +1139,14 @@ fn test_get_gmin_explicit_value_affects_simulation() {
 /// Get RShunt - Default Value Test
 ///
 /// **Given** a Simulator with no RShunt option
-/// **When** OP simulation runs (uses get_rshunt internally)
+/// **When** OP simulation runs (uses settings.rshunt internally)
 /// **Then** simulation uses defaults::RSHUNT (1e9 Ω)
 ///
 /// **Mutation coverage**
-/// - `src/sim/mod.rs` — `Simulator::get_rshunt`
+/// - `src/sim/mod.rs` — `Simulator::settings.rshunt`
 ///   (line 192: kills match arm; line 195: kills unwrap_or default)
 #[test]
-fn test_get_rshunt_default_value_affects_simulation() {
+fn test_settings_rshunt_default_value_affects_simulation() {
     // Given: circuit where RShunt matters
     let node_1 = Variable::new(Arc::from("1"), Unit::Volt, 1);
     let branch_1 = Variable::new(Arc::from("V1#branch"), Unit::Ampere, 0);
@@ -1182,7 +1182,7 @@ fn test_get_rshunt_default_value_affects_simulation() {
 
     let mut simulator: Simulator<FaerSolver> = Simulator::from(sim);
 
-    // When: OP simulation runs (uses get_rshunt internally)
+    // When: OP simulation runs (uses settings.rshunt internally)
     let result = simulator.run().unwrap();
 
     // Then: simulation completes with default RShunt
@@ -1209,10 +1209,10 @@ fn test_get_rshunt_default_value_affects_simulation() {
 /// **Then** simulation uses explicit RShunt value 1e3 Ω
 ///
 /// **Mutation coverage**
-/// - `src/sim/mod.rs` — `Simulator::get_rshunt`
+/// - `src/sim/mod.rs` — `Simulator::settings.rshunt`
 ///   (line 192: kills match arm; verifies explicit value extraction)
 #[test]
-fn test_get_rshunt_explicit_value_affects_simulation() {
+fn test_settings_rshunt_explicit_value_affects_simulation() {
     // Given: circuit with current source and explicit RShunt
     let node_1 = Variable::new(Arc::from("1"), Unit::Volt, 0);
 
@@ -1314,4 +1314,62 @@ fn test_bdf_integration_method_names() {
     // And: an out-of-range order falls back to the generic name
     let fallback = IntegrationMethodEnum::GearBdf { order: 7 };
     assert_eq!(fallback.name(), "BDF");
+}
+
+/// SimulationOptions Typed Conversion Test
+///
+/// **Given** a list with one option of each kind (later entries overriding)
+/// **When** converted into `SimulationOptions`
+/// **Then** every field carries the configured value
+///
+/// **Mutation coverage**
+/// - `src/sim/options.rs` - `SimulationOptions::with`
+///   (kills match-arm deletions and field substitutions)
+#[test]
+fn test_simulation_options_from_option_list() {
+    use crate::sim::options::SimulationOptions;
+
+    // Given: every option kind, with MaxIter configured twice (last wins)
+    let options = vec![
+        SimulationOption::IntegrationMethod(IntegrationMethodEnum::Trapezoidal),
+        SimulationOption::GMin(1e-9),
+        SimulationOption::RShunt(1e6),
+        SimulationOption::RelTol(1e-4),
+        SimulationOption::AbsTol(1e-9),
+        SimulationOption::MaxIter(3),
+        SimulationOption::MaxIter(9),
+        SimulationOption::Out(vec![Arc::from("v1")]),
+    ];
+
+    // When: converted into the typed settings
+    let settings = SimulationOptions::from(options);
+
+    // Then: every field carries the configured value
+    assert_eq!(settings.integration, IntegrationMethodEnum::Trapezoidal);
+    assert_eq!(settings.gmin, 1e-9);
+    assert_eq!(settings.rshunt, 1e6);
+    assert_eq!(settings.reltol, 1e-4);
+    assert_eq!(settings.abstol, 1e-9);
+    assert_eq!(settings.maxiter, 9);
+    assert_eq!(settings.out, Some(vec![Arc::from("v1")]));
+}
+
+/// SimulationOptions Default Test
+///
+/// **Given** no options
+/// **When** the default settings are built
+/// **Then** they match the documented defaults
+#[test]
+fn test_simulation_options_defaults() {
+    use crate::sim::options::{SimulationOptions, defaults};
+
+    let settings = SimulationOptions::default();
+
+    assert_eq!(settings.integration, IntegrationMethodEnum::BackwardEuler);
+    assert_eq!(settings.gmin, defaults::GMIN);
+    assert_eq!(settings.rshunt, defaults::RSHUNT);
+    assert_eq!(settings.reltol, crate::spot::DEFAULT_RELTOL);
+    assert_eq!(settings.abstol, crate::spot::DEFAULT_ABSTOL);
+    assert_eq!(settings.maxiter, crate::spot::DEFAULT_MAXITER);
+    assert!(settings.out.is_none());
 }

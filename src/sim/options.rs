@@ -34,6 +34,74 @@ pub mod defaults {
     pub const RSHUNT: Numeric = 1e9;
 }
 
+/// Typed simulation settings, parsed once from the [`SimulationOption`] list.
+///
+/// The option list is the wire format produced by the frontends; this struct is
+/// the internal representation used by the simulator, so the hot path reads
+/// plain fields instead of scanning the list for every use.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SimulationOptions {
+    /// Output variables to record (`.out`).
+    pub out: Option<Vec<Arc<str>>>,
+    /// Integration method for transient analysis.
+    pub integration: IntegrationMethodEnum,
+    /// Minimum conductance added between every node and ground.
+    pub gmin: Numeric,
+    /// Shunt resistance from every node to ground.
+    pub rshunt: Numeric,
+    /// Relative tolerance for Newton convergence.
+    pub reltol: Numeric,
+    /// Absolute tolerance for Newton convergence.
+    pub abstol: Numeric,
+    /// Maximum number of Newton iterations.
+    pub maxiter: usize,
+}
+
+impl Default for SimulationOptions {
+    fn default() -> Self {
+        Self {
+            out: None,
+            integration: IntegrationMethodEnum::BackwardEuler,
+            gmin: defaults::GMIN,
+            rshunt: defaults::RSHUNT,
+            reltol: crate::spot::DEFAULT_RELTOL,
+            abstol: crate::spot::DEFAULT_ABSTOL,
+            maxiter: crate::spot::DEFAULT_MAXITER,
+        }
+    }
+}
+
+impl SimulationOptions {
+    /// Applies one option on top of the current settings.
+    #[must_use]
+    fn with(mut self, option: &SimulationOption) -> Self {
+        match option {
+            SimulationOption::Out(vars) => self.out = Some(vars.clone()),
+            SimulationOption::IntegrationMethod(method) => self.integration = method.clone(),
+            SimulationOption::GMin(value) => self.gmin = *value,
+            SimulationOption::RShunt(value) => self.rshunt = *value,
+            SimulationOption::RelTol(value) => self.reltol = *value,
+            SimulationOption::AbsTol(value) => self.abstol = *value,
+            SimulationOption::MaxIter(value) => self.maxiter = *value,
+        }
+        self
+    }
+}
+
+impl From<&[SimulationOption]> for SimulationOptions {
+    fn from(options: &[SimulationOption]) -> Self {
+        options
+            .iter()
+            .fold(Self::default(), |settings, option| settings.with(option))
+    }
+}
+
+impl From<Vec<SimulationOption>> for SimulationOptions {
+    fn from(options: Vec<SimulationOption>) -> Self {
+        Self::from(options.as_slice())
+    }
+}
+
 /// Integration method enum - this wraps the trait objects
 /// We use this to serialize/deserialize integration methods
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize)]

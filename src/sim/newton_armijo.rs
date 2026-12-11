@@ -196,7 +196,7 @@ impl NewtonArmijo {
         let total_start = Instant::now();
 
         // Main Newton iteration: stops on convergence or a linear-solve failure.
-        let outcome = (0..simulator.get_maxiter()).try_for_each(|iter| {
+        let outcome = (0..simulator.settings.maxiter).try_for_each(|iter| {
             let params = NewtonIterationParams {
                 iter,
                 tolerance,
@@ -215,7 +215,7 @@ impl NewtonArmijo {
         Self::update_profile(&stats, total_time, final_residual, false);
 
         Err(SimulatorError::NonConvergentMaxIter {
-            max_iter: simulator.get_maxiter(),
+            max_iter: simulator.settings.maxiter,
             tol: tolerance,
         })
     }
@@ -261,7 +261,7 @@ impl NewtonArmijo {
         // The step-size test alone accepts stalled iterations, so require
         // the residual to be within the absolute tolerance as well.
         let final_residual = simulator.compute_residual_norm(&x_new);
-        if simulator.has_converged(x, &x_new) && final_residual <= simulator.get_abstol() {
+        if simulator.has_converged(x, &x_new) && final_residual <= simulator.settings.abstol {
             let total_time = params.total_start.elapsed().as_secs_f64() * 1000.0;
             Self::update_profile(stats, total_time, final_residual, true);
             return ControlFlow::Break(Ok(x_new));
@@ -344,7 +344,7 @@ impl NewtonArmijo {
             .solve()
             .cloned()
             .map_err(|_| SimulatorError::NonConvergentMaxIter {
-                max_iter: simulator.get_maxiter(),
+                max_iter: simulator.settings.maxiter,
                 tol: tolerance,
             })
     }

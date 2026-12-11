@@ -36,8 +36,7 @@ impl<SO: Solver> TranSimulation<SO> for Simulator<SO> {
 
         // Initialize capacitor voltages and inductor currents from the OP solution.
         // This preserves DC operating-point initial conditions (ngspice default behavior).
-        let init_coeffs =
-            CompanionCoeffs::for_method(&self.get_integration_method(), initial_timestep);
+        let init_coeffs = CompanionCoeffs::for_method(&self.settings.integration, initial_timestep);
         self.update_capacitor_voltages(&x_op, &CompanionCoeffs::dc());
         self.update_inductor_currents(&x_op, &init_coeffs);
 
@@ -73,7 +72,7 @@ impl<SO: Solver> Simulator<SO> {
         initial_timestep: Numeric,
     ) -> Result<TranStepResult, SimulatorError> {
         // Get integration method once per timestep
-        let integration_method = self.get_integration_method();
+        let integration_method = self.settings.integration.clone();
         // Determine current timestep (adaptive or fixed)
         let current_timestep = self.timestep_for(&x_prev, use_adaptive, initial_timestep);
         // Precompute companion-model coefficients once per timestep
