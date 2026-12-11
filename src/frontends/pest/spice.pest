@@ -27,6 +27,9 @@ _COMMENT = { "*" ~ (!("\n") ~ ANY)* ~ ("\n" | EOI) }
 // A name that must contain at least one alphanum character.
 ELEMENT_NAME = { ASCII_ALPHANUMERIC* }
 
+// Horizontal whitespace only - never crosses a line boundary.
+SPACE = { " " | "\t" }
+
 // A Node
 NODE = { ASCII_ALPHANUMERIC+}
 
@@ -43,7 +46,7 @@ DIRECTIVE_NODE_UNITS = {
     ^".node_units" ~ WHITE_SPACE+ ~ NODE_UNIT_ASSIGNMENT ~ (WHITE_SPACE+ ~ NODE_UNIT_ASSIGNMENT)*
 }
 
-VALUE = { ASCII_DIGIT+ ~ ("." ~ ASCII_DIGIT+)? ~ (^"e" ~ ("+" | "-")? ~ ASCII_DIGIT+)? ~ SUFFIX? }
+VALUE = { ("+" | "-")? ~ ASCII_DIGIT+ ~ ("." ~ ASCII_DIGIT+)? ~ (^"e" ~ ("+" | "-")? ~ ASCII_DIGIT+)? ~ SUFFIX? }
 SUFFIX = { ^"meg" | ^"mil" | ^"g" | ^"t" | ^"k" | ^"m" | ^"u" | ^"µ" | ^"n" | ^"p" | ^"f" }
 
 // AC option for voltage sources
@@ -53,6 +56,7 @@ SOURCE_AC_OPTION = { ^"ac" ~ WHITE_SPACE+ ~ VALUE }
 ELEMENT = {
     ELE_VSOURCE_SIN
   | ELE_VSOURCE
+  | ELE_VSOURCE_PULSE
   | ELE_ISOURCE
   | ELE_RESISTOR
   | ELE_DIODE
@@ -118,10 +122,30 @@ ELE_VSOURCE_STEP = {
     ~ ELEMENT_NAME ~ WHITE_SPACE+ 
     ~ NODE ~ WHITE_SPACE+ // 1 Node
     ~ NODE ~ WHITE_SPACE+ // 2 Node
-    ~ (^"STEP" | ^"PULSE") ~ WHITE_SPACE+ // Step Modifier
+    ~ ^"STEP" ~ WHITE_SPACE+ // Step Modifier
     ~ VALUE ~ WHITE_SPACE+ // Initial Value
     ~ VALUE ~ WHITE_SPACE+ // Final Value
     ~ VALUE                // Step Time
+}
+
+// -------------------------------------------------------------------------------------------------
+// Voltage source – pulse function
+// Syntax: V1 0 1 PULSE(V1 V2 TD TR TF PW PER)
+// (initial, pulsed, delay, rise, fall, width, period)
+// -------------------------------------------------------------------------------------------------
+ELE_VSOURCE_PULSE = {
+    ^"v" 
+    ~ ELEMENT_NAME ~ WHITE_SPACE+ 
+    ~ NODE ~ WHITE_SPACE+ // 1 Node
+    ~ NODE ~ WHITE_SPACE+ // 2 Node
+    ~ ^"PULSE" ~ WHITE_SPACE+ // Pulse Modifier
+    ~ VALUE ~ WHITE_SPACE+ // V1: Initial value
+    ~ VALUE ~ WHITE_SPACE+ // V2: Pulsed value
+    ~ VALUE ~ WHITE_SPACE+ // TD: Delay time
+    ~ VALUE ~ WHITE_SPACE+ // TR: Rise time
+    ~ VALUE ~ WHITE_SPACE+ // TF: Fall time
+    ~ VALUE ~ WHITE_SPACE+ // PW: Pulse width
+    ~ VALUE                // PER: Period
 }
 
 // -------------------------------------------------------------------------------------------------
@@ -167,13 +191,8 @@ ELE_DIODE = {
     ^"d" 
     ~ ELEMENT_NAME ~ WHITE_SPACE+ 
     ~ NODE ~ WHITE_SPACE+ 
-    ~ NODE ~ (WHITE_SPACE+ ~ DIODE_MODEL)? ~ WHITE_SPACE*
+    ~ NODE ~ (SPACE+ ~ ELEMENT_NAME)? ~ SPACE*
 }
-
-// Diode Model Parameters
-DIODE_MODEL = { ^"d" ~ WHITE_SPACE* ~ DIODE_PAR_BV }
-// Optional Parameter: Breakdown Voltage
-DIODE_PAR_BV = { ^"bv" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
 
 // -------------------------------------------------------------------------------------------------
 // MOSFET – three or four nodes: gate, drain, source, [bulk] + optional model name
@@ -321,7 +340,7 @@ CMD_OPTIONS_RSHUNT = { ^"rshunt" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
 CMD_MODEL = {
     ^".model" ~ WHITE_SPACE+ 
     ~ ELEMENT_NAME ~ WHITE_SPACE+ 
-    ~ (^"D" | ^"NPN" | ^"PNP" | ^"NJF" | ^"PJF" | ^"SW" | ^"CSW") ~ WHITE_SPACE* 
+    ~ (^"D" | ^"NPN" | ^"PNP" | ^"NJF" | ^"PJF" | ^"SW" | ^"CSW" | ^"NMOS" | ^"PMOS") ~ WHITE_SPACE* 
     ~ ^"(" ~ WHITE_SPACE* 
     ~ MODEL_PARAM ~ (WHITE_SPACE* ~ ","? ~ WHITE_SPACE* ~ MODEL_PARAM)* 
     ~ WHITE_SPACE* ~ ^")"
@@ -347,6 +366,7 @@ MODEL_PARAM = {
     | MODEL_PAR_CJS | MODEL_PAR_MJS | MODEL_PAR_VJS
     // MOSFET LEVEL=1 parameters (Shichman-Hodges)
     | MODEL_PAR_VTO | MODEL_PAR_KP | MODEL_PAR_LAMBDA | MODEL_PAR_LEVEL
+    | MODEL_PAR_L | MODEL_PAR_W
     // MOSFET LEVEL=2 parameters (Grove-Frohman)
     | MODEL_PAR_GAMMA | MODEL_PAR_PHI | MODEL_PAR_TOX | MODEL_PAR_CGSO | MODEL_PAR_CGDO | MODEL_PAR_CGBO
     | MODEL_PAR_CBD | MODEL_PAR_CBS | MODEL_PAR_PB | MODEL_PAR_MJ | MODEL_PAR_IS_MOS
@@ -358,7 +378,7 @@ MODEL_PARAM = {
     | MODEL_PAR_FC | MODEL_PAR_BR_JFET | MODEL_PAR_NRS | MODEL_PAR_NRD
     // SWITCH parameters
     | MODEL_PAR_RON | MODEL_PAR_ROFF | MODEL_PAR_VON | MODEL_PAR_VOFF
-    | MODEL_PAR_ION | MODEL_PAR_IOFF
+    | MODEL_PAR_VT | MODEL_PAR_VH | MODEL_PAR_ION | MODEL_PAR_IOFF
 }
 MODEL_PAR_IS = { ^"is" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
 MODEL_PAR_N = { ^"n" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
@@ -418,6 +438,8 @@ MODEL_PAR_VTO = { ^"vto" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
 MODEL_PAR_KP = { ^"kp" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
 MODEL_PAR_LAMBDA = { ^"lambda" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
 MODEL_PAR_LEVEL = { ^"level" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
+MODEL_PAR_L = { ^"l" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
+MODEL_PAR_W = { ^"w" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
 
 // MOSFET LEVEL=2 parameters (Grove-Frohman) - Body effect and capacitances
 MODEL_PAR_GAMMA = { ^"gamma" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
@@ -517,6 +539,8 @@ MODEL_PAR_RON = { ^"ron" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
 MODEL_PAR_ROFF = { ^"roff" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
 MODEL_PAR_VON = { ^"von" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
 MODEL_PAR_VOFF = { ^"voff" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
+MODEL_PAR_VT = { ^"vt" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
+MODEL_PAR_VH = { ^"vh" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
 MODEL_PAR_ION = { ^"ion" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
 MODEL_PAR_IOFF = { ^"ioff" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
 

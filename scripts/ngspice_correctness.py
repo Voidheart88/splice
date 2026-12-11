@@ -395,6 +395,595 @@ C1 2 0 1e-6
 """,
     ))
 
+    # ==========================================================================
+    # JFET Tests (Phase 1)
+    # ==========================================================================
+
+    # NJF DC transfer characteristic (Vgs=0, in saturation)
+    cases.append(Case(
+        name="jfet_njf_id_vgs",
+        kind="op",
+        rtol=5e-3,
+        atol=1e-6,
+        netlist="""* NJF transfer characteristic
+Vd 2 0 5
+Vg 1 0 0
+R1 2 0 1e9
+J1 2 1 0 NJF1
+.model NJF1 NJF (BETA=1e-4 VTO=2.0 LAMBDA=0.01)
+.op
+""",
+        ngspice_netlist="""* NJF transfer characteristic
+Vd 2 0 5
+Vg 1 0 0
+R1 2 0 1e9
+J1 2 1 0 NJF1
+.model NJF1 NJF (BETA=1e-4 VTO=2.0 LAMBDA=0.01)
+.options temp=20
+.op
+""",
+    ))
+
+    # PJF polarity verification (use positive supply, PJF conducts with Vgs < Vto)
+    cases.append(Case(
+        name="jfet_pjf_polarity",
+        kind="op",
+        rtol=5e-3,
+        atol=1e-6,
+        netlist="""* PJF polarity check
+Vd 2 0 5
+Vg 1 0 3
+R1 2 0 1e9
+J1 2 1 0 PJF1
+.model PJF1 PJF (BETA=1e-4 VTO=2.0)
+.op
+""",
+        ngspice_netlist="""* PJF polarity check
+Vd 2 0 5
+Vg 1 0 3
+R1 2 0 1e9
+J1 2 1 0 PJF1
+.model PJF1 PJF (BETA=1e-4 VTO=2.0)
+.options temp=20
+.op
+""",
+    ))
+
+    # NJF triode region (low Vds, Vgs=0)
+    cases.append(Case(
+        name="jfet_njf_triode",
+        kind="op",
+        rtol=3e-3,
+        atol=1e-6,
+        netlist="""* NJF triode region (low Vds)
+Vd 2 0 0.5
+Vg 1 0 0
+R1 2 0 1e9
+J1 2 1 0 NJF1
+.model NJF1 NJF (BETA=1e-4 VTO=2.0)
+.op
+""",
+        ngspice_netlist="""* NJF triode region
+Vd 2 0 0.5
+Vg 1 0 0
+R1 2 0 1e9
+J1 2 1 0 NJF1
+.model NJF1 NJF (BETA=1e-4 VTO=2.0)
+.options temp=20
+.op
+""",
+    ))
+
+    # NJF saturation with channel-length modulation
+    cases.append(Case(
+        name="jfet_njf_saturation_lambda",
+        kind="op",
+        rtol=5e-3,
+        atol=1e-6,
+        netlist="""* NJF saturation with lambda
+Vd 2 0 10
+Vg 1 0 0
+R1 2 0 1e9
+J1 2 1 0 NJF1
+.model NJF1 NJF (BETA=1e-4 VTO=2.0 LAMBDA=0.02)
+.op
+""",
+        ngspice_netlist="""* NJF saturation with lambda
+Vd 2 0 10
+Vg 1 0 0
+R1 2 0 1e9
+J1 2 1 0 NJF1
+.model NJF1 NJF (BETA=1e-4 VTO=2.0 LAMBDA=0.02)
+.options temp=20
+.op
+""",
+    ))
+
+    # JFET gate junction diode
+    cases.append(Case(
+        name="jfet_gate_diode",
+        kind="op",
+        rtol=3e-3,
+        atol=1e-9,
+        netlist="""* JFET gate junction diode
+Vg 1 0 0.7
+Vs 0 0 0
+R1 1 0 1e9
+J1 0 1 0 NJF1
+.model NJF1 NJF (IS=1e-14 N=1.5)
+.op
+""",
+        ngspice_netlist="""* JFET gate junction diode
+Vg 1 0 0.7
+Vs 0 0 0
+R1 1 0 1e9
+J1 0 1 0 NJF1
+.model NJF1 NJF (IS=1e-14 N=1.5)
+.options temp=20
+.op
+""",
+    ))
+
+    # ==========================================================================
+    # Switch Tests (Phase 2)
+    # ==========================================================================
+
+    # Voltage-controlled switch ON state
+    cases.append(Case(
+        name="sw_von_state",
+        kind="op",
+        rtol=1e-3,
+        atol=50e-3,
+        xfail="Switch ON state convergence - extreme RON/ROFF ratio causes NR instability",
+        netlist="""* Switch ON state
+Vctrl 3 0 5
+Vin 1 0 5
+S1 1 2 3 0 SW1
+Rload 2 0 1000
+.model SW1 SW (RON=1 ROFF=1e12 VT=0.5 VH=0.5)
+.op
+""",
+        ngspice_netlist="""* Switch ON state
+Vctrl 3 0 5
+Vin 1 0 5
+S1 1 2 3 0 SW1
+Rload 2 0 1000
+.model SW1 SW (RON=1 ROFF=1e12 VT=0.5 VH=0.5)
+.options temp=20
+.op
+""",
+    ))
+
+    # Voltage-controlled switch OFF state
+    cases.append(Case(
+        name="sw_voff_state",
+        kind="op",
+        rtol=1e-2,
+        atol=1e-6,
+        netlist="""* Switch OFF state
+Vctrl 3 0 0
+Vin 1 0 5
+S1 1 2 3 0 SW1
+Rload 2 0 1000
+.model SW1 SW (RON=1 ROFF=1e12 VT=0.5 VH=0.5)
+.op
+""",
+        ngspice_netlist="""* Switch OFF state
+Vctrl 3 0 0
+Vin 1 0 5
+S1 1 2 3 0 SW1
+Rload 2 0 1000
+.model SW1 SW (RON=1 ROFF=1e12 VT=0.5 VH=0.5)
+.options temp=20
+.op
+""",
+    ))
+
+    # Switch transition region (Vctrl=0.75V is midway in [0.5, 1.0] transition)
+    cases.append(Case(
+        name="sw_transition_region",
+        kind="op",
+        rtol=2e-1,
+        atol=5e-3,
+        netlist="""* Switch transition region
+Vctrl 3 0 0.75
+Vin 1 0 5
+S1 1 2 3 0 SW1
+Rload 2 0 1000
+.model SW1 SW (RON=1 ROFF=1e12 VT=0.75 VH=0.25)
+.op
+""",
+        ngspice_netlist="""* Switch transition region
+Vctrl 3 0 0.75
+Vin 1 0 5
+S1 1 2 3 0 SW1
+Rload 2 0 1000
+.model SW1 SW (RON=1 ROFF=1e12 VT=0.75 VH=0.25)
+.options temp=20
+.op
+""",
+    ))
+
+    # Current-controlled switch
+    cases.append(Case(
+        name="csw_current_control",
+        kind="op",
+        rtol=2e-3,
+        atol=1e-9,
+        netlist="""* Current-controlled switch ON
+Vctrl 3 0 5
+Rctrl 3 0 100
+Vin 1 0 5
+W1 1 2 Vctrl CSW1
+Rload 2 0 1000
+.model CSW1 CSW (RON=0.5 ROFF=1e10 VT=10m VH=5m)
+.op
+""",
+        ngspice_netlist="""* Current-controlled switch ON
+Vctrl 3 0 5
+Rctrl 3 0 100
+Vin 1 0 5
+W1 1 2 Vctrl CSW1
+Rload 2 0 1000
+.model CSW1 CSW (RON=0.5 ROFF=1e10 VT=10m VH=5m)
+.options temp=20
+.op
+""",
+    ))
+
+    # ==========================================================================
+    # MOSFET Tests (Phase 3)
+    # ==========================================================================
+
+    # NMOS LEVEL=1 saturation
+    cases.append(Case(
+        name="mos_nmos_level1_sat",
+        kind="op",
+        rtol=3e-3,
+        atol=1e-6,
+        netlist="""* NMOS LEVEL=1 saturation
+Vdd 3 0 5
+Vg 1 0 3
+Vs 4 0 0
+Rd 3 2 1000
+M1 2 1 4 4 NMOS1
+.model NMOS1 NMOS (LEVEL=1 VTO=1.0 KP=50u L=1u W=10u LAMBDA=0.05)
+.op
+""",
+        ngspice_netlist="""* NMOS LEVEL=1 saturation
+Vdd 3 0 5
+Vg 1 0 3
+Vs 4 0 0
+Rd 3 2 1000
+M1 2 1 4 4 NMOS1
+.model NMOS1 NMOS (LEVEL=1 VTO=1.0 KP=50u L=1u W=10u LAMBDA=0.05)
+.options temp=20
+.op
+""",
+    ))
+
+    # PMOS polarity check (source at positive supply)
+    cases.append(Case(
+        name="mos_pmos_polarity",
+        kind="op",
+        rtol=3e-3,
+        atol=1e-6,
+        netlist="""* PMOS polarity check
+Vdd 3 0 5
+Vg 1 0 3
+Vs 4 0 5
+Rd 3 2 1000
+M1 2 1 4 4 PMOS1
+.model PMOS1 PMOS (LEVEL=1 VTO=-1.0 KP=25u L=1u W=10u)
+.op
+""",
+        ngspice_netlist="""* PMOS polarity check
+Vdd 3 0 5
+Vg 1 0 3
+Vs 4 0 5
+Rd 3 2 1000
+M1 2 1 4 4 PMOS1
+.model PMOS1 PMOS (LEVEL=1 VTO=-1.0 KP=25u L=1u W=10u)
+.options temp=20
+.op
+""",
+    ))
+
+    # NMOS LEVEL=2 body effect
+    cases.append(Case(
+        name="mos_nmos_level2",
+        kind="op",
+        rtol=5e-3,
+        atol=1e-6,
+        netlist="""* NMOS LEVEL=2 with body effect
+Vdd 3 0 5
+Vg 1 0 2
+Vs 4 0 0
+Vb 5 0 -1
+Rd 3 2 1000
+M1 2 1 5 4 NMOS2
+.model NMOS2 NMOS (LEVEL=2 VTO=0.8 KP=40u GAMMA=0.5 PHI=0.6 L=1u W=10u)
+.op
+""",
+        ngspice_netlist="""* NMOS LEVEL=2 with body effect
+Vdd 3 0 5
+Vg 1 0 2
+Vs 4 0 0
+Vb 5 0 -1
+Rd 3 2 1000
+M1 2 1 5 4 NMOS2
+.model NMOS2 NMOS (LEVEL=2 VTO=0.8 KP=40u GAMMA=0.5 PHI=0.6 L=1u W=10u)
+.options temp=20
+.op
+""",
+    ))
+
+    # NMOS LEVEL=3 short-channel
+    cases.append(Case(
+        name="mos_nmos_level3",
+        kind="op",
+        rtol=8e-3,
+        atol=1e-6,
+        netlist="""* NMOS LEVEL=3 with mobility degradation
+Vdd 3 0 5
+Vg 1 0 3
+Vs 4 0 0
+Rd 3 2 1000
+M1 2 1 4 4 NMOS3
+.model NMOS3 NMOS (LEVEL=3 VTO=0.7 KP=35u THETA=0.1 L=1u W=10u)
+.op
+""",
+        ngspice_netlist="""* NMOS LEVEL=3 with mobility degradation
+Vdd 3 0 5
+Vg 1 0 3
+Vs 4 0 0
+Rd 3 2 1000
+M1 2 1 4 4 NMOS3
+.model NMOS3 NMOS (LEVEL=3 VTO=0.7 KP=35u THETA=0.1 L=1u W=10u)
+.options temp=20
+.op
+""",
+    ))
+
+    # MOSFET capacitance transient
+    cases.append(Case(
+        name="mos_capacitance_ac",
+        kind="tran",
+        rtol=5e-3,
+        atol=5e-3,
+        tran_nodes=("2",),
+        netlist="""* MOSFET gate capacitance
+Vg 1 0 PULSE(0 5 0 1n 1n 1u 2u)
+Vd 3 0 5
+R1 3 0 1e9
+M1 3 1 0 0 NMOS1
+.model NMOS1 NMOS (LEVEL=1 VTO=1.0 KP=50u CGSO=1p CGDO=1p)
+.tran 0.1u 3u
+""",
+        ngspice_netlist="""* MOSFET gate capacitance
+Vg 1 0 PULSE(0 5 0 1n 1n 1u 2u)
+Vd 3 0 5
+R1 3 0 1e9
+M1 3 1 0 0 NMOS1
+.model NMOS1 NMOS (LEVEL=1 VTO=1.0 KP=50u CGSO=1p CGDO=1p)
+.options temp=20
+.tran 0.1u 3u
+""",
+    ))
+
+    # ==========================================================================
+    # BJT Tests (Phase 4)
+    # ==========================================================================
+
+    # NPN forward active
+    cases.append(Case(
+        name="bjt_npn_forward_active",
+        kind="op",
+        rtol=3e-3,
+        atol=1e-6,
+        netlist="""* NPN forward active
+Vcc 3 0 10
+Vbb 1 0 0.7
+Rb 1 2 10000
+Rc 3 4 1000
+Q1 4 2 0 NPN1
+.model NPN1 NPN (BF=100 IS=1e-15 VAF=100)
+.op
+""",
+        ngspice_netlist="""* NPN forward active
+Vcc 3 0 10
+Vbb 1 0 0.7
+Rb 1 2 10000
+Rc 3 4 1000
+Q1 4 2 0 NPN1
+.model NPN1 NPN (BF=100 IS=1e-15 VAF=100)
+.options temp=20
+.op
+""",
+    ))
+
+    # PNP polarity check (emitter at positive supply)
+    cases.append(Case(
+        name="bjt_pnp_polarity",
+        kind="op",
+        rtol=3e-3,
+        atol=1e-6,
+        netlist="""* PNP polarity check
+Vee 0 0 10
+Vbb 1 0 9.3
+Rb 1 2 10000
+Rc 4 0 1000
+Q1 4 2 0 PNP1
+.model PNP1 PNP (BF=80 IS=2e-15)
+.op
+""",
+        ngspice_netlist="""* PNP polarity check
+Vee 0 0 10
+Vbb 1 0 9.3
+Rb 1 2 10000
+Rc 4 0 1000
+Q1 4 2 0 PNP1
+.model PNP1 PNP (BF=80 IS=2e-15)
+.options temp=20
+.op
+""",
+    ))
+
+    # BJT saturation
+    cases.append(Case(
+        name="bjt_saturation",
+        kind="op",
+        rtol=5e-3,
+        atol=50e-3,
+        netlist="""* BJT saturation region
+Vcc 3 0 5
+Vbb 1 0 0.8
+Rb 1 2 1000
+Rc 3 4 100
+Q1 4 2 0 NPN1
+.model NPN1 NPN (BF=100 IS=1e-15)
+.op
+""",
+        ngspice_netlist="""* BJT saturation region
+Vcc 3 0 5
+Vbb 1 0 0.8
+Rb 1 2 1000
+Rc 3 4 100
+Q1 4 2 0 NPN1
+.model NPN1 NPN (BF=100 IS=1e-15)
+.options temp=20
+.op
+""",
+    ))
+
+    # BJT Early effect
+    cases.append(Case(
+        name="bjt_early_voltage",
+        kind="op",
+        rtol=5e-3,
+        atol=1e-6,
+        netlist="""* BJT Early effect
+Vcc 3 0 20
+Vbb 1 0 0.7
+Rb 1 2 10000
+Rc 3 4 1000
+Q1 4 2 0 NPN1
+.model NPN1 NPN (BF=100 IS=1e-15 VAF=50)
+.op
+""",
+        ngspice_netlist="""* BJT Early effect
+Vcc 3 0 20
+Vbb 1 0 0.7
+Rb 1 2 10000
+Rc 3 4 1000
+Q1 4 2 0 NPN1
+.model NPN1 NPN (BF=100 IS=1e-15 VAF=50)
+.options temp=20
+.op
+""",
+    ))
+
+    # BJT reverse beta
+    cases.append(Case(
+        name="bjt_reverse_beta",
+        kind="op",
+        rtol=1e-2,
+        atol=1e-6,
+        netlist="""* BJT reverse beta (inverted mode)
+Veb 3 0 0.7
+Vcb 1 0 5
+Rb 1 2 10000
+Rc 3 4 1000
+Q1 2 4 3 NPN1
+.model NPN1 NPN (BF=100 BR=5 IS=1e-15)
+.op
+""",
+        ngspice_netlist="""* BJT reverse beta (inverted mode)
+Veb 3 0 0.7
+Vcb 1 0 5
+Rb 1 2 10000
+Rc 3 4 1000
+Q1 2 4 3 NPN1
+.model NPN1 NPN (BF=100 BR=5 IS=1e-15)
+.options temp=20
+.op
+""",
+    ))
+
+    # ==========================================================================
+    # Diode Enhancement Tests (Phase 5)
+    # ==========================================================================
+
+    # Diode reverse breakdown
+    cases.append(Case(
+        name="diode_breakdown",
+        kind="op",
+        rtol=1e-2,
+        atol=1e-6,
+        netlist="""* Diode reverse breakdown
+V1 1 0 120
+R1 1 2 1000
+D1 2 0 D1
+.model D1 D (BV=100 IBV=1u IS=1e-14)
+.op
+""",
+        ngspice_netlist="""* Diode reverse breakdown
+V1 1 0 120
+R1 1 2 1000
+D1 2 0 D1
+.model D1 D (BV=100 IBV=1u IS=1e-14)
+.options temp=20
+.op
+""",
+    ))
+
+    # Diode junction capacitance
+    cases.append(Case(
+        name="diode_junction_cap",
+        kind="op",
+        rtol=5e-3,
+        atol=1e-15,
+        netlist="""* Diode junction capacitance (reverse bias)
+V1 1 0 -5
+R1 1 0 1e9
+D1 1 0 D1
+.model D1 D (CJO=2p VJ=0.8 M=0.5 IS=1e-14)
+.op
+""",
+        ngspice_netlist="""* Diode junction capacitance (reverse bias)
+V1 1 0 -5
+R1 1 0 1e9
+D1 1 0 D1
+.model D1 D (CJO=2p VJ=0.8 M=0.5 IS=1e-14)
+.options temp=20
+.op
+""",
+    ))
+
+    # Diode transit time (diffusion capacitance)
+    cases.append(Case(
+        name="diode_transit_time",
+        kind="tran",
+        rtol=1e-2,
+        atol=5e-3,
+        tran_nodes=("2",),
+        netlist="""* Diode transit time (switching)
+V1 1 0 PULSE 0 5 0 1n 1n 100n 200n
+R1 1 2 100
+D1 2 0 D1
+.model D1 D (TT=10n IS=1e-14)
+.tran 1n 300n
+""",
+        ngspice_netlist="""* Diode transit time (switching)
+V1 1 0 PULSE(0 5 0 1n 1n 100n 200n)
+R1 1 2 100
+D1 2 0 D1
+.model D1 D (TT=10n IS=1e-14)
+.options temp=20
+.tran 1n 300n
+""",
+    ))
+
     return cases
 
 
