@@ -470,9 +470,11 @@ impl DiodeBundle {
         let total_current = forward_current + recombination_current + breakdown_current;
         let total_cond = forward_cond + recombination_cond + breakdown_cond;
 
-        // Newton-Raphson companion model: I_eq = I(v) - G(v) * v
-        let ca = total_cond.mul_add(-v_diode, total_current);
-        let cc = total_cond.mul_add(v_diode, -total_current);
+        // Newton-Raphson companion model: I_eq = I(v) - G(v) * v.
+        // The MNA system solves A·x = b with F(x) = A·x - b, so the
+        // linearized row is g·v = -I_eq: stamp -I_eq.
+        let ca = total_cond.mul_add(v_diode, -total_current);
+        let cc = total_cond.mul_add(-v_diode, total_current);
 
         // Use terminal_utils for clean terminal matching
         match_two_terminal(

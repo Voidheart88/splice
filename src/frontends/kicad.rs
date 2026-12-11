@@ -784,6 +784,8 @@ impl KicadFrontend {
             kp: Self::param_or(&params, &["kp"], 118e-6),
             lambda: Self::param_or_opt(&params, &["lambda"]),
             level: Self::param_or(&params, &["level"], 1.0),
+            length: Self::param_or(&params, &["l", "length"], 100e-6),
+            width: Self::param_or(&params, &["w", "width"], 100e-6),
             // P1: Body effect and capacitances
             gamma: Self::param_or_opt(&params, &["gamma"]),
             phi: Self::param_or(&params, &["phi"], 0.7),

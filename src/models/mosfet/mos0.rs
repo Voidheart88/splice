@@ -3,6 +3,7 @@ use std::sync::Arc;
 use num::{Complex, Zero};
 
 use super::super::*;
+use crate::frontends::spice::ModelParams;
 use crate::models::terminal_utils::match_two_terminal;
 
 /// MOSFET channel type
@@ -75,6 +76,7 @@ pub struct Mos0Bundle {
     bulk: Option<Variable>, // Bulk/substrate terminal (optional)
     options: Mos0Options,
     ac_mode: Option<MOSFETACParams>, // Small-signal parameters (None = nonlinear mode)
+    model_name: Option<Arc<str>>,    // Name from a .model directive
 }
 
 /// MOSFET model parameters (P0-P2: DC + capacitance + advanced effects)
@@ -87,6 +89,8 @@ pub struct Mos0Options {
     pub kp: Numeric,  // KP - Transconductance parameter
     pub lambda: Option<Numeric>, // LAMBDA - Channel-length modulation (1/V)
     pub level: Numeric, // LEVEL - Model level (1, 2, or 3)
+    pub length: Numeric, // L - Channel length (m)
+    pub width: Numeric, // W - Channel width (m)
     // P1: Body effect and capacitances (LEVEL=2)
     pub gamma: Option<Numeric>, // GAMMA - Bulk threshold parameter (V^½)
     pub phi: Numeric,           // PHI - Surface inversion potential (V)
@@ -114,6 +118,11 @@ pub struct Mos0Options {
 }
 
 impl Mos0Options {
+    /// Effective transconductance parameter `KP·W/L`.
+    pub fn effective_kp(&self) -> Numeric {
+        self.kp * self.width / self.length
+    }
+
     /// Create new MOSFET options with custom parameters
     pub fn new(kp: Numeric, vt0: Numeric) -> Self {
         Self {
@@ -152,6 +161,8 @@ impl Default for Mos0Options {
             kp: 118e-6,                      // Default KP (transconductance)
             lambda: None,                    // No channel-length modulation by default
             level: 1.0,                      // Default LEVEL=1 (Shichman-Hodges)
+            length: 100e-6,                  // Default L = 100 µm
+            width: 100e-6,                   // Default W = 100 µm
             // P1 defaults: Body effect and capacitances
             gamma: None, // No body effect by default
             phi: 0.7,    // Default PHI (surface potential)
@@ -197,6 +208,75 @@ impl Mos0Bundle {
             bulk,
             options: options.unwrap_or_default(),
             ac_mode: None,
+            model_name: None,
+        }
+    }
+
+    /// Returns the model name if a `.model` directive was found.
+    pub fn model_name(&self) -> Option<&Arc<str>> {
+        self.model_name.as_ref()
+    }
+
+    /// Sets the model name resolved from the element line.
+    pub fn set_model_name(&mut self, model_name: Option<Arc<str>>) {
+        self.model_name = model_name;
+    }
+
+    /// Resolve model parameters from the model registry.
+    ///
+    /// If a model name is set and found in the registry, overrides MOSFET
+    /// parameters and channel polarity. Called once during simulation setup,
+    /// NOT inside `triples()` (performance critical path).
+    pub fn resolve_model(&mut self, model_registry: &HashMap<String, ModelParams>) {
+        let Some(model_name) = &self.model_name else {
+            return;
+        };
+        let Some(model_params) = model_registry.get(model_name.as_ref()) else {
+            return;
+        };
+
+        // Polarity from the model type
+        self.options.channel = if model_params.model_type.eq_ignore_ascii_case("PMOS") {
+            ChannelType::PChannel
+        } else {
+            ChannelType::NChannel
+        };
+
+        // Core DC parameters
+        let extra = &model_params.extra;
+        if let Some(vto) = extra.get("vto").copied() {
+            self.options.vt0 = vto;
+        }
+        if let Some(kp) = extra.get("kp").copied() {
+            self.options.kp = kp;
+        }
+        if let Some(lambda) = extra.get("lambda").copied() {
+            self.options.lambda = Some(lambda);
+        }
+        if let Some(level) = extra.get("level").copied() {
+            self.options.level = level;
+        }
+
+        // Geometry
+        if let Some(length) = extra.get("l").copied() {
+            self.options.length = length;
+        }
+        if let Some(width) = extra.get("w").copied() {
+            self.options.width = width;
+        }
+
+        // Body effect and capacitances
+        if let Some(gamma) = extra.get("gamma").copied() {
+            self.options.gamma = Some(gamma);
+        }
+        if let Some(phi) = extra.get("phi").copied() {
+            self.options.phi = phi;
+        }
+        if let Some(theta) = extra.get("theta").copied() {
+            self.options.theta = Some(theta);
+        }
+        if let Some(delta) = extra.get("delta").copied() {
+            self.options.delta = Some(delta);
         }
     }
 
@@ -380,7 +460,7 @@ impl Mos0Bundle {
         });
 
         let v_gs_eff = v_gs - vth;
-        let kp = opts.kp;
+        let kp = opts.effective_kp();
         let lambda = opts.lambda.unwrap_or(0.0);
 
         // LEVEL-dependent current model (only conductances used in triples)
@@ -477,6 +557,32 @@ impl Mos0Bundle {
         Triples::new(&triples)
     }
 
+    /// Smooth Shichman-Hodges channel current and conductances.
+    ///
+    /// Clamps the drain-source voltage to the overdrive voltage
+    /// (`min(v_ds, v_ov)`), so the triode/saturation transition is continuous
+    /// in both current and conductance - important for Newton convergence.
+    ///
+    /// Returns `(i_ds, g_ds, g_m)` for normalized (positive) voltages.
+    fn channel_equation(
+        v_ov: Numeric,
+        v_ds: Numeric,
+        kp: Numeric,
+        lambda: Numeric,
+    ) -> (Numeric, Numeric, Numeric) {
+        let v_ds_clamped = v_ds.min(v_ov);
+        let clm = lambda.mul_add(v_ds, 1.0);
+        let channel = v_ov.mul_add(v_ds_clamped, -(v_ds_clamped * v_ds_clamped / 2.0));
+
+        let i_ds = kp * channel * clm;
+        let g_ds = kp
+            * ((v_ov - v_ds_clamped)
+                .max(0.0)
+                .mul_add(clm, channel * lambda));
+        let g_m = kp * v_ds_clamped * clm;
+        (i_ds, g_ds, g_m)
+    }
+
     /// LEVEL=1: Shichman-Hodges square-law model
     /// Supports both NMOS (channel=+1) and PMOS (channel=-1)
     fn level1_current(
@@ -487,39 +593,18 @@ impl Mos0Bundle {
         lambda: Numeric,
     ) -> (Numeric, Numeric, Numeric, Numeric) {
         let sign = self.options.channel.sign();
-        let v_gs_eff_abs = v_gs_eff * sign; // For PMOS: V_GS_eff becomes positive when ON
+        let v_ov = v_gs_eff * sign; // For PMOS: V_GS_eff becomes positive when ON
 
-        if v_gs_eff_abs <= 0.0 {
+        if v_ov <= 0.0 {
             // Cutoff
             return (0.0, 1e-12, 1e-12, 1e-12);
         }
 
-        let v_ds_abs = v_ds * sign; // For PMOS: V_DS is typically negative
+        let v_ds_abs = (v_ds * sign).max(0.0); // For PMOS: V_DS is typically negative
+        let (i_ds, g_ds, g_m) = Self::channel_equation(v_ov, v_ds_abs, kp, lambda);
 
-        let (i_ds, g_ds) = if v_ds_abs < v_gs_eff_abs && v_ds_abs > 0.0 {
-            // Triode region
-            let i_ds = kp * v_gs_eff_abs.mul_add(v_ds_abs, -(v_ds_abs * v_ds_abs / 2.0));
-            let g_ds = kp * (v_gs_eff_abs - v_ds_abs);
-            (i_ds * sign, g_ds.max(1e-12)) // Current direction flipped for PMOS
-        } else {
-            // Saturation region
-            let i_d_sat = 0.5 * kp * v_gs_eff_abs * v_gs_eff_abs;
-            let i_ds = i_d_sat * lambda.mul_add(v_ds_abs, 1.0);
-            let g_ds = lambda * i_d_sat;
-            (i_ds * sign, g_ds.max(1e-12)) // Current direction flipped for PMOS
-        };
-
-        // Transconductance
-        let g_m = if v_ds_abs > 0.0 {
-            kp * v_gs_eff_abs.min(v_ds_abs) * lambda.mul_add(v_ds_abs, 1.0)
-        } else {
-            1e-12
-        };
-
-        // Body transconductance (LEVEL=1 has no body effect)
-        let g_mb = 1e-12;
-
-        (i_ds, g_ds, g_m, g_mb)
+        // Current direction flipped for PMOS; body transconductance is zero (LEVEL=1)
+        (i_ds * sign, g_ds.max(1e-12), g_m.max(1e-12), 1e-12)
     }
 
     /// LEVEL=2: Grove-Frohman model with bulk effect
@@ -534,31 +619,15 @@ impl Mos0Bundle {
         opts: &Mos0Options,
     ) -> (Numeric, Numeric, Numeric, Numeric) {
         let sign = self.options.channel.sign();
-        let v_gs_eff_abs = v_gs_eff * sign;
-        let v_ds_abs = v_ds * sign;
+        let v_ov = v_gs_eff * sign;
+        let v_ds_abs = (v_ds * sign).max(0.0);
         let v_bs_abs = v_bs * sign;
 
-        if v_gs_eff_abs <= 0.0 {
+        if v_ov <= 0.0 {
             return (0.0, 1e-12, 1e-12, 1e-12);
         }
 
-        let v_ds_sat = v_gs_eff_abs;
-
-        let (i_ds, g_ds) = if v_ds_abs < v_ds_sat && v_ds_abs > 0.0 {
-            // Triode with bulk effect
-            let i_ds = kp * v_gs_eff_abs.mul_add(v_ds_abs, -(v_ds_abs * v_ds_abs / 2.0));
-            let g_ds = kp * (v_gs_eff_abs - v_ds_abs);
-            (i_ds * sign, g_ds.max(1e-12))
-        } else {
-            // Saturation with channel-length modulation
-            let i_d_sat = 0.5 * kp * v_gs_eff_abs * v_gs_eff_abs;
-            let i_ds = i_d_sat * lambda.mul_add(v_ds_abs, 1.0);
-            let g_ds = lambda * i_d_sat;
-            (i_ds * sign, g_ds.max(1e-12))
-        };
-
-        // Transconductance
-        let g_m = kp * v_gs_eff_abs.min(v_ds_abs) * lambda.mul_add(v_ds_abs, 1.0);
+        let (i_ds, g_ds, g_m) = Self::channel_equation(v_ov, v_ds_abs, kp, lambda);
 
         // Body transconductance
         let g_mb = opts.gamma.map_or(1e-12, |gamma| {
@@ -567,7 +636,7 @@ impl Mos0Bundle {
             g_m * gamma / (2.0 * sqrt_phi_vbs)
         });
 
-        (i_ds, g_ds, g_m, g_mb)
+        (i_ds * sign, g_ds.max(1e-12), g_m.max(1e-12), g_mb)
     }
 
     /// LEVEL=3: Semi-empirical short-channel model
@@ -582,37 +651,24 @@ impl Mos0Bundle {
         opts: &Mos0Options,
     ) -> (Numeric, Numeric, Numeric, Numeric) {
         let sign = self.options.channel.sign();
-        let v_gs_eff_abs = v_gs_eff * sign;
-        let v_ds_abs = v_ds * sign;
+        let v_ov = v_gs_eff * sign;
+        let v_ds_abs = (v_ds * sign).max(0.0);
         let v_bs_abs = v_bs * sign;
 
-        if v_gs_eff_abs <= 0.0 {
+        if v_ov <= 0.0 {
             return (0.0, 1e-12, 1e-12, 1e-12);
         }
 
         // Include mobility reduction (THETA)
         let theta = opts.theta.unwrap_or(0.0);
-        let mobility_factor = 1.0 / theta.mul_add(v_gs_eff_abs.max(0.0), 1.0);
+        let mobility_factor = 1.0 / theta.mul_add(v_ov.max(0.0), 1.0);
 
         // Include velocity saturation (DELTA)
         let delta = opts.delta.unwrap_or(0.0);
         let v_ds_eff = v_ds_abs / delta.mul_add(v_ds_abs.max(0.0), 1.0);
 
-        let (i_ds, g_ds) = if v_ds_eff < v_gs_eff_abs && v_ds_eff > 0.0 {
-            // Triode with short-channel effects
-            let i_ds =
-                kp * mobility_factor * v_gs_eff_abs.mul_add(v_ds_eff, -(v_ds_eff * v_ds_eff / 2.0));
-            let g_ds = kp * mobility_factor * (v_gs_eff_abs - v_ds_eff);
-            (i_ds * sign, g_ds.max(1e-12))
-        } else {
-            // Saturation
-            let i_d_sat = 0.5 * kp * mobility_factor * v_gs_eff_abs * v_gs_eff_abs;
-            let i_ds = i_d_sat * lambda.mul_add(v_ds_abs, 1.0);
-            let g_ds = lambda * i_d_sat;
-            (i_ds * sign, g_ds.max(1e-12))
-        };
-
-        let g_m = kp * mobility_factor * v_gs_eff_abs.min(v_ds_abs) * lambda.mul_add(v_ds_abs, 1.0);
+        let (i_ds, g_ds, g_m) =
+            Self::channel_equation(v_ov, v_ds_eff, kp * mobility_factor, lambda);
 
         let g_mb = opts.gamma.map_or(1e-12, |gamma| {
             let phi = opts.phi;
@@ -620,7 +676,7 @@ impl Mos0Bundle {
             g_m * gamma / (2.0 * sqrt_phi_vbs)
         });
 
-        (i_ds, g_ds, g_m, g_mb)
+        (i_ds * sign, g_ds.max(1e-12), g_m.max(1e-12), g_mb)
     }
 
     /// Returns AC triples for small-signal analysis (Numeric version).
@@ -756,7 +812,7 @@ impl Mos0Bundle {
         });
 
         let v_gs_eff = v_gs - vth;
-        let kp = opts.kp;
+        let kp = opts.effective_kp();
         let lambda = opts.lambda.unwrap_or(0.0);
 
         // LEVEL-dependent channel current

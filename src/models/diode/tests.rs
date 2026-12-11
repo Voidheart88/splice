@@ -168,7 +168,9 @@ fn test_breakdown_current() {
     );
 
     let pairs = diode.pairs(&[-6.0, 0.0]);
-    assert!(pairs[0].1 < -1e-4);
+    // Companion stamp is -I_eq; the magnitude is the invariant
+    assert!(pairs[0].1.abs() > 1e-4);
+    assert_eq!(pairs[0].1, -pairs[1].1);
 }
 
 /// [DiodeBundle] Verify no breakdown current below BV

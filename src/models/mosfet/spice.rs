@@ -5,6 +5,15 @@ use crate::frontends::spice::ProcessSpiceElement;
 use crate::frontends::spice_parser_helpers::SpiceElementParser;
 use crate::models::{Element, Mos0Bundle, Unit};
 
+/// Classifies a single trailing MOSFET token as bulk node or model name.
+fn classify_single_token(token: &str) -> (Option<&str>, Option<&str>) {
+    if token.parse::<crate::spot::Numeric>().is_ok() {
+        (Some(token), None)
+    } else {
+        (None, Some(token))
+    }
+}
+
 impl ProcessSpiceElement for Mos0Bundle {
     fn process(
         element: pest::iterators::Pair<crate::frontends::spice::Rule>,
@@ -19,18 +28,19 @@ impl ProcessSpiceElement for Mos0Bundle {
         let drain_node = parser.parse_node("MOSFET", name, "drain node")?;
         let gate_node = parser.parse_node("MOSFET", name, "gate node")?;
         let source_node = parser.parse_node("MOSFET", name, "source node")?;
-        // Bulk node is optional (4th terminal)
-        let bulk_node = parser.peek_more().and_then(|s| {
-            let s = s.trim();
-            if !s.is_empty() && !s.starts_with('.') {
-                Some(s.to_string())
-            } else {
-                None
-            }
-        });
+
+        // Remaining tokens: [bulk] [model]. With a single token, a numeric
+        // value is the bulk node, otherwise it is the model name.
+        let remaining = parser.parse_remaining_values();
+        let (bulk_name, model_name) = match remaining.as_slice() {
+            [] => (None, None),
+            [last] => classify_single_token(last),
+            [bulk, model, ..] => (Some(*bulk), Some(*model)),
+        };
+        let bulk_node = bulk_name.map(ToString::to_string);
 
         // Create the MOSFET element with 4 terminals
-        let mosfet = Self::new(
+        let mut mosfet = Self::new(
             Arc::from(name),
             get_variable(gate_node, Unit::Volt, variables, var_map),
             get_variable(drain_node, Unit::Volt, variables, var_map),
@@ -40,6 +50,7 @@ impl ProcessSpiceElement for Mos0Bundle {
                 .and_then(|s| get_variable(s, Unit::Volt, variables, var_map)),
             None,
         );
+        mosfet.set_model_name(model_name.map(Arc::from));
         Ok(Element::Mos0(mosfet))
     }
 }

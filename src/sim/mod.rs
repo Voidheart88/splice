@@ -659,6 +659,14 @@ impl<SO: Solver> From<Simulation> for Simulator<SO> {
         elements
             .iter_mut()
             .filter_map(|e| match e {
+                Element::Mos0(m) => Some(m),
+                _ => None,
+            })
+            .for_each(|mos| mos.resolve_model(&models));
+
+        elements
+            .iter_mut()
+            .filter_map(|e| match e {
                 Element::Sw(s) => Some(s),
                 _ => None,
             })

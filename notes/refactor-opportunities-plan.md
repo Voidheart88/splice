@@ -1,0 +1,180 @@
+# Refactor Opportunities - Execution Plan
+
+**Status:** planned
+**Source:** `notes/data-transformation-pipeline-refactor.md` (opportunities list),
+reconciled with `notes/todo.md` (project priorities).
+
+## Progress
+
+- **A1 (in progress)** -
+  - Diode: companion current was stamped with the wrong sign (`+I_eq`
+    instead of `-I_eq`); fixed, `diode_series_dc` now passes.
+  - MOSFET: `.model` directives are now resolved (VTO/KP/LEVEL/L/W/GAMMA/PHI/
+    THETA/DELTA), polarity comes from NMOS/PMOS, `KP·W/L` is applied, and the
+    triode/saturation transition is continuous (clamped Vds). Level-1 NMOS
+    error dropped from 22% to 0.9%.
+  - BJT: the Jacobian used junction conductances where it needs the
+    β-scaled transport conductances; fixed. Newton still limit-cycles for
+    resistor-loaded BJT circuits - open.
+  - ngspice correctness: 13 → 14 passed, 2 xpassed (switch ON, diode series).
+  - Open: BJT limit cycle, JFET gate diode, MOSFET LEVEL=2 convergence,
+    remaining accuracy deltas (temperature defaults, LEVEL=3).
+
+## Guiding constraints from `notes/todo.md`
+
+- **Model feature parity with ngspice** is marked *Critical* (6-9 weeks).
+- **MCP integration** is marked *High* (2-3 weeks) and needs trustworthy accuracy first.
+- Open next steps: `.step` sweeps, `.tran UIC`, BJT/MOSFET `.model` support.
+- `.subckt` / `.model` parsing and the data-transformation pattern are already done.
+
+The opportunities below are sequenced so the ngspice correctness suite becomes a
+reliable acceptance gate before large model work starts.
+
+---
+
+## Phase A - Correctness and dead weight (1-2 weeks)
+
+### A1. Semiconductor convergence (opportunity #4) - highest value
+
+**Problem:** MOSFET/BJT/JFET `.op` cases still fail to converge or converge to
+wrong values (`mos_nmos_level1_sat`, `mos_nmos_level2/3`, `bjt_*`, `jfet_gate_diode`).
+
+**Steps:**
+1. Add junction voltage limiting (`pnjlim`-style) to diode/BJT junction exponents.
+2. Normalize the MOSFET drain/source orientation (swap when `vds < 0`, track sign).
+3. Smooth the cutoff/triode/saturation transitions (continuous `gm`/`gds` at the
+   boundaries, or a smoothing factor over a narrow window).
+4. Re-run `python scripts/ngspice_correctness.py` after each step.
+
+**Acceptance:** all MOSFET/BJT cases of the ngspice suite pass; overall >= 90%.
+**Effort:** 5-8 days. **Depends on:** nothing.
+
+### A2. Integration trait consolidation (opportunity #1)
+
+Delete the test-only `IntegrationMethod` trait and method structs now that
+`CompanionCoeffs` owns the hot path; update `src/sim/tests/integration.rs` and
+`src/sim/tests/options.rs`.
+
+**Acceptance:** no `Box<dyn IntegrationMethod>` anywhere; all coefficients tested
+through `CompanionCoeffs`.
+**Effort:** 1 day.
+
+### A3. ForwardEuler (opportunity #2)
+
+Forward Euler currently silently uses Backward Euler coefficients.
+
+**Recommendation:** remove the variant from `IntegrationMethodEnum`, the public
+`api::IntegrationMethod`, and the `"forward_euler"` serde/grammar mapping, returning
+a parse error. Explicit Euler is unsuitable for stiff circuits; ngspice defaults to
+trapezoidal.
+
+**Acceptance:** `--integration forward_euler` is rejected with a clear error;
+no aliasing remains.
+**Effort:** 0.5 day.
+
+### A4. CSW control current (opportunity #3)
+
+Resolve the controlling voltage-source name to its branch variable index during
+setup and return `x[branch_idx]` from `control_current()`.
+
+**Acceptance:** `csw_current_control` ngspice case passes.
+**Effort:** 1 day.
+
+### A5. Coupled inductors (opportunity #5)
+
+The model is explicitly incomplete: empty `get_pairs`, and `Pairs<Numeric, 2>` /
+`Triples<Numeric, 4>` cannot hold the 4 stamps needed. Complete it together with the
+model-parity work: introduce branch-current unknowns for the two windings and stamp
+the inductance matrix `[[L1, M], [M, L2]]` (same pattern as voltage-source branches).
+
+**Acceptance:** transformer test with known turns ratio matches ngspice.
+**Effort:** 3-5 days. **Depends on:** A1 (convergence tooling).
+
+---
+
+## Phase B - Solver and state (1-2 weeks)
+
+### B1. Solver typestate (opportunity #7, leftover from pipeline Stage 3)
+
+Today: `reset(); build_*; insert_*; solve()` with mutable solver state.
+
+**Steps:**
+1. Introduce `Solver::solve_system(&mut self, a: &[(usize, usize, Numeric)], b: &[(usize, Numeric)])`
+   as the single public entry, keeping `try_init` internal.
+2. If more safety is wanted, a typestate `Solver<Uninitialized> -> Solver<PatternReady> -> Solver<Solving>`.
+
+**Acceptance:** `execute_command`, `find_op` and `tran_step` no longer call
+`reset`/`insert_*` directly; solver tests updated.
+**Effort:** 3-5 days, high risk (touches every analysis).
+
+### B2. Generic element stamping helper (opportunity #10)
+
+The `elements.iter().filter_map(...).flat_map(...).for_each(...)` pattern appears
+~8x in `src/sim/mod.rs`.
+
+**Steps:** add `fn stamp_elements<T: IntoIterator<Item = ...>>(&mut self, f: impl Fn(&Element) -> Option<T>, stamp: impl Fn(&mut SO, T))` or a small `Stamp` trait.
+
+**Acceptance:** 8 duplicated sites replaced; behavior unchanged.
+**Effort:** 1 day.
+
+### B3. Index-keyed state (opportunity #8)
+
+`HashMap<Arc<str>, Numeric>` for inductor currents and string comparisons for
+variables become index-based (`Vec` keyed by element/branch index).
+
+**Acceptance:** no string-keyed numeric state remains in `src/sim`.
+**Effort:** 2 days. **Depends on:** A5 (branch indices).
+
+---
+
+## Phase C - Architecture (2-3 weeks)
+
+### C1. Element enum decomposition (opportunity #6)
+
+~40 variants x 15 match methods. Keep static dispatch but split into category
+sub-enums (`Semiconductor`, `Source`, `Reactive`, ...) or generate the arms with a
+macro.
+
+**Acceptance:** `models/mod.rs` match-arm count per method drops; dispatch coverage
+tests still pass.
+**Effort:** 3-5 days.
+
+### C2. Result IR slimming (opportunity #9)
+
+`Sim::Op(Vec<(Variable, Numeric)>)` embeds full variables in every result point.
+Key results by variable index with one shared variable table; backends already
+consume `OutputData`.
+
+**Acceptance:** result types hold indices; `OutputData` preparation resolves names.
+**Effort:** 3-5 days. **Depends on:** B3.
+
+---
+
+## Phase D - Cleanup (opportunistic)
+
+| # | Item | Effort |
+|---|------|--------|
+| D1 | `BackendError::Unimplemented`, `CantFindMaxMin` message typos | minutes |
+| D2 | Network loop as a subcommand instead of blocking `main` | 1 day |
+| D3 | `spot.rs` magic-number audit | 1 day |
+| D4 | Regenerate element docs (`gen_element_docs`) after model changes | 0.5 day |
+| D5 | Inline test modules -> `tests.rs` submodules | 2-3 days, mechanical |
+
+---
+
+## Mapping to `notes/todo.md` priorities
+
+| todo.md item | Plan items |
+|--------------|-----------|
+| Model feature parity (Critical, 6-9 weeks) | A1, A5, C1; model params enum from todo |
+| MCP integration (High, 2-3 weeks) | After A1: accuracy comparison becomes trustworthy |
+| `.step` parameter sweeps | New item - fits after B1 (command execution) |
+| `.tran UIC` | New item - fits after B1/B2 |
+| clippy test file updates | Done (current tree is clippy-clean) |
+
+## Suggested first slice
+
+1. **A1 step 1-2** (junction limiting + drain/source normalization) with the ngspice
+   suite as gate.
+2. **A2 + A3 + A4** as quick wins in one branch.
+3. Re-evaluate the remaining sequence with fresh test numbers.

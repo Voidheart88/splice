@@ -322,17 +322,17 @@ fn test_bjt0_triples_exact_all_terminals() {
 
     // Then: every entry matches the derivative formulas
     // Ib = Icc/beta + Iec/br
-    let ib_dvb = gcc / beta + gec / br;
-    let ib_dvc = -gec / br;
-    let ib_dve = -gcc / beta;
+    let ib_dvb = gcc + gec;
+    let ib_dvc = -gec;
+    let ib_dve = -gcc;
     // Ic = Icc - Iec*(1+1/br)
-    let ic_dvb = gec.mul_add(-(1.0 + 1.0 / br), gcc);
-    let ic_dvc = gec * (1.0 + 1.0 / br);
-    let ic_dve = -gcc;
+    let ic_dvb = beta.mul_add(gcc, -(br + 1.0) * gec);
+    let ic_dvc = (br + 1.0) * gec;
+    let ic_dve = -beta * gcc;
     // Ie = -Icc*(1+1/beta) + Iec
-    let ie_dvb = gcc.mul_add(-(1.0 + 1.0 / beta), gec);
-    let ie_dvc = -gec;
-    let ie_dve = gcc * (1.0 + 1.0 / beta);
+    let ie_dvb = br.mul_add(gec, -(beta + 1.0) * gcc);
+    let ie_dvc = -br * gec;
+    let ie_dve = (beta + 1.0) * gcc;
 
     assert_eq!(triples.len(), 9);
     assert!(approx(triple_at(&triples, 0, 0), ib_dvb));
@@ -389,13 +389,13 @@ fn test_bjt0_triples_exact_grounded_terminals() {
 
     // Then: base/collector block
     assert_eq!(triples.len(), 4);
-    assert!(approx(triple_at(&triples, 0, 0), gcc / beta + gec / br));
-    assert!(approx(triple_at(&triples, 0, 1), -gec / br));
+    assert!(approx(triple_at(&triples, 0, 0), gcc + gec));
+    assert!(approx(triple_at(&triples, 0, 1), -gec));
     assert!(approx(
         triple_at(&triples, 1, 0),
-        gec.mul_add(-(1.0 + 1.0 / br), gcc)
+        beta.mul_add(gcc, -(br + 1.0) * gec)
     ));
-    assert!(approx(triple_at(&triples, 1, 1), gec * (1.0 + 1.0 / br)));
+    assert!(approx(triple_at(&triples, 1, 1), (br + 1.0) * gec));
 
     // Given: BJT with base+emitter (collector grounded)
     let bjt_be = Bjt0Bundle::new(
@@ -424,10 +424,10 @@ fn test_bjt0_triples_exact_grounded_terminals() {
 
     // Then: base/emitter block
     assert_eq!(triples.len(), 4);
-    assert!(approx(triple_at(&triples, 0, 0), gcc / beta));
-    assert!(approx(triple_at(&triples, 0, 2), -gcc / beta));
-    assert!(approx(triple_at(&triples, 2, 0), -gcc * (1.0 + 1.0 / beta)));
-    assert!(approx(triple_at(&triples, 2, 2), gcc * (1.0 + 1.0 / beta)));
+    assert!(approx(triple_at(&triples, 0, 0), gcc));
+    assert!(approx(triple_at(&triples, 0, 2), -gcc));
+    assert!(approx(triple_at(&triples, 2, 0), -(beta + 1.0) * gcc));
+    assert!(approx(triple_at(&triples, 2, 2), (beta + 1.0) * gcc));
 }
 
 /// [Bjt0Bundle] Degenerate terminal configurations stamp zeros or nothing

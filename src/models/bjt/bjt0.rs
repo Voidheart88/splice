@@ -149,8 +149,14 @@ impl Default for Bjt0Options {
 struct BjtConductances {
     beta: Numeric,
     br: Numeric,
+    /// Diffusion conductance of the B-E junction.
     gcc: Numeric,
+    /// Diffusion conductance of the B-C junction.
     gec: Numeric,
+    /// Leakage conductance of the B-E junction.
+    gle_be: Numeric,
+    /// Leakage conductance of the B-C junction.
+    gle_bc: Numeric,
 }
 
 impl BjtConductances {
@@ -186,10 +192,11 @@ impl BjtConductances {
 
     /// Base/emitter derivative block with the collector grounded.
     fn first_third(self, b: usize, e: usize) -> Triples<Numeric, 16> {
-        let d_ib_dvb = self.gcc / self.beta;
-        let d_ib_dve = -self.gcc / self.beta;
-        let d_ie_dvb = -self.gcc * (1.0 + 1.0 / self.beta);
-        let d_ie_dve = self.gcc * (1.0 + 1.0 / self.beta);
+        let beta = self.beta;
+        let d_ib_dvb = self.gcc + self.gle_be;
+        let d_ib_dve = -self.gcc - self.gle_be;
+        let d_ie_dvb = beta.mul_add(-self.gcc, self.gle_be) - self.gcc;
+        let d_ie_dve = beta.mul_add(self.gcc, self.gcc + self.gle_be);
         Triples::new(&[
             (b, b, d_ib_dvb),
             (b, e, d_ib_dve),
@@ -199,23 +206,23 @@ impl BjtConductances {
     }
 
     fn ib_derivatives(self) -> (Numeric, Numeric, Numeric) {
-        let d_dvb = self.gcc / self.beta + self.gec / self.br;
-        let d_dvc = -self.gec / self.br;
-        let d_dve = -self.gcc / self.beta;
+        let d_dvb = self.gcc + self.gec + self.gle_be + self.gle_bc;
+        let d_dvc = -self.gec - self.gle_bc;
+        let d_dve = -self.gcc - self.gle_be;
         (d_dvb, d_dvc, d_dve)
     }
 
     fn ic_derivatives(self) -> (Numeric, Numeric, Numeric) {
-        let d_dvb = f64::mul_add(self.gec, -(1.0 + 1.0 / self.br), self.gcc);
-        let d_dvc = self.gec * (1.0 + 1.0 / self.br);
-        let d_dve = -self.gcc;
-        (d_dvb, d_dvc, d_dve)
+        let transport = self.beta * self.gcc;
+        let reverse = (self.br + 1.0).mul_add(self.gec, self.gle_bc);
+        (transport - reverse, reverse, -transport)
     }
 
     fn ie_derivatives(self) -> (Numeric, Numeric, Numeric) {
-        let d_dvb = f64::mul_add(-self.gcc, 1.0 + 1.0 / self.beta, self.gec);
-        let d_dvc = -self.gec;
-        let d_dve = self.gcc * (1.0 + 1.0 / self.beta);
+        let transport = (self.beta + 1.0) * self.gcc;
+        let d_dvb = self.br.mul_add(self.gec, self.gle_be - transport);
+        let d_dvc = -self.br * self.gec;
+        let d_dve = transport + self.gle_be;
         (d_dvb, d_dvc, d_dve)
     }
 }
@@ -600,9 +607,14 @@ impl Bjt0Bundle {
         // Use standard Ebers-Moll: Icc=Is(exp(Vbe/Vt)-1), Iec=Is(exp(Vbc/Vt)-1)
         // Ib = Icc/beta + Iec/br + I_le_be + I_le_bc
         let br = self.value.br;
-        let gcc = g_be + g_le_be; // Total B-E conductance
-        let gec = g_bc + g_le_bc; // Total B-C conductance
-        let cond = BjtConductances { beta, br, gcc, gec };
+        let cond = BjtConductances {
+            beta,
+            br,
+            gcc: g_be,
+            gec: g_bc,
+            gle_be: g_le_be,
+            gle_bc: g_le_bc,
+        };
 
         match_three_terminal(self.b_idx(), self.c_idx(), self.e_idx())
             .all(move |b, c, e| {
