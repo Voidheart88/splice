@@ -581,12 +581,18 @@ pub fn simulate(schematic: &Schematic, options: &SimOptions) -> Result<SimResult
     // Add simulation options
     simulation.options.extend(options.options.clone());
 
-    // Select solver automatically (internal logic)
-    // For now, use FaerSolver as default
-    use solver::FaerSolver;
+    // Select solver automatically using the solver selector
+    let vars = simulation.variables.len();
+    let selector = solver::SolverSelector::new(solver::SolverSelectionStrategy::Automatic);
+    let solver_type = selector.recommend_solver(vars);
 
-    // Create simulator
-    let mut simulator: sim::Simulator<FaerSolver> = sim::Simulator::from(simulation);
+    // Log solver selection for debugging
+    if std::env::var("SPLICE_DEBUG_SOLVER").is_ok() {
+        eprintln!("Solver selection: {} vars -> {}", vars, solver_type);
+    }
+
+    // Create simulator with selected solver
+    let mut simulator: sim::Simulator<solver::FaerSparseSolver> = sim::Simulator::from(simulation);
 
     // Run simulation and convert stage errors into the public error type
     simulator
