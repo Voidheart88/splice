@@ -83,9 +83,24 @@ setup and return `x[branch_idx]` from `control_current()`.
 ### A5. Coupled inductors (opportunity #5)
 
 The model is explicitly incomplete: empty `get_pairs`, and `Pairs<Numeric, 2>` /
-`Triples<Numeric, 4>` cannot hold the 4 stamps needed. Complete it together with the
-model-parity work: introduce branch-current unknowns for the two windings and stamp
-the inductance matrix `[[L1, M], [M, L2]]` (same pattern as voltage-source branches).
+`Triples<Numeric, 4>` cannot hold the stamps needed.
+
+**Decided design (to execute in a fresh session):**
+
+For `v = L·di/dt` the companion model is `i = G·v + i_hist` with the exact 2x2 matrix
+`G = (dt/a0)·L⁻¹ = (dt/a0)/K · [[L2, -M], [-M, L1]]`, `K = L1·L2 - M²`.
+That needs **16 triple entries** (4 nodes × 4 nodes) and **4 pair entries**, not 4/2.
+
+Blockers to resolve first:
+1. `Element::get_time_variant_triples` is hard-coded to `Triples<Numeric, 4>`
+   (models/mod.rs); widen it (e.g. to 16 with a `triples4_to_16` pad) and update the
+   dispatch-coverage length assertions.
+2. `CoupledInductorsBundle` needs `current_history1/2` and `previous_voltage1/2`
+   for BDF/trapezoidal history.
+3. Decide whether the individual inductors keep stamping their self terms
+   (current design: K adds mutual terms to standalone L elements) or whether K owns
+   both branch equations. The exact matrix suggests the latter: remove the
+   standalone self stamps for inductors referenced by a K element.
 
 **Acceptance:** transformer test with known turns ratio matches ngspice.
 **Effort:** 3-5 days. **Depends on:** A1 (convergence tooling).
