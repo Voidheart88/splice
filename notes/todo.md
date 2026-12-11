@@ -136,6 +136,7 @@ The `cargo clippy --all-targets --all-features -- -D warnings` check fails on te
 2. **OR** accept that library compilation is the primary quality metric (library compiles with NO warnings)
 3. **Add BJT/MOSFET model support** to existing `.model` infrastructure
 4. **Parameter sweeps (`.step`)** - commonly used ngspice feature
+5. **`.tran` UIC (Use Initial Conditions)** - support `uic` on `.tran` to skip the DC OP solve and start from explicit initial conditions (`.ic` / element `ic=` values); unspecified states default to 0. Default (no `uic`) should keep OP-start behavior (now initialized from OP in `src/sim/tran.rs`).
 
 The library code is complete and compiles correctly. The test file updates are a separate, large-scale refactoring task.
 

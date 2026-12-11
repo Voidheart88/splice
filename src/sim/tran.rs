@@ -1,14 +1,14 @@
 use log::info;
 use std::iter::successors;
 
-use crate::Simulator;
 use crate::models::{Element, Variable};
-use crate::sim::SimulatorError;
 use crate::sim::newton_armijo::{ArmijoParameters, NewtonArmijo};
 use crate::sim::options::IntegrationMethodEnum;
 use crate::sim::simulation_result::Sim;
+use crate::sim::SimulatorError;
 use crate::solver::Solver;
 use crate::spot::*;
+use crate::Simulator;
 use num::Zero;
 
 /// Result of advancing the transient solver by one time step:
@@ -26,15 +26,10 @@ impl<SO: Solver> TranSimulation<SO> for Simulator<SO> {
         // Get initial operating point
         let x_op: Vec<Numeric> = self.find_op()?.iter().map(|op| op.1).collect();
 
-        // Initialize capacitor voltages and inductor currents for transient analysis
-        self.elements.iter_mut().for_each(|element| match element {
-            Element::Capacitor(cap) => cap.update_previous_voltage(Numeric::zero()),
-            Element::Inductor(ind) => {
-                ind.update_previous_current(Numeric::zero());
-                ind.set_previous_voltage(Numeric::zero());
-            }
-            _ => {}
-        });
+        // Initialize capacitor voltages and inductor currents from the OP solution.
+        // This preserves DC operating-point initial conditions (ngspice default behavior).
+        self.update_capacitor_voltages(&x_op);
+        self.update_inductor_currents(&x_op, tstep);
 
         // Use adaptive timestep if the provided tstep is very small (indication for adaptive mode)
         let use_adaptive = *tstep <= ADAPTIVE_INITIAL_TIMESTEP;
@@ -47,11 +42,16 @@ impl<SO: Solver> TranSimulation<SO> for Simulator<SO> {
         // Store the initial condition (t=0)
         let initial_result = (Numeric::zero(), self.add_var_name(x_op.clone()));
 
-        // Process each time point using try_fold for error handling
+        // Process each time point using try_fold for error handling.
+        // Start at the first timestep (t=0 is already stored as the OP initial condition).
         let tstop_val = *tstop;
-        let final_state = successors(Some(Numeric::zero()), |&t| {
+        let final_state = successors(Some(initial_timestep), |&t| {
             let next = t + initial_timestep;
-            if next <= tstop_val { Some(next) } else { None }
+            if next <= tstop_val {
+                Some(next)
+            } else {
+                None
+            }
         })
         .try_fold((x_op, vec![initial_result]), |(x_prev, results), t| {
             self.tran_step(x_prev, results, t, use_adaptive, initial_timestep)
