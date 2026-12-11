@@ -28,6 +28,8 @@ impl<T: Copy + Default, const N: usize> Pairs<T, N> {
         }
     }
 
+    /// Test-only access to the raw backing array (includes padding entries).
+    #[cfg(test)]
     pub(crate) const fn data(&self) -> [(usize, T); N] {
         self.data
     }

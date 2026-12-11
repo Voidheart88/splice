@@ -116,7 +116,7 @@ pub use preparation::prepare_simulation;
 use crate::Simulation;
 use crate::models::{
     Bjt0Bundle, CapacitorBundle, CoupledInductorsBundle, DiodeBundle, Element, InductorBundle,
-    VSourceBundle, Variable,
+    Pairs, Triples, VSourceBundle, Variable,
 };
 use crate::solver::{Solver, SolverError};
 use crate::spot::*;
@@ -263,70 +263,109 @@ impl<SO: Solver> Simulator<SO> {
     }
 
     pub(crate) fn build_constant_a_mat(&mut self) {
-        self.elements
-            .iter()
-            .filter_map(|ele| ele.get_constant_triples())
-            .flat_map(|triples| triples.data())
-            .for_each(|triplet| self.solver.insert_a(&triplet));
+        self.stamp_triples(Element::get_constant_triples, |solver, triplet| {
+            solver.insert_a(&triplet);
+        });
 
         // Add GMIN and RSHUNT conductances to prevent floating nodes
         self.add_gmin_rshunt();
     }
 
     pub(crate) fn build_constant_b_vec(&mut self) {
-        self.elements
-            .iter()
-            .filter_map(|ele| ele.get_constant_pairs())
-            .flat_map(|pairs| pairs.data())
-            .for_each(|pair| self.solver.insert_b(&pair));
+        self.stamp_pairs(Element::get_constant_pairs, |solver, pair| {
+            solver.insert_b(&pair);
+        });
     }
 
     fn build_time_variant_a_mat(&mut self, coeffs: &CompanionCoeffs) {
-        self.elements
-            .iter()
-            .filter_map(|ele| ele.get_time_variant_triples(coeffs))
-            .flat_map(|triples| triples.data())
-            .for_each(|triplet| self.solver.insert_a(&triplet));
+        self.stamp_triples(
+            |ele| ele.get_time_variant_triples(coeffs),
+            |solver, triplet| solver.insert_a(&triplet),
+        );
     }
 
     fn build_time_variant_b_vec(&mut self, time: &Numeric, coeffs: &CompanionCoeffs) {
-        self.elements
-            .iter()
-            .filter_map(|ele| ele.get_time_variant_pairs(Some(time), coeffs))
-            .flat_map(|pairs| pairs.data())
-            .for_each(|pair| self.solver.insert_b(&pair));
+        self.stamp_pairs(
+            |ele| ele.get_time_variant_pairs(Some(time), coeffs),
+            |solver, pair| solver.insert_b(&pair),
+        );
     }
 
     fn build_nonlinear_a_mat(&mut self, x_vec: &[Numeric]) {
-        self.elements
-            .iter()
-            .filter_map(|ele| ele.get_nonlinear_triples(x_vec))
-            .flatten()
-            .for_each(|triplet| self.solver.insert_a(&triplet));
+        self.stamp_items(
+            |ele| ele.get_nonlinear_triples(x_vec),
+            |solver, triplet| solver.insert_a(&triplet),
+        );
     }
 
     fn build_nonlinear_b_vec(&mut self, x_vec: &[Numeric]) {
-        self.elements
-            .iter()
-            .filter_map(|ele| ele.get_nonlinear_pairs(x_vec))
-            .flatten()
-            .for_each(|pair| self.solver.insert_b(&pair));
+        self.stamp_items(
+            |ele| ele.get_nonlinear_pairs(x_vec),
+            |solver, pair| solver.insert_b(&pair),
+        );
     }
 
     fn build_ac_a_mat(&mut self, freq: Numeric) {
-        self.elements
-            .iter()
-            .filter_map(|ele| ele.get_ac_triples(freq))
-            .flat_map(|triples| triples.data())
-            .for_each(|triplet| self.solver.insert_cplx_a(&triplet));
+        self.stamp_triples(
+            |ele| ele.get_ac_triples(freq),
+            |solver, triplet| solver.insert_cplx_a(&triplet),
+        );
     }
 
     fn build_ac_b_vec(&mut self, freq: Numeric) {
+        self.stamp_pairs(
+            |ele| ele.get_ac_pairs(freq),
+            |solver, pair| solver.insert_cplx_b(&pair),
+        );
+    }
+
+    /// Stamps every element's fixed-size triple contribution into the solver.
+    ///
+    /// `extract` returns the optional contribution of one element and
+    /// `stamp` inserts a single entry into the solver.
+    fn stamp_triples<T, const N: usize>(
+        &mut self,
+        extract: impl Fn(&Element) -> Option<Triples<T, N>>,
+        stamp: impl Fn(&mut SO, (usize, usize, T)),
+    ) where
+        T: Copy + Default,
+    {
         self.elements
             .iter()
-            .filter_map(|ele| ele.get_ac_pairs(freq))
-            .flat_map(|pairs| pairs.data())
-            .for_each(|pair| self.solver.insert_cplx_b(&pair));
+            .filter_map(extract)
+            .for_each(|triples| Self::stamp_entries(&mut self.solver, triples.as_slice(), &stamp));
+    }
+
+    /// Stamps every entry of one fixed-size contribution into the solver.
+    fn stamp_entries<E: Copy>(solver: &mut SO, entries: &[E], stamp: &impl Fn(&mut SO, E)) {
+        entries.iter().for_each(|&entry| stamp(solver, entry));
+    }
+
+    /// Stamps every element's fixed-size pair contribution into the solver.
+    fn stamp_pairs<T, const N: usize>(
+        &mut self,
+        extract: impl Fn(&Element) -> Option<Pairs<T, N>>,
+        stamp: impl Fn(&mut SO, (usize, T)),
+    ) where
+        T: Copy + Default,
+    {
+        self.elements
+            .iter()
+            .filter_map(extract)
+            .for_each(|pairs| Self::stamp_entries(&mut self.solver, pairs.as_slice(), &stamp));
+    }
+
+    /// Stamps every element's variable-length contribution into the solver.
+    fn stamp_items<T>(
+        &mut self,
+        extract: impl Fn(&Element) -> Option<Vec<T>>,
+        stamp: impl Fn(&mut SO, T),
+    ) {
+        self.elements
+            .iter()
+            .filter_map(extract)
+            .flatten()
+            .for_each(|item| stamp(&mut self.solver, item));
     }
 
     /// Adds GMIN and RSHUNT conductances from every node to ground
