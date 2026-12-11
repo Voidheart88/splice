@@ -16,6 +16,7 @@ reconciled with `notes/todo.md` (project priorities).
 - **B3 (blocked)** - depends on A5 (coupled-inductor branch indices).
 - **A5 (done)** - widened `Triples<T,16>`, `CoupledInductorsBundle` owns full 2x2 coupling, DC/OP path, coupled-owned marking, index-based inductor update.
 - **B3 (done)** - `SmallSignalParams` converted from `HashMap<String, _>` to `Vec<_>` with index-based lookup.
+- **B4 (done)** - adaptive solver selection via `SolverSelector` in `simulate()`, switches from hardcoded `FaerSolver` to `FaerSparseSolver` with automatic strategy.
   - Diode: companion current was stamped with the wrong sign (+I_eq
     instead of -I_eq); fixed, diode_series_dc now passes.
   - MOSFET: .model directives are now resolved (VTO/KP/LEVEL/L/W/GAMMA/PHI/
