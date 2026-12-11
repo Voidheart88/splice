@@ -34,7 +34,7 @@ pub enum SolverError {
     MatrixNonInvertible,
 }
 
-#[derive(Copy, Clone, ValueEnum, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Copy, Clone, ValueEnum, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Solvers {
     Rsparse,
     Nalgebra,

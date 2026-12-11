@@ -3,7 +3,7 @@
 //! These tests verify that the default `output()` implementation
 //! correctly transforms simulation results and calls `output_data()`.
 
-use crate::backends::{Backend, OutputData, RawBackend};
+use crate::backends::{Backend, BackendError, OutputData, RawBackend};
 use crate::models::{Unit, Variable};
 use crate::sim::simulation_result::{DcResult, Sim, SimulationResults};
 use crate::spot::Numeric;
@@ -11,6 +11,26 @@ use std::fs;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
+
+/// Test that to_backend_error converts io::Error to BackendError::IoError
+///
+/// **Mutation coverage**
+/// - `src/backends/mod.rs` — `to_backend_error`
+///   (kills mutant: `replace to_backend_error -> BackendError with Default::default()`)
+///
+/// This test verifies the error conversion function preserves the error message.
+#[test]
+fn test_to_backend_error_preserves_message() {
+    let io_error = std::io::Error::new(std::io::ErrorKind::NotFound, "test error message");
+    let backend_error = super::super::to_backend_error(io_error);
+
+    match backend_error {
+        BackendError::IoError(msg) => {
+            assert!(msg.contains("test error message"));
+        }
+        _ => panic!("Expected BackendError::IoError variant"),
+    }
+}
 
 /// Create a temporary directory for test output
 fn create_temp_dir() -> String {

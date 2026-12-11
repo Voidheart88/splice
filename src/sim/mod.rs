@@ -79,12 +79,13 @@
 //! - [`crate::models`] - Circuit element definitions
 
 pub(crate) mod commands;
-pub mod integration; // FIXME: Is this Pub necessary?
+pub mod integration;
 pub(crate) mod newton_armijo;
 pub(crate) mod newton_profiling;
-pub mod options; // FIXME: Is this Pub necessary?
-pub mod preparation; // FIXME: Is this Pub necessary?
-pub mod simulation_result; // FIXME: Is this Pub necessary?
+pub mod options;
+pub mod pipeline;
+pub mod preparation;
+pub mod simulation_result;
 
 mod ac;
 pub mod autotune; // FIXME: Is this Pub necessary?

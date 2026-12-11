@@ -194,6 +194,43 @@ pub trait Frontend {
     fn simulation(&self) -> Result<Simulation, FrontendError>;
 }
 
+impl TryFrom<&crate::cli::Cli> for Box<dyn Frontend> {
+    type Error = miette::Report;
+
+    /// Selects the frontend requested on the command line.
+    ///
+    /// # Errors
+    ///
+    /// Fails when no path was given, the file cannot be read, or the selected
+    /// frontend cannot be constructed.
+    fn try_from(cli: &crate::cli::Cli) -> Result<Self, Self::Error> {
+        let path = cli.path.as_ref().ok_or(crate::cli::CliError::NoPathGiven)?;
+
+        log::info!("Read schematic");
+
+        let frontend: Self = match cli.frontend {
+            Frontends::Spice => Box::new(SpiceFrontend::new(path.clone())),
+            Frontends::Yaml => Box::new(SerdeFrontend::try_new_from_path(
+                path.clone(),
+                serde::SerdeFormat::Yaml,
+            )?),
+            Frontends::Json => Box::new(SerdeFrontend::try_new_from_path(
+                path.clone(),
+                serde::SerdeFormat::Json,
+            )?),
+            Frontends::Network => {
+                let frontend = NetworkFrontend::new(8080)?;
+                log::info!("Network frontend started on port {}", frontend.get_port());
+                Box::new(frontend)
+            }
+            Frontends::Kicad => Box::new(KicadFrontend::new()),
+            Frontends::Select => SelectFrontend::try_from_path(path.clone())?,
+        };
+
+        Ok(frontend)
+    }
+}
+
 /// Looks up or creates a variable in a variable pool.
 ///
 /// This function checks the `var_map` `HashMap` for a variable with the name `inp`.

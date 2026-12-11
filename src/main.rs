@@ -30,62 +30,19 @@
 
 use clap::Parser;
 use log::info;
-use miette::{Diagnostic, Result};
+use miette::Result;
+
+use splice::backends::{Backend, Backends};
+use splice::cli::Cli;
+use splice::frontends::{Frontend, Frontends};
+use splice::sim::pipeline::SimulationRequest;
 use splice::sim::prepare_simulation;
-use thiserror::Error;
-
-use splice::backends::{
-    Backend, BackendError, Backends, CsvBackend, HtmlBackend, NetworkBackend, PlotBackend,
-    RawBackend,
-};
-use splice::frontends::serde::SerdeFormat;
-use splice::frontends::{
-    Frontend, Frontends, KicadFrontend, NetworkFrontend, SelectFrontend, SerdeFrontend,
-    SpiceFrontend,
-};
-use splice::sim::{SimulationCommand, SimulatorError, simulation_result::SimulationResults};
-use splice::solver::pipeline::{SolverInput, SolverOutput};
-use splice::solver::{FaerSolver, FaerSparseSolver, NalgebraSolver, RSparseSolver, Solvers};
-
-/// Splice CLI arguments
-#[derive(Parser)]
-#[command(version, about, long_about = None)]
-struct Cli {
-    #[arg(short, long, default_value = "select")]
-    frontend: Frontends,
-
-    #[arg(short, long, default_value = "faer-sparse")]
-    solver: Solvers,
-
-    #[arg(short, long, default_value = "error")]
-    verbose: log::Level,
-
-    #[arg(short, long, default_value = "csv")]
-    backend: Backends,
-
-    #[arg(long, default_value = "false")]
-    autotune: bool,
-
-    path: Option<String>,
-}
-
-/// Application-specific errors
-#[derive(Debug, Error, Diagnostic)]
-enum ApplicationError {
-    #[error("No Path given")]
-    #[diagnostic(help("try setting a path when using Splice in cli mode"))]
-    NoPathGiven,
-}
+use splice::sim::simulation_result::SimulationResults;
 
 /// Main entry point for the Splice CLI
 ///
 /// Follows the transformation pipeline pattern:
 /// CLI → Frontend → Simulation → Solver → Results → Backend → Output
-/// Wrap an I/O error as a backend error.
-fn to_backend_error(e: std::io::Error) -> BackendError {
-    BackendError::IoError(e.to_string())
-}
-
 fn main() -> Result<()> {
     let cli = Cli::parse();
     initialize_logging(cli.verbose)?;
@@ -98,11 +55,8 @@ fn main() -> Result<()> {
     let frontend: Box<dyn Frontend> = (&cli).try_into()?;
     let simulation = frontend.simulation()?;
     let prepared_sim = prepare_simulation(simulation, cli.autotune)?;
-    let results: SimulationResults = SimulationRequest(prepared_sim, cli.solver)
-        .try_into()
-        .map_err(|e: SimulatorError| miette::miette!(e))?;
-    let backend: Box<dyn Backend> =
-        BackendRequest(&cli, cli.path.as_deref().unwrap_or("")).try_into()?;
+    let results: SimulationResults = SimulationRequest(prepared_sim, cli.solver).try_into()?;
+    let backend: Box<dyn Backend> = (&cli).try_into()?;
     backend.output(results)?;
 
     info!("Finished without Errors");
@@ -118,155 +72,6 @@ fn initialize_logging(level: log::Level) -> Result<()> {
     Ok(())
 }
 
-/// Create Frontend from CLI arguments
-///
-/// # Transformation
-///
-/// `Cli + Path → Box<dyn Frontend>`
-///
-/// # Frontend Types
-///
-/// - **SPICE**: Parses SPICE netlist files
-/// - **YAML/JSON**: Parses serialized circuit descriptions
-/// - **KiCad**: Parses KiCad schematic files
-/// - **Network**: Receives circuits over TCP
-/// - **Select**: Auto-detects format from file extension
-impl TryFrom<&Cli> for Box<dyn Frontend> {
-    // FIXME: This belongs to the frontends module
-    type Error = miette::Report;
-
-    fn try_from(cli: &Cli) -> Result<Self> {
-        let path = cli.path.as_ref().ok_or(ApplicationError::NoPathGiven)?;
-
-        info!("Read schematic");
-
-        let frontend: Self = match cli.frontend {
-            Frontends::Spice => Box::new(SpiceFrontend::new(path.clone())),
-            Frontends::Yaml => Box::new(SerdeFrontend::try_new_from_path(
-                path.clone(),
-                SerdeFormat::Yaml,
-            )?),
-            Frontends::Json => Box::new(SerdeFrontend::try_new_from_path(
-                path.clone(),
-                SerdeFormat::Json,
-            )?),
-            Frontends::Network => {
-                let frontend = NetworkFrontend::new(8080)?;
-                info!("Network frontend started on port {}", frontend.get_port());
-                Box::new(frontend)
-            }
-            Frontends::Kicad => Box::new(KicadFrontend::new()),
-            Frontends::Select => SelectFrontend::try_from_path(path.clone())?,
-        };
-
-        Ok(frontend)
-    }
-}
-
-/// Run simulation with specified solver
-///
-/// # Transformation Pipeline
-///
-/// ```text
-/// Simulation → SolverInput → Simulator → SolverOutput → SimulationResults
-/// ```
-///
-/// # Solver Options
-///
-/// - **Rsparse**: Rust sparse matrix solver
-/// - **Nalgebra**: Dense linear algebra library
-/// - **Faer**: Fast Rust linear algebra
-/// - **FaerSparse**: Sparse variant of Faer
-struct SimulationRequest(splice::frontends::Simulation, Solvers); // FIXME: This belongs to the sim module
-
-impl TryFrom<SimulationRequest> for SimulationResults {
-    // FIXME: This belongs to the sim module
-    type Error = SimulatorError;
-
-    fn try_from(
-        SimulationRequest(simulation, solver_type): SimulationRequest,
-    ) -> Result<Self, Self::Error> {
-        info!("Simulate!");
-        eprintln!(
-            "DEBUG SimulationRequest: models.len() = {}",
-            simulation.models.len()
-        );
-
-        let command = simulation
-            .commands
-            .first()
-            .cloned()
-            .unwrap_or(SimulationCommand::Op);
-        let input = SolverInput::from_simulation(simulation.clone(), command, None);
-        let output = match solver_type {
-            Solvers::Rsparse => run_sim_pipeline::<RSparseSolver>(input),
-            Solvers::Nalgebra => run_sim_pipeline::<NalgebraSolver>(input),
-            Solvers::Faer => run_sim_pipeline::<FaerSolver>(input),
-            Solvers::FaerSparse => run_sim_pipeline::<FaerSparseSolver>(input),
-        }?;
-        let sim_result = output.into_simulation_result();
-
-        Ok(Self {
-            results: vec![sim_result],
-            options: simulation.options,
-        })
-    }
-}
-
-/// Generic solver pipeline runner
-fn run_sim_pipeline<T: splice::solver::Solver + 'static>(
-    input: SolverInput,
-) -> Result<SolverOutput, SimulatorError> {
-    use splice::sim::Simulator;
-    let mut simulator: Simulator<T> = Simulator::from(input.simulation);
-    let results = simulator.run()?;
-    let command = input.command;
-    Ok(SolverOutput::from_results(results)
-        .into_iter()
-        .next()
-        .unwrap_or_else(|| SolverOutput::failed(command, 0)))
-}
-
-/// Create Backend from CLI arguments
-///
-/// # Transformation
-///
-/// `Cli + Path → Box<dyn Backend>`
-///
-/// # Backend Types
-///
-/// - **CSV**: Writes results to CSV file
-/// - **Raw**: Writes raw binary data
-/// - **Plot**: Generates plots and saves to file
-/// - **Network**: Sends results over TCP connection
-struct BackendRequest<'a>(&'a Cli, &'a str);
-
-impl TryFrom<BackendRequest<'_>> for Box<dyn Backend> {
-    // FIXME: This belongs to the backends module
-    type Error = miette::Report;
-
-    fn try_from(BackendRequest(cli, path): BackendRequest<'_>) -> Result<Self> {
-        let backend: Self = match cli.backend {
-            Backends::Csv => Box::new(CsvBackend::new()),
-            Backends::Raw => Box::new(RawBackend::new("raw".into(), path.to_string())),
-            Backends::Plot => Box::new(PlotBackend::new("plots".into(), path.to_string())),
-            Backends::Network => {
-                let default_addr = "0.0.0.0:8081".to_string();
-                let addr = std::env::var("SPLICE_NETWORK_ADDR").unwrap_or(default_addr);
-                let listener = std::net::TcpListener::bind(&addr).map_err(to_backend_error)?;
-                let (stream, _) = listener.accept().map_err(to_backend_error)?;
-                Box::new(NetworkBackend::new(stream))
-            }
-            Backends::Html => Box::new(HtmlBackend::new(
-                "reports".into(),
-                format!("Simulation Report: {}", path),
-            )),
-        };
-
-        Ok(backend)
-    }
-}
-
 // ============================================================================
 // Tests for main.rs mutants
 // ============================================================================
@@ -275,6 +80,9 @@ impl TryFrom<BackendRequest<'_>> for Box<dyn Backend> {
 mod tests {
     // FIXME: ALL of this belongs to the tests module you broke testing code with this!!!
     use super::*;
+    use splice::cli::Cli;
+    use splice::sim::pipeline::SimulationRequest;
+    use splice::solver::Solvers;
 
     /// Test that initialize_logging actually calls simple_logger::init_with_level
     ///
@@ -353,26 +161,6 @@ mod tests {
             should_run_network_loop,
             "Network loop SHOULD run when both frontend and backend are Network"
         );
-    }
-
-    /// Test that to_backend_error converts io::Error to BackendError::IoError
-    ///
-    /// **Mutation coverage**
-    /// - `src/main.rs:85:1` — `to_backend_error`
-    ///   (kills mutant: `replace to_backend_error -> BackendError with Default::default()`)
-    ///
-    /// This test verifies the error conversion function preserves the error message.
-    #[test]
-    fn test_to_backend_error_preserves_message() {
-        let io_error = std::io::Error::new(std::io::ErrorKind::NotFound, "test error message");
-        let backend_error = to_backend_error(io_error);
-
-        match backend_error {
-            BackendError::IoError(msg) => {
-                assert!(msg.contains("test error message"));
-            }
-            _ => panic!("Expected BackendError::IoError variant"),
-        }
     }
 
     /// Test SimulationRequest try_from actually runs simulation (not default)

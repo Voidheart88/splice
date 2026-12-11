@@ -40,6 +40,9 @@
 // Public API module
 pub mod api;
 
+// CLI definition - public for the binary
+pub mod cli;
+
 // Internal modules - public for CLI but hidden from docs
 #[doc(hidden)]
 pub mod backends;

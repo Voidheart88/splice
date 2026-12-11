@@ -145,5 +145,43 @@ pub trait Backend {
     }
 }
 
+/// Wrap an I/O error as a backend error.
+fn to_backend_error(e: std::io::Error) -> BackendError {
+    BackendError::IoError(e.to_string())
+}
+
+impl TryFrom<&crate::cli::Cli> for Box<dyn Backend> {
+    type Error = miette::Report;
+
+    /// Selects the backend requested on the command line.
+    ///
+    /// # Errors
+    ///
+    /// Fails when the backend cannot be constructed (e.g. the network
+    /// listener cannot bind or accept a connection).
+    fn try_from(cli: &crate::cli::Cli) -> Result<Self, Self::Error> {
+        let path = cli.path.as_deref().unwrap_or("");
+
+        let backend: Self = match cli.backend {
+            Backends::Csv => Box::new(CsvBackend::new()),
+            Backends::Raw => Box::new(RawBackend::new("raw".into(), path.to_string())),
+            Backends::Plot => Box::new(PlotBackend::new("plots".into(), path.to_string())),
+            Backends::Network => {
+                let default_addr = "0.0.0.0:8081".to_string();
+                let addr = std::env::var("SPLICE_NETWORK_ADDR").unwrap_or(default_addr);
+                let listener = std::net::TcpListener::bind(&addr).map_err(to_backend_error)?;
+                let (stream, _) = listener.accept().map_err(to_backend_error)?;
+                Box::new(NetworkBackend::new(stream))
+            }
+            Backends::Html => Box::new(HtmlBackend::new(
+                "reports".into(),
+                format!("Simulation Report: {}", path),
+            )),
+        };
+
+        Ok(backend)
+    }
+}
+
 #[cfg(test)]
 mod tests;
