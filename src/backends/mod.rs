@@ -151,7 +151,7 @@ fn to_backend_error(e: std::io::Error) -> BackendError {
 }
 
 impl TryFrom<&crate::cli::Cli> for Box<dyn Backend> {
-    type Error = miette::Report;
+    type Error = crate::error::SpliceError;
 
     /// Selects the backend requested on the command line.
     ///

@@ -43,6 +43,9 @@ pub mod api;
 // CLI definition - public for the binary
 pub mod cli;
 
+// Unified pipeline error type
+pub mod error;
+
 // Internal modules - public for CLI but hidden from docs
 #[doc(hidden)]
 pub mod backends;
@@ -60,6 +63,7 @@ pub mod spot;
 
 // Re-export the minimal public API
 pub use api::*;
+pub use error::SpliceError;
 pub use models::Element;
 pub use spot::ComplexNumeric;
 pub use spot::Numeric;

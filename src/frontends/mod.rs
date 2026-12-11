@@ -52,10 +52,6 @@ pub enum FrontendError {
 
     #[error("Parse Error \n{0}")]
     #[diagnostic(help("Check Element"))]
-    PestError(String),
-
-    #[error("Parse Error")]
-    #[diagnostic(help("Check Element"))]
     ParseError(String),
 
     #[error("Parse Command Error")]
@@ -195,7 +191,7 @@ pub trait Frontend {
 }
 
 impl TryFrom<&crate::cli::Cli> for Box<dyn Frontend> {
-    type Error = miette::Report;
+    type Error = crate::error::SpliceError;
 
     /// Selects the frontend requested on the command line.
     ///

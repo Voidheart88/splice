@@ -521,11 +521,20 @@ pub use crate::spot::Numeric;
 // simulate() - Main Entry Point
 // ============================================================================
 
-/// Build the public error reported when the solver fails to converge.
-fn convergence_error() -> SimError {
-    SimError::Convergence {
-        max_iterations: crate::spot::MAXITER,
-        tolerance: crate::spot::VECTOL,
+impl From<sim::SimulatorError> for SimError {
+    fn from(error: sim::SimulatorError) -> Self {
+        use sim::SimulatorError as E;
+        match error {
+            E::NonConvergentMaxIter { max_iter, tol } => Self::Convergence {
+                max_iterations: max_iter,
+                tolerance: tol,
+            },
+            E::BackendError(solver_error) => Self::Solver(format!("{solver_error}")),
+            E::VoltageSourceNotFound(name) => {
+                Self::InvalidConfiguration(format!("Voltage source {name} not found"))
+            }
+            E::CircuitError(message) => Self::InvalidConfiguration(message),
+        }
     }
 }
 
@@ -581,19 +590,11 @@ pub fn simulate(schematic: &Schematic, options: &SimOptions) -> Result<SimResult
     // Create simulator
     let mut simulator: sim::Simulator<FaerSolver> = sim::Simulator::from(simulation);
 
-    // Run simulation
-    match simulator.run() {
-        Ok(results) => Ok(SimResults { results }),
-        Err(e) => {
-            // Convert internal error to public SimError
-            let error_str = format!("{:?}", e);
-            if error_str.contains("converge") || error_str.contains("iteration") {
-                Err(convergence_error())
-            } else {
-                Err(SimError::Solver(error_str))
-            }
-        }
-    }
+    // Run simulation and convert stage errors into the public error type
+    simulator
+        .run()
+        .map(|results| SimResults { results })
+        .map_err(SimError::from)
 }
 
 // FIXME: Again you made tests in the wrong place. Use the tests folder for this!!!
@@ -945,59 +946,49 @@ mod tests {
         // nodes are saved, but both cases may succeed depending on the circuit.
     }
 
-    /// Test `simulate()` error classification logic
+    /// Test `SimError` conversion from `SimulatorError`
     ///
-    /// **Given** error strings from solver
-    /// **When** classifying errors
-    /// **Then** errors with "converge" OR "iteration" are classified as Convergence
+    /// **Given** each `SimulatorError` variant
+    /// **When** converted into the public `SimError` via `From`
+    /// **Then** the matching public variant is produced with preserved details
     ///
     /// **Mutation coverage**
-    /// - `src/api.rs` — `simulate`
-    ///   (kills mutant: `replace || with && in simulate` at line 538)
-    ///   The mutant changes:
-    ///   `error_str.contains("converge") || error_str.contains("iteration")`
-    ///   to:
-    ///   `error_str.contains("converge") && error_str.contains("iteration")`
-    ///   An error with only "converge" (not "iteration") would be misclassified.
+    /// - `src/api.rs` - `<SimError as From<SimulatorError>>::from`
+    ///   (kills match-arm deletions and field substitutions)
     #[test]
-    fn test_simulate_error_classification_logic() {
-        // Test the error classification logic directly
-        // The || to && mutant would require BOTH keywords
+    fn test_simulate_error_conversion() {
+        // Given: a non-convergence error with iteration details
+        let err = SimError::from(sim::SimulatorError::NonConvergentMaxIter {
+            max_iter: 100,
+            tol: 1e-3,
+        });
+        // Then: mapped to Convergence preserving the details
+        match err {
+            SimError::Convergence {
+                max_iterations,
+                tolerance,
+            } => {
+                assert_eq!(max_iterations, 100);
+                assert_eq!(tolerance, 1e-3);
+            }
+            _ => panic!("expected Convergence"),
+        }
 
-        // Given: error string with only "converge" (not "iteration")
-        let converge_only = "failed to converge after 100 iterations";
-        // When: checking classification (simulating the if condition)
-        let should_be_convergence =
-            converge_only.contains("converge") || converge_only.contains("iteration");
-        // Then: should be classified as convergence
-        assert!(
-            should_be_convergence,
-            "Error with 'converge' should be classified as Convergence"
-        );
+        // Given: a solver backend error
+        let err = SimError::from(sim::SimulatorError::BackendError(
+            solver::SolverError::MatrixNonInvertible,
+        ));
+        // Then: mapped to Solver
+        assert!(matches!(err, SimError::Solver(_)));
 
-        // Given: error string with only "iteration" (not "converge")
-        let iteration_only = "maximum iteration count exceeded";
-        // When: checking classification
-        let should_be_convergence =
-            iteration_only.contains("converge") || iteration_only.contains("iteration");
-        // Then: should be classified as convergence
-        assert!(
-            should_be_convergence,
-            "Error with 'iteration' should be classified as Convergence"
-        );
+        // Given: a missing voltage source
+        let err = SimError::from(sim::SimulatorError::VoltageSourceNotFound("V1".into()));
+        // Then: mapped to InvalidConfiguration
+        assert!(matches!(err, SimError::InvalidConfiguration(_)));
 
-        // Given: error string with neither keyword
-        let other_error = "matrix is singular";
-        // When: checking classification
-        let should_be_convergence =
-            other_error.contains("converge") || other_error.contains("iteration");
-        // Then: should NOT be classified as convergence
-        assert!(
-            !should_be_convergence,
-            "Error without keywords should NOT be classified as Convergence"
-        );
-
-        // The mutant (&& instead of ||) would fail the first two assertions
-        // because it requires BOTH keywords to be present
+        // Given: a generic circuit error
+        let err = SimError::from(sim::SimulatorError::CircuitError("bad".into()));
+        // Then: mapped to InvalidConfiguration
+        assert!(matches!(err, SimError::InvalidConfiguration(_)));
     }
 }

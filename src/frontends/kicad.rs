@@ -159,7 +159,7 @@ impl KicadFrontend {
         File::open(&self.pth)?.read_to_string(&mut content)?;
 
         let parse_result = KicadParser::parse(Rule::KICAD_SCH, &content)
-            .map_err(|e| FrontendError::PestError(e.to_string()))?
+            .map_err(|e| FrontendError::ParseError(e.to_string()))?
             .next()
             .ok_or_else(|| FrontendError::ParseError("Empty or invalid KiCad schematic".into()))?;
 

@@ -1,6 +1,6 @@
 # Data Transformation Pipeline Refactor
 
-**Status:** Stages 1-2 implemented
+**Status:** Stages 1, 2 and 4 implemented; Stages 3 and 5 open
 **Declared pipeline:** `CLI → Frontend → Simulation → Solver → Results → Backend → Output`
 
 ## Design principles

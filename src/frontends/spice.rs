@@ -255,7 +255,7 @@ impl SpiceFrontend {
         };
         let parse_result = SpiceParser::parse(Rule::SPICE, &circuit_string)
             .map_err(|e| {
-                FrontendError::PestError(format!("Parse error in included file '{path_str}': {e}"))
+                FrontendError::ParseError(format!("Parse error in included file '{path_str}': {e}"))
             })?
             .next()
             .ok_or_else(empty_error)?;
@@ -976,7 +976,7 @@ impl SpiceFrontend {
 
 impl From<pest::error::Error<Rule>> for FrontendError {
     fn from(value: pest::error::Error<Rule>) -> Self {
-        Self::PestError(format!("{value}"))
+        Self::ParseError(format!("{value}"))
     }
 }
 
