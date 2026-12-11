@@ -7,28 +7,35 @@ reconciled with `notes/todo.md` (project priorities).
 ## Progress
 
 - **A1 (in progress)** -
-  - Diode: companion current was stamped with the wrong sign (`+I_eq`
-    instead of `-I_eq`); fixed, `diode_series_dc` now passes.
-  - MOSFET: `.model` directives are now resolved (VTO/KP/LEVEL/L/W/GAMMA/PHI/
-    THETA/DELTA), polarity comes from NMOS/PMOS, `KP·W/L` is applied, and the
+  - Diode: companion current was stamped with the wrong sign (+I_eq
+    instead of -I_eq); fixed, diode_series_dc now passes.
+  - MOSFET: .model directives are now resolved (VTO/KP/LEVEL/L/W/GAMMA/PHI/
+    THETA/DELTA), polarity comes from NMOS/PMOS, KP*W/L is applied, and the
     triode/saturation transition is continuous (clamped Vds). Level-1 NMOS
     error dropped from 22% to 0.9%.
   - BJT: the Jacobian used junction conductances where it needs the
-    β-scaled transport conductances; fixed. Newton still limit-cycles for
+    beta-scaled transport conductances; fixed. Newton still limit-cycles for
     resistor-loaded BJT circuits - open.
-  - ngspice correctness: 13 → 14 passed, 2 xpassed (switch ON, diode series).
+  - ngspice correctness: 13 -> 14 passed, 2 xpassed (switch ON, diode series).
   - Open: BJT limit cycle, JFET gate diode, MOSFET LEVEL=2 convergence,
     remaining accuracy deltas (temperature defaults, LEVEL=3).
-
-## Guiding constraints from `notes/todo.md`
-
-- **Model feature parity with ngspice** is marked *Critical* (6-9 weeks).
-- **MCP integration** is marked *High* (2-3 weeks) and needs trustworthy accuracy first.
-- Open next steps: `.step` sweeps, `.tran UIC`, BJT/MOSFET `.model` support.
-- `.subckt` / `.model` parsing and the data-transformation pattern are already done.
-
-The opportunities below are sequenced so the ngspice correctness suite becomes a
-reliable acceptance gate before large model work starts.
+- **B1 (done, branch efactor/solver-typestate)** - 68ae245.
+  - Added src/solver/system.rs: pure LinearSystem (A/b/complex stamps,
+    esidual_norm(), mark()/truncate() for base reuse) and
+    SolverState<SO, State> typestate (Uninitialized -> PatternReady via
+    with_pattern()); solve methods exist only on PatternReady.
+  - Solver trait gained default solve_system/solve_cplx_system; backends unchanged.
+  - Simulator holds SolverState<SO, PatternReady>; pattern initialized once in
+    From<Simulation> (init_solver removed).
+  - Pure assembly: ssemble_constant/op/tran_base/ac. Newton/Armijo builds pure
+    LinearSystems and evaluates residuals via LinearSystem::residual_norm()
+    (no solver mutation during line search). TRAN reuses a base system per timestep
+    and fast-paths linear circuits with a single solve. op.rs delegates to ind_op.
+  - Gates: 774 lib + 1 bin + 21 integration tests pass; clippy nursery/fmt/ci.py clean.
+  - ngspice correctness (release): 15/27 passed, 0 xfailed, 2 xpassed, 12 failed
+    (no regression vs baseline).
+- **B2 (done)** - e531dc1 (generic stamping helpers).
+- **B3 (blocked)** - index-keyed state depends on A5 (coupled-inductor branch indices).
 
 ---
 
