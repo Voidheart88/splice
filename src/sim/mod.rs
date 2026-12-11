@@ -775,20 +775,62 @@ const fn get_vsource_value(element: &mut Element) -> Option<Numeric> {
 }
 
 /// Small-signal parameters extracted from nonlinear devices
+/// Uses index-based lookup instead of string-keyed HashMap for better performance.
+/// The index corresponds to the element's position in the simulator's elements vector.
 pub(crate) struct SmallSignalParams {
-    pub(crate) diode_g: HashMap<String, Numeric>,
-    pub(crate) diode_c: HashMap<String, Numeric>, // Junction + diffusion capacitance
-    pub(crate) bjt_params: HashMap<String, BJTACParams>,
-    pub(crate) mos_params: HashMap<String, MOSFETACParams>,
+    pub(crate) diode_g: Vec<Numeric>,
+    pub(crate) diode_c: Vec<Numeric>, // Junction + diffusion capacitance
+    pub(crate) bjt_params: Vec<BJTACParams>,
+    pub(crate) mos_params: Vec<MOSFETACParams>,
 }
 
 impl SmallSignalParams {
     pub(crate) fn new() -> Self {
         Self {
-            diode_g: HashMap::new(),
-            diode_c: HashMap::new(),
-            bjt_params: HashMap::new(),
-            mos_params: HashMap::new(),
+            diode_g: Vec::new(),
+            diode_c: Vec::new(),
+            bjt_params: Vec::new(),
+            mos_params: Vec::new(),
+        }
+    }
+
+    /// Get diode conductance by index
+    pub(crate) fn get_diode_g(&self, idx: usize) -> Numeric {
+        self.diode_g.get(idx).copied().unwrap_or(0.0)
+    }
+
+    /// Get diode capacitance by index
+    pub(crate) fn get_diode_c(&self, idx: usize) -> Numeric {
+        self.diode_c.get(idx).copied().unwrap_or(0.0)
+    }
+
+    /// Get BJT AC parameters by index
+    pub(crate) fn get_bjt_params(&self, idx: usize) -> Option<&BJTACParams> {
+        self.bjt_params.get(idx)
+    }
+
+    /// Get MOSFET AC parameters by index
+    pub(crate) fn get_mos_params(&self, idx: usize) -> Option<&MOSFETACParams> {
+        self.mos_params.get(idx)
+    }
+
+    /// Extend vectors to accommodate a new element at the given index
+    pub(crate) fn extend_to_capacity(&mut self, idx: usize) {
+        let diode_g_len = self.diode_g.len();
+        if idx >= diode_g_len {
+            self.diode_g.resize(idx + 1, 0.0);
+        }
+        let diode_c_len = self.diode_c.len();
+        if idx >= diode_c_len {
+            self.diode_c.resize(idx + 1, 0.0);
+        }
+        let bjt_len = self.bjt_params.len();
+        if idx >= bjt_len {
+            self.bjt_params.resize(idx + 1, BJTACParams::default());
+        }
+        let mos_len = self.mos_params.len();
+        if idx >= mos_len {
+            self.mos_params.resize(idx + 1, MOSFETACParams::default());
         }
     }
 }

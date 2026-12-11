@@ -26,7 +26,7 @@ impl TransistorType {
 }
 
 /// Small-signal hybrid-π parameters for AC analysis
-#[derive(Debug, Clone, PartialEq, PartialOrd)]
+#[derive(Debug, Clone, PartialEq, PartialOrd, Default)]
 pub struct BJTACParams {
     pub gm: Numeric,  // Transconductance
     pub gpi: Numeric, // Base-emitter conductance (1/r_π)

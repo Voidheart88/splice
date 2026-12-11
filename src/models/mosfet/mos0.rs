@@ -59,7 +59,7 @@ fn overlap_capacitance(cg_per_meter: Option<Numeric>, width: Numeric) -> Numeric
 }
 
 /// Small-signal parameters for MOSFET AC analysis
-#[derive(Debug, Clone, PartialEq, PartialOrd)]
+#[derive(Debug, Clone, PartialEq, PartialOrd, Default)]
 pub struct MOSFETACParams {
     pub gm: Numeric,  // Transconductance
     pub gds: Numeric, // Output conductance (drain-source)

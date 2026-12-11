@@ -142,7 +142,10 @@ fn extract_small_signal_parameters<SO: Solver>(
     simulation
         .elements
         .iter()
-        .for_each(|element| process_element_for_small_signal(element, op_voltages, &mut params));
+        .enumerate()
+        .for_each(|(idx, element)| {
+            process_element_for_small_signal(element, op_voltages, &mut params, idx)
+        });
 
     Ok(params)
 }
@@ -152,6 +155,7 @@ fn process_element_for_small_signal(
     element: &crate::models::Element,
     op_voltages: &std::collections::HashMap<std::sync::Arc<str>, Numeric>,
     params: &mut crate::sim::SmallSignalParams,
+    idx: usize,
 ) {
     match element {
         crate::models::Element::Diode(diode) => {
@@ -159,8 +163,9 @@ fn process_element_for_small_signal(
                 return;
             };
             let (g_d, c_d) = extract_diode_params(diode, v_d);
-            params.diode_g.insert(diode.name().to_string(), g_d);
-            params.diode_c.insert(diode.name().to_string(), c_d);
+            params.extend_to_capacity(idx);
+            params.diode_g[idx] = g_d;
+            params.diode_c[idx] = c_d;
         }
 
         crate::models::Element::Bjt0(bjt) => {
@@ -168,7 +173,8 @@ fn process_element_for_small_signal(
                 return;
             };
             let ac_params = extract_bjt_params(bjt, v_be, v_ce);
-            params.bjt_params.insert(bjt.name().to_string(), ac_params);
+            params.extend_to_capacity(idx);
+            params.bjt_params[idx] = ac_params;
         }
 
         crate::models::Element::Bjt1(_) => {
@@ -182,7 +188,8 @@ fn process_element_for_small_signal(
             };
             let v_bs = 0.0; // Assume body connected to source
             let ac_params = extract_mosfet_params(mos, v_gs, v_ds, v_bs);
-            params.mos_params.insert(mos.name().to_string(), ac_params);
+            params.extend_to_capacity(idx);
+            params.mos_params[idx] = ac_params;
         }
 
         _ => {} // Linear devices don't need linearization
@@ -249,7 +256,8 @@ fn linearize_circuit_for_ac<SO: Solver>(
     simulation
         .elements
         .iter_mut()
-        .try_for_each(|element| linearize_element_for_ac(element, params))?;
+        .enumerate()
+        .try_for_each(|(idx, element)| linearize_element_for_ac(element, params, idx))?;
 
     Ok(())
 }
@@ -258,18 +266,17 @@ fn linearize_circuit_for_ac<SO: Solver>(
 fn linearize_element_for_ac(
     element: &mut crate::models::Element,
     params: &crate::sim::SmallSignalParams,
+    idx: usize,
 ) -> Result<(), SimulatorError> {
     match element {
         crate::models::Element::Diode(diode) => {
-            let name = diode.name().to_string();
-            let g = params.diode_g.get(&name).copied().unwrap_or(0.0);
-            let c = params.diode_c.get(&name).copied().unwrap_or(0.0);
+            let g = params.get_diode_g(idx);
+            let c = params.get_diode_c(idx);
             diode.set_ac_mode(g, c);
         }
 
         crate::models::Element::Bjt0(bjt) => {
-            let name = bjt.name().to_string();
-            if let Some(p) = params.bjt_params.get(&name) {
+            if let Some(p) = params.get_bjt_params(idx) {
                 bjt.set_ac_mode(p.clone());
             }
         }
@@ -279,8 +286,7 @@ fn linearize_element_for_ac(
         }
 
         crate::models::Element::Mos0(mos) => {
-            let name = mos.name().to_string();
-            if let Some(p) = params.mos_params.get(&name) {
+            if let Some(p) = params.get_mos_params(idx) {
                 mos.set_ac_mode(p.clone());
             }
         }
