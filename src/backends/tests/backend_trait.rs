@@ -73,7 +73,6 @@ fn test_backend_output_op_analysis() {
     let backend = RawBackend::new(dir.clone(), "test_op".into());
 
     let results = SimulationResults {
-        options: vec![],
         results: vec![Sim::Op(vec![
             (test_var("V1", Unit::Volt, 0), 5.0),
             (test_var("V2", Unit::Volt, 1), 3.3),
@@ -121,7 +120,6 @@ fn test_backend_output_tran_analysis() {
     let backend = RawBackend::new(dir.clone(), "test_tran".into());
 
     let results = SimulationResults {
-        options: vec![],
         results: vec![Sim::Tran(vec![
             (0.0, vec![(test_var("Vout", Unit::Volt, 0), 0.0)]),
             (0.001, vec![(test_var("Vout", Unit::Volt, 0), 1.0)]),
@@ -171,7 +169,6 @@ fn test_backend_output_ac_analysis() {
 
     use num::Complex;
     let results = SimulationResults {
-        options: vec![],
         results: vec![Sim::Ac(vec![
             (
                 100.0,
@@ -228,7 +225,6 @@ fn test_backend_output_dc_analysis() {
     let backend = RawBackend::new(dir.clone(), "test_dc".into());
 
     let results = SimulationResults {
-        options: vec![],
         results: vec![Sim::Dc(DcResult {
             parameter: Arc::from("V1"),
             values: vec![0.0, 1.0, 2.0],
@@ -281,10 +277,7 @@ fn test_backend_output_empty_results() {
     let dir = create_temp_dir();
     let backend = RawBackend::new(dir, "test_empty".into());
 
-    let results = SimulationResults {
-        options: vec![],
-        results: vec![],
-    };
+    let results = SimulationResults { results: vec![] };
 
     // When: output() is called
     let output_result = backend.output(results);
@@ -313,7 +306,6 @@ fn test_backend_output_multiple_analyses() {
 
     use num::Complex;
     let results = SimulationResults {
-        options: vec![],
         results: vec![
             Sim::Op(vec![(test_var("V1", Unit::Volt, 0), 5.0)]),
             Sim::Tran(vec![
@@ -366,7 +358,6 @@ fn test_backend_output_writes_actual_data() {
 
     let expected_value: Numeric = 42.0;
     let results = SimulationResults {
-        options: vec![],
         results: vec![Sim::Op(vec![(
             test_var("Vtest", Unit::Volt, 0),
             expected_value,

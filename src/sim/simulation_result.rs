@@ -3,7 +3,6 @@ use std::sync::Arc;
 use num::Complex;
 use serde::Serialize;
 
-use super::options::SimulationOption;
 use crate::models::Variable;
 use crate::spot::Numeric;
 
@@ -127,8 +126,13 @@ impl Serialize for Sim {
 
 #[derive(Debug, Clone, PartialEq, Default, Serialize)]
 pub struct SimulationResults {
-    pub options: Vec<SimulationOption>,
     pub results: Vec<Sim>,
+}
+
+impl From<Vec<Sim>> for SimulationResults {
+    fn from(results: Vec<Sim>) -> Self {
+        Self { results }
+    }
 }
 
 impl SimulationResults {

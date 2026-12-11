@@ -1,6 +1,6 @@
 # Data Transformation Pipeline Refactor
 
-**Status:** Stage 1 implemented (Cli → src/cli.rs, frontend/backend/sim conversions moved to their modules)
+**Status:** Stages 1-2 implemented
 **Declared pipeline:** `CLI → Frontend → Simulation → Solver → Results → Backend → Output`
 
 ## Design principles

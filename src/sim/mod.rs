@@ -247,14 +247,7 @@ impl<SO: Solver> Simulator<SO> {
             .map(|com| self.execute_command(com))
             .collect::<Result<Vec<_>, _>>()?;
 
-        Ok(SimulationResults {
-            results: results_vec,
-            // FIXME: This Clone is expensive. Since the options are part of the
-            // simulation and are necessary in later stages (like output), this
-            // Object should be part of the data transformation and should not
-            // be used after this point.
-            options: self.options.clone(),
-        })
+        Ok(results_vec.into())
     }
 
     fn init_solver(&mut self) -> Result<(), SimulatorError> {

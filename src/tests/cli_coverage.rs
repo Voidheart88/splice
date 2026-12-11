@@ -287,64 +287,22 @@ V1 in 0 5
     }
 }
 
-/// Helper function to run simulation with a specific solver
-/// This mimics the logic in run_sim_pipeline from main.rs
+/// Helper function to run a simulation with a specific solver.
+/// Delegates to the library's simulation pipeline.
 fn run_simulation(
     simulation: crate::frontends::Simulation,
     solver: Solvers,
 ) -> Result<Sim, crate::sim::SimulatorError> {
-    use crate::sim::{SimulationCommand, Simulator};
-    use crate::solver::pipeline::SolverInput;
+    use crate::sim::SimulatorError;
+    use crate::sim::pipeline::SimulationRequest;
+    use crate::sim::simulation_result::SimulationResults;
 
-    let command = simulation
-        .commands
-        .first()
-        .cloned()
-        .unwrap_or(SimulationCommand::Op);
-    let input = SolverInput::from_simulation(simulation, command.clone(), None);
-
-    match solver {
-        Solvers::Rsparse => {
-            use crate::solver::RSparseSolver;
-            let mut simulator: Simulator<RSparseSolver> = Simulator::from(input.simulation);
-            let results = simulator.run()?;
-            let output = crate::solver::pipeline::SolverOutput::from_results(results)
-                .into_iter()
-                .next()
-                .unwrap_or_else(|| crate::solver::pipeline::SolverOutput::failed(command, 0));
-            Ok(output.into_simulation_result())
-        }
-        Solvers::Nalgebra => {
-            use crate::solver::NalgebraSolver;
-            let mut simulator: Simulator<NalgebraSolver> = Simulator::from(input.simulation);
-            let results = simulator.run()?;
-            let output = crate::solver::pipeline::SolverOutput::from_results(results)
-                .into_iter()
-                .next()
-                .unwrap_or_else(|| crate::solver::pipeline::SolverOutput::failed(command, 0));
-            Ok(output.into_simulation_result())
-        }
-        Solvers::Faer => {
-            use crate::solver::FaerSolver;
-            let mut simulator: Simulator<FaerSolver> = Simulator::from(input.simulation);
-            let results = simulator.run()?;
-            let output = crate::solver::pipeline::SolverOutput::from_results(results)
-                .into_iter()
-                .next()
-                .unwrap_or_else(|| crate::solver::pipeline::SolverOutput::failed(command, 0));
-            Ok(output.into_simulation_result())
-        }
-        Solvers::FaerSparse => {
-            use crate::solver::FaerSparseSolver;
-            let mut simulator: Simulator<FaerSparseSolver> = Simulator::from(input.simulation);
-            let results = simulator.run()?;
-            let output = crate::solver::pipeline::SolverOutput::from_results(results)
-                .into_iter()
-                .next()
-                .unwrap_or_else(|| crate::solver::pipeline::SolverOutput::failed(command, 0));
-            Ok(output.into_simulation_result())
-        }
-    }
+    let results: SimulationResults = SimulationRequest(simulation, solver).try_into()?;
+    results
+        .results
+        .into_iter()
+        .next()
+        .ok_or_else(|| SimulatorError::CircuitError("simulation returned no results".to_string()))
 }
 
 // ============================================================================

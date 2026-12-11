@@ -6,7 +6,7 @@
 //! # Transformation Pipeline
 //!
 //! ```text
-//! Simulation → SolverInput → [Simulator::run()] → SolverOutput → Results
+//! Simulation → SolverInput → [Simulator::run()] → SolverOutput → SimulationResults
 //! ```
 //!
 //! # Example
@@ -15,11 +15,9 @@
 //!
 //! ```ignore
 //! # use splice::frontends::Simulation;
-//! # use splice::sim::commands::SimulationCommand;
 //! # use splice::solver::pipeline::{SolverInput, SolverOutput};
 //! let simulation: Simulation = /* ... */;
-//! let command = SimulationCommand::Op;
-//! let input = SolverInput::from_simulation(simulation, command, None);
+//! let input = SolverInput::from_simulation(simulation);
 //!
 //! // Run through simulator (existing API)
 //! // let results = simulator.run()?;
@@ -29,10 +27,7 @@
 //! ```
 
 use crate::frontends::Simulation;
-use crate::sim::commands::SimulationCommand;
-use crate::sim::simulation_result::{DcResult, Sim, SimulationResults};
-use crate::spot::Numeric;
-use nalgebra::DVector;
+use crate::sim::simulation_result::{Sim, SimulationResults};
 
 /// Solver input data structure
 ///
@@ -42,30 +37,16 @@ use nalgebra::DVector;
 /// # Fields
 ///
 /// * `simulation` - The simulation to execute
-/// * `command` - Current simulation command being executed
-/// * `previous_solution` - Solution from previous timestep (for transient)
 #[derive(Debug, Clone)]
 pub struct SolverInput {
-    /// The simulation containing elements, variables, and options
+    /// The simulation containing elements, variables, commands and options
     pub simulation: Simulation,
-    /// Current simulation command
-    pub command: SimulationCommand,
-    /// Previous solution (for transient analysis)
-    pub previous_solution: Option<DVector<Numeric>>,
 }
 
 impl SolverInput {
-    /// Create solver input from simulation and command
-    pub const fn from_simulation(
-        simulation: Simulation,
-        command: SimulationCommand,
-        previous_solution: Option<DVector<Numeric>>,
-    ) -> Self {
-        Self {
-            simulation,
-            command,
-            previous_solution,
-        }
+    /// Create solver input from a simulation
+    pub const fn from_simulation(simulation: Simulation) -> Self {
+        Self { simulation }
     }
 
     /// Get the number of variables
@@ -82,58 +63,41 @@ impl SolverInput {
 /// # Fields
 ///
 /// * `result` - Simulation result for one command
-/// * `iterations` - Number of Newton iterations performed (placeholder)
-/// * `converged` - Whether the solver converged (placeholder)
 #[derive(Debug, Clone)]
 pub struct SolverOutput {
     /// Simulation result
     pub result: Sim,
-    /// Number of Newton iterations (currently placeholder)
-    pub iterations: usize,
-    /// Whether solver converged (currently placeholder)
-    pub converged: bool,
 }
 
 impl SolverOutput {
-    /// Create solver output from simulation results
+    /// Create solver outputs from simulation results
     pub fn from_results(results: SimulationResults) -> Vec<Self> {
         results
             .results
             .into_iter()
-            .map(|result| Self {
-                result,
-                iterations: 0,   // Placeholder - would need to track in Simulator
-                converged: true, // Placeholder - would need to track in Simulator
-            })
+            .map(|result| Self { result })
             .collect()
     }
 
     /// Create a new solver output
-    pub const fn new(result: Sim, iterations: usize, converged: bool) -> Self {
-        Self {
-            result,
-            iterations,
-            converged,
-        }
-    }
-
-    /// Create a failed solver output
-    pub fn failed(command: SimulationCommand, iterations: usize) -> Self {
-        let result = match command {
-            SimulationCommand::Op => Sim::Op(vec![]),
-            SimulationCommand::Dc(..) => Sim::Dc(DcResult::default()),
-            SimulationCommand::Ac(..) => Sim::Ac(vec![]),
-            SimulationCommand::Tran(..) => Sim::Tran(vec![]),
-        };
-        Self {
-            result,
-            iterations,
-            converged: false,
-        }
+    pub const fn new(result: Sim) -> Self {
+        Self { result }
     }
 
     /// Convert solver output into simulation result
     pub fn into_simulation_result(self) -> Sim {
         self.result
+    }
+}
+
+impl From<Vec<SolverOutput>> for SimulationResults {
+    /// Collects solver outputs back into simulation results.
+    fn from(outputs: Vec<SolverOutput>) -> Self {
+        Self {
+            results: outputs
+                .into_iter()
+                .map(SolverOutput::into_simulation_result)
+                .collect(),
+        }
     }
 }

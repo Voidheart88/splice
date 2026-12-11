@@ -60,7 +60,6 @@ fn test_network_backend_basic() {
     use std::sync::Arc;
     // Given: simulation results with Op data
     let results = SimulationResults {
-        options: vec![],
         results: vec![Sim::Op(vec![(
             Variable::new(Arc::from("n1"), crate::models::Unit::Volt, 0),
             5.0,

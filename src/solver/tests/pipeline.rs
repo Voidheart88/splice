@@ -6,137 +6,103 @@ use std::sync::Arc;
 use crate::frontends::Simulation;
 use crate::models::{Unit, Variable};
 use crate::sim::commands::SimulationCommand;
-use crate::sim::simulation_result::Sim;
+use crate::sim::simulation_result::{Sim, SimulationResults};
 use crate::solver::pipeline::{SolverInput, SolverOutput};
+
+/// Build a minimal simulation with one variable.
+fn one_variable_simulation(commands: Vec<SimulationCommand>) -> Simulation {
+    Simulation {
+        subcircuits: vec![],
+        elements: vec![],
+        variables: vec![Variable::new(Arc::from("V1"), Unit::Volt, 0)],
+        commands,
+        options: vec![],
+        models: HashMap::new(),
+    }
+}
 
 /// SolverInput Creation Test
 ///
-/// **Given** a Simulation with 2 variables and OP command
+/// **Given** a Simulation with 2 variables
 /// **When** SolverInput::from_simulation is called
-/// **Then** input has 2 variables and no previous solution
-#[test]
-
-/// **Given** solver input parameters
-/// **When** solver input is created
-/// **Then** solver input has correct parameters
+/// **Then** input has 2 variables
 ///
 /// **Mutation coverage**
-/// - `src/solver/pipeline.rs` — `test_solver_input_creation`
-///   (kills MatchArm substitutions; tests solver input parameters)
+/// - `src/solver/pipeline.rs` - `SolverInput::from_simulation`
+///   (kills field substitutions; tests solver input parameters)
+#[test]
 fn test_solver_input_creation() {
-    // Given: simulation with 2 variables and OP command
-    let variables = vec![
-        Variable::new(Arc::from("V1"), Unit::Volt, 0),
-        Variable::new(Arc::from("V2"), Unit::Volt, 1),
-    ];
-    let elements = vec![];
-    let commands = vec![SimulationCommand::Op];
-    let options = vec![];
-
-    let simulation = Simulation {
-        subcircuits: vec![],
-        elements,
-        variables,
-        commands,
-        options,
-        models: HashMap::new(),
-    };
+    // Given: simulation with 2 variables
+    let mut simulation = one_variable_simulation(vec![SimulationCommand::Op]);
+    simulation
+        .variables
+        .push(Variable::new(Arc::from("V2"), Unit::Volt, 1));
 
     // When: SolverInput created
-    let input = SolverInput::from_simulation(simulation, SimulationCommand::Op, None);
+    let input = SolverInput::from_simulation(simulation);
 
     // Then: input has correct properties
     assert_eq!(input.num_variables(), 2);
     assert_eq!(input.simulation.variables.len(), 2);
-    assert!(input.previous_solution.is_none());
 }
 
 /// SolverOutput Creation Test
 ///
-/// **Given** a Sim::Op result, 5 iterations, and converged=true
+/// **Given** a Sim::Op result
 /// **When** SolverOutput::new is called
-/// **Then** output has iterations=5, converged=true, and matches result type
+/// **Then** the output wraps the result and converts back unchanged
 #[test]
 fn test_solver_output_creation() {
-    // Given: OP result with convergence info
+    // Given: OP result
     let result = Sim::Op(vec![]);
 
     // When: SolverOutput created
-    let output = SolverOutput::new(result, 5, true);
+    let output = SolverOutput::new(result);
 
     // Then: output has correct properties
-    assert_eq!(output.iterations, 5);
-    assert!(output.converged);
     assert!(matches!(output.result, Sim::Op(_)));
+    assert!(matches!(output.into_simulation_result(), Sim::Op(_)));
 }
 
-/// SolverOutput Failed Creation Test
+/// SolverOutput to SimulationResults Test
 ///
-/// **Given** OP command type and 10 iterations
-/// **When** SolverOutput::failed is called
-/// **Then** output has converged=false and iterations=10
+/// **Given** two solver outputs
+/// **When** converted into SimulationResults via From
+/// **Then** both results are preserved
 #[test]
-fn test_solver_output_failed() {
-    // Given: failed solve info
-    let output = SolverOutput::failed(SimulationCommand::Op, 10);
+fn test_solver_outputs_into_simulation_results() {
+    // Given: two solver outputs
+    let outputs = vec![
+        SolverOutput::new(Sim::Op(vec![])),
+        SolverOutput::new(Sim::Tran(vec![])),
+    ];
 
-    // When: output created
-    // Then: properties indicate failure
-    assert!(!output.converged);
-    assert_eq!(output.iterations, 10);
-    assert!(matches!(output.result, Sim::Op(_)));
-}
+    // When: converted into simulation results
+    let results: SimulationResults = outputs.into();
 
-/// SolverInput With Previous Solution Test
-///
-/// **Given** a Simulation with 1 variable and a previous solution vector [5.0]
-/// **When** SolverInput::from_simulation is called with the previous solution
-/// **Then** input has previous_solution with length 1
-#[test]
-fn test_solver_input_with_previous_solution() {
-    // Given: simulation with previous solution
-    let variables = vec![Variable::new(Arc::from("V1"), Unit::Volt, 0)];
-    let simulation = Simulation {
-        subcircuits: vec![],
-        elements: vec![],
-        variables,
-        commands: vec![SimulationCommand::Tran(0.1, 1.0)],
-        options: vec![],
-        models: HashMap::new(),
-    };
-
-    let previous = Some(nalgebra::DVector::from_vec(vec![5.0]));
-
-    // When: SolverInput created with previous solution
-    let input = SolverInput::from_simulation(simulation, SimulationCommand::Op, previous);
-
-    // Then: previous solution is present
-    assert!(input.previous_solution.is_some());
-    assert_eq!(input.previous_solution.unwrap().len(), 1);
+    // Then: both results are preserved
+    assert_eq!(results.results.len(), 2);
+    assert!(matches!(results.results[0], Sim::Op(_)));
+    assert!(matches!(results.results[1], Sim::Tran(_)));
 }
 
 /// SolverInput TRAN Command Test
 ///
 /// **Given** a Simulation with TRAN command (0.01s step, 0.1s total)
 /// **When** SolverInput::from_simulation is called
-/// **Then** input has 1 variable and command matches TRAN type
+/// **Then** input has 1 variable and the TRAN command is preserved
 #[test]
 fn test_solver_input_tran_command() {
     // Given: simulation with TRAN command
-    let variables = vec![Variable::new(Arc::from("V1"), Unit::Volt, 0)];
-    let simulation = Simulation {
-        subcircuits: vec![],
-        elements: vec![],
-        variables,
-        commands: vec![SimulationCommand::Tran(0.01, 0.1)],
-        options: vec![],
-        models: HashMap::new(),
-    };
+    let simulation = one_variable_simulation(vec![SimulationCommand::Tran(0.01, 0.1)]);
 
     // When: SolverInput created
-    let input = SolverInput::from_simulation(simulation, SimulationCommand::Tran(0.01, 0.1), None);
+    let input = SolverInput::from_simulation(simulation);
 
     // Then: input has correct properties
     assert_eq!(input.num_variables(), 1);
-    assert!(matches!(input.command, SimulationCommand::Tran(..)));
+    assert!(matches!(
+        input.simulation.commands[0],
+        SimulationCommand::Tran(..)
+    ));
 }
