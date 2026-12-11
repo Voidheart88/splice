@@ -6,16 +6,11 @@ use super::super::*;
 use crate::models::terminal_utils::match_two_terminal;
 
 /// MOSFET channel type
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub enum ChannelType {
+    #[default]
     NChannel, // NMOS
     PChannel, // PMOS
-}
-
-impl Default for ChannelType {
-    fn default() -> Self {
-        ChannelType::NChannel
-    }
 }
 
 impl ChannelType {
@@ -23,8 +18,8 @@ impl ChannelType {
     /// NMOS: +1.0, PMOS: -1.0
     pub fn sign(&self) -> f64 {
         match self {
-            ChannelType::NChannel => 1.0,
-            ChannelType::PChannel => -1.0,
+            Self::NChannel => 1.0,
+            Self::PChannel => -1.0,
         }
     }
 }
@@ -264,14 +259,12 @@ impl Mos0Bundle {
             .map_or(0.0, |cj0| junction_capacitance(v_bs, cj0, opts.pb, opts.mj));
 
         // Intrinsic capacitances (simplified model based on operating region)
-        let v_th = if let Some(gamma) = opts.gamma {
+        let v_th = opts.gamma.map_or(opts.vt0, |gamma| {
             let phi = opts.phi;
             let sqrt_phi = phi.sqrt();
             let sqrt_phi_vbs = (phi - v_bs).max(0.01).sqrt();
-            opts.vt0 + gamma * (sqrt_phi_vbs - sqrt_phi)
-        } else {
-            opts.vt0
-        };
+            gamma.mul_add(sqrt_phi_vbs - sqrt_phi, opts.vt0)
+        });
 
         let v_gs_eff = v_gs - v_th;
         let v_ds = v_gs - v_gd;
@@ -325,14 +318,12 @@ impl Mos0Bundle {
         i_d: Numeric,
     ) -> MOSFETACParams {
         // Body effect: Vth = VTO + GAMMA * (sqrt(PHI - V_BS) - sqrt(PHI))
-        let vth = if let Some(gamma) = self.options.gamma {
+        let vth = self.options.gamma.map_or(self.options.vt0, |gamma| {
             let phi = self.options.phi;
             let sqrt_phi = phi.sqrt();
             let sqrt_phi_vbs = (phi - v_bs).max(0.01).sqrt();
-            self.options.vt0 + gamma * (sqrt_phi_vbs - sqrt_phi)
-        } else {
-            self.options.vt0
-        };
+            gamma.mul_add(sqrt_phi_vbs - sqrt_phi, self.options.vt0)
+        });
 
         let v_overdrive_eff = v_gs - vth;
 
@@ -344,21 +335,17 @@ impl Mos0Bundle {
         };
 
         // Output conductance (channel length modulation): gds = LAMBDA * I_D
-        let gds = if let Some(lambda) = self.options.lambda {
-            if v_ds > 0.0 { lambda * i_d } else { 1e-6 }
-        } else {
-            // Fallback: simplified model
-            if v_ds > 0.0 { gm / 100.0 } else { 1e-6 }
-        };
+        let gds = self.options.lambda.map_or_else(
+            || if v_ds > 0.0 { gm / 100.0 } else { 1e-6 },
+            |lambda| if v_ds > 0.0 { lambda * i_d } else { 1e-6 },
+        );
 
         // Body transconductance: gmb = gm * GAMMA / (2 * sqrt(PHI - V_BS))
-        let gmb = if let Some(gamma) = self.options.gamma {
+        let gmb = self.options.gamma.map_or(1e-6, |gamma| {
             let phi = self.options.phi;
             let sqrt_phi_vbs = (phi - v_bs).max(0.01).sqrt();
             gm * gamma / (2.0 * sqrt_phi_vbs)
-        } else {
-            1e-6 // No body effect
-        };
+        });
 
         MOSFETACParams { gm, gds, gmb }
     }
@@ -385,14 +372,12 @@ impl Mos0Bundle {
         let v_gd = g_voltage - d_voltage;
 
         // Compute threshold voltage with body effect
-        let vth = if let Some(gamma) = opts.gamma {
+        let vth = opts.gamma.map_or(opts.vt0, |gamma| {
             let phi = opts.phi;
             let sqrt_phi = phi.sqrt();
             let sqrt_phi_vbs = (phi - v_bs).max(0.01).sqrt();
-            opts.vt0 + gamma * (sqrt_phi_vbs - sqrt_phi)
-        } else {
-            opts.vt0
-        };
+            gamma.mul_add(sqrt_phi_vbs - sqrt_phi, opts.vt0)
+        });
 
         let v_gs_eff = v_gs - vth;
         let kp = opts.kp;
@@ -513,20 +498,20 @@ impl Mos0Bundle {
 
         let (i_ds, g_ds) = if v_ds_abs < v_gs_eff_abs && v_ds_abs > 0.0 {
             // Triode region
-            let i_ds = kp * ((v_gs_eff_abs * v_ds_abs) - (v_ds_abs * v_ds_abs / 2.0));
+            let i_ds = kp * v_gs_eff_abs.mul_add(v_ds_abs, -(v_ds_abs * v_ds_abs / 2.0));
             let g_ds = kp * (v_gs_eff_abs - v_ds_abs);
             (i_ds * sign, g_ds.max(1e-12)) // Current direction flipped for PMOS
         } else {
             // Saturation region
             let i_d_sat = 0.5 * kp * v_gs_eff_abs * v_gs_eff_abs;
-            let i_ds = i_d_sat * (1.0 + lambda * v_ds_abs);
+            let i_ds = i_d_sat * lambda.mul_add(v_ds_abs, 1.0);
             let g_ds = lambda * i_d_sat;
             (i_ds * sign, g_ds.max(1e-12)) // Current direction flipped for PMOS
         };
 
         // Transconductance
         let g_m = if v_ds_abs > 0.0 {
-            kp * v_gs_eff_abs.min(v_ds_abs) * (1.0 + lambda * v_ds_abs)
+            kp * v_gs_eff_abs.min(v_ds_abs) * lambda.mul_add(v_ds_abs, 1.0)
         } else {
             1e-12
         };
@@ -561,28 +546,26 @@ impl Mos0Bundle {
 
         let (i_ds, g_ds) = if v_ds_abs < v_ds_sat && v_ds_abs > 0.0 {
             // Triode with bulk effect
-            let i_ds = kp * ((v_gs_eff_abs * v_ds_abs) - (v_ds_abs * v_ds_abs / 2.0));
+            let i_ds = kp * v_gs_eff_abs.mul_add(v_ds_abs, -(v_ds_abs * v_ds_abs / 2.0));
             let g_ds = kp * (v_gs_eff_abs - v_ds_abs);
             (i_ds * sign, g_ds.max(1e-12))
         } else {
             // Saturation with channel-length modulation
             let i_d_sat = 0.5 * kp * v_gs_eff_abs * v_gs_eff_abs;
-            let i_ds = i_d_sat * (1.0 + lambda * v_ds_abs);
+            let i_ds = i_d_sat * lambda.mul_add(v_ds_abs, 1.0);
             let g_ds = lambda * i_d_sat;
             (i_ds * sign, g_ds.max(1e-12))
         };
 
         // Transconductance
-        let g_m = kp * v_gs_eff_abs.min(v_ds_abs) * (1.0 + lambda * v_ds_abs);
+        let g_m = kp * v_gs_eff_abs.min(v_ds_abs) * lambda.mul_add(v_ds_abs, 1.0);
 
         // Body transconductance
-        let g_mb = if let Some(gamma) = opts.gamma {
+        let g_mb = opts.gamma.map_or(1e-12, |gamma| {
             let phi = opts.phi;
             let sqrt_phi_vbs = (phi - v_bs_abs).max(0.01).sqrt();
             g_m * gamma / (2.0 * sqrt_phi_vbs)
-        } else {
-            1e-12
-        };
+        });
 
         (i_ds, g_ds, g_m, g_mb)
     }
@@ -609,35 +592,33 @@ impl Mos0Bundle {
 
         // Include mobility reduction (THETA)
         let theta = opts.theta.unwrap_or(0.0);
-        let mobility_factor = 1.0 / (1.0 + theta * v_gs_eff_abs.max(0.0));
+        let mobility_factor = 1.0 / theta.mul_add(v_gs_eff_abs.max(0.0), 1.0);
 
         // Include velocity saturation (DELTA)
         let delta = opts.delta.unwrap_or(0.0);
-        let v_ds_eff = v_ds_abs / (1.0 + delta * v_ds_abs.max(0.0));
+        let v_ds_eff = v_ds_abs / delta.mul_add(v_ds_abs.max(0.0), 1.0);
 
         let (i_ds, g_ds) = if v_ds_eff < v_gs_eff_abs && v_ds_eff > 0.0 {
             // Triode with short-channel effects
             let i_ds =
-                kp * mobility_factor * ((v_gs_eff_abs * v_ds_eff) - (v_ds_eff * v_ds_eff / 2.0));
+                kp * mobility_factor * v_gs_eff_abs.mul_add(v_ds_eff, -(v_ds_eff * v_ds_eff / 2.0));
             let g_ds = kp * mobility_factor * (v_gs_eff_abs - v_ds_eff);
             (i_ds * sign, g_ds.max(1e-12))
         } else {
             // Saturation
             let i_d_sat = 0.5 * kp * mobility_factor * v_gs_eff_abs * v_gs_eff_abs;
-            let i_ds = i_d_sat * (1.0 + lambda * v_ds_abs);
+            let i_ds = i_d_sat * lambda.mul_add(v_ds_abs, 1.0);
             let g_ds = lambda * i_d_sat;
             (i_ds * sign, g_ds.max(1e-12))
         };
 
-        let g_m = kp * mobility_factor * v_gs_eff_abs.min(v_ds_abs) * (1.0 + lambda * v_ds_abs);
+        let g_m = kp * mobility_factor * v_gs_eff_abs.min(v_ds_abs) * lambda.mul_add(v_ds_abs, 1.0);
 
-        let g_mb = if let Some(gamma) = opts.gamma {
+        let g_mb = opts.gamma.map_or(1e-12, |gamma| {
             let phi = opts.phi;
             let sqrt_phi_vbs = (phi - v_bs_abs).max(0.01).sqrt();
             g_m * gamma / (2.0 * sqrt_phi_vbs)
-        } else {
-            1e-12
-        };
+        });
 
         (i_ds, g_ds, g_m, g_mb)
     }
@@ -767,14 +748,12 @@ impl Mos0Bundle {
         let v_bd = b_voltage - d_voltage;
 
         // Compute threshold voltage
-        let vth = if let Some(gamma) = opts.gamma {
+        let vth = opts.gamma.map_or(opts.vt0, |gamma| {
             let phi = opts.phi;
             let sqrt_phi = phi.sqrt();
             let sqrt_phi_vbs = (phi - v_bs).max(0.01).sqrt();
-            opts.vt0 + gamma * (sqrt_phi_vbs - sqrt_phi)
-        } else {
-            opts.vt0
-        };
+            gamma.mul_add(sqrt_phi_vbs - sqrt_phi, opts.vt0)
+        });
 
         let v_gs_eff = v_gs - vth;
         let kp = opts.kp;
@@ -823,40 +802,66 @@ impl Mos0Bundle {
         };
 
         // NR companion currents for junctions: Ieq = I - G×V
-        let ieq_bd = i_bd - g_bd * v_bd;
-        let ieq_bs = i_bs - g_bs * v_bs;
+        let ieq_bd = f64::mul_add(g_bd, -v_bd, i_bd);
+        let ieq_bs = f64::mul_add(g_bs, -v_bs, i_bs);
 
         // Capacitance companion currents are handled in transient analysis
         // For DC operating point, capacitances are open circuits (no current)
         // Set capacitance currents to zero for DC analysis
 
+        // Newton-Raphson companion model: I_eq = I(V) - G(V)*V
+        // For MOSFET: I_d depends on V_gs, V_ds, V_bs
+        // dI_d = g_m*dV_gs + g_ds*dV_ds + g_mb*dV_bs
+        //      = g_m*(dV_g-dV_s) + g_ds*(dV_d-dV_s) + g_mb*(dV_b-dV_s)
+        //      = g_ds*dV_d + g_m*dV_g + g_mb*dV_b - (g_ds+g_m+g_mb)*dV_s
+        // Gate has zero DC current (capacitive only)
+        // Bulk has only junction diode currents
+
+        // Compute channel current companion model
+        let (_, g_ds, g_m, g_mb) = match level {
+            1 => self.level1_current(v_gs_eff, v_ds, kp, lambda),
+            2 => self.level2_current(v_gs_eff, v_ds, v_bs, kp, lambda, opts),
+            3 => self.level3_current(v_gs_eff, v_ds, v_bs, kp, lambda, opts),
+            _ => self.level1_current(v_gs_eff, v_ds, kp, lambda),
+        };
+
+        // Total source conductance
+        let g_s = g_ds + g_m + g_mb;
+
+        // I_eq for drain: I_ds - (g_ds*v_d + g_m*v_g + g_mb*v_b - g_s*v_s)
+        let i_ds_eq = i_ds
+            - g_s.mul_add(
+                -s_voltage,
+                g_mb.mul_add(b_voltage, g_m.mul_add(g_voltage, g_ds * d_voltage)),
+            );
+
         // Build pairs based on terminal configuration
         let mut pairs = Vec::new();
 
-        // Drain current: -I_ds - I_bd (capacitances are open in DC)
+        // Drain current: -I_ds_eq - I_bd_eq
         if let Some(d) = self.d_idx() {
-            let mut i_d = -i_ds;
+            let mut i_d = -i_ds_eq;
             if self.b_idx().is_some() {
                 i_d -= ieq_bd;
             }
             pairs.push((d, i_d));
         }
 
-        // Source current: +I_ds - I_bs
+        // Source current: +I_ds_eq - I_bs_eq
         if let Some(s) = self.s_idx() {
-            let mut i_s = i_ds;
+            let mut i_s = i_ds_eq;
             if self.b_idx().is_some() {
                 i_s -= ieq_bs;
             }
             pairs.push((s, i_s));
         }
 
-        // Gate current: zero (capacitive only, open in DC)
+        // Gate current: ZERO (no DC current into gate - purely capacitive)
         if let Some(g) = self.g_idx() {
-            pairs.push((g, 0.0));
+            pairs.push((g, Numeric::zero()));
         }
 
-        // Bulk current: +I_bd + I_bs
+        // Bulk current: only junction diode companion currents
         if let Some(b) = self.b_idx() {
             let i_b = ieq_bd + ieq_bs;
             pairs.push((b, i_b));

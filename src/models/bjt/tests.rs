@@ -248,12 +248,6 @@ fn approx(a: Numeric, b: Numeric) -> bool {
     (a - b).abs() <= 1e-12 * b.abs().max(1.0)
 }
 
-/// Expected junction conductance for a forward-biased junction
-fn expected_g(v: Numeric, is: Numeric, n: Numeric) -> Numeric {
-    let vt = n * crate::spot::UT;
-    is * (v / vt).exp() / vt
-}
-
 /// Sum of all values stamped at (row, col) - stamps may contain duplicates
 fn triple_at(triples: &Triples<Numeric, 16>, row: usize, col: usize) -> Numeric {
     let matches: Vec<_> = triples
@@ -417,7 +411,6 @@ fn test_bjt0_triples_exact_grounded_terminals() {
     let opts = bjt_be.options();
     let is = opts.is;
     let beta = opts.beta;
-    let br = opts.br;
     let n = opts.n;
     let vt = n * crate::spot::UT;
 
@@ -565,10 +558,10 @@ fn test_bjt0_pairs_exact_all_terminals() {
     let g_mr = br * g_bc;
 
     // NR companion currents: Ieq = I - G*V, RHS contribution is -Ieq
-    let ieq_be = i_be - g_be * v_be;
-    let ieq_bc = i_bc - g_bc * v_bc;
-    let ieq_ct = i_ct - g_m * v_be;
-    let ieq_et = i_et - g_mr * v_bc;
+    let ieq_be = g_be.mul_add(-v_be, i_be);
+    let ieq_bc = g_bc.mul_add(-v_bc, i_bc);
+    let ieq_ct = g_m.mul_add(-v_be, i_ct);
+    let ieq_et = g_mr.mul_add(-v_bc, i_et);
     let b_be = -ieq_be;
     let b_bc = -ieq_bc;
     let b_ct = -ieq_ct;
@@ -595,8 +588,6 @@ fn test_bjt0_pairs_exact_all_terminals() {
     // Extract parameters (same as above)
     let opts = bjt_be.options();
     let is = opts.is;
-    let beta = opts.beta;
-    let br = opts.br;
     let n = opts.n;
     let vt = n * crate::spot::UT;
 
@@ -606,22 +597,9 @@ fn test_bjt0_pairs_exact_all_terminals() {
     let e_be = Numeric::exp(v_be / vt);
     let i_be = is * (e_be - 1.0);
     let g_be = is * e_be / vt;
-    let i_bc = is * (e_bc - 1.0);
-    let g_bc = is * e_bc / vt;
-    let i_ct = beta * i_be;
-    let i_et = br * i_bc;
-    let g_m = beta * g_be;
-    let g_mr = br * g_bc;
 
     // NR companion currents
-    let ieq_be = i_be - g_be * v_be;
-    let ieq_bc = i_bc - g_bc * v_bc;
-    let ieq_ct = i_ct - g_m * v_be;
-    let ieq_et = i_et - g_mr * v_bc;
-    let b_be = -ieq_be;
-    let b_bc = -ieq_bc;
-    let b_ct = -ieq_ct;
-    let b_et = -ieq_et;
+    let b_be = -g_be.mul_add(-v_be, i_be);
 
     // When: the RHS is assembled (emitter index 2, collector grounded)
     let pairs = bjt_be.pairs(&[0.7, 0.0, 0.2]);

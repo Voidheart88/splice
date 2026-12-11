@@ -197,7 +197,8 @@ fn test_vsource_pulse_get_triples_returns_none() {
         "VSourcePulse currently has no constant triples through Element"
     );
     assert!(
-        elem.get_time_variant_triples(&1e-6).is_none(),
+        elem.get_time_variant_triples(&crate::sim::integration::CompanionCoeffs::dc())
+            .is_none(),
         "VSourcePulse currently has no time-variant triples through Element"
     );
 }

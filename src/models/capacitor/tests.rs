@@ -1,5 +1,12 @@
 use super::*;
+use crate::sim::integration::CompanionCoeffs;
+use crate::sim::options::IntegrationMethodEnum;
 use crate::spot::NUMERIC_PI;
+
+/// Backward Euler companion coefficients for a timestep.
+fn be(delta_t: Numeric) -> CompanionCoeffs {
+    CompanionCoeffs::for_method(&IntegrationMethodEnum::BackwardEuler, delta_t)
+}
 
 /// [CapacitorBundle] Create a new capacitor bundle and verify its properties
 ///
@@ -22,7 +29,7 @@ fn test_new_capacitor_bundle() {
 
     // Then: the name, triples count, and capacitance value are correct
     assert_eq!(*capacitor_bundle.name(), *"CapacitorBundle1");
-    assert_eq!(capacitor_bundle.triples(None).len(), 1);
+    assert_eq!(capacitor_bundle.triples(&CompanionCoeffs::dc()).len(), 1);
     assert_eq!(capacitor_bundle.value, 5.0);
 }
 
@@ -69,7 +76,7 @@ fn test_triples() {
     );
 
     // Then: it contains 4 entries (full 2x2 matrix)
-    assert_eq!(capacitor_bundle.triples(None).len(), 4);
+    assert_eq!(capacitor_bundle.triples(&CompanionCoeffs::dc()).len(), 4);
 }
 
 fn make_var(index: usize) -> Option<Variable> {
@@ -141,7 +148,7 @@ fn test_triples_both_nodes() {
     let cap = CapacitorBundle::new(Arc::from("C1"), make_var(0), make_var(1), 1.0);
 
     // When: the DC triples matrix is generated (capacitor is open circuit at DC)
-    let triples = cap.triples(None);
+    let triples = cap.triples(&CompanionCoeffs::dc());
 
     // Then: all entries are zero (4 entries in 2x2 matrix)
     assert_eq!(triples.len(), 4);
@@ -162,7 +169,7 @@ fn test_triples_node0_none() {
     let cap = CapacitorBundle::new(Arc::from("C1"), None, make_var(1), 1.0);
 
     // When: the DC triples matrix is generated
-    let triples = cap.triples(None);
+    let triples = cap.triples(&CompanionCoeffs::dc());
 
     // Then: it contains 1 entry (only for the connected node)
     assert_eq!(triples.len(), 1);
@@ -180,7 +187,7 @@ fn test_triples_node1_none() {
     let cap = CapacitorBundle::new(Arc::from("C1"), make_var(0), None, 1.0);
 
     // When: the DC triples matrix is generated
-    let triples = cap.triples(None);
+    let triples = cap.triples(&CompanionCoeffs::dc());
 
     // Then: it contains 1 entry (only for the connected node)
     assert_eq!(triples.len(), 1);
@@ -352,7 +359,7 @@ fn test_transient_triples_both_nodes() {
     let delta_t = 0.01;
 
     // When: the transient triples matrix is generated
-    let triples = cap.triples(Some(&delta_t));
+    let triples = cap.triples(&be(delta_t));
 
     let expected_conductance = 200.0;
 
@@ -384,7 +391,7 @@ fn test_transient_triples_node0_none() {
     let delta_t = 0.01;
 
     // When: the transient triples matrix is generated
-    let triples = cap.triples(Some(&delta_t));
+    let triples = cap.triples(&be(delta_t));
 
     // Then: it contains 1 entry with conductance value (200S)
     assert_eq!(triples.len(), 1);
@@ -405,7 +412,7 @@ fn test_transient_triples_node1_none() {
     let delta_t = 0.01;
 
     // When: the transient triples matrix is generated
-    let triples = cap.triples(Some(&delta_t));
+    let triples = cap.triples(&be(delta_t));
 
     // Then: it contains 1 entry with conductance value (200S)
     assert_eq!(triples.len(), 1);
@@ -426,7 +433,7 @@ fn test_transient_triples_zero_capacitance() {
     let delta_t = 0.01;
 
     // When: the transient triples matrix is generated
-    let triples = cap.triples(Some(&delta_t));
+    let triples = cap.triples(&be(delta_t));
 
     // Then: all entries are zero (no conductance)
     assert_eq!(triples.len(), 4);
@@ -448,7 +455,7 @@ fn test_transient_triples_large_delta_t() {
     let delta_t = 100.0;
 
     // When: the transient triples matrix is generated
-    let triples = cap.triples(Some(&delta_t));
+    let triples = cap.triples(&be(delta_t));
 
     let expected_conductance = 0.01;
 

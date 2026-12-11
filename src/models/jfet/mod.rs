@@ -11,55 +11,49 @@ mod tests;
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use crate::frontends::spice::ModelParams;
 use crate::spot::Numeric;
 
 /// JFET channel type for polarity handling
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub enum ChannelType {
-    NChannel,  // NJF
-    PChannel,  // PJF
+    #[default]
+    NChannel, // NJF
+    PChannel, // PJF
 }
 
 impl ChannelType {
     /// Returns the sign for polarity handling
     pub fn sign(self) -> f64 {
         match self {
-            ChannelType::NChannel => 1.0,
-            ChannelType::PChannel => -1.0,
+            Self::NChannel => 1.0,
+            Self::PChannel => -1.0,
         }
-    }
-}
-
-impl Default for ChannelType {
-    fn default() -> Self {
-        ChannelType::NChannel
     }
 }
 
 /// JFET model parameters
 #[derive(Debug, Clone, PartialEq)]
 pub struct JfetOptions {
-    pub beta: Numeric,       // Transconductance parameter (A/V²)
-    pub vto: Numeric,        // Threshold voltage (V)
-    pub lambda: Numeric,     // Channel-length modulation (1/V)
-    pub is: Numeric,         // Gate junction saturation current (A)
-    pub n: Numeric,          // Gate junction emission coefficient
-    pub pb: Numeric,         // Gate junction built-in potential (V)
-    pub cgd: Numeric,        // Gate-drain capacitance (F)
-    pub cgs: Numeric,        // Gate-source capacitance (F)
-    pub fc: Numeric,         // Forward bias depletion capacitance coefficient
-    pub ikf: Numeric,        // Corner current for beta knee (A)
-    pub br: Numeric,         // Reverse beta
-    pub nrs: Numeric,        // Source resistance multiplier
-    pub nrd: Numeric,        // Drain resistance multiplier
+    pub beta: Numeric,   // Transconductance parameter (A/V²)
+    pub vto: Numeric,    // Threshold voltage (V)
+    pub lambda: Numeric, // Channel-length modulation (1/V)
+    pub is: Numeric,     // Gate junction saturation current (A)
+    pub n: Numeric,      // Gate junction emission coefficient
+    pub pb: Numeric,     // Gate junction built-in potential (V)
+    pub cgd: Numeric,    // Gate-drain capacitance (F)
+    pub cgs: Numeric,    // Gate-source capacitance (F)
+    pub fc: Numeric,     // Forward bias depletion capacitance coefficient
+    pub ikf: Numeric,    // Corner current for beta knee (A)
+    pub br: Numeric,     // Reverse beta
+    pub nrs: Numeric,    // Source resistance multiplier
+    pub nrd: Numeric,    // Drain resistance multiplier
 }
 
 impl Default for JfetOptions {
     fn default() -> Self {
         Self {
             beta: 1e-4,
-            vto: -2.0,  // Default for NJF
+            vto: -2.0, // Default for NJF
             lambda: 0.0,
             is: 1e-14,
             n: 1.0,
@@ -152,9 +146,15 @@ impl Jfet0Bundle {
         let g = self.g_idx()?;
         let s = self.s_idx()?;
         Some(TripleIdx::new(&[
-            (d, d), (d, g), (d, s),
-            (g, d), (g, g), (g, s),
-            (s, d), (s, g), (s, s),
+            (d, d),
+            (d, g),
+            (d, s),
+            (g, d),
+            (g, g),
+            (g, s),
+            (s, d),
+            (s, g),
+            (s, s),
         ]))
     }
 
@@ -170,7 +170,7 @@ impl Jfet0Bundle {
             if model_params.model_type.eq_ignore_ascii_case("PJF") {
                 self.channel = ChannelType::PChannel;
             } else {
-                self.channel = ChannelType::NChannel;  // Default to NJF
+                self.channel = ChannelType::NChannel; // Default to NJF
             }
 
             // Extract JFET parameters

@@ -103,6 +103,7 @@ use thiserror::Error;
 
 use crate::models::bjt::BJTACParams;
 use crate::models::mosfet::MOSFETACParams;
+use crate::sim::integration::CompanionCoeffs;
 use crate::sim::newton_armijo::NewtonArmijo;
 
 // Re-export for convenience
@@ -114,8 +115,8 @@ pub use preparation::prepare_simulation;
 
 use crate::Simulation;
 use crate::models::{
-    Bjt0Bundle, CoupledInductorsBundle, DiodeBundle, Element, InductorBundle, VSourceBundle,
-    Variable,
+    Bjt0Bundle, CapacitorBundle, CoupledInductorsBundle, DiodeBundle, Element, InductorBundle,
+    VSourceBundle, Variable,
 };
 use crate::solver::{Solver, SolverError};
 use crate::spot::*;
@@ -358,42 +359,18 @@ impl<SO: Solver> Simulator<SO> {
             .for_each(|pair| self.solver.insert_b(&pair));
     }
 
-    fn build_time_variant_a_mat(&mut self, delta_t: &Numeric) {
+    fn build_time_variant_a_mat(&mut self, coeffs: &CompanionCoeffs) {
         self.elements
             .iter()
-            .filter_map(|ele| ele.get_time_variant_triples(delta_t))
+            .filter_map(|ele| ele.get_time_variant_triples(coeffs))
             .flat_map(|triples| triples.data())
             .for_each(|triplet| self.solver.insert_a(&triplet));
     }
 
-    fn build_time_variant_a_mat_trapezoidal(&mut self, delta_t: &Numeric) {
+    fn build_time_variant_b_vec(&mut self, time: &Numeric, coeffs: &CompanionCoeffs) {
         self.elements
             .iter()
-            .filter_map(|ele| ele.get_time_variant_triples_trapezoidal(delta_t))
-            .flat_map(|triples| triples.data())
-            .for_each(|triplet| self.solver.insert_a(&triplet));
-    }
-
-    fn build_time_variant_b_vec(&mut self, time: &Numeric, delta_t: &Numeric) {
-        self.elements
-            .iter()
-            .filter_map(|ele| ele.get_time_variant_pairs(Some(time), delta_t))
-            .flat_map(|pairs| pairs.data())
-            .for_each(|pair| self.solver.insert_b(&pair));
-    }
-
-    fn build_time_variant_b_vec_trapezoidal(&mut self, time: &Numeric, delta_t: &Numeric) {
-        self.elements
-            .iter()
-            .filter_map(|ele| ele.get_time_variant_pairs_trapezoidal(Some(time), delta_t))
-            .flat_map(|pairs| pairs.data())
-            .for_each(|pair| self.solver.insert_b(&pair));
-    }
-
-    fn build_time_variant_b_vec_bdf(&mut self, time: &Numeric, delta_t: &Numeric) {
-        self.elements
-            .iter()
-            .filter_map(|ele| ele.get_time_variant_pairs_bdf(Some(time), delta_t))
+            .filter_map(|ele| ele.get_time_variant_pairs(Some(time), coeffs))
             .flat_map(|pairs| pairs.data())
             .for_each(|pair| self.solver.insert_b(&pair));
     }
@@ -585,9 +562,9 @@ impl<SO: Solver> Simulator<SO> {
         new_timestep
     }
 
-    /// Updates capacitor voltages after each time step for proper transient simulation
-    /// This is crucial for correct integration of capacitor behavior
-    fn update_capacitor_voltages(&mut self, x_vec: &[Numeric]) {
+    /// Updates capacitor state after each time step for proper transient simulation.
+    /// This is crucial for correct integration of capacitor behavior.
+    fn update_capacitor_voltages(&mut self, x_vec: &[Numeric], coeffs: &CompanionCoeffs) {
         self.elements
             .iter_mut()
             .filter_map(|element| match element {
@@ -598,10 +575,20 @@ impl<SO: Solver> Simulator<SO> {
                 // Calculate voltage across capacitor: V = V(node0) - V(node1)
                 let v_node0 = Self::node_voltage(cap.node0.as_ref(), x_vec);
                 let v_node1 = Self::node_voltage(cap.node1.as_ref(), x_vec);
-                // Always update with the actual voltage across the capacitor.
-                // This works for both OP initialization and transient steps.
-                cap.update_previous_voltage(v_node0 - v_node1);
+                let voltage = v_node0 - v_node1;
+                let current = Self::capacitor_current(cap, voltage, coeffs);
+                cap.update_state(voltage, current);
             });
+    }
+
+    /// Companion-model current of one capacitor using its pre-update history.
+    fn capacitor_current(
+        cap: &CapacitorBundle,
+        voltage: Numeric,
+        coeffs: &CompanionCoeffs,
+    ) -> Numeric {
+        let history = cap.voltage_history.as_slice();
+        coeffs.capacitor_current(cap.value, voltage, history, cap.previous_current)
     }
 
     /// Resolve a node's voltage, treating a missing node as ground.
@@ -613,12 +600,16 @@ impl<SO: Solver> Simulator<SO> {
     fn inductor_current(
         ind: &InductorBundle,
         x_vec: &[Numeric],
-        delta_t: &Numeric,
+        coeffs: &CompanionCoeffs,
     ) -> (Arc<str>, Numeric) {
         let voltage = Self::node_voltage(ind.node0.as_ref(), x_vec)
             - Self::node_voltage(ind.node1.as_ref(), x_vec);
-        // Backward Euler: I_k = I_{k-1} + (dt/L) * V_k
-        let current = f64::mul_add(delta_t / ind.value, voltage, ind.previous_current());
+        let current = coeffs.inductor_current(
+            ind.value,
+            voltage,
+            &ind.current_history,
+            ind.previous_voltage(),
+        );
         (ind.name.clone(), current)
     }
 
@@ -658,13 +649,13 @@ impl<SO: Solver> Simulator<SO> {
     }
 
     /// This is crucial for correct integration of inductor behavior
-    fn update_inductor_currents(&mut self, x_vec: &[Numeric], delta_t: &Numeric) {
+    fn update_inductor_currents(&mut self, x_vec: &[Numeric], coeffs: &CompanionCoeffs) {
         // First, collect all inductor currents and voltages
         let inductor_currents: HashMap<Arc<str>, Numeric> = self
             .elements
             .iter()
             .filter_map(|element| match element {
-                Element::Inductor(ind) => Some(Self::inductor_current(ind, x_vec, delta_t)),
+                Element::Inductor(ind) => Some(Self::inductor_current(ind, x_vec, coeffs)),
                 _ => None,
             })
             .collect();

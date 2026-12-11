@@ -1,6 +1,13 @@
 use super::*;
+use crate::sim::integration::CompanionCoeffs;
+use crate::sim::options::IntegrationMethodEnum;
 use crate::spot::NUMERIC_PI;
 use assert_float_eq::assert_float_relative_eq;
+
+/// Backward Euler companion coefficients for a timestep.
+fn be(delta_t: Numeric) -> CompanionCoeffs {
+    CompanionCoeffs::for_method(&IntegrationMethodEnum::BackwardEuler, delta_t)
+}
 
 /// [InductorBundle] Create a new inductor bundle and verify its properties
 ///
@@ -63,7 +70,7 @@ fn test_triples_both_nodes() {
         InductorBundle::new(Arc::from("InductorBundle3"), Some(node0), Some(node1), 1.0);
 
     // When: the DC triples matrix is generated (inductor acts as short circuit)
-    let triples = inductor_bundle.triples(None);
+    let triples = inductor_bundle.triples(&CompanionCoeffs::dc());
 
     // Then: it contains 4 entries with default conductance values
     assert_eq!(triples.len(), 4);
@@ -85,7 +92,7 @@ fn test_triples_node0_none() {
     let inductor_bundle = InductorBundle::new(Arc::from("InductorBundle4"), None, Some(node1), 1.0);
 
     // When: the DC triples matrix is generated
-    let triples = inductor_bundle.triples(None);
+    let triples = inductor_bundle.triples(&CompanionCoeffs::dc());
 
     // Then: it contains 1 entry with default conductance
     assert_eq!(triples.len(), 1);
@@ -104,7 +111,7 @@ fn test_triples_node1_none() {
     let inductor_bundle = InductorBundle::new(Arc::from("InductorBundle5"), Some(node0), None, 1.0);
 
     // When: the DC triples matrix is generated
-    let triples = inductor_bundle.triples(None);
+    let triples = inductor_bundle.triples(&CompanionCoeffs::dc());
 
     // Then: it contains 1 entry with default conductance
     assert_eq!(triples.len(), 1);
@@ -276,8 +283,8 @@ fn test_transient_triples_both_nodes() {
     let delta_t = 0.01;
 
     // When: the transient triples matrix is generated
-    let triples = inductor_bundle.triples(Some(&delta_t));
-    let expected_conductance = 2.0 * delta_t / 2.0; // 2*delta_t / L (trapezoidal)
+    let triples = inductor_bundle.triples(&be(delta_t));
+    let expected_conductance = delta_t / 2.0; // delta_t / L (backward Euler)
 
     // Then: it contains 4 entries with conductance values (2*Δt/L = 0.01S)
     assert_eq!(triples.len(), 4);
@@ -301,11 +308,11 @@ fn test_transient_triples_node0_none() {
     let delta_t = 0.01;
 
     // When: the transient triples matrix is generated
-    let triples = inductor_bundle.triples(Some(&delta_t));
+    let triples = inductor_bundle.triples(&be(delta_t));
 
     // Then: it contains 1 entry with conductance value (2*Δt/L)
     assert_eq!(triples.len(), 1);
-    assert_eq!(triples[0].2, 2.0 * delta_t / 2.0);
+    assert_eq!(triples[0].2, delta_t / 2.0);
 }
 
 /// [InductorBundle] Verify transient triples when node1 is None
@@ -322,11 +329,11 @@ fn test_transient_triples_node1_none() {
     let delta_t = 0.01;
 
     // When: the transient triples matrix is generated
-    let triples = inductor_bundle.triples(Some(&delta_t));
+    let triples = inductor_bundle.triples(&be(delta_t));
 
     // Then: it contains 1 entry with conductance value (2*Δt/L)
     assert_eq!(triples.len(), 1);
-    assert_eq!(triples[0].2, 2.0 * delta_t / 2.0);
+    assert_eq!(triples[0].2, delta_t / 2.0);
 }
 
 /// [InductorBundle] Verify transient triples with zero inductance
@@ -344,7 +351,7 @@ fn test_transient_triples_zero_inductance() {
     let delta_t = 0.01;
 
     // When: the transient triples matrix is generated
-    let triples = inductor_bundle.triples(Some(&delta_t));
+    let triples = inductor_bundle.triples(&be(delta_t));
 
     // Then: all entries are infinite (short circuit)
     assert_eq!(triples.len(), 4);
@@ -369,8 +376,8 @@ fn test_transient_triples_large_delta_t() {
     let delta_t = 100.0;
 
     // When: the transient triples matrix is generated
-    let triples = inductor_bundle.triples(Some(&delta_t));
-    let expected_conductance = 2.0 * delta_t / 1.0; // 2*delta_t / L (trapezoidal)
+    let triples = inductor_bundle.triples(&be(delta_t));
+    let expected_conductance = delta_t / 1.0; // delta_t / L (backward Euler)
 
     // Then: conductance is large (2*Δt/L = 200S)
     assert_eq!(triples.len(), 4);
@@ -399,7 +406,7 @@ fn test_transient_pairs_both_nodes() {
     let delta_t = 0.01;
 
     // When: the transient pairs (RHS contributions) are generated
-    let pairs = inductor_bundle.pairs(&delta_t);
+    let pairs = inductor_bundle.pairs(&be(delta_t));
     let expected_rhs = -0.5; // -I_prev at node0
 
     // Then: it contains 2 entries with -I_prev and +I_prev values
@@ -425,7 +432,7 @@ fn test_transient_pairs_node0_none() {
     let delta_t = 0.01;
 
     // When: the transient pairs (RHS contributions) are generated
-    let pairs = inductor_bundle.pairs(&delta_t);
+    let pairs = inductor_bundle.pairs(&be(delta_t));
     let expected_rhs = 0.3; // node1 grounded side, RHS = +I_prev
 
     // Then: it contains 1 entry with +I_prev value (grounded side)
@@ -450,7 +457,7 @@ fn test_transient_pairs_node1_none() {
     let delta_t = 0.01;
 
     // When: the transient pairs (RHS contributions) are generated
-    let pairs = inductor_bundle.pairs(&delta_t);
+    let pairs = inductor_bundle.pairs(&be(delta_t));
     let expected_rhs = -0.2; // node0 side, RHS = -I_prev
 
     // Then: it contains 1 entry with -I_prev value

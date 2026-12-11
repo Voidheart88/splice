@@ -125,8 +125,6 @@ pub mod capacitor;
 pub mod controlled_sources;
 pub mod coupled_inductors;
 pub mod diode;
-pub mod jfet;
-pub mod switch;
 pub mod gain;
 pub mod inductor;
 pub mod integrator;
@@ -134,11 +132,13 @@ pub mod isource;
 pub mod isource_pulse;
 pub mod isource_sine;
 pub mod isource_step;
+pub mod jfet;
 pub mod mosfet;
 pub mod pairs;
 pub mod resistor;
 pub mod spice_utils;
 pub mod summer;
+pub mod switch;
 pub mod terminal_utils;
 pub mod triples;
 pub mod variable_utils;
@@ -153,6 +153,7 @@ use std::sync::Arc;
 
 use num::{Complex, One, Zero};
 
+use crate::sim::integration::CompanionCoeffs;
 use crate::spot::*;
 use serde::Serialize;
 
@@ -346,27 +347,13 @@ impl Element {
     /// Returns the time variant triples of the element, if applicable.
     pub(crate) fn get_time_variant_triples(
         &self,
-        delta_t: &Numeric,
+        coeffs: &CompanionCoeffs,
     ) -> Option<Triples<Numeric, 4>> {
         match self {
-            Self::Capacitor(ele) => Some(ele.triples(Some(delta_t))),
-            Self::Inductor(ele) => Some(ele.triples(Some(delta_t))),
-            Self::CoupledInductors(ele) => Some(ele.get_time_variant_triples(delta_t)),
-            Self::Integrator(ele) => Some(ele.triples(Some(delta_t))),
-            _ => None,
-        }
-    }
-
-    /// Returns the time variant triples of the element using trapezoidal integration.
-    pub(crate) fn get_time_variant_triples_trapezoidal(
-        &self,
-        delta_t: &Numeric,
-    ) -> Option<Triples<Numeric, 4>> {
-        match self {
-            Self::Capacitor(ele) => Some(ele.triples_trapezoidal(delta_t)),
-            Self::Inductor(ele) => Some(ele.triples_trapezoidal(delta_t)),
-            Self::CoupledInductors(ele) => Some(ele.get_time_variant_triples(delta_t)),
-            Self::Integrator(ele) => Some(ele.triples(Some(delta_t))),
+            Self::Capacitor(ele) => Some(ele.triples(coeffs)),
+            Self::Inductor(ele) => Some(ele.triples(coeffs)),
+            Self::CoupledInductors(ele) => Some(ele.get_time_variant_triples(coeffs)),
+            Self::Integrator(ele) => Some(ele.triples(coeffs)),
             _ => None,
         }
     }
@@ -375,7 +362,7 @@ impl Element {
     pub(crate) fn get_time_variant_pairs(
         &self,
         time: Option<&Numeric>,
-        delta_t: &Numeric,
+        coeffs: &CompanionCoeffs,
     ) -> Option<Pairs<Numeric, 2>> {
         match self {
             Self::VSourceSin(ele) => Some(ele.pairs(time)),
@@ -384,59 +371,10 @@ impl Element {
             Self::ISourceSin(ele) => Some(ele.pairs_at_time(time)),
             Self::ISourceStep(ele) => Some(ele.pairs_at_time(time)),
             Self::ISourcePulse(ele) => Some(ele.pairs_at_time(time)),
-            Self::Capacitor(ele) => Some(ele.pairs(delta_t)),
-            Self::Inductor(ele) => Some(ele.pairs(delta_t)),
+            Self::Capacitor(ele) => Some(ele.pairs(coeffs)),
+            Self::Inductor(ele) => Some(ele.pairs(coeffs)),
             Self::CoupledInductors(ele) => Some(ele.get_pairs()),
             Self::Integrator(_) => None, // Integrator pairs handled separately with x_vec
-            Self::VCVS(_) => None,
-            Self::VCCS(_) => None,
-            Self::CCCS(_) => None,
-            Self::CCVS(_) => None,
-            _ => None,
-        }
-    }
-
-    /// Returns the time variant pairs of the element using BDF multi-step integration, if applicable.
-    /// This includes the history contribution from previous time steps.
-    pub(crate) fn get_time_variant_pairs_bdf(
-        &self,
-        time: Option<&Numeric>,
-        delta_t: &Numeric,
-    ) -> Option<Pairs<Numeric, 2>> {
-        match self {
-            Self::VSourceSin(ele) => Some(ele.pairs(time)), // Time sources use same method
-            Self::VSourceStep(ele) => Some(ele.pairs(time)), // Time sources use same method
-            Self::VSourcePulse(ele) => Some(ele.pairs(time)),
-            Self::ISourceSin(ele) => Some(ele.pairs_at_time(time)),
-            Self::ISourceStep(ele) => Some(ele.pairs_at_time(time)),
-            Self::ISourcePulse(ele) => Some(ele.pairs_at_time(time)),
-            Self::Capacitor(ele) => Some(ele.pairs_bdf(delta_t)),
-            Self::Inductor(ele) => Some(ele.pairs_bdf(delta_t)),
-            Self::CoupledInductors(ele) => Some(ele.get_pairs()), // Same as Euler for now
-            Self::VCVS(_) => None,
-            Self::VCCS(_) => None,
-            Self::CCCS(_) => None,
-            Self::CCVS(_) => None,
-            _ => None,
-        }
-    }
-
-    /// Returns the time variant pairs of the element using trapezoidal integration, if applicable.
-    pub(crate) fn get_time_variant_pairs_trapezoidal(
-        &self,
-        time: Option<&Numeric>,
-        delta_t: &Numeric,
-    ) -> Option<Pairs<Numeric, 2>> {
-        match self {
-            Self::VSourceSin(ele) => Some(ele.pairs(time)), // Time sources use same method
-            Self::VSourceStep(ele) => Some(ele.pairs(time)), // Time sources use same method
-            Self::VSourcePulse(ele) => Some(ele.pairs(time)),
-            Self::ISourceSin(ele) => Some(ele.pairs_at_time(time)),
-            Self::ISourceStep(ele) => Some(ele.pairs_at_time(time)),
-            Self::ISourcePulse(ele) => Some(ele.pairs_at_time(time)),
-            Self::Capacitor(ele) => Some(ele.pairs_trapezoidal(delta_t)),
-            Self::Inductor(ele) => Some(ele.pairs_trapezoidal(delta_t)),
-            Self::CoupledInductors(ele) => Some(ele.get_pairs()), // Same as Euler for now
             Self::VCVS(_) => None,
             Self::VCCS(_) => None,
             Self::CCCS(_) => None,
@@ -459,8 +397,8 @@ impl Element {
             Self::Bjt0(ele) => Some(to_vec(ele.triples(x_vec))),
             Self::Bjt1(ele) => Some(to_vec(ele.triples(x_vec))),
             Self::Jfet0(ele) => Some(to_vec(ele.triples(x_vec))),
-            Self::Sw(ele) => Some(to_vec(ele.triples(x_vec))),
-            Self::Csw(ele) => Some(to_vec(ele.triples(x_vec, 0.0))),
+            Self::Sw(ele) => Some(to_vec(ele.triples(x_vec))), // Sw computes control voltage internally
+            Self::Csw(ele) => Some(to_vec(ele.triples())),     // TODO: resolve control current
             Self::VCVS(_) => None,
             Self::VCCS(_) => None,
             Self::CCCS(_) => None,
@@ -480,8 +418,8 @@ impl Element {
             Self::Bjt0(ele) => Some(to_vec(ele.pairs(x_vec))),
             Self::Bjt1(ele) => Some(to_vec(ele.pairs(x_vec))),
             Self::Jfet0(ele) => Some(to_vec(ele.pairs(x_vec))),
-            Self::Sw(ele) => Some(to_vec(ele.pairs(x_vec))),
-            Self::Csw(ele) => Some(to_vec(ele.pairs(x_vec, 0.0))),
+            Self::Sw(ele) => Some(to_vec(ele.pairs())), // Sw computes control voltage internally
+            Self::Csw(ele) => Some(to_vec(ele.pairs())), // TODO: resolve control current
             Self::VCVS(_) => None,
             Self::VCCS(_) => None,
             Self::CCCS(_) => None,
@@ -522,7 +460,7 @@ impl Element {
             Self::Bjt1(_) => None,
             Self::Jfet0(jfet) => Some(numeric_triples_to_complex(&jfet.triples(&[]))),
             Self::Sw(sw) => Some(numeric_triples_to_complex(&sw.triples(&[]))),
-            Self::Csw(csw) => Some(numeric_triples_to_complex(&csw.triples(&[], 0.0))),
+            Self::Csw(csw) => Some(numeric_triples_to_complex(&csw.triples())),
             Self::Capacitor(cap) => Some(triples4_to_6(cap.ac_triples(freq))),
             Self::Inductor(ind) => Some(triples4_to_6(ind.ac_triples(freq))),
             Self::CoupledInductors(coupled) => Some(triples4_to_6(coupled.get_ac_triples(freq))),

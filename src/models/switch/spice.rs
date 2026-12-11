@@ -2,11 +2,11 @@
 
 use std::sync::Arc;
 
+use super::{CswBundle, SwBundle, SwitchOptions};
 use crate::frontends::get_variable;
 use crate::frontends::spice::ProcessSpiceElement;
 use crate::frontends::spice_parser_helpers::SpiceElementParser;
 use crate::models::{Element, Unit};
-use super::{CswBundle, SwBundle, SwitchOptions};
 
 impl ProcessSpiceElement for SwBundle {
     fn process(
@@ -59,17 +59,17 @@ impl ProcessSpiceElement for CswBundle {
         let name = parser.parse_name("cswitch")?;
         let node1 = parser.parse_node("cswitch", name, "node1")?;
         let node2 = parser.parse_node("cswitch", name, "node2")?;
-        
+
         // Control voltage source name (must start with V)
         let vname_pair = parser.peek_more().ok_or_else(|| {
             crate::frontends::FrontendError::ParseError(
-                "Current-controlled switch requires controlling voltage source name".into()
+                "Current-controlled switch requires controlling voltage source name".into(),
             )
         })?;
         let vname = vname_pair.trim();
         if !vname.starts_with('V') && !vname.starts_with('v') {
             return Err(crate::frontends::FrontendError::ParseError(
-                "Controlling source for CSW must be a voltage source (Vname)".into()
+                "Controlling source for CSW must be a voltage source (Vname)".into(),
             ));
         }
         let control_vsource = Some(Arc::from(vname));

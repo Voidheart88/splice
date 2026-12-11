@@ -15,11 +15,13 @@
 
 mod backward_euler;
 mod bdf;
+mod companion;
 mod forward_euler;
 mod trapezoidal;
 
 pub use backward_euler::BackwardEuler;
 pub use bdf::BDF;
+pub use companion::{COMPANION_MAX_ORDER, CompanionCoeffs};
 pub use forward_euler::ForwardEuler;
 pub use trapezoidal::Trapezoidal;
 

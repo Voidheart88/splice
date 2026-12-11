@@ -9,6 +9,7 @@ use num::traits::FloatConst;
 use num::{Complex, One, Zero};
 
 use super::*;
+use crate::sim::integration::{COMPANION_MAX_ORDER, CompanionCoeffs};
 use crate::spot::*;
 
 /// A structure representing a bundle of inductors.
@@ -99,47 +100,31 @@ impl InductorBundle {
 
         // For BDF multi-step methods, store the current in history
         self.current_history.insert(0, current);
-        // Keep only the last few values (typically 2-3 for BDF2-3)
-        if self.current_history.len() > 3 {
-            self.current_history.truncate(3);
-        }
+        self.current_history.truncate(COMPANION_MAX_ORDER);
     }
 
     /// Returns the triples representing the inductor's contribution to matrix A.
-    /// If `delta_t` is provided, the transient conductance is calculated using trapezoidal integration.
     ///
-    /// # Arguments
-    ///
-    /// * `delta_t` - Optional time step for transient simulation.
-    pub fn triples(&self, delta_t: Option<&Numeric>) -> Triples<Numeric, 4> {
-        // Equivalent conductance for the inductance (trapezoidal: 2*dt/L)
-        let equivalent_conductance =
-            delta_t.map_or(DEFAULT_CONDUCTANCE, |dt| (2.0 * dt) / self.value);
+    /// The inductor becomes a conductance `g = Δt/(a0·L)` between its nodes
+    /// (or to ground if one node is missing).
+    pub fn triples(&self, coeffs: &CompanionCoeffs) -> Triples<Numeric, 4> {
+        let equivalent_conductance = coeffs.inductor_conductance(self.value);
 
-        let node0_idx = if let Some(node) = &self.node0 {
-            node.idx()
-        } else {
-            // If node0 doesn't exist, inductor is connected to ground through node1
-            let node1_idx = self
-                .node1
-                .as_ref()
-                .expect("Inductor must have at least one node connected")
-                .idx();
-            return Triples::new(&[(node1_idx, node1_idx, equivalent_conductance)]);
-        };
-
-        let node1_idx = if let Some(node) = &self.node1 {
-            node.idx()
-        } else {
-            return Triples::new(&[(node0_idx, node0_idx, equivalent_conductance)]);
-        };
-
-        Triples::new(&[
-            (node0_idx, node0_idx, equivalent_conductance),
-            (node1_idx, node1_idx, equivalent_conductance),
-            (node0_idx, node1_idx, -equivalent_conductance),
-            (node1_idx, node0_idx, -equivalent_conductance),
-        ])
+        match (self.node0_idx(), self.node1_idx()) {
+            (Some(node0_idx), Some(node1_idx)) => Triples::new(&[
+                (node0_idx, node0_idx, equivalent_conductance),
+                (node1_idx, node1_idx, equivalent_conductance),
+                (node0_idx, node1_idx, -equivalent_conductance),
+                (node1_idx, node0_idx, -equivalent_conductance),
+            ]),
+            (Some(node0_idx), None) => {
+                Triples::new(&[(node0_idx, node0_idx, equivalent_conductance)])
+            }
+            (None, Some(node1_idx)) => {
+                Triples::new(&[(node1_idx, node1_idx, equivalent_conductance)])
+            }
+            (None, None) => Triples::new(&[]),
+        }
     }
 
     /// Returns the triples indices.
@@ -167,85 +152,26 @@ impl InductorBundle {
         self.node1.as_ref().map(|v| v.idx())
     }
 
-    /// Returns the pairs representing the right-hand side (RHS) for transient simulation.
-    /// Backward Euler companion model: I_k = I_{k-1} + (dt/L) * V_k.
-    /// With G_eq = dt/L, the history current source contributes +-I_{k-1} to RHS.
-    pub fn pairs(&self, _: &Numeric) -> Pairs<Numeric, 2> {
-        let i_prev = self.previous_current;
+    /// Returns the pairs representing the right-hand side (RHS) for the
+    /// given companion coefficients.
+    ///
+    /// The history current source is stamped with opposite signs on the two
+    /// nodes (single-node inductors to ground use one entry).
+    pub fn pairs(&self, coeffs: &CompanionCoeffs) -> Pairs<Numeric, 2> {
+        let i_hist = coeffs.inductor_history_current(
+            self.value,
+            &self.current_history,
+            self.previous_voltage,
+        );
 
-        let node0_idx = if let Some(idx) = self.node0_idx() {
-            idx
-        } else {
-            let node1_idx = self
-                .node1_idx()
-                .expect("Inductor must have at least one node connected");
-            return Pairs::new(&[(node1_idx, i_prev)]);
-        };
-        let node1_idx = if let Some(idx) = self.node1_idx() {
-            idx
-        } else {
-            return Pairs::new(&[(node0_idx, -i_prev)]);
-        };
-
-        Pairs::new(&[(node0_idx, -i_prev), (node1_idx, i_prev)])
-    }
-
-    /// Returns the pairs representing the right-hand side (RHS) for trapezoidal integration.
-    /// Trapezoidal: I_k = I_{k-1} + (dt/2L)*(V_k + V_{k-1})
-    /// History term: I_{k-1} + (dt/2L)*V_{k-1}
-    pub fn pairs_trapezoidal(&self, delta_t: &Numeric) -> Pairs<Numeric, 2> {
-        // History current: I_{k-1} + (dt/2L)*V_{k-1}
-        let history_current =
-            (delta_t / (2.0 * self.value)).mul_add(self.previous_voltage, self.previous_current);
-
-        let node0_idx = if let Some(idx) = self.node0_idx() {
-            idx
-        } else {
-            let node1_idx = self
-                .node1_idx()
-                .expect("Inductor must have at least one node connected");
-            return Pairs::new(&[(node1_idx, history_current)]);
-        };
-        let node1_idx = if let Some(idx) = self.node1_idx() {
-            idx
-        } else {
-            return Pairs::new(&[(node0_idx, -history_current)]);
-        };
-
-        Pairs::new(&[(node0_idx, -history_current), (node1_idx, history_current)])
-    }
-
-    /// Returns the triples representing matrix A for trapezoidal integration.
-    /// For trapezoidal: G_eq = (2 * Δt) / L
-    pub fn triples_trapezoidal(&self, delta_t: &Numeric) -> Triples<Numeric, 4> {
-        // Use the same formula as triples() since it already uses trapezoidal
-        self.triples(Some(delta_t))
-    }
-
-    /// Returns the pairs representing the right-hand side (RHS) for BDF integration.
-    /// History current source contribution: +-I_hist.
-    pub fn pairs_bdf(&self, _: &Numeric) -> Pairs<Numeric, 2> {
-        let i_hist = if !self.current_history.is_empty() {
-            self.current_history[0]
-        } else {
-            Numeric::zero()
-        };
-
-        let node0_idx = if let Some(idx) = self.node0_idx() {
-            idx
-        } else {
-            let node1_idx = self
-                .node1_idx()
-                .expect("Inductor must have at least one node connected");
-            return Pairs::new(&[(node1_idx, i_hist)]);
-        };
-        let node1_idx = if let Some(idx) = self.node1_idx() {
-            idx
-        } else {
-            return Pairs::new(&[(node0_idx, -i_hist)]);
-        };
-
-        Pairs::new(&[(node0_idx, -i_hist), (node1_idx, i_hist)])
+        match (self.node0_idx(), self.node1_idx()) {
+            (Some(node0_idx), Some(node1_idx)) => {
+                Pairs::new(&[(node0_idx, -i_hist), (node1_idx, i_hist)])
+            }
+            (Some(node0_idx), None) => Pairs::new(&[(node0_idx, -i_hist)]),
+            (None, Some(node1_idx)) => Pairs::new(&[(node1_idx, i_hist)]),
+            (None, None) => Pairs::new(&[]),
+        }
     }
 
     /// Returns the triples representing the inductor's contribution to matrix A.

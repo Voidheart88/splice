@@ -1,5 +1,11 @@
 /// Tests for IntegratorBundle
 use super::*;
+use crate::sim::options::IntegrationMethodEnum;
+
+/// Backward Euler companion coefficients for a timestep.
+fn be(delta_t: Numeric) -> CompanionCoeffs {
+    CompanionCoeffs::for_method(&IntegrationMethodEnum::BackwardEuler, delta_t)
+}
 
 /// [IntegratorBundle] Create an integrator and verify its name mutation coverage
 ///
@@ -119,7 +125,7 @@ fn test_integrator_triples() {
     let delta_t = 0.001; // 1ms time step
 
     // When: triples are generated for transient analysis
-    let triples = integrator.triples(Some(&delta_t));
+    let triples = integrator.triples(&be(delta_t));
 
     // Then: output->output=1 and output->input=-dt*gain
     assert_eq!(triples.len(), 2);
@@ -156,7 +162,7 @@ fn test_integrator_triples_with_gain() {
     let delta_t = 0.001;
 
     // When: triples are generated for transient analysis
-    let triples = integrator.triples(Some(&delta_t));
+    let triples = integrator.triples(&be(delta_t));
 
     // Then: output->input = -dt*gain = -0.002
     let data = triples.data();
@@ -180,7 +186,7 @@ fn test_integrator_triples_no_delta_t() {
     let integrator = IntegratorBundle::new("INT1".into(), Some(input), Some(output), 1.0, 0.0);
 
     // When: triples are generated
-    let triples = integrator.triples(None);
+    let triples = integrator.triples(&CompanionCoeffs::dc());
 
     // Then: empty triples are returned (integrator needs dt)
     assert_eq!(triples.len(), 0); // No delta_t means no triples
@@ -209,7 +215,7 @@ fn test_integrator_triples_missing_input() {
     let delta_t = 0.001;
 
     // When: triples are generated with time step
-    let triples = integrator.triples(Some(&delta_t));
+    let triples = integrator.triples(&be(delta_t));
 
     // Then: empty triples are returned (no input to integrate)
     assert_eq!(triples.len(), 0);
@@ -238,7 +244,7 @@ fn test_integrator_triples_missing_output() {
     let delta_t = 0.001;
 
     // When: triples are generated with time step
-    let triples = integrator.triples(Some(&delta_t));
+    let triples = integrator.triples(&be(delta_t));
 
     // Then: empty triples are returned (no output equation)
     assert_eq!(triples.len(), 0);
@@ -265,12 +271,11 @@ fn test_integrator_pairs() {
         5.0, // initial condition = 5
     );
 
-    // Simulate some integration by setting previous_output
-    integrator.previous_output = 3.5;
+    // Simulate some integration by recording the previous output
+    integrator.update_previous_output(&[0.0, 3.5]);
 
-    // When: pairs are generated from solution vector
-    let x_vec = vec![0.0, 2.0, 0.0]; // Dummy solution vector
-    let pairs = integrator.pairs(&x_vec);
+    // When: pairs are generated from the recorded history
+    let pairs = integrator.pairs(&be(0.001));
 
     // Then: RHS contains previous_output value
     assert_eq!(pairs.len(), 1);
@@ -292,9 +297,8 @@ fn test_integrator_pairs_no_output() {
 
     let integrator = IntegratorBundle::new("INT1".into(), Some(input), None, 1.0, 0.0);
 
-    // When: pairs are generated from solution vector
-    let x_vec = vec![0.0, 2.0, 0.0];
-    let pairs = integrator.pairs(&x_vec);
+    // When: pairs are generated
+    let pairs = integrator.pairs(&be(0.001));
 
     // Then: empty pairs are returned (no output equation)
     assert_eq!(pairs.len(), 0);
@@ -433,12 +437,11 @@ fn test_integrator_simulation_step() {
     // When: simulation runs for 10 steps
     (0..10).for_each(|step| {
         // Get triples for this time step
-        let triples = integrator.triples(Some(&delta_t));
+        let triples = integrator.triples(&be(delta_t));
         assert_eq!(triples.len(), 2);
 
         // Get pairs (RHS) - should be previous output
-        let x_vec = vec![0.0, expected_output];
-        let pairs = integrator.pairs(&x_vec);
+        let pairs = integrator.pairs(&be(delta_t));
         assert_eq!(pairs.len(), 1);
         assert_eq!(pairs.data()[0].1, expected_output);
 
@@ -447,7 +450,7 @@ fn test_integrator_simulation_step() {
         expected_output += delta_t;
 
         // Update previous output for next step
-        integrator.previous_output = expected_output;
+        integrator.update_previous_output(&[0.0, expected_output]);
 
         let expected = (step as Numeric + 1.0) * delta_t;
         let diff = integrator.previous_output() - expected;

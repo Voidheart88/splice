@@ -8,8 +8,8 @@ fn create_test_switch() -> SwBundle {
     let options = SwitchOptions {
         on_resistance: 1.0,
         off_resistance: 1e12,
-        on_voltage: 1.0,
-        off_voltage: 0.0,
+        vt: 1.0,
+        vh: 0.5,
     };
 
     SwBundle::with_indices(
@@ -26,27 +26,43 @@ fn create_test_switch() -> SwBundle {
 #[test]
 fn test_switch_on_state() {
     let sw = create_test_switch();
-    let x_vec = vec![5.0, 0.0, 5.0, 0.0]; // Vn1=5, Vn2=0, Vcp=5, Vcn=0 (Vctrl=5V > Von)
+    let x_vec = vec![5.0, 0.0, 5.0, 0.0]; // Vn1=5, Vn2=0, Vcp=5, Vcn=0 (Vctrl=5V > vt+vh=1.5)
 
-    let pairs = sw.pairs(&x_vec);
-    let pairs_slice = pairs.as_slice();
+    let triples = sw.triples(&x_vec);
+    let triples_slice = triples.as_slice();
 
-    // In ON state, should have low resistance (high conductance)
-    let i = pairs_slice.iter().find(|(idx, _)| *idx == 0).map(|(_, i)| *i).unwrap_or(0.0);
-    assert!(i.abs() > 1.0, "Switch should conduct in ON state (i={})", i);
+    // In ON state, should have low resistance (high conductance ~1.0 S for RON=1Ω)
+    let g = triples_slice
+        .iter()
+        .find(|(r, c, _)| *r == 0 && *c == 0)
+        .map(|(_, _, v)| *v)
+        .unwrap_or(0.0);
+    assert!(
+        g > 0.5,
+        "Switch should have high conductance in ON state (g={})",
+        g
+    );
 }
 
 #[test]
 fn test_switch_off_state() {
     let sw = create_test_switch();
-    let x_vec = vec![5.0, 0.0, 0.0, 0.0]; // Vn1=5, Vn2=0, Vcp=0, Vcn=0 (Vctrl=0V = Voff)
+    let x_vec = vec![5.0, 0.0, 0.0, 0.0]; // Vn1=5, Vn2=0, Vcp=0, Vcn=0 (Vctrl=0V < vt-vh=0.5)
 
-    let pairs = sw.pairs(&x_vec);
-    let pairs_slice = pairs.as_slice();
+    let triples = sw.triples(&x_vec);
+    let triples_slice = triples.as_slice();
 
-    // In OFF state, should have very high resistance (low conductance)
-    let i = pairs_slice.iter().find(|(idx, _)| *idx == 0).map(|(_, i)| *i).unwrap_or(0.0);
-    assert!(i.abs() < 1e-9, "Switch should not conduct in OFF state (i={})", i);
+    // In OFF state, should have very high resistance (low conductance ~1e-12 S for ROFF=1e12Ω)
+    let g = triples_slice
+        .iter()
+        .find(|(r, c, _)| *r == 0 && *c == 0)
+        .map(|(_, _, v)| *v)
+        .unwrap_or(0.0);
+    assert!(
+        g < 1e-9,
+        "Switch should have low conductance in OFF state (g={})",
+        g
+    );
 }
 
 #[test]
@@ -61,11 +77,12 @@ fn test_switch_conductances() {
     assert!(!triples_slice.is_empty(), "Should have conductance entries");
 
     // Check diagonal entries are positive
-    for &(row, col, val) in triples_slice {
-        if row == col {
-            assert!(val >= 0.0, "Diagonal conductance should be non-negative");
-        }
-    }
+    triples_slice
+        .iter()
+        .filter(|(row, col, _)| row == col)
+        .for_each(|(_, _, val)| {
+            assert!(*val >= 0.0, "Diagonal conductance should be non-negative");
+        });
 }
 
 #[test]
@@ -96,21 +113,31 @@ fn test_switch_model_resolution() {
 
     assert_eq!(sw.options.on_resistance, 0.5);
     assert_eq!(sw.options.off_resistance, 1e10);
-    assert_eq!(sw.options.on_voltage, 2.0);
-    assert_eq!(sw.options.off_voltage, 0.5);
+    assert_eq!(sw.options.vt, 2.0);
+    assert_eq!(sw.options.vh, 0.5);
 }
 
 #[test]
 fn test_switch_smooth_transition() {
     let sw = create_test_switch();
-    
+
     // Test intermediate control voltage
-    let x_vec = vec![1.0, 0.0, 0.5, 0.0]; // Vctrl=0.5V (between Voff and Von)
+    // vt=1.0, vh=0.5, so transition region is [0.5, 1.5]
+    // Vctrl=0.75V is in the middle of transition region
+    let x_vec = vec![1.0, 0.0, 0.75, 0.0]; // Vctrl=0.75V
 
     let triples = sw.triples(&x_vec);
     let triples_slice = triples.as_slice();
 
-    // Should have intermediate conductance
-    let g = triples_slice.iter().find(|(r, c, _)| *r == 0 && *c == 0).map(|(_, _, v)| *v).unwrap_or(0.0);
-    assert!(g > 1e-12 && g < 1.0, "Should have intermediate conductance (g={})", g);
+    // Should have intermediate conductance (between goff=1e-12 and gon=1.0)
+    let g = triples_slice
+        .iter()
+        .find(|(r, c, _)| *r == 0 && *c == 0)
+        .map(|(_, _, v)| *v)
+        .unwrap_or(0.0);
+    assert!(
+        g > 1e-12 && g < 1.0,
+        "Should have intermediate conductance (g={})",
+        g
+    );
 }

@@ -310,13 +310,13 @@ impl DiodeBundle {
                 // Complex admittance Y = G + jB
                 let y = Complex::new(params.g, susceptance);
 
-                self.stamp_ac_admittance(y, freq)
+                self.stamp_ac_admittance(y)
             },
         )
     }
 
     /// Stamp AC admittance matrix for diode at operating point.
-    fn stamp_ac_admittance(&self, y: ComplexNumeric, _freq: Numeric) -> Triples<ComplexNumeric, 4> {
+    fn stamp_ac_admittance(&self, y: ComplexNumeric) -> Triples<ComplexNumeric, 4> {
         // Create admittance matrix stamps
         let stamp_both = |a_idx, c_idx| {
             let neg_y = -y;
@@ -447,13 +447,14 @@ impl DiodeBundle {
         let forward_current = self.value.is * (exp_v - Numeric::one());
 
         // Recombination current (if ISR is specified)
-        let (recombination_current, recombination_cond) = if let Some(isr) = self.value.isr {
-            let i = recombination_current(v_diode, isr, self.value.nr);
-            let g = recombination_conductance(v_diode, isr, self.value.nr);
-            (i, g)
-        } else {
-            (Numeric::zero(), Numeric::zero())
-        };
+        let (recombination_current, recombination_cond) = self.value.isr.map_or_else(
+            || (Numeric::zero(), Numeric::zero()),
+            |isr| {
+                let i = recombination_current(v_diode, isr, self.value.nr);
+                let g = recombination_conductance(v_diode, isr, self.value.nr);
+                (i, g)
+            },
+        );
 
         // Reverse breakdown current (if parameters are specified)
         let (breakdown_current, breakdown_cond) =

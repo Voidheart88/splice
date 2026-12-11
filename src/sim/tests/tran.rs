@@ -3,6 +3,13 @@
 use std::sync::Arc;
 
 use super::*;
+use crate::sim::integration::CompanionCoeffs;
+use crate::sim::options::IntegrationMethodEnum;
+
+/// Backward Euler companion coefficients for a timestep.
+fn be(delta_t: Numeric) -> CompanionCoeffs {
+    CompanionCoeffs::for_method(&IntegrationMethodEnum::BackwardEuler, delta_t)
+}
 
 /// Transient Simulation with Constant Voltage Source Test
 ///
@@ -1260,10 +1267,10 @@ fn test_inductor_current_formula() {
     let delta_t = 1e-6; // dt = 1µs
 
     // When: inductor_current is called
-    let (name, current) = Simulator::<FaerSolver>::inductor_current(&ind, &x_vec, &delta_t);
+    let (name, current) = Simulator::<FaerSolver>::inductor_current(&ind, &x_vec, &be(delta_t));
 
     // Then: I_k = 0.5 + (1e-6 / 0.001) * (-2) = 0.5 - 0.002 = 0.498
-    let expected = (delta_t / 0.001).mul_add(0.0 - 2.0, 0.5);
+    let expected: Numeric = (delta_t / 0.001).mul_add(0.0 - 2.0, 0.5);
     assert_eq!(name, Arc::from("L1"), "Name should match");
     assert!(
         (current - expected).abs() < 1e-10,
@@ -1327,7 +1334,7 @@ fn test_update_capacitor_voltages_stores() {
     };
 
     // When: update_capacitor_voltages is called
-    simulator.update_capacitor_voltages(&solution);
+    simulator.update_capacitor_voltages(&solution, &CompanionCoeffs::dc());
 
     // Then: capacitor's previous_voltage should be updated
     // Capacitor is connected between node_1 (5V) and ground (0V), so ~5V
@@ -1402,7 +1409,7 @@ fn test_update_inductor_currents_stores() {
 
     // When: update_inductor_currents is called
     let delta_t = 1e-6;
-    simulator.update_inductor_currents(&solution, &delta_t);
+    simulator.update_inductor_currents(&solution, &be(delta_t));
 
     // Then: inductor's previous_current should be updated
     // At DC, inductor is short, so current flows and should be non-zero

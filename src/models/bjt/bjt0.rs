@@ -7,16 +7,11 @@ use crate::models::terminal_utils::match_three_terminal;
 use crate::spot::*;
 
 /// BJT transistor type
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub enum TransistorType {
+    #[default]
     Npn, // NPN transistor
     Pnp, // PNP transistor
-}
-
-impl Default for TransistorType {
-    fn default() -> Self {
-        TransistorType::Npn
-    }
 }
 
 impl TransistorType {
@@ -24,8 +19,8 @@ impl TransistorType {
     /// NPN: +1.0, PNP: -1.0
     pub fn sign(&self) -> f64 {
         match self {
-            TransistorType::Npn => 1.0,
-            TransistorType::Pnp => -1.0,
+            Self::Npn => 1.0,
+            Self::Pnp => -1.0,
         }
     }
 }
@@ -254,6 +249,32 @@ fn bc_leakage_conductance(v_bc: Numeric, isc: Numeric, nc: Numeric) -> Numeric {
     let exp_arg = v_bc / (nc * UT);
     let exp_v = limited_exp(exp_arg);
     (isc * exp_v) / (nc * UT)
+}
+
+/// Base-emitter leakage current and conductance (zero without ISE).
+fn be_leakage(v_be: Numeric, ise: Option<Numeric>, ne: Numeric) -> (Numeric, Numeric) {
+    ise.map_or_else(
+        || (Numeric::zero(), Numeric::zero()),
+        |ise| {
+            (
+                be_leakage_current(v_be, ise, ne),
+                be_leakage_conductance(v_be, ise, ne),
+            )
+        },
+    )
+}
+
+/// Base-collector leakage current and conductance (zero without ISC).
+fn bc_leakage(v_bc: Numeric, isc: Option<Numeric>, nc: Numeric) -> (Numeric, Numeric) {
+    isc.map_or_else(
+        || (Numeric::zero(), Numeric::zero()),
+        |isc| {
+            (
+                bc_leakage_current(v_bc, isc, nc),
+                bc_leakage_conductance(v_bc, isc, nc),
+            )
+        },
+    )
 }
 
 /// Small-signal conductances for the hybrid-π AC model.
@@ -568,16 +589,12 @@ impl Bjt0Bundle {
         };
 
         // Add leakage conductances (if parameters specified)
-        let g_le_be = if let Some(ise) = self.value.ise {
+        let g_le_be = self.value.ise.map_or_else(Numeric::zero, |ise| {
             be_leakage_conductance(v_be, ise, self.value.ne)
-        } else {
-            Numeric::zero()
-        };
-        let g_le_bc = if let Some(isc) = self.value.isc {
+        });
+        let g_le_bc = self.value.isc.map_or_else(Numeric::zero, |isc| {
             bc_leakage_conductance(v_bc, isc, self.value.nc)
-        } else {
-            Numeric::zero()
-        };
+        });
 
         // KCL with currents into nodes:
         // Use standard Ebers-Moll: Icc=Is(exp(Vbe/Vt)-1), Iec=Is(exp(Vbc/Vt)-1)
@@ -671,22 +688,8 @@ impl Bjt0Bundle {
         };
 
         // Add leakage currents (if parameters specified)
-        let (i_le_be, g_le_be) = if let Some(ise) = self.value.ise {
-            (
-                be_leakage_current(v_be, ise, self.value.ne),
-                be_leakage_conductance(v_be, ise, self.value.ne),
-            )
-        } else {
-            (Numeric::zero(), Numeric::zero())
-        };
-        let (i_le_bc, g_le_bc) = if let Some(isc) = self.value.isc {
-            (
-                bc_leakage_current(v_bc, isc, self.value.nc),
-                bc_leakage_conductance(v_bc, isc, self.value.nc),
-            )
-        } else {
-            (Numeric::zero(), Numeric::zero())
-        };
+        let (i_le_be, g_le_be) = be_leakage(v_be, self.value.ise, self.value.ne);
+        let (i_le_bc, g_le_bc) = bc_leakage(v_bc, self.value.isc, self.value.nc);
 
         // Full Ebers-Moll with forward and reverse beta
         let br = self.value.br;

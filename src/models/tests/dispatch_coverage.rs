@@ -5,7 +5,24 @@ use std::sync::Arc;
 
 use crate::models::controlled_sources::{CCCSOptions, CCVSOptions, VCCSOptions, VCVSOptions};
 use crate::models::*;
+use crate::sim::integration::CompanionCoeffs;
+use crate::sim::options::IntegrationMethodEnum;
 use crate::spot::Numeric;
+
+/// Backward Euler companion coefficients for a timestep.
+fn be(delta_t: Numeric) -> CompanionCoeffs {
+    CompanionCoeffs::for_method(&IntegrationMethodEnum::BackwardEuler, delta_t)
+}
+
+/// Second-order BDF companion coefficients for a timestep.
+fn bdf2(delta_t: Numeric) -> CompanionCoeffs {
+    CompanionCoeffs::for_method(&IntegrationMethodEnum::GearBdf { order: 2 }, delta_t)
+}
+
+/// Trapezoidal companion coefficients for a timestep.
+fn tr(delta_t: Numeric) -> CompanionCoeffs {
+    CompanionCoeffs::for_method(&IntegrationMethodEnum::Trapezoidal, delta_t)
+}
 
 // ============================================================================
 // Unit Display Implementation Coverage
@@ -48,7 +65,7 @@ fn test_get_time_variant_triples_trapezoidal_inductor() {
     ));
     let delta_t = 1e-6;
 
-    let triples = inductor.get_time_variant_triples_trapezoidal(&delta_t);
+    let triples = inductor.get_time_variant_triples(&tr(delta_t));
     assert!(triples.is_some());
 }
 
@@ -62,7 +79,7 @@ fn test_get_time_variant_triples_trapezoidal_coupled_inductors() {
     let coupled_inductors = Element::CoupledInductors(coupled);
     let delta_t = 1e-6;
 
-    let triples = coupled_inductors.get_time_variant_triples_trapezoidal(&delta_t);
+    let triples = coupled_inductors.get_time_variant_triples(&tr(delta_t));
     assert!(triples.is_some());
 }
 
@@ -79,7 +96,7 @@ fn test_get_time_variant_triples_trapezoidal_integrator() {
     ));
     let delta_t = 1e-6;
 
-    let triples = integrator.get_time_variant_triples_trapezoidal(&delta_t);
+    let triples = integrator.get_time_variant_triples(&tr(delta_t));
     assert!(triples.is_some());
 }
 
@@ -106,7 +123,7 @@ fn test_get_time_variant_pairs_vsource_pulse() {
     );
     let delta_t = 1e-6;
 
-    let pairs = vsource_pulse.get_time_variant_pairs(Some(&0.0), &delta_t);
+    let pairs = vsource_pulse.get_time_variant_pairs(Some(&0.0), &be(delta_t));
     assert!(pairs.is_some());
 }
 
@@ -125,7 +142,7 @@ fn test_get_time_variant_pairs_isource_sin() {
     );
     let delta_t = 1e-6;
 
-    let pairs = isource_sin.get_time_variant_pairs(Some(&0.0), &delta_t);
+    let pairs = isource_sin.get_time_variant_pairs(Some(&0.0), &be(delta_t));
     assert!(pairs.is_some());
 }
 
@@ -143,7 +160,7 @@ fn test_get_time_variant_pairs_isource_step() {
     ));
     let delta_t = 1e-6;
 
-    let pairs = isource_step.get_time_variant_pairs(Some(&0.0), &delta_t);
+    let pairs = isource_step.get_time_variant_pairs(Some(&0.0), &be(delta_t));
     assert!(pairs.is_some());
 }
 
@@ -165,7 +182,7 @@ fn test_get_time_variant_pairs_isource_pulse() {
     );
     let delta_t = 1e-6;
 
-    let pairs = isource_pulse.get_time_variant_pairs(Some(&0.0), &delta_t);
+    let pairs = isource_pulse.get_time_variant_pairs(Some(&0.0), &be(delta_t));
     assert!(pairs.is_some());
 }
 
@@ -179,7 +196,7 @@ fn test_get_time_variant_pairs_coupled_inductors() {
     let coupled_inductors = Element::CoupledInductors(coupled);
     let delta_t = 1e-6;
 
-    let pairs = coupled_inductors.get_time_variant_pairs(None, &delta_t);
+    let pairs = coupled_inductors.get_time_variant_pairs(None, &be(delta_t));
     assert!(pairs.is_some());
 }
 
@@ -197,7 +214,7 @@ fn test_get_time_variant_pairs_vcvs_returns_none() {
     ));
     let delta_t = 1e-6;
 
-    let pairs = vcvs.get_time_variant_pairs(None, &delta_t);
+    let pairs = vcvs.get_time_variant_pairs(None, &be(delta_t));
     assert!(pairs.is_none());
 }
 
@@ -215,7 +232,7 @@ fn test_get_time_variant_pairs_vccs_returns_none() {
     ));
     let delta_t = 1e-6;
 
-    let pairs = vccs.get_time_variant_pairs(None, &delta_t);
+    let pairs = vccs.get_time_variant_pairs(None, &be(delta_t));
     assert!(pairs.is_none());
 }
 
@@ -230,7 +247,7 @@ fn test_get_time_variant_pairs_cccs_returns_none() {
     ));
     let delta_t = 1e-6;
 
-    let pairs = cccs.get_time_variant_pairs(None, &delta_t);
+    let pairs = cccs.get_time_variant_pairs(None, &be(delta_t));
     assert!(pairs.is_none());
 }
 
@@ -246,7 +263,7 @@ fn test_get_time_variant_pairs_ccvs_returns_none() {
     ));
     let delta_t = 1e-6;
 
-    let pairs = ccvs.get_time_variant_pairs(None, &delta_t);
+    let pairs = ccvs.get_time_variant_pairs(None, &be(delta_t));
     assert!(pairs.is_none());
 }
 
@@ -270,7 +287,7 @@ fn test_get_time_variant_pairs_bdf_vsource_sin() {
     );
     let delta_t = 1e-6;
 
-    let pairs = vsource_sin.get_time_variant_pairs_bdf(Some(&0.0), &delta_t);
+    let pairs = vsource_sin.get_time_variant_pairs(Some(&0.0), &bdf2(delta_t));
     assert!(pairs.is_some());
 }
 
@@ -293,7 +310,7 @@ fn test_get_time_variant_pairs_bdf_vsource_pulse() {
     );
     let delta_t = 1e-6;
 
-    let pairs = vsource_pulse.get_time_variant_pairs_bdf(Some(&0.0), &delta_t);
+    let pairs = vsource_pulse.get_time_variant_pairs(Some(&0.0), &bdf2(delta_t));
     assert!(pairs.is_some());
 }
 
@@ -312,7 +329,7 @@ fn test_get_time_variant_pairs_bdf_isource_sin() {
     );
     let delta_t = 1e-6;
 
-    let pairs = isource_sin.get_time_variant_pairs_bdf(Some(&0.0), &delta_t);
+    let pairs = isource_sin.get_time_variant_pairs(Some(&0.0), &bdf2(delta_t));
     assert!(pairs.is_some());
 }
 
@@ -330,7 +347,7 @@ fn test_get_time_variant_pairs_bdf_isource_step() {
     ));
     let delta_t = 1e-6;
 
-    let pairs = isource_step.get_time_variant_pairs_bdf(Some(&0.0), &delta_t);
+    let pairs = isource_step.get_time_variant_pairs(Some(&0.0), &bdf2(delta_t));
     assert!(pairs.is_some());
 }
 
@@ -352,7 +369,7 @@ fn test_get_time_variant_pairs_bdf_isource_pulse() {
     );
     let delta_t = 1e-6;
 
-    let pairs = isource_pulse.get_time_variant_pairs_bdf(Some(&0.0), &delta_t);
+    let pairs = isource_pulse.get_time_variant_pairs(Some(&0.0), &bdf2(delta_t));
     assert!(pairs.is_some());
 }
 
@@ -368,7 +385,7 @@ fn test_get_time_variant_pairs_bdf_inductor() {
     ));
     let delta_t = 1e-6;
 
-    let pairs = inductor.get_time_variant_pairs_bdf(None, &delta_t);
+    let pairs = inductor.get_time_variant_pairs(None, &bdf2(delta_t));
     assert!(pairs.is_some());
 }
 
@@ -382,7 +399,7 @@ fn test_get_time_variant_pairs_bdf_coupled_inductors() {
     let coupled_inductors = Element::CoupledInductors(coupled);
     let delta_t = 1e-6;
 
-    let pairs = coupled_inductors.get_time_variant_pairs_bdf(None, &delta_t);
+    let pairs = coupled_inductors.get_time_variant_pairs(None, &bdf2(delta_t));
     assert!(pairs.is_some());
 }
 
@@ -400,7 +417,7 @@ fn test_get_time_variant_pairs_bdf_vcvs_returns_none() {
     ));
     let delta_t = 1e-6;
 
-    let pairs = vcvs.get_time_variant_pairs_bdf(None, &delta_t);
+    let pairs = vcvs.get_time_variant_pairs(None, &bdf2(delta_t));
     assert!(pairs.is_none());
 }
 
@@ -418,7 +435,7 @@ fn test_get_time_variant_pairs_bdf_vccs_returns_none() {
     ));
     let delta_t = 1e-6;
 
-    let pairs = vccs.get_time_variant_pairs_bdf(None, &delta_t);
+    let pairs = vccs.get_time_variant_pairs(None, &bdf2(delta_t));
     assert!(pairs.is_none());
 }
 
@@ -433,7 +450,7 @@ fn test_get_time_variant_pairs_bdf_cccs_returns_none() {
     ));
     let delta_t = 1e-6;
 
-    let pairs = cccs.get_time_variant_pairs_bdf(None, &delta_t);
+    let pairs = cccs.get_time_variant_pairs(None, &bdf2(delta_t));
     assert!(pairs.is_none());
 }
 
@@ -449,7 +466,7 @@ fn test_get_time_variant_pairs_bdf_ccvs_returns_none() {
     ));
     let delta_t = 1e-6;
 
-    let pairs = ccvs.get_time_variant_pairs_bdf(None, &delta_t);
+    let pairs = ccvs.get_time_variant_pairs(None, &bdf2(delta_t));
     assert!(pairs.is_none());
 }
 
@@ -469,7 +486,7 @@ fn test_get_time_variant_pairs_trapezoidal_returns_some() {
     ));
     let delta_t = 1e-6;
 
-    let pairs = capacitor.get_time_variant_pairs_trapezoidal(None, &delta_t);
+    let pairs = capacitor.get_time_variant_pairs(None, &tr(delta_t));
     assert!(pairs.is_some());
 }
 
@@ -489,7 +506,7 @@ fn test_get_time_variant_pairs_trapezoidal_vsource_sin() {
     );
     let delta_t = 1e-6;
 
-    let pairs = vsource_sin.get_time_variant_pairs_trapezoidal(Some(&0.0), &delta_t);
+    let pairs = vsource_sin.get_time_variant_pairs(Some(&0.0), &tr(delta_t));
     assert!(pairs.is_some());
 }
 
@@ -508,7 +525,7 @@ fn test_get_time_variant_pairs_trapezoidal_vsource_step() {
     );
     let delta_t = 1e-6;
 
-    let pairs = vsource_step.get_time_variant_pairs_trapezoidal(Some(&0.0), &delta_t);
+    let pairs = vsource_step.get_time_variant_pairs(Some(&0.0), &tr(delta_t));
     assert!(pairs.is_some());
 }
 
@@ -531,7 +548,7 @@ fn test_get_time_variant_pairs_trapezoidal_vsource_pulse() {
     );
     let delta_t = 1e-6;
 
-    let pairs = vsource_pulse.get_time_variant_pairs_trapezoidal(Some(&0.0), &delta_t);
+    let pairs = vsource_pulse.get_time_variant_pairs(Some(&0.0), &tr(delta_t));
     assert!(pairs.is_some());
 }
 
@@ -550,7 +567,7 @@ fn test_get_time_variant_pairs_trapezoidal_isource_sin() {
     );
     let delta_t = 1e-6;
 
-    let pairs = isource_sin.get_time_variant_pairs_trapezoidal(Some(&0.0), &delta_t);
+    let pairs = isource_sin.get_time_variant_pairs(Some(&0.0), &tr(delta_t));
     assert!(pairs.is_some());
 }
 
@@ -568,7 +585,7 @@ fn test_get_time_variant_pairs_trapezoidal_isource_step() {
     ));
     let delta_t = 1e-6;
 
-    let pairs = isource_step.get_time_variant_pairs_trapezoidal(Some(&0.0), &delta_t);
+    let pairs = isource_step.get_time_variant_pairs(Some(&0.0), &tr(delta_t));
     assert!(pairs.is_some());
 }
 
@@ -590,7 +607,7 @@ fn test_get_time_variant_pairs_trapezoidal_isource_pulse() {
     );
     let delta_t = 1e-6;
 
-    let pairs = isource_pulse.get_time_variant_pairs_trapezoidal(Some(&0.0), &delta_t);
+    let pairs = isource_pulse.get_time_variant_pairs(Some(&0.0), &tr(delta_t));
     assert!(pairs.is_some());
 }
 
@@ -606,7 +623,7 @@ fn test_get_time_variant_pairs_trapezoidal_capacitor() {
     ));
     let delta_t = 1e-6;
 
-    let pairs = capacitor.get_time_variant_pairs_trapezoidal(None, &delta_t);
+    let pairs = capacitor.get_time_variant_pairs(None, &tr(delta_t));
     assert!(pairs.is_some());
 }
 
@@ -622,7 +639,7 @@ fn test_get_time_variant_pairs_trapezoidal_inductor() {
     ));
     let delta_t = 1e-6;
 
-    let pairs = inductor.get_time_variant_pairs_trapezoidal(None, &delta_t);
+    let pairs = inductor.get_time_variant_pairs(None, &tr(delta_t));
     assert!(pairs.is_some());
 }
 
@@ -636,7 +653,7 @@ fn test_get_time_variant_pairs_trapezoidal_coupled_inductors() {
     let coupled_inductors = Element::CoupledInductors(coupled);
     let delta_t = 1e-6;
 
-    let pairs = coupled_inductors.get_time_variant_pairs_trapezoidal(None, &delta_t);
+    let pairs = coupled_inductors.get_time_variant_pairs(None, &tr(delta_t));
     assert!(pairs.is_some());
 }
 
@@ -654,7 +671,7 @@ fn test_get_time_variant_pairs_trapezoidal_vcvs_returns_none() {
     ));
     let delta_t = 1e-6;
 
-    let pairs = vcvs.get_time_variant_pairs_trapezoidal(None, &delta_t);
+    let pairs = vcvs.get_time_variant_pairs(None, &tr(delta_t));
     assert!(pairs.is_none());
 }
 
@@ -672,7 +689,7 @@ fn test_get_time_variant_pairs_trapezoidal_vccs_returns_none() {
     ));
     let delta_t = 1e-6;
 
-    let pairs = vccs.get_time_variant_pairs_trapezoidal(None, &delta_t);
+    let pairs = vccs.get_time_variant_pairs(None, &tr(delta_t));
     assert!(pairs.is_none());
 }
 
@@ -687,7 +704,7 @@ fn test_get_time_variant_pairs_trapezoidal_cccs_returns_none() {
     ));
     let delta_t = 1e-6;
 
-    let pairs = cccs.get_time_variant_pairs_trapezoidal(None, &delta_t);
+    let pairs = cccs.get_time_variant_pairs(None, &tr(delta_t));
     assert!(pairs.is_none());
 }
 
@@ -703,7 +720,7 @@ fn test_get_time_variant_pairs_trapezoidal_ccvs_returns_none() {
     ));
     let delta_t = 1e-6;
 
-    let pairs = ccvs.get_time_variant_pairs_trapezoidal(None, &delta_t);
+    let pairs = ccvs.get_time_variant_pairs(None, &tr(delta_t));
     assert!(pairs.is_none());
 }
 
@@ -1302,7 +1319,7 @@ fn test_get_time_variant_triples_inductor_strong() {
     ));
     let delta_t = 1e-6;
 
-    let triples = inductor.get_time_variant_triples(&delta_t);
+    let triples = inductor.get_time_variant_triples(&be(delta_t));
     assert!(triples.is_some());
     let triples = triples.unwrap();
     assert_eq!(triples.len(), 4);
@@ -1318,7 +1335,7 @@ fn test_get_time_variant_triples_coupled_inductors_strong() {
     let coupled_inductors = Element::CoupledInductors(coupled);
     let delta_t = 1e-6;
 
-    let triples = coupled_inductors.get_time_variant_triples(&delta_t);
+    let triples = coupled_inductors.get_time_variant_triples(&be(delta_t));
     assert!(triples.is_some());
     let triples = triples.unwrap();
     assert_eq!(triples.len(), 4);
@@ -1337,7 +1354,7 @@ fn test_get_time_variant_triples_integrator_strong() {
     ));
     let delta_t = 1e-6;
 
-    let triples = integrator.get_time_variant_triples(&delta_t);
+    let triples = integrator.get_time_variant_triples(&be(delta_t));
     assert!(triples.is_some());
     let triples = triples.unwrap();
     assert_eq!(triples.len(), 2);
@@ -1456,7 +1473,7 @@ fn test_get_time_variant_pairs_integrator_returns_none() {
     ));
     let delta_t = 1e-6;
 
-    let pairs = integrator.get_time_variant_pairs(None, &delta_t);
+    let pairs = integrator.get_time_variant_pairs(None, &be(delta_t));
     assert!(
         pairs.is_none(),
         "Integrator should return None for get_time_variant_pairs"
@@ -1476,7 +1493,7 @@ fn test_get_time_variant_pairs_bdf_integrator_returns_none() {
     ));
     let delta_t = 1e-6;
 
-    let pairs = integrator.get_time_variant_pairs_bdf(None, &delta_t);
+    let pairs = integrator.get_time_variant_pairs(None, &bdf2(delta_t));
     assert!(
         pairs.is_none(),
         "Integrator should return None for get_time_variant_pairs_bdf"
@@ -1496,7 +1513,7 @@ fn test_get_time_variant_pairs_trapezoidal_integrator_returns_none() {
     ));
     let delta_t = 1e-6;
 
-    let pairs = integrator.get_time_variant_pairs_trapezoidal(None, &delta_t);
+    let pairs = integrator.get_time_variant_pairs(None, &tr(delta_t));
     assert!(
         pairs.is_none(),
         "Integrator should return None for get_time_variant_pairs_trapezoidal"

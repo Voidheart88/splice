@@ -3,6 +3,7 @@ pub(crate) mod serde;
 pub(crate) mod spice;
 
 use super::*;
+use crate::sim::integration::{COMPANION_MAX_ORDER, CompanionCoeffs};
 use crate::spot::*;
 use std::sync::Arc;
 
@@ -24,6 +25,10 @@ pub struct IntegratorBundle {
     gain: Numeric,
     initial_condition: Numeric,
     previous_output: Numeric,
+    /// Previous input value (trapezoidal integration).
+    previous_input: Numeric,
+    /// History of outputs for multi-step integration methods (BDF).
+    output_history: Vec<Numeric>,
 }
 
 impl IntegratorBundle {
@@ -40,7 +45,7 @@ impl IntegratorBundle {
     /// # Returns
     ///
     /// A new `IntegratorBundle` object.
-    pub const fn new(
+    pub fn new(
         name: Arc<str>,
         input: Option<Variable>,
         output: Option<Variable>,
@@ -54,6 +59,8 @@ impl IntegratorBundle {
             gain,
             initial_condition,
             previous_output: initial_condition,
+            previous_input: 0.0,
+            output_history: vec![initial_condition],
         }
     }
 
@@ -85,46 +92,54 @@ impl IntegratorBundle {
 
     /// Returns the triples representing the matrix A for the integrator.
     ///
-    /// For backward Euler integration:
-    /// output[n] - dt * gain * input[n] = output[n-1]
+    /// For the BDF family with coefficients `a0, a1, …`:
+    /// `output[n] - (Δt/a0)·gain·input[n] = -(1/a0)·Σ a_i·output[n-i]`
     ///
     /// Matrix form:
     /// [`output_idx`, `output_idx`] = 1
-    /// [`output_idx`, `input_idx`] = -dt * gain
-    pub fn triples(&self, delta_t: Option<&Numeric>) -> Triples<Numeric, 4> {
-        let input_idx = match self.input_idx() {
-            Some(idx) => idx,
-            None => return Triples::new(&[]),
-        };
-        let output_idx = match self.output_idx() {
-            Some(idx) => idx,
-            None => return Triples::new(&[]),
+    /// [`output_idx`, `input_idx`] = -(Δt/a0)·gain
+    pub fn triples(&self, coeffs: &CompanionCoeffs) -> Triples<Numeric, 4> {
+        if coeffs.is_dc() {
+            return Triples::new(&[]);
+        }
+        let (Some(input_idx), Some(output_idx)) = (self.input_idx(), self.output_idx()) else {
+            return Triples::new(&[]);
         };
 
-        let delta_t = match delta_t {
-            Some(dt) => *dt,
-            None => return Triples::new(&[]),
-        };
-
-        // output[n] - dt * gain * input[n] = output[n-1]
-        // Matrix: [1, -dt*gain]
+        // output[n] - (dt/a0) * gain * input[n] = history
         Triples::new(&[
             (output_idx, output_idx, Numeric::one()),
-            (output_idx, input_idx, -delta_t * self.gain),
+            (
+                output_idx,
+                input_idx,
+                -coeffs.dt() / coeffs.a0() * self.gain,
+            ),
         ])
     }
 
     /// Returns the pairs representing the vector b (RHS) for the integrator.
     ///
-    /// The RHS contains the history term: output[n-1]
-    pub fn pairs(&self, _: &[Numeric]) -> Pairs<Numeric, 2> {
-        let output_idx = match self.output_idx() {
-            Some(idx) => idx,
-            None => return Pairs::new(&[]),
+    /// The RHS contains the BDF history term plus - for the trapezoidal rule -
+    /// the previous input contribution.
+    pub fn pairs(&self, coeffs: &CompanionCoeffs) -> Pairs<Numeric, 2> {
+        let Some(output_idx) = self.output_idx() else {
+            return Pairs::new(&[]);
         };
 
-        // RHS: output[n-1] (previous output value)
-        Pairs::new(&[(output_idx, self.previous_output)])
+        let history = coeffs.bdf_history_current(&self.output_history);
+
+        match self.input_idx() {
+            Some(input_idx) if !coeffs.trapezoidal_weight().is_zero() => {
+                let input_term = self.trapezoidal_input_term(coeffs);
+                Pairs::new(&[(output_idx, history), (input_idx, input_term)])
+            }
+            _ => Pairs::new(&[(output_idx, history)]),
+        }
+    }
+
+    /// Input history contribution of the trapezoidal rule.
+    fn trapezoidal_input_term(&self, coeffs: &CompanionCoeffs) -> Numeric {
+        coeffs.trapezoidal_weight() * (coeffs.dt() / NUMERIC_TWO) * self.gain * self.previous_input
     }
 
     /// Returns the AC triples for small-signal analysis.
@@ -157,7 +172,7 @@ impl IntegratorBundle {
         ])
     }
 
-    /// Updates the previous output value for the next time step.
+    /// Updates the previous output/input values for the next time step.
     ///
     /// # Arguments
     ///
@@ -167,12 +182,31 @@ impl IntegratorBundle {
             && output_idx < x_vec.len()
         {
             self.previous_output = x_vec[output_idx];
+            self.output_history.insert(0, self.previous_output);
+            self.output_history.truncate(COMPANION_MAX_ORDER);
+        }
+        if let Some(input_idx) = self.input_idx()
+            && input_idx < x_vec.len()
+        {
+            self.previous_input = x_vec[input_idx];
         }
     }
 
     /// Resets the integrator to its initial condition.
-    pub const fn reset(&mut self) {
+    pub fn reset(&mut self) {
         self.previous_output = self.initial_condition;
+        self.previous_input = Numeric::zero();
+        self.output_history = vec![self.initial_condition];
+    }
+
+    /// Returns the output history for multi-step methods (BDF).
+    pub fn output_history(&self) -> &[Numeric] {
+        &self.output_history
+    }
+
+    /// Returns the previous input value.
+    pub const fn previous_input(&self) -> Numeric {
+        self.previous_input
     }
 
     /// Returns the current gain value.

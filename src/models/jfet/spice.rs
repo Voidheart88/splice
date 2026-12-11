@@ -2,11 +2,11 @@
 
 use std::sync::Arc;
 
+use super::{ChannelType, Jfet0Bundle, JfetOptions};
 use crate::frontends::get_variable;
 use crate::frontends::spice::ProcessSpiceElement;
 use crate::frontends::spice_parser_helpers::SpiceElementParser;
 use crate::models::{Element, Unit};
-use super::{ChannelType, Jfet0Bundle, JfetOptions};
 
 impl ProcessSpiceElement for Jfet0Bundle {
     fn process(

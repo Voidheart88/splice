@@ -1,14 +1,14 @@
 use log::info;
 use std::iter::successors;
 
-use crate::models::{Element, Variable};
-use crate::sim::newton_armijo::{ArmijoParameters, NewtonArmijo};
-use crate::sim::options::IntegrationMethodEnum;
-use crate::sim::simulation_result::Sim;
+use crate::Simulator;
+use crate::models::Variable;
 use crate::sim::SimulatorError;
+use crate::sim::integration::CompanionCoeffs;
+use crate::sim::newton_armijo::{ArmijoParameters, NewtonArmijo};
+use crate::sim::simulation_result::Sim;
 use crate::solver::Solver;
 use crate::spot::*;
-use crate::Simulator;
 use num::Zero;
 
 /// Result of advancing the transient solver by one time step:
@@ -26,11 +26,6 @@ impl<SO: Solver> TranSimulation<SO> for Simulator<SO> {
         // Get initial operating point
         let x_op: Vec<Numeric> = self.find_op()?.iter().map(|op| op.1).collect();
 
-        // Initialize capacitor voltages and inductor currents from the OP solution.
-        // This preserves DC operating-point initial conditions (ngspice default behavior).
-        self.update_capacitor_voltages(&x_op);
-        self.update_inductor_currents(&x_op, tstep);
-
         // Use adaptive timestep if the provided tstep is very small (indication for adaptive mode)
         let use_adaptive = *tstep <= ADAPTIVE_INITIAL_TIMESTEP;
         let initial_timestep = if use_adaptive {
@@ -38,6 +33,13 @@ impl<SO: Solver> TranSimulation<SO> for Simulator<SO> {
         } else {
             *tstep
         };
+
+        // Initialize capacitor voltages and inductor currents from the OP solution.
+        // This preserves DC operating-point initial conditions (ngspice default behavior).
+        let init_coeffs =
+            CompanionCoeffs::for_method(&self.get_integration_method(), initial_timestep);
+        self.update_capacitor_voltages(&x_op, &CompanionCoeffs::dc());
+        self.update_inductor_currents(&x_op, &init_coeffs);
 
         // Store the initial condition (t=0)
         let initial_result = (Numeric::zero(), self.add_var_name(x_op.clone()));
@@ -47,11 +49,7 @@ impl<SO: Solver> TranSimulation<SO> for Simulator<SO> {
         let tstop_val = *tstop;
         let final_state = successors(Some(initial_timestep), |&t| {
             let next = t + initial_timestep;
-            if next <= tstop_val {
-                Some(next)
-            } else {
-                None
-            }
+            if next <= tstop_val { Some(next) } else { None }
         })
         .try_fold((x_op, vec![initial_result]), |(x_prev, results), t| {
             self.tran_step(x_prev, results, t, use_adaptive, initial_timestep)
@@ -78,6 +76,8 @@ impl<SO: Solver> Simulator<SO> {
         let integration_method = self.get_integration_method();
         // Determine current timestep (adaptive or fixed)
         let current_timestep = self.timestep_for(&x_prev, use_adaptive, initial_timestep);
+        // Precompute companion-model coefficients once per timestep
+        let coeffs = CompanionCoeffs::for_method(&integration_method, current_timestep);
 
         // Newton-Raphson iteration within each time step with Armijo backtracking
         let armijo_solver = NewtonArmijo::with_parameters(ArmijoParameters::default());
@@ -87,8 +87,8 @@ impl<SO: Solver> Simulator<SO> {
                 sim.solver.reset();
                 sim.build_constant_a_mat();
                 sim.build_constant_b_vec();
-                Self::build_time_variant_a(sim, &integration_method, &current_timestep);
-                Self::build_time_variant_b(sim, &integration_method, &t, &current_timestep);
+                sim.build_time_variant_a_mat(&coeffs);
+                sim.build_time_variant_b_vec(&t, &coeffs);
                 // Build nonlinear matrices at current x
                 sim.build_nonlinear_a_mat(x);
                 sim.build_nonlinear_b_vec(x);
@@ -98,8 +98,8 @@ impl<SO: Solver> Simulator<SO> {
         results.push((t, self.add_var_name(x_current.clone())));
 
         // Update capacitor voltages and inductor currents for next time step
-        self.update_capacitor_voltages(&x_current);
-        self.update_inductor_currents(&x_current, &current_timestep);
+        self.update_capacitor_voltages(&x_current, &coeffs);
+        self.update_inductor_currents(&x_current, &coeffs);
 
         Ok((x_current, results))
     }
@@ -110,36 +110,6 @@ impl<SO: Solver> Simulator<SO> {
             self.adjust_timestep(x_prev, x_prev, initial)
         } else {
             initial
-        }
-    }
-
-    /// Build the time-variant A matrix for the chosen integration method.
-    fn build_time_variant_a(sim: &mut Self, method: &IntegrationMethodEnum, dt: &Numeric) {
-        match method {
-            IntegrationMethodEnum::Trapezoidal => sim.build_time_variant_a_mat_trapezoidal(dt),
-            IntegrationMethodEnum::BackwardEuler
-            | IntegrationMethodEnum::ForwardEuler
-            | IntegrationMethodEnum::GearBdf { order: _ } => sim.build_time_variant_a_mat(dt),
-        }
-    }
-
-    /// Build the time-variant B vector for the chosen integration method.
-    fn build_time_variant_b(
-        sim: &mut Self,
-        method: &IntegrationMethodEnum,
-        t: &Numeric,
-        dt: &Numeric,
-    ) {
-        match method {
-            IntegrationMethodEnum::Trapezoidal => {
-                sim.build_time_variant_b_vec_trapezoidal(t, dt);
-            }
-            IntegrationMethodEnum::BackwardEuler | IntegrationMethodEnum::ForwardEuler => {
-                sim.build_time_variant_b_vec(t, dt);
-            }
-            IntegrationMethodEnum::GearBdf { order: _ } => {
-                sim.build_time_variant_b_vec_bdf(t, dt);
-            }
         }
     }
 }

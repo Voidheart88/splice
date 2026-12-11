@@ -37,8 +37,7 @@ impl ProcessSpiceElement for Mos0Bundle {
             get_variable(source_node, Unit::Volt, variables, var_map),
             bulk_node
                 .as_ref()
-                .map(|s| get_variable(s, Unit::Volt, variables, var_map))
-                .flatten(),
+                .and_then(|s| get_variable(s, Unit::Volt, variables, var_map)),
             None,
         );
         Ok(Element::Mos0(mosfet))

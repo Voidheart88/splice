@@ -41,8 +41,16 @@ fn test_njf_cutoff() {
     let pairs_slice = pairs.as_slice();
 
     // In cutoff, channel current should be ~0 (gate diode current may be non-zero)
-    let i_d = pairs_slice.iter().find(|(idx, _)| *idx == 0).map(|(_, i)| *i).unwrap_or(0.0);
-    assert!(i_d.abs() < 1e-12, "NJF channel should be in cutoff (i_d={})", i_d);
+    let i_d = pairs_slice
+        .iter()
+        .find(|(idx, _)| *idx == 0)
+        .map(|(_, i)| *i)
+        .unwrap_or(0.0);
+    assert!(
+        i_d.abs() < 1e-12,
+        "NJF channel should be in cutoff (i_d={})",
+        i_d
+    );
 }
 
 #[test]
@@ -54,7 +62,11 @@ fn test_njf_triode() {
     let pairs_slice = pairs.as_slice();
 
     // In triode region, should have significant current
-    let i_d = pairs_slice.iter().find(|(idx, _)| *idx == 0).map(|(_, i)| *i).unwrap_or(0.0);
+    let i_d = pairs_slice
+        .iter()
+        .find(|(idx, _)| *idx == 0)
+        .map(|(_, i)| *i)
+        .unwrap_or(0.0);
     assert!(i_d.abs() > 1e-6, "JFET should conduct in triode region");
 }
 
@@ -67,7 +79,11 @@ fn test_njf_saturation() {
     let pairs_slice = pairs.as_slice();
 
     // In saturation, should have significant current
-    let i_d = pairs_slice.iter().find(|(idx, _)| *idx == 0).map(|(_, i)| *i).unwrap_or(0.0);
+    let i_d = pairs_slice
+        .iter()
+        .find(|(idx, _)| *idx == 0)
+        .map(|(_, i)| *i)
+        .unwrap_or(0.0);
     assert!(i_d.abs() > 1e-6, "JFET should conduct in saturation");
 }
 
@@ -84,8 +100,16 @@ fn test_pjf_cutoff() {
 
     // In cutoff, channel current should be ~0 (gate diode current may be non-zero)
     // Drain current is at index 0
-    let i_d = pairs_slice.iter().find(|(idx, _)| *idx == 0).map(|(_, i)| *i).unwrap_or(0.0);
-    assert!(i_d.abs() < 1e-12, "PJF channel should be in cutoff (i_d={})", i_d);
+    let i_d = pairs_slice
+        .iter()
+        .find(|(idx, _)| *idx == 0)
+        .map(|(_, i)| *i)
+        .unwrap_or(0.0);
+    assert!(
+        i_d.abs() < 1e-12,
+        "PJF channel should be in cutoff (i_d={})",
+        i_d
+    );
 }
 
 #[test]
@@ -99,7 +123,11 @@ fn test_pjf_triode() {
     let pairs_slice = pairs.as_slice();
 
     // In triode region, should have significant current (negative for PJF)
-    let i_d = pairs_slice.iter().find(|(idx, _)| *idx == 0).map(|(_, i)| *i).unwrap_or(0.0);
+    let i_d = pairs_slice
+        .iter()
+        .find(|(idx, _)| *idx == 0)
+        .map(|(_, i)| *i)
+        .unwrap_or(0.0);
     assert!(i_d.abs() > 1e-6, "PJF should conduct in triode region");
     assert!(i_d < 0.0, "PJF drain current should be negative");
 }
@@ -116,11 +144,12 @@ fn test_jfet_conductances() {
     assert!(!triples_slice.is_empty(), "Should have conductance entries");
 
     // Check that diagonal entries are positive (for stability)
-    for &(row, col, val) in triples_slice {
-        if row == col {
-            assert!(val >= 0.0, "Diagonal conductance should be non-negative");
-        }
-    }
+    triples_slice
+        .iter()
+        .filter(|(row, col, _)| row == col)
+        .for_each(|(_, _, val)| {
+            assert!(*val >= 0.0, "Diagonal conductance should be non-negative");
+        });
 }
 
 #[test]

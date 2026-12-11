@@ -1,8 +1,15 @@
 use crate::models::coupled_inductors::CoupledInductorsBundle;
+use crate::sim::integration::CompanionCoeffs;
+use crate::sim::options::IntegrationMethodEnum;
 use crate::spot::Numeric;
 use crate::{Element, Variable};
 use num::Zero;
 use std::sync::Arc;
+
+/// Backward Euler companion coefficients for a timestep.
+fn be(delta_t: Numeric) -> CompanionCoeffs {
+    CompanionCoeffs::for_method(&IntegrationMethodEnum::BackwardEuler, delta_t)
+}
 
 fn create_test_inductor(
     name: &str,
@@ -179,7 +186,7 @@ fn test_get_time_variant_triples_no_indices() {
         CoupledInductorsBundle::new(Arc::from("K1"), Arc::from("L1"), Arc::from("L2"), 0.999);
 
     // When: time variant triples are requested with delta_t
-    let triples = coupled.get_time_variant_triples(&1e-6);
+    let triples = coupled.get_time_variant_triples(&be(1e-6));
 
     // Then: empty triples are returned (no entries without node indices)
     assert_eq!(triples.len(), 0);
@@ -314,7 +321,7 @@ fn test_coupled_inductors_mna_contributions() {
     coupled.set_node_indices(Some(0), Some(1), Some(2), Some(3));
 
     // When: transient triples, AC triples, and triple indices are requested
-    let transient_triples = coupled.get_time_variant_triples(&1e-6);
+    let transient_triples = coupled.get_time_variant_triples(&be(1e-6));
 
     // Then: all return 4 entries (limited by Triples<TripleIdx<4>)
     assert_eq!(transient_triples.len(), 4); // Should have 4 entries (limited by Triples<Numeric, 4>)

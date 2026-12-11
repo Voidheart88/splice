@@ -6,6 +6,7 @@
 use crate::models::pairs::Pairs;
 use crate::models::triples::TripleIdx;
 use crate::models::triples::Triples;
+use crate::sim::integration::CompanionCoeffs;
 use crate::spot::{ComplexNumeric, Numeric};
 use num::traits::FloatConst;
 use num::{Complex, One, Zero};
@@ -149,8 +150,8 @@ impl CoupledInductorsBundle {
     /// For coupled inductors, the mutual inductance M contributes to both inductor equations:
     /// v1 = L1 * di1/dt + M * di2/dt
     /// v2 = L2 * di2/dt + M * di1/dt
-    /// Using backward Euler: di/dt ≈ (`i_current` - `i_prev`) / `delta_t`
-    pub fn get_time_variant_triples(&self, delta_t: &Numeric) -> Triples<Numeric, 4> {
+    /// The companion conductance is the inductor conductance with L = M.
+    pub fn get_time_variant_triples(&self, coeffs: &CompanionCoeffs) -> Triples<Numeric, 4> {
         // If we don't have node indices yet, return empty triples
         // This can happen if setup was not called or if there were validation errors
         if self.node0_idx1.is_none()
@@ -168,7 +169,7 @@ impl CoupledInductorsBundle {
             return Triples::new(&[]);
         }
 
-        let equivalent_conductance = delta_t / m;
+        let equivalent_conductance = coeffs.inductor_conductance(m);
 
         let node0_idx1 = self.node0_idx1.unwrap();
         let node1_idx1 = self.node1_idx1.unwrap();
@@ -190,43 +191,12 @@ impl CoupledInductorsBundle {
     }
 
     /// Get pairs for current contributions
-    /// For coupled inductors, we need to account for the previous currents
-    /// in the transient simulation using backward Euler integration:
-    /// i1 = (M/Δt) * (v1 - v2) + `i1_prev` + (M/Δt) * (`v1_prev` - `v2_prev`)
-    /// i2 = (M/Δt) * (v2 - v1) + `i2_prev` + (M/Δt) * (`v2_prev` - `v1_prev`)
+    ///
+    /// For coupled inductors the history current of both inductors would
+    /// require four stamped entries, exceeding the two-entry capacity of
+    /// [`Pairs<Numeric, 2>`]. The contribution is therefore left to the
+    /// simulation engine until the model is completed.
     pub fn get_pairs(&self) -> Pairs<Numeric, 2> {
-        // If we don't have node indices yet, return empty pairs
-        // This can happen if setup was not called or if there were validation errors
-        if self.node0_idx1.is_none()
-            || self.node1_idx1.is_none()
-            || self.node0_idx2.is_none()
-            || self.node1_idx2.is_none()
-        {
-            return Pairs::new(&[]);
-        }
-
-        let m = self.mutual_inductance;
-
-        // Check for reasonable mutual inductance value
-        if m <= Numeric::zero() {
-            return Pairs::new(&[]);
-        }
-
-        // For transient simulation, the current contributions depend on the previous currents
-        // and the mutual inductance. However, we need access to the previous voltages and
-        // the time step to calculate the correct contributions.
-        // Since we don't have access to delta_t and previous voltages here, we return empty pairs
-        // and the actual current contributions will be handled in the simulation engine.
-
-        // Note: In a complete implementation, this would require:
-        // 1. Access to the previous voltages (v1_prev, v2_prev)
-        // 2. Access to the current time step (delta_t)
-        // 3. The actual calculation would be:
-        //    i1_contribution = (m/delta_t) * (v1_prev - v2_prev) + previous_current1
-        //    i2_contribution = (m/delta_t) * (v2_prev - v1_prev) + previous_current2
-
-        // For now, we return empty pairs. The simulation engine should handle
-        // the current contributions based on the stored previous currents.
         Pairs::new(&[])
     }
 

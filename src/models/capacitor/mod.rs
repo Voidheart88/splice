@@ -9,6 +9,7 @@ use num::traits::FloatConst;
 use num::{Complex, One, Zero};
 
 use super::*;
+use crate::sim::integration::{COMPANION_MAX_ORDER, CompanionCoeffs};
 use crate::spot::*;
 
 /// A structure representing a bundle of capacitors.
@@ -21,6 +22,8 @@ pub struct CapacitorBundle {
     /// Previous voltage across the capacitor for transient simulation
     /// This stores the voltage from the last time step for proper integration
     pub previous_voltage: Numeric,
+    /// Previous current through the capacitor (trapezoidal integration)
+    pub previous_current: Numeric,
     /// History of voltages for multi-step integration methods (BDF)
     /// `history[0]` = most recent, `history[1]` = previous, etc.
     pub voltage_history: Vec<Numeric>,
@@ -53,6 +56,7 @@ impl CapacitorBundle {
             node1,
             value,
             previous_voltage: Numeric::zero(), // Initialize to 0V
+            previous_current: Numeric::zero(), // Initialize to 0A
             voltage_history: Vec::new(),
         }
     }
@@ -83,52 +87,53 @@ impl CapacitorBundle {
         self.previous_voltage
     }
 
+    /// Returns the previous current through the capacitor
+    pub const fn previous_current(&self) -> Numeric {
+        self.previous_current
+    }
+
     /// Returns the voltage history for multi-step methods (BDF)
     /// history[0] = most recent, history[1] = previous, etc.
     pub fn voltage_history(&self) -> &[Numeric] {
         &self.voltage_history
     }
 
-    /// Updates the previous voltage for transient simulation
-    /// This should be called after each time step with the current voltage
-    pub fn update_previous_voltage(&mut self, voltage: Numeric) {
+    /// Records the solved state for the next timestep.
+    ///
+    /// Pushes the voltage into the BDF history (bounded by
+    /// [`COMPANION_MAX_ORDER`]) and stores the current for trapezoidal
+    /// integration.
+    pub fn update_state(&mut self, voltage: Numeric, current: Numeric) {
         self.previous_voltage = voltage;
+        self.previous_current = current;
 
         // For BDF multi-step methods, store the voltage in history
         self.voltage_history.insert(0, voltage);
-        // Keep only the last few values (typically 2-3 for BDF2-3)
-        if self.voltage_history.len() > 3 {
-            self.voltage_history.truncate(3);
-        }
+        self.voltage_history.truncate(COMPANION_MAX_ORDER);
     }
 
-    /// Returns a reference to the triples representing matrix A.
-    pub fn triples(&self, delta_t: Option<&Numeric>) -> Triples<Numeric, 4> {
-        let equivalent_conductance =
-            delta_t.map_or_else(Numeric::zero, |delta_t| self.value / delta_t);
+    /// Returns the triples representing matrix A for the given companion coefficients.
+    ///
+    /// The capacitor becomes a conductance `g = a0·C/Δt` between its nodes
+    /// (or to ground if one node is missing).
+    pub fn triples(&self, coeffs: &CompanionCoeffs) -> Triples<Numeric, 4> {
+        let equivalent_conductance = coeffs.capacitor_conductance(self.value);
 
-        // CHECK: Model is only a placeholder!
-        let node0_idx = if let Some(idx) = self.node0_idx() {
-            idx
-        } else {
-            // If node0 doesn't exist, capacitor is connected to ground through node1
-            let node1_idx = self
-                .node1_idx()
-                .expect("Capacitor must have at least one node connected");
-            return Triples::new(&[(node1_idx, node1_idx, equivalent_conductance)]);
-        };
-        let node1_idx = if let Some(idx) = self.node1_idx() {
-            idx
-        } else {
-            return Triples::new(&[(node0_idx, node0_idx, equivalent_conductance)]);
-        };
-
-        Triples::new(&[
-            (node0_idx, node0_idx, equivalent_conductance),
-            (node1_idx, node1_idx, equivalent_conductance),
-            (node0_idx, node1_idx, -equivalent_conductance),
-            (node1_idx, node0_idx, -equivalent_conductance),
-        ])
+        match (self.node0_idx(), self.node1_idx()) {
+            (Some(node0_idx), Some(node1_idx)) => Triples::new(&[
+                (node0_idx, node0_idx, equivalent_conductance),
+                (node1_idx, node1_idx, equivalent_conductance),
+                (node0_idx, node1_idx, -equivalent_conductance),
+                (node1_idx, node0_idx, -equivalent_conductance),
+            ]),
+            (Some(node0_idx), None) => {
+                Triples::new(&[(node0_idx, node0_idx, equivalent_conductance)])
+            }
+            (None, Some(node1_idx)) => {
+                Triples::new(&[(node1_idx, node1_idx, equivalent_conductance)])
+            }
+            (None, None) => Triples::new(&[]),
+        }
     }
 
     /// Returns a reference to the triples representing matrix A.
@@ -170,87 +175,23 @@ impl CapacitorBundle {
         }
     }
 
-    fn compute_pairs(&self, g: Numeric) -> Pairs<Numeric, 2> {
-        let v_prev = self.previous_voltage;
-        match (self.node0_idx(), self.node1_idx()) {
-            (Some(idx0), Some(idx1)) => Pairs::new(&[(idx0, -g * v_prev), (idx1, g * v_prev)]),
-            (Some(idx0), None) => Pairs::new(&[(idx0, g * v_prev)]),
-            (None, Some(idx1)) => Pairs::new(&[(idx1, -g * v_prev)]),
-            (None, None) => panic!("Capacitor must have at least one node connected"),
-        }
-    }
-
-    /// Returns the pairs representing the right-hand side (RHS) for transient simulation
-    /// This implements the backward Euler integration: i = C * (`v_current` - `v_prev`) / Δt
-    /// Which rearranges to: (C/Δt)*`v_current` - (C/Δt)*`v_prev` = i
-    /// In MNA, this becomes part of the RHS vector as: b = (C/Δt) * `v_prev`
-    pub fn pairs(&self, delta_t: &Numeric) -> Pairs<Numeric, 2> {
-        self.compute_pairs(self.value / delta_t)
-    }
-
-    /// Returns the pairs representing the right-hand side (RHS) for transient simulation using trapezoidal integration
-    /// This implements the trapezoidal rule: i = C * (`v_current` - `v_prev`) / (Δt/2)
-    /// Which rearranges to: (2C/Δt)*`v_current` - (2C/Δt)*`v_prev` = i
-    /// In MNA, this becomes part of the RHS vector as: b = (2C/Δt) * `v_prev`
-    pub fn pairs_trapezoidal(&self, delta_t: &Numeric) -> Pairs<Numeric, 2> {
-        self.compute_pairs((self.value * 2.0) / delta_t)
-    }
-
-    /// Returns the triples representing matrix A for trapezoidal integration
-    /// For trapezoidal: G_eq = (2C) / Δt (twice the backward Euler conductance)
-    pub fn triples_trapezoidal(&self, delta_t: &Numeric) -> Triples<Numeric, 4> {
-        let equivalent_conductance = (self.value * 2.0) / delta_t;
-
-        let node0_idx = if let Some(idx) = self.node0_idx() {
-            idx
-        } else {
-            let node1_idx = self
-                .node1_idx()
-                .expect("Capacitor must have at least one node connected");
-            return Triples::new(&[(node1_idx, node1_idx, equivalent_conductance)]);
-        };
-        let node1_idx = if let Some(idx) = self.node1_idx() {
-            idx
-        } else {
-            return Triples::new(&[(node0_idx, node0_idx, equivalent_conductance)]);
-        };
-
-        Triples::new(&[
-            (node0_idx, node0_idx, equivalent_conductance),
-            (node1_idx, node1_idx, equivalent_conductance),
-            (node0_idx, node1_idx, -equivalent_conductance),
-            (node1_idx, node0_idx, -equivalent_conductance),
-        ])
-    }
-
-    /// Returns the pairs representing the right-hand side (RHS) for BDF multi-step integration
-    /// This implements the BDF method's history contribution to the RHS vector.
-    /// For BDF, the history contribution is: `b_hist` = (`G_eq`) * sum(-alpha[i]/alpha[0] * V[i])
-    /// where `G_eq` = (alpha[0] * C) / `delta_t` and alpha are the BDF coefficients.
-    pub fn pairs_bdf(&self, delta_t: &Numeric) -> Pairs<Numeric, 2> {
-        // For BDF, the history contribution is computed using the BDF coefficients
-        // Since we don't have access to the BDF order here, we use a simplified approach
-        // that computes the contribution based on the stored voltage history
-
-        // Use the backward Euler equivalent conductance as a baseline
-        // The actual BDF contribution depends on the order
-        let g = self.value / delta_t; // Backward Euler conductance
-
-        // Compute the history contribution based on stored voltage history
-        // For BDF2: V_hist = (1/4) * V_prev (approximately)
-        // For BDF3: V_hist = more complex weighted sum
-        // For now, use the last value in history if available
-        let v_hist = if !self.voltage_history.is_empty() {
-            self.voltage_history[0]
-        } else {
-            Numeric::zero()
-        };
+    /// Returns the pairs representing the right-hand side (RHS) for the
+    /// given companion coefficients.
+    ///
+    /// The history current source is stamped with opposite signs on the two
+    /// nodes (single-node capacitors to ground use one entry).
+    pub fn pairs(&self, coeffs: &CompanionCoeffs) -> Pairs<Numeric, 2> {
+        let i_hist = coeffs.capacitor_history_current(
+            self.value,
+            &self.voltage_history,
+            self.previous_current,
+        );
 
         match (self.node0_idx(), self.node1_idx()) {
-            (Some(idx0), Some(idx1)) => Pairs::new(&[(idx0, -g * v_hist), (idx1, g * v_hist)]),
-            (Some(idx0), None) => Pairs::new(&[(idx0, g * v_hist)]),
-            (None, Some(idx1)) => Pairs::new(&[(idx1, -g * v_hist)]),
-            (None, None) => panic!("Capacitor must have at least one node connected"),
+            (Some(idx0), Some(idx1)) => Pairs::new(&[(idx0, -i_hist), (idx1, i_hist)]),
+            (Some(idx0), None) => Pairs::new(&[(idx0, i_hist)]),
+            (None, Some(idx1)) => Pairs::new(&[(idx1, -i_hist)]),
+            (None, None) => Pairs::new(&[]),
         }
     }
 }
