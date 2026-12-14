@@ -60,7 +60,7 @@ fn test_solver_output_creation() {
     };
 
     // When: SolverOutput created
-    let output = SolverOutput::new(results.clone());
+    let output = SolverOutput::new(results);
 
     // Then: output has correct properties
     assert!(matches!(output.results.results[0], Sim::Op(_)));

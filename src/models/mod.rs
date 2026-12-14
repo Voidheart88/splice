@@ -330,6 +330,47 @@ fn numeric_triples_to_complex<const N: usize>(
     Triples::new(&complex_data)
 }
 
+/// Expands an exhaustive `match` over `Element` variants for uniform dispatch.
+///
+/// This collapses the repetitive per-variant arms of the `Element` dispatch
+/// methods into compact variant lists:
+///
+/// - `all [...]` - every listed variant forwards to the same `$expr`.
+/// - `some [...] none [...]` - listed `some` variants forward to `$expr`,
+///   listed `none` variants evaluate to `None`. Variants with a non-uniform
+///   expression can be listed first as `extra Variant => expr;`.
+///
+/// The inner bundle of each variant is bound to `$ele`, which `$expr` can use.
+///
+/// # Exhaustiveness
+///
+/// The generated `match` has no wildcard arm, so adding a new `Element`
+/// variant without updating the lists fails to compile.
+macro_rules! element_dispatch {
+    (
+        $self:expr;
+        $ele:ident => $expr:expr;
+        $( extra $extra_variant:ident => $extra_expr:expr; )*
+        some [ $( $some:ident ),+ $(,)? ]
+        none [ $( $none:ident ),+ $(,)? ]
+    ) => {
+        match $self {
+            $( Self::$extra_variant($ele) => $extra_expr, )*
+            $( Self::$some($ele) => $expr, )+
+            $( Self::$none(_) => None, )+
+        }
+    };
+    (
+        $self:expr;
+        $ele:ident => $expr:expr;
+        all [ $( $variant:ident ),+ $(,)? ]
+    ) => {
+        match $self {
+            $( Self::$variant($ele) => $expr, )+
+        }
+    };
+}
+
 impl Element {
     /// Returns the constant triples of the element, if applicable.
     pub(crate) fn get_constant_triples(&self) -> Option<Triples<Numeric, 16>> {
@@ -389,11 +430,6 @@ impl Element {
             Self::Capacitor(ele) => Some(pairs2_to_4(ele.pairs(coeffs))),
             Self::Inductor(ele) => Some(pairs2_to_4(ele.pairs(coeffs))),
             Self::CoupledInductors(ele) => Some(ele.get_pairs(coeffs)),
-            Self::Integrator(_) => None, // Integrator pairs handled separately with x_vec
-            Self::VCVS(_) => None,
-            Self::VCCS(_) => None,
-            Self::CCCS(_) => None,
-            Self::CCVS(_) => None,
             _ => None,
         }
     }
@@ -414,10 +450,6 @@ impl Element {
             Self::Jfet0(ele) => Some(to_vec(ele.triples(x_vec))),
             Self::Sw(ele) => Some(to_vec(ele.triples(x_vec))), // Sw computes control voltage internally
             Self::Csw(ele) => Some(to_vec(ele.triples(x_vec))), // Csw resolves control branch current
-            Self::VCVS(_) => None,
-            Self::VCCS(_) => None,
-            Self::CCCS(_) => None,
-            Self::CCVS(_) => None,
             _ => None,
         }
     }
@@ -435,10 +467,6 @@ impl Element {
             Self::Jfet0(ele) => Some(to_vec(ele.pairs(x_vec))),
             Self::Sw(ele) => Some(to_vec(ele.pairs())), // Sw computes control voltage internally
             Self::Csw(ele) => Some(to_vec(ele.pairs())), // TODO: resolve control current
-            Self::VCVS(_) => None,
-            Self::VCCS(_) => None,
-            Self::CCCS(_) => None,
-            Self::CCVS(_) => None,
             _ => None,
         }
     }
@@ -471,7 +499,6 @@ impl Element {
                 // Use triples() which checks ac_mode internally
                 Some(numeric_triples_to_complex(&bjt.triples(&[])))
             }
-            Self::Bjt1(_) => None,
             Self::Jfet0(jfet) => Some(numeric_triples_to_complex(&jfet.triples(&[]))),
             Self::Sw(sw) => Some(numeric_triples_to_complex(&sw.triples(&[]))),
             Self::Csw(csw) => Some(numeric_triples_to_complex(&csw.triples(&[]))),
@@ -480,13 +507,14 @@ impl Element {
             Self::CoupledInductors(coupled) => Some(coupled.get_ac_triples(freq)),
             Self::Resistor(res) => Some(triples4_to_16(res.ac_triples())),
             Self::VSource(vsource) => Some(triples4_to_16(vsource.ac_triples())),
-            Self::VSourceStep(_) => None,
-            Self::VSourcePulse(_) => None,
-            Self::VSourceSin(_) => None,
-            Self::ISource(_) => None,
-            Self::ISourcePulse(_) => None,
-            Self::ISourceSin(_) => None,
-            Self::ISourceStep(_) => None,
+            Self::VSourceStep(_)
+            | Self::VSourcePulse(_)
+            | Self::VSourceSin(_)
+            | Self::ISource(_)
+            | Self::ISourcePulse(_)
+            | Self::ISourceSin(_)
+            | Self::ISourceStep(_)
+            | Self::Bjt1(_) => None,
             Self::Gain(gain) => Some(triples4_to_16(gain.ac_triples())),
             Self::Integrator(ele) => Some(triples4_to_16(ele.ac_triples(freq))),
             Self::Summer(ele) => Some(triples4_to_16(ele.ac_triples())),
@@ -500,65 +528,24 @@ impl Element {
     /// Returns the AC pairs of the element, if applicable.
     pub(crate) fn get_ac_pairs(&self, _: Numeric) -> Option<Pairs<ComplexNumeric, 2>> {
         match self {
-            Self::Diode(_) => None,
-            Self::Mos0(_) => None,
-            Self::Bjt0(_) => None,
-            Self::Bjt1(_) => None,
-            Self::Jfet0(_) => None,
-            Self::Sw(_) => None,
-            Self::Csw(_) => None,
-            Self::Capacitor(_) => None,
-            Self::Inductor(_) => None,
-            Self::Resistor(_) => None,
             Self::VSource(ele) => Some(ele.ac_pairs()),
             Self::VSourceStep(ele) => Some(ele.ac_pairs()),
-            Self::VSourcePulse(_) => None,
-            Self::VSourceSin(_) => None,
-            Self::CoupledInductors(_) => None,
-            Self::VCVS(_) => None,
-            Self::VCCS(_) => None,
-            Self::CCCS(_) => None,
-            Self::CCVS(_) => None,
-            Self::ISource(_) => None,
-            Self::ISourcePulse(_) => None,
-            Self::ISourceSin(_) => None,
-            Self::ISourceStep(_) => None,
-            Self::Gain(_) => None,
-            Self::Integrator(_) => None,
-            Self::Summer(_) => None,
+            _ => None,
         }
     }
 
     /// Returns the name of the element.
     pub(crate) fn name(&self) -> Arc<str> {
-        match self {
-            Self::Capacitor(ele) => ele.name(),
-            Self::Inductor(ele) => ele.name(),
-            Self::Resistor(ele) => ele.name(),
-            Self::Diode(ele) => ele.name(),
-            Self::Mos0(ele) => ele.name(),
-            Self::Bjt0(ele) => ele.name(),
-            Self::Bjt1(ele) => ele.name(),
-            Self::Jfet0(ele) => ele.name(),
-            Self::Sw(ele) => ele.name(),
-            Self::Csw(ele) => ele.name(),
-            Self::VSource(ele) => ele.name(),
-            Self::VSourceStep(ele) => ele.name(),
-            Self::VSourcePulse(ele) => ele.name(),
-            Self::VSourceSin(ele) => ele.name(),
-            Self::ISource(ele) => ele.name(),
-            Self::ISourcePulse(ele) => ele.name(),
-            Self::ISourceSin(ele) => ele.name(),
-            Self::ISourceStep(ele) => ele.name(),
-            Self::Gain(ele) => ele.name(),
-            Self::Integrator(ele) => ele.name(),
-            Self::Summer(ele) => ele.name(),
-            Self::VCVS(ele) => ele.name(),
-            Self::VCCS(ele) => ele.name(),
-            Self::CCCS(ele) => ele.name(),
-            Self::CCVS(ele) => ele.name(),
-            Self::CoupledInductors(ele) => ele.name(),
-        }
+        element_dispatch!(
+            self;
+            ele => ele.name();
+            all [
+                Capacitor, Inductor, CoupledInductors, Resistor, Diode, Mos0, Bjt0,
+                Bjt1, Jfet0, Sw, Csw, VSource, VSourceSin, VSourceStep, VSourcePulse,
+                ISource, ISourcePulse, ISourceSin, ISourceStep, Gain, Integrator,
+                Summer, VCVS, VCCS, CCCS, CCVS,
+            ]
+        )
     }
 
     /// Returns the indices of the triples for the element.
@@ -566,68 +553,38 @@ impl Element {
         fn to_vec<const N: usize>(idx: TripleIdx<N>) -> Vec<(usize, usize)> {
             idx.as_slice().to_vec()
         }
-        match self {
-            Self::Capacitor(ele) => ele.triple_idx().map(to_vec),
-            Self::Inductor(ele) => ele.triple_idx().map(to_vec),
-            Self::CoupledInductors(ele) => ele.get_triple_indices().map(to_vec),
-            Self::Resistor(ele) => ele.triple_idx().map(to_vec),
-            Self::Diode(ele) => ele.triple_idx().map(to_vec),
-            Self::Mos0(ele) => ele.triple_idx().map(to_vec),
-            Self::Bjt0(ele) => ele.triple_idx().map(to_vec),
-            Self::Bjt1(ele) => ele.triple_idx().map(to_vec),
-            Self::Jfet0(ele) => ele.triple_idx().map(to_vec),
-            Self::Sw(ele) => ele.triple_idx().map(to_vec),
-            Self::Csw(ele) => ele.triple_idx().map(to_vec),
-            Self::VSource(ele) => ele.triple_idx().map(to_vec),
-            Self::VSourceStep(ele) => ele.triple_idx().map(to_vec),
-            Self::VSourcePulse(ele) => ele.triple_idx().map(to_vec),
-            Self::VSourceSin(ele) => ele.triple_idx().map(to_vec),
-            Self::Gain(ele) => ele.triple_idx().map(to_vec),
-            Self::Integrator(ele) => ele.triple_idx().map(to_vec),
-            Self::Summer(ele) => ele.triple_idx().map(to_vec),
-            Self::VCVS(ele) => ele.triple_idx().map(to_vec),
-            Self::VCCS(ele) => ele.triple_idx().map(to_vec),
-            Self::CCCS(ele) => ele.triple_idx().map(to_vec),
-            Self::CCVS(ele) => ele.triple_idx().map(to_vec),
-            Self::ISource(_) => None,
-            Self::ISourcePulse(_) => None,
-            Self::ISourceSin(_) => None,
-            Self::ISourceStep(_) => None,
-        }
+        element_dispatch!(
+            self;
+            ele => ele.triple_idx().map(to_vec);
+            extra CoupledInductors => ele.get_triple_indices().map(to_vec);
+            some [
+                Capacitor, Inductor, Resistor, Diode, Mos0, Bjt0, Bjt1, Jfet0, Sw,
+                Csw, VSource, VSourceStep, VSourcePulse, VSourceSin, Gain,
+                Integrator, Summer, VCVS, VCCS, CCCS, CCVS,
+            ]
+            none [ISource, ISourcePulse, ISourceSin, ISourceStep]
+        )
     }
+
     /// Returns the indices of the complex triples for the element.
     pub(crate) fn get_cplx_triple_indices(&self) -> Option<Vec<(usize, usize)>> {
         fn to_vec<const N: usize>(idx: TripleIdx<N>) -> Vec<(usize, usize)> {
             idx.as_slice().to_vec()
         }
-        match self {
-            Self::Diode(_) => None,
-            Self::Mos0(mos) => mos.triple_idx().map(to_vec),
-            Self::Bjt0(_) => None,
-            Self::Bjt1(_) => None,
-            Self::Jfet0(_) => None,
-            Self::Sw(_) => None,
-            Self::Csw(_) => None,
-            Self::Capacitor(cap) => cap.triple_idx().map(to_vec),
-            Self::Inductor(ind) => ind.triple_idx().map(to_vec),
-            Self::CoupledInductors(coupled) => coupled.get_cplx_triple_indices().map(to_vec),
-            Self::Resistor(res) => res.triple_idx().map(to_vec),
-            Self::VSource(vsource) => vsource.triple_idx().map(to_vec),
-            Self::VSourceStep(vsource) => vsource.triple_idx().map(to_vec),
-            Self::VSourcePulse(vsource) => vsource.triple_idx().map(to_vec),
-            Self::VSourceSin(vsource) => vsource.triple_idx().map(to_vec),
-            Self::Gain(ele) => ele.triple_idx().map(to_vec),
-            Self::Integrator(ele) => ele.triple_idx().map(to_vec),
-            Self::Summer(ele) => ele.triple_idx().map(to_vec),
-            Self::VCVS(ele) => ele.triple_idx().map(to_vec),
-            Self::VCCS(ele) => ele.triple_idx().map(to_vec),
-            Self::CCCS(ele) => ele.triple_idx().map(to_vec),
-            Self::CCVS(ele) => ele.triple_idx().map(to_vec),
-            Self::ISource(_) => None,
-            Self::ISourcePulse(_) => None,
-            Self::ISourceSin(_) => None,
-            Self::ISourceStep(_) => None,
-        }
+        element_dispatch!(
+            self;
+            ele => ele.triple_idx().map(to_vec);
+            extra CoupledInductors => ele.get_cplx_triple_indices().map(to_vec);
+            some [
+                Mos0, Capacitor, Inductor, Resistor, VSource, VSourceStep,
+                VSourcePulse, VSourceSin, Gain, Integrator, Summer, VCVS, VCCS,
+                CCCS, CCVS,
+            ]
+            none [
+                Diode, Bjt0, Bjt1, Jfet0, Sw, Csw, ISource, ISourcePulse, ISourceSin,
+                ISourceStep,
+            ]
+        )
     }
 
     /// Setup coupled inductors by setting their node indices.
