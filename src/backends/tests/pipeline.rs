@@ -2,6 +2,7 @@
 
 use crate::backends::pipeline::*;
 use crate::models::{Unit, Variable};
+use crate::sim::simulation_result::VariableTable;
 
 /// Test operating point output preparation
 ///
@@ -11,13 +12,14 @@ use crate::models::{Unit, Variable};
 #[test]
 fn test_prepare_op_output() {
     // Given: operating point data with two variables
-    let data = vec![
-        (Variable::new("V1".into(), Unit::Volt, 0), 5.0),
-        (Variable::new("V2".into(), Unit::Volt, 1), 3.3),
-    ];
+    let data = vec![(0, 5.0), (1, 3.3)];
+    let variables = VariableTable::new(&[
+        Variable::new("V1".into(), Unit::Volt, 0),
+        Variable::new("V2".into(), Unit::Volt, 1),
+    ]);
 
     // When: prepare_op_output() is called
-    let output = prepare_op_output(&data);
+    let output = prepare_op_output(&data, &variables).unwrap();
 
     // Then: OutputData should have correct analysis type and dimensions
     assert_eq!(output.analysis_type, "op");
@@ -33,13 +35,11 @@ fn test_prepare_op_output() {
 #[test]
 fn test_prepare_tran_output() {
     // Given: transient data with time points and values
-    let data = vec![
-        (0.0, vec![(Variable::new("V1".into(), Unit::Volt, 0), 0.0)]),
-        (1.0, vec![(Variable::new("V1".into(), Unit::Volt, 0), 1.0)]),
-    ];
+    let data = vec![(0.0, vec![(0, 0.0)]), (1.0, vec![(0, 1.0)])];
+    let variables = VariableTable::new(&[Variable::new("V1".into(), Unit::Volt, 0)]);
 
     // When: prepare_tran_output() is called
-    let output = prepare_tran_output(&data);
+    let output = prepare_tran_output(&data, &variables).unwrap();
 
     // Then: OutputData should have correct analysis type and dimensions
     assert_eq!(output.analysis_type, "tran");

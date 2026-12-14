@@ -505,6 +505,7 @@ L1 2 0 0.001
     results.results.iter().for_each(|result| {
         if let Sim::Ac(points) = result {
             let (_, vars) = points.first().expect("AC point");
+            let vars = results.variables.resolve(vars);
             let v1 = vars
                 .iter()
                 .find(|(v, _)| &v.name()[..] == "1")
@@ -566,7 +567,7 @@ D1 in 0
             );
 
             // Verify all values are finite (not NaN or infinite)
-            verify_ac_values_finite(points);
+            verify_ac_values_finite(&results.variables, points);
         }
     });
 }
@@ -789,6 +790,7 @@ R1 1 2 1000
         (3.0, 2.0),
     ];
     dc.steps.iter().zip(expected).for_each(|(step, (v1, v2))| {
+        let step = results.variables.resolve(step);
         let node_value = |name: &str| {
             step.iter()
                 .find(|(var, _)| var.name().as_ref() == name)
@@ -852,7 +854,7 @@ R1 1 0 1000
     let results = simulator.run().expect("simulate");
 
     // When: results are transformed for the backends
-    let output = prepare_output(&results);
+    let output = prepare_output(&results).unwrap();
 
     // Then: DC metadata contains the swept parameter and its values
     assert_eq!(output.len(), 1, "one output per simulation command");
@@ -933,7 +935,10 @@ fn test_yaml_frontend() {
 fn get_op_voltage(results: &SimulationResults, node_name: &str) -> Option<f64> {
     results.results.iter().find_map(|result| {
         if let Sim::Op(vars) = result {
-            vars.iter()
+            results
+                .variables
+                .resolve(vars)
+                .iter()
                 .find(|(v, _)| &v.name()[..] == node_name)
                 .map(|(_, v)| *v)
         } else {
@@ -946,7 +951,10 @@ fn get_tran_final_voltage(results: &SimulationResults, node_name: &str) -> Optio
     results.results.iter().find_map(|result| {
         if let Sim::Tran(points) = result {
             let (_, vars) = points.last()?;
-            vars.iter()
+            results
+                .variables
+                .resolve(vars)
+                .iter()
                 .find(|(v, _)| &v.name()[..] == node_name)
                 .map(|(_, v)| *v)
         } else {
@@ -957,14 +965,12 @@ fn get_tran_final_voltage(results: &SimulationResults, node_name: &str) -> Optio
 
 /// Verify all AC analysis values are finite (not NaN or infinite).
 fn verify_ac_values_finite(
-    points: &[(
-        f64,
-        Vec<(crate::models::Variable, crate::spot::ComplexNumeric)>,
-    )],
+    variables: &crate::sim::simulation_result::VariableTable,
+    points: &[(f64, Vec<(usize, crate::spot::ComplexNumeric)>)],
 ) {
     points
         .iter()
-        .flat_map(|(_, vars)| vars.iter())
+        .flat_map(|(_, vars)| variables.resolve(vars))
         .for_each(|(_, value)| {
             let is_finite = value.re.is_finite() && value.im.is_finite();
             assert!(is_finite, "AC values should be finite");
@@ -1011,7 +1017,10 @@ Q1 2 2 0 NPN1
     let v_base = results
         .op()
         .and_then(|op| {
-            op.iter()
+            results
+                .variables
+                .resolve(op)
+                .iter()
                 .find(|(var, _)| var.name().as_ref() == "2")
                 .map(|(_, value)| *value)
         })

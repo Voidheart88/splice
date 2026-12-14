@@ -26,7 +26,7 @@ fn calculate_sse(
                 let analytical = rc_analytical_solution_golden(*t, r, c, v_final);
 
                 // Find voltage at node 2 (capacitor voltage)
-                for (var, val) in vars {
+                for (var, val) in results.variables.resolve(vars) {
                     if var.name() == Arc::from("2") && var.unit() == splice::models::Unit::Volt {
                         let error = val - analytical;
                         sse = error.mul_add(error, sse);

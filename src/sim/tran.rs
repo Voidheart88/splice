@@ -2,7 +2,6 @@ use log::info;
 use std::iter::successors;
 
 use crate::Simulator;
-use crate::models::Variable;
 use crate::sim::SimulatorError;
 use crate::sim::integration::CompanionCoeffs;
 use crate::sim::newton_armijo::{ArmijoParameters, NewtonArmijo};
@@ -13,7 +12,7 @@ use num::Zero;
 
 /// Result of advancing the transient solver by one time step:
 /// the new solution vector plus the recorded history.
-type TranStepResult = (Vec<Numeric>, Vec<(Numeric, Vec<(Variable, Numeric)>)>);
+type TranStepResult = (Vec<Numeric>, Vec<(Numeric, Vec<(usize, Numeric)>)>);
 
 pub(super) trait TranSimulation<SO: Solver> {
     fn run_tran(&mut self, tstep: &Numeric, tstop: &Numeric) -> Result<Sim, SimulatorError>;
@@ -41,7 +40,7 @@ impl<SO: Solver> TranSimulation<SO> for Simulator<SO> {
         self.update_inductor_currents(&x_op, &init_coeffs);
 
         // Store the initial condition (t=0)
-        let initial_result = (Numeric::zero(), self.add_var_name(x_op.clone()));
+        let initial_result = (Numeric::zero(), Self::add_var_name(x_op.clone()));
 
         // Process each time point using try_fold for error handling.
         // Start at the first timestep (t=0 is already stored as the OP initial condition).
@@ -66,7 +65,7 @@ impl<SO: Solver> Simulator<SO> {
     fn tran_step(
         &mut self,
         x_prev: Vec<Numeric>,
-        mut results: Vec<(Numeric, Vec<(Variable, Numeric)>)>,
+        mut results: Vec<(Numeric, Vec<(usize, Numeric)>)>,
         t: Numeric,
         use_adaptive: bool,
         initial_timestep: Numeric,
@@ -99,7 +98,7 @@ impl<SO: Solver> Simulator<SO> {
         };
 
         // Store results
-        results.push((t, self.add_var_name(x_current.clone())));
+        results.push((t, Self::add_var_name(x_current.clone())));
 
         // Update capacitor voltages and inductor currents for next time step
         self.update_capacitor_voltages(&x_current, &coeffs);

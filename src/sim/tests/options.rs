@@ -183,7 +183,9 @@ fn test_gmin_option_affects_simulation() {
     // Both should produce similar results
     let get_node_voltage = |result: &crate::sim::simulation_result::SimulationResults| -> Numeric {
         match &result.results[0] {
-            Sim::Op(items) => items
+            Sim::Op(items) => result
+                .variables
+                .resolve(items)
                 .iter()
                 .find(|(v, _)| v.name() == Arc::from("1"))
                 .map(|(_, val)| *val)
@@ -261,7 +263,9 @@ fn test_rshunt_option_affects_simulation() {
 
     let get_node_voltage = |result: &crate::sim::simulation_result::SimulationResults| -> Numeric {
         match &result.results[0] {
-            Sim::Op(items) => items
+            Sim::Op(items) => result
+                .variables
+                .resolve(items)
                 .iter()
                 .find(|(v, _)| v.name() == Arc::from("1"))
                 .map(|(_, val)| *val)
@@ -356,10 +360,9 @@ fn test_integration_method_option_affects_simulation() {
 
     let get_final_voltage = |result: &crate::sim::simulation_result::SimulationResults| -> Numeric {
         match &result.results[0] {
-            Sim::Tran(items) => items
-                .last()
-                .unwrap()
-                .1
+            Sim::Tran(items) => result
+                .variables
+                .resolve(&items.last().unwrap().1)
                 .iter()
                 .find(|(v, _)| v.name() == Arc::from("2"))
                 .map(|(_, val)| *val)
@@ -599,6 +602,7 @@ fn test_settings_gmin_returns_default_value() {
     // The GMin prevents singular matrix in high-resistance circuit
     match &result.results[0] {
         Sim::Op(items) => {
+            let items = result.variables.resolve(items);
             let v1 = items
                 .iter()
                 .find(|(v, _)| v.name() == Arc::from("1"))
@@ -671,6 +675,7 @@ fn test_settings_gmin_returns_explicit_value() {
     // Then: simulation completes with explicit GMin applied
     match &result.results[0] {
         Sim::Op(items) => {
+            let items = result.variables.resolve(items);
             let v1 = items
                 .iter()
                 .find(|(v, _)| v.name() == Arc::from("1"))
@@ -743,6 +748,7 @@ fn test_settings_rshunt_returns_default_value() {
     // Then: simulation completes with default RShunt applied
     match &result.results[0] {
         Sim::Op(items) => {
+            let items = result.variables.resolve(items);
             let v1 = items
                 .iter()
                 .find(|(v, _)| v.name() == Arc::from("1"))
@@ -814,6 +820,7 @@ fn test_settings_rshunt_returns_explicit_value() {
     // Then: simulation completes with explicit RShunt applied
     match &result.results[0] {
         Sim::Op(items) => {
+            let items = result.variables.resolve(items);
             let v1 = items
                 .iter()
                 .find(|(v, _)| v.name() == Arc::from("1"))
@@ -889,10 +896,9 @@ fn test_settings_integration_default_backward_euler() {
                 "Transient with default BackwardEuler should produce multiple time points"
             );
             // Verify capacitor charges (BackwardEuler characteristic)
-            let final_v = items
-                .last()
-                .unwrap()
-                .1
+            let final_v = result
+                .variables
+                .resolve(&items.last().unwrap().1)
                 .iter()
                 .find(|(v, _)| v.name() == Arc::from("1"))
                 .map(|(_, val)| *val)
@@ -1017,6 +1023,7 @@ fn test_settings_gmin_default_value_affects_simulation() {
     // Then: simulation completes with default GMin applied
     match &result.results[0] {
         Sim::Op(items) => {
+            let items = result.variables.resolve(items);
             let v1 = items
                 .iter()
                 .find(|(v, _)| v.name() == Arc::from("1"))
@@ -1085,6 +1092,7 @@ fn test_settings_gmin_explicit_value_affects_simulation() {
     // Then: simulation completes with explicit GMin
     match &result.results[0] {
         Sim::Op(items) => {
+            let items = result.variables.resolve(items);
             let v1 = items
                 .iter()
                 .find(|(v, _)| v.name() == Arc::from("1"))
@@ -1153,6 +1161,7 @@ fn test_settings_rshunt_default_value_affects_simulation() {
     // Then: simulation completes with default RShunt
     match &result.results[0] {
         Sim::Op(items) => {
+            let items = result.variables.resolve(items);
             let v1 = items
                 .iter()
                 .find(|(v, _)| v.name() == Arc::from("1"))
@@ -1219,6 +1228,7 @@ fn test_settings_rshunt_explicit_value_affects_simulation() {
     // Then: simulation completes with explicit RShunt
     match &result.results[0] {
         Sim::Op(items) => {
+            let items = result.variables.resolve(items);
             let v1 = items
                 .iter()
                 .find(|(v, _)| v.name() == Arc::from("1"))

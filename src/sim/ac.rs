@@ -31,7 +31,7 @@ impl<SO: Solver> AcSimulation<SO> for Simulator<SO> {
         let op_result = self.find_op()?;
 
         // Extract operating point voltages
-        let op_voltages = extract_op_voltages_from_op_result(&op_result)?;
+        let op_voltages = extract_op_voltages_from_op_result(&op_result, &self.vars)?;
 
         // Extract small-signal parameters from nonlinear devices
         let params = extract_small_signal_parameters(self, &op_voltages)?;
@@ -48,7 +48,7 @@ impl<SO: Solver> AcSimulation<SO> for Simulator<SO> {
             .map(|freq| {
                 let system = self.assemble_ac(freq);
                 let x_new = self.solver.solve_cplx(&system).cloned()?;
-                let x_new = self.add_complex_var_name(x_new);
+                let x_new = Self::add_complex_var_name(x_new);
                 Ok((freq, x_new))
             })
             .collect::<Result<Vec<_>, SimulatorError>>()?;
@@ -59,12 +59,15 @@ impl<SO: Solver> AcSimulation<SO> for Simulator<SO> {
 
 /// Extract operating point voltages from OP result
 fn extract_op_voltages_from_op_result(
-    op_data: &[(crate::models::Variable, Numeric)],
+    op_data: &[(usize, Numeric)],
+    variables: &[crate::models::Variable],
 ) -> Result<std::collections::HashMap<std::sync::Arc<str>, Numeric>, SimulatorError> {
     Ok(op_data
         .iter()
-        .filter(|(var, _)| var.unit() == crate::models::Unit::Volt)
-        .map(|(var, value)| (var.name(), *value))
+        .filter_map(|&(idx, value)| {
+            let var = variables.get(idx)?;
+            (var.unit() == crate::models::Unit::Volt).then(|| (var.name(), value))
+        })
         .collect())
 }
 

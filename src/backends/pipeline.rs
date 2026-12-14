@@ -21,19 +21,20 @@
 //! // backend.output_data(output_data)?;
 //! ```
 
+use crate::backends::BackendError;
 use crate::models::Variable;
-use crate::sim::simulation_result::{DcResult, Sim, SimulationResults};
+use crate::sim::simulation_result::{DcResult, Sim, SimulationResults, VariableTable};
 use crate::spot::Numeric;
 use num::Complex;
 use serde::Serialize;
 
 // Type aliases for complex AC and transient data types
-/// AC analysis data: (frequency, [(variable, `complex_value`), ...])
-type AcDataPoint = (Variable, Complex<Numeric>);
+/// AC analysis data: (frequency, [(variable index, `complex_value`), ...])
+type AcDataPoint = (usize, Complex<Numeric>);
 type AcDataSlice<'a> = &'a [(Numeric, Vec<AcDataPoint>)];
 
-/// Transient analysis data: (time, [(variable, value), ...])
-type TranDataPoint = (Variable, Numeric);
+/// Transient analysis data: (time, [(variable index, value), ...])
+type TranDataPoint = (usize, Numeric);
 type TranDataSlice<'a> = &'a [(Numeric, Vec<TranDataPoint>)];
 
 /// Backend-agnostic output data structure
@@ -142,7 +143,8 @@ impl OutputData {
 ///
 /// `SimulationResults → OutputData`
 ///
-/// This function converts the simulation results into a format that can be
+/// This function resolves the variable indices of the result IR against the
+/// shared [`VariableTable`] and converts them into a format that can be
 /// consumed by any backend (CSV, Plot, Network, etc.).
 ///
 /// # Parameters
@@ -153,6 +155,11 @@ impl OutputData {
 ///
 /// Vector of output data (one per simulation command)
 ///
+/// # Errors
+///
+/// Returns [`BackendError::ValidationError`] if a result references a
+/// variable index that is not in the table.
+///
 /// # Example
 ///
 /// Transform simulation results to output data:
@@ -161,54 +168,80 @@ impl OutputData {
 /// # use splice::backends::pipeline::prepare_output;
 /// # use splice::sim::simulation_result::SimulationResults;
 /// let results = /* simulator.run()? */;
-/// let output_data = prepare_output(&results);
+/// let output_data = prepare_output(&results)?;
 ///
 /// for data in output_data {
 ///     // backend.output_data(data)?;
 /// }
 /// ```
-pub fn prepare_output(results: &SimulationResults) -> Vec<OutputData> {
+pub fn prepare_output(results: &SimulationResults) -> Result<Vec<OutputData>, BackendError> {
+    let variables = &results.variables;
     results
         .results
         .iter()
         .map(|sim| match sim {
-            Sim::Op(data) => prepare_op_output(data),
-            Sim::Dc(data) => prepare_dc_output(data),
-            Sim::Tran(data) => prepare_tran_output(data),
-            Sim::Ac(data) => prepare_ac_output(data),
+            Sim::Op(data) => prepare_op_output(data, variables),
+            Sim::Dc(data) => prepare_dc_output(data, variables),
+            Sim::Tran(data) => prepare_tran_output(data, variables),
+            Sim::Ac(data) => prepare_ac_output(data, variables),
         })
         .collect()
 }
 
-/// Transform operating point analysis results
-pub fn prepare_op_output(data: &[(Variable, Numeric)]) -> OutputData {
-    let variables: Vec<OutputVariable> = data
-        .iter()
-        .map(|(var, _)| OutputVariable {
-            name: format_variable(var),
-            unit: unit_to_string(var.unit()),
-        })
-        .collect();
+/// Resolve one variable index to its output name and unit.
+fn resolve_output_variable(
+    variables: &VariableTable,
+    idx: usize,
+) -> Result<OutputVariable, BackendError> {
+    let var = variables.get(idx).ok_or_else(|| {
+        BackendError::ValidationError(format!(
+            "Unknown variable index {idx} in simulation results"
+        ))
+    })?;
+    Ok(OutputVariable {
+        name: format_variable(var),
+        unit: unit_to_string(var.unit()),
+    })
+}
 
+/// Resolve the variable columns of one data point.
+fn resolve_output_variables(
+    variables: &VariableTable,
+    indices: impl Iterator<Item = usize>,
+) -> Result<Vec<OutputVariable>, BackendError> {
+    indices
+        .map(|idx| resolve_output_variable(variables, idx))
+        .collect()
+}
+
+/// Transform operating point analysis results
+pub fn prepare_op_output(
+    data: &[(usize, Numeric)],
+    variables: &VariableTable,
+) -> Result<OutputData, BackendError> {
+    let output_variables = resolve_output_variables(variables, data.iter().map(|(idx, _)| *idx))?;
     let data_point: Vec<Numeric> = data.iter().map(|(_, value)| *value).collect();
 
-    OutputData::new("op".to_string(), variables, vec![data_point], None)
+    Ok(OutputData::new(
+        "op".to_string(),
+        output_variables,
+        vec![data_point],
+        None,
+    ))
 }
 
 /// Transform DC sweep analysis results
-fn prepare_dc_output(data: &DcResult) -> OutputData {
+fn prepare_dc_output(
+    data: &DcResult,
+    variables: &VariableTable,
+) -> Result<OutputData, BackendError> {
     if data.steps.is_empty() {
-        return OutputData::new("dc".to_string(), vec![], vec![], None);
+        return Ok(OutputData::new("dc".to_string(), vec![], vec![], None));
     }
 
     // Extract variables from first data point
-    let variables: Vec<OutputVariable> = data.steps[0]
-        .iter()
-        .map(|(var, _)| OutputVariable {
-            name: format_variable(var),
-            unit: unit_to_string(var.unit()),
-        })
-        .collect();
+    let output_variables =
+        resolve_output_variables(variables, data.steps[0].iter().map(|(idx, _)| *idx))?;
 
     // Convert to 2D data array
     let output_data: Vec<Vec<Numeric>> = data
@@ -217,9 +250,9 @@ fn prepare_dc_output(data: &DcResult) -> OutputData {
         .map(|point| point.iter().map(|(_, value)| *value).collect())
         .collect();
 
-    OutputData::new(
+    Ok(OutputData::new(
         "dc".to_string(),
-        variables,
+        output_variables,
         output_data,
         Some(Metadata::Dc {
             parameter: data.parameter.to_string(),
@@ -227,27 +260,24 @@ fn prepare_dc_output(data: &DcResult) -> OutputData {
             second_parameter: data.second_parameter.as_ref().map(ToString::to_string),
             second_values: data.second_values.clone(),
         }),
-    )
+    ))
 }
 
 /// Transform transient analysis results
-pub fn prepare_tran_output(data: TranDataSlice) -> OutputData {
+pub fn prepare_tran_output(
+    data: TranDataSlice,
+    variables: &VariableTable,
+) -> Result<OutputData, BackendError> {
     if data.is_empty() {
-        return OutputData::new("tran".to_string(), vec![], vec![], None);
+        return Ok(OutputData::new("tran".to_string(), vec![], vec![], None));
     }
 
     // Extract time points for metadata
     let time_points: Vec<Numeric> = data.iter().map(|(time, _)| *time).collect();
 
     // Extract variables from first data point
-    let variables: Vec<OutputVariable> = data[0]
-        .1
-        .iter()
-        .map(|(var, _)| OutputVariable {
-            name: format_variable(var),
-            unit: unit_to_string(var.unit()),
-        })
-        .collect();
+    let output_variables =
+        resolve_output_variables(variables, data[0].1.iter().map(|(idx, _)| *idx))?;
 
     // Convert to 2D data array (time is in metadata, not data)
     let output_data: Vec<Vec<Numeric>> = data
@@ -255,32 +285,29 @@ pub fn prepare_tran_output(data: TranDataSlice) -> OutputData {
         .map(|(_, point)| point.iter().map(|(_, value)| *value).collect())
         .collect();
 
-    OutputData::new(
+    Ok(OutputData::new(
         "tran".to_string(),
-        variables,
+        output_variables,
         output_data,
         Some(Metadata::Tran { time_points }),
-    )
+    ))
 }
 
 /// Transform AC analysis results
-fn prepare_ac_output(data: AcDataSlice) -> OutputData {
+fn prepare_ac_output(
+    data: AcDataSlice,
+    variables: &VariableTable,
+) -> Result<OutputData, BackendError> {
     if data.is_empty() {
-        return OutputData::new("ac".to_string(), vec![], vec![], None);
+        return Ok(OutputData::new("ac".to_string(), vec![], vec![], None));
     }
 
     // Extract frequency points for metadata
     let frequencies: Vec<Numeric> = data.iter().map(|(freq, _)| *freq).collect();
 
     // Extract variables from first data point
-    let variables: Vec<OutputVariable> = data[0]
-        .1
-        .iter()
-        .map(|(var, _)| OutputVariable {
-            name: format_variable(var),
-            unit: unit_to_string(var.unit()),
-        })
-        .collect();
+    let output_variables =
+        resolve_output_variables(variables, data[0].1.iter().map(|(idx, _)| *idx))?;
 
     // Convert complex values to magnitude (or could be magnitude/phase)
     // For now, we'll output magnitude
@@ -289,12 +316,12 @@ fn prepare_ac_output(data: AcDataSlice) -> OutputData {
         .map(|(_, point)| point.iter().map(|(_, complex)| complex.norm()).collect())
         .collect();
 
-    OutputData::new(
+    Ok(OutputData::new(
         "ac".to_string(),
-        variables,
+        output_variables,
         output_data,
         Some(Metadata::Ac { frequencies }),
-    )
+    ))
 }
 
 /// Format a variable for output

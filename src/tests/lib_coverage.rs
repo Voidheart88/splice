@@ -147,6 +147,7 @@ V1 in 0 5
         .flatten()
         .cloned()
         .collect();
+    let op_nodes = results.variables.resolve(&op_nodes);
 
     // Verify voltage values are finite and reasonable
     op_nodes.iter().for_each(|(var, value)| {
@@ -282,21 +283,29 @@ V1 in 0 5
         #[rustfmt::skip]
         points
             .iter()
-            .flat_map(|(time, vars)| vars.iter().map(move |(var, value)| (var, value, time)))
+            .flat_map(|(time, vars)| results.variables.resolve(vars).into_iter().map(move |(var, value)| (var, value, time)))
             .for_each(|(var, value, time)| {
                 assert!(value.is_finite(), "voltage at '{}' should be finite at t={}", var.name(), time);
             });
 
         // And: verify capacitor behavior (voltage changes over time)
         // Note: Initial voltage depends on simulation initial conditions
-        let v_out_first = points
-            .first()
-            .and_then(|(_, vars)| vars.iter().find(|(v, _)| &v.name()[..] == "out"))
-            .map(|(_, v)| *v);
-        let v_out_last = points
-            .last()
-            .and_then(|(_, vars)| vars.iter().find(|(v, _)| &v.name()[..] == "out"))
-            .map(|(_, v)| *v);
+        let v_out_first = points.first().and_then(|(_, vars)| {
+            results
+                .variables
+                .resolve(vars)
+                .into_iter()
+                .find(|(v, _)| &v.name()[..] == "out")
+                .map(|(_, v)| v)
+        });
+        let v_out_last = points.last().and_then(|(_, vars)| {
+            results
+                .variables
+                .resolve(vars)
+                .into_iter()
+                .find(|(v, _)| &v.name()[..] == "out")
+                .map(|(_, v)| v)
+        });
 
         // Verify voltages are finite and in a reasonable range (0-5V here)
         if let (Some(v_first), Some(v_last)) = (v_out_first, v_out_last) {
@@ -376,7 +385,7 @@ V1 in 0 0 AC 1
         #[rustfmt::skip]
         points
             .iter()
-            .flat_map(|(freq, vars)| vars.iter().map(move |(var, value)| (var, value, freq)))
+            .flat_map(|(freq, vars)| results.variables.resolve(vars).into_iter().map(move |(var, value)| (var, value, freq)))
             .for_each(|(var, value, freq)| {
                 assert!(value.re.is_finite() && value.im.is_finite(), "AC voltage at '{}' should be finite at f={}", var.name(), freq);
             });

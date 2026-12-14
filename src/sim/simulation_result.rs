@@ -6,13 +6,15 @@ use serde::Serialize;
 use crate::models::Variable;
 use crate::spot::Numeric;
 
-type BodeValue = (Numeric, Vec<(Variable, Complex<Numeric>)>);
-type TranPoint = (Numeric, Vec<(Variable, Numeric)>);
+type BodeValue = (Numeric, Vec<(usize, Complex<Numeric>)>);
+type TranPoint = (Numeric, Vec<(usize, Numeric)>);
 type TranWaveform = Vec<TranPoint>;
 
 /// Shared variable table for index-based results.
-/// This table is shared across all result points to avoid storing full
-/// Variable objects repeatedly in the result IR (B5: Result IR slimming).
+///
+/// The result IR stores only variable indices; this table resolves them to
+/// full [`Variable`] metadata (name, unit, index). Entries are ordered by
+/// index, i.e. `variables[i].idx() == i`.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize)]
 pub struct VariableTable {
     /// The variable metadata (name, unit, index)
@@ -21,7 +23,15 @@ pub struct VariableTable {
 
 impl VariableTable {
     /// Create a new variable table from a slice of variables.
+    ///
+    /// # Panics
+    ///
+    /// Debug builds assert that every variable's index matches its position.
     pub fn new(vars: &[Variable]) -> Self {
+        debug_assert!(
+            vars.iter().enumerate().all(|(idx, var)| var.idx() == idx),
+            "variable table positions must match variable indices"
+        );
         Self {
             variables: vars.to_vec(),
         }
@@ -30,6 +40,16 @@ impl VariableTable {
     /// Get the variable at the given index.
     pub fn get(&self, idx: usize) -> Option<&Variable> {
         self.variables.get(idx)
+    }
+
+    /// Resolve index-keyed values against this table.
+    ///
+    /// Values whose index is not in the table are dropped.
+    pub fn resolve<T: Copy>(&self, values: &[(usize, T)]) -> Vec<(Variable, T)> {
+        values
+            .iter()
+            .filter_map(|&(idx, value)| Some((self.get(idx)?.clone(), value)))
+            .collect()
     }
 
     /// Get the number of variables in the table.
@@ -50,21 +70,24 @@ pub struct DcResult {
     pub parameter: Arc<str>,
     /// Values the parameter was swept over
     pub values: Vec<Numeric>,
-    /// Operating point results for each sweep value.
+    /// Operating point results for each sweep value, keyed by variable index.
     ///
     /// For a nested sweep the points are ordered outer-major: all inner
     /// sweep points of the first outer value come first.
-    pub steps: Vec<Vec<(Variable, Numeric)>>,
+    pub steps: Vec<Vec<(usize, Numeric)>>,
     /// Name of the second swept parameter, if this is a nested sweep
     pub second_parameter: Option<Arc<str>>,
     /// Values the second parameter was swept over (inner loop)
     pub second_values: Option<Vec<Numeric>>,
 }
 
+/// Result IR: variable indices instead of full [`Variable`] objects.
+///
+/// Indices resolve through [`SimulationResults::variables`].
 #[derive(Debug, Clone, PartialEq)]
 pub enum Sim {
     /// Operating Point Analysis Results
-    Op(Vec<(Variable, Numeric)>),
+    Op(Vec<(usize, Numeric)>),
     /// DC Analysis Results
     Dc(DcResult),
     /// Transient Analysis Results (current Timestep, Vec with <(Variable,Value)>)
@@ -76,7 +99,7 @@ pub enum Sim {
 #[derive(Serialize)]
 struct OpWrapper<'a> {
     r#type: &'static str,
-    variables: &'a [(Variable, Numeric)],
+    variables: &'a [(usize, Numeric)],
 }
 
 #[derive(Serialize)]
@@ -84,7 +107,7 @@ struct DcWrapper<'a> {
     r#type: &'static str,
     parameter: &'a str,
     values: &'a [Numeric],
-    steps: &'a [Vec<(Variable, Numeric)>],
+    steps: &'a [Vec<(usize, Numeric)>],
     #[serde(skip_serializing_if = "Option::is_none")]
     second_parameter: Option<&'a str>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -97,7 +120,7 @@ struct TranWrapper<'a> {
     points: &'a [TranPoint],
 }
 
-type AcSerializedResult<'a> = Vec<(Numeric, Vec<(&'a Variable, (Numeric, Numeric))>)>;
+type AcSerializedResult<'a> = Vec<(Numeric, Vec<(&'a usize, (Numeric, Numeric))>)>;
 
 /// Build the AC serialization wrapper for a set of bode values.
 fn ac_wrapper<'a>(bode_values: &'a [BodeValue]) -> AcWrapper<'a> {
@@ -174,7 +197,7 @@ impl From<Vec<Sim>> for SimulationResults {
 }
 
 impl SimulationResults {
-    pub fn op(&self) -> Option<&Vec<(Variable, Numeric)>> {
+    pub fn op(&self) -> Option<&Vec<(usize, Numeric)>> {
         self.results.iter().find_map(|r| match r {
             Sim::Op(v) => Some(v),
             _ => None,

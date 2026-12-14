@@ -2,8 +2,6 @@
 
 use std::sync::Arc;
 
-use crate::models::Unit;
-use crate::models::Variable;
 use crate::sim::simulation_result::Sim;
 use num::Complex;
 
@@ -15,8 +13,7 @@ use num::Complex;
 #[test]
 fn test_serialize_op() {
     // Given: OP result with single variable
-    let var = Variable::new(Arc::from("node1"), Unit::Volt, 0);
-    let sim = Sim::Op(vec![(var, 1.23)]);
+    let sim = Sim::Op(vec![(0, 1.23)]);
 
     // When: serialized to JSON
     let json = serde_json::to_string(&sim).unwrap();
@@ -34,11 +31,10 @@ fn test_serialize_op() {
 #[test]
 fn test_serialize_dc() {
     // Given: DC result with single sweep point
-    let var = Variable::new(Arc::from("node1"), Unit::Volt, 0);
     let sim = Sim::Dc(crate::sim::simulation_result::DcResult {
         parameter: Arc::from("V1"),
         values: vec![0.0],
-        steps: vec![vec![(var, 0.5)]],
+        steps: vec![vec![(0, 0.5)]],
         second_parameter: None,
         second_values: None,
     });
@@ -59,8 +55,7 @@ fn test_serialize_dc() {
 #[test]
 fn test_serialize_tran() {
     // Given: Transient result with single time point
-    let var = Variable::new(Arc::from("node1"), Unit::Volt, 0);
-    let sim = Sim::Tran(vec![(0.001, vec![(var, 2.5)])]);
+    let sim = Sim::Tran(vec![(0.001, vec![(0, 2.5)])]);
 
     // When: serialized to JSON
     let json = serde_json::to_string(&sim).unwrap();
@@ -78,8 +73,7 @@ fn test_serialize_tran() {
 #[test]
 fn test_serialize_ac() {
     // Given: AC result with single frequency point
-    let var = Variable::new(Arc::from("node1"), Unit::Volt, 0);
-    let sim = Sim::Ac(vec![(1000.0, vec![(var, Complex::new(1.0, -0.5))])]);
+    let sim = Sim::Ac(vec![(1000.0, vec![(0, Complex::new(1.0, -0.5))])]);
 
     // When: serialized to JSON
     let json = serde_json::to_string(&sim).unwrap();

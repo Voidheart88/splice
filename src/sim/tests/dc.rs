@@ -58,6 +58,7 @@ fn test_dc_linear_resistor() {
 
     // Then: I = V/R verified for all sweep points
     dc_results.iter().for_each(|step_data| {
+        let step_data = result.variables.resolve(step_data);
         // Find voltage and current values
         let mut voltage = 0.0;
         let mut current = 0.0;
@@ -162,6 +163,7 @@ fn test_dc_resistor_divider() {
 
     // Then: V2 = V1 * 0.5 verified for all sweep points
     dc_results.iter().for_each(|step_data| {
+        let step_data = result.variables.resolve(step_data);
         let mut v1 = 0.0;
         let mut v2 = 0.0;
 

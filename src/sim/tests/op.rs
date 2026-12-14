@@ -54,7 +54,7 @@ fn init_sim_rsparse() {
     let result = simulator.run().unwrap();
 
     let result = match result.results[0].clone() {
-        Sim::Op(items) => items,
+        Sim::Op(items) => result.variables.resolve(&items),
         Sim::Dc(_) => unreachable!("init_sim tests only run OP commands, should not get DC result"),
         Sim::Ac(_) => unreachable!("init_sim tests only run OP commands, should not get AC result"),
         Sim::Tran(_) => {
@@ -134,7 +134,7 @@ fn init_sim_faer() {
     let result = simulator.run().unwrap();
 
     let result = match result.results[0].clone() {
-        Sim::Op(items) => items,
+        Sim::Op(items) => result.variables.resolve(&items),
         Sim::Dc(_) => unreachable!("init_sim tests only run OP commands, should not get DC result"),
         Sim::Ac(_) => unreachable!("init_sim tests only run OP commands, should not get AC result"),
         Sim::Tran(_) => {
@@ -214,7 +214,7 @@ fn init_sim_nalgebra() {
     let result = simulator.run().unwrap();
 
     let result = match result.results[0].clone() {
-        Sim::Op(items) => items,
+        Sim::Op(items) => result.variables.resolve(&items),
         Sim::Dc(_) => unreachable!("init_sim tests only run OP commands, should not get DC result"),
         Sim::Ac(_) => unreachable!("init_sim tests only run OP commands, should not get AC result"),
         Sim::Tran(_) => {
@@ -294,10 +294,11 @@ fn test_vsource_sin_op() {
     // When: OP simulation runs
     let result = simulator.run().unwrap();
 
-    let op_results = match &result.results[0] {
-        Sim::Op(results) => results,
+    let op_items = match &result.results[0] {
+        Sim::Op(items) => items,
         _ => panic!("Expected OP results"),
     };
+    let op_results = result.variables.resolve(op_items);
 
     // Then: V = DC_offset = 10.0V, I = -1.0A (negative because flowing into source)
     let mut voltage = 0.0;
@@ -390,6 +391,7 @@ fn test_linear_circuit_without_nonlinear_elements() {
     // Then: simulation converges (no panic) and produces valid results
     match &result.results[0] {
         Sim::Op(items) => {
+            let items = result.variables.resolve(items);
             // Verify voltage divider: V2 should be ~5V
             let v2 = items
                 .iter()
@@ -468,6 +470,7 @@ fn test_initial_guess_diode_circuit() {
     // Then: simulation converges
     match &result.results[0] {
         Sim::Op(items) => {
+            let items = result.variables.resolve(items);
             // Diode should be forward biased, voltage at node 2 ~0.6-0.7V
             let v2 = items
                 .iter()
@@ -596,6 +599,7 @@ fn test_find_op_linear_circuit_takes_direct_solve_path() {
     // Then: linear circuit solves directly (no Newton iterations needed)
     match &result.results[0] {
         Sim::Op(items) => {
+            let items = result.variables.resolve(items);
             // Voltage divider: V2 = V1 * R2/(R1+R2) = 10 * 0.5 = 5V
             let v2 = items
                 .iter()
@@ -677,6 +681,7 @@ fn test_find_op_nonlinear_circuit_takes_newton_path() {
     // Then: nonlinear circuit solves via Newton-Raphson
     match &result.results[0] {
         Sim::Op(items) => {
+            let items = result.variables.resolve(items);
             // Diode forward voltage ~0.6-0.7V
             let v2 = items
                 .iter()
@@ -782,45 +787,23 @@ fn test_has_nonlinear_elements_detection() {
 
 /// Add Var Name - Preserves Variable Association Test
 ///
-/// **Given** a solution vector and variable list
+/// **Given** a solution vector
 /// **When** `add_var_name()` is called
-/// **Then** each value is correctly paired with its variable
+/// **Then** each value is paired with its variable index
 ///
 /// **Mutation coverage**
 /// - `src/sim/mod.rs` — `Simulator::add_var_name`
-///   (kills vec![] return, wrong pairing; verifies correct zip operation)
+///   (kills vec![] return, wrong pairing; verifies positional pairing)
 #[test]
 fn test_add_var_name_preserves_association() {
-    // Given: variables and solution
-    let node_1 = Variable::new(Arc::from("V1"), Unit::Volt, 1);
-    let node_2 = Variable::new(Arc::from("V2"), Unit::Volt, 2);
-    let branch = Variable::new(Arc::from("I1"), Unit::Ampere, 0);
-
-    let variables = vec![branch.clone(), node_1.clone(), node_2.clone()];
+    // Given: a solution vector
     let solution = vec![1.0, 2.0, 3.0];
 
-    let sim = Simulation {
-        subcircuits: vec![],
-        models: HashMap::new(),
-        commands: vec![SimulationCommand::Op],
-        options: vec![],
-        elements: vec![],
-        variables,
-    };
-
-    let simulator: Simulator<FaerSolver> = Simulator::try_from(sim).unwrap();
-
     // When: add_var_name is called
-    let result = simulator.add_var_name(solution);
+    let result = Simulator::<FaerSolver>::add_var_name(solution);
 
-    // Then: correct pairing
-    assert_eq!(result.len(), 3, "Should have 3 variable-value pairs");
-    assert_eq!(result[0].0, branch, "First pair should be branch variable");
-    assert_eq!(result[0].1, 1.0, "First value should be 1.0");
-    assert_eq!(result[1].0, node_1, "Second pair should be node_1");
-    assert_eq!(result[1].1, 2.0, "Second value should be 2.0");
-    assert_eq!(result[2].0, node_2, "Third pair should be node_2");
-    assert_eq!(result[2].1, 3.0, "Third value should be 3.0");
+    // Then: every value is paired with its variable index
+    assert_eq!(result, vec![(0, 1.0), (1, 2.0), (2, 3.0)]);
 }
 
 /// Has Converged - Correctly Detects Convergence Test

@@ -98,7 +98,6 @@ use std::collections::HashMap;
 use std::fmt::{self, Debug};
 use std::sync::Arc;
 
-use itertools::{Itertools, izip};
 use miette::Diagnostic;
 use num::{Complex, One, Zero};
 use thiserror::Error;
@@ -168,12 +167,15 @@ pub struct Simulator<SO: Solver> {
 impl<SO: Solver> Simulator<SO> {
     pub fn run(&mut self) -> Result<SimulationResults, SimulatorError> {
         let commands = self.commands.clone();
-        let results_vec = commands
+        let results = commands
             .iter()
             .map(|com| self.execute_command(com))
             .collect::<Result<Vec<_>, _>>()?;
 
-        Ok(results_vec.into())
+        Ok(SimulationResults {
+            variables: crate::sim::simulation_result::VariableTable::new(&self.vars),
+            results,
+        })
     }
 
     fn execute_command(&mut self, comm: &SimulationCommand) -> Result<Sim, SimulatorError> {
@@ -194,28 +196,21 @@ impl<SO: Solver> Simulator<SO> {
         self.elements.iter().any(|element| element.is_nonlinear())
     }
 
-    fn add_var_name(&self, solution: Vec<Numeric>) -> Vec<(Variable, Numeric)> {
-        izip!(&self.vars, solution)
-            .map(|(var, val)| (var.clone(), val))
-            .collect_vec()
+    /// Pair each solution entry with its variable index.
+    fn add_var_name(solution: Vec<Numeric>) -> Vec<(usize, Numeric)> {
+        solution.into_iter().enumerate().collect()
     }
 
-    fn add_complex_var_name(
-        &self,
-        solution: Vec<Complex<Numeric>>,
-    ) -> Vec<(Variable, Complex<Numeric>)> {
-        solution
-            .into_iter()
-            .enumerate()
-            .map(|(idx, var)| (self.vars[idx].clone(), var))
-            .collect_vec()
+    /// Pair each complex solution entry with its variable index.
+    fn add_complex_var_name(solution: Vec<Complex<Numeric>>) -> Vec<(usize, Complex<Numeric>)> {
+        solution.into_iter().enumerate().collect()
     }
 
-    fn find_op(&mut self) -> Result<Vec<(Variable, Numeric)>, SimulatorError> {
+    fn find_op(&mut self) -> Result<Vec<(usize, Numeric)>, SimulatorError> {
         if !self.has_nonlinear_elements() {
             let system = self.assemble_dc();
             let x_vec = self.solver.solve(&system)?.clone();
-            return Ok(self.add_var_name(x_vec));
+            return Ok(Self::add_var_name(x_vec));
         }
 
         // Use Newton-Raphson with Armijo step size control for global convergence
@@ -231,7 +226,7 @@ impl<SO: Solver> Simulator<SO> {
             }
         }
 
-        Ok(self.add_var_name(x_current))
+        Ok(Self::add_var_name(x_current))
     }
 
     /// Assemble the constant (topology-only) linear system.

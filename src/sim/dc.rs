@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use crate::Simulator;
-use crate::models::{Element, Variable};
+use crate::models::Element;
 use crate::sim::SimulatorError;
 use crate::sim::get_vsource_value;
 use crate::sim::is_vsource_with_name;
@@ -82,7 +82,7 @@ impl<SO: Solver> Simulator<SO> {
         first_idx: usize,
         second_idx: Option<usize>,
         points: &[(Numeric, Option<Numeric>)],
-    ) -> Result<Vec<Vec<(Variable, Numeric)>>, SimulatorError> {
+    ) -> Result<Vec<Vec<(usize, Numeric)>>, SimulatorError> {
         points
             .iter()
             .map(|&(value1, value2)| {

@@ -11,6 +11,20 @@ fn be(delta_t: Numeric) -> CompanionCoeffs {
     CompanionCoeffs::for_method(&IntegrationMethodEnum::BackwardEuler, delta_t)
 }
 
+/// Resolve one result point and return the value of a named node.
+fn node_value(
+    results: &crate::sim::simulation_result::SimulationResults,
+    values: &[(usize, Numeric)],
+    name: &str,
+) -> Numeric {
+    results
+        .variables
+        .resolve(values)
+        .iter()
+        .find(|(v, _)| v.name() == Arc::from(name))
+        .map_or(0.0, |(_, val)| *val)
+}
+
 /// Transient Simulation with Constant Voltage Source Test
 ///
 /// **Given** a circuit with a constant 10V voltage source and 10Ω resistor
@@ -162,7 +176,9 @@ fn test_vsource_sin_tran() {
             let mut voltage = 0.0;
             let mut current = 0.0;
 
-            values
+            result
+                .variables
+                .resolve(values)
                 .iter()
                 .for_each(|(var, val)| assign_measurement(var, *val, &mut voltage, &mut current));
 
@@ -301,6 +317,9 @@ fn test_rc_sinusoidal_tran() {
         let mut output_voltage = 0.0;
         let mut current = 0.0;
         values.iter().for_each(|(var, val)| {
+            let Some(var) = result.variables.get(*var) else {
+                return;
+            };
             if var.name() == Arc::from("1") {
                 input_voltage = *val;
             } else if var.name() == Arc::from("2") {
@@ -325,16 +344,16 @@ fn test_rc_sinusoidal_tran() {
         // This indicates a problem with capacitor charging in transient analysis.
 
         // Check if output voltage is constant (indicating the bug)
-        let first_output = tran_results[0]
-            .1
+        let first_output = result
+            .variables
+            .resolve(&tran_results[0].1)
             .iter()
             .find(|(var, _)| var.name() == Arc::from("2"))
             .map(|(_, val)| *val)
             .unwrap_or(0.0);
-        let last_output = tran_results
-            .last()
-            .unwrap()
-            .1
+        let last_output = result
+            .variables
+            .resolve(&tran_results.last().unwrap().1)
             .iter()
             .find(|(var, _)| var.name() == Arc::from("2"))
             .map(|(_, val)| *val)
@@ -432,16 +451,16 @@ fn test_rc_constant_tran() {
     println!("  Input: 10V constant");
 
     // Check initial and final conditions
-    let initial_output = tran_results[0]
-        .1
+    let initial_output = result
+        .variables
+        .resolve(&tran_results[0].1)
         .iter()
         .find(|(var, _)| var.name() == Arc::from("2"))
         .map(|(_, val)| *val)
         .unwrap_or(0.0);
-    let final_output = tran_results
-        .last()
-        .unwrap()
-        .1
+    let final_output = result
+        .variables
+        .resolve(&tran_results.last().unwrap().1)
         .iter()
         .find(|(var, _)| var.name() == Arc::from("2"))
         .map(|(_, val)| *val)
@@ -530,16 +549,16 @@ fn test_rc_step_response() {
     println!("  Input: 0V to 10V step at t=0");
 
     // Check initial and final conditions
-    let initial_output = tran_results[0]
-        .1
+    let initial_output = result
+        .variables
+        .resolve(&tran_results[0].1)
         .iter()
         .find(|(var, _)| var.name() == Arc::from("2"))
         .map(|(_, val)| *val)
         .unwrap_or(0.0);
-    let final_output = tran_results
-        .last()
-        .unwrap()
-        .1
+    let final_output = result
+        .variables
+        .resolve(&tran_results.last().unwrap().1)
         .iter()
         .find(|(var, _)| var.name() == Arc::from("2"))
         .map(|(_, val)| *val)
@@ -654,17 +673,17 @@ fn test_rc_bdf_transient() {
     };
 
     // Then: BDF produces valid results, capacitor charges from near 0V to >9.5V
-    let initial_output = tran_results[0]
-        .1
+    let initial_output = result
+        .variables
+        .resolve(&tran_results[0].1)
         .iter()
         .find(|(var, _)| var.name() == Arc::from("2"))
         .map(|(_, val)| *val)
         .unwrap_or(0.0);
 
-    let final_output = tran_results
-        .last()
-        .unwrap()
-        .1
+    let final_output = result
+        .variables
+        .resolve(&tran_results.last().unwrap().1)
         .iter()
         .find(|(var, _)| var.name() == Arc::from("2"))
         .map(|(_, val)| *val)
@@ -737,7 +756,9 @@ fn test_inductor_current_voltage_calculation() {
     match &result.results[0] {
         Sim::Op(items) => {
             // Verify simulation produced results for node 1
-            let v1 = items
+            let v1 = result
+                .variables
+                .resolve(items)
                 .iter()
                 .find(|(v, _)| v.name() == Arc::from("1"))
                 .map(|(_, val)| *val)
@@ -761,58 +782,37 @@ fn test_inductor_current_voltage_calculation() {
 /// **Then** coupled inductor behavior is correctly modeled
 #[test]
 fn test_coupled_inductors_update() {
-    // Given: circuit with coupled inductors
-    let node_1 = Variable::new(Arc::from("1"), Unit::Volt, 1);
-    let node_2 = Variable::new(Arc::from("2"), Unit::Volt, 2);
-    let branch_p = Variable::new(Arc::from("L1#branch"), Unit::Ampere, 0);
-    let branch_s = Variable::new(Arc::from("L2#branch"), Unit::Ampere, 0);
-
-    let vsource = Element::VSource(VSourceBundle::new(
-        Arc::from("V1"),
-        branch_p.clone(),
-        None,
-        Some(node_1.clone()),
-        10.0,
-        None,
-    ));
-
-    let load = Element::Resistor(ResistorBundle::new(
-        Arc::from("R1"),
-        Some(node_2.clone()),
-        None,
-        100.0,
-    ));
-
-    // Coupled inductors (transformer with coupling coefficient k=0.99)
-    let coupled = Element::CoupledInductors(crate::models::CoupledInductorsBundle::new(
-        Arc::from("K1"),
-        Arc::from("L1"),
-        Arc::from("L2"),
-        0.99, // k = 0.99
-    ));
-
-    let elements = vec![vsource, load, coupled];
-    let variables = vec![branch_p, node_1, branch_s, node_2];
-
-    let sim = Simulation {
-        subcircuits: vec![],
-        models: HashMap::new(),
-        commands: vec![SimulationCommand::Op],
-        options: vec![],
-        elements,
-        variables,
-    };
-
+    // Given: transformer with series resistance and load resistor
+    // (ideal inductors directly across an ideal source are singular at DC)
+    let netlist = r#"
+V1 in 0 10
+Rs in p 1
+L1 p 0 1m
+L2 s 0 1m
+K1 L1 L2 0.99
+Rload s 0 100
+.op
+"#;
+    let sim = crate::frontends::create_simulation_from_spice(netlist).expect("parse");
+    let sim = crate::sim::prepare_simulation(sim, false).expect("prepare");
     let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).unwrap();
 
     // When: OP simulation runs
     let result = simulator.run().unwrap();
 
-    // Then: simulation completes without error
+    // Then: simulation completes and the shorted secondary is at 0V (DC)
     match &result.results[0] {
-        Sim::Op(..) => {
-            // Coupled inductors are modeled correctly at DC
-            // (secondary voltage should be 0 at DC since transformer doesn't pass DC)
+        Sim::Op(items) => {
+            let secondary = result
+                .variables
+                .resolve(items)
+                .into_iter()
+                .find(|(var, _)| var.name().as_ref() == "s")
+                .map(|(_, value)| value);
+            assert!(
+                secondary.is_none_or(|v| v.abs() < 1e-6),
+                "secondary voltage should be ~0V at DC, got {secondary:?}"
+            );
         }
         _ => panic!("Expected OP result"),
     }
@@ -873,11 +873,8 @@ fn test_capacitor_voltage_update() {
     // Then: capacitor voltage changes over time
     match &result.results[0] {
         Sim::Tran(items) => {
-            let get_v2 = |time_idx: usize| -> Numeric {
-                let point = &items[time_idx];
-                let node = point.1.iter().find(|(v, _)| v.name() == Arc::from("2"));
-                node.map_or(0.0, |(_, val)| *val)
-            };
+            let get_v2 =
+                |time_idx: usize| -> Numeric { node_value(&result, &items[time_idx].1, "2") };
 
             let initial_v = get_v2(0);
             let final_v = get_v2(items.len() - 1);

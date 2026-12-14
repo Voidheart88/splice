@@ -73,12 +73,12 @@ fn test_backend_output_op_analysis() {
     let backend = RawBackend::new(dir.clone(), "test_op".into());
 
     let results = SimulationResults {
-        results: vec![Sim::Op(vec![
-            (test_var("V1", Unit::Volt, 0), 5.0),
-            (test_var("V2", Unit::Volt, 1), 3.3),
-            (test_var("I1", Unit::Ampere, 2), 0.001),
-        ])],
-        variables: VariableTable::default(),
+        results: vec![Sim::Op(vec![(0, 5.0), (1, 3.3), (2, 0.001)])],
+        variables: VariableTable::new(&[
+            test_var("V1", Unit::Volt, 0),
+            test_var("V2", Unit::Volt, 1),
+            test_var("I1", Unit::Ampere, 2),
+        ]),
     };
 
     // When: output() is called on the backend
@@ -122,12 +122,12 @@ fn test_backend_output_tran_analysis() {
 
     let results = SimulationResults {
         results: vec![Sim::Tran(vec![
-            (0.0, vec![(test_var("Vout", Unit::Volt, 0), 0.0)]),
-            (0.001, vec![(test_var("Vout", Unit::Volt, 0), 1.0)]),
-            (0.002, vec![(test_var("Vout", Unit::Volt, 0), 2.0)]),
-            (0.003, vec![(test_var("Vout", Unit::Volt, 0), 3.0)]),
+            (0.0, vec![(0, 0.0)]),
+            (0.001, vec![(0, 1.0)]),
+            (0.002, vec![(0, 2.0)]),
+            (0.003, vec![(0, 3.0)]),
         ])],
-        variables: VariableTable::default(),
+        variables: VariableTable::new(&[test_var("Vout", Unit::Volt, 0)]),
     };
 
     // When: output() is called
@@ -172,20 +172,11 @@ fn test_backend_output_ac_analysis() {
     use num::Complex;
     let results = SimulationResults {
         results: vec![Sim::Ac(vec![
-            (
-                100.0,
-                vec![(test_var("Vout", Unit::Volt, 0), Complex::new(1.0, 0.0))],
-            ),
-            (
-                1000.0,
-                vec![(test_var("Vout", Unit::Volt, 0), Complex::new(0.5, 0.3))],
-            ),
-            (
-                10000.0,
-                vec![(test_var("Vout", Unit::Volt, 0), Complex::new(0.1, 0.05))],
-            ),
+            (100.0, vec![(0, Complex::new(1.0, 0.0))]),
+            (1000.0, vec![(0, Complex::new(0.5, 0.3))]),
+            (10000.0, vec![(0, Complex::new(0.1, 0.05))]),
         ])],
-        variables: VariableTable::default(),
+        variables: VariableTable::new(&[test_var("Vout", Unit::Volt, 0)]),
     };
 
     // When: output() is called
@@ -231,15 +222,11 @@ fn test_backend_output_dc_analysis() {
         results: vec![Sim::Dc(DcResult {
             parameter: Arc::from("V1"),
             values: vec![0.0, 1.0, 2.0],
-            steps: vec![
-                vec![(test_var("Vout", Unit::Volt, 0), 1.0)],
-                vec![(test_var("Vout", Unit::Volt, 0), 2.0)],
-                vec![(test_var("Vout", Unit::Volt, 0), 3.0)],
-            ],
+            steps: vec![vec![(0, 1.0)], vec![(0, 2.0)], vec![(0, 3.0)]],
             second_parameter: None,
             second_values: None,
         })],
-        variables: VariableTable::default(),
+        variables: VariableTable::new(&[test_var("Vout", Unit::Volt, 0)]),
     };
 
     // When: output() is called
@@ -314,17 +301,14 @@ fn test_backend_output_multiple_analyses() {
     use num::Complex;
     let results = SimulationResults {
         results: vec![
-            Sim::Op(vec![(test_var("V1", Unit::Volt, 0), 5.0)]),
-            Sim::Tran(vec![
-                (0.0, vec![(test_var("Vout", Unit::Volt, 0), 0.0)]),
-                (0.001, vec![(test_var("Vout", Unit::Volt, 0), 1.0)]),
-            ]),
-            Sim::Ac(vec![(
-                100.0,
-                vec![(test_var("Vout", Unit::Volt, 0), Complex::new(1.0, 0.0))],
-            )]),
+            Sim::Op(vec![(0, 5.0)]),
+            Sim::Tran(vec![(0.0, vec![(1, 0.0)]), (0.001, vec![(1, 1.0)])]),
+            Sim::Ac(vec![(100.0, vec![(1, Complex::new(1.0, 0.0))])]),
         ],
-        variables: VariableTable::default(),
+        variables: VariableTable::new(&[
+            test_var("V1", Unit::Volt, 0),
+            test_var("Vout", Unit::Volt, 1),
+        ]),
     };
 
     // When: output() is called
@@ -366,11 +350,8 @@ fn test_backend_output_writes_actual_data() {
 
     let expected_value: Numeric = 42.0;
     let results = SimulationResults {
-        results: vec![Sim::Op(vec![(
-            test_var("Vtest", Unit::Volt, 0),
-            expected_value,
-        )])],
-        variables: VariableTable::default(),
+        results: vec![Sim::Op(vec![(0, expected_value)])],
+        variables: VariableTable::new(&[test_var("Vtest", Unit::Volt, 0)]),
     };
 
     // When: output() is called

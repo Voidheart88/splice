@@ -271,10 +271,9 @@ fn test_build_time_variant_uses_integration_method() {
     // Extract final voltages
     let get_final_v = |result: &SimulationResults| -> Numeric {
         match &result.results[0] {
-            Sim::Tran(items) => items
-                .last()
-                .unwrap()
-                .1
+            Sim::Tran(items) => result
+                .variables
+                .resolve(&items.last().unwrap().1)
                 .iter()
                 .find(|(v, _)| v.name() == Arc::from("1"))
                 .map(|(_, val)| *val)

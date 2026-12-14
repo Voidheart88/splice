@@ -30,7 +30,7 @@ use crate::frontends;
 use crate::models::Variable;
 use crate::models::variable_utils::VariableBuilder;
 use crate::sim;
-use crate::sim::simulation_result::SimulationResults;
+use crate::sim::simulation_result::{SimulationResults, VariableTable};
 use crate::solver;
 use num::Complex;
 use std::collections::HashMap;
@@ -379,14 +379,14 @@ impl SimResults {
     /// Get operating point voltage for a node
     pub fn voltage(&self, node: &str) -> Option<Numeric> {
         self.results.op().and_then(|op_results| {
-            Self::find_op_value(op_results, |var| var.name().as_ref() == node)
+            self.find_op_value(op_results, |var| var.name().as_ref() == node)
         })
     }
 
     /// Get operating point current through an element
     pub fn current(&self, element: &str) -> Option<Numeric> {
         self.results.op().and_then(|op_results| {
-            Self::find_op_value(op_results, |var| Self::is_current_var(var, element))
+            self.find_op_value(op_results, |var| Self::is_current_var(var, element))
         })
     }
 
@@ -399,15 +399,11 @@ impl SimResults {
     }
 
     /// Find an op result value matching a predicate on the variable name
-    fn find_op_value<'a, F>(op_results: &'a [(Variable, Numeric)], predicate: F) -> Option<Numeric>
+    fn find_op_value<F>(&self, op_results: &[(usize, Numeric)], predicate: F) -> Option<Numeric>
     where
-        F: Fn(&'a Variable) -> bool,
+        F: Fn(&Variable) -> bool,
     {
-        op_results.iter().find_map(
-            |(var, value)| {
-                if predicate(var) { Some(*value) } else { None }
-            },
-        )
+        Self::find_var_value(&self.results.variables, op_results, predicate)
     }
 
     /// Get transient analysis waveform for a node
@@ -416,8 +412,9 @@ impl SimResults {
     pub fn transient(&self, node: &str) -> Option<impl Iterator<Item = (Numeric, Numeric)> + '_> {
         let tran_data = self.results.tran()?;
         let node_name = node.to_string();
+        let variables = &self.results.variables;
         Some(tran_data.iter().flat_map(move |(time, values)| {
-            Self::find_var_value(values, |var| var.name().as_ref() == node_name)
+            Self::find_var_value(variables, values, |var| var.name().as_ref() == node_name)
                 .map(|value| (*time, value))
         }))
     }
@@ -428,8 +425,9 @@ impl SimResults {
     pub fn ac(&self, node: &str) -> Option<impl Iterator<Item = (Numeric, Complex<Numeric>)> + '_> {
         let ac_data = self.results.ac()?;
         let node_name = node.to_string();
+        let variables = &self.results.variables;
         Some(ac_data.iter().flat_map(move |(freq, values)| {
-            Self::find_var_value(values, |var| var.name().as_ref() == node_name)
+            Self::find_var_value(variables, values, |var| var.name().as_ref() == node_name)
                 .map(|value| (*freq, value))
         }))
     }
@@ -440,22 +438,26 @@ impl SimResults {
     pub fn dc(&self, node: &str) -> Option<impl Iterator<Item = Numeric> + '_> {
         let dc_data = self.results.dc()?;
         let node_name = node.to_string();
+        let variables = &self.results.variables;
         Some(dc_data.steps.iter().flat_map(move |values| {
-            Self::find_var_value(values, |var| var.name().as_ref() == node_name)
+            Self::find_var_value(variables, values, |var| var.name().as_ref() == node_name)
         }))
     }
 
-    /// Find a variable value matching a predicate
-    fn find_var_value<'a, F, T>(values: &'a [(Variable, T)], predicate: F) -> Option<T>
+    /// Find a variable value matching a predicate on the resolved variable.
+    fn find_var_value<F, T>(
+        variables: &VariableTable,
+        values: &[(usize, T)],
+        predicate: F,
+    ) -> Option<T>
     where
-        F: Fn(&'a Variable) -> bool,
+        F: Fn(&Variable) -> bool,
         T: Copy,
     {
-        values.iter().find_map(
-            |(var, value)| {
-                if predicate(var) { Some(*value) } else { None }
-            },
-        )
+        values.iter().find_map(|(idx, value)| {
+            let var = variables.get(*idx)?;
+            predicate(var).then_some(*value)
+        })
     }
 }
 
