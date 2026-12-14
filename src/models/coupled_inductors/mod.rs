@@ -200,13 +200,12 @@ impl CoupledInductorsBundle {
             return None;
         }
         let mut idx = [(0usize, 0usize); 16];
-        let mut len = 0usize;
-        for (r, c, _) in triples {
-            if len < 16 {
-                idx[len] = (r, c);
-                len += 1;
-            }
-        }
+        let len = triples.len().min(16);
+        triples
+            .into_iter()
+            .take(16)
+            .enumerate()
+            .for_each(|(slot, (r, c, _))| idx[slot] = (r, c));
         Some(TripleIdx::new(&idx[..len]))
     }
 

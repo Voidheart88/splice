@@ -629,34 +629,37 @@ impl<SO: Solver> Simulator<SO> {
         // Collect currents/voltages for coupled-owned inductors by name.
         let mut coupled_values: HashMap<Arc<str>, (Numeric, Numeric)> = HashMap::new();
         self.elements.iter().for_each(|element| {
-            if let Element::Inductor(ind) = element {
-                if coupled_owned.iter().any(|n| n == &ind.name) {
-                    let v = Self::node_voltage(ind.node0.as_ref(), x_vec)
-                        - Self::node_voltage(ind.node1.as_ref(), x_vec);
-                    let i = coeffs.inductor_current(
-                        ind.value,
-                        v,
-                        &ind.current_history,
-                        ind.previous_voltage(),
-                    );
-                    coupled_values.insert(ind.name.clone(), (i, v));
-                }
+            let Element::Inductor(ind) = element else {
+                return;
+            };
+            if !coupled_owned.iter().any(|n| n == &ind.name) {
+                return;
             }
+            let v = Self::node_voltage(ind.node0.as_ref(), x_vec)
+                - Self::node_voltage(ind.node1.as_ref(), x_vec);
+            let i =
+                coeffs.inductor_current(ind.value, v, &ind.current_history, ind.previous_voltage());
+            coupled_values.insert(ind.name.clone(), (i, v));
         });
 
         // Update coupled elements.
         self.elements.iter_mut().for_each(|element| {
-            if let Element::CoupledInductors(coupled) = element {
-                let v1 = coupled_values.get(&coupled.inductor1()).map(|x| x.1);
-                let v2 = coupled_values.get(&coupled.inductor2()).map(|x| x.1);
-                let i1 = coupled_values.get(&coupled.inductor1()).map(|x| x.0);
-                let i2 = coupled_values.get(&coupled.inductor2()).map(|x| x.0);
-                if let (Some(v1), Some(v2)) = (v1, v2) {
-                    coupled.update_previous_voltages(v1, v2);
-                }
-                if let (Some(i1), Some(i2)) = (i1, i2) {
-                    coupled.update_previous_currents(i1, i2);
-                }
+            let Element::CoupledInductors(coupled) = element else {
+                return;
+            };
+            let voltages = (
+                coupled_values.get(&coupled.inductor1()).map(|x| x.1),
+                coupled_values.get(&coupled.inductor2()).map(|x| x.1),
+            );
+            let currents = (
+                coupled_values.get(&coupled.inductor1()).map(|x| x.0),
+                coupled_values.get(&coupled.inductor2()).map(|x| x.0),
+            );
+            if let (Some(v1), Some(v2)) = voltages {
+                coupled.update_previous_voltages(v1, v2);
+            }
+            if let (Some(i1), Some(i2)) = currents {
+                coupled.update_previous_currents(i1, i2);
             }
         });
     }

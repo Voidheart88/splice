@@ -606,23 +606,23 @@ impl Element {
         // Set up coupled inductors and record which inductors they own.
         let mut owned: Vec<Arc<str>> = Vec::new();
         elements.iter_mut().for_each(|element| {
-            if let Self::CoupledInductors(coupled) = element {
-                if let Some((l1, l2)) =
-                    validate_and_setup_coupled_inductor(coupled, &inductor_map, &mut errors)
-                {
-                    owned.push(l1);
-                    owned.push(l2);
-                }
+            let Self::CoupledInductors(coupled) = element else {
+                return;
+            };
+            let owned_pair =
+                validate_and_setup_coupled_inductor(coupled, &inductor_map, &mut errors);
+            if let Some((l1, l2)) = owned_pair {
+                owned.push(l1);
+                owned.push(l2);
             }
         });
 
         // Mark owned inductors so they are not stamped independently.
         elements.iter_mut().for_each(|element| {
-            if let Self::Inductor(ind) = element {
-                if owned.iter().any(|name| name == &ind.name) {
-                    ind.coupled = true;
-                }
-            }
+            let Self::Inductor(ind) = element else {
+                return;
+            };
+            ind.coupled = owned.iter().any(|name| name == &ind.name);
         });
 
         errors
