@@ -139,7 +139,7 @@ impl Solver for FaerSolver {
         }
         let res = lu.solve(&self.b_vec);
 
-        self.x_vec = res.col_as_slice(0).to_vec();
+        self.x_vec.copy_from_slice(res.col_as_slice(0));
 
         // Set every Value to zero
         // Or if the Compiler compiles this away: Find a way to express this better.
@@ -186,7 +186,7 @@ impl Solver for FaerSolver {
         }
         let res = lu.solve(&self.cplx_b_vec);
 
-        self.cplx_x_vec = res.col_as_slice(0).to_vec();
+        self.cplx_x_vec.copy_from_slice(res.col_as_slice(0));
 
         // Set every Value to zero
         // Or if the Compiler compiles this away: Find a way to express this better.
