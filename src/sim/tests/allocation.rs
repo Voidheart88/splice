@@ -283,3 +283,37 @@ D1 out 0 DMOD
     println!("nalgebra:    {:?}", measure_solve::<NalgebraSolver>());
     println!("rsparse:     {:?}", measure_solve::<RSparseSolver>());
 }
+
+/// Allocation report of a transient run
+///
+/// **Given** an RC circuit with a transient analysis
+/// **When** the transient simulation runs
+/// **Then** the printed numbers show the per-timestep allocation cost
+///       (run with `--nocapture`)
+#[test]
+fn test_tran_allocation_report() {
+    use crate::frontends::create_simulation_from_spice;
+    use crate::sim::prepare_simulation;
+    use crate::solver::FaerSparseSolver;
+
+    // Given: an RC circuit with 10 timesteps
+    let netlist = r#"
+V1 in 0 5
+R1 in out 1000
+C1 out 0 1u
+.tran 1m 10m
+"#;
+    let sim = create_simulation_from_spice(netlist).expect("parse");
+    let sim = prepare_simulation(sim, false).expect("prepare");
+    let mut simulator: crate::sim::Simulator<FaerSparseSolver> =
+        crate::sim::Simulator::try_from(sim).expect("simulator");
+
+    // When: the transient run executes
+    let stats = measure_allocations(|| {
+        simulator.run().expect("tran run");
+    });
+    println!(
+        "Tran run:         {} allocations, {} bytes",
+        stats.count, stats.bytes
+    );
+}

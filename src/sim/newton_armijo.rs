@@ -85,9 +85,9 @@ fn limited_change(idx: usize, new: Numeric, old: Numeric, voltage_mask: &[bool])
 /// Keeping them across iterations makes the hot loop allocation-free: the
 /// assembled system, the residual accumulators and every iterate buffer are
 /// reused by clearing (capacity is retained).
-struct NewtonWorkspace {
+pub(super) struct NewtonWorkspace {
     /// Assembled linear system.
-    system: LinearSystem,
+    pub(super) system: LinearSystem,
     /// Residual accumulators for the merit function.
     residual: Vec<Numeric>,
     /// Latest solved iterate.
@@ -106,7 +106,7 @@ struct NewtonWorkspace {
 
 impl NewtonWorkspace {
     /// Create empty buffers for `vars` unknowns.
-    fn new(vars: usize) -> Self {
+    pub(super) fn new(vars: usize) -> Self {
         Self {
             system: LinearSystem::new(vars),
             residual: vec![Numeric::zero(); vars],
@@ -188,7 +188,8 @@ impl NewtonArmijo {
         tolerance: Numeric,
     ) -> Result<Vec<Numeric>, SimulatorError> {
         // Use the standard operating-point assembly strategy
-        self.solve_with_strategy(simulator, x, tolerance, |sim, x, system| {
+        let mut workspace = NewtonWorkspace::new(simulator.vars.len());
+        self.solve_with_strategy(simulator, x, tolerance, &mut workspace, |sim, x, system| {
             sim.assemble_op_into(x, system);
         })
     }
@@ -199,16 +200,19 @@ impl NewtonArmijo {
     /// * `simulator` - The simulator
     /// * `x_initial` - Initial guess
     /// * `tolerance` - Convergence tolerance
+    /// * `workspace` - Reusable iteration buffers (owned by the caller so
+    ///   they survive across timesteps)
     /// * `build_matrices` - Closure to build system matrices at current x
     ///
     /// # Returns
     /// * `Ok(Vec<Numeric>)` - Converged solution
     /// * `Err(SimulatorError)` - Failed to converge
-    pub fn solve_with_strategy<SO: Solver, F>(
+    pub(super) fn solve_with_strategy<SO: Solver, F>(
         &self,
         simulator: &mut Simulator<SO>,
         x: Vec<Numeric>,
         tolerance: Numeric,
+        workspace: &mut NewtonWorkspace,
         build_matrices: F,
     ) -> Result<Vec<Numeric>, SimulatorError>
     where
@@ -216,8 +220,7 @@ impl NewtonArmijo {
     {
         let mut x = x;
         let mut stats = NewtonStats::default();
-        let mut workspace = NewtonWorkspace::new(simulator.vars.len());
-        workspace.voltage_mask = simulator.voltage_var_mask();
+        simulator.fill_voltage_mask(&mut workspace.voltage_mask);
 
         // Profiling: reset counters for this solve and start timing
         super::newton_profiling::start_profile();
@@ -229,7 +232,7 @@ impl NewtonArmijo {
             self.newton_step(
                 simulator,
                 &mut x,
-                &mut workspace,
+                workspace,
                 params,
                 &mut stats,
                 &build_matrices,

@@ -164,11 +164,14 @@ pub struct Simulator<SO: Solver> {
 
 impl<SO: Solver> Simulator<SO> {
     pub fn run(&mut self) -> Result<SimulationResults, SimulatorError> {
-        let commands = self.commands.clone();
+        // Move the commands out instead of cloning them; restored afterwards.
+        let commands = std::mem::take(&mut self.commands);
         let results = commands
             .iter()
             .map(|com| self.execute_command(com))
-            .collect::<Result<Vec<_>, _>>()?;
+            .collect::<Result<Vec<_>, _>>();
+        self.commands = commands;
+        let results = results?;
 
         Ok(SimulationResults {
             variables: crate::sim::simulation_result::VariableTable::new(&self.vars),
@@ -495,13 +498,14 @@ impl<SO: Solver> Simulator<SO> {
         })
     }
 
-    /// Returns a mask indicating which solution entries are node voltages
-    /// (as opposed to branch currents). Used for junction-style step limiting.
-    pub(crate) fn voltage_var_mask(&self) -> Vec<bool> {
-        self.vars
-            .iter()
-            .map(|var| var.unit() == crate::models::Unit::Volt)
-            .collect()
+    /// Fills `mask` with the voltage-variable mask, reusing its capacity.
+    pub(crate) fn fill_voltage_mask(&self, mask: &mut Vec<bool>) {
+        mask.clear();
+        mask.extend(
+            self.vars
+                .iter()
+                .map(|var| var.unit() == crate::models::Unit::Volt),
+        );
     }
 
     /// Adjusts the timestep based on error estimation for adaptive timestep control

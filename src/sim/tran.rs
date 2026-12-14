@@ -4,7 +4,7 @@ use std::iter::successors;
 use crate::Simulator;
 use crate::sim::SimulatorError;
 use crate::sim::integration::CompanionCoeffs;
-use crate::sim::newton_armijo::{ArmijoParameters, NewtonArmijo};
+use crate::sim::newton_armijo::{ArmijoParameters, NewtonArmijo, NewtonWorkspace};
 use crate::sim::simulation_result::Sim;
 use crate::solver::{LinearSystem, Solver};
 use crate::spot::*;
@@ -13,6 +13,24 @@ use num::Zero;
 /// Result of advancing the transient solver by one time step:
 /// the new solution vector plus the recorded history.
 type TranStepResult = (Vec<Numeric>, Vec<(Numeric, Vec<(usize, Numeric)>)>);
+
+/// Reused buffers across transient timesteps.
+struct TranWorkspace {
+    /// Base linear system (constant + time-variant stamps).
+    base: LinearSystem,
+    /// Newton iteration buffers.
+    newton: NewtonWorkspace,
+}
+
+impl TranWorkspace {
+    /// Create empty buffers for `vars` unknowns.
+    fn new(vars: usize) -> Self {
+        Self {
+            base: LinearSystem::new(vars),
+            newton: NewtonWorkspace::new(vars),
+        }
+    }
+}
 
 pub(super) trait TranSimulation<SO: Solver> {
     fn run_tran(&mut self, tstep: &Numeric, tstop: &Numeric) -> Result<Sim, SimulatorError>;
@@ -45,12 +63,20 @@ impl<SO: Solver> TranSimulation<SO> for Simulator<SO> {
         // Process each time point using try_fold for error handling.
         // Start at the first timestep (t=0 is already stored as the OP initial condition).
         let tstop_val = *tstop;
+        let mut workspace = TranWorkspace::new(self.vars.len());
         let final_state = successors(Some(initial_timestep), |&t| {
             let next = t + initial_timestep;
             if next <= tstop_val { Some(next) } else { None }
         })
         .try_fold((x_op, vec![initial_result]), |(x_prev, results), t| {
-            self.tran_step(x_prev, results, t, use_adaptive, initial_timestep)
+            self.tran_step(
+                x_prev,
+                results,
+                t,
+                use_adaptive,
+                initial_timestep,
+                &mut workspace,
+            )
         })?;
 
         let tran_results = final_state.1;
@@ -61,7 +87,6 @@ impl<SO: Solver> TranSimulation<SO> for Simulator<SO> {
 
 impl<SO: Solver> Simulator<SO> {
     /// Advance the transient simulation by one timestep.
-    #[allow(clippy::too_many_arguments)]
     fn tran_step(
         &mut self,
         x_prev: Vec<Numeric>,
@@ -69,6 +94,7 @@ impl<SO: Solver> Simulator<SO> {
         t: Numeric,
         use_adaptive: bool,
         initial_timestep: Numeric,
+        workspace: &mut TranWorkspace,
     ) -> Result<TranStepResult, SimulatorError> {
         // Get integration method once per timestep
         let integration_method = self.settings.integration.clone();
@@ -78,23 +104,29 @@ impl<SO: Solver> Simulator<SO> {
         let coeffs = CompanionCoeffs::for_method(&integration_method, current_timestep);
 
         // Base system for this timestep: constant + time-variant stamps,
-        // assembled into a reused buffer.
-        let mut base = crate::solver::LinearSystem::new(self.vars.len());
-        self.assemble_tran_base_into(&coeffs, &t, &mut base);
-        let mark = base.mark();
+        // assembled into a buffer reused across timesteps.
+        self.assemble_tran_base_into(&coeffs, &t, &mut workspace.base);
+        let mark = workspace.base.mark();
 
         let x_current = if self.has_nonlinear_elements() {
             // Newton-Raphson iteration within each time step with Armijo backtracking
             let armijo_solver = NewtonArmijo::with_parameters(ArmijoParameters::default());
+            let base = &workspace.base;
             let build = |sim: &Self, x: &[Numeric], system: &mut LinearSystem| {
-                system.copy_from(&base);
+                system.copy_from(base);
                 system.truncate(mark);
                 sim.stamp_nonlinear(x, system);
             };
-            armijo_solver.solve_with_strategy(&mut *self, x_prev, VECTOL, build)?
+            armijo_solver.solve_with_strategy(
+                &mut *self,
+                x_prev,
+                VECTOL,
+                &mut workspace.newton,
+                build,
+            )?
         } else {
             // Linear circuit: a single solve of the base system is exact.
-            self.solver.solve(&base)?.to_vec()
+            self.solver.solve(&workspace.base)?.to_vec()
         };
 
         // Store results
