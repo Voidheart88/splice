@@ -59,26 +59,15 @@ pub struct Schematic {
 }
 
 /// Schematic creation/modification errors
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, thiserror::Error)]
 pub enum SchematicError {
+    #[error("Duplicate element: {0}")]
     DuplicateElement(String),
+    #[error("Invalid node: {0}")]
     InvalidNode(String),
+    #[error("Invalid value: {0}")]
     InvalidValue(String),
 }
-
-impl std::fmt::Display for SchematicError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::DuplicateElement(name) => {
-                write!(f, "Duplicate element: {}", name)
-            }
-            Self::InvalidNode(name) => write!(f, "Invalid node: {}", name),
-            Self::InvalidValue(msg) => write!(f, "Invalid value: {}", msg),
-        }
-    }
-}
-
-impl std::error::Error for SchematicError {}
 
 impl Schematic {
     /// Create a new empty schematic

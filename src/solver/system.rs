@@ -76,7 +76,7 @@ impl<SO: Solver> SolverState<SO, PatternReady> {
     /// # Errors
     ///
     /// Returns [`SolverError`] if the matrix is not invertible.
-    pub fn solve(&mut self, system: &LinearSystem) -> Result<&Vec<Numeric>, SolverError> {
+    pub fn solve(&mut self, system: &LinearSystem) -> Result<&[Numeric], SolverError> {
         self.solver.solve_system(system)
     }
 
@@ -85,10 +85,7 @@ impl<SO: Solver> SolverState<SO, PatternReady> {
     /// # Errors
     ///
     /// Returns [`SolverError`] if the matrix is not invertible.
-    pub fn solve_cplx(
-        &mut self,
-        system: &LinearSystem,
-    ) -> Result<&Vec<ComplexNumeric>, SolverError> {
+    pub fn solve_cplx(&mut self, system: &LinearSystem) -> Result<&[ComplexNumeric], SolverError> {
         self.solver.solve_cplx_system(system)
     }
 }

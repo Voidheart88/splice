@@ -66,7 +66,7 @@ impl Solver for NalgebraSolver {
         self.cplx_b_vec[row] += val;
     }
 
-    fn solve(&mut self) -> Result<&Vec<Numeric>, SolverError> {
+    fn solve(&mut self) -> Result<&[Numeric], SolverError> {
         let lu = LU::new(self.a_mat.clone());
 
         self.x_vec = match lu.solve(&self.b_vec) {
@@ -80,7 +80,7 @@ impl Solver for NalgebraSolver {
         Ok(self.x_vec.data.as_vec())
     }
 
-    fn solve_cplx(&mut self) -> Result<&Vec<ComplexNumeric>, SolverError> {
+    fn solve_cplx(&mut self) -> Result<&[ComplexNumeric], SolverError> {
         let lu = LU::new(self.cplx_a_mat.clone());
 
         self.cplx_x_vec = match lu.solve(&self.cplx_b_vec) {

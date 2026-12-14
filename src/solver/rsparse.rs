@@ -105,7 +105,7 @@ impl Solver for RSparseSolver {
     }
 
     /// Solves the system of equations (Ax = B for x) and returns a reference to the solution.
-    fn solve(&mut self) -> Result<&Vec<Numeric>, SolverError> {
+    fn solve(&mut self) -> Result<&[Numeric], SolverError> {
         // Use fast update if we have cached indices (subsequent Newton iterations)
         if self.entry_index.is_some() {
             self.update_values_fast();
@@ -148,7 +148,7 @@ impl Solver for RSparseSolver {
         self.b_vec.iter_mut().for_each(|val| *val = Numeric::zero());
     }
 
-    fn solve_cplx(&mut self) -> Result<&Vec<ComplexNumeric>, SolverError> {
+    fn solve_cplx(&mut self) -> Result<&[ComplexNumeric], SolverError> {
         self.update_cplx_from_hashmap();
 
         // Wrap RSparse LU solve in catch_unwind

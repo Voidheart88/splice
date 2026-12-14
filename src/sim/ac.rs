@@ -1,10 +1,19 @@
+use std::collections::HashMap;
+use std::sync::Arc;
+
+use log::info;
+use num::{One, Zero};
+
 use crate::Simulator;
+use crate::models::bjt::BJTACParams;
+use crate::models::mosfet::MOSFETACParams;
+use crate::models::{Bjt0Bundle, DiodeBundle, Element, Mos0Bundle, Unit, Variable};
 use crate::sim::SimulatorError;
+use crate::sim::SmallSignalParams;
 use crate::sim::commands::ACMode;
 use crate::sim::simulation_result::Sim;
 use crate::solver::Solver;
 use crate::spot::*;
-use log::info;
 
 /// One AC frequency point: frequency and index-keyed complex values.
 type AcSweepResult = Vec<(Numeric, Vec<(usize, ComplexNumeric)>)>;
@@ -53,7 +62,7 @@ impl<SO: Solver> Simulator<SO> {
     /// Linearize the circuit and sweep the AC frequencies.
     fn sweep_ac(
         &mut self,
-        params: &crate::sim::SmallSignalParams,
+        params: &SmallSignalParams,
         fstart: Numeric,
         fend: Numeric,
         steps: usize,
@@ -70,7 +79,7 @@ impl<SO: Solver> Simulator<SO> {
             .into_iter()
             .map(|freq| {
                 let system = self.assemble_ac(freq);
-                let x_new = self.solver.solve_cplx(&system).cloned()?;
+                let x_new = self.solver.solve_cplx(&system)?.to_vec();
                 Ok((freq, Self::add_complex_var_name(x_new)))
             })
             .collect()
@@ -80,32 +89,29 @@ impl<SO: Solver> Simulator<SO> {
 /// Extract operating point voltages from OP result
 fn extract_op_voltages_from_op_result(
     op_data: &[(usize, Numeric)],
-    variables: &[crate::models::Variable],
-) -> Result<std::collections::HashMap<std::sync::Arc<str>, Numeric>, SimulatorError> {
+    variables: &[Variable],
+) -> Result<HashMap<Arc<str>, Numeric>, SimulatorError> {
     Ok(op_data
         .iter()
         .filter_map(|&(idx, value)| {
             let var = variables.get(idx)?;
-            (var.unit() == crate::models::Unit::Volt).then(|| (var.name(), value))
+            (var.unit() == Unit::Volt).then(|| (var.name(), value))
         })
         .collect())
 }
 
 /// Get voltage for a node, treating None as ground (0V)
-fn get_node_voltage(
-    op_voltages: &std::collections::HashMap<std::sync::Arc<str>, Numeric>,
-    node: Option<std::sync::Arc<str>>,
-) -> Numeric {
+fn get_node_voltage(op_voltages: &HashMap<Arc<str>, Numeric>, node: Option<Arc<str>>) -> Numeric {
     node.and_then(|n| op_voltages.get(&n).copied())
         .unwrap_or(0.0)
 }
 
 /// Extract small-signal conductance and capacitance from diode at operating point
-fn extract_diode_params(diode: &crate::models::DiodeBundle, v_d: Numeric) -> (Numeric, Numeric) {
+fn extract_diode_params(diode: &DiodeBundle, v_d: Numeric) -> (Numeric, Numeric) {
     let options = diode.options();
 
     // Calculate diode current
-    let i_d = options.is * (Numeric::exp(v_d / (options.n * UT)) - 1.0);
+    let i_d = options.is * (Numeric::exp(v_d / (options.n * UT)) - Numeric::one());
 
     // Extract conductance
     let g_d = diode.small_signal_conductance(v_d, i_d);
@@ -125,14 +131,10 @@ fn extract_diode_params(diode: &crate::models::DiodeBundle, v_d: Numeric) -> (Nu
 }
 
 /// Extract BJT small-signal parameters at operating point
-fn extract_bjt_params(
-    bjt: &crate::models::Bjt0Bundle,
-    v_be: Numeric,
-    v_ce: Numeric,
-) -> crate::models::bjt::BJTACParams {
+fn extract_bjt_params(bjt: &Bjt0Bundle, v_be: Numeric, v_ce: Numeric) -> BJTACParams {
     let options = bjt.options();
     let vt = options.n * UT;
-    let i_be = options.is * (Numeric::exp((v_be / vt).min(40.0)) - 1.0);
+    let i_be = options.is * (Numeric::exp((v_be / vt).min(MAX_JUNCTION_EXPONENT)) - Numeric::one());
     let i_c = options.beta * i_be;
     let i_b = i_be / options.beta;
     bjt.small_signal_params(v_ce, i_c, i_b)
@@ -140,27 +142,23 @@ fn extract_bjt_params(
 
 /// Extract MOSFET small-signal parameters at operating point
 fn extract_mosfet_params(
-    mos: &crate::models::Mos0Bundle,
+    mos: &Mos0Bundle,
     v_gs: Numeric,
     v_ds: Numeric,
     v_bs: Numeric,
-) -> crate::models::mosfet::MOSFETACParams {
+) -> MOSFETACParams {
     let options = mos.options();
-    let v_overdrive = v_gs - options.vt0;
-    let i_d = if v_overdrive > 0.0 {
-        options.kp * v_overdrive * v_overdrive
-    } else {
-        0.0
-    };
+    let v_overdrive = (v_gs - options.vt0).max(Numeric::zero());
+    let i_d = options.kp * v_overdrive * v_overdrive;
     mos.small_signal_params(v_gs, v_ds, v_bs, i_d)
 }
 
 /// Extract small-signal parameters from all nonlinear devices at their operating point
 fn extract_small_signal_parameters<SO: Solver>(
     simulation: &Simulator<SO>,
-    op_voltages: &std::collections::HashMap<std::sync::Arc<str>, Numeric>,
-) -> Result<crate::sim::SmallSignalParams, SimulatorError> {
-    let mut params = crate::sim::SmallSignalParams::new();
+    op_voltages: &HashMap<Arc<str>, Numeric>,
+) -> Result<SmallSignalParams, SimulatorError> {
+    let mut params = SmallSignalParams::new();
 
     simulation
         .elements
@@ -175,13 +173,13 @@ fn extract_small_signal_parameters<SO: Solver>(
 
 /// Process a single element for small-signal parameter extraction
 fn process_element_for_small_signal(
-    element: &crate::models::Element,
-    op_voltages: &std::collections::HashMap<std::sync::Arc<str>, Numeric>,
-    params: &mut crate::sim::SmallSignalParams,
+    element: &Element,
+    op_voltages: &HashMap<Arc<str>, Numeric>,
+    params: &mut SmallSignalParams,
     idx: usize,
 ) {
     match element {
-        crate::models::Element::Diode(diode) => {
+        Element::Diode(diode) => {
             let Some(v_d) = diode_voltage(diode, op_voltages) else {
                 return;
             };
@@ -191,7 +189,7 @@ fn process_element_for_small_signal(
             params.diode_c[idx] = c_d;
         }
 
-        crate::models::Element::Bjt0(bjt) => {
+        Element::Bjt0(bjt) => {
             let Some((v_be, v_ce)) = bjt_bias(bjt, op_voltages) else {
                 return;
             };
@@ -200,16 +198,16 @@ fn process_element_for_small_signal(
             params.bjt_params[idx] = ac_params;
         }
 
-        crate::models::Element::Bjt1(_) => {
+        Element::Bjt1(_) => {
             // BJT1 AC analysis not yet supported - skip for now
             // Error handling moved to linearize_circuit_for_ac
         }
 
-        crate::models::Element::Mos0(mos) => {
+        Element::Mos0(mos) => {
             let Some((v_gs, v_ds)) = mos_bias(mos, op_voltages) else {
                 return;
             };
-            let v_bs = 0.0; // Assume body connected to source
+            let v_bs = Numeric::zero(); // Assume body connected to source
             let ac_params = extract_mosfet_params(mos, v_gs, v_ds, v_bs);
             params.extend_to_capacity(idx);
             params.mos_params[idx] = ac_params;
@@ -220,10 +218,7 @@ fn process_element_for_small_signal(
 }
 
 /// Voltage across a diode, or `None` when both terminals are grounded.
-fn diode_voltage(
-    diode: &crate::models::DiodeBundle,
-    op_voltages: &std::collections::HashMap<std::sync::Arc<str>, Numeric>,
-) -> Option<Numeric> {
+fn diode_voltage(diode: &DiodeBundle, op_voltages: &HashMap<Arc<str>, Numeric>) -> Option<Numeric> {
     let anode = diode.anode().map(|v| v.name());
     let cathode = diode.cathode().map(|v| v.name());
     if anode.is_none() && cathode.is_none() {
@@ -234,8 +229,8 @@ fn diode_voltage(
 
 /// Base-emitter and collector-emitter bias of a BJT, or `None` when grounded.
 fn bjt_bias(
-    bjt: &crate::models::Bjt0Bundle,
-    op_voltages: &std::collections::HashMap<std::sync::Arc<str>, Numeric>,
+    bjt: &Bjt0Bundle,
+    op_voltages: &HashMap<Arc<str>, Numeric>,
 ) -> Option<(Numeric, Numeric)> {
     let base = bjt.base().map(|v| v.name());
     let collector = bjt.collector().map(|v| v.name());
@@ -251,8 +246,8 @@ fn bjt_bias(
 
 /// Gate-source and drain-source bias of a MOSFET, or `None` when grounded.
 fn mos_bias(
-    mos: &crate::models::Mos0Bundle,
-    op_voltages: &std::collections::HashMap<std::sync::Arc<str>, Numeric>,
+    mos: &Mos0Bundle,
+    op_voltages: &HashMap<Arc<str>, Numeric>,
 ) -> Option<(Numeric, Numeric)> {
     let gate = mos.gate().map(|v| v.name());
     let drain = mos.drain().map(|v| v.name());
@@ -274,7 +269,7 @@ fn bjt1_ac_error() -> SimulatorError {
 /// Linearize circuit for AC analysis
 fn linearize_circuit_for_ac<SO: Solver>(
     simulation: &mut Simulator<SO>,
-    params: &crate::sim::SmallSignalParams,
+    params: &SmallSignalParams,
 ) -> Result<(), SimulatorError> {
     simulation
         .elements
@@ -287,28 +282,28 @@ fn linearize_circuit_for_ac<SO: Solver>(
 
 /// Linearize a single element for AC analysis
 fn linearize_element_for_ac(
-    element: &mut crate::models::Element,
-    params: &crate::sim::SmallSignalParams,
+    element: &mut Element,
+    params: &SmallSignalParams,
     idx: usize,
 ) -> Result<(), SimulatorError> {
     match element {
-        crate::models::Element::Diode(diode) => {
+        Element::Diode(diode) => {
             let g = params.get_diode_g(idx);
             let c = params.get_diode_c(idx);
             diode.set_ac_mode(g, c);
         }
 
-        crate::models::Element::Bjt0(bjt) => {
+        Element::Bjt0(bjt) => {
             if let Some(p) = params.get_bjt_params(idx) {
                 bjt.set_ac_mode(p.clone());
             }
         }
 
-        crate::models::Element::Bjt1(_) => {
+        Element::Bjt1(_) => {
             return Err(bjt1_ac_error());
         }
 
-        crate::models::Element::Mos0(mos) => {
+        Element::Mos0(mos) => {
             if let Some(p) = params.get_mos_params(idx) {
                 mos.set_ac_mode(p.clone());
             }

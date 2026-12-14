@@ -119,7 +119,7 @@ impl Solver for FaerSolver {
         *value += val;
     }
 
-    fn solve(&mut self) -> Result<&Vec<Numeric>, SolverError> {
+    fn solve(&mut self) -> Result<&[Numeric], SolverError> {
         // Solves the system of equations `Ax = b` for real numbers.
         //
         // This method uses LU decomposition with partial pivoting to solve the system.
@@ -167,7 +167,7 @@ impl Solver for FaerSolver {
             .for_each(|val| *val = Numeric::zero());
     }
 
-    fn solve_cplx(&mut self) -> Result<&Vec<ComplexNumeric>, SolverError> {
+    fn solve_cplx(&mut self) -> Result<&[ComplexNumeric], SolverError> {
         // Solves the system of equations `Ax = b` for complex numbers.
         //
         // This method uses LU decomposition with partial pivoting to solve the system.

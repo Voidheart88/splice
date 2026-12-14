@@ -321,7 +321,7 @@ fn insert_after_solve() {
     solver.insert_b(&(0, 3.0));
     solver.insert_b(&(1, 1.0));
 
-    let solution_0 = solver.solve().unwrap().clone();
+    let solution_0 = solver.solve().unwrap().to_vec();
 
     solver.insert_a(&(0, 0, 1.0));
     solver.insert_a(&(0, 1, 1.0));
@@ -331,7 +331,7 @@ fn insert_after_solve() {
     solver.insert_b(&(1, 1.0));
 
     // When: solve() is called twice
-    let solution_1 = solver.solve().unwrap().clone();
+    let solution_1 = solver.solve().unwrap().to_vec();
 
     // Then: both solutions should be identical
     assert_eq!(solution_0, solution_1)
@@ -354,7 +354,7 @@ fn insert_after_solve2() {
     solver.insert_b(&(0, 3.0));
     solver.insert_b(&(1, 1.0));
 
-    let solution_0 = solver.solve().unwrap().clone();
+    let solution_0 = solver.solve().unwrap().to_vec();
 
     solver.insert_a(&(0, 0, 1.0));
     solver.insert_a(&(0, 0, 1.0));
@@ -365,7 +365,7 @@ fn insert_after_solve2() {
     solver.insert_b(&(1, 1.0));
 
     // When: solve() is called twice
-    let solution_1 = solver.solve().unwrap().clone();
+    let solution_1 = solver.solve().unwrap().to_vec();
 
     // Then: the solutions should differ
     assert!(solution_0 != solution_1)
@@ -388,7 +388,7 @@ fn insert_after_solve3() {
     solver.insert_b(&(0, 3.0));
     solver.insert_b(&(1, 1.0));
 
-    let solution_0 = solver.solve().unwrap().clone();
+    let solution_0 = solver.solve().unwrap().to_vec();
 
     solver.insert_a(&(0, 0, 1.0));
     solver.insert_a(&(0, 0, 1.0));
@@ -398,7 +398,7 @@ fn insert_after_solve3() {
     solver.insert_b(&(0, 3.0));
     solver.insert_b(&(1, 1.0));
 
-    let _ = solver.solve().unwrap().clone();
+    let _ = solver.solve().unwrap().to_vec();
 
     solver.insert_a(&(0, 0, 1.0));
     solver.insert_a(&(0, 1, 1.0));
@@ -408,7 +408,7 @@ fn insert_after_solve3() {
     solver.insert_b(&(1, 1.0));
 
     // When: the original values are restored and solved again
-    let solution_2 = solver.solve().unwrap().clone();
+    let solution_2 = solver.solve().unwrap().to_vec();
     // Then: the solution should match the original
     assert_eq!(solution_0, solution_2)
 }
@@ -591,7 +591,7 @@ fn insert_after_solve_test() {
     println!("a_entries: {:?}", solver.a_entries());
     println!("b_vec: {:?}", solver.b_vec());
     println!("x_vec: {:?}", solver.x_vec());
-    let solution_0 = solver.solve().unwrap().clone();
+    let solution_0 = solver.solve().unwrap().to_vec();
     println!("a_entries: {:?}", solver.a_entries());
     println!("b_vec: {:?}", solver.b_vec());
     println!("x_vec: {:?}", solver.x_vec());
@@ -604,7 +604,7 @@ fn insert_after_solve_test() {
     solver.insert_b(&(1, 1.0));
 
     // When: solve() is called multiple times
-    let solution_1 = solver.solve().unwrap().clone();
+    let solution_1 = solver.solve().unwrap().to_vec();
 
     // Then: solutions should be consistent
     assert_eq!(solution_0, solution_1)

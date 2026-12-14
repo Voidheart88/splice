@@ -34,6 +34,12 @@ pub(crate) const AUTOTUNE_WIDE_FREQ_RATIO: Numeric = 100.0;
 #[doc(hidden)]
 pub(crate) const BJT_MIN_JUNCTION_VOLTAGE: Numeric = -100.0;
 
+/// Exponent clamp keeping junction exponentials finite.
+///
+/// exp(40) ≈ 2.4e17 stays finite in f64, so currents and conductances never overflow.
+#[doc(hidden)]
+pub const MAX_JUNCTION_EXPONENT: Numeric = 40.0;
+
 /// Boltzmann constant J/K
 pub const KB: Numeric = 1.380_649e-23;
 

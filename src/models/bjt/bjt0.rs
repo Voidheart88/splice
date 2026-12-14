@@ -17,7 +17,7 @@ pub enum TransistorType {
 impl TransistorType {
     /// Get the sign multiplier for transistor type
     /// NPN: +1.0, PNP: -1.0
-    pub fn sign(&self) -> f64 {
+    pub fn sign(&self) -> Numeric {
         match self {
             Self::Npn => 1.0,
             Self::Pnp => -1.0,
@@ -583,12 +583,12 @@ impl Bjt0Bundle {
 
         let (g_be, g_bc) = {
             let gbe = if v_be > crate::spot::BJT_MIN_JUNCTION_VOLTAGE {
-                is * Numeric::exp((v_be / vt).min(40.0)) / vt
+                is * Numeric::exp((v_be / vt).min(MAX_JUNCTION_EXPONENT)) / vt
             } else {
                 is / vt
             };
             let gbc = if v_bc > crate::spot::BJT_MIN_JUNCTION_VOLTAGE {
-                is * Numeric::exp((v_bc / vt).min(40.0)) / vt
+                is * Numeric::exp((v_bc / vt).min(MAX_JUNCTION_EXPONENT)) / vt
             } else {
                 is / vt
             };
@@ -687,13 +687,13 @@ impl Bjt0Bundle {
         let vt = n * UT;
 
         let (i_be, g_be) = if v_be > crate::spot::BJT_MIN_JUNCTION_VOLTAGE {
-            let e = Numeric::exp((v_be / vt).min(40.0));
+            let e = Numeric::exp((v_be / vt).min(MAX_JUNCTION_EXPONENT));
             (is * (e - Numeric::one()) * sign, is * e / vt)
         } else {
             (Numeric::zero(), is / vt)
         };
         let (i_bc, g_bc) = if v_bc > crate::spot::BJT_MIN_JUNCTION_VOLTAGE {
-            let e = Numeric::exp((v_bc / vt).min(40.0));
+            let e = Numeric::exp((v_bc / vt).min(MAX_JUNCTION_EXPONENT));
             (is * (e - Numeric::one()) * sign, is * e / vt)
         } else {
             (Numeric::zero(), is / vt)
@@ -711,13 +711,13 @@ impl Bjt0Bundle {
         let g_mr = br * g_bc;
 
         // NR equivalent currents: Ieq = I - G*V (transport + leakage)
-        let ieq_be = f64::mul_add(g_be, -v_be, i_be);
-        let ieq_bc = f64::mul_add(g_bc, -v_bc, i_bc);
+        let ieq_be = Numeric::mul_add(g_be, -v_be, i_be);
+        let ieq_bc = Numeric::mul_add(g_bc, -v_bc, i_bc);
         let ieq_ct = g_m.mul_add(-v_be, i_ct);
         let ieq_et = g_mr.mul_add(-v_bc, i_et);
         // Leakage NR currents
-        let ieq_le_be = f64::mul_add(g_le_be, -v_be, i_le_be);
-        let ieq_le_bc = f64::mul_add(g_le_bc, -v_bc, i_le_bc);
+        let ieq_le_be = Numeric::mul_add(g_le_be, -v_be, i_le_be);
+        let ieq_le_bc = Numeric::mul_add(g_le_bc, -v_bc, i_le_bc);
 
         // Terminal currents (into device nodes) with reverse beta and leakage:
         // Ib = Icc/beta + Iec/br + I_le_be + I_le_bc

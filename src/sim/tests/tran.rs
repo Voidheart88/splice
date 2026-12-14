@@ -1323,7 +1323,7 @@ fn test_update_capacitor_voltages_stores() {
 
     // Solve to get node voltages
     let system = simulator.assemble_constant();
-    let solution: Vec<Numeric> = simulator.solver.solve(&system).unwrap().clone();
+    let solution: Vec<Numeric> = simulator.solver.solve(&system).unwrap().to_vec();
 
     // When: update_capacitor_voltages is called
     simulator.update_capacitor_voltages(&solution, &CompanionCoeffs::dc());
@@ -1393,7 +1393,7 @@ fn test_update_inductor_currents_stores() {
 
     // Solve to get currents
     let system = simulator.assemble_constant();
-    let solution: Vec<Numeric> = simulator.solver.solve(&system).unwrap().clone();
+    let solution: Vec<Numeric> = simulator.solver.solve(&system).unwrap().to_vec();
 
     // When: update_inductor_currents is called
     let delta_t = 1e-6;

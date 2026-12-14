@@ -83,7 +83,7 @@ impl VCVSBundle {
     pub fn triples(&self) -> Triples<Numeric, 6> {
         let branch_idx = self.branch_idx();
         let gain = self.options.gain;
-        let mut data = [(0usize, 0usize, 0.0f64); 6];
+        let mut data = [(0usize, 0usize, 0.0); 6];
         let mut n = 0usize;
 
         // FIXME: This could be a match

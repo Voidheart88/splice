@@ -94,7 +94,7 @@ impl<SO: Solver> Simulator<SO> {
             })?
         } else {
             // Linear circuit: a single solve of the base system is exact.
-            self.solver.solve(&base)?.clone()
+            self.solver.solve(&base)?.to_vec()
         };
 
         // Store results

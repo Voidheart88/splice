@@ -85,7 +85,7 @@ fn test_simple_2x2_system() -> Result<(), String> {
             .solve()
             .map_err(|e| format!("Solver {} failed: {:?}", i, e))
             .unwrap();
-        results.push(result.clone());
+        results.push(result.to_vec());
 
         println!("Solver {} result: x = {}, y = {}", i, result[0], result[1]);
     });
@@ -158,7 +158,7 @@ fn test_simple_3x3_system() -> Result<(), String> {
 
         // Solve the system
         let result = solver.solve().unwrap();
-        results.push(result.clone());
+        results.push(result.to_vec());
 
         println!(
             "Solver {} result: x = {}, y = {}, z = {}",
@@ -234,7 +234,7 @@ fn test_ill_conditioned_consistency_helper() -> Result<(), String> {
             Ok(solution) => {
                 // Check that solution is reasonable (finite values)
                 assert_all_finite(solution, i);
-                results.push(solution.clone());
+                results.push(solution.to_vec());
                 let x_val = solution[0];
                 let y_val = solution[1];
                 println!("Solver {i} succeeded: x = {x_val}, y = {y_val}");
@@ -340,7 +340,7 @@ fn test_circuit_like_system() -> Result<(), String> {
 
         // Solve the system
         let result = solver.solve().unwrap();
-        results.push(result.clone());
+        results.push(result.to_vec());
 
         println!(
             "Solver {} result: V1 = {}V, V2 = {}V, V3 = {}V",
@@ -433,7 +433,7 @@ fn test_sparse_system_consistency_helper() -> Result<(), String> {
 
         // Solve the system
         let result = solver.solve().unwrap();
-        results.push(result.clone());
+        results.push(result.to_vec());
 
         println!(
             "Solver {} result: [{}, {}, {}, {}]",

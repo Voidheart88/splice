@@ -68,7 +68,7 @@ impl Solver for FaerSparseSolver {
         *value += val;
     }
 
-    fn solve(&mut self) -> Result<&Vec<Numeric>, SolverError> {
+    fn solve(&mut self) -> Result<&[Numeric], SolverError> {
         let a_mat =
             SparseColMat::try_new_from_triplets(self.x_vec.len(), self.x_vec.len(), &self.a_mat)
                 .expect("Failed to create sparse matrix from triplets. This indicates invalid matrix dimensions or data.");
@@ -107,7 +107,7 @@ impl Solver for FaerSparseSolver {
             .for_each(|val| *val = Numeric::zero());
     }
 
-    fn solve_cplx(&mut self) -> Result<&Vec<ComplexNumeric>, SolverError> {
+    fn solve_cplx(&mut self) -> Result<&[ComplexNumeric], SolverError> {
         let a_mat = SparseColMat::try_new_from_triplets(
             self.x_vec.len(),
             self.x_vec.len(),

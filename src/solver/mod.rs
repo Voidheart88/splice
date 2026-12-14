@@ -86,10 +86,10 @@ pub trait Solver {
     fn insert_cplx_b(&mut self, b_pair: &(usize, ComplexNumeric));
 
     /// Solves the system
-    fn solve(&mut self) -> Result<&Vec<Numeric>, SolverError>;
+    fn solve(&mut self) -> Result<&[Numeric], SolverError>;
 
     /// Solves the complex valued system
-    fn solve_cplx(&mut self) -> Result<&Vec<ComplexNumeric>, SolverError>;
+    fn solve_cplx(&mut self) -> Result<&[ComplexNumeric], SolverError>;
 
     /// Clears the assembled matrix and right-hand side values while keeping
     /// any cached sparsity structure. Used before re-stamping at a new point.
@@ -107,7 +107,7 @@ pub trait Solver {
     /// # Errors
     ///
     /// Returns [`SolverError`] if the matrix is not invertible.
-    fn solve_system(&mut self, system: &LinearSystem) -> Result<&Vec<Numeric>, SolverError> {
+    fn solve_system(&mut self, system: &LinearSystem) -> Result<&[Numeric], SolverError> {
         self.reset();
         system.a().iter().for_each(|triplet| self.insert_a(triplet));
         system.b().iter().for_each(|pair| self.insert_b(pair));
@@ -122,7 +122,7 @@ pub trait Solver {
     fn solve_cplx_system(
         &mut self,
         system: &LinearSystem,
-    ) -> Result<&Vec<ComplexNumeric>, SolverError> {
+    ) -> Result<&[ComplexNumeric], SolverError> {
         self.reset();
         system
             .cplx_a()

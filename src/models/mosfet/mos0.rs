@@ -17,7 +17,7 @@ pub enum ChannelType {
 impl ChannelType {
     /// Get the sign multiplier for channel type
     /// NMOS: +1.0, PMOS: -1.0
-    pub fn sign(&self) -> f64 {
+    pub fn sign(&self) -> Numeric {
         match self {
             Self::NChannel => 1.0,
             Self::PChannel => -1.0,
@@ -842,24 +842,24 @@ impl Mos0Bundle {
         let is = opts.is.unwrap_or(1e-14);
 
         let (i_bd, g_bd) = if is > 0.0 && v_bd > -5.0 * vt {
-            let i_bd = is * (Numeric::exp((v_bd / vt).min(40.0)) - 1.0);
-            let g_bd = (is / vt) * Numeric::exp((v_bd / vt).min(40.0));
+            let i_bd = is * (Numeric::exp((v_bd / vt).min(MAX_JUNCTION_EXPONENT)) - 1.0);
+            let g_bd = (is / vt) * Numeric::exp((v_bd / vt).min(MAX_JUNCTION_EXPONENT));
             (i_bd, g_bd)
         } else {
             (0.0, 0.0)
         };
 
         let (i_bs, g_bs) = if is > 0.0 && v_bs > -5.0 * vt {
-            let i_bs = is * (Numeric::exp((v_bs / vt).min(40.0)) - 1.0);
-            let g_bs = (is / vt) * Numeric::exp((v_bs / vt).min(40.0));
+            let i_bs = is * (Numeric::exp((v_bs / vt).min(MAX_JUNCTION_EXPONENT)) - 1.0);
+            let g_bs = (is / vt) * Numeric::exp((v_bs / vt).min(MAX_JUNCTION_EXPONENT));
             (i_bs, g_bs)
         } else {
             (0.0, 0.0)
         };
 
         // NR companion currents for junctions: Ieq = I - G×V
-        let ieq_bd = f64::mul_add(g_bd, -v_bd, i_bd);
-        let ieq_bs = f64::mul_add(g_bs, -v_bs, i_bs);
+        let ieq_bd = Numeric::mul_add(g_bd, -v_bd, i_bd);
+        let ieq_bs = Numeric::mul_add(g_bs, -v_bs, i_bs);
 
         // Capacitance companion currents are handled in transient analysis
         // For DC operating point, capacitances are open circuits (no current)

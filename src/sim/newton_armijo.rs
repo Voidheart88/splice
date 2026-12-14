@@ -224,7 +224,7 @@ impl NewtonArmijo {
         // Solve the assembled system for the new solution.
         let solve_start = Timer::start();
         let x_new = match simulator.solver.solve(&system) {
-            Ok(solution) => solution.clone(),
+            Ok(solution) => solution.to_vec(),
             Err(error) => return ControlFlow::Break(Err(error.into())),
         };
         stats.solve_time += solve_start.elapsed_ms();

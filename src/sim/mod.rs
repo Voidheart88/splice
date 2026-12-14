@@ -77,7 +77,6 @@
 //! - [`docs/integration.md`](../../docs/integration.md) - Integration method comparison
 //! - [`crate::models`] - Circuit element definitions
 
-#![allow(clippy::collapsible_if)]
 pub(crate) mod commands;
 pub mod integration;
 pub(crate) mod newton_armijo;
@@ -208,7 +207,7 @@ impl<SO: Solver> Simulator<SO> {
     fn find_op(&mut self) -> Result<Vec<(usize, Numeric)>, SimulatorError> {
         if !self.has_nonlinear_elements() {
             let system = self.assemble_dc();
-            let x_vec = self.solver.solve(&system)?.clone();
+            let x_vec = self.solver.solve(&system)?.to_vec();
             return Ok(Self::add_var_name(x_vec));
         }
 
