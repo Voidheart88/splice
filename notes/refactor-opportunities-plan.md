@@ -25,6 +25,8 @@ reconciled with `notes/todo.md` (project priorities).
 - **D1 (done)** - `BackendError::Unimplemented`/`CantFindMaxMin` messages corrected. Commit `d8cf864`.
 - **D3 (done)** - `TEMP_NOMINAL`/`NUMERIC_EPSILON` added to `spot.rs`, SI suffix parsing consolidated in `models::spice_utils` (kicad + spice frontend delegate), typo fixes. Commit `4c78a38`.
 - **D4 (stale)** - `gen_element_docs` no longer exists (script file removed, no Cargo bin target); docs are not regenerated automatically.
+- **D2 (done)** - `serve` subcommand added to the CLI; solver/verbose are global args; the legacy `-f network -b network` combo still routes to the server and `main` returns explicitly. Commit `828b472`.
+- **D5 (done, partial)** - inline `mod tests` blocks moved from `backends/{html,plot,raw}.rs` into child `tests.rs` submodules. The remaining `#[cfg(test)] impl` helper blocks (solver backends, `triples.rs`) stay in place: they must access private fields and are used by the external test tree.
   - Diode: companion current was stamped with the wrong sign (+I_eq
     instead of -I_eq); fixed, diode_series_dc now passes.
   - MOSFET: .model directives are now resolved (VTO/KP/LEVEL/L/W/GAMMA/PHI/
