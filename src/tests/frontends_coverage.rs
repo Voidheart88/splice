@@ -239,6 +239,80 @@ fn test_try_from_path_lib_extension() {
 }
 
 // ============================================================================
+// NGSPICE SP/NET Extension Tests
+// ============================================================================
+
+/// Test parsing file with .sp extension (ngspice)
+///
+/// **Given** a temporary file with .sp extension containing an ngspice netlist
+/// **When** `SelectFrontend::try_from_path()` is called
+/// **Then** it returns `Ok` with a frontend (NgspiceFrontend)
+///
+/// **Mutation coverage**
+/// - `src/frontends/mod.rs` — `SelectFrontend::try_from_path`
+///   (kills mutant: `delete match arm "sp" in SelectFrontend::try_from_path`)
+#[test]
+fn test_try_from_path_sp_extension() {
+    // Given: temporary file with .sp extension
+    let temp_dir = TempDir::new().expect("create temp directory");
+    let sp_path = temp_dir.path().join("circuit.sp");
+
+    let mut file = fs::File::create(&sp_path).expect("create sp file");
+    writeln!(file, "* Test ngspice circuit ; with inline comment").expect("write title");
+    writeln!(file, "R1 in 0 1k").expect("write resistor");
+    writeln!(file, "V1 in 0 5").expect("write voltage source");
+    writeln!(file, ".op").expect("write op command");
+    file.flush().expect("flush");
+
+    // When: SelectFrontend::try_from_path is called
+    let result = SelectFrontend::try_from_path(sp_path.to_string_lossy().to_string());
+
+    // Then: returns Ok with a frontend (type selection worked)
+    assert!(
+        result.is_ok(),
+        "SelectFrontend::try_from_path should succeed for .sp file, got: {:?}",
+        result.err()
+    );
+
+    drop(result);
+}
+
+/// Test parsing file with .net extension (ngspice)
+///
+/// **Given** a temporary file with .net extension containing an ngspice netlist
+/// **When** `SelectFrontend::try_from_path()` is called
+/// **Then** it returns `Ok` with a frontend (NgspiceFrontend)
+///
+/// **Mutation coverage**
+/// - `src/frontends/mod.rs` — `SelectFrontend::try_from_path`
+///   (kills mutant: `delete match arm "net" in SelectFrontend::try_from_path`)
+#[test]
+fn test_try_from_path_net_extension() {
+    // Given: temporary file with .net extension
+    let temp_dir = TempDir::new().expect("create temp directory");
+    let net_path = temp_dir.path().join("circuit.net");
+
+    let mut file = fs::File::create(&net_path).expect("create net file");
+    writeln!(file, "* Test ngspice net").expect("write title");
+    writeln!(file, "R1 in 0 1k").expect("write resistor");
+    writeln!(file, "V1 in 0 5").expect("write voltage source");
+    writeln!(file, ".op").expect("write op command");
+    file.flush().expect("flush");
+
+    // When: SelectFrontend::try_from_path is called
+    let result = SelectFrontend::try_from_path(net_path.to_string_lossy().to_string());
+
+    // Then: returns Ok with a frontend (type selection worked)
+    assert!(
+        result.is_ok(),
+        "SelectFrontend::try_from_path should succeed for .net file, got: {:?}",
+        result.err()
+    );
+
+    drop(result);
+}
+
+// ============================================================================
 // Unknown Extension Tests
 // ============================================================================
 

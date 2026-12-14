@@ -110,16 +110,26 @@ impl SpiceFrontend {
     /// Create a Simulation directly from SPICE code string for benchmarking
     /// This avoids the overhead of creating temporary files
     pub fn parse_spice_code(spice_code: &str) -> Result<Simulation, FrontendError> {
+        Self::parse_spice_code_at(spice_code, "")
+    }
+
+    /// Parse SPICE code, resolving relative `.include` paths against `pth`.
+    pub(crate) fn parse_spice_code_at(
+        spice_code: &str,
+        pth: &str,
+    ) -> Result<Simulation, FrontendError> {
         let parse_result = SpiceParser::parse(Rule::SPICE, spice_code)?
             .next()
             .ok_or_else(|| FrontendError::ParseError("unexpected file end".into()))?;
 
-        let dummy_frontend = Self { pth: String::new() };
+        let frontend = Self {
+            pth: pth.to_string(),
+        };
         let mut state = SpiceState::default();
         parse_result
             .into_inner()
             .filter(|pair| pair.as_rule() == Rule::DIRECTIVE)
-            .try_for_each(|pair| dummy_frontend.process_directive(pair, &mut state))?;
+            .try_for_each(|pair| frontend.process_directive(pair, &mut state))?;
 
         // Ensure all element names are unique
         validate_unique_elements(&state.elements)?;
@@ -141,34 +151,13 @@ impl Frontend for SpiceFrontend {
         let mut circuit_string = String::new();
         File::open(&self.pth)?.read_to_string(&mut circuit_string)?;
 
-        // Stage 2: Parse tokens
+        // Stage 2-5: Parse, process, validate and assemble
         trace!("Parse Schematic!");
-        let tokens = self.parse_tokens(&circuit_string)?;
-
-        // Stage 3: Process directives into accumulated state
-        let mut state = SpiceState::default();
-        tokens
-            .into_inner()
-            .filter(|pair| pair.as_rule() == Rule::DIRECTIVE)
-            .try_for_each(|pair| self.process_directive(pair, &mut state))?;
-
-        // Stage 4: Validate
-        trace!("Check Schematic!");
-        validate_unique_elements(&state.elements)?;
-
-        // Stage 5: Assemble simulation (preserving models from .model directives)
-        Ok(state.into_simulation())
+        Self::parse_spice_code_at(&circuit_string, &self.pth)
     }
 }
 
 impl SpiceFrontend {
-    /// Parse SPICE string into tokens
-    fn parse_tokens<'a>(&self, circuit_string: &'a str) -> Result<Pair<'a, Rule>, FrontendError> {
-        SpiceParser::parse(Rule::SPICE, circuit_string)?
-            .next()
-            .ok_or_else(|| FrontendError::ParseError("unexpected file end".into()))
-    }
-
     pub const fn new(pth: String) -> Self {
         Self { pth }
     }

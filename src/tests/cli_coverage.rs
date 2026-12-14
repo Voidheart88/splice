@@ -490,6 +490,7 @@ fn test_all_frontend_variants() {
     // Verify all frontend variants exist and can be matched
     let frontends = [
         Frontends::Spice,
+        Frontends::Ngspice,
         Frontends::Yaml,
         Frontends::Json,
         Frontends::Network,
@@ -500,6 +501,9 @@ fn test_all_frontend_variants() {
     frontends.iter().for_each(|frontend| match frontend {
         Frontends::Spice => {
             // Spice arm
+        }
+        Frontends::Ngspice => {
+            // Ngspice arm
         }
         Frontends::Yaml => {
             // Yaml arm

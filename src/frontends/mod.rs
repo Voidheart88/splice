@@ -1,6 +1,7 @@
 pub(crate) mod frontend_utils;
 pub(crate) mod kicad;
 pub(crate) mod network;
+pub(crate) mod ngspice;
 pub mod serde;
 pub(crate) mod spice;
 pub(crate) mod spice_parser_helpers;
@@ -20,6 +21,7 @@ use crate::sim::commands::SimulationCommand;
 use crate::sim::options::SimulationOption;
 pub use kicad::KicadFrontend;
 pub use network::NetworkFrontend;
+pub use ngspice::NgspiceFrontend;
 pub use serde::SerdeFrontend;
 pub use spice::SpiceFrontend;
 
@@ -27,6 +29,7 @@ pub use spice::SpiceFrontend;
 #[derive(Copy, Clone, ValueEnum, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Frontends {
     Spice,
+    Ngspice,
     Yaml,
     Json,
     Network,
@@ -133,6 +136,7 @@ impl SelectFrontend {
     /// - `.json` - JSON format (SerdeFrontend)
     /// - `.kicad_sch` - KiCad schematic (KicadFrontend)
     /// - `.cir`, `.lib` - SPICE netlist (SpiceFrontend)
+    /// - `.sp`, `.net` - ngspice netlist (NgspiceFrontend)
     ///
     /// **Mutation coverage**
     /// - `src/frontends/mod.rs` — `SelectFrontend::try_from_path`
@@ -142,6 +146,8 @@ impl SelectFrontend {
     ///   - Kills mutant: `delete match arm "kicad_sch" in SelectFrontend::try_from_path` (tested by `test_try_from_path_kicad_sch_extension`)
     ///   - Kills mutant: `delete match arm "cir" in SelectFrontend::try_from_path` (tested by `test_try_from_path_cir_extension`)
     ///   - Kills mutant: `delete match arm "lib" in SelectFrontend::try_from_path` (tested by `test_try_from_path_lib_extension`)
+    ///   - Kills mutant: `delete match arm "sp" in SelectFrontend::try_from_path` (tested by `test_try_from_path_sp_extension`)
+    ///   - Kills mutant: `delete match arm "net" in SelectFrontend::try_from_path` (tested by `test_try_from_path_net_extension`)
     ///   - Kills mutant: `replace _ => Err(FrontendError::FrontendNotFound) with Ok(...)` (tested by `test_try_from_path_unknown_extension`, `test_try_from_path_no_extension`)
     pub fn try_from_path(pth: String) -> Result<Box<dyn Frontend>, FrontendError> {
         let end = pth
@@ -164,6 +170,7 @@ impl SelectFrontend {
             "kicad_sch" => Ok(Box::new(KicadFrontend::try_new_from_path(pth)?)),
             "cir" => Ok(Box::new(SpiceFrontend::new(pth))),
             "lib" => Ok(Box::new(SpiceFrontend::new(pth))),
+            "sp" | "net" => Ok(Box::new(NgspiceFrontend::new(pth))),
             _ => Err(FrontendError::FrontendNotFound),
         }
     }
@@ -206,6 +213,7 @@ impl TryFrom<&crate::cli::Cli> for Box<dyn Frontend> {
 
         let frontend: Self = match cli.frontend {
             Frontends::Spice => Box::new(SpiceFrontend::new(path.clone())),
+            Frontends::Ngspice => Box::new(NgspiceFrontend::new(path.clone())),
             Frontends::Yaml => Box::new(SerdeFrontend::try_new_from_path(
                 path.clone(),
                 serde::SerdeFormat::Yaml,

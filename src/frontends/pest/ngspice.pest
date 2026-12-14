@@ -1,0 +1,53 @@
+// -------------------------------------------------------------------------------------------------
+// ngspice Grammar - netlist dialect
+// -------------------------------------------------------------------------------------------------
+//
+// ngspice netlists are SPICE netlists with a few dialect extensions:
+//
+//   - the first line is always the title (never a circuit line)
+//   - inline comments starting with ';' or '$'
+//   - continuation lines starting with '+'
+//   - .control ... .endc blocks containing the ngspice command language
+//   - .param definitions and {expression} values
+//   - .end terminating the deck
+//
+// This grammar validates the ngspice-specific file structure only. Statement
+// payloads (elements, models, commands) are normalized by the ngspice frontend
+// and then validated by the SPICE grammar.
+
+NGSPICE = { SOI ~ title_line? ~ item* ~ EOI }
+
+// Whatever the file starts with, the first line is the title.
+title_line = { (!NEWLINE ~ ANY)* ~ NEWLINE? }
+
+item = _{
+    control_block |
+    comment_line |
+    continuation_line |
+    blank_line |
+    any_line
+}
+
+// '*' starts a comment that runs to the end of the line.
+comment_line = { SPACE* ~ "*" ~ (!NEWLINE ~ ANY)* ~ NEWLINE }
+
+// Lines may be blank.
+blank_line = { SPACE* ~ NEWLINE }
+
+// A '+' at the start of a line continues the previous line.
+continuation_line = { SPACE* ~ "+" ~ (!NEWLINE ~ ANY)* ~ NEWLINE }
+
+// The ngspice command language inside .control ... .endc
+control_block = {
+    SPACE* ~ ^".control" ~ (!NEWLINE ~ ANY)* ~ NEWLINE ~
+    control_line* ~
+    SPACE* ~ ^".endc" ~ (!NEWLINE ~ ANY)* ~ NEWLINE?
+}
+
+control_line = { SPACE* ~ !(^".endc") ~ (!NEWLINE ~ ANY)+ ~ NEWLINE }
+
+// Any other line: element, dot directive or classic command.
+any_line = { SPACE* ~ (!NEWLINE ~ ANY)+ ~ NEWLINE? }
+
+SPACE = { " " | "\t" }
+NEWLINE = { "\r\n" | "\n" | "\r" }
