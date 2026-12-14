@@ -87,7 +87,7 @@ pub mod preparation;
 pub mod simulation_result;
 
 mod ac;
-pub mod autotune; // FIXME: Is this Pub necessary?
+pub(crate) mod autotune;
 mod dc;
 mod op;
 mod tran;
@@ -128,7 +128,7 @@ use tran::TranSimulation;
 #[derive(Debug, Error, Diagnostic)]
 pub enum SimulatorError {
     #[error("{0}")]
-    BackendError(SolverError), // FIXME: The naming can cause irritation since backends mean in this project output generators and not solver
+    SolverFailure(SolverError),
 
     #[error("The Simulation did not converge after {max_iter} steps (VECTOL={tol})")]
     #[diagnostic(help("Try increasing VECTOL (current: {tol}) or check for unstable elements"))]
@@ -145,7 +145,7 @@ pub enum SimulatorError {
 
 impl From<SolverError> for SimulatorError {
     fn from(error: SolverError) -> Self {
-        Self::BackendError(error)
+        Self::SolverFailure(error)
     }
 }
 
@@ -388,7 +388,6 @@ impl<SO: Solver> Simulator<SO> {
     /// Adds GMIN and RSHUNT conductances from every node to ground
     /// This prevents singular matrices in circuits with floating nodes
     fn add_gmin_rshunt(&self, system: &mut LinearSystem) {
-        // FIXME: Since its task is to prevent singular matrices we could put the gmin only to floating nodes, could'nd we?
         let gmin = self.settings.gmin;
         let rshunt = self.settings.rshunt;
 
@@ -420,22 +419,25 @@ impl<SO: Solver> Simulator<SO> {
         let len = self.vars.len();
         let mut acc = vec![0.0; len];
         self.elements.iter().for_each(|element| {
-            // FIXME: I'd like to have the inner iterator in a helper function
-            let mut local_guess = vec![0.0; len];
-            match element {
-                Element::VSource(vsource) => Self::guess_vsource(vsource, &mut local_guess),
-                Element::Diode(diode) => Self::guess_diode(diode, &mut local_guess),
-                Element::Bjt0(bjt) => Self::guess_bjt(bjt, &mut local_guess),
-                _ => {}
-            }
-
-            local_guess
+            Self::element_guess(element, len)
                 .iter()
                 .enumerate()
                 .for_each(|(i, &val)| acc[i] += val);
         });
 
         acc
+    }
+
+    /// Initial guess contribution of one element.
+    fn element_guess(element: &Element, len: usize) -> Vec<Numeric> {
+        let mut local_guess = vec![0.0; len];
+        match element {
+            Element::VSource(vsource) => Self::guess_vsource(vsource, &mut local_guess),
+            Element::Diode(diode) => Self::guess_diode(diode, &mut local_guess),
+            Element::Bjt0(bjt) => Self::guess_bjt(bjt, &mut local_guess),
+            _ => {}
+        }
+        local_guess
     }
 
     fn guess_vsource(vsource: &VSourceBundle, local_guess: &mut [Numeric]) {
@@ -509,15 +511,7 @@ impl<SO: Solver> Simulator<SO> {
         current_timestep: Numeric,
     ) -> Numeric {
         // Calculate the error estimate based on the relative change in the solution
-        let error_estimate: Numeric = x_prev
-            .iter()
-            .zip(x_current.iter())
-            .map(|(&prev, &curr)| {
-                // Relative error with protection against division by zero
-                let denominator = prev.abs().max(curr.abs()).max(NUMERIC_EPSILON);
-                (curr - prev).abs() / denominator
-            })
-            .sum(); // FIXME this is a sum of differences and sounds so generic, that it can be a generic math. helper
+        let error_estimate = relative_change_sum(x_prev, x_current);
 
         // Normalize the error estimate by the number of variables
         let normalized_error = error_estimate / x_prev.len().max(1) as Numeric;

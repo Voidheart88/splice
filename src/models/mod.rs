@@ -142,7 +142,7 @@ pub mod summer;
 pub mod switch;
 pub mod terminal_utils;
 pub mod triples;
-pub mod variable_utils;
+pub(crate) mod variable_utils;
 pub mod vsource;
 pub mod vsource_pulse;
 pub mod vsource_sine;
@@ -466,7 +466,7 @@ impl Element {
             Self::Bjt1(ele) => Some(to_vec(ele.pairs(x_vec))),
             Self::Jfet0(ele) => Some(to_vec(ele.pairs(x_vec))),
             Self::Sw(ele) => Some(to_vec(ele.pairs())), // Sw computes control voltage internally
-            Self::Csw(ele) => Some(to_vec(ele.pairs())), // TODO: resolve control current
+            Self::Csw(ele) => Some(to_vec(ele.pairs())), // conductance-only switch: I_eq = 0
             _ => None,
         }
     }

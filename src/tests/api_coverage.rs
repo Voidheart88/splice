@@ -1320,7 +1320,7 @@ fn test_simulate_error_conversion() {
     }
 
     // Given: a solver backend error
-    let err = SimError::from(sim::SimulatorError::BackendError(
+    let err = SimError::from(sim::SimulatorError::SolverFailure(
         solver::SolverError::MatrixNonInvertible,
     ));
     // Then: mapped to Solver

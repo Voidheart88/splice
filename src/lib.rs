@@ -141,10 +141,4 @@ pub mod bench_prelude;
 
 // Regression tests for identified issues
 #[cfg(test)]
-mod tests {
-    pub mod api_coverage; // FIXME: Just put a mod.rs in the tests folder and do this there
-    pub mod cli_coverage; // FIXME: Just put a mod.rs in the tests folder and do this there
-    pub mod frontends_coverage; // FIXME: Just put a mod.rs in the tests folder and do this there
-    pub mod lib_coverage; // FIXME: Just put a mod.rs in the tests folder and do this there
-    pub mod regression; // FIXME: Just put a mod.rs in the tests folder and do this there
-}
+mod tests;

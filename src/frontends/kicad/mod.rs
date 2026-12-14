@@ -16,8 +16,13 @@
 //! // Requires a valid KiCad schematic file path via try_new_from_path()
 //! // let simulation = frontend.simulation()?;
 //! ```
-
-// FIXME: This File is a moloch - it should be split into a module-folder with mod.rs and subfiles
+//!
+//! # Structure
+//!
+//! - [`types`] - parsed KiCad data structures
+//! - [`parser`] - pest parser, schematic and pair parsing
+//! - [`elements`] - component to element conversion
+//! - [`models`] - value and model parameter parsing
 
 use std::collections::{HashMap, HashSet};
 use std::fs::File;

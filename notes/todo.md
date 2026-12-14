@@ -460,3 +460,25 @@ Splice currently implements **basic models** with 2-4 parameters each, while ngs
 - **MCP Integration**: Model parameters needed for `simulate_spice()` tool accuracy
 - **ngspice Comparison**: Model parity required for meaningful benchmarks
 - **Analytical Solutions**: Need parameter extraction for RC/RL/RLC with real components
+---
+
+## ?? Code Quality Follow-ups (moved from inline markers)
+
+These were inline FIXME/TODO comments in the source; `scripts/ci.py` now
+rejects new markers, so open work is tracked here instead.
+
+- [ ] **Network frontend/backend placement** - `src/frontends/network.rs`,
+  `src/backends/network.rs`: network is not really a front- or backend;
+  consider moving these parts into the `network` module.
+- [ ] **NetworkBackend mutation** - `src/backends/network.rs` needs
+  `&mut` for stream writes (`try_clone` + `msgpack_write`); align with the
+  data-transformation pattern (e.g. owned writer).
+- [ ] **Bjt1 real model** - `src/models/bjt/bjt1.rs` currently forwards to
+  `Bjt0Bundle`; implement Gummel-Poon extensions.
+- [ ] **GMIN only for floating nodes** - `src/sim/mod.rs`: since GMIN exists
+  to prevent singular matrices, it could be added only to floating nodes.
+- [ ] **Solver zeroing cost** - `src/solver/faer.rs`: clearing the dense
+  matrices every solve is expensive; investigate cheaper reuse strategies.
+- [ ] **Ignored OP tests** - `src/sim/tests/op.rs`: two tests do not converge
+  after the DiodeOptions refactoring (IS: Option -> 1e-14); circuits were
+  designed for the old IS=None behavior.

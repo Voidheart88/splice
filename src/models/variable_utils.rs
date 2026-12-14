@@ -6,20 +6,21 @@
 //!
 //! # Usage
 //!
-//! ```no_run
+//! ```ignore
 //! use splice::models::variable_utils::VariableBuilder;
 //! use splice::models::{Unit, Variable};
 //! use std::collections::HashMap;
 //! use std::sync::Arc;
 //!
-//! let mut builder = VariableBuilder::new();
+//! let mut builder = VariableBuilder::default();
 //! // let mut var_map: HashMap<Arc<str>, usize> = HashMap::new();
 //! // let mut variables = Vec::new();
 //! // let var1 = builder.get_or_create("Vout", Unit::Volt, &mut var_map, &mut variables);
 //! // let var2 = builder.create_branch("V1", Unit::Ampere, &mut var_map, &mut variables);
 //! ```
-
-// FIXME: A lot of these utilities are pub, despite the fact that they are only internally used.
+//!
+//! The module is crate-internal; its items are `pub` only within `pub(crate)`
+//! visibility.
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -33,11 +34,6 @@ pub struct VariableBuilder {
 }
 
 impl VariableBuilder {
-    /// Create a new variable builder
-    pub const fn new() -> Self {
-        Self { next_index: 0 }
-    }
-
     /// Create a new variable builder with existing state
     pub const fn with_index(next_index: usize) -> Self {
         Self { next_index }

@@ -414,9 +414,9 @@ fn test_linear_circuit_without_nonlinear_elements() {
 /// **When** OP simulation runs
 /// **Then** initial guess is generated and simulation converges
 ///
-/// FIXME: Test fails to converge after DiodeOptions refactoring (IS changed from Option<Numeric>
-/// to 1e-14). Test circuits designed for original IS=None behavior, causing Newton-Raphson
-/// non-convergence with default IS=1e-14 and test component values.
+/// Known limitation: the test does not converge after the DiodeOptions
+/// refactoring (IS changed from Option<Numeric> to 1e-14); its circuit was
+/// designed for the original IS=None behavior.
 #[test]
 #[ignore = "DiodeOptions refactoring: IS changed from Option<Numeric> to 1e-14; test circuits designed for IS=None behavior"]
 fn test_initial_guess_diode_circuit() {
@@ -626,9 +626,9 @@ fn test_find_op_linear_circuit_takes_direct_solve_path() {
 /// - `src/sim/mod.rs` — `Simulator::find_op`
 ///   (line 277: kills the ! negation; verifies nonlinear circuit requires Newton)
 ///
-/// FIXME: Test fails to converge after DiodeOptions refactoring (IS changed from Option<Numeric>
-/// to 1e-14). Test circuits designed for original IS=None behavior, causing Newton-Raphson
-/// non-convergence with default IS=1e-14 and nonlinear circuit component values.
+/// Known limitation: the test does not converge after the DiodeOptions
+/// refactoring (IS changed from Option<Numeric> to 1e-14); its circuit was
+/// designed for the original IS=None behavior.
 #[test]
 #[ignore = "DiodeOptions refactoring: IS changed from Option<Numeric> to 1e-14; test circuits designed for IS=None behavior"]
 fn test_find_op_nonlinear_circuit_takes_newton_path() {

@@ -518,7 +518,7 @@ impl From<sim::SimulatorError> for SimError {
                 max_iterations: max_iter,
                 tolerance: tol,
             },
-            E::BackendError(solver_error) => Self::Solver(format!("{solver_error}")),
+            E::SolverFailure(solver_error) => Self::Solver(format!("{solver_error}")),
             E::VoltageSourceNotFound(name) => {
                 Self::InvalidConfiguration(format!("Voltage source {name} not found"))
             }

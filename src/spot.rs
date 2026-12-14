@@ -103,3 +103,17 @@ pub(crate) const ADAPTIVE_MIN_GROWTH_FACTOR: Numeric = 0.5;
 /// Default threshold for solver selection (number of variables)
 #[doc(hidden)]
 pub const SOLVER_SELECTION_THRESHOLD: usize = 50;
+
+/// Sum of relative changes between two vectors.
+///
+/// Each term is `|new - old| / max(|old|, |new|, epsilon)`, guarding against
+/// division by zero. Used for timestep error estimation.
+pub fn relative_change_sum(old: &[Numeric], new: &[Numeric]) -> Numeric {
+    old.iter()
+        .zip(new.iter())
+        .map(|(&old, &new)| {
+            let denominator = old.abs().max(new.abs()).max(NUMERIC_EPSILON);
+            (new - old).abs() / denominator
+        })
+        .sum()
+}

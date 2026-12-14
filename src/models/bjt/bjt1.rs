@@ -1,7 +1,6 @@
 //! Extended BJT model (placeholder for future Gummel‑Poon implementation).
 //! Currently forwards all calculations to the simple `Bjt0Bundle` implementation,
 //! providing a compatible API while allowing later extensions.
-// FIXME: Model is only a placeholder!
 
 use super::super::*; // bring common types (`Variable`, `Numeric`, `Triples`, `Pairs`, etc.)
 use crate::spot::*;

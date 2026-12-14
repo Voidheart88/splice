@@ -83,38 +83,27 @@ impl VCVSBundle {
     pub fn triples(&self) -> Triples<Numeric, 6> {
         let branch_idx = self.branch_idx();
         let gain = self.options.gain;
-        let mut data = [(0usize, 0usize, 0.0); 6];
-        let mut n = 0usize;
+        let idx = |var: &Option<Variable>| var.as_ref().map(Variable::idx);
 
-        // FIXME: This could be a match
-        // First: all KCL entries
-        if let Some(pos_idx) = self.positive.as_ref().map(Variable::idx) {
-            data[n] = (pos_idx, branch_idx, 1.0);
-            n += 1;
-        }
-        if let Some(neg_idx) = self.negative.as_ref().map(Variable::idx) {
-            data[n] = (neg_idx, branch_idx, -1.0);
-            n += 1;
-        }
-        // Then: all branch equation entries
-        if let Some(pos_idx) = self.positive.as_ref().map(Variable::idx) {
-            data[n] = (branch_idx, pos_idx, 1.0);
-            n += 1;
-        }
-        if let Some(neg_idx) = self.negative.as_ref().map(Variable::idx) {
-            data[n] = (branch_idx, neg_idx, -1.0);
-            n += 1;
-        }
-        if let Some(ctrl_pos_idx) = self.controlling_positive.as_ref().map(Variable::idx) {
-            data[n] = (branch_idx, ctrl_pos_idx, -gain);
-            n += 1;
-        }
-        if let Some(ctrl_neg_idx) = self.controlling_negative.as_ref().map(Variable::idx) {
-            data[n] = (branch_idx, ctrl_neg_idx, gain);
-            n += 1;
-        }
+        // KCL rows: branch current enters the positive node, leaves the negative.
+        let kcl = [(idx(&self.positive), 1.0), (idx(&self.negative), -1.0)];
+        // Branch equation rows: output voltage minus gain-scaled control voltage.
+        let branch_eq = [
+            (idx(&self.positive), 1.0),
+            (idx(&self.negative), -1.0),
+            (idx(&self.controlling_positive), -gain),
+            (idx(&self.controlling_negative), gain),
+        ];
 
-        Triples::new(&data[..n])
+        let kcl_entries = kcl
+            .into_iter()
+            .filter_map(|(node, value)| Some((node?, branch_idx, value)));
+        let branch_entries = branch_eq
+            .into_iter()
+            .filter_map(|(node, value)| Some((branch_idx, node?, value)));
+        let data: Vec<(usize, usize, Numeric)> = kcl_entries.chain(branch_entries).collect();
+
+        Triples::new(&data)
     }
 
     /// Returns the triple indices for the VCVS

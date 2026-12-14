@@ -13,7 +13,7 @@ use crate::models::variable_utils::VariableBuilder;
 #[test]
 fn test_variable_builder_new() {
     // Given: a newly created VariableBuilder
-    let mut builder = VariableBuilder::new();
+    let mut builder = VariableBuilder::default();
     // When: next_index() is called
     assert_eq!(builder.next_index(), 0);
 
@@ -44,7 +44,7 @@ fn test_variable_builder_new() {
 #[test]
 fn test_variable_builder_reuse() {
     // Given: a VariableBuilder and an existing variable name
-    let mut builder = VariableBuilder::new();
+    let mut builder = VariableBuilder::default();
     let mut var_map = HashMap::new();
     let mut variables = Vec::new();
 
@@ -69,7 +69,7 @@ fn test_variable_builder_reuse() {
 #[test]
 fn test_branch_variable() {
     // Given: a VariableBuilder
-    let mut builder = VariableBuilder::new();
+    let mut builder = VariableBuilder::default();
     let mut var_map = HashMap::new();
     let mut variables = Vec::new();
 
