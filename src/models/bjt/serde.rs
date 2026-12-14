@@ -114,6 +114,7 @@ impl ProcessSerdeElement for SerdeBjt1 {
             n: opts.n,
             beta: opts.beta,
             va: opts.va,
+            ..Default::default()
         });
 
         let bjt = Bjt1Bundle::new(

@@ -43,19 +43,20 @@ fn test_bjt0_new_and_properties() {
     assert_eq!(opts.beta, 100.0);
 }
 
-/// [Bjt1Bundle] Verify BJT1 delegates to BJT0
+/// [Bjt1Bundle] Basic bundle properties
 ///
-/// **Given** a BJT1 with custom options (is=2e-14, n=2.0, beta=150.0)
-/// **When** the BJT1 bundle is created and inner properties are accessed
-/// **Then** the options, name, and terminal indices are correctly delegated
+/// **Given** a BJT1 with custom options
+/// **When** the bundle is created and its properties are accessed
+/// **Then** the options, name, and terminal indices are returned
 #[test]
-fn test_bjt1_delegates_to_bjt0() {
-    // Given: a BJT1 with custom options (is=2e-14, n=2.0, beta=150.0, va=100.0)
+fn test_bjt1_basic_properties() {
+    // Given: a BJT1 with custom options
     let opts = Bjt1Options {
         is: 2e-14,
         n: 2.0,
         beta: 150.0,
         va: 100.0,
+        ..Default::default()
     };
     let bjt1 = Bjt1Bundle::new(
         Arc::from("BJT1".to_string()),
@@ -65,15 +66,12 @@ fn test_bjt1_delegates_to_bjt0() {
         Some(opts.clone()),
     );
 
-    // Then: the options, name, and terminal indices are correctly delegated
-    // inner should have matching options
-    let inner_opts = bjt1.inner().options();
-    assert_eq!(inner_opts.is, opts.is);
-    assert_eq!(inner_opts.n, opts.n);
-    assert_eq!(inner_opts.beta, opts.beta);
-    // name forwards
+    // Then: the options, name, and terminal indices are accessible
+    let model_opts = bjt1.options();
+    assert_eq!(model_opts.is, opts.is);
+    assert_eq!(model_opts.n, opts.n);
+    assert_eq!(model_opts.beta, opts.beta);
     assert_eq!(*bjt1.name(), *"BJT1");
-    // indices forward
     assert_eq!(bjt1.b_idx().unwrap(), 0);
     assert_eq!(bjt1.c_idx().unwrap(), 1);
     assert_eq!(bjt1.e_idx().unwrap(), 2);
@@ -107,39 +105,176 @@ fn test_bjt0_triples_structure() {
     assert_eq!(triples.len(), 9);
 }
 
-/// [Bjt1Bundle] Verify BJT1 triples match BJT0 triples mutation coverage
+/// [Bjt1Bundle] Gummel-Poon base-charge effects
 ///
-/// **Given** a BJT1 and its inner BJT0 with identical configuration
-/// **When** triples are generated for both at zero bias
-/// **Then** the triples matrices are identical
+/// **Given** a BJT1 at a forward-active bias
+/// **When** the Early voltage or the knee current is varied
+/// **Then** the collector current follows the base-charge modulation
+/// (larger with Early effect, smaller in high injection)
+#[test]
+fn test_bjt1_base_charge_effects() {
+    // Given: a BJT1 at forward-active bias (v_be = 0.6V, v_bc = -4.4V)
+    let bias = [0.6, 5.0, 0.0];
+    let make = |opts: Bjt1Options| {
+        Bjt1Bundle::new(
+            Arc::from("Q1".to_string()),
+            Some(var("B", 0)),
+            Some(var("C", 1)),
+            Some(var("E", 2)),
+            Some(opts),
+        )
+    };
+
+    // When: the Early voltage is large (no base-charge modulation)
+    let no_early = make(Bjt1Options {
+        va: 1e9,
+        var: 1e9,
+        ..Default::default()
+    });
+    let (i_no_early, _) = no_early.terminal_model(&bias);
+
+    // Then: the Early effect increases the collector current
+    let with_early = make(Bjt1Options::default());
+    let (i_with_early, _) = with_early.terminal_model(&bias);
+    assert!(
+        i_with_early[1] > i_no_early[1],
+        "Early effect should raise Ic: {} vs {}",
+        i_with_early[1],
+        i_no_early[1]
+    );
+
+    // Then: high-injection roll-off lowers the collector current
+    let high_injection = make(Bjt1Options {
+        ikf: Some(1e-3),
+        ..Default::default()
+    });
+    let (i_high_inj, _) = high_injection.terminal_model(&[0.75, 5.0, 0.0]);
+    let (i_low_inj, _) = make(Bjt1Options::default()).terminal_model(&[0.75, 5.0, 0.0]);
+    assert!(
+        i_high_inj[1] < i_low_inj[1],
+        "IKF roll-off should lower Ic: {} vs {}",
+        i_high_inj[1],
+        i_low_inj[1]
+    );
+
+    // Then: leakage current increases the base current
+    let with_leakage = make(Bjt1Options {
+        ise: Some(1e-12),
+        ..Default::default()
+    });
+    let (i_leak, _) = with_leakage.terminal_model(&bias);
+    assert!(
+        i_leak[0] > i_with_early[0],
+        "ISE leakage should raise Ib: {} vs {}",
+        i_leak[0],
+        i_with_early[0]
+    );
+
+    // Then: KCL holds for the terminal currents
+    let sum = i_with_early.iter().sum::<Numeric>();
+    assert!(
+        sum.abs() < 1e-12,
+        "terminal currents should sum to zero: {sum}"
+    );
+}
+
+/// [Bjt1Bundle] Jacobian matches numerical differentiation
+///
+/// **Given** a BJT1 at a typical bias point
+/// **When** the analytic Jacobian is compared with central differences
+/// **Then** every entry agrees within tolerance
 ///
 /// **Mutation coverage**
-/// - `src/models/bjt/bjt0.rs` — `Bjt0Bundle::triples`
-///   (kills literal substitutions; tests triples generation equivalence)
+/// - `src/models/bjt/bjt1.rs` - `terminal_model`
+///   (kills mutants in the Gummel-Poon derivative chain)
 #[test]
-fn test_bjt1_triples_matches_bjt0() {
-    // Given: a BJT1 and its inner BJT0 with identical configuration
-    let opts = Bjt1Options {
-        is: 1e-14,
-        n: 1.0,
-        beta: 100.0,
-        va: 100.0,
-    };
+fn test_bjt1_jacobian_matches_numeric_derivative() {
+    // Given: a BJT1 at a typical bias point
     let bjt1 = Bjt1Bundle::new(
-        Arc::from("BJT1".to_string()),
+        Arc::from("Q1".to_string()),
         Some(var("B", 0)),
         Some(var("C", 1)),
         Some(var("E", 2)),
-        Some(opts),
+        Some(Bjt1Options {
+            ikf: Some(1e-3),
+            ise: Some(1e-13),
+            ..Default::default()
+        }),
+    );
+    let x = [0.65, 0.3, 0.0];
+    let (_, jac) = bjt1.terminal_model(&x);
+
+    // When: central differences are computed for every terminal
+    let h = 1e-6;
+    let numeric: [[Numeric; 3]; 3] = std::array::from_fn(|row| {
+        std::array::from_fn(|col| {
+            let mut plus = x;
+            let mut minus = x;
+            plus[col] += h;
+            minus[col] -= h;
+            (bjt1.terminal_model(&plus).0[row] - bjt1.terminal_model(&minus).0[row]) / (2.0 * h)
+        })
+    });
+
+    // Then: every analytic entry agrees with the numeric one
+    jac.iter()
+        .zip(numeric.iter())
+        .enumerate()
+        .flat_map(|(row, (analytic_row, numeric_row))| {
+            analytic_row
+                .iter()
+                .zip(numeric_row.iter())
+                .enumerate()
+                .map(move |(col, (analytic, numeric))| (row, col, *analytic, *numeric))
+        })
+        .for_each(|(row, col, analytic, numeric)| {
+            assert_jacobian_entry(row, col, analytic, numeric);
+        });
+}
+
+/// Asserts one Jacobian entry against its numeric derivative.
+fn assert_jacobian_entry(row: usize, col: usize, analytic: Numeric, numeric: Numeric) {
+    let scale = numeric.abs().max(1e-12);
+    assert!(
+        (analytic - numeric).abs() / scale < 1e-4,
+        "J[{row}][{col}]: analytic {analytic} vs numeric {numeric}"
+    );
+}
+
+/// [Bjt1Bundle] PNP polarity mirrors NPN
+///
+/// **Given** an NPN and a PNP BJT1 with identical parameters
+/// **When** both are evaluated at opposite base voltages
+/// **Then** the terminal currents have equal magnitude and opposite sign
+#[test]
+fn test_bjt1_pnp_polarity() {
+    let npn = Bjt1Bundle::new(
+        Arc::from("QN".to_string()),
+        Some(var("B", 0)),
+        Some(var("C", 1)),
+        Some(var("E", 2)),
+        Some(Bjt1Options::default()),
+    );
+    let pnp = Bjt1Bundle::new(
+        Arc::from("QP".to_string()),
+        Some(var("B", 0)),
+        Some(var("C", 1)),
+        Some(var("E", 2)),
+        Some(Bjt1Options {
+            transistor_type: TransistorType::Pnp,
+            ..Default::default()
+        }),
     );
 
-    // When: triples are generated for both at zero bias
-    let triples1 = bjt1.triples(&[0.0, 0.0, 0.0]);
-    let bjt0 = bjt1.inner();
-    let triples0 = bjt0.triples(&[0.0, 0.0, 0.0]);
+    let (i_npn, _) = npn.terminal_model(&[0.6, 0.0, 0.0]);
+    let (i_pnp, _) = pnp.terminal_model(&[-0.6, 0.0, 0.0]);
 
-    // Then: the triples matrices are identical
-    assert_eq!(triples1, triples0);
+    i_npn.iter().zip(i_pnp.iter()).for_each(|(npn_i, pnp_i)| {
+        assert!(
+            (npn_i + pnp_i).abs() < npn_i.abs() * 1e-9,
+            "PNP should mirror NPN: {npn_i} vs {pnp_i}"
+        );
+    });
 }
 
 /// [Bjt0Bundle] Verify AC mode small-signal parameters computation
