@@ -6,6 +6,9 @@ use crate::solver::Solver;
 use crate::spot::*;
 use log::info;
 
+/// One AC frequency point: frequency and index-keyed complex values.
+type AcSweepResult = Vec<(Numeric, Vec<(usize, ComplexNumeric)>)>;
+
 pub(super) trait AcSimulation<SO: Solver> {
     fn run_ac(
         &mut self,
@@ -36,24 +39,41 @@ impl<SO: Solver> AcSimulation<SO> for Simulator<SO> {
         // Extract small-signal parameters from nonlinear devices
         let params = extract_small_signal_parameters(self, &op_voltages)?;
 
-        // Linearize the circuit by replacing nonlinear devices with small-signal models
-        linearize_circuit_for_ac(self, &params)?;
+        // Linearization mutates the elements (AC mode). Restore the original
+        // elements afterwards - even on error - so later analyses in the same
+        // run still see the nonlinear devices.
+        let original_elements = self.elements.clone();
+        let ac_result = self.sweep_ac(&params, *fstart, *fend, *steps, ac_option);
+        self.elements = original_elements;
+        ac_result.map(Sim::Ac)
+    }
+}
 
-        let freqs = generate_frequencies(*fstart, *fend, *steps, ac_option);
+impl<SO: Solver> Simulator<SO> {
+    /// Linearize the circuit and sweep the AC frequencies.
+    fn sweep_ac(
+        &mut self,
+        params: &crate::sim::SmallSignalParams,
+        fstart: Numeric,
+        fend: Numeric,
+        steps: usize,
+        ac_option: &ACMode,
+    ) -> Result<AcSweepResult, SimulatorError> {
+        // Linearize the circuit by replacing nonlinear devices with small-signal models
+        linearize_circuit_for_ac(self, params)?;
+
+        let freqs = generate_frequencies(fstart, fend, steps, ac_option);
 
         info!("Run AC analysis on linearized circuit");
 
-        let ac_results = freqs
+        freqs
             .into_iter()
             .map(|freq| {
                 let system = self.assemble_ac(freq);
                 let x_new = self.solver.solve_cplx(&system).cloned()?;
-                let x_new = Self::add_complex_var_name(x_new);
-                Ok((freq, x_new))
+                Ok((freq, Self::add_complex_var_name(x_new)))
             })
-            .collect::<Result<Vec<_>, SimulatorError>>()?;
-
-        Ok(Sim::Ac(ac_results))
+            .collect()
     }
 }
 

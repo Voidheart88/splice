@@ -237,10 +237,8 @@ impl TryFrom<&crate::cli::Cli> for Box<dyn Frontend> {
 
 /// Looks up or creates a variable in a variable pool.
 ///
-/// This function checks the `var_map` `HashMap` for a variable with the name `inp`.
-/// If the variable exists, it is returned.
-/// If not, a new variable with the name `inp`, the specified `unit`, and a unique ID (based on the current length of `variables`) is created,
-/// added to the `variables` vector and `var_map`, and then returned.
+/// Delegates to [`crate::models::variable_utils::VariableBuilder`], the single
+/// implementation of the lookup/create logic.
 ///
 /// # Arguments
 ///
@@ -259,21 +257,8 @@ pub(crate) fn get_variable(
     variables: &mut Vec<Variable>,
     var_map: &mut HashMap<Arc<str>, usize>,
 ) -> Option<Variable> {
-    if inp == "0" {
-        return None;
-    }
-
-    let inp_arc = Arc::from(inp);
-
-    if let Some(&index) = var_map.get(&inp_arc) {
-        return Some(variables[index].clone());
-    }
-
-    let new_variable = Variable::new(inp_arc.clone(), unit, variables.len());
-    var_map.insert(inp_arc, variables.len());
-    variables.push(new_variable.clone());
-
-    Some(new_variable)
+    crate::models::variable_utils::VariableBuilder::with_index(variables.len())
+        .get_or_create(inp, unit, var_map, variables)
 }
 
 /// Public function to create a Simulation from SPICE code for benchmarking

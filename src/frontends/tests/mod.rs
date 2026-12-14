@@ -1,3 +1,4 @@
+mod frontend_utils_tests;
 mod kicad_tests;
 mod network_tests;
 mod ngspice_tests;

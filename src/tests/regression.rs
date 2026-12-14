@@ -480,6 +480,55 @@ C1 2 0 0.000001
 // HIGH: AC Analysis Issues
 // ============================================================================
 
+/// [Regression] AC linearization does not leak into later analyses
+///
+/// **Given** a deck with a diode and both an AC and an OP command
+/// **When** both analyses run in sequence
+/// **Then** the OP result equals a fresh OP-only run, i.e. the AC
+/// linearization was restored
+///
+/// **Mutation coverage**
+/// - `src/sim/ac.rs` - `run_ac`
+///   (kills mutants that keep the linearized elements after AC)
+#[test]
+fn test_ac_linearization_does_not_leak() {
+    // Given: a diode circuit running AC and then OP
+    let netlist = r#"
+V1 in 0 5
+R1 in out 1000
+D1 out 0 DMOD
+.model DMOD D (is=1e-14 n=1)
+.ac 1 100 10 dec
+.op
+"#;
+    let sim = create_simulation_from_spice(netlist).expect("parse");
+    let sim = prepare_simulation(sim, false).expect("prepare");
+    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).unwrap();
+
+    // When: AC and OP run in sequence
+    let results = simulator.run().expect("simulate");
+
+    // Then: the OP matches a fresh OP-only run
+    let netlist_op = r#"
+V1 in 0 5
+R1 in out 1000
+D1 out 0 DMOD
+.model DMOD D (is=1e-14 n=1)
+.op
+"#;
+    let sim_op = create_simulation_from_spice(netlist_op).expect("parse op");
+    let sim_op = prepare_simulation(sim_op, false).expect("prepare op");
+    let mut simulator_op: Simulator<FaerSolver> = Simulator::try_from(sim_op).unwrap();
+    let results_op = simulator_op.run().expect("simulate op");
+
+    let after_ac = get_op_voltage(&results, "out").expect("out node after ac");
+    let fresh = get_op_voltage(&results_op, "out").expect("out node fresh op");
+    assert!(
+        (after_ac - fresh).abs() < 1e-9,
+        "AC linearization leaked into the OP: {after_ac} vs {fresh}"
+    );
+}
+
 /// [Regression] Inductor AC admittance sign verification
 ///
 /// **Given** a series R-L divider circuit with AC source

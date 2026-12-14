@@ -665,6 +665,20 @@ impl<SO: Solver> Debug for Simulator<SO> {
     }
 }
 
+/// Resolves model parameters for every element of the listed variants.
+///
+/// Collapses the repeated `iter_mut → filter_map → resolve_model` pattern in
+/// [`Simulator::try_from`] to one variant list.
+macro_rules! resolve_models {
+    ($elements:expr, $models:expr, $( $variant:ident ),+ $(,)?) => {
+        $(
+            $elements.iter_mut()
+                .filter_map(|e| match e { Element::$variant(bundle) => Some(bundle), _ => None })
+                .for_each(|bundle| bundle.resolve_model($models));
+        )+
+    };
+}
+
 impl<SO: Solver> TryFrom<Simulation> for Simulator<SO> {
     type Error = SimulatorError;
 
@@ -685,53 +699,7 @@ impl<SO: Solver> TryFrom<Simulation> for Simulator<SO> {
         } = sim;
 
         // Resolve model parameters for devices with models
-        elements
-            .iter_mut()
-            .filter_map(|e| match e {
-                Element::Diode(d) => Some(d),
-                _ => None,
-            })
-            .for_each(|diode| diode.resolve_model(&models));
-
-        elements
-            .iter_mut()
-            .filter_map(|e| match e {
-                Element::Bjt0(b) => Some(b),
-                _ => None,
-            })
-            .for_each(|bjt| bjt.resolve_model(&models));
-
-        elements
-            .iter_mut()
-            .filter_map(|e| match e {
-                Element::Jfet0(j) => Some(j),
-                _ => None,
-            })
-            .for_each(|jfet| jfet.resolve_model(&models));
-
-        elements
-            .iter_mut()
-            .filter_map(|e| match e {
-                Element::Mos0(m) => Some(m),
-                _ => None,
-            })
-            .for_each(|mos| mos.resolve_model(&models));
-
-        elements
-            .iter_mut()
-            .filter_map(|e| match e {
-                Element::Sw(s) => Some(s),
-                _ => None,
-            })
-            .for_each(|sw| sw.resolve_model(&models));
-
-        elements
-            .iter_mut()
-            .filter_map(|e| match e {
-                Element::Csw(c) => Some(c),
-                _ => None,
-            })
-            .for_each(|csw| csw.resolve_model(&models));
+        resolve_models!(elements, &models, Diode, Bjt0, Jfet0, Mos0, Sw, Csw);
 
         let backend = SO::new(variables.len())?;
 

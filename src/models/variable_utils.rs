@@ -157,27 +157,3 @@ impl VariableBuilder {
         (out_plus_var, out_minus_var, ctrl_branch)
     }
 }
-
-/// Helper to validate unique element names
-///
-/// # Arguments
-/// * `elements` - Slice of elements to validate
-///
-/// # Returns
-/// * `Ok(())` - All names are unique
-/// * `Err(String)` - Duplicate name found
-pub fn validate_unique_elements(elements: &[crate::models::Element]) -> Result<(), String> {
-    use std::collections::HashSet;
-
-    let duplicate = elements
-        .iter()
-        .map(|e| e.name())
-        .try_fold(HashSet::new(), |mut seen, name| {
-            if !seen.insert(name.clone()) {
-                return Err(format!("Duplicate element name: {name}"));
-            }
-            Ok(seen)
-        });
-
-    duplicate.map(|_| ())
-}
