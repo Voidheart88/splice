@@ -208,7 +208,7 @@ impl SerdeTran {
 pub struct SerdeOption {
     /// The output variable or node to save.
     pub out: Option<String>,
-    /// Integration method: "be", "`forward_euler`", "trapezoidal", or "gear"
+    /// Integration method: "be"/"backward_euler", "trapezoidal"/"traps", or "gear"/"bdf"
     pub integration: Option<String>,
     /// Minimum conductance to ground (default: 1e-12 S)
     pub gmin: Option<Numeric>,
@@ -294,7 +294,11 @@ impl SerdeFrontend {
             .collect();
 
         let commands = circuit.simulations.into_iter().map(Into::into).collect();
-        let options = circuit.options.into_iter().map(Into::into).collect();
+        let options = circuit
+            .options
+            .into_iter()
+            .map(SimulationOption::try_from)
+            .collect::<Result<Vec<_>, _>>()?;
 
         Ok(Self {
             commands,
@@ -324,32 +328,50 @@ impl From<SerdeSimulation> for SimulationCommand {
     }
 }
 
-impl From<SerdeOption> for SimulationOption {
-    fn from(option: SerdeOption) -> Self {
+impl TryFrom<SerdeOption> for SimulationOption {
+    type Error = FrontendError;
+
+    /// Converts a serialized option into a simulation option.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`FrontendError::ParseError`] if the integration method name is
+    /// unknown (e.g. the removed `forward_euler`).
+    fn try_from(option: SerdeOption) -> Result<Self, Self::Error> {
         // Check for GMIN first
         if let Some(gmin) = option.gmin {
-            return Self::GMin(gmin);
+            return Ok(Self::GMin(gmin));
         }
 
         // Check for RSHUNT
         if let Some(rshunt) = option.rshunt {
-            return Self::RShunt(rshunt);
+            return Ok(Self::RShunt(rshunt));
         }
 
         // Check for integration method
         if let Some(method) = option.integration {
-            let integration_method = match method.as_str() {
-                "be" | "backward_euler" => IntegrationMethodEnum::BackwardEuler,
-                "trapezoidal" | "traps" => IntegrationMethodEnum::Trapezoidal,
-                "gear" | "bdf" => IntegrationMethodEnum::GearBdf { order: 2 },
-                _ => IntegrationMethodEnum::BackwardEuler,
-            };
-            return Self::IntegrationMethod(integration_method);
+            return Ok(Self::IntegrationMethod(parse_integration_method(&method)?));
         }
 
         // Default to OUT (backward compatibility)
         let out_name = option.out.unwrap_or_default();
-        Self::Out(vec![Arc::from(out_name.as_str())])
+        Ok(Self::Out(vec![Arc::from(out_name.as_str())]))
+    }
+}
+
+/// Parses an integration method name from a serialized option.
+///
+/// # Errors
+///
+/// Returns [`FrontendError::ParseError`] for unknown method names.
+fn parse_integration_method(method: &str) -> Result<IntegrationMethodEnum, FrontendError> {
+    match method {
+        "be" | "backward_euler" => Ok(IntegrationMethodEnum::BackwardEuler),
+        "trapezoidal" | "traps" => Ok(IntegrationMethodEnum::Trapezoidal),
+        "gear" | "bdf" => Ok(IntegrationMethodEnum::GearBdf { order: 2 }),
+        _ => Err(FrontendError::ParseError(format!(
+            "Unknown integration method '{method}'. Valid methods: be, backward_euler, trapezoidal, traps, gear, bdf"
+        ))),
     }
 }
 

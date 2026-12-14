@@ -1,6 +1,7 @@
 use std::{fs::File, io::Read};
 
 use super::super::serde::*;
+use crate::sim::options::{IntegrationMethodEnum, SimulationOption};
 
 /// Test parsing minimal YAML circuit file
 ///
@@ -32,4 +33,70 @@ fn process_full() {
     // When: YAML is deserialized
     // Then: SerdeCircuit is created
     let _: SerdeCircuit = serde_yml::from_str(&input_string).unwrap();
+}
+
+/// Build a `SerdeOption` carrying only an integration method.
+fn integration_option(method: &str) -> SerdeOption {
+    SerdeOption {
+        out: None,
+        integration: Some(method.to_string()),
+        gmin: None,
+        rshunt: None,
+    }
+}
+
+/// Test that the removed Forward Euler method is rejected
+///
+/// **Given** a `SerdeOption` with `integration: "forward_euler"`
+/// **When** it is converted into a `SimulationOption`
+/// **Then** a `FrontendError::ParseError` naming the unknown method is returned
+///
+/// **Mutation coverage**
+/// - `src/frontends/serde.rs` - `<SerdeOption as TryInto<SimulationOption>>::try_into`
+///   (kills mutant: `replace _ => Err(...) with IntegrationMethodEnum::BackwardEuler`)
+#[test]
+fn forward_euler_integration_is_rejected() {
+    // Given: an option using the removed Forward Euler method
+    let option = integration_option("forward_euler");
+
+    // When: the option is converted
+    let result = SimulationOption::try_from(option);
+
+    // Then: it is rejected with a parse error naming the method
+    match result {
+        Err(crate::frontends::FrontendError::ParseError(msg)) => {
+            assert!(msg.contains("forward_euler"), "unexpected message: {msg}");
+        }
+        other => panic!("expected ParseError, got: {other:?}"),
+    }
+}
+
+/// Assert that an integration method alias maps to the expected variant.
+fn assert_integration_alias(name: &str, expected: IntegrationMethodEnum) {
+    let converted = SimulationOption::try_from(integration_option(name)).unwrap();
+    match converted {
+        SimulationOption::IntegrationMethod(method) => {
+            assert_eq!(method, expected, "wrong variant for '{name}'");
+        }
+        other => panic!("expected IntegrationMethod for '{name}', got: {other:?}"),
+    }
+}
+
+/// Test that valid integration method names map to their variants
+///
+/// **Given** the supported integration method aliases
+/// **When** each is converted into a `SimulationOption`
+/// **Then** the expected `IntegrationMethodEnum` variant is produced
+///
+/// **Mutation coverage**
+/// - `src/frontends/serde.rs` - `parse_integration_method`
+///   (kills match-arm deletion/replacement mutants for each method name)
+#[test]
+fn integration_method_names_map_to_variants() {
+    assert_integration_alias("be", IntegrationMethodEnum::BackwardEuler);
+    assert_integration_alias("backward_euler", IntegrationMethodEnum::BackwardEuler);
+    assert_integration_alias("trapezoidal", IntegrationMethodEnum::Trapezoidal);
+    assert_integration_alias("traps", IntegrationMethodEnum::Trapezoidal);
+    assert_integration_alias("gear", IntegrationMethodEnum::GearBdf { order: 2 });
+    assert_integration_alias("bdf", IntegrationMethodEnum::GearBdf { order: 2 });
 }

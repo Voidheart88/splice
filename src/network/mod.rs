@@ -16,6 +16,7 @@ use crate::frontends::{FrontendError, Simulation};
 use crate::models::{Element, Variable};
 use crate::sim::Simulator;
 use crate::sim::SimulatorError;
+use crate::sim::options::SimulationOption;
 use crate::sim::simulation_result::SimulationResults;
 use crate::solver::{FaerSolver, FaerSparseSolver, NalgebraSolver, RSparseSolver, Solvers};
 
@@ -130,7 +131,11 @@ impl TryFrom<SerdeCircuit> for Simulation {
             .collect();
 
         let commands = circuit.simulations.into_iter().map(Into::into).collect();
-        let options = circuit.options.into_iter().map(Into::into).collect();
+        let options = circuit
+            .options
+            .into_iter()
+            .map(SimulationOption::try_from)
+            .collect::<Result<Vec<_>, _>>()?;
 
         Ok(Self {
             elements,

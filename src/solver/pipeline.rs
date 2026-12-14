@@ -27,7 +27,7 @@
 //! ```
 
 use crate::frontends::Simulation;
-use crate::sim::simulation_result::{SimulationResults, VariableTable};
+use crate::sim::simulation_result::SimulationResults;
 
 /// Solver input data structure
 ///
@@ -90,21 +90,19 @@ impl From<Vec<SolverOutput>> for SimulationResults {
     fn from(outputs: Vec<SolverOutput>) -> Self {
         let collected: Vec<Self> = outputs.into_iter().map(|o| o.results).collect();
 
-        // Merge all SimulationResults into one
-        let mut merged_results = Vec::new();
-        let mut merged_variables = VariableTable::default();
+        // Merge all SimulationResults into one, keeping the first non-empty
+        // variable table as the shared metadata.
+        let variables = collected
+            .iter()
+            .map(|sim_res| &sim_res.variables)
+            .find(|variables| !variables.is_empty())
+            .cloned()
+            .unwrap_or_default();
+        let results = collected
+            .into_iter()
+            .flat_map(|sim_res| sim_res.results)
+            .collect();
 
-        for sim_res in collected {
-            merged_results.extend(sim_res.results);
-            // Use the first NonEmpty result for variable metadata
-            if merged_variables.is_empty() {
-                merged_variables = sim_res.variables;
-            }
-        }
-
-        Self {
-            results: merged_results,
-            variables: merged_variables,
-        }
+        Self { results, variables }
     }
 }

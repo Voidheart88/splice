@@ -32,6 +32,7 @@ use super::Simulation;
 use super::Variable;
 use super::serde::ProcessSerdeElement;
 use super::serde::SerdeCircuit;
+use crate::sim::options::SimulationOption;
 use rmp_serde::decode::from_read;
 
 pub struct NetworkFrontend {
@@ -76,7 +77,11 @@ impl NetworkFrontend {
 
         let commands = circuit.simulations.into_iter().map(Into::into).collect();
 
-        let options = circuit.options.into_iter().map(Into::into).collect();
+        let options = circuit
+            .options
+            .into_iter()
+            .map(SimulationOption::try_from)
+            .collect::<Result<Vec<_>, _>>()?;
 
         Ok(Simulation {
             elements,
