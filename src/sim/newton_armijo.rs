@@ -312,7 +312,9 @@ impl NewtonArmijo {
         {
             let total_time = params.total_start.elapsed().as_secs_f64() * 1000.0;
             Self::update_profile(stats, total_time, final_residual, true);
-            return ControlFlow::Break(Ok(std::mem::take(&mut workspace.x_new)));
+            // Swap so the workspace keeps a buffer for the next solve.
+            std::mem::swap(x, &mut workspace.x_new);
+            return ControlFlow::Break(Ok(std::mem::take(x)));
         }
 
         // Compute Newton direction: d = x_new - x

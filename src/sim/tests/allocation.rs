@@ -9,6 +9,8 @@
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
 
+use crate::spot::Numeric;
+
 thread_local! {
     /// Allocations made by the current thread.
     static ALLOCATIONS: Cell<usize> = const { Cell::new(0) };
@@ -316,4 +318,136 @@ C1 out 0 1u
         "Tran run:         {} allocations, {} bytes",
         stats.count, stats.bytes
     );
+}
+
+/// Allocation-free solver used to isolate the Newton driver.
+///
+/// All buffers are allocated in `new()` (init), so every later operation is
+/// heap-free - any allocation measured during a solve comes from the driver.
+struct MockSolver {
+    a: Vec<(usize, usize, Numeric)>,
+    b: Vec<(usize, Numeric)>,
+    x: Vec<Numeric>,
+    cplx_a: Vec<(usize, usize, crate::spot::ComplexNumeric)>,
+    cplx_b: Vec<(usize, crate::spot::ComplexNumeric)>,
+    cplx_x: Vec<crate::spot::ComplexNumeric>,
+}
+
+impl crate::solver::Solver for MockSolver {
+    fn new(vars: usize) -> Result<Self, crate::solver::SolverError> {
+        Ok(Self {
+            a: Vec::with_capacity(vars * vars),
+            b: Vec::with_capacity(vars),
+            x: vec![1.0; vars],
+            cplx_a: Vec::new(),
+            cplx_b: Vec::new(),
+            cplx_x: vec![crate::spot::ComplexNumeric::default(); vars],
+        })
+    }
+
+    fn try_init(
+        &mut self,
+        _: Vec<(usize, usize)>,
+        _: Vec<(usize, usize)>,
+    ) -> Result<(), crate::solver::SolverError> {
+        Ok(())
+    }
+
+    fn insert_a(&mut self, a_mat: &(usize, usize, Numeric)) {
+        self.a.push(*a_mat);
+    }
+
+    fn insert_b(&mut self, b_vec: &(usize, Numeric)) {
+        self.b.push(*b_vec);
+    }
+
+    fn insert_cplx_a(&mut self, a_mat: &(usize, usize, crate::spot::ComplexNumeric)) {
+        self.cplx_a.push(*a_mat);
+    }
+
+    fn insert_cplx_b(&mut self, b_vec: &(usize, crate::spot::ComplexNumeric)) {
+        self.cplx_b.push(*b_vec);
+    }
+
+    /// Constant solution: Newton converges once the iterate stops changing.
+    fn solve(&mut self) -> Result<&[Numeric], crate::solver::SolverError> {
+        Ok(&self.x)
+    }
+
+    fn solve_cplx(&mut self) -> Result<&[crate::spot::ComplexNumeric], crate::solver::SolverError> {
+        Ok(&self.cplx_x)
+    }
+
+    fn clear_values(&mut self) {
+        self.a.clear();
+        self.b.clear();
+        self.cplx_a.clear();
+        self.cplx_b.clear();
+    }
+
+    fn reset(&mut self) {
+        self.clear_values();
+    }
+}
+
+/// The Newton loop itself does not allocate
+///
+/// **Given** a nonlinear circuit with an allocation-free solver and a
+/// warmed-up Newton workspace
+/// **When** the Newton solve runs again
+/// **Then** no heap allocation happens
+///
+/// **Mutation coverage**
+/// - `src/sim/newton_armijo.rs` - `newton_step`, `next_iterate`,
+///   `armijo_backtrack`
+///   (kills replacements that reintroduce `Vec` construction per iteration)
+#[test]
+fn test_newton_loop_does_not_allocate() {
+    use crate::frontends::create_simulation_from_spice;
+    use crate::sim::newton_armijo::{NewtonArmijo, NewtonWorkspace};
+    use crate::sim::prepare_simulation;
+    use crate::spot::VECTOL;
+
+    // Given: a nonlinear circuit with the mock solver
+    let netlist = r#"
+V1 in 0 5
+R1 in out 1000
+D1 out 0 DMOD
+.model DMOD D (is=1e-14 n=1)
+.op
+"#;
+    let sim = create_simulation_from_spice(netlist).expect("parse");
+    let sim = prepare_simulation(sim, false).expect("prepare");
+    let mut simulator: crate::sim::Simulator<MockSolver> =
+        crate::sim::Simulator::try_from(sim).expect("simulator");
+    let armijo = NewtonArmijo::new();
+    let mut workspace = NewtonWorkspace::new(simulator.vars.len());
+
+    let build = |sim: &crate::sim::Simulator<MockSolver>,
+                 x: &[Numeric],
+                 system: &mut crate::solver::LinearSystem| {
+        sim.assemble_op_into(x, system);
+    };
+
+    // Warm-up: a full run grows the workspace and system capacities once.
+    // The constant mock solution never converges, which exercises every
+    // iteration (including the Armijo path after the first iterations).
+    let x = simulator.generate_initial_guess();
+    let _ = armijo.solve_with_strategy(&mut simulator, x, VECTOL, &mut workspace, build);
+
+    // When: solving again with the warmed-up workspace
+    let x = simulator.generate_initial_guess();
+    let mut exhausted_cap = false;
+    let stats = measure_allocations(|| {
+        exhausted_cap = armijo
+            .solve_with_strategy(&mut simulator, x, VECTOL, &mut workspace, build)
+            .is_err();
+    });
+
+    // Then: the run really iterated to the cap, without allocating
+    assert!(
+        exhausted_cap,
+        "the mock run should exhaust the iteration cap"
+    );
+    assert_no_allocations(stats);
 }
