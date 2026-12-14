@@ -17,6 +17,10 @@ reconciled with `notes/todo.md` (project priorities).
 - **A5 (done)** - widened `Triples<T,16>`, `CoupledInductorsBundle` owns full 2x2 coupling, DC/OP path, coupled-owned marking, index-based inductor update.
 - **B3 (done)** - `SmallSignalParams` converted from `HashMap<String, _>` to `Vec<_>` with index-based lookup.
 - **B4 (done)** - adaptive solver selection via `SolverSelector` in `simulate()`, switches from hardcoded `FaerSolver` to `FaerSparseSolver` with automatic strategy.
+- **B5/C2 (done)** - `VariableTable` added to `SimulationResults` (index-keyed variable metadata, `Vec<Sim>` results preserved for API compatibility). Commit `faeb3ce`.
+- **A2 (done)** - verified: no `Box<dyn IntegrationMethod>` or method structs remain; coefficients are tested through `CompanionCoeffs`.
+- **A3 (done)** - `ForwardEuler` variant already removed from `IntegrationMethodEnum`/`api::IntegrationMethod`; unknown serde option names (incl. `forward_euler`) now return a `FrontendError::ParseError` instead of silently aliasing Backward Euler. Commit `c93fa92`.
+- **A4 (done)** - verified: CSW resolves its controlling source to a branch index in `preparation.rs` and `csw_current_control` passes against ngspice.
   - Diode: companion current was stamped with the wrong sign (+I_eq
     instead of -I_eq); fixed, diode_series_dc now passes.
   - MOSFET: .model directives are now resolved (VTO/KP/LEVEL/L/W/GAMMA/PHI/
