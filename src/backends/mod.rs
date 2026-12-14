@@ -24,7 +24,7 @@ use crate::sim::simulation_result::SimulationResults;
 pub enum BackendError {
     /// Error that occurs when the output option is not implemented.
     #[error("This output option is not implemented")]
-    #[diagnostic(help("Try helping by implementing this output option!"))]
+    #[diagnostic(help("Choose a different output option or implement this one"))]
     Unimplemented,
 
     /// Error that occurs during plotting.
@@ -35,8 +35,9 @@ pub enum BackendError {
     #[error("Data validation error: {0}")]
     ValidationError(String),
 
-    #[error("Cant find Max or Min value für plotting")]
-    #[diagnostic(help("This is an Error and should be reportet on Github"))]
+    /// Error that occurs when no min/max value can be found for plotting.
+    #[error("Cannot find Max or Min value for plotting")]
+    #[diagnostic(help("This is an error and should be reported on GitHub"))]
     CantFindMaxMin,
 
     #[error("MessagePack encode error: {0}")]
