@@ -166,3 +166,22 @@ impl Solver for OwnSparseSolver {
 | Complex path | 1-2 days |
 | Tests (allocator, cross-backend, circuits) | 1-2 days |
 | **Total** | **~1.5-2 weeks** |
+
+## 8. In-place and functional APIs
+
+Both shapes are supported from one core:
+
+- **In-place (primitive):** `solve_slice_in_place(&mut self, b: &mut [T])`
+  runs factorization + permutations + triangular solves directly on the
+  caller's buffer - zero allocation.
+- **Functional (wrappers):**
+  - `Solver::solve(&mut self) -> Result<&[T], SolverError>` copies the
+    solver-owned `b` into the owned solution buffer, solves in place and
+    returns a borrow of it (the shape the trait requires).
+  - `solve_into(&mut self, out: &mut [T])` writes into caller storage.
+
+A functional variant returning a freshly allocated `Vec` is excluded by the
+no-allocation-after-init rule; the functional form always returns a borrow
+or writes into caller-owned memory. Both entry points share the same
+factorization state (L/U arrays are reused; factorization runs per call
+because the matrix changes every iteration).
