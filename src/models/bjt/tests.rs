@@ -131,11 +131,11 @@ fn test_bjt1_base_charge_effects() {
         var: 1e9,
         ..Default::default()
     });
-    let (i_no_early, _) = no_early.terminal_model(&bias);
+    let (i_no_early, _, _) = no_early.terminal_model(&bias);
 
     // Then: the Early effect increases the collector current
     let with_early = make(Bjt1Options::default());
-    let (i_with_early, _) = with_early.terminal_model(&bias);
+    let (i_with_early, _, _) = with_early.terminal_model(&bias);
     assert!(
         i_with_early[1] > i_no_early[1],
         "Early effect should raise Ic: {} vs {}",
@@ -148,8 +148,8 @@ fn test_bjt1_base_charge_effects() {
         ikf: Some(1e-3),
         ..Default::default()
     });
-    let (i_high_inj, _) = high_injection.terminal_model(&[0.75, 5.0, 0.0]);
-    let (i_low_inj, _) = make(Bjt1Options::default()).terminal_model(&[0.75, 5.0, 0.0]);
+    let (i_high_inj, _, _) = high_injection.terminal_model(&[0.75, 5.0, 0.0]);
+    let (i_low_inj, _, _) = make(Bjt1Options::default()).terminal_model(&[0.75, 5.0, 0.0]);
     assert!(
         i_high_inj[1] < i_low_inj[1],
         "IKF roll-off should lower Ic: {} vs {}",
@@ -162,7 +162,7 @@ fn test_bjt1_base_charge_effects() {
         ise: Some(1e-12),
         ..Default::default()
     });
-    let (i_leak, _) = with_leakage.terminal_model(&bias);
+    let (i_leak, _, _) = with_leakage.terminal_model(&bias);
     assert!(
         i_leak[0] > i_with_early[0],
         "ISE leakage should raise Ib: {} vs {}",
@@ -202,7 +202,7 @@ fn test_bjt1_jacobian_matches_numeric_derivative() {
         }),
     );
     let x = [0.65, 0.3, 0.0];
-    let (_, jac) = bjt1.terminal_model(&x);
+    let (_, jac, _) = bjt1.terminal_model(&x);
 
     // When: central differences are computed for every terminal
     let h = 1e-6;
@@ -266,8 +266,8 @@ fn test_bjt1_pnp_polarity() {
         }),
     );
 
-    let (i_npn, _) = npn.terminal_model(&[0.6, 0.0, 0.0]);
-    let (i_pnp, _) = pnp.terminal_model(&[-0.6, 0.0, 0.0]);
+    let (i_npn, _, _) = npn.terminal_model(&[0.6, 0.0, 0.0]);
+    let (i_pnp, _, _) = pnp.terminal_model(&[-0.6, 0.0, 0.0]);
 
     i_npn.iter().zip(i_pnp.iter()).for_each(|(npn_i, pnp_i)| {
         assert!(

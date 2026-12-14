@@ -15,10 +15,26 @@ use num::Zero;
 
 const UT: Numeric = 0.026; // Thermal voltage at 300K
 
+/// JFET evaluation at one bias point: terminal voltages, channel current and
+/// gate junction diode terms from a single computation.
+#[derive(Debug, Clone, Copy)]
+struct JfetEvaluation {
+    v_gs: Numeric,
+    v_ds: Numeric,
+    v_gd: Numeric,
+    /// Channel current for the companion model (signed for PJF).
+    i_ds: Numeric,
+    g_ds: Numeric,
+    g_m: Numeric,
+    i_gate_d: Numeric,
+    g_gate_d: Numeric,
+    i_gate_s: Numeric,
+    g_gate_s: Numeric,
+}
+
 impl Jfet0Bundle {
-    /// Compute DC currents using Shichman-Hodges model
-    /// Supports both NJF and PJF with automatic polarity handling
-    pub fn pairs(&self, x_vec: &[Numeric]) -> Pairs<Numeric, 4> {
+    /// Evaluates the Shichman-Hodges channel and gate diodes at `x_vec`.
+    fn evaluate(&self, x_vec: &[Numeric]) -> JfetEvaluation {
         let d_voltage = self.d_idx().map_or_else(Numeric::zero, |idx| x_vec[idx]);
         let g_voltage = self.g_idx().map_or_else(Numeric::zero, |idx| x_vec[idx]);
         let s_voltage = self.s_idx().map_or_else(Numeric::zero, |idx| x_vec[idx]);
@@ -37,24 +53,56 @@ impl Jfet0Bundle {
         let v_ds_eff = v_ds * sign;
         let vto_eff = vto * sign;
 
-        // Channel current and conductance (Shichman-Hodges)
-        let (i_ds, g_ds) = if self.is_cutoff(v_gs_eff, vto_eff) {
-            (0.0, 1e-12)
+        // Channel current/conductances (Shichman-Hodges)
+        let (i_ds, g_ds, g_m) = if self.is_cutoff(v_gs_eff, vto_eff) {
+            (Numeric::zero(), 1e-12, Numeric::zero())
         } else {
             let (i, g) = self.channel_current(v_gs_eff, v_ds_eff, beta, lambda, vto_eff);
-            (i * sign, g) // Flip current direction for PJF
+            let (_, _, gm, _) =
+                self.channel_current_with_conductances(v_gs_eff, v_ds_eff, beta, lambda, vto_eff);
+            (i * sign, g, gm) // Flip current direction for PJF
         };
 
-        // Gate junction diode currents and conductances (Newton-Raphson linearization)
+        // Gate junction diode currents and conductances
         let i_gate_d = self.gate_diode_current(v_gd);
         let g_gate_d = self.gate_diode_conductance(v_gd);
         let i_gate_s = self.gate_diode_current(v_gs);
         let g_gate_s = self.gate_diode_conductance(v_gs);
 
-        // NR companion currents: Ieq = I - G*V
-        let ieq_gate_d = g_gate_d.mul_add(-v_gd, i_gate_d);
-        let ieq_gate_s = g_gate_s.mul_add(-v_gs, i_gate_s);
+        JfetEvaluation {
+            v_gs,
+            v_ds,
+            v_gd,
+            i_ds,
+            g_ds,
+            g_m,
+            i_gate_d,
+            g_gate_d,
+            i_gate_s,
+            g_gate_s,
+        }
+    }
 
+    /// Returns the Jacobian and companion-current stamps from one evaluation.
+    pub fn nonlinear_stamps(&self, x_vec: &[Numeric]) -> (Triples<Numeric, 16>, Pairs<Numeric, 4>) {
+        let eval = self.evaluate(x_vec);
+        (self.triples_from(&eval), self.pairs_from(&eval))
+    }
+
+    /// Compute DC currents using Shichman-Hodges model
+    /// Supports both NJF and PJF with automatic polarity handling
+    pub fn pairs(&self, x_vec: &[Numeric]) -> Pairs<Numeric, 4> {
+        self.pairs_from(&self.evaluate(x_vec))
+    }
+
+    /// Companion-current stamps for an evaluated bias point.
+    fn pairs_from(&self, eval: &JfetEvaluation) -> Pairs<Numeric, 4> {
+        let (v_gs, v_ds) = (eval.v_gs, eval.v_ds);
+        let (i_ds, g_ds) = (eval.i_ds, eval.g_ds);
+
+        // NR companion currents: Ieq = I - G*V
+        let ieq_gate_d = eval.g_gate_d.mul_add(-eval.v_gd, eval.i_gate_d);
+        let ieq_gate_s = eval.g_gate_s.mul_add(-v_gs, eval.i_gate_s);
         // Channel current NR: Ieq = I_ds - G_ds*V_ds
         let ieq_ds = g_ds.mul_add(-v_ds, i_ds);
 
@@ -98,34 +146,13 @@ impl Jfet0Bundle {
 
     /// Compute conductances for Newton-Raphson
     pub fn triples(&self, x_vec: &[Numeric]) -> Triples<Numeric, 16> {
-        let d_voltage = self.d_idx().map_or_else(Numeric::zero, |idx| x_vec[idx]);
-        let g_voltage = self.g_idx().map_or_else(Numeric::zero, |idx| x_vec[idx]);
-        let s_voltage = self.s_idx().map_or_else(Numeric::zero, |idx| x_vec[idx]);
+        self.triples_from(&self.evaluate(x_vec))
+    }
 
-        let v_gs = g_voltage - s_voltage;
-        let v_ds = d_voltage - s_voltage;
-        let v_gd = g_voltage - d_voltage;
-
-        let sign = self.channel.sign();
-        let vto = self.options.vto;
-        let beta = self.options.beta;
-        let lambda = self.options.lambda;
-
-        // Effective voltages
-        let v_gs_eff = v_gs * sign;
-        let v_ds_eff = v_ds * sign;
-        let vto_eff = vto * sign;
-
-        // Channel current and conductances
-        let (_, g_ds, g_m, _) = if self.is_cutoff(v_gs_eff, vto_eff) {
-            (0.0, 1e-12, 0.0, 0.0)
-        } else {
-            self.channel_current_with_conductances(v_gs_eff, v_ds_eff, beta, lambda, vto_eff)
-        };
-
-        // Gate junction conductances
-        let g_gd = self.gate_diode_conductance(v_gd);
-        let g_gs = self.gate_diode_conductance(v_gs);
+    /// Jacobian stamps for an evaluated bias point.
+    fn triples_from(&self, eval: &JfetEvaluation) -> Triples<Numeric, 16> {
+        let (g_ds, g_m) = (eval.g_ds, eval.g_m);
+        let (g_gd, g_gs) = (eval.g_gate_d, eval.g_gate_s);
 
         match_three_terminal(self.d_idx(), self.g_idx(), self.s_idx())
             .all(move |d, g, s| Self::full_conductance_stamp(d, g, s, g_ds, g_m, g_gd, g_gs))

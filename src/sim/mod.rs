@@ -113,7 +113,7 @@ pub use preparation::prepare_simulation;
 
 use crate::Simulation;
 use crate::models::{
-    Bjt0Bundle, CapacitorBundle, DiodeBundle, Element, InductorBundle, Pairs, Triples,
+    Bjt0Bundle, CapacitorBundle, DiodeBundle, Element, InductorBundle, Pairs, Stamps, Triples,
     VSourceBundle, Variable,
 };
 use crate::solver::{LinearSystem, PatternReady, Solver, SolverError, SolverState};
@@ -227,54 +227,69 @@ impl<SO: Solver> Simulator<SO> {
         Ok(Self::add_var_name(x_current))
     }
 
+    /// Assemble the constant (topology-only) linear system into `system`.
+    pub(crate) fn assemble_constant_into(&self, system: &mut LinearSystem) {
+        system.reset(self.vars.len());
+        self.elements
+            .iter()
+            .filter_map(Element::get_constant_stamps)
+            .for_each(|stamps| Self::stamp_stamps(system, &stamps));
+        // Add GMIN and RSHUNT conductances to prevent floating nodes
+        self.add_gmin_rshunt(system);
+    }
+
     /// Assemble the constant (topology-only) linear system.
+    #[cfg(test)]
     pub(crate) fn assemble_constant(&self) -> LinearSystem {
         let mut system = LinearSystem::new(self.vars.len());
-        self.stamp_triples(&mut system, Element::get_constant_triples, |sys, t| {
-            sys.stamp_a(t);
-        });
-        self.stamp_pairs(&mut system, Element::get_constant_pairs, |sys, p| {
-            sys.stamp_b(p);
-        });
-        // Add GMIN and RSHUNT conductances to prevent floating nodes
-        self.add_gmin_rshunt(&mut system);
+        self.assemble_constant_into(&mut system);
+        system
+    }
+
+    /// Assemble the DC operating-point system into `system`.
+    pub(crate) fn assemble_dc_into(&self, system: &mut LinearSystem) {
+        self.assemble_constant_into(system);
+        // Capacitor/inductor DC behavior (open/short) and coupled-inductor DC stamps.
+        let dc = CompanionCoeffs::dc();
+        self.elements
+            .iter()
+            .filter_map(|ele| ele.get_time_variant_stamps(None, &dc))
+            .for_each(|stamps| system.stamp_a_entries(stamps.triples()));
+    }
+
+    /// Assemble the DC operating-point system (constant + DC reactive stamps).
+    pub(crate) fn assemble_dc(&self) -> LinearSystem {
+        let mut system = LinearSystem::new(self.vars.len());
+        self.assemble_dc_into(&mut system);
+        system
+    }
+
+    /// Assemble the operating-point system at `x_vec` into `system`.
+    pub(crate) fn assemble_op_into(&self, x_vec: &[Numeric], system: &mut LinearSystem) {
+        self.assemble_dc_into(system);
+        self.stamp_nonlinear(x_vec, system);
+    }
+
+    /// Assemble the operating-point system at `x_vec`.
+    #[cfg(test)]
+    pub(crate) fn assemble_op(&self, x_vec: &[Numeric]) -> LinearSystem {
+        let mut system = LinearSystem::new(self.vars.len());
+        self.assemble_op_into(x_vec, &mut system);
         system
     }
 
     /// Assemble the nonlinear contributions at `x_vec` on top of a base system.
     fn stamp_nonlinear(&self, x_vec: &[Numeric], system: &mut LinearSystem) {
-        self.stamp_items(
-            system,
-            |ele| ele.get_nonlinear_triples(x_vec),
-            |sys, t| sys.stamp_a(t),
-        );
-        self.stamp_items(
-            system,
-            |ele| ele.get_nonlinear_pairs(x_vec),
-            |sys, p| sys.stamp_b(p),
-        );
+        self.elements
+            .iter()
+            .filter_map(|ele| ele.get_nonlinear_stamps(x_vec))
+            .for_each(|stamps| Self::stamp_stamps(system, &stamps));
     }
 
-    /// Assemble the DC operating-point system (constant + DC reactive stamps).
-    pub(crate) fn assemble_dc(&self) -> LinearSystem {
-        let mut system = self.assemble_constant();
-        // Capacitor/inductor DC behavior (open/short) and coupled-inductor DC stamps.
-        let dc = CompanionCoeffs::dc();
-        self.stamp_triples(
-            &mut system,
-            |ele| ele.get_time_variant_triples(&dc),
-            |sys, t| {
-                sys.stamp_a(t);
-            },
-        );
-        system
-    }
-
-    /// Assemble the operating-point system at `x_vec`.
-    pub(crate) fn assemble_op(&self, x_vec: &[Numeric]) -> LinearSystem {
-        let mut system = self.assemble_dc();
-        self.stamp_nonlinear(x_vec, &mut system);
-        system
+    /// Stamps all entries of one element's contribution into the system.
+    fn stamp_stamps(system: &mut LinearSystem, stamps: &Stamps) {
+        system.stamp_a_entries(stamps.triples());
+        system.stamp_b_entries(stamps.pairs());
     }
 
     /// Assemble the time-variant contributions on top of a base system.
@@ -284,48 +299,49 @@ impl<SO: Solver> Simulator<SO> {
         time: &Numeric,
         system: &mut LinearSystem,
     ) {
-        self.stamp_triples(
-            system,
-            |ele| ele.get_time_variant_triples(coeffs),
-            |sys, t| {
-                sys.stamp_a(t);
-            },
-        );
-        self.stamp_pairs(
-            system,
-            |ele| ele.get_time_variant_pairs(Some(time), coeffs),
-            |sys, p| sys.stamp_b(p),
-        );
+        self.elements
+            .iter()
+            .filter_map(|ele| ele.get_time_variant_stamps(Some(time), coeffs))
+            .for_each(|stamps| Self::stamp_stamps(system, &stamps));
     }
 
-    /// Assemble the transient base (constant + time-variant) for one timestep.
-    pub(crate) fn assemble_tran_base(
+    /// Assemble the transient base (constant + time-variant) for one timestep
+    /// into `system`.
+    pub(crate) fn assemble_tran_base_into(
         &self,
         coeffs: &CompanionCoeffs,
         time: &Numeric,
-    ) -> LinearSystem {
-        let mut system = self.assemble_constant();
-        self.stamp_time_variant(coeffs, time, &mut system);
-        system
+        system: &mut LinearSystem,
+    ) {
+        self.assemble_constant_into(system);
+        self.stamp_time_variant(coeffs, time, system);
     }
 
-    /// Assemble the AC system at a frequency (elements are linearized).
-    pub(crate) fn assemble_ac(&self, freq: Numeric) -> LinearSystem {
-        let mut system = LinearSystem::new(self.vars.len());
+    /// Assemble the AC system at a frequency into `system`
+    /// (elements are linearized).
+    pub(crate) fn assemble_ac_into(&self, freq: Numeric, system: &mut LinearSystem) {
+        system.reset(self.vars.len());
         self.stamp_triples(
-            &mut system,
+            system,
             |ele| ele.get_ac_triples(freq),
             |sys, t| {
                 sys.stamp_cplx_a(t);
             },
         );
         self.stamp_pairs(
-            &mut system,
+            system,
             |ele| ele.get_ac_pairs(freq),
             |sys, p| {
                 sys.stamp_cplx_b(p);
             },
         );
+    }
+
+    /// Assemble the AC system at a frequency (elements are linearized).
+    #[cfg(test)]
+    pub(crate) fn assemble_ac(&self, freq: Numeric) -> LinearSystem {
+        let mut system = LinearSystem::new(self.vars.len());
+        self.assemble_ac_into(freq, &mut system);
         system
     }
 
@@ -369,20 +385,6 @@ impl<SO: Solver> Simulator<SO> {
             .iter()
             .filter_map(extract)
             .for_each(|pairs| Self::stamp_entries(system, pairs.as_slice(), &stamp));
-    }
-
-    /// Stamps every element's variable-length contribution into the system.
-    fn stamp_items<T>(
-        &self,
-        system: &mut LinearSystem,
-        extract: impl Fn(&Element) -> Option<Vec<T>>,
-        stamp: impl Fn(&mut LinearSystem, T),
-    ) {
-        self.elements
-            .iter()
-            .filter_map(extract)
-            .flatten()
-            .for_each(|item| stamp(system, item));
     }
 
     /// Adds GMIN and RSHUNT conductances from every node to ground

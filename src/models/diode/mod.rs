@@ -363,64 +363,101 @@ impl DiodeBundle {
         }
     }
 
+    /// Diode terminal voltage `v_a - v_c` (missing node = ground).
+    fn junction_voltage(&self, x_vec: &[Numeric]) -> Numeric {
+        let a_voltage = self.a_idx().map_or_else(Numeric::zero, |idx| x_vec[idx]);
+        let c_voltage = self.c_idx().map_or_else(Numeric::zero, |idx| x_vec[idx]);
+        a_voltage - c_voltage
+    }
+
+    /// Diffusion + recombination + breakdown at the given junction voltage.
+    ///
+    /// Returns `(total_current, total_conductance)`.
+    fn evaluate(&self, v_diode: Numeric) -> (Numeric, Numeric) {
+        // Forward diffusion - Shockley equation (overflow-safe exponential)
+        let exp_v = limited_exp(v_diode / (self.value.n * UT));
+        let forward_current = self.value.is * (exp_v - Numeric::one());
+        let forward_cond = forward_current / (self.value.n * UT);
+
+        // Recombination (if ISR is specified)
+        let (recombination_current, recombination_cond) = self.value.isr.map_or_else(
+            || (Numeric::zero(), Numeric::zero()),
+            |isr| {
+                let i = recombination_current(v_diode, isr, self.value.nr);
+                let g = recombination_conductance(v_diode, isr, self.value.nr);
+                (i, g)
+            },
+        );
+
+        // Reverse breakdown (if parameters are specified)
+        let (breakdown_current, breakdown_cond) =
+            if let (Some(bv), Some(ibv)) = (self.value.bv, self.value.ibv) {
+                let i = breakdown_current(v_diode, bv, ibv);
+                let g = breakdown_conductance(v_diode, bv, ibv);
+                (i, g)
+            } else {
+                (Numeric::zero(), Numeric::zero())
+            };
+
+        (
+            forward_current + recombination_current + breakdown_current,
+            forward_cond + recombination_cond + breakdown_cond,
+        )
+    }
+
+    /// Conductance stamps for a given total conductance.
+    fn conductance_stamps(&self, total_cond: Numeric) -> Triples<Numeric, 4> {
+        match_two_terminal(
+            self.a_idx(),
+            self.c_idx(),
+            |a_idx, c_idx| conductance_triples(a_idx, c_idx, total_cond),
+            |a_idx| Triples::new(&[(a_idx, a_idx, total_cond)]),
+            |c_idx| Triples::new(&[(c_idx, c_idx, total_cond)]),
+            || Triples::new(&[]),
+        )
+    }
+
+    /// Newton companion-current stamps: `I_eq = I(v) - G(v)·v`, stamped as
+    /// `-I_eq` (the MNA row is `g·v = -I_eq`).
+    fn current_stamps(
+        &self,
+        v_diode: Numeric,
+        total_current: Numeric,
+        total_cond: Numeric,
+    ) -> Pairs<Numeric, 2> {
+        let ca = total_cond.mul_add(v_diode, -total_current);
+        let cc = total_cond.mul_add(-v_diode, total_current);
+
+        match_two_terminal(
+            self.a_idx(),
+            self.c_idx(),
+            |a_idx, c_idx| Pairs::new(&[(a_idx, ca), (c_idx, cc)]),
+            |a_idx| Pairs::new(&[(a_idx, ca)]),
+            |c_idx| Pairs::new(&[(c_idx, cc)]),
+            || Pairs::new(&[]),
+        )
+    }
+
+    /// Returns the Jacobian and companion-current stamps from one evaluation.
+    pub fn nonlinear_stamps(&self, x_vec: &[Numeric]) -> (Triples<Numeric, 4>, Pairs<Numeric, 2>) {
+        let v_diode = self.junction_voltage(x_vec);
+        let (total_current, total_cond) = self.evaluate(v_diode);
+        (
+            self.conductance_stamps(total_cond),
+            self.current_stamps(v_diode, total_current, total_cond),
+        )
+    }
+
     /// Returns a reference to the triples representing matrix A.
     pub fn triples(&self, x_vec: &[Numeric]) -> Triples<Numeric, 4> {
         // Check AC mode first
         if let Some(params) = &self.ac_mode {
             // AC mode: conductance only (capacitance handled in complex domain)
             // Note: Capacitive susceptance jωC is added in get_ac_triples conversion
-            return match_two_terminal(
-                self.a_idx(),
-                self.c_idx(),
-                |a_idx, c_idx| conductance_triples(a_idx, c_idx, params.g),
-                |a_idx| Triples::new(&[(a_idx, a_idx, params.g)]),
-                |c_idx| Triples::new(&[(c_idx, c_idx, params.g)]),
-                || Triples::new(&[]),
-            );
+            return self.conductance_stamps(params.g);
         }
 
-        // Nonlinear mode: diffusion + recombination + breakdown
-        let a_voltage = self.a_idx().map_or_else(Numeric::zero, |idx| x_vec[idx]);
-        let c_voltage = self.c_idx().map_or_else(Numeric::zero, |idx| x_vec[idx]);
-        let v_diode = a_voltage - c_voltage;
-
-        // Forward diffusion conductance - Shockley equation (overflow-safe exponential)
-        let exp_v = limited_exp(v_diode / (self.value.n * UT));
-        let forward_cond = (self.value.is * (exp_v - Numeric::one())) / (self.value.n * UT);
-
-        // Recombination conductance (if ISR is specified)
-        let recombination_cond = self.value.isr.map_or_else(Numeric::zero, |isr| {
-            recombination_conductance(v_diode, isr, self.value.nr)
-        });
-
-        // Reverse breakdown conductance (if parameters are specified)
-        let breakdown_cond = if let (Some(bv), Some(ibv)) = (self.value.bv, self.value.ibv) {
-            breakdown_conductance(v_diode, bv, ibv)
-        } else {
-            Numeric::zero()
-        };
-
-        // Total conductance = diffusion + recombination + breakdown
-        let total_cond = forward_cond + recombination_cond + breakdown_cond;
-
-        // Use terminal_utils for clean terminal matching
-        match_two_terminal(
-            self.a_idx(),
-            self.c_idx(),
-            |a_idx, c_idx| conductance_triples(a_idx, c_idx, total_cond),
-            |a_idx| {
-                // Only anode connected
-                Triples::new(&[(a_idx, a_idx, total_cond)])
-            },
-            |c_idx| {
-                // Only cathode connected
-                Triples::new(&[(c_idx, c_idx, total_cond)])
-            },
-            || {
-                // No terminals connected
-                Triples::new(&[])
-            },
-        )
+        self.nonlinear_stamps(x_vec).0
     }
 
     /// Returns a reference to the triples representing matrix A.
@@ -437,54 +474,7 @@ impl DiodeBundle {
 
     /// Returns a reference to the pairs representing vector b.
     pub fn pairs(&self, x_vec: &[Numeric]) -> Pairs<Numeric, 2> {
-        let a_voltage = self.a_idx().map_or_else(Numeric::zero, |idx| x_vec[idx]);
-        let c_voltage = self.c_idx().map_or_else(Numeric::zero, |idx| x_vec[idx]);
-        let v_diode = a_voltage - c_voltage;
-
-        // Forward diffusion current - Shockley equation (overflow-safe exponential)
-        let exp_v = limited_exp(v_diode / (self.value.n * UT));
-        let forward_cond = (self.value.is * (exp_v - Numeric::one())) / (self.value.n * UT);
-        let forward_current = self.value.is * (exp_v - Numeric::one());
-
-        // Recombination current (if ISR is specified)
-        let (recombination_current, recombination_cond) = self.value.isr.map_or_else(
-            || (Numeric::zero(), Numeric::zero()),
-            |isr| {
-                let i = recombination_current(v_diode, isr, self.value.nr);
-                let g = recombination_conductance(v_diode, isr, self.value.nr);
-                (i, g)
-            },
-        );
-
-        // Reverse breakdown current (if parameters are specified)
-        let (breakdown_current, breakdown_cond) =
-            if let (Some(bv), Some(ibv)) = (self.value.bv, self.value.ibv) {
-                let i = breakdown_current(v_diode, bv, ibv);
-                let g = breakdown_conductance(v_diode, bv, ibv);
-                (i, g)
-            } else {
-                (Numeric::zero(), Numeric::zero())
-            };
-
-        // Total current and conductance = diffusion + recombination + breakdown
-        let total_current = forward_current + recombination_current + breakdown_current;
-        let total_cond = forward_cond + recombination_cond + breakdown_cond;
-
-        // Newton-Raphson companion model: I_eq = I(v) - G(v) * v.
-        // The MNA system solves A·x = b with F(x) = A·x - b, so the
-        // linearized row is g·v = -I_eq: stamp -I_eq.
-        let ca = total_cond.mul_add(v_diode, -total_current);
-        let cc = total_cond.mul_add(-v_diode, total_current);
-
-        // Use terminal_utils for clean terminal matching
-        match_two_terminal(
-            self.a_idx(),
-            self.c_idx(),
-            |a_idx, c_idx| Pairs::new(&[(a_idx, ca), (c_idx, cc)]),
-            |a_idx| Pairs::new(&[(a_idx, ca)]),
-            |c_idx| Pairs::new(&[(c_idx, cc)]),
-            || Pairs::new(&[]),
-        )
+        self.nonlinear_stamps(x_vec).1
     }
 
     pub fn a_idx(&self) -> Option<usize> {

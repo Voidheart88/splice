@@ -19,6 +19,8 @@
 
 use std::marker::PhantomData;
 
+use num::Zero;
+
 use super::{Solver, SolverError};
 use crate::spot::{ComplexNumeric, Numeric};
 
@@ -129,14 +131,42 @@ impl LinearSystem {
         self.vars
     }
 
+    /// Reset to an empty system for `vars` unknowns, keeping all capacity.
+    pub fn reset(&mut self, vars: usize) {
+        self.vars = vars;
+        self.a.clear();
+        self.b.clear();
+        self.cplx_a.clear();
+        self.cplx_b.clear();
+    }
+
+    /// Copy all entries from `other`, keeping this system's capacity.
+    pub fn copy_from(&mut self, other: &Self) {
+        self.reset(other.vars);
+        self.a.extend_from_slice(&other.a);
+        self.b.extend_from_slice(&other.b);
+        self.cplx_a.extend_from_slice(&other.cplx_a);
+        self.cplx_b.extend_from_slice(&other.cplx_b);
+    }
+
     /// Stamp one real matrix entry.
     pub fn stamp_a(&mut self, triplet: (usize, usize, Numeric)) {
         self.a.push(triplet);
     }
 
+    /// Stamp several real matrix entries.
+    pub fn stamp_a_entries(&mut self, triplets: &[(usize, usize, Numeric)]) {
+        self.a.extend_from_slice(triplets);
+    }
+
     /// Stamp one real right-hand-side entry.
     pub fn stamp_b(&mut self, pair: (usize, Numeric)) {
         self.b.push(pair);
+    }
+
+    /// Stamp several real right-hand-side entries.
+    pub fn stamp_b_entries(&mut self, pairs: &[(usize, Numeric)]) {
+        self.b.extend_from_slice(pairs);
     }
 
     /// Stamp one complex matrix entry.
@@ -201,13 +231,23 @@ impl LinearSystem {
     /// function needs no solver state.
     #[must_use]
     pub fn residual_norm(&self, x: &[Numeric]) -> Numeric {
-        let mut residual = vec![0.0; self.vars];
+        let mut residual = vec![Numeric::zero(); self.vars];
+        self.residual_norm_with_scratch(x, &mut residual)
+    }
+
+    /// L2 norm of the residual using a caller-provided scratch buffer.
+    ///
+    /// The buffer must hold at least [`Self::vars`] entries; it is
+    /// overwritten. Reusing it keeps the Newton loop allocation-free.
+    #[must_use]
+    pub fn residual_norm_with_scratch(&self, x: &[Numeric], scratch: &mut [Numeric]) -> Numeric {
+        scratch.fill(Numeric::zero());
         self.a.iter().for_each(|&(row, col, value)| {
-            residual[row] = value.mul_add(x[col], residual[row]);
+            scratch[row] = value.mul_add(x[col], scratch[row]);
         });
         self.b
             .iter()
-            .for_each(|&(row, value)| residual[row] -= value);
-        residual.iter().map(|r| r * r).sum::<Numeric>().sqrt()
+            .for_each(|&(row, value)| scratch[row] -= value);
+        scratch.iter().map(|r| r * r).sum::<Numeric>().sqrt()
     }
 }

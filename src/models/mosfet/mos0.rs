@@ -6,6 +6,13 @@ use super::super::*;
 use crate::frontends::spice::ModelParams;
 use crate::models::terminal_utils::match_two_terminal;
 
+/// Maximum Jacobian entries of one MOSFET: 3 channel blocks x 4 plus 5
+/// capacitance blocks x 4.
+const MAX_MOS_TRIPLES: usize = 32;
+
+/// Maximum companion-current entries of one MOSFET (drain, source, gate, bulk).
+const MAX_MOS_PAIRS: usize = 4;
+
 /// MOSFET channel type
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub enum ChannelType {
@@ -189,6 +196,24 @@ impl Default for Mos0Options {
             tnom: 300.15, // Default TNOM (27°C in Kelvin)
         }
     }
+}
+
+/// MOSFET evaluation at one bias point: terminal voltages and channel
+/// current/conductances from a single LEVEL-dependent computation.
+#[derive(Debug, Clone, Copy)]
+struct MosEvaluation {
+    g_voltage: Numeric,
+    s_voltage: Numeric,
+    d_voltage: Numeric,
+    b_voltage: Numeric,
+    v_gs: Numeric,
+    v_bs: Numeric,
+    v_gd: Numeric,
+    v_bd: Numeric,
+    i_ds: Numeric,
+    g_ds: Numeric,
+    g_m: Numeric,
+    g_mb: Numeric,
 }
 
 impl Mos0Bundle {
@@ -432,12 +457,17 @@ impl Mos0Bundle {
 
     /// Returns a reference to the triples representing matrix A.
     /// Implements complete MOSFET model with LEVEL switching and capacitance stamping.
-    pub fn triples(&self, x_vec: &[Numeric]) -> Triples<Numeric, 20> {
+    pub fn triples(&self, x_vec: &[Numeric]) -> Triples<Numeric, MAX_MOS_TRIPLES> {
         // Check AC mode first
         if let Some(params) = &self.ac_mode {
             return self.ac_triples_numeric(params);
         }
 
+        self.triples_from(&self.evaluate(x_vec))
+    }
+
+    /// Evaluates channel and junction voltages at the solution `x_vec`.
+    fn evaluate(&self, x_vec: &[Numeric]) -> MosEvaluation {
         let opts = &self.options;
         let level = opts.level as i32;
 
@@ -450,8 +480,9 @@ impl Mos0Bundle {
         let v_ds = d_voltage - s_voltage;
         let v_bs = b_voltage - s_voltage;
         let v_gd = g_voltage - d_voltage;
+        let v_bd = b_voltage - d_voltage;
 
-        // Compute threshold voltage with body effect
+        // Threshold voltage with body effect
         let vth = opts.gamma.map_or(opts.vt0, |gamma| {
             let phi = opts.phi;
             let sqrt_phi = phi.sqrt();
@@ -463,42 +494,83 @@ impl Mos0Bundle {
         let kp = opts.effective_kp();
         let lambda = opts.lambda.unwrap_or(0.0);
 
-        // LEVEL-dependent current model (only conductances used in triples)
-        let (_, g_ds, g_m, g_mb) = match level {
+        // LEVEL-dependent channel current and conductances
+        let (i_ds, g_ds, g_m, g_mb) = match level {
             1 => self.level1_current(v_gs_eff, v_ds, kp, lambda),
             2 => self.level2_current(v_gs_eff, v_ds, v_bs, kp, lambda, opts),
             3 => self.level3_current(v_gs_eff, v_ds, v_bs, kp, lambda, opts),
             _ => self.level1_current(v_gs_eff, v_ds, kp, lambda),
         };
 
-        // Compute capacitances for AC/transient analysis
-        let (cgs, cgd, cgb, cbd, cbs) = self.capacitances(v_gs, v_gd, v_bs, v_bs);
+        MosEvaluation {
+            g_voltage,
+            s_voltage,
+            d_voltage,
+            b_voltage,
+            v_gs,
+            v_bs,
+            v_gd,
+            v_bd,
+            i_ds,
+            g_ds,
+            g_m,
+            g_mb,
+        }
+    }
 
-        // Build triples matrix
-        let mut triples = Vec::new();
+    /// Returns the Jacobian and companion-current stamps from one evaluation.
+    ///
+    /// In AC mode only the small-signal Jacobian is meaningful, so the pairs
+    /// are empty.
+    pub fn nonlinear_stamps(
+        &self,
+        x_vec: &[Numeric],
+    ) -> (Triples<Numeric, MAX_MOS_TRIPLES>, Pairs<Numeric, 4>) {
+        if let Some(params) = &self.ac_mode {
+            return (self.ac_triples_numeric(params), Pairs::new(&[]));
+        }
+        let eval = self.evaluate(x_vec);
+        (self.triples_from(&eval), self.pairs_from(&eval))
+    }
+
+    /// Builds the Jacobian stamps for an evaluated bias point.
+    fn triples_from(&self, eval: &MosEvaluation) -> Triples<Numeric, MAX_MOS_TRIPLES> {
+        let (g_ds, g_m, g_mb) = (eval.g_ds, eval.g_m, eval.g_mb);
+
+        // Compute capacitances for AC/transient analysis
+        let (cgs, cgd, cgb, cbd, cbs) =
+            self.capacitances(eval.v_gs, eval.v_gd, eval.v_bs, eval.v_bs);
+
+        // Build triples matrix (fixed capacity: no hot-loop allocation)
+        let mut entries = [(0usize, 0usize, Numeric::zero()); MAX_MOS_TRIPLES];
+        let mut n = 0usize;
+        let mut push = |row: usize, col: usize, value: Numeric| {
+            entries[n] = (row, col, value);
+            n += 1;
+        };
 
         // Drain-source conductance (g_ds)
         if let (Some(d), Some(s)) = (self.d_idx(), self.s_idx()) {
-            triples.push((d, d, g_ds));
-            triples.push((s, s, g_ds));
-            triples.push((d, s, -g_ds));
-            triples.push((s, d, -g_ds));
+            push(d, d, g_ds);
+            push(s, s, g_ds);
+            push(d, s, -g_ds);
+            push(s, d, -g_ds);
         }
 
         // VCCS: gm × V_gs (gate to drain-source)
         if let (Some(d), Some(s), Some(g)) = (self.d_idx(), self.s_idx(), self.g_idx()) {
-            triples.push((d, g, g_m));
-            triples.push((d, s, -g_m));
-            triples.push((s, g, -g_m));
-            triples.push((s, s, g_m));
+            push(d, g, g_m);
+            push(d, s, -g_m);
+            push(s, g, -g_m);
+            push(s, s, g_m);
         }
 
         // Body transconductance: gmb × V_bs (bulk to drain-source)
         if let (Some(d), Some(s), Some(b)) = (self.d_idx(), self.s_idx(), self.b_idx()) {
-            triples.push((d, b, g_mb));
-            triples.push((d, s, -g_mb));
-            triples.push((s, b, -g_mb));
-            triples.push((s, s, g_mb));
+            push(d, b, g_mb);
+            push(d, s, -g_mb);
+            push(s, b, -g_mb);
+            push(s, s, g_mb);
         }
 
         // Capacitance stamping (for AC analysis, sC becomes jωC)
@@ -506,30 +578,30 @@ impl Mos0Bundle {
         if let (Some(g), Some(s)) = (self.g_idx(), self.s_idx()) {
             // Cgs between gate and source
             if cgs > 1e-18 {
-                triples.push((g, g, cgs));
-                triples.push((s, s, cgs));
-                triples.push((g, s, -cgs));
-                triples.push((s, g, -cgs));
+                push(g, g, cgs);
+                push(s, s, cgs);
+                push(g, s, -cgs);
+                push(s, g, -cgs);
             }
         }
 
         if let (Some(g), Some(d)) = (self.g_idx(), self.d_idx()) {
             // Cgd between gate and drain
             if cgd > 1e-18 {
-                triples.push((g, g, cgd));
-                triples.push((d, d, cgd));
-                triples.push((g, d, -cgd));
-                triples.push((d, g, -cgd));
+                push(g, g, cgd);
+                push(d, d, cgd);
+                push(g, d, -cgd);
+                push(d, g, -cgd);
             }
         }
 
         if let (Some(g), Some(b)) = (self.g_idx(), self.b_idx()) {
             // Cgb between gate and bulk
             if cgb > 1e-18 {
-                triples.push((g, g, cgb));
-                triples.push((b, b, cgb));
-                triples.push((g, b, -cgb));
-                triples.push((b, g, -cgb));
+                push(g, g, cgb);
+                push(b, b, cgb);
+                push(g, b, -cgb);
+                push(b, g, -cgb);
             }
         }
 
@@ -537,24 +609,24 @@ impl Mos0Bundle {
         if let (Some(b), Some(d)) = (self.b_idx(), self.d_idx()) {
             // Cbd between bulk and drain
             if cbd > 1e-18 {
-                triples.push((b, b, cbd));
-                triples.push((d, d, cbd));
-                triples.push((b, d, -cbd));
-                triples.push((d, b, -cbd));
+                push(b, b, cbd);
+                push(d, d, cbd);
+                push(b, d, -cbd);
+                push(d, b, -cbd);
             }
         }
 
         if let (Some(b), Some(s)) = (self.b_idx(), self.s_idx()) {
             // Cbs between bulk and source
             if cbs > 1e-18 {
-                triples.push((b, b, cbs));
-                triples.push((s, s, cbs));
-                triples.push((b, s, -cbs));
-                triples.push((s, b, -cbs));
+                push(b, b, cbs);
+                push(s, s, cbs);
+                push(b, s, -cbs);
+                push(s, b, -cbs);
             }
         }
 
-        Triples::new(&triples)
+        Triples::new(&entries[..n])
     }
 
     /// Smooth Shichman-Hodges channel current and conductances.
@@ -683,7 +755,7 @@ impl Mos0Bundle {
     /// Models the MOSFET as:
     /// - Drain-source conductance gds
     /// - VCCS from gate-source to drain-source with transconductance gm
-    fn ac_triples_numeric(&self, params: &MOSFETACParams) -> Triples<Numeric, 20> {
+    fn ac_triples_numeric(&self, params: &MOSFETACParams) -> Triples<Numeric, MAX_MOS_TRIPLES> {
         let gds = params.gds;
         let gm = params.gm;
 
@@ -790,52 +862,14 @@ impl Mos0Bundle {
     /// - Bulk junction diode currents
     /// - Capacitance companion currents
     pub fn pairs(&self, x_vec: &[Numeric]) -> Pairs<Numeric, 4> {
+        self.pairs_from(&self.evaluate(x_vec))
+    }
+
+    /// Builds the companion-current stamps for an evaluated bias point.
+    fn pairs_from(&self, eval: &MosEvaluation) -> Pairs<Numeric, 4> {
         let opts = &self.options;
-        let level = opts.level as i32;
-
-        let g_voltage = self.g_idx().map_or_else(Numeric::zero, |idx| x_vec[idx]);
-        let s_voltage = self.s_idx().map_or_else(Numeric::zero, |idx| x_vec[idx]);
-        let d_voltage = self.d_idx().map_or_else(Numeric::zero, |idx| x_vec[idx]);
-        let b_voltage = self.b_idx().map_or_else(Numeric::zero, |idx| x_vec[idx]);
-
-        let v_gs = g_voltage - s_voltage;
-        let v_ds = d_voltage - s_voltage;
-        let v_bs = b_voltage - s_voltage;
-        let v_bd = b_voltage - d_voltage;
-
-        // Compute threshold voltage
-        let vth = opts.gamma.map_or(opts.vt0, |gamma| {
-            let phi = opts.phi;
-            let sqrt_phi = phi.sqrt();
-            let sqrt_phi_vbs = (phi - v_bs).max(0.01).sqrt();
-            gamma.mul_add(sqrt_phi_vbs - sqrt_phi, opts.vt0)
-        });
-
-        let v_gs_eff = v_gs - vth;
-        let kp = opts.effective_kp();
-        let lambda = opts.lambda.unwrap_or(0.0);
-
-        // LEVEL-dependent channel current
-        let i_ds = match level {
-            1 => {
-                let (i, _, _, _) = self.level1_current(v_gs_eff, v_ds, kp, lambda);
-                i
-            }
-            2 => {
-                let (i, _, _, _) = self.level2_current(v_gs_eff, v_ds, v_bs, kp, lambda, opts);
-                i
-            }
-            3 => {
-                // LEVEL=3: semi-empirical short-channel model
-                let res = self.level3_current(v_gs_eff, v_ds, v_bs, kp, lambda, opts);
-                let (i, _, _, _) = res;
-                i
-            }
-            _ => {
-                let (i, _, _, _) = self.level1_current(v_gs_eff, v_ds, kp, lambda);
-                i
-            }
-        };
+        let (v_bs, v_bd) = (eval.v_bs, eval.v_bd);
+        let (i_ds, g_ds, g_m, g_mb) = (eval.i_ds, eval.g_ds, eval.g_m, eval.g_mb);
 
         // Junction diode currents (bulk-drain and bulk-source)
         let vt = 0.026; // Thermal voltage
@@ -873,26 +907,21 @@ impl Mos0Bundle {
         // Gate has zero DC current (capacitive only)
         // Bulk has only junction diode currents
 
-        // Compute channel current companion model
-        let (_, g_ds, g_m, g_mb) = match level {
-            1 => self.level1_current(v_gs_eff, v_ds, kp, lambda),
-            2 => self.level2_current(v_gs_eff, v_ds, v_bs, kp, lambda, opts),
-            3 => self.level3_current(v_gs_eff, v_ds, v_bs, kp, lambda, opts),
-            _ => self.level1_current(v_gs_eff, v_ds, kp, lambda),
-        };
-
         // Total source conductance
         let g_s = g_ds + g_m + g_mb;
 
         // I_eq for drain: I_ds - (g_ds*v_d + g_m*v_g + g_mb*v_b - g_s*v_s)
-        let i_ds_eq = i_ds
-            - g_s.mul_add(
-                -s_voltage,
-                g_mb.mul_add(b_voltage, g_m.mul_add(g_voltage, g_ds * d_voltage)),
-            );
+        let channel_term = g_m.mul_add(eval.g_voltage, g_ds * eval.d_voltage);
+        let bulk_term = g_mb.mul_add(eval.b_voltage, channel_term);
+        let i_ds_eq = i_ds - g_s.mul_add(-eval.s_voltage, bulk_term);
 
         // Build pairs based on terminal configuration
-        let mut pairs = Vec::new();
+        let mut entries = [(0usize, Numeric::zero()); MAX_MOS_PAIRS];
+        let mut n = 0usize;
+        let mut push = |node: usize, value: Numeric| {
+            entries[n] = (node, value);
+            n += 1;
+        };
 
         // Drain current: -I_ds_eq - I_bd_eq
         if let Some(d) = self.d_idx() {
@@ -900,7 +929,7 @@ impl Mos0Bundle {
             if self.b_idx().is_some() {
                 i_d -= ieq_bd;
             }
-            pairs.push((d, i_d));
+            push(d, i_d);
         }
 
         // Source current: +I_ds_eq - I_bs_eq
@@ -909,21 +938,21 @@ impl Mos0Bundle {
             if self.b_idx().is_some() {
                 i_s -= ieq_bs;
             }
-            pairs.push((s, i_s));
+            push(s, i_s);
         }
 
         // Gate current: ZERO (no DC current into gate - purely capacitive)
         if let Some(g) = self.g_idx() {
-            pairs.push((g, Numeric::zero()));
+            push(g, Numeric::zero());
         }
 
         // Bulk current: only junction diode companion currents
         if let Some(b) = self.b_idx() {
             let i_b = ieq_bd + ieq_bs;
-            pairs.push((b, i_b));
+            push(b, i_b);
         }
 
-        Pairs::new(&pairs)
+        Pairs::new(&entries[..n])
     }
 
     pub fn g_idx(&self) -> Option<usize> {

@@ -371,6 +371,56 @@ macro_rules! element_dispatch {
     };
 }
 
+/// Stamp contributions of one element: matrix (A) entries and right-hand
+/// side (b) entries.
+///
+/// Fixed-capacity, so stamping never allocates in the Newton hot loop.
+/// Both parts come from a single model evaluation, so work shared between the
+/// Jacobian and the companion currents is done only once.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct Stamps {
+    triples: Triples<Numeric, MAX_STAMP_TRIPLES>,
+    pairs: Pairs<Numeric, MAX_STAMP_PAIRS>,
+}
+
+/// Maximum matrix entries one element stamps (MOSFET nonlinear stamps).
+const MAX_STAMP_TRIPLES: usize = 32;
+/// Maximum right-hand-side entries one element stamps.
+const MAX_STAMP_PAIRS: usize = 4;
+
+impl Stamps {
+    /// Build stamps from fixed-size model contributions.
+    fn new<const TN: usize, const PN: usize>(
+        (triples, pairs): (Triples<Numeric, TN>, Pairs<Numeric, PN>),
+    ) -> Self {
+        Self {
+            triples: Triples::new(triples.as_slice()),
+            pairs: Pairs::new(pairs.as_slice()),
+        }
+    }
+
+    /// Combine optional fixed-size parts; `None` when both are absent.
+    fn from_parts<const TN: usize, const PN: usize>(
+        triples: Option<Triples<Numeric, TN>>,
+        pairs: Option<Pairs<Numeric, PN>>,
+    ) -> Option<Self> {
+        (triples.is_some() || pairs.is_some()).then(|| Self {
+            triples: triples.map_or_else(|| Triples::new(&[]), |t| Triples::new(t.as_slice())),
+            pairs: pairs.map_or_else(|| Pairs::new(&[]), |p| Pairs::new(p.as_slice())),
+        })
+    }
+
+    /// Matrix entries.
+    pub fn triples(&self) -> &[(usize, usize, Numeric)] {
+        self.triples.as_slice()
+    }
+
+    /// Right-hand-side entries.
+    pub fn pairs(&self) -> &[(usize, Numeric)] {
+        self.pairs.as_slice()
+    }
+}
+
 impl Element {
     /// Returns the constant triples of the element, if applicable.
     pub(crate) fn get_constant_triples(&self) -> Option<Triples<Numeric, 16>> {
@@ -434,41 +484,56 @@ impl Element {
         }
     }
 
-    /// Returns the nonlinear triples. Nonlinear Triples are dependent on Vector x.
-    pub(crate) fn get_nonlinear_triples(
+    /// Returns the constant stamp contributions, evaluated once.
+    pub(crate) fn get_constant_stamps(&self) -> Option<Stamps> {
+        Stamps::from_parts(self.get_constant_triples(), self.get_constant_pairs())
+    }
+
+    /// Returns the time-variant stamp contributions, evaluated once.
+    pub(crate) fn get_time_variant_stamps(
         &self,
-        x_vec: &[Numeric],
-    ) -> Option<Vec<(usize, usize, Numeric)>> {
-        fn to_vec<const N: usize>(t: Triples<Numeric, N>) -> Vec<(usize, usize, Numeric)> {
-            t.as_slice().to_vec()
-        }
+        time: Option<&Numeric>,
+        coeffs: &CompanionCoeffs,
+    ) -> Option<Stamps> {
+        Stamps::from_parts(
+            self.get_time_variant_triples(coeffs),
+            self.get_time_variant_pairs(time, coeffs),
+        )
+    }
+
+    /// Returns the nonlinear stamp contributions, evaluated once.
+    ///
+    /// This is the Newton hot path: models that share work between the
+    /// Jacobian (triples) and the companion currents (pairs) evaluate it only
+    /// once and hand both parts back together.
+    pub(crate) fn get_nonlinear_stamps(&self, x_vec: &[Numeric]) -> Option<Stamps> {
         match self {
-            Self::Diode(ele) => Some(to_vec(ele.triples(x_vec))),
-            Self::Mos0(ele) => Some(to_vec(ele.triples(x_vec))),
-            Self::Bjt0(ele) => Some(to_vec(ele.triples(x_vec))),
-            Self::Bjt1(ele) => Some(to_vec(ele.triples(x_vec))),
-            Self::Jfet0(ele) => Some(to_vec(ele.triples(x_vec))),
-            Self::Sw(ele) => Some(to_vec(ele.triples(x_vec))), // Sw computes control voltage internally
-            Self::Csw(ele) => Some(to_vec(ele.triples(x_vec))), // Csw resolves control branch current
+            Self::Diode(ele) => Some(Stamps::new(ele.nonlinear_stamps(x_vec))),
+            Self::Mos0(ele) => Some(Stamps::new(ele.nonlinear_stamps(x_vec))),
+            Self::Bjt0(ele) => Some(Stamps::new(ele.nonlinear_stamps(x_vec))),
+            Self::Bjt1(ele) => Some(Stamps::new(ele.nonlinear_stamps(x_vec))),
+            Self::Jfet0(ele) => Some(Stamps::new(ele.nonlinear_stamps(x_vec))),
+            Self::Sw(ele) => Some(Stamps::new(ele.nonlinear_stamps(x_vec))),
+            Self::Csw(ele) => Some(Stamps::new(ele.nonlinear_stamps(x_vec))),
             _ => None,
         }
     }
 
+    /// Returns the nonlinear triples. Nonlinear Triples are dependent on Vector x.
+    #[cfg(test)]
+    pub(crate) fn get_nonlinear_triples(
+        &self,
+        x_vec: &[Numeric],
+    ) -> Option<Vec<(usize, usize, Numeric)>> {
+        self.get_nonlinear_stamps(x_vec)
+            .map(|stamps| stamps.triples().to_vec())
+    }
+
     /// Returns the nonlinear pairs of the element, if applicable.
+    #[cfg(test)]
     pub(crate) fn get_nonlinear_pairs(&self, x_vec: &[Numeric]) -> Option<Vec<(usize, Numeric)>> {
-        fn to_vec<const N: usize>(p: Pairs<Numeric, N>) -> Vec<(usize, Numeric)> {
-            p.as_slice().to_vec()
-        }
-        match self {
-            Self::Diode(ele) => Some(to_vec(ele.pairs(x_vec))),
-            Self::Mos0(ele) => Some(to_vec(ele.pairs(x_vec))),
-            Self::Bjt0(ele) => Some(to_vec(ele.pairs(x_vec))),
-            Self::Bjt1(ele) => Some(to_vec(ele.pairs(x_vec))),
-            Self::Jfet0(ele) => Some(to_vec(ele.pairs(x_vec))),
-            Self::Sw(ele) => Some(to_vec(ele.pairs())), // Sw computes control voltage internally
-            Self::Csw(ele) => Some(to_vec(ele.pairs())), // conductance-only switch: I_eq = 0
-            _ => None,
-        }
+        self.get_nonlinear_stamps(x_vec)
+            .map(|stamps| stamps.pairs().to_vec())
     }
 
     /// Checks if the element is nonlinear.

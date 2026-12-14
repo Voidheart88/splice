@@ -224,6 +224,14 @@ impl SwBundle {
             || Triples::new(&[]),
         )
     }
+
+    /// Returns the Jacobian and companion-current stamps.
+    ///
+    /// The companion currents of the switch are zero (pure conductance), so
+    /// only the conductance needs the solution.
+    pub fn nonlinear_stamps(&self, x_vec: &[Numeric]) -> (Triples<Numeric, 4>, Pairs<Numeric, 2>) {
+        (self.triples(x_vec), self.pairs())
+    }
 }
 
 /// Current-controlled switch bundle
@@ -403,5 +411,13 @@ impl CswBundle {
             |n2| Triples::new(&[(n2, n2, g)]),
             || Triples::new(&[]),
         )
+    }
+
+    /// Returns the Jacobian and companion-current stamps.
+    ///
+    /// The companion currents of the switch are zero (pure conductance), so
+    /// only the conductance needs the solution.
+    pub fn nonlinear_stamps(&self, x_vec: &[Numeric]) -> (Triples<Numeric, 4>, Pairs<Numeric, 2>) {
+        (self.triples(x_vec), self.pairs())
     }
 }

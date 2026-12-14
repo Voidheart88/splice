@@ -144,6 +144,32 @@ impl Default for Bjt0Options {
     }
 }
 
+/// Junction evaluation of the Ebers-Moll BJT at one bias point
+/// (NPN-normalized; polarity is applied when stamping).
+#[derive(Debug, Clone, Copy)]
+struct BjtEvaluation {
+    /// Base-emitter junction voltage (normalized).
+    v_be: Numeric,
+    /// Base-collector junction voltage (normalized).
+    v_bc: Numeric,
+    /// B-E diode current.
+    i_be: Numeric,
+    /// B-C diode current.
+    i_bc: Numeric,
+    /// B-E diffusion conductance.
+    g_be: Numeric,
+    /// B-C diffusion conductance.
+    g_bc: Numeric,
+    /// B-E leakage current.
+    i_le_be: Numeric,
+    /// B-C leakage current.
+    i_le_bc: Numeric,
+    /// B-E leakage conductance.
+    g_le_be: Numeric,
+    /// B-C leakage conductance.
+    g_le_bc: Numeric,
+}
+
 /// Conductance derivatives for the Ebers-Moll BJT model.
 #[derive(Debug, Clone, Copy)]
 struct BjtConductances {
@@ -557,14 +583,8 @@ impl Bjt0Bundle {
         BJTACParams { gm, gpi, go }
     }
 
-    /// Returns NR Jacobian stamps for Ebers-Moll BJT (supports both NPN and PNP).
-    pub fn triples(&self, x_vec: &[Numeric]) -> Triples<Numeric, 16> {
-        // Check for AC mode first
-        if let Some(params) = &self.ac_mode {
-            return self.ac_triples(params);
-        }
-
-        // Nonlinear mode: Ebers-Moll with NPN/PNP support
+    /// Evaluates both junction diodes at the solution `x_vec`.
+    fn evaluate(&self, x_vec: &[Numeric]) -> BjtEvaluation {
         use num::Zero;
 
         let sign = self.value.transistor_type.sign();
@@ -577,43 +597,74 @@ impl Bjt0Bundle {
         let v_bc = (v_base - v_collector) * sign;
 
         let is = self.value.is;
-        let n = self.value.n;
-        let beta = self.value.beta;
-        let vt = n * UT;
+        let vt = self.value.n * UT;
 
-        let (g_be, g_bc) = {
-            let gbe = if v_be > crate::spot::BJT_MIN_JUNCTION_VOLTAGE {
-                is * Numeric::exp((v_be / vt).min(MAX_JUNCTION_EXPONENT)) / vt
+        // Diffusion current and conductance of one junction.
+        let junction = |v: Numeric| {
+            if v > crate::spot::BJT_MIN_JUNCTION_VOLTAGE {
+                let e = Numeric::exp((v / vt).min(MAX_JUNCTION_EXPONENT));
+                (is * (e - Numeric::one()) * sign, is * e / vt)
             } else {
-                is / vt
-            };
-            let gbc = if v_bc > crate::spot::BJT_MIN_JUNCTION_VOLTAGE {
-                is * Numeric::exp((v_bc / vt).min(MAX_JUNCTION_EXPONENT)) / vt
-            } else {
-                is / vt
-            };
-            (gbe, gbc)
+                (Numeric::zero(), is / vt)
+            }
         };
+        let (i_be, g_be) = junction(v_be);
+        let (i_bc, g_bc) = junction(v_bc);
 
-        // Add leakage conductances (if parameters specified)
-        let g_le_be = self.value.ise.map_or_else(Numeric::zero, |ise| {
-            be_leakage_conductance(v_be, ise, self.value.ne)
-        });
-        let g_le_bc = self.value.isc.map_or_else(Numeric::zero, |isc| {
-            bc_leakage_conductance(v_bc, isc, self.value.nc)
-        });
+        // Leakage diodes (if parameters specified)
+        let (i_le_be, g_le_be) = be_leakage(v_be, self.value.ise, self.value.ne);
+        let (i_le_bc, g_le_bc) = bc_leakage(v_bc, self.value.isc, self.value.nc);
+
+        BjtEvaluation {
+            v_be,
+            v_bc,
+            i_be,
+            i_bc,
+            g_be,
+            g_bc,
+            i_le_be,
+            i_le_bc,
+            g_le_be,
+            g_le_bc,
+        }
+    }
+
+    /// Returns the Jacobian and companion-current stamps from one evaluation.
+    ///
+    /// In AC mode only the small-signal Jacobian is meaningful, so the pairs
+    /// are empty.
+    pub fn nonlinear_stamps(&self, x_vec: &[Numeric]) -> (Triples<Numeric, 16>, Pairs<Numeric, 3>) {
+        if let Some(params) = &self.ac_mode {
+            return (self.ac_triples(params), Pairs::new(&[]));
+        }
+        let eval = self.evaluate(x_vec);
+        (self.triples_from(&eval), self.pairs_from(&eval))
+    }
+
+    /// Returns NR Jacobian stamps for Ebers-Moll BJT (supports both NPN and PNP).
+    pub fn triples(&self, x_vec: &[Numeric]) -> Triples<Numeric, 16> {
+        // Check for AC mode first
+        if let Some(params) = &self.ac_mode {
+            return self.ac_triples(params);
+        }
+
+        self.triples_from(&self.evaluate(x_vec))
+    }
+
+    /// Jacobian stamps for an evaluated bias point.
+    fn triples_from(&self, eval: &BjtEvaluation) -> Triples<Numeric, 16> {
+        use num::Zero;
 
         // KCL with currents into nodes:
         // Use standard Ebers-Moll: Icc=Is(exp(Vbe/Vt)-1), Iec=Is(exp(Vbc/Vt)-1)
         // Ib = Icc/beta + Iec/br + I_le_be + I_le_bc
-        let br = self.value.br;
         let cond = BjtConductances {
-            beta,
-            br,
-            gcc: g_be,
-            gec: g_bc,
-            gle_be: g_le_be,
-            gle_bc: g_le_bc,
+            beta: self.value.beta,
+            br: self.value.br,
+            gcc: eval.g_be,
+            gec: eval.g_bc,
+            gle_be: eval.g_le_be,
+            gle_bc: eval.g_le_bc,
         };
 
         match_three_terminal(self.b_idx(), self.c_idx(), self.e_idx())
@@ -670,40 +721,19 @@ impl Bjt0Bundle {
     /// Returns Newton-Raphson RHS companion current sources for the Ebers-Moll BJT (NPN/PNP).
     /// Uses Ieq = I(v) - G(v)*v for each nonlinear element.
     pub fn pairs(&self, x_vec: &[Numeric]) -> Pairs<Numeric, 3> {
-        use num::Zero;
+        self.pairs_from(&self.evaluate(x_vec))
+    }
 
-        let sign = self.value.transistor_type.sign();
-        let v_base = self.b_idx().map_or_else(Numeric::zero, |idx| x_vec[idx]);
-        let v_collector = self.c_idx().map_or_else(Numeric::zero, |idx| x_vec[idx]);
-        let v_emitter = self.e_idx().map_or_else(Numeric::zero, |idx| x_vec[idx]);
-
-        // For PNP: V_BE and V_BC are negative when forward-biased
-        let v_be = (v_base - v_emitter) * sign;
-        let v_bc = (v_base - v_collector) * sign;
-
-        let is = self.value.is;
-        let n = self.value.n;
-        let beta = self.value.beta;
-        let vt = n * UT;
-
-        let (i_be, g_be) = if v_be > crate::spot::BJT_MIN_JUNCTION_VOLTAGE {
-            let e = Numeric::exp((v_be / vt).min(MAX_JUNCTION_EXPONENT));
-            (is * (e - Numeric::one()) * sign, is * e / vt)
-        } else {
-            (Numeric::zero(), is / vt)
-        };
-        let (i_bc, g_bc) = if v_bc > crate::spot::BJT_MIN_JUNCTION_VOLTAGE {
-            let e = Numeric::exp((v_bc / vt).min(MAX_JUNCTION_EXPONENT));
-            (is * (e - Numeric::one()) * sign, is * e / vt)
-        } else {
-            (Numeric::zero(), is / vt)
-        };
-
-        // Add leakage currents (if parameters specified)
-        let (i_le_be, g_le_be) = be_leakage(v_be, self.value.ise, self.value.ne);
-        let (i_le_bc, g_le_bc) = bc_leakage(v_bc, self.value.isc, self.value.nc);
+    /// Companion-current stamps for an evaluated bias point.
+    fn pairs_from(&self, eval: &BjtEvaluation) -> Pairs<Numeric, 3> {
+        let (v_be, v_bc) = (eval.v_be, eval.v_bc);
+        let (i_be, i_bc) = (eval.i_be, eval.i_bc);
+        let (g_be, g_bc) = (eval.g_be, eval.g_bc);
+        let (i_le_be, i_le_bc) = (eval.i_le_be, eval.i_le_bc);
+        let (g_le_be, g_le_bc) = (eval.g_le_be, eval.g_le_bc);
 
         // Full Ebers-Moll with forward and reverse beta
+        let beta = self.value.beta;
         let br = self.value.br;
         let i_ct = beta * i_be; // Forward transport current
         let i_et = br * i_bc; // Reverse transport current

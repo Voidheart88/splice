@@ -6,7 +6,7 @@ use crate::sim::SimulatorError;
 use crate::sim::integration::CompanionCoeffs;
 use crate::sim::newton_armijo::{ArmijoParameters, NewtonArmijo};
 use crate::sim::simulation_result::Sim;
-use crate::solver::Solver;
+use crate::solver::{LinearSystem, Solver};
 use crate::spot::*;
 use num::Zero;
 
@@ -77,21 +77,21 @@ impl<SO: Solver> Simulator<SO> {
         // Precompute companion-model coefficients once per timestep
         let coeffs = CompanionCoeffs::for_method(&integration_method, current_timestep);
 
-        // Base system for this timestep: constant + time-variant stamps.
-        // Assembled once and reused across all Newton iterations - only the
-        // nonlinear delta is re-stamped.
-        let base = self.assemble_tran_base(&coeffs, &t);
+        // Base system for this timestep: constant + time-variant stamps,
+        // assembled into a reused buffer.
+        let mut base = crate::solver::LinearSystem::new(self.vars.len());
+        self.assemble_tran_base_into(&coeffs, &t, &mut base);
         let mark = base.mark();
 
         let x_current = if self.has_nonlinear_elements() {
             // Newton-Raphson iteration within each time step with Armijo backtracking
             let armijo_solver = NewtonArmijo::with_parameters(ArmijoParameters::default());
-            armijo_solver.solve_with_strategy(&mut *self, x_prev, VECTOL, move |sim, x| {
-                let mut system = base.clone();
+            let build = |sim: &Self, x: &[Numeric], system: &mut LinearSystem| {
+                system.copy_from(&base);
                 system.truncate(mark);
-                sim.stamp_nonlinear(x, &mut system);
-                system
-            })?
+                sim.stamp_nonlinear(x, system);
+            };
+            armijo_solver.solve_with_strategy(&mut *self, x_prev, VECTOL, build)?
         } else {
             // Linear circuit: a single solve of the base system is exact.
             self.solver.solve(&base)?.to_vec()

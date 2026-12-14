@@ -12,7 +12,7 @@ use crate::sim::SimulatorError;
 use crate::sim::SmallSignalParams;
 use crate::sim::commands::ACMode;
 use crate::sim::simulation_result::Sim;
-use crate::solver::Solver;
+use crate::solver::{LinearSystem, Solver};
 use crate::spot::*;
 
 /// One AC frequency point: frequency and index-keyed complex values.
@@ -75,10 +75,12 @@ impl<SO: Solver> Simulator<SO> {
 
         info!("Run AC analysis on linearized circuit");
 
+        // Reuse one linear system across all frequency points.
+        let mut system = LinearSystem::new(self.vars.len());
         freqs
             .into_iter()
             .map(|freq| {
-                let system = self.assemble_ac(freq);
+                self.assemble_ac_into(freq, &mut system);
                 let x_new = self.solver.solve_cplx(&system)?.to_vec();
                 Ok((freq, Self::add_complex_var_name(x_new)))
             })

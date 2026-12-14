@@ -226,13 +226,16 @@ impl Bjt1Bundle {
         }
     }
 
-    /// Physical terminal currents `[I_b, I_c, I_e]` and Jacobian
-    /// `[[dI/dv_b, dI/dv_c, dI/dv_e]; 3]` at the solution `x_vec`.
+    /// Physical terminal currents `[I_b, I_c, I_e]`, Jacobian
+    /// `[[dI/dv_b, dI/dv_c, dI/dv_e]; 3]` and node voltages at `x_vec`.
     ///
     /// Missing nodes are treated as ground. For PNP the normalized model is
     /// evaluated at negated junction voltages, the currents are negated and
     /// the Jacobian is unchanged (the two sign flips cancel).
-    pub(super) fn terminal_model(&self, x_vec: &[Numeric]) -> ([Numeric; 3], [[Numeric; 3]; 3]) {
+    pub(super) fn terminal_model(
+        &self,
+        x_vec: &[Numeric],
+    ) -> ([Numeric; 3], [[Numeric; 3]; 3], [Numeric; 3]) {
         let sign = self.value.transistor_type.sign();
         let node_v = |node: Option<usize>| node.map_or_else(Numeric::zero, |idx| x_vec[idx]);
         let (v_b, v_c, v_e) = (
@@ -259,7 +262,7 @@ impl Bjt1Bundle {
             ],
         ];
 
-        ([i_b, i_c, i_e], jac)
+        ([i_b, i_c, i_e], jac, [v_b, v_c, v_e])
     }
 
     /// Stamps the sub-matrix of `jac` for the connected terminals.
@@ -267,14 +270,26 @@ impl Bjt1Bundle {
     /// `terminals` maps matrix slots (0 = base, 1 = collector, 2 = emitter)
     /// to node indices.
     fn stamp_block(jac: &[[Numeric; 3]; 3], terminals: &[(usize, usize)]) -> Triples<Numeric, 16> {
-        let mut entries = Vec::with_capacity(terminals.len() * terminals.len());
-        terminals.iter().for_each(|&(row_slot, row_node)| {
-            let row = jac[row_slot];
-            terminals.iter().for_each(|&(col_slot, col_node)| {
-                entries.push((row_node, col_node, row[col_slot]));
-            });
-        });
-        Triples::new(&entries)
+        let n = terminals.len();
+        let entries: [(usize, usize, Numeric); 9] =
+            std::array::from_fn(|i| Self::block_entry(jac, terminals, i));
+        Triples::new(&entries[..n * n])
+    }
+
+    /// Entry of the terminal sub-matrix at flat position `i`.
+    fn block_entry(
+        jac: &[[Numeric; 3]; 3],
+        terminals: &[(usize, usize)],
+        i: usize,
+    ) -> (usize, usize, Numeric) {
+        let n = terminals.len();
+        let pair = (terminals.get(i / n), terminals.get(i % n));
+        match pair {
+            (Some(&(row_slot, row_node)), Some(&(col_slot, col_node))) => {
+                (row_node, col_node, jac[row_slot][col_slot])
+            }
+            _ => (0, 0, Numeric::zero()),
+        }
     }
 
     /// Stamps the Newton companion currents for the connected terminals.
@@ -282,18 +297,23 @@ impl Bjt1Bundle {
     /// `ieq[slot] = I(slot) - Σ_j J(slot, j)·v_j`; the MNA right-hand side
     /// receives `-ieq`.
     fn stamp_rhs(ieq: &[Numeric; 3], terminals: &[(usize, usize)]) -> Pairs<Numeric, 3> {
-        let entries: Vec<(usize, Numeric)> = terminals
-            .iter()
-            .map(|&(slot, node)| (node, -ieq[slot]))
-            .collect();
-        Pairs::new(&entries)
+        let entries: [(usize, Numeric); 3] = std::array::from_fn(|i| {
+            terminals
+                .get(i)
+                .map_or_else(|| (0, Numeric::zero()), |&(slot, node)| (node, -ieq[slot]))
+        });
+        Pairs::new(&entries[..terminals.len()])
     }
 
-    /// Returns the Newton-Raphson Jacobian stamps (Gummel-Poon).
-    pub fn triples(&self, x_vec: &[Numeric]) -> Triples<Numeric, 16> {
-        let (_, jac) = self.terminal_model(x_vec);
-
-        match_three_terminal(self.b_idx(), self.c_idx(), self.e_idx())
+    /// Builds the Jacobian stamps from the terminal Jacobian.
+    fn build_triples(
+        jac: &[[Numeric; 3]; 3],
+        b: Option<usize>,
+        c: Option<usize>,
+        e: Option<usize>,
+    ) -> Triples<Numeric, 16> {
+        let jac = *jac;
+        match_three_terminal(b, c, e)
             .all(move |b, c, e| Self::stamp_block(&jac, &[(0, b), (1, c), (2, e)]))
             .first_second(move |b, c| Self::stamp_block(&jac, &[(0, b), (1, c)]))
             .first_third(move |b, e| Self::stamp_block(&jac, &[(0, b), (2, e)]))
@@ -305,21 +325,15 @@ impl Bjt1Bundle {
             .build()
     }
 
-    /// Returns the Newton-Raphson RHS companion currents (Gummel-Poon).
-    pub fn pairs(&self, x_vec: &[Numeric]) -> Pairs<Numeric, 3> {
-        let (currents, jac) = self.terminal_model(x_vec);
-        let node_v = |node: Option<usize>| node.map_or_else(Numeric::zero, |idx| x_vec[idx]);
-        let v = [
-            node_v(self.b_idx()),
-            node_v(self.c_idx()),
-            node_v(self.e_idx()),
-        ];
-
-        let ieq = std::array::from_fn(|row| {
-            currents[row] - (0..3).map(|col| jac[row][col] * v[col]).sum::<Numeric>()
-        });
-
-        match_three_terminal(self.b_idx(), self.c_idx(), self.e_idx())
+    /// Builds the RHS companion-current stamps from `ieq`.
+    fn build_pairs(
+        ieq: &[Numeric; 3],
+        b: Option<usize>,
+        c: Option<usize>,
+        e: Option<usize>,
+    ) -> Pairs<Numeric, 3> {
+        let ieq = *ieq;
+        match_three_terminal(b, c, e)
             .all(move |b, c, e| Self::stamp_rhs(&ieq, &[(0, b), (1, c), (2, e)]))
             .first_second(move |b, c| Self::stamp_rhs(&ieq, &[(0, b), (1, c)]))
             .first_third(move |b, e| Self::stamp_rhs(&ieq, &[(0, b), (2, e)]))
@@ -329,6 +343,32 @@ impl Bjt1Bundle {
             .third_only(move |e| Self::stamp_rhs(&ieq, &[(2, e)]))
             .none(|| Pairs::new(&[]))
             .build()
+    }
+
+    /// Returns the Jacobian and companion-current stamps from one evaluation.
+    ///
+    /// This is the Newton hot path: the Gummel-Poon equations are evaluated
+    /// once for both the matrix and the right-hand side.
+    pub fn nonlinear_stamps(&self, x_vec: &[Numeric]) -> (Triples<Numeric, 16>, Pairs<Numeric, 3>) {
+        let (currents, jac, v) = self.terminal_model(x_vec);
+        let ieq = std::array::from_fn(|row| {
+            currents[row] - (0..3).map(|col| jac[row][col] * v[col]).sum::<Numeric>()
+        });
+        let (b, c, e) = (self.b_idx(), self.c_idx(), self.e_idx());
+        (
+            Self::build_triples(&jac, b, c, e),
+            Self::build_pairs(&ieq, b, c, e),
+        )
+    }
+
+    /// Returns the Newton-Raphson Jacobian stamps (Gummel-Poon).
+    pub fn triples(&self, x_vec: &[Numeric]) -> Triples<Numeric, 16> {
+        self.nonlinear_stamps(x_vec).0
+    }
+
+    /// Returns the Newton-Raphson RHS companion currents (Gummel-Poon).
+    pub fn pairs(&self, x_vec: &[Numeric]) -> Pairs<Numeric, 3> {
+        self.nonlinear_stamps(x_vec).1
     }
 }
 
