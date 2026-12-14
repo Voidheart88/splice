@@ -4,7 +4,6 @@ use super::{Solver, SolverError};
 use crate::spot::*;
 use num::{Complex, Zero};
 use rsparse::data::{Sprs, Symb, Trpl};
-use rsparse::lusol;
 
 /// A Solver implementation using the `RSparse` library.
 ///
@@ -35,6 +34,8 @@ pub struct RSparseSolver {
     cplx_b_vec: Vec<Numeric>,
     /// The Solution vector `x`.
     cplx_x_vec: Vec<Complex<Numeric>>,
+    /// Work vector for the complex solve (real-valued 2n system).
+    cplx_work: Vec<Numeric>,
 
     //Complex Sparse Matrix Workspace
     cplx_sprs: Sprs<Numeric>,
@@ -52,6 +53,7 @@ impl Solver for RSparseSolver {
         let cplx_a_entries = Vec::new();
         let cplx_b_vec = vec![0.; 2 * vars];
         let cplx_x_vec = vec![ComplexNumeric { re: 0.0, im: 0.0 }; vars];
+        let cplx_work = vec![0.; 2 * vars];
         let cplx_sprs = Sprs::new();
 
         Ok(Self {
@@ -65,6 +67,7 @@ impl Solver for RSparseSolver {
             cplx_a_entries,
             cplx_b_vec,
             cplx_x_vec,
+            cplx_work,
             cplx_sprs,
             cplx_symb: None,
         })
@@ -114,10 +117,24 @@ impl Solver for RSparseSolver {
             self.build_from_entries();
         }
 
+        let tolerance = NUMERIC_EPSILON;
         // Solve in place: b_vec <- solution (rsparse handles permutations
         // internally, same as the complex path below).
         let result = panic::catch_unwind(AssertUnwindSafe(|| {
-            lusol(&self.sprs, &mut self.b_vec, 1, crate::spot::NUMERIC_EPSILON)
+            // Symbolic analysis depends only on the pattern - reuse it.
+            if self.symb.is_none() {
+                self.symb = Some(rsparse::sqr(&self.sprs, 1, false));
+            }
+            let symb = self.symb.as_mut().ok_or(rsparse::Error::NoPivot)?;
+            let numeric = rsparse::lu(&self.sprs, symb, tolerance)?;
+
+            // x = P*b; x = L\x; x = U\x; b = Q*x (the permutations are
+            // `ipvec` from rsparse, re-applied here on cached buffers).
+            Self::apply_inverse_permutation(numeric.pinv.as_deref(), &self.b_vec, &mut self.x_vec);
+            rsparse::lsolve(&numeric.l, &mut self.x_vec);
+            rsparse::usolve(&numeric.u, &mut self.x_vec);
+            Self::apply_inverse_permutation(symb.q.as_deref(), &self.x_vec, &mut self.b_vec);
+            Ok::<(), rsparse::Error>(())
         }));
 
         match result {
@@ -151,14 +168,29 @@ impl Solver for RSparseSolver {
     fn solve_cplx(&mut self) -> Result<&[ComplexNumeric], SolverError> {
         self.update_cplx_from_hashmap();
 
+        let tolerance = NUMERIC_EPSILON;
         // Wrap RSparse LU solve in catch_unwind
         let result = panic::catch_unwind(AssertUnwindSafe(|| {
-            lusol(
-                &self.cplx_sprs,
+            // Symbolic analysis depends only on the pattern - reuse it.
+            if self.cplx_symb.is_none() {
+                self.cplx_symb = Some(rsparse::sqr(&self.cplx_sprs, 1, false));
+            }
+            let symb = self.cplx_symb.as_mut().ok_or(rsparse::Error::NoPivot)?;
+            let numeric = rsparse::lu(&self.cplx_sprs, symb, tolerance)?;
+
+            Self::apply_inverse_permutation(
+                numeric.pinv.as_deref(),
+                &self.cplx_b_vec,
+                &mut self.cplx_work,
+            );
+            rsparse::lsolve(&numeric.l, &mut self.cplx_work);
+            rsparse::usolve(&numeric.u, &mut self.cplx_work);
+            Self::apply_inverse_permutation(
+                symb.q.as_deref(),
+                &self.cplx_work,
                 &mut self.cplx_b_vec,
-                1,
-                crate::spot::NUMERIC_EPSILON,
-            )
+            );
+            Ok::<(), rsparse::Error>(())
         }));
 
         match result {
@@ -172,7 +204,7 @@ impl Solver for RSparseSolver {
             }
         }
 
-        self.cplx_x_vec = self.real_vec_to_complex_vec();
+        self.fill_cplx_solution();
         Ok(&self.cplx_x_vec)
     }
 
@@ -241,13 +273,30 @@ impl Solver for RSparseSolver {
 }
 
 impl RSparseSolver {
-    fn real_vec_to_complex_vec(&self) -> Vec<ComplexNumeric> {
+    /// Applies the inverse permutation `out[perm[k]] = input[k]`
+    /// (a plain copy if `perm` is `None`) - the `ipvec` step of `lusol`.
+    fn apply_inverse_permutation(
+        perm: Option<&[isize]>,
+        input: &[Numeric],
+        output: &mut [Numeric],
+    ) {
+        match perm {
+            Some(perm) => perm
+                .iter()
+                .zip(input.iter())
+                .for_each(|(&index, &value)| output[index as usize] = value),
+            None => output.copy_from_slice(input),
+        }
+    }
+
+    /// Writes the real 2n solution into the complex solution vector.
+    fn fill_cplx_solution(&mut self) {
         let pivot = self.vars;
-        self.cplx_b_vec[..pivot]
-            .iter()
-            .zip(self.cplx_b_vec[pivot..].iter())
-            .map(|(&re, &im)| Complex { re, im })
-            .collect()
+        let (real, imag) = self.cplx_b_vec.split_at(pivot);
+        self.cplx_x_vec
+            .iter_mut()
+            .zip(real.iter().zip(imag.iter()))
+            .for_each(|(out, (&re, &im))| *out = Complex { re, im });
     }
 
     /// Updates the complex sparse workspace from the hashmap
