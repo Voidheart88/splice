@@ -37,7 +37,7 @@ V1 in 0 5
 
     let sim = create_simulation_from_spice(netlist).expect("parse");
     let sim = prepare_simulation(sim, false).expect("prepare");
-    let mut simulator: Simulator<FaerSolver> = Simulator::from(sim);
+    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).unwrap();
     let results = simulator.run().expect("simulate");
 
     let sim_results = SimResults { results };
@@ -82,7 +82,7 @@ V1 in 0 5
 
     let sim = create_simulation_from_spice(netlist).expect("parse");
     let sim = prepare_simulation(sim, false).expect("prepare");
-    let mut simulator: Simulator<FaerSolver> = Simulator::from(sim);
+    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).unwrap();
     let results = simulator.run().expect("simulate");
 
     let sim_results = SimResults { results };
@@ -117,7 +117,7 @@ V1 in 0 5
 
     let sim = create_simulation_from_spice(netlist).expect("parse");
     let sim = prepare_simulation(sim, false).expect("prepare");
-    let mut simulator: Simulator<FaerSolver> = Simulator::from(sim);
+    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).unwrap();
     let results = simulator.run().expect("simulate");
 
     let sim_results = SimResults { results };
@@ -163,7 +163,7 @@ V1 in 0 5
 
     let sim = create_simulation_from_spice(netlist).expect("parse");
     let sim = prepare_simulation(sim, false).expect("prepare");
-    let mut simulator: Simulator<FaerSolver> = Simulator::from(sim);
+    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).unwrap();
     let results = simulator.run().expect("simulate");
 
     let sim_results = SimResults { results };
@@ -206,7 +206,7 @@ V1 in 0 5
 
     let sim = create_simulation_from_spice(netlist).expect("parse");
     let sim = prepare_simulation(sim, false).expect("prepare");
-    let mut simulator: Simulator<FaerSolver> = Simulator::from(sim);
+    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).unwrap();
     let results = simulator.run().expect("simulate");
 
     let sim_results = SimResults { results };
@@ -249,7 +249,7 @@ V1 in 0 5
 
     let sim = create_simulation_from_spice(netlist).expect("parse");
     let sim = prepare_simulation(sim, false).expect("prepare");
-    let mut simulator: Simulator<FaerSolver> = Simulator::from(sim);
+    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).unwrap();
     let results = simulator.run().expect("simulate");
 
     let sim_results = SimResults { results };
@@ -331,7 +331,7 @@ V1 in 0 5
 
     let sim = create_simulation_from_spice(netlist).expect("parse");
     let sim = prepare_simulation(sim, false).expect("prepare");
-    let mut simulator: Simulator<FaerSolver> = Simulator::from(sim);
+    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).unwrap();
     let results = simulator.run().expect("simulate");
 
     let sim_results = SimResults { results };
@@ -374,7 +374,7 @@ V1 in 0 0 AC 1
 
     let sim = create_simulation_from_spice(netlist).expect("parse");
     let sim = prepare_simulation(sim, false).expect("prepare");
-    let mut simulator: Simulator<FaerSolver> = Simulator::from(sim);
+    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).unwrap();
     let results = simulator.run().expect("simulate");
 
     let sim_results = SimResults { results };
@@ -447,7 +447,7 @@ V1 in 0 5
 
     let sim = create_simulation_from_spice(netlist).expect("parse");
     let sim = prepare_simulation(sim, false).expect("prepare");
-    let mut simulator: Simulator<FaerSolver> = Simulator::from(sim);
+    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).unwrap();
     let results = simulator.run().expect("simulate");
 
     let sim_results = SimResults { results };
@@ -490,7 +490,7 @@ V1 in 0 0
 
     let sim = create_simulation_from_spice(netlist).expect("parse");
     let sim = prepare_simulation(sim, false).expect("prepare");
-    let mut simulator: Simulator<FaerSolver> = Simulator::from(sim);
+    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).unwrap();
     let results = simulator.run().expect("simulate");
 
     let sim_results = SimResults { results };
@@ -550,7 +550,7 @@ V1 in 0 5
 
     let sim = create_simulation_from_spice(netlist).expect("parse");
     let sim = prepare_simulation(sim, false).expect("prepare");
-    let mut simulator: Simulator<FaerSolver> = Simulator::from(sim);
+    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).unwrap();
     let results = simulator.run().expect("simulate");
 
     let sim_results = SimResults { results };
@@ -591,7 +591,7 @@ C1 1 2 1u
 
     let sim = create_simulation_from_spice(netlist).expect("parse");
     let sim = prepare_simulation(sim, false).expect("prepare");
-    let mut simulator: Simulator<FaerSolver> = Simulator::from(sim);
+    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).unwrap();
 
     // When: simulation is attempted
     let result = simulator.run();
@@ -631,7 +631,7 @@ D1 1 0
 
     let sim = create_simulation_from_spice(netlist).expect("parse");
     let sim = prepare_simulation(sim, false).expect("prepare");
-    let mut simulator: Simulator<FaerSolver> = Simulator::from(sim);
+    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).unwrap();
 
     // When: simulation is attempted
     let result = simulator.run();
@@ -680,7 +680,7 @@ V1 in 0 5
 
     let sim = create_simulation_from_spice(netlist).expect("parse");
     let sim = prepare_simulation(sim, false).expect("prepare");
-    let mut simulator: Simulator<FaerSolver> = Simulator::from(sim);
+    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).unwrap();
     let results = simulator.run().expect("simulate should succeed");
 
     let sim_results = SimResults { results };
@@ -726,7 +726,7 @@ V1 in 0 5
 
     let sim = create_simulation_from_spice(netlist).expect("parse");
     let sim = prepare_simulation(sim, false).expect("prepare");
-    let mut simulator: Simulator<FaerSolver> = Simulator::from(sim);
+    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).unwrap();
 
     // When: simulation is run
     let result = simulator.run();
@@ -781,7 +781,7 @@ R3 3 0 1000
 
     let sim = create_simulation_from_spice(netlist).expect("parse");
     let sim = prepare_simulation(sim, false).expect("prepare");
-    let mut simulator: Simulator<FaerSolver> = Simulator::from(sim);
+    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).unwrap();
     let results = simulator.run().expect("simulate");
 
     let sim_results = SimResults { results };
@@ -831,7 +831,7 @@ V1 in 0 5
 
     let sim = create_simulation_from_spice(netlist).expect("parse");
     let sim = prepare_simulation(sim, false).expect("prepare");
-    let mut simulator: Simulator<FaerSolver> = Simulator::from(sim);
+    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).unwrap();
     let results = simulator.run().expect("simulate");
 
     let sim_results = SimResults { results };
@@ -900,7 +900,7 @@ C1 2 0 1u
 
     let sim = create_simulation_from_spice(netlist).expect("parse");
     let sim = prepare_simulation(sim, false).expect("prepare");
-    let mut simulator: Simulator<FaerSolver> = Simulator::from(sim);
+    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).unwrap();
     let results = simulator.run().expect("simulate");
 
     let sim_results = SimResults { results };

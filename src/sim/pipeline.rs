@@ -56,7 +56,7 @@ impl TryFrom<SimulationRequest> for SimulationResults {
 fn run_sim_pipeline<T: Solver + 'static>(
     input: SolverInput,
 ) -> Result<Vec<SolverOutput>, SimulatorError> {
-    let mut simulator: Simulator<T> = Simulator::from(input.simulation);
+    let mut simulator: Simulator<T> = Simulator::try_from(input.simulation)?;
     let results = simulator.run()?;
     let output = SolverOutput::from_results(results);
     Ok(vec![output])

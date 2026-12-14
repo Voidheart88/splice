@@ -73,7 +73,7 @@ fn test_reltol_option_affects_convergence() {
         elements: vec![],
         variables: variables.clone(),
     };
-    let simulator_default: Simulator<FaerSolver> = Simulator::from(sim_default);
+    let simulator_default: Simulator<FaerSolver> = Simulator::try_from(sim_default).unwrap();
 
     // When/Then: with the default absolute tolerance the change is too large
     let x_old = vec![100.0];
@@ -92,7 +92,7 @@ fn test_reltol_option_affects_convergence() {
         elements: vec![],
         variables,
     };
-    let simulator_reltol: Simulator<FaerSolver> = Simulator::from(sim_reltol);
+    let simulator_reltol: Simulator<FaerSolver> = Simulator::try_from(sim_reltol).unwrap();
 
     // Then: 0.5 <= 1e-2 * 100.5 + abstol, so it converges
     assert!(
@@ -119,7 +119,7 @@ fn test_maxiter_option_is_read() {
     };
 
     // When: the simulator is created
-    let simulator: Simulator<FaerSolver> = Simulator::from(sim);
+    let simulator: Simulator<FaerSolver> = Simulator::try_from(sim).unwrap();
 
     // Then: the configured cap is used
     assert_eq!(simulator.settings.maxiter, 7);
@@ -165,7 +165,7 @@ fn test_gmin_option_affects_simulation() {
         elements: elements.clone(),
         variables: variables.clone(),
     };
-    let mut simulator_default: Simulator<FaerSolver> = Simulator::from(sim_default);
+    let mut simulator_default: Simulator<FaerSolver> = Simulator::try_from(sim_default).unwrap();
     let result_default = simulator_default.run().unwrap();
 
     // Test with explicitly set GMin
@@ -177,7 +177,7 @@ fn test_gmin_option_affects_simulation() {
         elements,
         variables,
     };
-    let mut simulator_explicit: Simulator<FaerSolver> = Simulator::from(sim_explicit);
+    let mut simulator_explicit: Simulator<FaerSolver> = Simulator::try_from(sim_explicit).unwrap();
     let result_explicit = simulator_explicit.run().unwrap();
 
     // Both should produce similar results
@@ -243,7 +243,7 @@ fn test_rshunt_option_affects_simulation() {
         elements: elements.clone(),
         variables: variables.clone(),
     };
-    let mut simulator_default: Simulator<FaerSolver> = Simulator::from(sim_default);
+    let mut simulator_default: Simulator<FaerSolver> = Simulator::try_from(sim_default).unwrap();
     let result_default = simulator_default.run().unwrap();
 
     // Test with smaller RShunt (more conductance to ground)
@@ -255,7 +255,8 @@ fn test_rshunt_option_affects_simulation() {
         elements,
         variables,
     };
-    let mut simulator_small_rshunt: Simulator<FaerSolver> = Simulator::from(sim_small_rshunt);
+    let mut simulator_small_rshunt: Simulator<FaerSolver> =
+        Simulator::try_from(sim_small_rshunt).unwrap();
     let result_small_rshunt = simulator_small_rshunt.run().unwrap();
 
     let get_node_voltage = |result: &crate::sim::simulation_result::SimulationResults| -> Numeric {
@@ -336,7 +337,7 @@ fn test_integration_method_option_affects_simulation() {
         elements: elements.clone(),
         variables: variables.clone(),
     };
-    let mut simulator_be: Simulator<NalgebraSolver> = Simulator::from(sim_be);
+    let mut simulator_be: Simulator<NalgebraSolver> = Simulator::try_from(sim_be).unwrap();
     let result_be = simulator_be.run().unwrap();
 
     // Test with GearBDF order 2
@@ -350,7 +351,7 @@ fn test_integration_method_option_affects_simulation() {
         elements,
         variables,
     };
-    let mut simulator_bdf: Simulator<NalgebraSolver> = Simulator::from(sim_bdf);
+    let mut simulator_bdf: Simulator<NalgebraSolver> = Simulator::try_from(sim_bdf).unwrap();
     let result_bdf = simulator_bdf.run().unwrap();
 
     let get_final_voltage = |result: &crate::sim::simulation_result::SimulationResults| -> Numeric {
@@ -426,7 +427,7 @@ fn test_settings_integration_returns_default_backward_euler() {
         variables,
     };
 
-    let simulator = Simulator::<FaerSolver>::from(sim);
+    let simulator = Simulator::<FaerSolver>::try_from(sim).unwrap();
 
     // When/Then: no integration method was specified, so the default
     // BackwardEuler (L-stable, dissipative) is used for transient simulation
@@ -461,7 +462,7 @@ fn test_settings_integration_returns_default_backward_euler() {
         variables: vec![branch_1, node_1],
     };
 
-    let mut simulator_tran: Simulator<NalgebraSolver> = Simulator::from(sim_tran);
+    let mut simulator_tran: Simulator<NalgebraSolver> = Simulator::try_from(sim_tran).unwrap();
     let result = simulator_tran.run().unwrap();
 
     // Verify simulation runs (BackwardEuler default is used)
@@ -528,7 +529,7 @@ fn test_settings_integration_returns_explicit_gear_bdf() {
         variables,
     };
 
-    let mut simulator: Simulator<NalgebraSolver> = Simulator::from(sim);
+    let mut simulator: Simulator<NalgebraSolver> = Simulator::try_from(sim).unwrap();
 
     // When: simulation runs with explicit GearBDF
     let result = simulator.run().unwrap();
@@ -589,7 +590,7 @@ fn test_settings_gmin_returns_default_value() {
         variables,
     };
 
-    let mut simulator: Simulator<FaerSolver> = Simulator::from(sim);
+    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).unwrap();
 
     // When: OP simulation runs (uses settings.gmin internally)
     let result = simulator.run().unwrap();
@@ -662,7 +663,7 @@ fn test_settings_gmin_returns_explicit_value() {
         variables,
     };
 
-    let mut simulator: Simulator<FaerSolver> = Simulator::from(sim);
+    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).unwrap();
 
     // When: OP simulation runs with explicit GMin
     let result = simulator.run().unwrap();
@@ -734,7 +735,7 @@ fn test_settings_rshunt_returns_default_value() {
         variables,
     };
 
-    let mut simulator: Simulator<FaerSolver> = Simulator::from(sim);
+    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).unwrap();
 
     // When: OP simulation runs (uses settings.rshunt internally)
     let result = simulator.run().unwrap();
@@ -805,7 +806,7 @@ fn test_settings_rshunt_returns_explicit_value() {
         variables,
     };
 
-    let mut simulator: Simulator<FaerSolver> = Simulator::from(sim);
+    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).unwrap();
 
     // When: OP simulation runs with explicit RShunt
     let result = simulator.run().unwrap();
@@ -875,7 +876,7 @@ fn test_settings_integration_default_backward_euler() {
         variables,
     };
 
-    let mut simulator: Simulator<NalgebraSolver> = Simulator::from(sim);
+    let mut simulator: Simulator<NalgebraSolver> = Simulator::try_from(sim).unwrap();
 
     // When: transient simulation runs
     let result = simulator.run().unwrap();
@@ -947,7 +948,7 @@ fn test_settings_integration_explicit_gear_bdf_order_3() {
         variables,
     };
 
-    let mut simulator: Simulator<NalgebraSolver> = Simulator::from(sim);
+    let mut simulator: Simulator<NalgebraSolver> = Simulator::try_from(sim).unwrap();
 
     // When: transient simulation runs with explicit GearBDF
     let result = simulator.run().unwrap();
@@ -1008,7 +1009,7 @@ fn test_settings_gmin_default_value_affects_simulation() {
         variables,
     };
 
-    let mut simulator: Simulator<FaerSolver> = Simulator::from(sim);
+    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).unwrap();
 
     // When: OP simulation runs (uses settings.gmin internally)
     let result = simulator.run().unwrap();
@@ -1076,7 +1077,7 @@ fn test_settings_gmin_explicit_value_affects_simulation() {
         variables,
     };
 
-    let mut simulator: Simulator<FaerSolver> = Simulator::from(sim);
+    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).unwrap();
 
     // When: OP simulation runs with explicit GMin
     let result = simulator.run().unwrap();
@@ -1144,7 +1145,7 @@ fn test_settings_rshunt_default_value_affects_simulation() {
         variables,
     };
 
-    let mut simulator: Simulator<FaerSolver> = Simulator::from(sim);
+    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).unwrap();
 
     // When: OP simulation runs (uses settings.rshunt internally)
     let result = simulator.run().unwrap();
@@ -1210,7 +1211,7 @@ fn test_settings_rshunt_explicit_value_affects_simulation() {
         variables,
     };
 
-    let mut simulator: Simulator<FaerSolver> = Simulator::from(sim);
+    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).unwrap();
 
     // When: OP simulation runs with explicit RShunt
     let result = simulator.run().unwrap();

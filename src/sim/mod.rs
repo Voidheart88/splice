@@ -671,8 +671,16 @@ impl<SO: Solver> Debug for Simulator<SO> {
     }
 }
 
-impl<SO: Solver> From<Simulation> for Simulator<SO> {
-    fn from(sim: Simulation) -> Self {
+impl<SO: Solver> TryFrom<Simulation> for Simulator<SO> {
+    type Error = SimulatorError;
+
+    /// Builds a simulator (solver backend + sparsity pattern) from a simulation.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`SimulatorError`] if the solver backend cannot be created or
+    /// its sparsity pattern cannot be initialized.
+    fn try_from(sim: Simulation) -> Result<Self, Self::Error> {
         let Simulation {
             commands,
             options,
@@ -731,8 +739,7 @@ impl<SO: Solver> From<Simulation> for Simulator<SO> {
             })
             .for_each(|csw| csw.resolve_model(&models));
 
-        let backend = SO::new(variables.len())
-            .expect("Failed to create solver backend. This indicates a system resource limitation or invalid configuration.");
+        let backend = SO::new(variables.len())?;
 
         // Collect the sparsity pattern once from the element topology and
         // initialize the solver. The typestate guarantees this happens exactly
@@ -747,17 +754,15 @@ impl<SO: Solver> From<Simulation> for Simulator<SO> {
             .filter_map(|ele| ele.get_cplx_triple_indices())
             .flatten()
             .collect();
-        let solver = SolverState::new(backend)
-            .with_pattern(a_mat, cplx_a_mat)
-            .expect("Failed to initialize the solver sparsity pattern. This indicates an invalid circuit topology.");
+        let solver = SolverState::new(backend).with_pattern(a_mat, cplx_a_mat)?;
 
-        Self {
+        Ok(Self {
             elements,
             commands,
             settings: options.into(),
             solver,
             vars: variables,
-        }
+        })
     }
 }
 

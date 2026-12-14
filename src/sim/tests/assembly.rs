@@ -47,7 +47,7 @@ fn test_build_constant_a_mat_has_entries() {
         variables,
     };
 
-    let mut simulator: Simulator<FaerSolver> = Simulator::from(sim);
+    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).unwrap();
 
     // When: the constant part of the system is assembled
     let system = simulator.assemble_constant();
@@ -114,7 +114,7 @@ fn test_build_nonlinear_a_mat_changes_with_voltage() {
         variables,
     };
 
-    let simulator: Simulator<FaerSolver> = Simulator::from(sim);
+    let simulator: Simulator<FaerSolver> = Simulator::try_from(sim).unwrap();
 
     // When: the operating-point system is assembled at a diode voltage
     // (This is called internally during Newton-Raphson iterations)
@@ -182,7 +182,7 @@ fn test_build_ac_a_mat_has_complex_entries() {
         variables,
     };
 
-    let mut simulator: Simulator<FaerSolver> = Simulator::from(sim);
+    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).unwrap();
 
     // When: the AC system is assembled at 100 Hz
     let freq = 100.0;
@@ -251,7 +251,7 @@ fn test_build_time_variant_uses_integration_method() {
         elements: elements.clone(),
         variables: variables.clone(),
     };
-    let mut simulator_trap: Simulator<NalgebraSolver> = Simulator::from(sim_trap);
+    let mut simulator_trap: Simulator<NalgebraSolver> = Simulator::try_from(sim_trap).unwrap();
     let result_trap = simulator_trap.run().unwrap();
 
     // Test with BDF method
@@ -265,7 +265,7 @@ fn test_build_time_variant_uses_integration_method() {
         elements,
         variables,
     };
-    let mut simulator_bdf: Simulator<NalgebraSolver> = Simulator::from(sim_bdf);
+    let mut simulator_bdf: Simulator<NalgebraSolver> = Simulator::try_from(sim_bdf).unwrap();
     let result_bdf = simulator_bdf.run().unwrap();
 
     // Extract final voltages
@@ -348,7 +348,7 @@ fn test_init_solver_initializes_matrices() {
         variables,
     };
 
-    let mut simulator: Simulator<FaerSolver> = Simulator::from(sim);
+    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).unwrap();
 
     // When: run() is called (internally calls init_solver)
     let result = simulator.run();
@@ -403,7 +403,7 @@ fn test_add_gmin_rshunt_skips_when_both_zero() {
         variables,
     };
 
-    let mut simulator: Simulator<FaerSolver> = Simulator::from(sim);
+    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).unwrap();
 
     // When: OP simulation runs (add_gmin_rshunt called, should skip due to g_total <= 0)
     let result = simulator.run();
@@ -460,7 +460,7 @@ fn test_add_gmin_rshunt_modifies_matrix() {
         variables,
     };
 
-    let mut simulator: Simulator<FaerSolver> = Simulator::from(sim);
+    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).unwrap();
 
     // Build matrix without GMIN/RSHUNT first (temporarily set to zero)
     let sim_no_gmin = Simulation {
@@ -490,7 +490,7 @@ fn test_add_gmin_rshunt_modifies_matrix() {
             Variable::new(Arc::from("2"), Unit::Volt, 2),
         ],
     };
-    let mut simulator_no_gmin: Simulator<FaerSolver> = Simulator::from(sim_no_gmin);
+    let mut simulator_no_gmin: Simulator<FaerSolver> = Simulator::try_from(sim_no_gmin).unwrap();
     let system_no_gmin = simulator_no_gmin.assemble_constant();
     let sol_no_gmin = simulator_no_gmin.solver.solve(&system_no_gmin).unwrap();
 

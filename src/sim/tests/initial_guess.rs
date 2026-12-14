@@ -47,7 +47,7 @@ fn test_generate_initial_guess_vsource() {
         variables,
     };
 
-    let simulator: Simulator<FaerSolver> = Simulator::from(sim);
+    let simulator: Simulator<FaerSolver> = Simulator::try_from(sim).unwrap();
 
     // When: generate_initial_guess is called
     let guess = simulator.generate_initial_guess();
@@ -120,7 +120,7 @@ fn test_generate_initial_guess_diode() {
         variables,
     };
 
-    let simulator: Simulator<FaerSolver> = Simulator::from(sim);
+    let simulator: Simulator<FaerSolver> = Simulator::try_from(sim).unwrap();
 
     // When: generate_initial_guess is called
     let guess = simulator.generate_initial_guess();
@@ -175,7 +175,7 @@ fn test_generate_initial_guess_bjt() {
         variables,
     };
 
-    let simulator: Simulator<FaerSolver> = Simulator::from(sim);
+    let simulator: Simulator<FaerSolver> = Simulator::try_from(sim).unwrap();
 
     // When: generate_initial_guess is called
     let guess = simulator.generate_initial_guess();

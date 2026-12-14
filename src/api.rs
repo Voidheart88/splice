@@ -592,7 +592,8 @@ pub fn simulate(schematic: &Schematic, options: &SimOptions) -> Result<SimResult
     }
 
     // Create simulator with selected solver
-    let mut simulator: sim::Simulator<solver::FaerSparseSolver> = sim::Simulator::from(simulation);
+    let mut simulator: sim::Simulator<solver::FaerSparseSolver> =
+        sim::Simulator::try_from(simulation).map_err(SimError::from)?;
 
     // Run simulation and convert stage errors into the public error type
     simulator

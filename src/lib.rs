@@ -102,7 +102,7 @@ use solver::Solver;
 /// ```
 #[doc(hidden)]
 pub fn run_sim_for_benchmark<T: Solver>(sim: Simulation) -> Result<(), String> {
-    let mut sim: Simulator<T> = Simulator::from(sim);
+    let mut sim: Simulator<T> = Simulator::try_from(sim).map_err(|e| format!("{e:?}"))?;
     match sim.run() {
         Ok(_) => Ok(()),
         Err(e) => Err(format!("{e:?}")),
@@ -128,7 +128,7 @@ pub fn run_sim_for_benchmark<T: Solver>(sim: Simulation) -> Result<(), String> {
 /// ```
 #[doc(hidden)]
 pub fn run_sim_with_results<T: Solver>(sim: Simulation) -> Result<SimulationResults, String> {
-    let mut sim: Simulator<T> = Simulator::from(sim);
+    let mut sim: Simulator<T> = Simulator::try_from(sim).map_err(|e| format!("{e:?}"))?;
     match sim.run() {
         Ok(results) => Ok(results),
         Err(e) => Err(format!("{e:?}")),
