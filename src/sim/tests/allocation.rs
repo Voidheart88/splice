@@ -242,3 +242,44 @@ D1 out 0 DMOD
         "unexpected OP solve allocation volume: {solve:?}"
     );
 }
+
+/// Allocation report of one linear solve per solver backend
+///
+/// **Given** the same diode circuit for every backend
+/// **When** one linear solve runs on each
+/// **Then** the printed allocation counts show where hot-loop
+///       allocations remain (run with `--nocapture`)
+#[test]
+fn test_solver_allocation_report_by_backend() {
+    use crate::frontends::create_simulation_from_spice;
+    use crate::sim::prepare_simulation;
+    use crate::solver::{FaerSolver, FaerSparseSolver, NalgebraSolver, RSparseSolver, Solver};
+
+    /// Measure one linear solve for a backend.
+    fn measure_solve<SO: Solver>() -> AllocationStats {
+        let netlist = r#"
+V1 in 0 5
+R1 in out 1000
+D1 out 0 DMOD
+.model DMOD D (is=1e-14 n=1)
+.op
+"#;
+        let sim = create_simulation_from_spice(netlist).expect("parse");
+        let sim = prepare_simulation(sim, false).expect("prepare");
+        let mut simulator: crate::sim::Simulator<SO> =
+            crate::sim::Simulator::try_from(sim).expect("simulator");
+        let x = vec![0.0; simulator.vars.len()];
+        let mut system = crate::solver::LinearSystem::new(simulator.vars.len());
+        simulator.assemble_op_into(&x, &mut system);
+        // Warm-up: any internal capacity grows once.
+        simulator.solver.solve(&system).expect("warm-up solve");
+        measure_allocations(|| {
+            simulator.solver.solve(&system).expect("solve");
+        })
+    }
+
+    println!("faer-sparse: {:?}", measure_solve::<FaerSparseSolver>());
+    println!("faer:        {:?}", measure_solve::<FaerSolver>());
+    println!("nalgebra:    {:?}", measure_solve::<NalgebraSolver>());
+    println!("rsparse:     {:?}", measure_solve::<RSparseSolver>());
+}

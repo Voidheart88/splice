@@ -58,6 +58,7 @@ criterion_group!(
     nalgebra_solve,
     faer_solve,
     faer_sparse_solve,
+    faer_sparse_op_solve,
     rsparse_solve
 );
 

@@ -127,3 +127,26 @@ pub fn faer_sparse_solve(c: &mut Criterion) {
 
     group.finish();
 }
+
+pub fn faer_sparse_op_solve(c: &mut Criterion) {
+    let netlist = r#"
+V1 in 0 5
+R1 in out 1000
+D1 out 0 DMOD
+.model DMOD D (is=1e-14 n=1)
+.op
+"#;
+
+    c.bench_function("FaerSparse::OP Newton hot loop (diode)", |b| {
+        b.iter_batched(
+            || {
+                let sim = create_simulation_from_spice(netlist).unwrap();
+                splice::sim::prepare_simulation(sim, false).unwrap()
+            },
+            |sim| {
+                black_box(run_sim_with_results::<FaerSparseSolver>(sim).unwrap());
+            },
+            BatchSize::SmallInput,
+        );
+    });
+}

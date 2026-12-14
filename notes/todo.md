@@ -484,10 +484,13 @@ rejects new markers, so open work is tracked here instead.
 - [ ] **Ignored OP tests** - `src/sim/tests/op.rs`: two tests do not converge
   after the DiodeOptions refactoring (IS: Option -> 1e-14); circuits were
   designed for the old IS=None behavior.
-- [ ] **Solver allocation reuse** - `src/solver/faer_sparse.rs` rebuilds
-  `SparseColMat` and re-factorizes LU on every solve (8 allocations /
-  ~600 B per solve). Cache the symbolic structure and update values in
-  place to cut per-iteration allocations.
+- [x] **Solver allocation reuse** - DONE for `faer_sparse`: the matrix
+  pattern and symbolic LU are cached at init and values are refreshed in
+  place; the solve writes in place. Per-solve allocations went 26 -> 14
+  (~1864 -> ~816 B) and the OP Newton hot loop is ~1.7x faster
+  (289 µs -> 167 µs, criterion). The remaining 14 are inside faer's
+  numeric LU factorization (no public in-place API), so fully eliminating
+  them would need patching faer or a different solver backend.
 - [ ] **Newton iteration count** - a 4-node diode OP needs ~84 Newton
   iterations (measured via `SPLICE_PROFILE_NEWTON`). Better convergence
   (line search, initial guess, or limiting) would cut both runtime and
