@@ -521,7 +521,7 @@ impl<SO: Solver> Simulator<SO> {
             .zip(x_current.iter())
             .map(|(&prev, &curr)| {
                 // Relative error with protection against division by zero
-                let denominator = prev.abs().max(curr.abs()).max(1e-12);
+                let denominator = prev.abs().max(curr.abs()).max(NUMERIC_EPSILON);
                 (curr - prev).abs() / denominator
             })
             .sum(); // FIXME this is a sum of differences and sounds so generic, that it can be a generic math. helper

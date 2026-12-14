@@ -710,30 +710,15 @@ impl SpiceFrontend {
         })
     }
 
-    /// Parse SPICE value with suffix (k=1e3, M=1e6, m=1e-3, u=1e-6, n=1e-9, p=1e-12)
+    /// Parse a SPICE value with SI suffix.
+    ///
+    /// Delegates to [`crate::models::spice_utils::parse_spice_value`]; an
+    /// unparseable value falls back to 1.0 (historical behavior).
     fn parse_spice_value(val_str: &str) -> Numeric {
         if val_str.is_empty() {
             return 1.0;
         }
-
-        let val_str = val_str.trim();
-        let multiplier = match val_str.chars().last() {
-            Some('k') | Some('K') => 1e3,
-            Some('M') => 1e6,
-            Some('m') => 1e-3,
-            Some('u') | Some('µ') => 1e-6,
-            Some('n') => 1e-9,
-            Some('p') => 1e-12,
-            _ => 1.0,
-        };
-
-        let num_str = if multiplier != 1.0 {
-            &val_str[..val_str.len() - 1]
-        } else {
-            val_str
-        };
-
-        num_str.parse::<f64>().unwrap_or(1.0) * multiplier
+        crate::models::spice_utils::parse_spice_value(val_str.trim()).unwrap_or(1.0)
     }
 
     /// Create (or fetch) the branch current variable of a voltage source.

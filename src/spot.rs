@@ -43,11 +43,18 @@ pub const ELE_CHRG: Numeric = 1.602_176_634e-19;
 /// Room temperature in K
 pub const TEMP: Numeric = 293.15;
 
+/// Nominal temperature in K (27 °C, SPICE default for model parameters)
+pub const TEMP_NOMINAL: Numeric = 300.15;
+
+/// Guard epsilon for divisions and solver drop tolerances
+#[doc(hidden)]
+pub const NUMERIC_EPSILON: Numeric = 1e-12;
+
 /// The default conductance for inductors in S
 #[doc(hidden)]
 pub const DEFAULT_CONDUCTANCE: Numeric = 1e24;
 
-/// The dfault temperature voltage
+/// The default temperature voltage
 pub const UT: Numeric = KB * TEMP / ELE_CHRG;
 
 #[doc(hidden)]

@@ -683,32 +683,7 @@ impl KicadFrontend {
 
     pub fn parse_value(value: &str) -> Result<Numeric, FrontendError> {
         let value = value.trim();
-        if let Ok(val) = value.parse::<Numeric>() {
-            return Ok(val);
-        }
-
-        const SUFFIXES: &[(&str, Numeric)] = &[
-            ("meg", 1e6),
-            ("k", 1e3),
-            ("m", 1e-3),
-            ("u", 1e-6),
-            ("µ", 1e-6),
-            ("n", 1e-9),
-            ("p", 1e-12),
-            ("f", 1e-15),
-            ("g", 1e9),
-            ("t", 1e12),
-        ];
-
-        let parsed = SUFFIXES.iter().find_map(|&(suffix, multiplier)| {
-            value
-                .strip_suffix(suffix)
-                .and_then(|num_str| num_str.parse::<Numeric>().ok())
-                .map(|num| num * multiplier)
-        });
-
-        parsed
-            .or_else(|| value.parse::<Numeric>().ok())
+        crate::models::spice_utils::parse_spice_value(value)
             .ok_or_else(|| FrontendError::ParseError(format!("Invalid value: {value}")))
     }
 
@@ -752,7 +727,7 @@ impl KicadFrontend {
             // P2 parameters
             xti: Self::param_or(&params, &["xti"], 3.0),
             eg: Self::param_or(&params, &["eg"], 1.11),
-            tnom: Self::param_or(&params, &["tnom"], 300.15),
+            tnom: Self::param_or(&params, &["tnom"], crate::spot::TEMP_NOMINAL),
             xtf: Self::param_or_opt(&params, &["xtf"]),
             vtf: Self::param_or_opt(&params, &["vtf"]),
             itf: Self::param_or_opt(&params, &["itf"]),
@@ -809,7 +784,7 @@ impl KicadFrontend {
             // P2: Temperature
             xti: Self::param_or(&params, &["xti"], 3.0),
             eg: Self::param_or(&params, &["eg"], 1.11),
-            tnom: Self::param_or(&params, &["tnom"], 300.15),
+            tnom: Self::param_or(&params, &["tnom"], crate::spot::TEMP_NOMINAL),
         }
     }
 

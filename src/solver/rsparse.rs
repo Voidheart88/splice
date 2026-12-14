@@ -117,7 +117,7 @@ impl Solver for RSparseSolver {
         // Solve in place: b_vec <- solution (rsparse handles permutations
         // internally, same as the complex path below).
         let result = panic::catch_unwind(AssertUnwindSafe(|| {
-            lusol(&self.sprs, &mut self.b_vec, 1, 1e-12)
+            lusol(&self.sprs, &mut self.b_vec, 1, crate::spot::NUMERIC_EPSILON)
         }));
 
         match result {
@@ -167,7 +167,12 @@ impl Solver for RSparseSolver {
 
         // Wrap RSparse LU solve in catch_unwind
         let result = panic::catch_unwind(AssertUnwindSafe(|| {
-            lusol(&self.cplx_sprs, &mut self.cplx_b_vec, 1, 1e-12)
+            lusol(
+                &self.cplx_sprs,
+                &mut self.cplx_b_vec,
+                1,
+                crate::spot::NUMERIC_EPSILON,
+            )
         }));
 
         match result {
