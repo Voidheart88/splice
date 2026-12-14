@@ -2,6 +2,7 @@ use super::{Backend, OutputData};
 use crate::BackendError;
 use crate::spot::Numeric;
 use serde::{Deserialize, Serialize};
+use std::io::Write;
 use std::net::TcpStream;
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -30,11 +31,11 @@ pub struct NetworkBackend {
 
 impl Backend for NetworkBackend {
     fn output_data(&self, data: OutputData) -> Result<(), BackendError> {
-        // Convert OutputData to network format and send
+        // Convert OutputData to network format and send.
+        // `&TcpStream` implements `Write`, so writing needs neither `&mut self`
+        // nor a cloned stream - the backend stays a pure transformation.
         let response = self.convert_output_data(&data)?;
-        let mut stream = self.stream.try_clone()?;
-        msgpack_write(&mut stream, &response)?;
-        Ok(())
+        msgpack_write(&self.stream, &response)
     }
 }
 
@@ -76,7 +77,7 @@ impl NetworkBackend {
     }
 }
 
-fn msgpack_write(stream: &mut TcpStream, value: &impl Serialize) -> Result<(), BackendError> {
-    rmp_serde::encode::write(stream, value)
+fn msgpack_write(mut stream: impl Write, value: &impl Serialize) -> Result<(), BackendError> {
+    rmp_serde::encode::write(&mut stream, value)
         .map_err(|e| BackendError::MessagePackEncodeError(e.to_string()))
 }

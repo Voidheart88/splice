@@ -470,9 +470,9 @@ rejects new markers, so open work is tracked here instead.
 - [ ] **Network frontend/backend placement** - `src/frontends/network.rs`,
   `src/backends/network.rs`: network is not really a front- or backend;
   consider moving these parts into the `network` module.
-- [ ] **NetworkBackend mutation** - `src/backends/network.rs` needs
-  `&mut` for stream writes (`try_clone` + `msgpack_write`); align with the
-  data-transformation pattern (e.g. owned writer).
+- [x] **NetworkBackend mutation** - RESOLVED: `&TcpStream` implements
+  `Write`, so `output_data(&self)` writes directly without `try_clone` or
+  `&mut`; the backend stays a pure transformation.
 - [ ] **Bjt1 real model** - `src/models/bjt/bjt1.rs` currently forwards to
   `Bjt0Bundle`; implement Gummel-Poon extensions.
 - [ ] **GMIN only for floating nodes** - `src/sim/mod.rs`: since GMIN exists
