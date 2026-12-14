@@ -1,0 +1,168 @@
+# Design: Allocation-Free Sparse LU Solver
+
+**Goal:** a sparse LU solver owned by Splice that never allocates after
+initialization. It must implement the existing `Solver` trait and support
+either a functional API (`solve(&LinearSystem) -> &[Numeric]`) or an in-place
+one (`solve_in_place(&mut [Numeric])`), with all storage owned by the solver.
+
+**Reference:** Davis, *Direct Methods for Sparse Linear Systems* (SIAM 2006),
+chapter 4-6 (`cs_sqr`, `cs_lu`, `cs_lsolve`, `cs_usolve`, `cs_ipvec`).
+
+## 1. What is necessary
+
+Everything a solve needs must exist before the first solve:
+
+1. **A fixed matrix pattern.** The element sparsity union
+   (`Element::get_triple_indices`) already provides `(row, col)` pairs at
+   `try_init`. The solver stores them in CSC form and never changes them.
+   Any stamp outside this pattern is a bug in `triple_idx` - the solver must
+   return an error, never grow (growing would allocate).
+2. **Symbolic analysis, once.** Column ordering (AMD/COLAMD), elimination
+   tree, column counts of L, fill estimate for U. This sizes L/U exactly.
+3. **All numeric workspaces, pre-sized.** L, U, pivot vector, scatter
+   vector, stack, solution vector.
+4. **A position map** from `(row, col)` to the value slot in CSC, built once,
+   so assembly is O(1) per stamp without allocating.
+
+## 2. Data layout (all owned, all fixed after init)
+
+```text
+A (CSC, n x n, nnz fixed):
+    col_ptr: Vec<usize>          n + 1
+    row_idx: Vec<usize>          nnz
+    values:  Vec<Numeric>        nnz          <- refreshed every solve
+    positions: HashMap<(usize, usize), usize> or sorted key Vec
+
+Symbolic (from cs_sqr):
+    q:    Vec<usize>            n          column permutation
+    parent: Vec<isize>         n          elimination tree
+    cp:   Vec<usize>           n + 1      column pointers of L
+    lnz:  usize                           exact entries of L
+    unz:  usize                           exact entries of U
+
+Numeric (from cs_lu, in place):
+    L:  lp Vec<usize> (n+1), li Vec<usize> (lnz), lx Vec<Numeric> (lnz)
+    U:  up Vec<usize> (n+1), ui Vec<usize> (unz), ux Vec<Numeric> (unz)
+    pinv: Vec<isize>           n          row permutation
+
+Workspace (fixed):
+    x:    Vec<Numeric>         n          scatter/gather
+    xi:   Vec<usize>           2n         nonzero pattern
+    stack:Vec<usize>           n
+    sol:  Vec<Numeric>         n
+```
+
+The `Solver` trait's `insert_a`/`insert_b` API feeds the CSC matrix through
+`positions`; `solve` runs factorization + triangular solves in place.
+
+## 3. Phases
+
+### 3.1 Assembly (per Newton iteration) - must be allocation-free
+```text
+values.fill(0)
+for each stamp (r, c, v):
+    values[positions[(r, c)]] += v
+b.fill(0); for each (r, v): b[r] += v
+```
+No growth: `values` has exactly `nnz` entries and every stamp is inside the
+pattern. `HashMap::get` does not allocate.
+
+### 3.2 Symbolic analysis (once, in `try_init`)
+`cs_sqr`-style:
+- column ordering on A^T A (AMD) - `q`
+- elimination tree and postorder
+- column counts of L via the etree + skeleton algorithm
+- U fill estimate
+Store `q`, `parent`, `cp`, `lnz`, `unz`; allocate L/U/workspaces from them.
+
+### 3.3 Numeric factorization (per solve, in place)
+`cs_lu`-style left-looking LU with partial pivoting:
+```text
+for k in 0..n:
+    top = ereach(k)                 // pattern of row k of L (uses stack)
+    x[..] = 0; scatter A(:, k) into x
+    for i in pattern (topological order):
+        x[i] /= pivot;  l_ki = x[i];  x[i] = 0
+        scatter L(:, i) into x       // symbolic step of column i
+    pivot = argmax |x[i]| over non-pivoted i      // partial pivoting
+    store L column k and U row k into the pre-sized arrays
+```
+Every write goes into pre-allocated slots; the pivot search and scatter use
+the fixed workspace. Singularity is a zero pivot column -> `MatrixNonInvertible`.
+
+### 3.4 Triangular solves (per solve, in place)
+```text
+x = P*b        (ipvec, cached buffer)
+x = L\x        (lsolve, in place)
+x = U\x        (usolve, in place)
+b = Q*x        (ipvec, cached buffer)
+```
+All in place; no temporaries.
+
+## 4. Pitfalls / details that matter
+
+- **Pivoting changes L/U between solves.** The *pattern* of L/U is
+  data-dependent; only the *capacity* is fixed. The symbolic counts must be
+  worst-case bounds (cs_sqr provides this); the factorization fills slots
+  sequentially and must never exceed `lnz`/`unz` - assert instead of growing.
+- **Exact pattern.** `triple_idx` must be a superset of every stamp ever
+  produced. A missing entry must be a hard error (or fixed in the model),
+  never a silent drop or a grow.
+- **Duplicates.** Multiple stamps can hit one `(r, c)`; accumulate.
+- **No formatting/logging in the solver hot path** - `format!`/`log!` with
+  arguments can allocate when a logger formats the message.
+- **No `catch_unwind` needed** - no panics in the numeric path (guard
+  divisions).
+- **Complex systems.** Either a complex specialization (`T: ComplexField`)
+  or the existing real-2n split used by rsparse (b and A doubled). The
+  solver is generic over `Numeric`/`ComplexNumeric`.
+- **Sorting.** `sort_unstable` is in-place (no allocation), but only needed
+  at init.
+- **Numerical pivoting tolerance** (`tol`) is a solver threshold and belongs
+  in `spot.rs`.
+
+## 5. API sketch
+
+```rust
+pub struct OwnSparseSolver {
+    pattern: CscPattern,        // fixed
+    positions: HashMap<(usize, usize), usize>,
+    symbolic: Option<SymbolicLu>,
+    numeric: Option<NumericLu>,
+    x: Vec<Numeric>, xi: Vec<usize>, stack: Vec<usize>,
+    sol: Vec<Numeric>,
+}
+
+impl Solver for OwnSparseSolver {
+    fn new(vars: usize) -> Result<Self, SolverError>;
+    fn try_init(&mut self, a: Vec<(usize, usize)>, c: Vec<(usize, usize)>) -> Result<(), SolverError>;
+    fn insert_a(&mut self, a: &(usize, usize, Numeric));      // into values
+    fn insert_b(&mut self, b: &(usize, Numeric));
+    fn solve(&mut self) -> Result<&[Numeric], SolverError>;    // in place
+    fn solve_cplx(&mut self) -> Result<&[ComplexNumeric], SolverError>;
+    fn clear_values(&mut self);
+    fn reset(&mut self);
+}
+```
+
+## 6. Testing strategy
+
+- The counting allocator tests (`src/sim/tests/allocation.rs`) already prove
+  zero allocation after warm-up: reuse them with the new backend.
+- Correctness against the existing backends: random sparse systems, compare
+  solution vectors with `FaerSolver`/`NalgebraSolver` (relative error).
+- Singular systems must report `MatrixNonInvertible`.
+- Pattern-mismatch stamps must error.
+- Circuit-level regression: full test suite with the new backend as default.
+
+## 7. Effort
+
+| Part | Estimate |
+|------|----------|
+| CSC pattern + position map + assembly | 1 day |
+| Symbolic analysis (AMD, etree, column counts) | 2-3 days |
+| Numeric LU with partial pivoting | 2-3 days |
+| Triangular solves + permutations | 0.5 day |
+| Complex path | 1-2 days |
+| Tests (allocator, cross-backend, circuits) | 1-2 days |
+| **Total** | **~1.5-2 weeks** |
