@@ -1,0 +1,244 @@
+//! Allocation tests for the simulation hot loop.
+//!
+//! A counting global allocator records heap allocations **per thread** (the
+//! test harness runs tests in parallel, so a shared counter would be racy).
+//! The hot paths must not allocate once their buffers are warm.
+
+#![allow(unsafe_code)]
+
+use std::alloc::{GlobalAlloc, Layout, System};
+use std::cell::Cell;
+
+thread_local! {
+    /// Allocations made by the current thread.
+    static ALLOCATIONS: Cell<usize> = const { Cell::new(0) };
+    /// Bytes allocated by the current thread.
+    static ALLOCATED_BYTES: Cell<usize> = const { Cell::new(0) };
+}
+
+/// Global allocator that counts allocations per thread.
+struct CountingAllocator;
+
+unsafe impl GlobalAlloc for CountingAllocator {
+    unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
+        ALLOCATIONS.with(|count| count.set(count.get() + 1));
+        ALLOCATED_BYTES.with(|bytes| bytes.set(bytes.get() + layout.size()));
+        unsafe { System.alloc(layout) }
+    }
+
+    unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
+        unsafe { System.dealloc(ptr, layout) }
+    }
+}
+
+#[global_allocator]
+static ALLOCATOR: CountingAllocator = CountingAllocator;
+
+/// Allocation measurements of one code region.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct AllocationStats {
+    /// Number of allocations.
+    count: usize,
+    /// Total bytes allocated.
+    bytes: usize,
+}
+
+/// Current per-thread allocation counters.
+fn allocation_stats() -> AllocationStats {
+    AllocationStats {
+        count: ALLOCATIONS.with(Cell::get),
+        bytes: ALLOCATED_BYTES.with(Cell::get),
+    }
+}
+
+/// Runs `f` and returns how many allocations (and bytes) it made on this thread.
+fn measure_allocations(f: impl FnOnce()) -> AllocationStats {
+    let before = allocation_stats();
+    f();
+    let after = allocation_stats();
+    AllocationStats {
+        count: after.count - before.count,
+        bytes: after.bytes - before.bytes,
+    }
+}
+
+/// No-allocation assertion helper.
+fn assert_no_allocations(stats: AllocationStats) {
+    assert_eq!(
+        stats,
+        AllocationStats { count: 0, bytes: 0 },
+        "hot loop allocated {} times ({} bytes)",
+        stats.count,
+        stats.bytes
+    );
+}
+
+/// Number of repeated hot-loop calls per measurement.
+const REPEATS: usize = 10;
+
+/// The counting allocator actually sees allocations
+///
+/// **Given** code that allocates a `Vec`
+/// **When** it is measured with `measure_allocations()`
+/// **Then** at least one allocation is reported
+///
+/// This guards the two hot-loop tests against a broken counter passing
+/// vacuously.
+#[test]
+fn test_allocation_counter_detects_allocations() {
+    let stats = measure_allocations(|| {
+        let values: Vec<usize> = (0..16).collect();
+        std::hint::black_box(values);
+    });
+    assert!(
+        stats.count >= 1,
+        "counter should see the Vec allocation, saw {stats:?}"
+    );
+}
+
+/// Element nonlinear stamping does not allocate
+///
+/// **Given** a MOSFET with all four terminals connected
+/// **When** `get_nonlinear_stamps()` is called repeatedly (after one warm-up)
+/// **Then** no heap allocation happens
+///
+/// **Mutation coverage**
+/// - `src/models/mosfet/mos0.rs` - `triples_from`, `pairs_from`
+///   (kills replacements that reintroduce `Vec` building)
+#[test]
+fn test_element_stamping_does_not_allocate() {
+    use crate::models::{Element, Unit, Variable};
+    use std::sync::Arc;
+
+    // Given: a MOSFET with all terminals connected
+    let var = |name: &str, idx: usize| Variable::new(Arc::from(name), Unit::Volt, idx);
+    let element = Element::Mos0(crate::models::mosfet::Mos0Bundle::new(
+        Arc::from("M1"),
+        Some(var("G", 0)),
+        Some(var("D", 1)),
+        Some(var("S", 2)),
+        Some(var("B", 3)),
+        None,
+    ));
+    let x = [0.5, 2.0, 0.0, 0.0];
+
+    // Warm-up: any internal capacity grows once.
+    element.get_nonlinear_stamps(&x);
+
+    // When: stamping repeatedly
+    let stats = measure_allocations(|| {
+        (0..REPEATS).for_each(|_| {
+            element.get_nonlinear_stamps(&x);
+        })
+    });
+
+    // Then: no allocation happens
+    assert_no_allocations(stats);
+}
+
+/// System assembly reuses its buffers
+///
+/// **Given** a prepared diode circuit
+/// **When** the OP system is assembled repeatedly into the same buffer
+/// **Then** no heap allocation happens after warm-up
+///
+/// **Mutation coverage**
+/// - `src/sim/mod.rs` - `assemble_op_into`
+///   (kills implementations that build a fresh `LinearSystem` per call)
+#[test]
+fn test_system_assembly_does_not_allocate() {
+    use crate::frontends::create_simulation_from_spice;
+    use crate::sim::prepare_simulation;
+    use crate::solver::{FaerSolver, LinearSystem};
+
+    // Given: a prepared diode circuit
+    let netlist = r#"
+V1 in 0 5
+R1 in out 1000
+D1 out 0 DMOD
+.model DMOD D (is=1e-14 n=1)
+.op
+"#;
+    let sim = create_simulation_from_spice(netlist).expect("parse");
+    let sim = prepare_simulation(sim, false).expect("prepare");
+    let simulator: crate::sim::Simulator<FaerSolver> =
+        crate::sim::Simulator::try_from(sim).expect("simulator");
+    let x = vec![0.0; simulator.vars.len()];
+    let mut system = LinearSystem::new(simulator.vars.len());
+
+    // Warm-up: buffers grow to their final capacity.
+    simulator.assemble_op_into(&x, &mut system);
+
+    // When: assembling repeatedly into the same buffer
+    let stats = measure_allocations(|| {
+        (0..REPEATS).for_each(|_| simulator.assemble_op_into(&x, &mut system));
+    });
+
+    // Then: no allocation happens
+    assert_no_allocations(stats);
+}
+
+/// Allocation report of one full OP solve
+///
+/// **Given** a prepared diode circuit
+/// **When** one operating point solve and one full run execute
+/// **Then** the reported allocation volume stays within the solver budget
+///
+/// Run with `--nocapture` to see the numbers. The remaining allocations are
+/// inside the solver backends (matrix + LU rebuild per solve), not in the
+/// simulator's stamping or Newton buffers.
+#[test]
+fn test_solver_allocation_report() {
+    use crate::frontends::create_simulation_from_spice;
+    use crate::sim::prepare_simulation;
+    use crate::solver::FaerSolver;
+
+    // Given: a prepared diode circuit
+    let netlist = r#"
+V1 in 0 5
+R1 in out 1000
+D1 out 0 DMOD
+.model DMOD D (is=1e-14 n=1)
+.op
+"#;
+    let sim = create_simulation_from_spice(netlist).expect("parse");
+    let sim = prepare_simulation(sim, false).expect("prepare");
+    let mut simulator: crate::sim::Simulator<FaerSolver> =
+        crate::sim::Simulator::try_from(sim).expect("simulator");
+
+    // When: one Newton solve runs
+    let solve = measure_allocations(|| {
+        simulator.find_op().expect("op solve");
+    });
+    println!(
+        "OP Newton solve: {} allocations, {} bytes",
+        solve.count, solve.bytes
+    );
+
+    // Where: one linear solve alone (assembly is allocation-free)
+    let x = vec![0.0; simulator.vars.len()];
+    let mut system = crate::solver::LinearSystem::new(simulator.vars.len());
+    simulator.assemble_op_into(&x, &mut system);
+    let linear = measure_allocations(|| {
+        simulator.solver.solve(&system).expect("linear solve");
+    });
+    println!(
+        "One linear solve: {} allocations, {} bytes",
+        linear.count, linear.bytes
+    );
+
+    // And: a complete run, which also stores results and clones commands
+    let run = measure_allocations(|| {
+        simulator.run().expect("run");
+    });
+    println!(
+        "Full OP run:      {} allocations, {} bytes",
+        run.count, run.bytes
+    );
+
+    // Then: the volume stays within the solver budget
+    assert!(
+        solve.bytes < 5_000_000,
+        "unexpected OP solve allocation volume: {solve:?}"
+    );
+}

@@ -484,3 +484,11 @@ rejects new markers, so open work is tracked here instead.
 - [ ] **Ignored OP tests** - `src/sim/tests/op.rs`: two tests do not converge
   after the DiodeOptions refactoring (IS: Option -> 1e-14); circuits were
   designed for the old IS=None behavior.
+- [ ] **Solver allocation reuse** - `src/solver/faer_sparse.rs` rebuilds
+  `SparseColMat` and re-factorizes LU on every solve (8 allocations /
+  ~600 B per solve). Cache the symbolic structure and update values in
+  place to cut per-iteration allocations.
+- [ ] **Newton iteration count** - a 4-node diode OP needs ~84 Newton
+  iterations (measured via `SPLICE_PROFILE_NEWTON`). Better convergence
+  (line search, initial guess, or limiting) would cut both runtime and
+  allocations proportionally.

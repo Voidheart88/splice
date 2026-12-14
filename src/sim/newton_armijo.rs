@@ -96,6 +96,10 @@ struct NewtonWorkspace {
     delta: Vec<Numeric>,
     /// Next iterate (swapped with the current one).
     x_next: Vec<Numeric>,
+    /// Raw trial step of the line search.
+    raw: Vec<Numeric>,
+    /// Junction-limited trial step of the line search.
+    trial: Vec<Numeric>,
     /// Which variables are node voltages (junction-style limiting).
     voltage_mask: Vec<bool>,
 }
@@ -109,21 +113,11 @@ impl NewtonWorkspace {
             x_new: Vec::with_capacity(vars),
             delta: Vec::with_capacity(vars),
             x_next: Vec::with_capacity(vars),
+            raw: Vec::with_capacity(vars),
+            trial: Vec::with_capacity(vars),
             voltage_mask: Vec::new(),
         }
     }
-}
-
-/// Inputs for one Armijo line search.
-struct ArmijoSearch<'a> {
-    /// Current point.
-    x: &'a [Numeric],
-    /// Newton direction.
-    d: &'a [Numeric],
-    /// Which variables are node voltages.
-    voltage_mask: &'a [bool],
-    /// `‖F(x)‖` at the current point.
-    residual_norm: Numeric,
 }
 
 /// Armijo line search parameters
@@ -362,8 +356,7 @@ impl NewtonArmijo {
     }
 
     /// Compute the next iterate, applying Armijo backtracking if the step was difficult.
-    /// Returns the new iterate and the number of rejected trial steps.
-    #[allow(clippy::too_many_arguments)]
+    /// Returns the number of rejected trial steps.
     fn next_iterate<SO: Solver, F>(
         &self,
         simulator: &Simulator<SO>,
@@ -376,17 +369,8 @@ impl NewtonArmijo {
     where
         F: Fn(&Simulator<SO>, &[Numeric], &mut LinearSystem),
     {
-        if use_backtrack {
-            let search = ArmijoSearch {
-                x,
-                d: &workspace.delta,
-                voltage_mask: &workspace.voltage_mask,
-                residual_norm,
-            };
-            let (x_next, backtracks) =
-                self.armijo_backtrack(simulator, search, build_matrices, &mut workspace.system);
-            *x = x_next;
-            backtracks
+        let backtracks = if use_backtrack {
+            self.armijo_backtrack(simulator, x, residual_norm, build_matrices, workspace)
         } else {
             // Apply junction limiting to the full step as well
             limit_voltage_changes(
@@ -395,9 +379,10 @@ impl NewtonArmijo {
                 &workspace.voltage_mask,
                 &mut workspace.x_next,
             );
-            std::mem::swap(x, &mut workspace.x_next);
             0
-        }
+        };
+        std::mem::swap(x, &mut workspace.x_next);
+        backtracks
     }
 
     /// Perform Armijo backtracking line search
@@ -405,27 +390,26 @@ impl NewtonArmijo {
     /// Finds step size α satisfying the Armijo condition:
     /// ||F(x + αd)||² ≤ (1 - 2β*α) * ||F(x)||²
     ///
+    /// The accepted step is written to `workspace.x_next`; returns the
+    /// number of rejected trial steps.
+    ///
     /// # Arguments
     /// * `simulator` - The simulator
-    /// * `search` - Line-search inputs (current point, direction, mask, merit)
+    /// * `x` - Current point
+    /// * `residual_norm` - ||F(x)|| at current point
     /// * `build_matrices` - Pure assembly closure for a trial point
-    /// * `system` - Reused linear system buffer
+    /// * `workspace` - Reused buffers (direction, mask, system, trials)
     fn armijo_backtrack<SO: Solver, F>(
         &self,
         simulator: &Simulator<SO>,
-        search: ArmijoSearch<'_>,
+        x: &[Numeric],
+        residual_norm: Numeric,
         build_matrices: &F,
-        system: &mut LinearSystem,
-    ) -> (Vec<Numeric>, usize)
+        workspace: &mut NewtonWorkspace,
+    ) -> usize
     where
         F: Fn(&Simulator<SO>, &[Numeric], &mut LinearSystem),
     {
-        let ArmijoSearch {
-            x,
-            d,
-            voltage_mask,
-            residual_norm,
-        } = search;
         let params = self.parameters();
         let beta = params.beta;
         let rho = params.rho;
@@ -439,34 +423,24 @@ impl NewtonArmijo {
         })
         .take(max_backtrack);
 
-        // Helper to compute x_new for a given alpha
-        let compute_step = |alpha: Numeric| -> Vec<Numeric> {
-            let raw: Vec<Numeric> = x
-                .iter()
-                .zip(d.iter())
-                .map(|(&xi, &di)| Numeric::mul_add(alpha, di, xi))
-                .collect();
-            let mut limited = Vec::new();
-            limit_voltage_changes(x, &raw, voltage_mask, &mut limited);
-            limited
-        };
-
         // Try each alpha value until convergence or Armijo condition is met.
         // NOTE: no matrix build here - the solver state must not be stamped
         // outside of the main iteration, and the residual is computed directly
         // from the device models.
         let backtracks = std::cell::Cell::new(0usize);
-        let result = alpha_sequence.into_iter().find_map(|alpha| {
-            let x_new = compute_step(alpha);
+        let accepted = alpha_sequence.into_iter().find_map(|alpha| {
+            Self::compute_step(alpha, x, workspace);
 
             // Check if converged
-            if simulator.has_converged(x, &x_new) {
-                return Some(x_new);
+            if simulator.has_converged(x, &workspace.trial) {
+                return Some(());
             }
 
             // Assemble the system at the trial point and compute its residual
-            build_matrices(simulator, &x_new, system);
-            let new_residual_norm = system.residual_norm(&x_new);
+            build_matrices(simulator, &workspace.trial, &mut workspace.system);
+            let new_residual_norm = workspace
+                .system
+                .residual_norm_with_scratch(&workspace.trial, &mut workspace.residual);
 
             // Armijo condition: ||F(x_new)|| ≤ (1 - β*α) * ||F(x)||
             // Accept any decrease as well: with strongly nonlinear devices the
@@ -475,18 +449,38 @@ impl NewtonArmijo {
                 beta.mul_add(-alpha, Numeric::one()).max(Numeric::zero()) * residual_norm;
 
             if new_residual_norm < residual_norm || new_residual_norm <= armijo_threshold {
-                Some(x_new)
+                Some(())
             } else {
                 backtracks.set(backtracks.get() + 1);
                 None
             }
         });
 
-        // Return the accepted step or the fallback with alpha_min
-        (
-            result.unwrap_or_else(|| compute_step(alpha_min)),
-            backtracks.get(),
-        )
+        // Fall back to the smallest step if nothing was accepted.
+        if accepted.is_none() {
+            Self::compute_step(alpha_min, x, workspace);
+        }
+
+        workspace.x_next.clear();
+        workspace.x_next.extend_from_slice(&workspace.trial);
+        backtracks.get()
+    }
+
+    /// Writes the junction-limited trial step `x + alpha·d` into
+    /// `workspace.trial`.
+    fn compute_step(alpha: Numeric, x: &[Numeric], workspace: &mut NewtonWorkspace) {
+        workspace.raw.clear();
+        workspace.raw.extend(
+            x.iter()
+                .zip(workspace.delta.iter())
+                .map(|(&xi, &di)| Numeric::mul_add(alpha, di, xi)),
+        );
+        limit_voltage_changes(
+            x,
+            &workspace.raw,
+            &workspace.voltage_mask,
+            &mut workspace.trial,
+        );
     }
 }
 
