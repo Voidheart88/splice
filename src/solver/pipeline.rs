@@ -27,7 +27,7 @@
 //! ```
 
 use crate::frontends::Simulation;
-use crate::sim::simulation_result::{Sim, SimulationResults};
+use crate::sim::simulation_result::{SimulationResults, VariableTable};
 
 /// Solver input data structure
 ///
@@ -39,65 +39,72 @@ use crate::sim::simulation_result::{Sim, SimulationResults};
 /// * `simulation` - The simulation to execute
 #[derive(Debug, Clone)]
 pub struct SolverInput {
-    /// The simulation containing elements, variables, commands and options
     pub simulation: Simulation,
 }
 
 impl SolverInput {
-    /// Create solver input from a simulation
-    pub const fn from_simulation(simulation: Simulation) -> Self {
+    /// Create a new solver input from a simulation
+    pub fn from_simulation(simulation: Simulation) -> Self {
         Self { simulation }
     }
 
     /// Get the number of variables
-    pub const fn num_variables(&self) -> usize {
+    pub fn num_variables(&self) -> usize {
         self.simulation.variables.len()
     }
 }
 
 /// Solver output data structure
 ///
-/// Contains the results from running a solver.
-/// This is the output from the solver transformation.
+/// Contains all results from running a simulation step.
+/// This is the output of the solver transformation.
 ///
 /// # Fields
 ///
-/// * `result` - Simulation result for one command
+/// * `results` - The simulation results
 #[derive(Debug, Clone)]
 pub struct SolverOutput {
-    /// Simulation result
-    pub result: Sim,
+    pub results: SimulationResults,
 }
 
 impl SolverOutput {
-    /// Create solver outputs from simulation results
-    pub fn from_results(results: SimulationResults) -> Vec<Self> {
-        results
-            .results
-            .into_iter()
-            .map(|result| Self { result })
-            .collect()
+    /// Create a new solver output from simulation results
+    pub fn from_results(results: SimulationResults) -> Self {
+        Self { results }
     }
 
-    /// Create a new solver output
-    pub const fn new(result: Sim) -> Self {
-        Self { result }
+    /// Create a new solver output from a single simulation result
+    /// (deprecated: use from_results with SimulationResults)
+    pub fn new(results: SimulationResults) -> Self {
+        Self { results }
     }
 
-    /// Convert solver output into simulation result
-    pub fn into_simulation_result(self) -> Sim {
-        self.result
+    /// Convert the solver output back into simulation results
+    pub fn into_simulation_result(self) -> SimulationResults {
+        self.results
     }
 }
 
 impl From<Vec<SolverOutput>> for SimulationResults {
     /// Collects solver outputs back into simulation results.
     fn from(outputs: Vec<SolverOutput>) -> Self {
+        let collected: Vec<Self> = outputs.into_iter().map(|o| o.results).collect();
+
+        // Merge all SimulationResults into one
+        let mut merged_results = Vec::new();
+        let mut merged_variables = VariableTable::default();
+
+        for sim_res in collected {
+            merged_results.extend(sim_res.results);
+            // Use the first NonEmpty result for variable metadata
+            if merged_variables.is_empty() {
+                merged_variables = sim_res.variables;
+            }
+        }
+
         Self {
-            results: outputs
-                .into_iter()
-                .map(SolverOutput::into_simulation_result)
-                .collect(),
+            results: merged_results,
+            variables: merged_variables,
         }
     }
 }

@@ -6,7 +6,7 @@ use std::sync::Arc;
 use crate::frontends::Simulation;
 use crate::models::{Unit, Variable};
 use crate::sim::commands::SimulationCommand;
-use crate::sim::simulation_result::{Sim, SimulationResults};
+use crate::sim::simulation_result::{Sim, SimulationResults, VariableTable};
 use crate::solver::pipeline::{SolverInput, SolverOutput};
 
 /// Build a minimal simulation with one variable.
@@ -48,20 +48,26 @@ fn test_solver_input_creation() {
 
 /// SolverOutput Creation Test
 ///
-/// **Given** a Sim::Op result
+/// **Given** a SimulationResults with one result
 /// **When** SolverOutput::new is called
 /// **Then** the output wraps the result and converts back unchanged
 #[test]
 fn test_solver_output_creation() {
-    // Given: OP result
-    let result = Sim::Op(vec![]);
+    // Given: OP result wrapped in SimulationResults
+    let results = SimulationResults {
+        results: vec![Sim::Op(vec![])],
+        variables: VariableTable::default(),
+    };
 
     // When: SolverOutput created
-    let output = SolverOutput::new(result);
+    let output = SolverOutput::new(results.clone());
 
     // Then: output has correct properties
-    assert!(matches!(output.result, Sim::Op(_)));
-    assert!(matches!(output.into_simulation_result(), Sim::Op(_)));
+    assert!(matches!(output.results.results[0], Sim::Op(_)));
+    assert!(matches!(
+        output.into_simulation_result(),
+        SimulationResults { .. }
+    ));
 }
 
 /// SolverOutput to SimulationResults Test
@@ -73,8 +79,14 @@ fn test_solver_output_creation() {
 fn test_solver_outputs_into_simulation_results() {
     // Given: two solver outputs
     let outputs = vec![
-        SolverOutput::new(Sim::Op(vec![])),
-        SolverOutput::new(Sim::Tran(vec![])),
+        SolverOutput::new(SimulationResults {
+            results: vec![Sim::Op(vec![])],
+            variables: VariableTable::default(),
+        }),
+        SolverOutput::new(SimulationResults {
+            results: vec![Sim::Tran(vec![])],
+            variables: VariableTable::default(),
+        }),
     ];
 
     // When: converted into simulation results

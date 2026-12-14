@@ -3,6 +3,7 @@ use std::sync::Arc;
 use crate::frontends::serde::{SerdeCircuit, SerdeDC, SerdeElement, SerdeOption, SerdeSimulation};
 use crate::models::resistor::serde::SerdeResistor;
 use crate::sim::commands::SimulationCommand;
+use crate::sim::simulation_result::VariableTable;
 
 /// Test network frontend MessagePack serialization/deserialization
 ///
@@ -64,6 +65,7 @@ fn test_network_backend_basic() {
             Variable::new(Arc::from("n1"), crate::models::Unit::Volt, 0),
             5.0,
         )])],
+        variables: VariableTable::default(),
     };
 
     // When: MessagePack serialization

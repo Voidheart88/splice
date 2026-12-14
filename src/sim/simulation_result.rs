@@ -10,6 +10,39 @@ type BodeValue = (Numeric, Vec<(Variable, Complex<Numeric>)>);
 type TranPoint = (Numeric, Vec<(Variable, Numeric)>);
 type TranWaveform = Vec<TranPoint>;
 
+/// Shared variable table for index-based results.
+/// This table is shared across all result points to avoid storing full
+/// Variable objects repeatedly in the result IR (B5: Result IR slimming).
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize)]
+pub struct VariableTable {
+    /// The variable metadata (name, unit, index)
+    pub variables: Vec<Variable>,
+}
+
+impl VariableTable {
+    /// Create a new variable table from a slice of variables.
+    pub fn new(vars: &[Variable]) -> Self {
+        Self {
+            variables: vars.to_vec(),
+        }
+    }
+
+    /// Get the variable at the given index.
+    pub fn get(&self, idx: usize) -> Option<&Variable> {
+        self.variables.get(idx)
+    }
+
+    /// Get the number of variables in the table.
+    pub fn len(&self) -> usize {
+        self.variables.len()
+    }
+
+    /// Check if the table is empty.
+    pub fn is_empty(&self) -> bool {
+        self.variables.is_empty()
+    }
+}
+
 /// DC sweep analysis results
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct DcResult {
@@ -126,12 +159,17 @@ impl Serialize for Sim {
 
 #[derive(Debug, Clone, PartialEq, Default, Serialize)]
 pub struct SimulationResults {
+    /// Shared variable table (new for B5 - reduces memory by not duplicating variable info)
+    pub variables: VariableTable,
     pub results: Vec<Sim>,
 }
 
 impl From<Vec<Sim>> for SimulationResults {
     fn from(results: Vec<Sim>) -> Self {
-        Self { results }
+        Self {
+            results,
+            variables: VariableTable::default(),
+        }
     }
 }
 

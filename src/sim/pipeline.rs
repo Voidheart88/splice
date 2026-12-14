@@ -58,5 +58,6 @@ fn run_sim_pipeline<T: Solver + 'static>(
 ) -> Result<Vec<SolverOutput>, SimulatorError> {
     let mut simulator: Simulator<T> = Simulator::from(input.simulation);
     let results = simulator.run()?;
-    Ok(SolverOutput::from_results(results))
+    let output = SolverOutput::from_results(results);
+    Ok(vec![output])
 }

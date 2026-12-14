@@ -5,7 +5,7 @@
 
 use crate::backends::{Backend, BackendError, OutputData, RawBackend};
 use crate::models::{Unit, Variable};
-use crate::sim::simulation_result::{DcResult, Sim, SimulationResults};
+use crate::sim::simulation_result::{DcResult, Sim, SimulationResults, VariableTable};
 use crate::spot::Numeric;
 use std::fs;
 use std::path::PathBuf;
@@ -78,6 +78,7 @@ fn test_backend_output_op_analysis() {
             (test_var("V2", Unit::Volt, 1), 3.3),
             (test_var("I1", Unit::Ampere, 2), 0.001),
         ])],
+        variables: VariableTable::default(),
     };
 
     // When: output() is called on the backend
@@ -126,6 +127,7 @@ fn test_backend_output_tran_analysis() {
             (0.002, vec![(test_var("Vout", Unit::Volt, 0), 2.0)]),
             (0.003, vec![(test_var("Vout", Unit::Volt, 0), 3.0)]),
         ])],
+        variables: VariableTable::default(),
     };
 
     // When: output() is called
@@ -183,6 +185,7 @@ fn test_backend_output_ac_analysis() {
                 vec![(test_var("Vout", Unit::Volt, 0), Complex::new(0.1, 0.05))],
             ),
         ])],
+        variables: VariableTable::default(),
     };
 
     // When: output() is called
@@ -236,6 +239,7 @@ fn test_backend_output_dc_analysis() {
             second_parameter: None,
             second_values: None,
         })],
+        variables: VariableTable::default(),
     };
 
     // When: output() is called
@@ -277,7 +281,10 @@ fn test_backend_output_empty_results() {
     let dir = create_temp_dir();
     let backend = RawBackend::new(dir, "test_empty".into());
 
-    let results = SimulationResults { results: vec![] };
+    let results = SimulationResults {
+        results: vec![],
+        variables: VariableTable::default(),
+    };
 
     // When: output() is called
     let output_result = backend.output(results);
@@ -317,6 +324,7 @@ fn test_backend_output_multiple_analyses() {
                 vec![(test_var("Vout", Unit::Volt, 0), Complex::new(1.0, 0.0))],
             )]),
         ],
+        variables: VariableTable::default(),
     };
 
     // When: output() is called
@@ -362,6 +370,7 @@ fn test_backend_output_writes_actual_data() {
             test_var("Vtest", Unit::Volt, 0),
             expected_value,
         )])],
+        variables: VariableTable::default(),
     };
 
     // When: output() is called
