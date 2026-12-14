@@ -1,7 +1,10 @@
 // KiCad S-expression grammar for schematic files (.kicad_sch)
 // Reference: https://dev-docs.kicad.org/en/file-formats/sexpr-intro/
 
-WHITESPACE = _{ " " | "\t" | "\r" | "\n" }
+WHITESPACE = _{ " " | "\t" | "\r" | "\n" | line_comment }
+
+// Line comments starting with ';' (tolerated for hand-written schematics)
+line_comment = _{ ";" ~ (!("\r" | "\n") ~ ANY)* }
 
 // S-expression basics
 SEXP = { "(" ~ SEXP_CONTENT* ~ ")" }
@@ -35,7 +38,8 @@ sch_item = {
     wire |
     junction |
     no_connect |
-    power_flag
+    power_flag |
+    spice_directive
 }
 
 version = { "(" ~ "version" ~ NUMBER ~ ")" }

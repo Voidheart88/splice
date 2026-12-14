@@ -28,23 +28,10 @@
     (pin "2" (uuid 30000001-0001-0001-0001-000000000002) (net "GND"))
   )
   
-  ; SPICE directive for transient analysis
-  (symbol (lib_id "spice:directive") (at 0 0)
-    (property "Reference" "#DC")
-    (property "Value" ".dc V1 0 10 0.5")
-  )
-  
-  ; SPICE directive for AC analysis
-  (symbol (lib_id "spice:directive") (at 0 -25)
-    (property "Reference" "#AC")
-    (property "Value" ".ac dec 10 1 1Meg")
-  )
-  
-  ; SPICE directive for operating point
-  (symbol (lib_id "spice:directive") (at 0 -50)
-    (property "Reference" "#OP")
-    (property "Value" ".op")
-  )
+  ; SPICE directives (KiCad property form: "SPICE_DIRECTIVE")
+  (property "SPICE_DIRECTIVE" ".dc V1 0 10 0.5")
+  (property "SPICE_DIRECTIVE" ".ac dec 10 1 1Meg")
+  (property "SPICE_DIRECTIVE" ".op")
   
   ; Net definitions
   (net (code 1) (name "IN")

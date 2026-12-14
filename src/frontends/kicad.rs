@@ -455,13 +455,13 @@ impl KicadFrontend {
         &self,
         directive: Pair<Rule>,
     ) -> Result<(String, Option<SimulationCommand>), FrontendError> {
-        // Extract the directive string from the property value
-        let directive_parts: Vec<_> = directive.into_inner().collect();
-        let directive_str = directive_parts
-            .get(1)
-            .map(|p| p.as_str().trim_matches('"'))
-            .unwrap_or("")
-            .to_string();
+        // Extract the directive string from the property value: the only
+        // inner pair is the STRING that follows "SPICE_DIRECTIVE".
+        let directive_str = directive
+            .into_inner()
+            .find(|p| p.as_rule() == Rule::STRING)
+            .map(|p| p.as_str().trim_matches('"').to_string())
+            .unwrap_or_default();
 
         let command = Self::parse_spice_command(&directive_str).ok();
 

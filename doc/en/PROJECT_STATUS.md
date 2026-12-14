@@ -95,14 +95,14 @@ Splice is a blazingly fast circuit simulator written in Rust, designed for high-
 - 🔧 Voltage and current sources - **COMPLETED** ✅
 - 🔧 BJT/MOSFET support - **COMPLETED** ✅
 - 🔧 Controlled sources - **COMPLETED** ✅
-- 🔧 SPICE directives from KiCad properties - Planned
+- 🔧 SPICE directives from KiCad properties - **COMPLETED** ✅
 
 ## 📋 Roadmap
 
 ### Short Term (v0.6)
 - [x] Complete semiconductor support in KiCad frontend
 - [x] Add controlled source support in KiCad frontend
-- [ ] Implement SPICE directive parsing from KiCad
+- [x] Implement SPICE directive parsing from KiCad
 - [ ] Improve error messages for unsupported components
 - [ ] Add example circuits for documentation
 

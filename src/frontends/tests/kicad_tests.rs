@@ -1,5 +1,6 @@
 use super::super::Frontend;
 use super::super::kicad::KicadFrontend;
+use crate::sim::commands::{ACMode, SimulationCommand};
 use crate::spot::Numeric;
 
 /// Test parsing KiCad schematic with single resistor
@@ -1047,4 +1048,104 @@ fn test_kicad_no_connect_prevents_warnings() {
     // Then: verify the simulation is valid
     assert!(!simulation.elements.is_empty(), "Should have elements");
     assert!(!simulation.variables.is_empty(), "Should have variables");
+}
+
+/// All KiCad fixtures parse into a consistent simulation
+///
+/// **Given** every `.kicad_sch` fixture in `kicad_files/`
+/// **When** the KiCad frontend parses it
+/// **Then** elements are created, every element has a name and all stamped
+/// triple indices resolve inside the variable space
+///
+/// **Mutation coverage**
+/// - `src/frontends/kicad.rs` - node/element conversion
+///   (kills mutants that drop elements or misresolve node indices)
+#[test]
+fn test_kicad_all_fixtures_parse() {
+    let dir = "src/frontends/tests/kicad_files";
+    std::fs::read_dir(dir)
+        .expect("fixture dir")
+        .map(|entry| entry.unwrap().path())
+        .filter(|path| path.extension().is_some_and(|ext| ext == "kicad_sch"))
+        .for_each(|path| assert_kicad_fixture(&path));
+}
+
+/// Parse one KiCad fixture and check the resulting simulation is consistent.
+fn assert_kicad_fixture(path: &std::path::Path) {
+    let path_str = path.to_string_lossy().replace('\\', "/");
+    let frontend = KicadFrontend::try_new_from_path(path_str.clone())
+        .unwrap_or_else(|e| panic!("{path_str}: frontend failed: {e:?}"));
+    let simulation = frontend
+        .simulation()
+        .unwrap_or_else(|e| panic!("{path_str}: parse failed: {e:?}"));
+    let n_vars = simulation.variables.len();
+
+    assert!(!simulation.elements.is_empty(), "{path_str}: no elements");
+    assert!(n_vars > 0, "{path_str}: no variables");
+    assert!(
+        simulation.elements.iter().all(|ele| !ele.name().is_empty()),
+        "{path_str}: element without name"
+    );
+
+    let out_of_range: Vec<_> = simulation
+        .elements
+        .iter()
+        .flat_map(|ele| ele.get_triple_indices().unwrap_or_default())
+        .filter(|(row, col)| *row >= n_vars || *col >= n_vars)
+        .collect();
+    assert!(
+        out_of_range.is_empty(),
+        "{path_str}: triples outside {n_vars} variables: {out_of_range:?}"
+    );
+}
+
+/// Test parsing SPICE directives from KiCad properties
+///
+/// **Given** a KiCad schematic with three `SPICE_DIRECTIVE` properties
+/// (`.dc`, `.ac`, `.op`)
+/// **When** the KiCad frontend parses the schematic
+/// **Then** all three simulation commands are extracted in order with their
+/// parameters
+///
+/// **Mutation coverage**
+/// - `src/frontends/kicad.rs` - `parse_spice_directive`, `parse_spice_command`
+///   (kills mutants that drop directives or misparse their parameters)
+#[test]
+fn test_kicad_parse_spice_directives() {
+    // Given: KiCad schematic with .dc, .ac and .op directive properties
+    let frontend = KicadFrontend::try_new_from_path(
+        "src/frontends/tests/kicad_files/directive_example.kicad_sch".to_string(),
+    )
+    .expect("Failed to create KiCad frontend");
+
+    // When: KiCad frontend parses the schematic
+    let simulation = frontend
+        .simulation()
+        .expect("Failed to parse KiCad schematic");
+
+    // Then: all three commands are extracted in order
+    assert_eq!(simulation.commands.len(), 3, "Should have 3 commands");
+
+    match &simulation.commands[0] {
+        SimulationCommand::Dc(source, start, stop, step, second) => {
+            assert_eq!(source.as_ref(), "V1");
+            assert_eq!(*start, 0.0);
+            assert_eq!(*stop, 10.0);
+            assert_eq!(*step, 0.5);
+            assert!(second.is_none());
+        }
+        other => panic!("Expected Dc command, got {other:?}"),
+    }
+
+    match &simulation.commands[1] {
+        SimulationCommand::Ac(fstart, fstop, npoints, mode) => {
+            assert_eq!(*fstart, 1.0);
+            assert_eq!(*fstop, 1e6);
+            assert_eq!(*npoints, 10);
+            assert_eq!(*mode, ACMode::Dec);
+        }
+        other => panic!("Expected Ac command, got {other:?}"),
+    }
+
+    assert!(matches!(simulation.commands[2], SimulationCommand::Op));
 }
