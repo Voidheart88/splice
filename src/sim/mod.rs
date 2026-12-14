@@ -39,7 +39,6 @@
 //! - **Backward Euler (BE)**: First-order, L-stable, default choice
 //! - **Trapezoidal (TRAP)**: Second-order, A-stable, no numerical damping
 //! - **BDF/Gear**: Multi-step, higher-order accuracy for stiff circuits
-//! - **Forward Euler (FE)**: First-order, explicit, limited stability
 //!
 //! For detailed comparison and selection guidance, see
 //! [`docs/integration.md`](../../docs/integration.md).

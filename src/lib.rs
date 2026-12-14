@@ -68,7 +68,6 @@ pub use models::Element;
 pub use spot::ComplexNumeric;
 pub use spot::Numeric;
 pub use spot::{ELE_CHRG, KB, TEMP, UT};
-pub use spot::{NUMERIC_ONE, NUMERIC_PI, NUMERIC_TEN, NUMERIC_TWO, NUMERIC_ZERO};
 
 // Internal re-exports - hidden from docs
 #[doc(hidden)]

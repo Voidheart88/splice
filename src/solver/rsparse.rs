@@ -141,20 +141,6 @@ impl Solver for RSparseSolver {
         Ok(&self.x_vec)
     }
 
-    fn residual_norm(&self, x: &[Numeric]) -> Numeric {
-        let mut residual = vec![0.0; self.b_vec.len()];
-        let (n, x_len) = (residual.len(), x.len());
-        self.a_entries
-            .iter()
-            .filter(|(r, c, _)| *r < n && *c < x_len)
-            .for_each(|&(r, c, val)| residual[r] = val.mul_add(x[c], residual[r]));
-        residual
-            .iter_mut()
-            .zip(self.b_vec.iter())
-            .for_each(|(res, &b)| *res -= b);
-        residual.iter().map(|v| v * v).sum::<Numeric>().sqrt()
-    }
-
     fn clear_values(&mut self) {
         self.a_entries
             .iter_mut()

@@ -156,20 +156,6 @@ impl Solver for FaerSolver {
         Ok(&self.x_vec)
     }
 
-    fn residual_norm(&self, x: &[Numeric]) -> Numeric {
-        let n = self.b_vec.nrows();
-        let row_residual = |i: usize| {
-            x.iter()
-                .enumerate()
-                .fold(0.0, |acc, (j, &xj)| self.a_mat[(i, j)].mul_add(xj, acc))
-                - self.b_vec[(i, 0)]
-        };
-        (0..n)
-            .map(row_residual)
-            .fold(0.0, |sum, d| d.mul_add(d, sum))
-            .sqrt()
-    }
-
     fn clear_values(&mut self) {
         self.a_mat
             .row_iter_mut()

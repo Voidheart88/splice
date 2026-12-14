@@ -99,22 +99,6 @@ impl Solver for FaerSparseSolver {
         Ok(&self.x_vec)
     }
 
-    fn residual_norm(&self, x: &[Numeric]) -> Numeric {
-        let n = self.b_vec.nrows();
-        let mut residual = vec![0.0; n];
-        self.a_mat
-            .iter()
-            .filter(|triplet| triplet.row < n && triplet.col < x.len())
-            .for_each(|triplet| {
-                residual[triplet.row] = triplet.val.mul_add(x[triplet.col], residual[triplet.row]);
-            });
-        residual
-            .iter_mut()
-            .enumerate()
-            .for_each(|(r, res)| *res -= self.b_vec[(r, 0)]);
-        residual.iter().map(|v| v * v).sum::<Numeric>().sqrt()
-    }
-
     fn clear_values(&mut self) {
         self.a_mat.clear();
         self.b_vec
