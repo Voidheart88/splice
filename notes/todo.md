@@ -1,7 +1,7 @@
 # ToDos
 
-**Last Updated:** 2026-12-08
-**Status:** `.subckt` + `.model` support implemented; clippy check needs test file updates
+**Last Updated:** 2026-12-14
+**Status:** ngspice grammar + input module implemented; expression evaluation pending
 
 ## ✅ Code Organisation: DONE (2026-12-03)
 
@@ -137,6 +137,7 @@ The `cargo clippy --all-targets --all-features -- -D warnings` check fails on te
 3. **Add BJT/MOSFET model support** to existing `.model` infrastructure
 4. **Parameter sweeps (`.step`)** - commonly used ngspice feature
 5. **`.tran` UIC (Use Initial Conditions)** - support `uic` on `.tran` to skip the DC OP solve and start from explicit initial conditions (`.ic` / element `ic=` values); unspecified states default to 0. Default (no `uic`) should keep OP-start behavior (now initialized from OP in `src/sim/tran.rs`).
+6. **ngspice expression evaluation** - evaluate `{...}` expressions in `.param` and element values instead of only substituting simple parameters. The ngspice input module (`src/frontends/ngspice.rs`) currently substitutes `{name}`/`${name}` and rejects everything else (e.g. `{1/sqrt(2)}`, `{rv*2}`). Scope: arithmetic operators, parentheses, common math functions (`sqrt`, `sin`, `exp`, `log`, ...), parameter references and SI suffixes; ngspice also supports vectors in control blocks (`.let`, `$&` history references) - decide whether that is in scope. Requires a small expression evaluator (or a dependency) plus tests for precedence, functions and error cases.
 
 The library code is complete and compiles correctly. The test file updates are a separate, large-scale refactoring task.
 
