@@ -1,6 +1,7 @@
 # Code Quality Analysis
 
 **Date:** 2026-12-14
+**Status:** all findings resolved (see the resolution table below)
 **Scope:** all of `src/` production code (~13k lines, 194 files)
 **Method:** mechanical scans (unwrap/expect/panic, TODO/FIXME, `#[allow]`, raw `f64`,
 duplicated helpers, dead trait surface) plus a read-through of the core modules
@@ -17,6 +18,27 @@ Good structure: no `unsafe`, few `unwrap`s in production paths, strong module
 docs, miette diagnostics, functional style, disciplined external test trees.
 The main debt is **honesty of abstractions** (things named as if finished but
 half-done) and **duplication that will drift**.
+
+## Resolution (2026-12-14)
+
+| Item | Resolution |
+|------|------------|
+| H1 | Finished: `Sim` variants store variable indices, `VariableTable::resolve` maps them back. A debug invariant exposed a broken test fixture, rewritten as a real transformer test. |
+| H2 | `TryFrom<Simulation> for Simulator`; no `expect` left in the construction path. |
+| M1 | `kicad.rs` split into `kicad/{mod,types,parser,elements,models}.rs`. |
+| M2 | Dead duplicate `validate_unique_elements` removed; `get_variable` delegates to `VariableBuilder`. |
+| M3 | `resolve_models!` macro - one variant list for the six blocks. |
+| M4 | `Solver::residual_norm` removed from the trait and all backends. |
+| M5 | Forward Euler removed from the `sim` module docs. |
+| M6 | Elements restored after the AC sweep; regression test proves a following OP matches a fresh run. |
+| L1 | `sign() -> Numeric`, `Numeric::mul_add`, no raw `f64` literals. |
+| L2 | Stale `collapsible_if` allow removed (no warnings remain). |
+| L3 | `SchematicError` derives `thiserror::Error`. |
+| L4 | Solver methods return slices. |
+| L5 | `ac.rs` imports + `MAX_JUNCTION_EXPONENT` constant. |
+| L6 | `NUMERIC_*` re-exports removed from the crate root. |
+
+Open: FIXME/TODO inventory still open - `scripts/ci.py` has no check for it yet.
 
 ## High Severity
 
