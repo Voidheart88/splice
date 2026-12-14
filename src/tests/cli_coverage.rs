@@ -723,4 +723,13 @@ fn test_main_pipeline_components() {
         should_run_network,
         "Should run network loop with network/network"
     );
+
+    // Test the explicit serve subcommand (global solver/verbose flags)
+    let cli = Cli::parse_from(["splice", "serve", "--solver", "faer", "--verbose", "info"]);
+    assert_eq!(cli.command, Some(crate::cli::Command::Serve));
+    match cli.solver {
+        Solvers::Faer => {}
+        _ => panic!("Expected Solvers::Faer"),
+    }
+    assert_eq!(cli.verbose, log::Level::Info);
 }

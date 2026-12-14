@@ -4,7 +4,7 @@
 //! into the selected frontend ([`crate::frontends`]) and backend
 //! ([`crate::backends`]) implementations via `TryFrom`.
 
-use clap::Parser;
+use clap::{Parser, Subcommand};
 use miette::Diagnostic;
 use thiserror::Error;
 
@@ -16,16 +16,20 @@ use crate::solver::Solvers;
 #[derive(Parser)]
 #[command(version, about, long_about = None)]
 pub struct Cli {
+    /// Optional subcommand
+    #[command(subcommand)]
+    pub command: Option<Command>,
+
     /// Input format of the circuit
     #[arg(short, long, default_value = "select")]
     pub frontend: Frontends,
 
     /// Linear solver backend
-    #[arg(short, long, default_value = "faer-sparse")]
+    #[arg(short, long, default_value = "faer-sparse", global = true)]
     pub solver: Solvers,
 
     /// Log verbosity level
-    #[arg(short, long, default_value = "error")]
+    #[arg(short, long, default_value = "error", global = true)]
     pub verbose: log::Level,
 
     /// Output format of the results
@@ -38,6 +42,13 @@ pub struct Cli {
 
     /// Input file path
     pub path: Option<String>,
+}
+
+/// Optional subcommands
+#[derive(Subcommand, Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Command {
+    /// Run the network simulation server (listens on `SPLICE_NETWORK_ADDR`)
+    Serve,
 }
 
 /// Errors raised while interpreting CLI arguments.

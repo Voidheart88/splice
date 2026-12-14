@@ -22,6 +22,9 @@ reconciled with `notes/todo.md` (project priorities).
 - **A3 (done)** - `ForwardEuler` variant already removed from `IntegrationMethodEnum`/`api::IntegrationMethod`; unknown serde option names (incl. `forward_euler`) now return a `FrontendError::ParseError` instead of silently aliasing Backward Euler. Commit `c93fa92`.
 - **A4 (done)** - verified: CSW resolves its controlling source to a branch index in `preparation.rs` and `csw_current_control` passes against ngspice.
 - **C1 (done)** - `element_dispatch!` macro generates exhaustive arms from variant lists; `name`/`get_triple_indices`/`get_cplx_triple_indices` drop from 26 arms each to one invocation, `get_ac_pairs` 26 -> 3, `get_ac_triples` None arms grouped via or-patterns. Commit `e62c545`.
+- **D1 (done)** - `BackendError::Unimplemented`/`CantFindMaxMin` messages corrected. Commit `d8cf864`.
+- **D3 (done)** - `TEMP_NOMINAL`/`NUMERIC_EPSILON` added to `spot.rs`, SI suffix parsing consolidated in `models::spice_utils` (kicad + spice frontend delegate), typo fixes. Commit `4c78a38`.
+- **D4 (stale)** - `gen_element_docs` no longer exists (script file removed, no Cargo bin target); docs are not regenerated automatically.
   - Diode: companion current was stamped with the wrong sign (+I_eq
     instead of -I_eq); fixed, diode_series_dc now passes.
   - MOSFET: .model directives are now resolved (VTO/KP/LEVEL/L/W/GAMMA/PHI/
