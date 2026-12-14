@@ -473,8 +473,10 @@ rejects new markers, so open work is tracked here instead.
 - [x] **NetworkBackend mutation** - RESOLVED: `&TcpStream` implements
   `Write`, so `output_data(&self)` writes directly without `try_clone` or
   `&mut`; the backend stays a pure transformation.
-- [ ] **Bjt1 real model** - `src/models/bjt/bjt1.rs` currently forwards to
-  `Bjt0Bundle`; implement Gummel-Poon extensions.
+- [x] **Bjt1 real model** - DONE: `Bjt1Bundle` is now a real Gummel-Poon
+  implementation (normalized base charge, Early effect, high-injection
+  roll-off, leakage diodes, full analytic Jacobian validated against
+  numerical differentiation).
 - [ ] **GMIN only for floating nodes** - `src/sim/mod.rs`: since GMIN exists
   to prevent singular matrices, it could be added only to floating nodes.
 - [ ] **Solver zeroing cost** - `src/solver/faer.rs`: clearing the dense
