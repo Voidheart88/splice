@@ -495,3 +495,10 @@ rejects new markers, so open work is tracked here instead.
   iterations (measured via `SPLICE_PROFILE_NEWTON`). Better convergence
   (line search, initial guess, or limiting) would cut both runtime and
   allocations proportionally.
+- [ ] **Own sparse LU solver** - the remaining per-solve allocations live in
+  third-party factorizations (faer's numeric LU, rsparse's `lu()`), which
+  have no reusable public API. A solver we own could keep the symbolic
+  analysis and the numeric factors across Newton iterations and solve fully
+  allocation-free (reference: Davis, Direct Methods for Sparse Linear
+  Systems / CSparse). Large effort - only worth it if solver allocations
+  become a real bottleneck.
