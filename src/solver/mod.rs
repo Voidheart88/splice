@@ -8,6 +8,7 @@ pub mod nalgebra;
 pub mod pipeline;
 pub mod rsparse;
 pub mod selector;
+pub mod splice_solver;
 pub mod system;
 
 use clap::ValueEnum;
@@ -20,6 +21,7 @@ pub use nalgebra::NalgebraSolver;
 pub use pipeline::{SolverInput, SolverOutput};
 pub use rsparse::RSparseSolver;
 pub use selector::{SolverSelectionStrategy, SolverSelector};
+pub use splice_solver::SpliceSolver;
 pub use system::{LinearSystem, PatternReady, SolverState, Uninitialized};
 
 use crate::spot::{ComplexNumeric, Numeric};

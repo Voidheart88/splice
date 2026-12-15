@@ -255,7 +255,7 @@ D1 out 0 DMOD
 fn test_solver_allocation_report_by_backend() {
     use crate::frontends::create_simulation_from_spice;
     use crate::sim::prepare_simulation;
-    use crate::solver::{FaerSolver, FaerSparseSolver, NalgebraSolver, RSparseSolver, Solver};
+    use crate::solver::{FaerSolver, FaerSparseSolver, NalgebraSolver, RSparseSolver, Solver, SpliceSolver};
 
     /// Measure one linear solve for a backend.
     fn measure_solve<SO: Solver>() -> AllocationStats {
@@ -284,6 +284,7 @@ D1 out 0 DMOD
     println!("faer:        {:?}", measure_solve::<FaerSolver>());
     println!("nalgebra:    {:?}", measure_solve::<NalgebraSolver>());
     println!("rsparse:     {:?}", measure_solve::<RSparseSolver>());
+    println!("splice:      {:?}", measure_solve::<SpliceSolver>());
 }
 
 /// Allocation report of a transient run
