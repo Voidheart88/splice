@@ -57,8 +57,8 @@ fn main() -> Result<()> {
 
     info!("Splice - a blazingly fast circuit simulator");
     let frontend: Box<dyn Frontend> = (&cli).try_into()?;
-    let simulation = frontend.simulation()?; //FIXME: This could also be "try_into"
-    let prepared_sim = prepare_simulation(simulation, cli.autotune)?; // FIXME: This violates the into-style use types for this
+    let simulation = frontend.simulation()?;
+    let prepared_sim = prepare_simulation(simulation, cli.autotune)?;
     let results: SimulationResults = SimulationRequest(prepared_sim, cli.solver).try_into()?;
     let backend: Box<dyn Backend> = (&cli).try_into()?;
     backend.output(results)?;

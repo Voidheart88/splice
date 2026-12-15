@@ -19,8 +19,6 @@
 //! // let simulation = frontend.simulation()?;
 //! ```
 
-// TODO: Refactor this to the network module in src
-
 use std::collections::HashMap;
 use std::net::TcpListener;
 use std::sync::Arc;

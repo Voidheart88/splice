@@ -8,7 +8,6 @@ use std::path::Path;
 // The plotters crate requires f64 for all coordinate and data types,
 // so conversions happen at this backend boundary. Numeric type from
 // crate::spot is used internally and converted to f64 for plotting.
-// Maybe we can wrap the Numeric Type somehow or make some generic helpers for conversion?
 
 /// A backend for generating visual plots of simulation results.
 ///

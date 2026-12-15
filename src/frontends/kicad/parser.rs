@@ -97,7 +97,6 @@ impl KicadFrontend {
             .collect();
 
         let parsed_directives = parsed_directives?;
-        let spice_directives: Vec<_> = parsed_directives.iter().map(|(s, _)| s.clone()).collect();
         let simulation_commands: Vec<_> = parsed_directives
             .into_iter()
             .filter_map(|(_, cmd)| cmd)
@@ -106,7 +105,6 @@ impl KicadFrontend {
         Ok(KicadSchematic {
             components: components?,
             nets: nets?,
-            spice_directives,
             simulation_commands,
             global_labels: global_labels?,
             hierarchical_labels: hierarchical_labels?,

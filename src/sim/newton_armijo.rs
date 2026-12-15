@@ -1,4 +1,4 @@
-use super::newton_profiling::Timer;
+use super::newton_profiling::{NewtonProfile, Timer};
 use crate::sim::Simulator;
 use crate::sim::SimulatorError;
 use crate::solver::Solver;
@@ -348,16 +348,16 @@ impl NewtonArmijo {
         final_residual: Numeric,
         converged: bool,
     ) {
-        super::newton_profiling::update_profile(
-            stats.iterations,
-            stats.armijo_steps,
-            stats.jacobian_time,
-            stats.solve_time,
-            stats.residual_time,
-            total_time,
+        super::newton_profiling::set_profile(NewtonProfile {
+            iterations: stats.iterations,
+            armijo_steps: stats.armijo_steps,
+            jacobian_time_ms: stats.jacobian_time,
+            solve_time_ms: stats.solve_time,
+            residual_time_ms: stats.residual_time,
+            total_time_ms: total_time,
             final_residual,
             converged,
-        );
+        });
     }
 
     /// Compute the next iterate, applying Armijo backtracking if the step was difficult.

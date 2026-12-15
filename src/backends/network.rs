@@ -1,5 +1,3 @@
-// TODO: Refactor this to the network module in src
-
 use super::{Backend, OutputData};
 use crate::BackendError;
 use crate::spot::Numeric;

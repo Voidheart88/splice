@@ -107,27 +107,10 @@ pub fn get_profile() -> NewtonProfile {
     CURRENT_PROFILE.with(|p| p.borrow().clone())
 }
 
-/// Update profile with iteration data
-pub fn update_profile(
-    iterations: usize,
-    armijo_steps: usize,
-    jacobian_time: f64,
-    solve_time: f64,
-    residual_time: f64,
-    total_time: f64,
-    final_residual: f64,
-    converged: bool,
-) {
+/// Overwrite the current profile with the collected iteration data.
+pub fn set_profile(profile: NewtonProfile) {
     CURRENT_PROFILE.with(|p| {
-        let mut profile = p.borrow_mut();
-        profile.iterations = iterations;
-        profile.armijo_steps = armijo_steps;
-        profile.jacobian_time_ms = jacobian_time;
-        profile.solve_time_ms = solve_time;
-        profile.residual_time_ms = residual_time;
-        profile.total_time_ms = total_time;
-        profile.final_residual = final_residual;
-        profile.converged = converged;
+        *p.borrow_mut() = profile;
     });
 }
 

@@ -62,8 +62,6 @@ pub(super) struct KicadNoConnect {
 pub(super) struct KicadSchematic {
     pub(super) components: Vec<KicadComponent>,
     pub(super) nets: Vec<KicadNet>,
-    /// Kept for future SPICE directive support
-    pub(super) spice_directives: Vec<String>,
     pub(super) simulation_commands: Vec<SimulationCommand>,
     pub(super) global_labels: Vec<KicadGlobalLabel>,
     pub(super) hierarchical_labels: Vec<KicadHierarchicalLabel>,

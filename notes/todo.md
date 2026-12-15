@@ -505,6 +505,31 @@ rejects new markers, so open work is tracked here instead.
   Systems / CSparse. Large effort - only worth it if solver allocations
   become a real bottleneck.
 
+# In-code notes relocated here (2026-12-15)
+
+ci.py rejects TODO/FIXME markers in src, so open work is tracked here
+instead of in the code:
+
+- [ ] **main pipeline into-style** - `src/main.rs`: `frontend.simulation()`
+  could also be a `try_into`; `prepare_simulation` violates the into-style,
+  use types for this.
+- [ ] **Network port configurability** - `src/network/mod.rs`: make the
+  port changeable (environment variables?).
+- [ ] **Qualified use in AC params** - `src/sim/ac.rs`: replace the
+  `crate::models::diode::total_capacitance` path with a qualified use.
+- [ ] **Nested iters in DC sweep** - `src/sim/dc.rs`: do not use nested
+  iterators.
+- [ ] **Silent integration-method fallback** -
+  `src/sim/integration/companion.rs`: the `_ => &BACKWARD_EULER` arm is
+  silent - it should at least warn the user.
+- [ ] **newton_profiling necessity** - `src/sim/mod.rs`: is
+  `pub(crate) mod newton_profiling` still necessary? If it is only for
+  tests, hide it behind a test cfg. (Production note: `newton_armijo`
+  calls `set_profile`, so it is currently production code.)
+- [ ] **Numeric conversion helpers at the plot boundary** -
+  `src/backends/plot.rs`: wrap the Numeric type or add generic helpers
+  for the f64 conversions the plotters crate forces at this boundary.
+
 # Not working circuits:
 tests/diode_ac_simple.cir -> should work
 tests/zener_diode_test.cir -> should work
