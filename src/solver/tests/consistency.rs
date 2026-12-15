@@ -2,7 +2,7 @@
 // These tests verify that all solvers produce similar results for the same problems
 
 use crate::{
-    solver::{FaerSolver, NalgebraSolver, Solver, SolverError, SpliceSolver},
+    solver::{FaerSolver, FaerSparseSolver, NalgebraSolver, Solver, SolverError, SpliceSolver},
     spot::Numeric,
 };
 
@@ -619,4 +619,202 @@ fn test_performance_consistency() {
             );
         });
     });
+}
+
+/// Fresh instances of every correctness-compared backend.
+///
+/// RSparseSolver is excluded: it has known overflow issues (see the other
+/// consistency tests).
+fn correctness_backends(size: usize) -> Vec<(&'static str, Box<dyn Solver>)> {
+    vec![
+        ("faer", Box::new(FaerSolver::new(size).unwrap())),
+        ("nalgebra", Box::new(NalgebraSolver::new(size).unwrap())),
+        (
+            "faer-sparse",
+            Box::new(FaerSparseSolver::new(size).unwrap()),
+        ),
+        ("splice", Box::new(SpliceSolver::new(size).unwrap())),
+    ]
+}
+
+/// Stamp one generated system into a freshly initialized backend and solve.
+fn solve_generated_system(
+    solver: &mut dyn Solver,
+    a_mat: &[Vec<Numeric>],
+    b_vec: &[Numeric],
+    pattern: &[(usize, usize)],
+) -> Result<Vec<Numeric>, SolverError> {
+    solver.try_init(pattern.to_vec(), vec![])?;
+    a_mat.iter().enumerate().for_each(|(i, row)| {
+        row.iter().enumerate().for_each(|(j, val)| {
+            solver.insert_a(&(i, j, *val));
+        });
+    });
+    b_vec
+        .iter()
+        .enumerate()
+        .for_each(|(i, val)| solver.insert_b(&(i, *val)));
+
+    solver.solve().map(<[Numeric]>::to_vec)
+}
+
+/// Worst absolute and relative deviation of `solution` from `expected`.
+fn worst_deviation(solution: &[Numeric], expected: &[Numeric]) -> (Numeric, Numeric) {
+    solution
+        .iter()
+        .zip(expected.iter())
+        .map(|(&s, &x)| {
+            let abs = (s - x).abs();
+            let rel = abs / x.abs().max(1e-15);
+            (abs, rel)
+        })
+        .fold((0.0, 0.0), |(a_max, r_max), (a, r)| {
+            (a_max.max(a), r_max.max(r))
+        })
+}
+
+/// Assert one solution satisfies both comparative tolerances.
+///
+/// - Cross-backend agreement (against the reference solution) is tight:
+///   every backend must produce the same answer.
+/// - Ground-truth sanity is looser: the generated systems (A = L·Lᵀ with
+///   random L) have condition numbers around 1e7 at n=50, so any correct
+///   solver accumulates rounding of order eps × cond ~ 1e-9. The 1e-7
+///   relative bound still catches real errors, which are orders of
+///   magnitude larger.
+fn assert_comparative_solution(
+    solution: &[Numeric],
+    reference: &[Numeric],
+    x_true: &[Numeric],
+    label: &str,
+    failures: &mut Vec<String>,
+) {
+    let deviation = |expected: &[Numeric]| {
+        solution
+            .iter()
+            .zip(expected.iter())
+            .map(|(&s, &x)| (s - x).abs())
+            .fold(0.0, Numeric::max)
+    };
+    let max_diff_reference = deviation(reference);
+    let max_diff_truth = deviation(x_true);
+
+    if max_diff_reference > 1e-8 {
+        failures.push(format!(
+            "{label}: deviates from reference by {max_diff_reference:.3e}"
+        ));
+    }
+    let truth_rel = worst_deviation(solution, x_true).1;
+    if truth_rel > 1e-7 && max_diff_truth > 1e-10 {
+        failures.push(format!(
+            "{label}: ground-truth error rel={truth_rel:.3e} exceeds the conditioning bound"
+        ));
+    }
+}
+
+/// Comparative correctness across solver backends (manual)
+///
+/// **Given** randomly generated solvable systems (ground truth known)
+///         across a matrix of sizes and densities, each solved by every
+///         backend with deterministic seeds
+/// **When** each backend's solution is compared with the reference
+///         backend (faer) and with the ground truth
+/// **Then** every backend agrees with the reference within 1e-8, and
+///         stays within the conditioning-aware ground-truth bound
+///         (relative 1e-7); the worst errors per backend are reported
+/// Solve one generated system on every backend and record the deviations.
+///
+/// The first backend (faer) is the comparison reference; every other
+/// backend must agree with it and stay within the conditioning-aware
+/// ground-truth bound.
+fn run_comparative_system(
+    n: usize,
+    density: Numeric,
+    seed: u64,
+    worst: &mut std::collections::HashMap<&'static str, (Numeric, Numeric)>,
+    failures: &mut Vec<String>,
+) {
+    use super::generate_solvable_system_seeded;
+
+    let (a_mat, b_vec, x_true) = generate_solvable_system_seeded(n, density, Some(seed));
+    let pattern: Vec<(usize, usize)> = a_mat
+        .iter()
+        .enumerate()
+        .flat_map(|(i, row)| {
+            row.iter()
+                .enumerate()
+                .filter(|&(_, &val)| val != 0.0)
+                .map(move |(j, _)| (i, j))
+        })
+        .collect();
+
+    let solutions: Vec<(&'static str, Vec<Numeric>)> = correctness_backends(n)
+        .into_iter()
+        .map(|(name, mut solver)| {
+            let solution = solve_generated_system(solver.as_mut(), &a_mat, &b_vec, &pattern)
+                .unwrap_or_else(|e| panic!("backend {name} n={n} seed={seed}: {e}"));
+            (name, solution)
+        })
+        .collect();
+
+    // The first backend (faer) is the comparison reference.
+    let reference = &solutions[0].1;
+    solutions.iter().skip(1).for_each(|(name, solution)| {
+        let label = format!("backend={name} n={n} density={density} seed={seed}");
+        assert_comparative_solution(solution, reference, &x_true, &label, failures);
+        let (abs_err, rel_err) = worst_deviation(solution, &x_true);
+        let entry = worst.entry(name).or_insert((0.0, 0.0));
+        *entry = (entry.0.max(abs_err), entry.1.max(rel_err));
+    });
+}
+
+/// Comparative correctness across solver backends (manual)
+///
+/// **Given** randomly generated solvable systems (ground truth known)
+///         across a matrix of sizes and densities, each solved by every
+///         backend with deterministic seeds
+/// **When** each backend's solution is compared with the reference
+///         backend (faer) and with the ground truth
+/// **Then** every backend agrees with the reference within 1e-8, and
+///         stays within the conditioning-aware ground-truth bound
+///         (relative 1e-7); the worst errors per backend are reported
+#[test]
+#[ignore = "Comparative correctness test - run manually"]
+fn test_comparative_correctness() {
+    use std::collections::HashMap;
+
+    let sizes = [2, 5, 10, 25, 50];
+    let densities = [0.2, 0.5, 0.9];
+
+    let mut worst: HashMap<&'static str, (Numeric, Numeric)> = HashMap::new();
+    let mut failures: Vec<String> = Vec::new();
+
+    sizes.iter().for_each(|&n| {
+        densities
+            .iter()
+            .enumerate()
+            .for_each(|(density_idx, &density)| {
+                // Deterministic seed: reproducible without environment variables.
+                let seed = n as u64 * 100 + density_idx as u64 + 1;
+                run_comparative_system(n, density, seed, &mut worst, &mut failures);
+            });
+    });
+
+    println!(
+        "\nComparative correctness: {} systems x {} backends (reference: faer)",
+        sizes.len() * densities.len(),
+        worst.len() + 1
+    );
+    worst.iter().for_each(|(name, (abs_err, rel_err))| {
+        println!(
+            "  {name:12}: max abs err {abs_err:.3e}, max rel err {rel_err:.3e} vs ground truth"
+        );
+    });
+
+    assert!(
+        failures.is_empty(),
+        "{} comparative failure(s):\n{}",
+        failures.len(),
+        failures.join("\n")
+    );
 }
