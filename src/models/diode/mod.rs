@@ -223,8 +223,8 @@ pub fn total_capacitance(
 }
 
 /// Symmetric conductance index pattern between two terminals.
-fn conductance_idx(a: usize, c: usize) -> TripleIdx<4> {
-    TripleIdx::new(&[(a, a), (c, c), (a, c), (c, a)])
+fn conductance_idx(a: usize, c: usize) -> StampIndices<4> {
+    StampIndices::new(&[(a, a), (c, c), (a, c), (c, a)])
 }
 
 impl DiodeBundle {
@@ -461,13 +461,13 @@ impl DiodeBundle {
     }
 
     /// Returns a reference to the triples representing matrix A.
-    pub fn triple_idx(&self) -> Option<TripleIdx<4>> {
+    pub fn stamp_indices(&self) -> Option<StampIndices<4>> {
         match_two_terminal(
             self.a_idx(),
             self.c_idx(),
             |a_idx, c_idx| Some(conductance_idx(a_idx, c_idx)),
-            |a_idx| Some(TripleIdx::new(&[(a_idx, a_idx)])),
-            |c_idx| Some(TripleIdx::new(&[(c_idx, c_idx)])),
+            |a_idx| Some(StampIndices::new(&[(a_idx, a_idx)])),
+            |c_idx| Some(StampIndices::new(&[(c_idx, c_idx)])),
             || None,
         )
     }

@@ -121,13 +121,13 @@ fn test_summer_input_output_indices() {
     assert_eq!(summer.output_idx(), Some(3));
 }
 
-/// [SummerBundle] Verify triple_idx for a summer
+/// [SummerBundle] Verify stamp_indices for a summer
 ///
 /// **Given** a summer with 2 inputs and 1 output
-/// **When** triple_idx is generated
+/// **When** stamp_indices is generated
 /// **Then** it returns Some with 3 entries (output->output + 2 inputs)
 #[test]
-fn test_summer_triple_idx() {
+fn test_summer_stamp_indices() {
     use crate::models::Unit;
 
     // Given: a summer with 2 inputs and 1 output
@@ -139,12 +139,12 @@ fn test_summer_triple_idx() {
 
     let summer = SummerBundle::new("SUM1".into(), inputs, Some(output), None);
 
-    // When: triple_idx is generated
-    let triple_idx = summer.triple_idx();
+    // When: stamp_indices is generated
+    let stamp_indices = summer.stamp_indices();
 
     // Then: it returns Some with 3 entries (output->output + 2 inputs)
-    assert!(triple_idx.is_some());
-    let idx = triple_idx.unwrap();
+    assert!(stamp_indices.is_some());
+    let idx = stamp_indices.unwrap();
     assert_eq!(idx.len(), 3); // output->output + 2 inputs
 }
 

@@ -136,23 +136,23 @@ fn test_update_previous_currents() {
 /// **When** triple indices are requested
 /// **Then** None is returned (no matrix entries without node indices)
 #[test]
-fn test_get_triple_indices_no_indices() {
+fn test_get_stamp_indices_no_indices() {
     // Given: coupled inductors with no node indices set
     let coupled =
         CoupledInductorsBundle::new(Arc::from("K1"), Arc::from("L1"), Arc::from("L2"), 0.999);
 
     // When: triple indices are requested
     // Then: None is returned (no matrix entries without node indices)
-    assert!(coupled.get_triple_indices().is_none());
+    assert!(coupled.get_stamp_indices().is_none());
 }
 
 /// [CoupledInductorsBundle] Get triple indices when node indices are set
 ///
 /// **Given** coupled inductors with node indices set for both inductors
 /// **When** triple indices are requested
-/// **Then** Some is returned with 4 entries (limited by TripleIdx<4>)
+/// **Then** Some is returned with 4 entries (limited by StampIndices<4>)
 #[test]
-fn test_get_triple_indices_with_indices() {
+fn test_get_stamp_indices_with_indices() {
     // Given: coupled inductors with node indices set and mutual inductance calculated
     let mut coupled =
         CoupledInductorsBundle::new(Arc::from("K1"), Arc::from("L1"), Arc::from("L2"), 0.999);
@@ -161,7 +161,7 @@ fn test_get_triple_indices_with_indices() {
     coupled.calculate_mutual_inductance(1e-3, 1e-3);
 
     // When: triple indices are requested
-    let indices = coupled.get_triple_indices();
+    let indices = coupled.get_stamp_indices();
 
     // Then: Some is returned with 16 entries (full 2x2 coupling)
     assert!(indices.is_some());
@@ -304,7 +304,7 @@ fn test_setup_coupled_inductors_successful() {
 ///
 /// **Given** coupled inductors with mutual inductance calculated and node indices set
 /// **When** transient triples, AC triples, and triple indices are requested
-/// **Then** all return 4 entries (limited by Triples<TripleIdx<4>)
+/// **Then** all return 4 entries (limited by Triples<StampIndices<4>)
 #[test]
 fn test_coupled_inductors_mna_contributions() {
     // Given: coupled inductors with mutual inductance calculated and node indices set
@@ -326,7 +326,7 @@ fn test_coupled_inductors_mna_contributions() {
     assert_eq!(ac_triples.len(), 16);
 
     // Test triple indices
-    let indices = coupled.get_triple_indices();
+    let indices = coupled.get_stamp_indices();
     assert!(indices.is_some());
     assert_eq!(indices.unwrap().len(), 16);
 }

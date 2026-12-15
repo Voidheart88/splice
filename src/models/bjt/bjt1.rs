@@ -149,9 +149,9 @@ impl Bjt1Bundle {
 
     /// Returns the indices for the triples representing matrix A.
     /// Used for building the Jacobian matrix.
-    pub fn triple_idx(&self) -> Option<TripleIdx<16>> {
+    pub fn stamp_indices(&self) -> Option<StampIndices<16>> {
         match (self.b_idx(), self.c_idx(), self.e_idx()) {
-            (Some(b), Some(c), Some(e)) => Some(TripleIdx::new(&[
+            (Some(b), Some(c), Some(e)) => Some(StampIndices::new(&[
                 (b, b),
                 (b, c),
                 (b, e),
@@ -162,12 +162,12 @@ impl Bjt1Bundle {
                 (e, c),
                 (e, e),
             ])),
-            (Some(b), Some(c), None) => Some(TripleIdx::new(&[(b, b), (b, c), (c, b), (c, c)])),
-            (Some(b), None, Some(e)) => Some(TripleIdx::new(&[(b, b), (b, e), (e, b), (e, e)])),
-            (None, Some(c), Some(e)) => Some(TripleIdx::new(&[(c, c), (c, e), (e, c), (e, e)])),
-            (Some(b), None, None) => Some(TripleIdx::new(&[(b, b)])),
-            (None, Some(c), None) => Some(TripleIdx::new(&[(c, c)])),
-            (None, None, Some(e)) => Some(TripleIdx::new(&[(e, e)])),
+            (Some(b), Some(c), None) => Some(StampIndices::new(&[(b, b), (b, c), (c, b), (c, c)])),
+            (Some(b), None, Some(e)) => Some(StampIndices::new(&[(b, b), (b, e), (e, b), (e, e)])),
+            (None, Some(c), Some(e)) => Some(StampIndices::new(&[(c, c), (c, e), (e, c), (e, e)])),
+            (Some(b), None, None) => Some(StampIndices::new(&[(b, b)])),
+            (None, Some(c), None) => Some(StampIndices::new(&[(c, c)])),
+            (None, None, Some(e)) => Some(StampIndices::new(&[(e, e)])),
             (None, None, None) => None,
         }
     }

@@ -1014,11 +1014,11 @@ fn test_is_nonlinear_returns_false_for_linear() {
 }
 
 // ============================================================================
-// get_triple_indices() Coverage
+// get_stamp_indices() Coverage
 // ============================================================================
 
 #[test]
-fn test_get_triple_indices_returns_some() {
+fn test_get_stamp_indices_returns_some() {
     let node0 = Variable::new(Arc::from("n1"), Unit::Volt, 1);
     let node1 = Variable::new(Arc::from("n2"), Unit::Volt, 2);
     let capacitor = Element::Capacitor(CapacitorBundle::new(
@@ -1028,12 +1028,12 @@ fn test_get_triple_indices_returns_some() {
         1e-6,
     ));
 
-    let indices = capacitor.get_triple_indices();
+    let indices = capacitor.get_stamp_indices();
     assert!(indices.is_some());
 }
 
 #[test]
-fn test_get_triple_indices_to_vec() {
+fn test_get_stamp_indices_to_vec() {
     let node0 = Variable::new(Arc::from("n1"), Unit::Volt, 1);
     let node1 = Variable::new(Arc::from("n2"), Unit::Volt, 2);
     let resistor = Element::Resistor(ResistorBundle::new(
@@ -1043,18 +1043,18 @@ fn test_get_triple_indices_to_vec() {
         1000.0,
     ));
 
-    let indices = resistor.get_triple_indices();
+    let indices = resistor.get_stamp_indices();
     assert!(indices.is_some());
     let indices = indices.unwrap();
     assert!(indices.len() >= 2);
 }
 
 // ============================================================================
-// get_cplx_triple_indices() Coverage
+// get_cplx_stamp_indices() Coverage
 // ============================================================================
 
 #[test]
-fn test_get_cplx_triple_indices_returns_some() {
+fn test_get_cplx_stamp_indices_returns_some() {
     let node0 = Variable::new(Arc::from("n1"), Unit::Volt, 1);
     let node1 = Variable::new(Arc::from("n2"), Unit::Volt, 2);
     let capacitor = Element::Capacitor(CapacitorBundle::new(
@@ -1064,12 +1064,12 @@ fn test_get_cplx_triple_indices_returns_some() {
         1e-6,
     ));
 
-    let indices = capacitor.get_cplx_triple_indices();
+    let indices = capacitor.get_cplx_stamp_indices();
     assert!(indices.is_some());
 }
 
 #[test]
-fn test_get_cplx_triple_indices_to_vec() {
+fn test_get_cplx_stamp_indices_to_vec() {
     let node0 = Variable::new(Arc::from("n1"), Unit::Volt, 1);
     let node1 = Variable::new(Arc::from("n2"), Unit::Volt, 2);
     let inductor = Element::Inductor(InductorBundle::new(
@@ -1079,7 +1079,7 @@ fn test_get_cplx_triple_indices_to_vec() {
         1e-3,
     ));
 
-    let indices = inductor.get_cplx_triple_indices();
+    let indices = inductor.get_cplx_stamp_indices();
     assert!(indices.is_some());
     let indices = indices.unwrap();
     assert!(indices.len() >= 2);

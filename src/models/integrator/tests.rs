@@ -83,13 +83,13 @@ fn test_integrator_input_output_idx() {
     assert_eq!(integrator.output_idx(), Some(1));
 }
 
-/// [IntegratorBundle] Verify triple_idx for an integrator
+/// [IntegratorBundle] Verify stamp_indices for an integrator
 ///
 /// **Given** an integrator with input and output connected
-/// **When** triple_idx is generated
+/// **When** stamp_indices is generated
 /// **Then** it returns Some with 2 entries (output->output and output->input)
 #[test]
-fn test_integrator_triple_idx() {
+fn test_integrator_stamp_indices() {
     use crate::models::Unit;
 
     // Given: an integrator with input and output connected
@@ -98,12 +98,12 @@ fn test_integrator_triple_idx() {
 
     let integrator = IntegratorBundle::new("INT1".into(), Some(input), Some(output), 1.0, 0.0);
 
-    // When: triple_idx is generated
-    let triple_idx = integrator.triple_idx();
+    // When: stamp_indices is generated
+    let stamp_indices = integrator.stamp_indices();
 
     // Then: it returns Some with 2 entries (output->output and output->input)
-    assert!(triple_idx.is_some());
-    let idx = triple_idx.unwrap();
+    assert!(stamp_indices.is_some());
+    let idx = stamp_indices.unwrap();
     assert_eq!(idx.len(), 2); // output->output and output->input
 }
 

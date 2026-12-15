@@ -1090,7 +1090,7 @@ fn assert_kicad_fixture(path: &std::path::Path) {
     let out_of_range: Vec<_> = simulation
         .elements
         .iter()
-        .flat_map(|ele| ele.get_triple_indices().unwrap_or_default())
+        .flat_map(|ele| ele.get_stamp_indices().unwrap_or_default())
         .filter(|(row, col)| *row >= n_vars || *col >= n_vars)
         .collect();
     assert!(

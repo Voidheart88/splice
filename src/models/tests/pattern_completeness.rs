@@ -1,8 +1,8 @@
 /// Pattern-completeness tests: every position an element actually stamps
-/// must be declared in `get_triple_indices()`.
+/// must be declared in `get_stamp_indices()`.
 ///
 /// The SpliceSolver (and any pattern-based solver) initializes its sparsity
-/// structure exclusively from `get_triple_indices()`. A stamp whose `(row, col)`
+/// structure exclusively from `get_stamp_indices()`. A stamp whose `(row, col)`
 /// is missing from that declaration is silently dropped at assembly time,
 /// which can render the matrix singular. These tests pin the invariant
 /// `actual stamp positions ⊆ declared pattern` for every element type.
@@ -145,7 +145,7 @@ fn actual_stamp_positions(element: &Element, x_vec: &[Numeric]) -> Vec<(usize, u
 /// Verify one element's declared pattern covers its actual stamps.
 fn assert_pattern_covers_stamps(element: &Element, x_vec: &[Numeric], label: &str) {
     let declared: std::collections::HashSet<(usize, usize)> = element
-        .get_triple_indices()
+        .get_stamp_indices()
         .map(|indices| indices.into_iter().collect())
         .unwrap_or_default();
 
@@ -154,7 +154,7 @@ fn assert_pattern_covers_stamps(element: &Element, x_vec: &[Numeric], label: &st
     actual.iter().for_each(|&(row, col)| {
         assert!(
             declared.contains(&(row, col)),
-            "{label}: stamp at ({row}, {col}) is missing from get_triple_indices() \
+            "{label}: stamp at ({row}, {col}) is missing from get_stamp_indices() \
              pattern {declared:?} - a pattern-based solver would drop this entry"
         );
     });
@@ -211,7 +211,7 @@ fn test_ac_stamp_pattern_is_complete_superset() {
 /// complex pattern.
 fn assert_ac_pattern_covers_stamps(element: &Element, freq: Numeric) {
     let declared: std::collections::HashSet<(usize, usize)> = element
-        .get_cplx_triple_indices()
+        .get_cplx_stamp_indices()
         .map(|indices| indices.into_iter().collect())
         .unwrap_or_default();
 
@@ -222,7 +222,7 @@ fn assert_ac_pattern_covers_stamps(element: &Element, freq: Numeric) {
         assert!(
             declared.contains(&(row, col)),
             "{}: AC stamp at ({row}, {col}) at {freq} Hz is missing \
-             from get_cplx_triple_indices() pattern {declared:?} - a \
+             from get_cplx_stamp_indices() pattern {declared:?} - a \
              pattern-based solver would drop this entry",
             element.name()
         );
@@ -234,7 +234,7 @@ fn assert_ac_pattern_covers_stamps(element: &Element, freq: Numeric) {
 /// **Given** a diode switched into small-signal AC mode (as done by the AC
 ///         analysis linearization), stamping admittance `g + jωC`
 /// **When** the diode's `ac_triples` positions are compared with the
-///         positions it declares via `get_cplx_triple_indices`
+///         positions it declares via `get_cplx_stamp_indices`
 /// **Then** every AC-stamped position is declared, so the complex pattern
 ///         survives the nonlinear → small-signal transition
 #[test]
@@ -246,7 +246,7 @@ fn test_diode_ac_mode_pattern_covers_stamps() {
     let element = Element::Diode(diode);
 
     let declared: std::collections::HashSet<(usize, usize)> = element
-        .get_cplx_triple_indices()
+        .get_cplx_stamp_indices()
         .map(|indices| indices.into_iter().collect())
         .unwrap_or_default();
 

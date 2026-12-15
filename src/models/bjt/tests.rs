@@ -784,14 +784,14 @@ fn test_bjt0_small_signal_params_zero_early_voltage() {
 /// [Bjt0Bundle] Triple indices for every terminal configuration
 ///
 /// **Given** BJTs with every combination of connected terminals
-/// **When** triple_idx() is called
+/// **When** stamp_indices() is called
 /// **Then** the exact index list is returned (None when disconnected)
 #[test]
-fn test_bjt0_triple_idx_all_configurations() {
+fn test_bjt0_stamp_indices_all_configurations() {
     // Given/When/Then: all terminals
     let all = bjt_all();
     assert_eq!(
-        all.triple_idx().unwrap().to_vec(),
+        all.stamp_indices().unwrap().to_vec(),
         vec![
             (0, 0),
             (2, 2),
@@ -818,7 +818,7 @@ fn test_bjt0_triple_idx_all_configurations() {
         None,
     );
     assert_eq!(
-        bc.triple_idx().unwrap().to_vec(),
+        bc.stamp_indices().unwrap().to_vec(),
         vec![(0, 0), (1, 1), (0, 1), (1, 0)]
     );
     let be = Bjt0Bundle::new(
@@ -830,7 +830,7 @@ fn test_bjt0_triple_idx_all_configurations() {
         None,
     );
     assert_eq!(
-        be.triple_idx().unwrap().to_vec(),
+        be.stamp_indices().unwrap().to_vec(),
         vec![(0, 0), (2, 2), (0, 2), (2, 0)]
     );
     let ce = Bjt0Bundle::new(
@@ -841,17 +841,17 @@ fn test_bjt0_triple_idx_all_configurations() {
         None,
         None,
     );
-    assert_eq!(ce.triple_idx().unwrap().to_vec(), vec![(1, 1), (2, 2)]);
+    assert_eq!(ce.stamp_indices().unwrap().to_vec(), vec![(1, 1), (2, 2)]);
 
     // Given/When/Then: single terminals
     let b = Bjt0Bundle::new(Arc::from("Q1"), Some(var("B", 0)), None, None, None, None);
-    assert_eq!(b.triple_idx().unwrap().to_vec(), vec![(0, 0)]);
+    assert_eq!(b.stamp_indices().unwrap().to_vec(), vec![(0, 0)]);
     let c = Bjt0Bundle::new(Arc::from("Q1"), None, Some(var("C", 1)), None, None, None);
-    assert_eq!(c.triple_idx().unwrap().to_vec(), vec![(1, 1)]);
+    assert_eq!(c.stamp_indices().unwrap().to_vec(), vec![(1, 1)]);
     let e = Bjt0Bundle::new(Arc::from("Q1"), None, None, Some(var("E", 2)), None, None);
-    assert_eq!(e.triple_idx().unwrap().to_vec(), vec![(2, 2)]);
+    assert_eq!(e.stamp_indices().unwrap().to_vec(), vec![(2, 2)]);
 
     // Given/When/Then: no terminals
     let none = Bjt0Bundle::new(Arc::from("Q1"), None, None, None, None, None);
-    assert_eq!(none.triple_idx(), None);
+    assert_eq!(none.stamp_indices(), None);
 }

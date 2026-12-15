@@ -62,9 +62,11 @@ impl GainBundle {
     }
 
     /// Returns the indices for the triples in matrix A.
-    pub fn triple_idx(&self) -> Option<TripleIdx<4>> {
+    pub fn stamp_indices(&self) -> Option<StampIndices<4>> {
         match (self.input_idx(), self.output_idx()) {
-            (Some(input_idx), Some(output_idx)) => Some(TripleIdx::new(&[(output_idx, input_idx)])),
+            (Some(input_idx), Some(output_idx)) => {
+                Some(StampIndices::new(&[(output_idx, input_idx)]))
+            }
             _ => None,
         }
     }

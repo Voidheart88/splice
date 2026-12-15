@@ -189,13 +189,13 @@ fn test_ac_triples_node1_none() {
     assert_eq!(triples[0].2.im, expected_im);
 }
 
-/// [InductorBundle] Verify triple_idx for an inductor with both nodes connected
+/// [InductorBundle] Verify stamp_indices for an inductor with both nodes connected
 ///
 /// **Given** an inductor with both nodes connected at indices 0 and 1
 /// **When** the triple index is generated
 /// **Then** it contains 4 entries mapping to matrix positions
 #[test]
-fn test_triple_idx_both_nodes() {
+fn test_stamp_indices_both_nodes() {
     // Given: an inductor with both nodes connected at indices 0 and 1
     let node0 = Variable::new(Arc::from("Node0"), Unit::Volt, 0);
     let node1 = Variable::new(Arc::from("Node1"), Unit::Volt, 1);
@@ -203,7 +203,7 @@ fn test_triple_idx_both_nodes() {
         InductorBundle::new(Arc::from("InductorBundle9"), Some(node0), Some(node1), 1.0);
 
     // When: the triple index is generated
-    let idx = inductor_bundle.triple_idx().unwrap();
+    let idx = inductor_bundle.stamp_indices().unwrap();
 
     // Then: it contains 4 entries mapping to matrix positions
     assert_eq!(idx.data().len(), 4);
@@ -213,59 +213,59 @@ fn test_triple_idx_both_nodes() {
     assert_eq!(idx.data()[3], (1, 0));
 }
 
-/// [InductorBundle] Verify triple_idx when node0 is None
+/// [InductorBundle] Verify stamp_indices when node0 is None
 ///
 /// **Given** an inductor with only node1 connected
 /// **When** the triple index is generated
 /// **Then** it contains 1 entry for the connected node
 #[test]
-fn test_triple_idx_node0_none() {
+fn test_stamp_indices_node0_none() {
     // Given: an inductor with only node1 connected
     let node1 = Variable::new(Arc::from("Node1"), Unit::Volt, 1);
     let inductor_bundle =
         InductorBundle::new(Arc::from("InductorBundle10"), None, Some(node1), 1.0);
 
     // When: the triple index is generated
-    let idx = inductor_bundle.triple_idx().unwrap();
+    let idx = inductor_bundle.stamp_indices().unwrap();
 
     // Then: it contains 1 entry for the connected node
     assert_eq!(idx.len(), 1);
     assert_eq!(idx.data()[0], (1, 1));
 }
 
-/// [InductorBundle] Verify triple_idx when node1 is None
+/// [InductorBundle] Verify stamp_indices when node1 is None
 ///
 /// **Given** an inductor with only node0 connected
 /// **When** the triple index is generated
 /// **Then** it contains 1 entry for the connected node
 #[test]
-fn test_triple_idx_node1_none() {
+fn test_stamp_indices_node1_none() {
     // Given: an inductor with only node0 connected
     let node0 = Variable::new(Arc::from("Node0"), Unit::Volt, 0);
     let inductor_bundle =
         InductorBundle::new(Arc::from("InductorBundle11"), Some(node0), None, 1.0);
 
     // When: the triple index is generated
-    let idx = inductor_bundle.triple_idx().unwrap();
+    let idx = inductor_bundle.stamp_indices().unwrap();
 
     // Then: it contains 1 entry for the connected node
     assert_eq!(idx.len(), 1);
     assert_eq!(idx.data()[0], (0, 0));
 }
 
-/// [InductorBundle] Verify triple_idx when both nodes are None
+/// [InductorBundle] Verify stamp_indices when both nodes are None
 ///
 /// **Given** an inductor with no nodes connected
 /// **When** the triple index is generated
 /// **Then** it returns None (no matrix entries)
 #[test]
-fn test_triple_idx_both_none() {
+fn test_stamp_indices_both_none() {
     // Given: an inductor with no nodes connected
     let inductor_bundle = InductorBundle::new(Arc::from("InductorBundle12"), None, None, 1.0);
 
     // When: the triple index is generated
     // Then: it returns None (no matrix entries)
-    assert!(inductor_bundle.triple_idx().is_none());
+    assert!(inductor_bundle.stamp_indices().is_none());
 }
 
 /// [InductorBundle] Verify transient triples for an inductor with both nodes connected

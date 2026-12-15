@@ -275,18 +275,18 @@ fn test_ac_triples_node1_none() {
     assert_eq!(triples[0].2.im, expected_im);
 }
 
-/// [CapacitorBundle] Verify triple_idx for a capacitor with both nodes connected
+/// [CapacitorBundle] Verify stamp_indices for a capacitor with both nodes connected
 ///
 /// **Given** a capacitor with both nodes connected at indices 0 and 1
 /// **When** the triple index is generated
 /// **Then** it contains 4 entries mapping to the matrix positions
 #[test]
-fn test_triple_idx_both_nodes() {
+fn test_stamp_indices_both_nodes() {
     // Given: a capacitor with both nodes connected at indices 0 and 1
     let cap = CapacitorBundle::new(Arc::from("C1"), make_var(0), make_var(1), 1.0);
 
     // When: the triple index is generated
-    let idx = cap.triple_idx().unwrap();
+    let idx = cap.stamp_indices().unwrap();
 
     // Then: it contains 4 entries mapping to the matrix positions
     assert_eq!(idx.data().len(), 4);
@@ -296,55 +296,55 @@ fn test_triple_idx_both_nodes() {
     assert_eq!(idx.data()[3], (1, 0));
 }
 
-/// [CapacitorBundle] Verify triple_idx when node0 is None
+/// [CapacitorBundle] Verify stamp_indices when node0 is None
 ///
 /// **Given** a capacitor with only node1 connected
 /// **When** the triple index is generated
 /// **Then** it contains 1 entry for the connected node
 #[test]
-fn test_triple_idx_node0_none() {
+fn test_stamp_indices_node0_none() {
     // Given: a capacitor with only node1 connected
     let cap = CapacitorBundle::new(Arc::from("C1"), None, make_var(1), 1.0);
 
     // When: the triple index is generated
-    let idx = cap.triple_idx().unwrap();
+    let idx = cap.stamp_indices().unwrap();
 
     // Then: it contains 1 entry for the connected node
     assert_eq!(idx.len(), 1);
     assert_eq!(idx.data()[0], (1, 1));
 }
 
-/// [CapacitorBundle] Verify triple_idx when node1 is None
+/// [CapacitorBundle] Verify stamp_indices when node1 is None
 ///
 /// **Given** a capacitor with only node0 connected
 /// **When** the triple index is generated
 /// **Then** it contains 1 entry for the connected node
 #[test]
-fn test_triple_idx_node1_none() {
+fn test_stamp_indices_node1_none() {
     // Given: a capacitor with only node0 connected
     let cap = CapacitorBundle::new(Arc::from("C1"), make_var(0), None, 1.0);
 
     // When: the triple index is generated
-    let idx = cap.triple_idx().unwrap();
+    let idx = cap.stamp_indices().unwrap();
 
     // Then: it contains 1 entry for the connected node
     assert_eq!(idx.len(), 1);
     assert_eq!(idx.data()[0], (0, 0));
 }
 
-/// [CapacitorBundle] Verify triple_idx when both nodes are None
+/// [CapacitorBundle] Verify stamp_indices when both nodes are None
 ///
 /// **Given** a capacitor with no nodes connected
 /// **When** the triple index is generated
 /// **Then** it returns None (no matrix entries)
 #[test]
-fn test_triple_idx_both_none() {
+fn test_stamp_indices_both_none() {
     // Given: a capacitor with no nodes connected
     let cap = CapacitorBundle::new(Arc::from("C1"), None, None, 1.0);
 
     // When: the triple index is generated
     // Then: it returns None (no matrix entries)
-    assert!(cap.triple_idx().is_none());
+    assert!(cap.stamp_indices().is_none());
 }
 
 /// [CapacitorBundle] Verify transient triples for a capacitor with both nodes connected

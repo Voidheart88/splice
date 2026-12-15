@@ -74,7 +74,7 @@ fn test_cccs_triple_indices() {
     let cccs = CCCSBundle::new("F1".into(), Some(v1), Some(v2), Some(ctrl_branch), None);
 
     // When: the triple indices are generated
-    let indices = cccs.triple_idx().unwrap();
+    let indices = cccs.stamp_indices().unwrap();
     let data = indices.data();
 
     // Then: they map to correct matrix positions
@@ -215,7 +215,7 @@ fn test_ccvs_triple_indices() {
     );
 
     // When: the triple indices are generated
-    let indices = ccvs.triple_idx().unwrap();
+    let indices = ccvs.stamp_indices().unwrap();
     let data = indices.data();
 
     // Then: they map to correct matrix positions
@@ -461,7 +461,7 @@ fn test_vcvs_triple_indices() {
     );
 
     // When: the triple indices are generated
-    let indices = vcvs.triple_idx().unwrap();
+    let indices = vcvs.stamp_indices().unwrap();
     let data = indices.data();
 
     // Then: they map to correct matrix positions (6 entries)
@@ -480,10 +480,10 @@ fn test_vcvs_triple_indices() {
 /// **Then** it returns the correct triple index pairs
 ///
 /// **Mutation coverage**
-/// - `src/models/controlled_sources/vccs.rs` — `VCCSBundle::triple_idx`
+/// - `src/models/controlled_sources/vccs.rs` — `VCCSBundle::stamp_indices`
 ///   (kills FnValue substitutions; tests Some/None return paths)
 #[test]
-fn test_vccs_triple_idx_preserves_structure() {
+fn test_vccs_stamp_indices_preserves_structure() {
     use crate::models::Variable;
     use crate::models::controlled_sources::VCCSBundle;
 
@@ -498,7 +498,7 @@ fn test_vccs_triple_idx_preserves_structure() {
     );
 
     // Then: triple_indices returns the correct index pairs
-    let idx = vccs.triple_idx();
+    let idx = vccs.stamp_indices();
     // Should have 4 entries (pos->ctrl_pos, pos->ctrl_neg, neg->ctrl_pos, neg->ctrl_neg)
     assert!(idx.is_some());
     let idx = idx.unwrap();

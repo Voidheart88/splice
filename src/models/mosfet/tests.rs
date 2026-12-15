@@ -241,13 +241,13 @@ fn test_mosfet_above_threshold() {
     );
 }
 
-/// [Mos0Bundle] Verify triple_idx for a fully connected MOSFET
+/// [Mos0Bundle] Verify stamp_indices for a fully connected MOSFET
 ///
 /// **Given** a MOSFET with all three terminals connected
 /// **When** the triple index is generated
 /// **Then** it returns Some (has triple indices for full MOSFET model)
 #[test]
-fn test_mosfet_triple_idx() {
+fn test_mosfet_stamp_indices() {
     // Given: a MOSFET with all three terminals connected
     let gate = Variable::new(Arc::from("gate"), Unit::Volt, 0);
     let drain = Variable::new(Arc::from("drain"), Unit::Volt, 1);
@@ -263,11 +263,11 @@ fn test_mosfet_triple_idx() {
     );
 
     // When: the triple index is generated
-    let triple_idx = mosfet.triple_idx();
+    let stamp_indices = mosfet.stamp_indices();
 
     // Then: it returns Some (has triple indices for full MOSFET model)
     assert!(
-        triple_idx.is_some(),
+        stamp_indices.is_some(),
         "Should have triple indices for full MOSFET"
     );
 

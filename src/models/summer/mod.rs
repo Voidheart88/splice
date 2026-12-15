@@ -70,7 +70,7 @@ impl SummerBundle {
     }
 
     /// Returns the indices for the triples in matrix A.
-    pub fn triple_idx(&self) -> Option<TripleIdx<4>> {
+    pub fn stamp_indices(&self) -> Option<StampIndices<4>> {
         let output_idx = self.output_idx()?;
 
         if self.inputs.is_empty() {
@@ -81,7 +81,7 @@ impl SummerBundle {
         let mut indices = vec![(output_idx, output_idx)];
         indices.extend(self.inputs.iter().map(|input| (output_idx, input.idx())));
 
-        Some(TripleIdx::new(&indices))
+        Some(StampIndices::new(&indices))
     }
 
     /// Returns the triples representing the matrix A for the summer.

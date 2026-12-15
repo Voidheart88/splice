@@ -107,11 +107,11 @@ impl SwBundle {
     }
 
     /// Returns the triple indices for MNA stamping
-    pub fn triple_idx(&self) -> Option<crate::models::triples::TripleIdx<4>> {
-        use crate::models::triples::TripleIdx;
+    pub fn stamp_indices(&self) -> Option<crate::models::triples::StampIndices<4>> {
+        use crate::models::triples::StampIndices;
         let n1 = self.n1_idx()?;
         let n2 = self.n2_idx()?;
-        Some(TripleIdx::new(&[(n1, n1), (n1, n2), (n2, n1), (n2, n2)]))
+        Some(StampIndices::new(&[(n1, n1), (n1, n2), (n2, n1), (n2, n2)]))
     }
 
     /// Resolve model parameters from SPICE .model directive
@@ -294,11 +294,11 @@ impl CswBundle {
     }
 
     /// Returns the triple indices for MNA stamping
-    pub fn triple_idx(&self) -> Option<crate::models::triples::TripleIdx<4>> {
-        use crate::models::triples::TripleIdx;
+    pub fn stamp_indices(&self) -> Option<crate::models::triples::StampIndices<4>> {
+        use crate::models::triples::StampIndices;
         let n1 = self.n1_idx()?;
         let n2 = self.n2_idx()?;
-        Some(TripleIdx::new(&[(n1, n1), (n1, n2), (n2, n1), (n2, n2)]))
+        Some(StampIndices::new(&[(n1, n1), (n1, n2), (n2, n1), (n2, n2)]))
     }
 
     /// Resolve model parameters from SPICE .model directive

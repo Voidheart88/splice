@@ -1,5 +1,5 @@
 use crate::frontends::spice::{ProcessSpiceElement, Rule};
-use crate::models::{TripleIdx, Triples, Variable};
+use crate::models::{StampIndices, Triples, Variable};
 use crate::spot::Numeric;
 use crate::{Element, FrontendError};
 use pest::iterators::Pair;
@@ -107,7 +107,7 @@ impl VCVSBundle {
     }
 
     /// Returns the triple indices for the VCVS
-    pub fn triple_idx(&self) -> Option<TripleIdx<6>> {
+    pub fn stamp_indices(&self) -> Option<StampIndices<6>> {
         let branch_idx = self.branch_idx();
         let mut data = [(0usize, 0usize); 6];
         let mut n = 0usize;
@@ -142,7 +142,7 @@ impl VCVSBundle {
         if n == 0 {
             None
         } else {
-            Some(TripleIdx::new(&data[..n]))
+            Some(StampIndices::new(&data[..n]))
         }
     }
 

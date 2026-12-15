@@ -53,7 +53,7 @@
 //! - **`get_time_variant_triples()`**: Dynamic elements (C, L) with timestep Δt
 //! - **`get_nonlinear_triples()`**: Semiconductor devices (D, MOS, BJT)
 //! - **`get_ac_triples()`**: Small-signal AC analysis at frequency f
-//! - **`get_triple_indices()`**: Sparsity pattern for matrix assembly
+//! - **`get_stamp_indices()`**: Sparsity pattern for matrix assembly
 //!
 //! Contributions use [`Triples`] (row, col, value) for matrix A and [`Pairs`] (row, value) for vector b.
 //!
@@ -174,7 +174,7 @@ pub use self::mosfet::Mos0Bundle;
 pub use self::pairs::Pairs;
 pub use self::resistor::ResistorBundle;
 pub use self::summer::SummerBundle;
-pub use self::triples::{TripleIdx, Triples};
+pub use self::triples::{StampIndices, Triples};
 pub use self::vsource::VSourceBundle;
 pub use self::vsource_pulse::VSourcePulseBundle;
 pub use self::vsource_sine::VSourceSinBundle;
@@ -610,15 +610,18 @@ impl Element {
         )
     }
 
-    /// Returns the indices of the triples for the element.
-    pub(crate) fn get_triple_indices(&self) -> Option<Vec<(usize, usize)>> {
-        fn to_vec<const N: usize>(idx: TripleIdx<N>) -> Vec<(usize, usize)> {
+    /// Returns the `(row, col)` positions the element stamps into matrix A.
+    ///
+    /// These are the structural positions only (no values): pattern-based
+    /// solvers initialize their sparsity structure exclusively from them.
+    pub(crate) fn get_stamp_indices(&self) -> Option<Vec<(usize, usize)>> {
+        fn to_vec<const N: usize>(idx: StampIndices<N>) -> Vec<(usize, usize)> {
             idx.as_slice().to_vec()
         }
         element_dispatch!(
             self;
-            ele => ele.triple_idx().map(to_vec);
-            extra CoupledInductors => ele.get_triple_indices().map(to_vec);
+            ele => ele.stamp_indices().map(to_vec);
+            extra CoupledInductors => ele.get_stamp_indices().map(to_vec);
             some [
                 Capacitor, Inductor, Resistor, Diode, Mos0, Bjt0, Bjt1, Jfet0, Sw,
                 Csw, VSource, VSourceStep, VSourcePulse, VSourceSin, Gain,
@@ -628,22 +631,23 @@ impl Element {
         )
     }
 
-    /// Returns the indices of the complex triples for the element.
+    /// Returns the `(row, col)` positions the element stamps into the
+    /// complex matrix during AC analysis.
     ///
     /// The declared complex pattern must be a superset of every position the
     /// element can stamp during AC analysis. Nonlinear devices (Diode, Bjt0,
     /// Jfet0, Sw, Csw) contribute no complex entries in nonlinear mode, but
     /// after small-signal linearization their AC admittance stamps land on
     /// the same terminal positions as the real stamps - so they declare
-    /// their `triple_idx` here. Bjt1 has no AC path and stays excluded.
-    pub(crate) fn get_cplx_triple_indices(&self) -> Option<Vec<(usize, usize)>> {
-        fn to_vec<const N: usize>(idx: TripleIdx<N>) -> Vec<(usize, usize)> {
+    /// their `stamp_indices` here. Bjt1 has no AC path and stays excluded.
+    pub(crate) fn get_cplx_stamp_indices(&self) -> Option<Vec<(usize, usize)>> {
+        fn to_vec<const N: usize>(idx: StampIndices<N>) -> Vec<(usize, usize)> {
             idx.as_slice().to_vec()
         }
         element_dispatch!(
             self;
-            ele => ele.triple_idx().map(to_vec);
-            extra CoupledInductors => ele.get_cplx_triple_indices().map(to_vec);
+            ele => ele.stamp_indices().map(to_vec);
+            extra CoupledInductors => ele.get_cplx_stamp_indices().map(to_vec);
             some [
                 Mos0, Capacitor, Inductor, Resistor, VSource, VSourceStep,
                 VSourcePulse, VSourceSin, Gain, Integrator, Summer, VCVS, VCCS,

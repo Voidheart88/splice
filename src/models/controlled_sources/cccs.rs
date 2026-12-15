@@ -1,7 +1,7 @@
 // Current-Controlled Current Source (CCCS) - F source
 
 use crate::frontends::spice::{ProcessSpiceElement, Rule};
-use crate::models::{TripleIdx, Triples, Variable};
+use crate::models::{StampIndices, Triples, Variable};
 use crate::spot::Numeric;
 use crate::{Element, FrontendError};
 use pest::iterators::Pair;
@@ -90,14 +90,14 @@ impl CCCSBundle {
     }
 
     /// Returns the triple indices for the CCCS
-    pub fn triple_idx(&self) -> Option<TripleIdx<4>> {
+    pub fn stamp_indices(&self) -> Option<StampIndices<4>> {
         // CHECK: This could be a Dual-Match
         if let (Some(pos_idx), Some(neg_idx), Some(ctrl_branch_idx)) = (
             self.positive.as_ref().map(|v| v.idx()),
             self.negative.as_ref().map(|v| v.idx()),
             self.controlling_branch.as_ref().map(|v| v.idx()),
         ) {
-            Some(TripleIdx::new(&[
+            Some(StampIndices::new(&[
                 (pos_idx, ctrl_branch_idx),
                 (neg_idx, ctrl_branch_idx),
             ]))

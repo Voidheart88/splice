@@ -1,5 +1,5 @@
 use crate::frontends::spice::{ProcessSpiceElement, Rule};
-use crate::models::{TripleIdx, Triples, Variable};
+use crate::models::{StampIndices, Triples, Variable};
 use crate::spot::Numeric;
 use crate::{Element, FrontendError};
 use pest::iterators::Pair;
@@ -111,14 +111,14 @@ impl VCCSBundle {
     }
 
     /// Returns the triple indices for the VCCS
-    pub fn triple_idx(&self) -> Option<TripleIdx<4>> {
+    pub fn stamp_indices(&self) -> Option<StampIndices<4>> {
         if let (Some(pos_idx), Some(neg_idx), Some(ctrl_pos_idx), Some(ctrl_neg_idx)) = (
             self.positive.as_ref().map(|v| v.idx()),
             self.negative.as_ref().map(|v| v.idx()),
             self.controlling_positive.as_ref().map(|v| v.idx()),
             self.controlling_negative.as_ref().map(|v| v.idx()),
         ) {
-            Some(TripleIdx::new(&[
+            Some(StampIndices::new(&[
                 (pos_idx, ctrl_pos_idx),
                 (pos_idx, ctrl_neg_idx),
                 (neg_idx, ctrl_pos_idx),

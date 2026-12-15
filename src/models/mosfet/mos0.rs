@@ -854,7 +854,7 @@ impl Mos0Bundle {
     /// grounded. The declared pattern is therefore the full cross product
     /// of the present terminals - a structural superset for every
     /// operating point, AC mode and partial connection.
-    pub fn triple_idx(&self) -> Option<TripleIdx<16>> {
+    pub fn stamp_indices(&self) -> Option<StampIndices<16>> {
         let terminals = [self.d_idx(), self.g_idx(), self.s_idx(), self.b_idx()];
         let present: Vec<usize> = terminals.iter().flatten().copied().collect();
         if present.is_empty() {
@@ -865,7 +865,7 @@ impl Mos0Bundle {
         present.iter().for_each(|&row| {
             present.iter().for_each(|&col| indices.push((row, col)));
         });
-        Some(TripleIdx::new(&indices))
+        Some(StampIndices::new(&indices))
     }
 
     /// Returns a reference to the pairs representing vector b.

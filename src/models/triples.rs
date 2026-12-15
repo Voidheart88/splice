@@ -118,17 +118,19 @@ impl<'a, T, const N: usize> IntoIterator for &'a Triples<T, N> {
     }
 }
 
-/// A structure representing triple index of an element.
+/// The `(row, col)` stamp positions of one element.
 ///
-/// Each triple consists of a row and a col. The struct has a compile-time
-/// fixed capacity `N`, but `length` tracks the actual number of valid elements currently stored.
+/// Unlike [`Triples`], this carries no values - only the structural
+/// positions an element stamps into the matrix. The struct has a
+/// compile-time fixed capacity `N`; `length` tracks the actual number
+/// of valid entries.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub struct TripleIdx<const N: usize> {
+pub struct StampIndices<const N: usize> {
     length: usize,
     data: [(usize, usize); N],
 }
 
-impl<const N: usize> TripleIdx<N> {
+impl<const N: usize> StampIndices<N> {
     pub fn new(initial_data: &[(usize, usize)]) -> Self {
         assert!(
             initial_data.len() <= N,
@@ -161,7 +163,7 @@ impl<const N: usize> TripleIdx<N> {
 
 #[cfg(test)]
 //Some Methods solely for Testing
-impl<const N: usize> TripleIdx<N> {
+impl<const N: usize> StampIndices<N> {
     pub fn len(&self) -> usize {
         self.length
     }

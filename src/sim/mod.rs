@@ -707,12 +707,12 @@ impl<SO: Solver> TryFrom<Simulation> for Simulator<SO> {
         // once before any numerical solve.
         let a_mat: Vec<(usize, usize)> = elements
             .iter()
-            .filter_map(|ele| ele.get_triple_indices())
+            .filter_map(|ele| ele.get_stamp_indices())
             .flatten()
             .collect();
         let cplx_a_mat: Vec<(usize, usize)> = elements
             .iter()
-            .filter_map(|ele| ele.get_cplx_triple_indices())
+            .filter_map(|ele| ele.get_cplx_stamp_indices())
             .flatten()
             .collect();
         let solver = SolverState::new(backend).with_pattern(a_mat, cplx_a_mat)?;
@@ -811,4 +811,4 @@ impl Default for SmallSignalParams {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

@@ -115,7 +115,7 @@ fn test_bjt_nonlinear_stamping_wired() {
     // Then: BJT is marked nonlinear and returns stamping data
     assert!(elem.is_nonlinear(), "BJT should be nonlinear");
     assert!(
-        elem.get_triple_indices().is_some(),
+        elem.get_stamp_indices().is_some(),
         "BJT should expose triple indices"
     );
     assert!(elem.get_nonlinear_triples(&[0.0, 0.0, 0.0]).is_some());

@@ -2,7 +2,7 @@
 // Implements mutual inductance between two inductors
 
 use crate::models::pairs::Pairs;
-use crate::models::triples::TripleIdx;
+use crate::models::triples::StampIndices;
 use crate::models::triples::Triples;
 use crate::sim::integration::{COMPANION_MAX_ORDER, CompanionCoeffs};
 use crate::spot::{ComplexNumeric, Numeric};
@@ -194,7 +194,7 @@ impl CoupledInductorsBundle {
     }
 
     /// Get the triple indices for MNA matrix contributions.
-    pub fn get_triple_indices(&self) -> Option<TripleIdx<16>> {
+    pub fn get_stamp_indices(&self) -> Option<StampIndices<16>> {
         let triples = self.stamp_triples_entries(&CompanionCoeffs::dc());
         if triples.is_empty() {
             return None;
@@ -206,7 +206,7 @@ impl CoupledInductorsBundle {
             .take(16)
             .enumerate()
             .for_each(|(slot, (r, c, _))| idx[slot] = (r, c));
-        Some(TripleIdx::new(&idx[..len]))
+        Some(StampIndices::new(&idx[..len]))
     }
 
     fn stamp_triples_entries(&self, coeffs: &CompanionCoeffs) -> Vec<(usize, usize, Numeric)> {
@@ -314,8 +314,8 @@ impl CoupledInductorsBundle {
     }
 
     /// Get complex triple indices for AC analysis.
-    pub fn get_cplx_triple_indices(&self) -> Option<TripleIdx<16>> {
-        self.get_triple_indices()
+    pub fn get_cplx_stamp_indices(&self) -> Option<StampIndices<16>> {
+        self.get_stamp_indices()
     }
 
     /// Coupled inductors are linear (but own dynamic state).
