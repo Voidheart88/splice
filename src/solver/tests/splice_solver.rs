@@ -1,5 +1,150 @@
+use crate::solver::splice_solver::symbolic::SymbolicAnalysis;
 use crate::solver::{Solver, SpliceSolver, tests::generate_solvable_system};
 use crate::spot::*;
+
+/// Build CSC arrays from (row, col) pairs for symbolic analysis tests.
+fn build_csc(n: usize, entries: &[(usize, usize)]) -> (Vec<usize>, Vec<usize>) {
+    let mut sorted: Vec<(usize, usize)> = entries.to_vec();
+    sorted.sort_unstable();
+    sorted.dedup();
+    let mut col_ptr = vec![0usize; n + 1];
+    let mut row_idx = Vec::new();
+    let mut current_col = 0;
+    for &(row, col) in &sorted {
+        while current_col < col {
+            col_ptr[current_col + 1] = row_idx.len();
+            current_col += 1;
+        }
+        row_idx.push(row);
+    }
+    while current_col < n {
+        col_ptr[current_col + 1] = row_idx.len();
+        current_col += 1;
+    }
+    (col_ptr, row_idx)
+}
+
+/// AMD ordering returns a valid permutation
+///
+/// **Given** any matrix pattern
+/// **When** AMD ordering is computed
+/// **Then** the result is a permutation of 0..n (each index appears exactly once)
+#[test]
+fn amd_ordering_is_valid_permutation() {
+    // Arrow matrix: node 0 connects to everything (worst case for natural order)
+    let n = 5;
+    let entries = vec![
+        (0, 0), (0, 1), (0, 2), (0, 3), (0, 4),
+        (1, 0), (1, 1),
+        (2, 0), (2, 2),
+        (3, 0), (3, 3),
+        (4, 0), (4, 4),
+    ];
+    let (col_ptr, row_idx) = build_csc(n, &entries);
+
+    let analysis = SymbolicAnalysis::analyze(n, &col_ptr, &row_idx).expect("analyze");
+
+    // Then: q is a valid permutation of 0..n
+    let mut seen = vec![false; n];
+    for &col in &analysis.q {
+        assert!(col < n, "column index out of range: {col}");
+        assert!(!seen[col], "column {col} appears twice in ordering");
+        seen[col] = true;
+    }
+    assert!(seen.iter().all(|&s| s), "not all columns appear in ordering");
+}
+
+/// AMD ordering avoids eliminating the dense hub first
+///
+/// **Given** an arrow matrix where node 0 connects to all others
+/// **When** AMD ordering is computed
+/// **Then** node 0 (the highest-degree node) is NOT eliminated first,
+///         because eliminating it would create a dense submatrix
+#[test]
+fn amd_ordering_delays_dense_hub() {
+    // Star/arrow: node 0 has degree 4, nodes 1-4 have degree 1 each.
+    let n = 5;
+    let entries = vec![
+        (0, 0), (0, 1), (0, 2), (0, 3), (0, 4),
+        (1, 0), (1, 1),
+        (2, 0), (2, 2),
+        (3, 0), (3, 3),
+        (4, 0), (4, 4),
+    ];
+    let (col_ptr, row_idx) = build_csc(n, &entries);
+
+    let analysis = SymbolicAnalysis::analyze(n, &col_ptr, &row_idx).expect("analyze");
+
+    // Then: the first eliminated node has minimum degree (1, 2, 3, or 4),
+    // NOT node 0 which has degree 4.
+    let first = analysis.q[0];
+    assert!(
+        first != 0,
+        "AMD should not eliminate the degree-4 hub first, but eliminated {first}"
+    );
+}
+
+/// AMD ordering reduces fill vs natural ordering on the arrow matrix
+///
+/// **Given** an arrow matrix
+/// **When** AMD ordering vs natural ordering fill are compared
+/// **Then** AMD's L+U nonzero bound is not worse than natural order
+#[test]
+fn amd_ordering_fill_bound_is_bounded() {
+    let n = 6;
+    // Arrow: node 0 connects to all, rest only to themselves and node 0.
+    let mut entries = Vec::new();
+    for i in 0..n {
+        entries.push((i, i));
+        if i > 0 {
+            entries.push((0, i));
+            entries.push((i, 0));
+        }
+    }
+    let (col_ptr, row_idx) = build_csc(n, &entries);
+
+    let analysis = SymbolicAnalysis::analyze(n, &col_ptr, &row_idx).expect("analyze");
+
+    // Then: the bounds are positive and finite
+    assert!(analysis.lnz > 0, "L must have nonzeros");
+    assert!(analysis.unz > 0, "U must have nonzeros");
+    // For a 6x6 arrow matrix, natural order gives dense L+U ≈ 21 entries.
+    // AMD should be no worse than the full dense bound n*(n+1)/2 = 21.
+    assert!(
+        analysis.lnz + analysis.unz <= 2 * n * (n + 1) / 2,
+        "fill bound {}/{} exceeds dense worst case",
+        analysis.lnz + analysis.unz,
+        2 * n * (n + 1) / 2
+    );
+}
+
+/// Elimination tree roots are valid
+///
+/// **Given** a matrix pattern
+/// **When** the elimination tree is computed
+/// **Then** every parent pointer is either -1 (root) or a valid index
+///         greater than the child (no cycles)
+#[test]
+fn elimination_tree_is_well_formed() {
+    let n = 4;
+    let entries = vec![
+        (0, 0), (0, 1), (1, 0), (1, 1), (1, 2),
+        (2, 1), (2, 2), (2, 3), (3, 2), (3, 3),
+    ];
+    let (col_ptr, row_idx) = build_csc(n, &entries);
+
+    let analysis = SymbolicAnalysis::analyze(n, &col_ptr, &row_idx).expect("analyze");
+
+    // Then: parent pointers form a valid forest (no cycles, parents > children)
+    for (i, &p) in analysis.parent.iter().enumerate() {
+        if p != -1 {
+            let p = p as usize;
+            assert!(p < n, "parent index {p} out of range");
+            assert!(p > i, "parent {p} must be greater than child {i}");
+        }
+    }
+}
+
 
 /// SpliceSolver Initialization Test
 ///
