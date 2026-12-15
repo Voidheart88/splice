@@ -50,6 +50,84 @@ fn fill_diag_dominant(solver: &mut dyn Solver, size: usize) {
     });
 }
 
+/// Tridiagonal pattern of size `size`: ~3 entries per row.
+fn tridiagonal_pattern(size: usize) -> Vec<(usize, usize)> {
+    (0..size)
+        .flat_map(|i| {
+            let mut row = vec![(i, i)];
+            if i > 0 {
+                row.push((i, i - 1));
+            }
+            if i + 1 < size {
+                row.push((i, i + 1));
+            }
+            row
+        })
+        .collect()
+}
+
+/// Fill the tridiagonal system (x = all ones needs b = 1 at both boundaries).
+fn fill_tridiagonal(solver: &mut dyn Solver, size: usize) {
+    (0..size).for_each(|i| {
+        solver.insert_a(&(i, i, 2.0));
+        if i > 0 {
+            solver.insert_a(&(i, i - 1, -1.0));
+        }
+        if i + 1 < size {
+            solver.insert_a(&(i, i + 1, -1.0));
+        }
+        let rhs = if i == 0 || i + 1 == size { 1.0 } else { 0.0 };
+        solver.insert_b(&(i, rhs));
+    });
+}
+
+/// Test performance on sparse systems - all solvers should have reasonable performance
+///
+/// **Given** multiple solvers with varying sparse system sizes
+/// **When** each solver solves multiple iterations of a sparse system
+/// **Then** performance is measured and logged (ignored by default)
+#[test]
+#[ignore = "Performance test - run manually"]
+fn test_sparse_performance() {
+    use std::time::Instant;
+
+    let sizes = [10, 50, 100];
+    let names = ["faer", "nalgebra", "splice"];
+
+    sizes.iter().for_each(|&size| {
+        println!("\nTesting sparse system size: {size}x{size}");
+
+        let mut solvers: Vec<Box<dyn Solver>> = vec![
+            Box::new(FaerSolver::new(size).unwrap()),
+            Box::new(NalgebraSolver::new(size).unwrap()),
+            Box::new(SpliceSolver::new(size).unwrap()),
+        ];
+
+        solvers.iter_mut().enumerate().for_each(|(i, solver)| {
+            solver
+                .try_init(tridiagonal_pattern(size), vec![])
+                .expect("init");
+
+            fill_tridiagonal(solver.as_mut(), size);
+            solver.solve().unwrap(); // warm-up (consumes the values)
+
+            let start = Instant::now();
+            let iterations = 100;
+            (0..iterations).for_each(|_| {
+                solver.reset();
+                fill_tridiagonal(solver.as_mut(), size);
+                solver.solve().unwrap();
+            });
+
+            let avg = start.elapsed().as_secs_f64() / iterations as Numeric;
+            println!(
+                "Solver {i} ({}):[i] {:.6}s average for sparse {size}x{size} system",
+                names[i], avg
+            );
+        });
+    });
+}
+
 /// Test that all solvers produce consistent results for a simple 2x2 system
 fn test_simple_2x2_system() -> Result<(), String> {
     // Create a simple 2x2 system: [[2, 1], [1, 3]] * [x, y] = [5, 7]
@@ -490,16 +568,21 @@ fn test_performance_consistency() {
     use std::time::Instant;
 
     let sizes = [10, 50, 100]; // Different system sizes
-    let mut solvers: Vec<Box<dyn Solver>> = vec![
-        Box::new(FaerSolver::new(100).unwrap()),
-        Box::new(NalgebraSolver::new(100).unwrap()),
-        Box::new(SpliceSolver::new(100).unwrap()),
-        // RSparseSolver has known overflow issues, so we exclude it from consistency tests
-        // Box::new(RSparseSolver::new(100).unwrap()),
-    ];
+    let names = ["faer", "nalgebra", "splice"];
 
     sizes.iter().for_each(|&size| {
-        println!("\nTesting system size: {}x{}", size, size);
+        println!("\nTesting system size: {size}x{size}");
+
+        // Solvers must match the system size: a dense backend created
+        // larger than the filled subsystem sees zero rows and reports a
+        // singular matrix.
+        let mut solvers: Vec<Box<dyn Solver>> = vec![
+            Box::new(FaerSolver::new(size).unwrap()),
+            Box::new(NalgebraSolver::new(size).unwrap()),
+            Box::new(SpliceSolver::new(size).unwrap()),
+            // RSparseSolver has known overflow issues, so we exclude it from consistency tests
+            // Box::new(RSparseSolver::new(size).unwrap()),
+        ];
 
         solvers.iter_mut().enumerate().for_each(|(i, solver)| {
             // Create a diagonal-dominant system
@@ -531,8 +614,8 @@ fn test_performance_consistency() {
             let avg_time = duration.as_secs_f64() / iterations as Numeric;
 
             println!(
-                "Solver {}: {:.6}s average for {}x{} system",
-                i, avg_time, size, size
+                "Solver {} ({})[i]: {:.6}s average for {size}x{size} system",
+                i, names[i], avg_time
             );
         });
     });

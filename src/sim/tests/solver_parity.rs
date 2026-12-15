@@ -230,3 +230,40 @@ fn assert_ac_point_parity(freq: Numeric, values_r: &[ComplexNumeric], values_s: 
             );
         });
 }
+
+/// Full-circuit runtime per backend (manual benchmark)
+///
+/// **Given** the nonlinear diode circuit run to completion on each backend
+/// **When** the full OP analysis (Newton loop) is timed
+/// **Then** the per-backend wall time is logged (ignored by default)
+#[test]
+#[ignore = "Performance test - run manually"]
+fn test_backend_full_circuit_runtime() {
+    use std::time::Instant;
+
+    let run_timed = |label: &str| {
+        let start = Instant::now();
+        match label {
+            "faer" => {
+                run::<FaerSolver>(DIODE_NETLIST);
+            }
+            "splice" => {
+                run::<SpliceSolver>(DIODE_NETLIST);
+            }
+            _ => unreachable!("unknown backend"),
+        }
+        println!(
+            "{label}: {:.6}s full diode OP",
+            start.elapsed().as_secs_f64()
+        );
+    };
+
+    let iterations = 10;
+    // Warm up, then measure the average across repeated full simulations.
+    run_timed("faer");
+    run_timed("splice");
+    (1..iterations).for_each(|_| {
+        run_timed("faer");
+        run_timed("splice");
+    });
+}
