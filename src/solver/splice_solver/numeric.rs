@@ -263,13 +263,3 @@ fn usolve_column<S: Scalar>(upper: &FactorData<S>, col: usize, x: &mut [S]) {
             }
         });
 }
-
-/// Apply row permutation: `y[i] = b[piv[i]]`.
-///
-/// `piv` is the pivot sequence from factorization: row `piv[i]` of the
-/// original matrix becomes row `i` of `P·A`.
-pub fn apply_row_permutation(piv: &[usize], b: &[Numeric], y: &mut [Numeric]) {
-    piv.iter()
-        .zip(y.iter_mut())
-        .for_each(|(&p, y_i)| *y_i = b[p]);
-}

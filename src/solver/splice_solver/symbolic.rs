@@ -23,13 +23,9 @@ pub struct SymbolicAnalysis {
     /// Column permutation: `q[k]` = original column index that becomes
     /// column `k` in the permuted matrix. AMD ordering minimizes fill.
     pub q: Vec<usize>,
-    /// Row permutation (identity initially; updated by pivoting per solve).
-    pub pinv: Vec<isize>,
     /// Elimination tree: `parent[i]` = next node in column `i`'s dependency
-    /// chain. `-1` for roots. Used for topological iteration order.
+    /// chain. `-1` for roots. Foundation of the sparse left-looking solve.
     pub parent: Vec<isize>,
-    /// Column pointers of L: `cp[k]` = start of column `k` in L.
-    pub cp: Vec<usize>,
     /// Number of nonzeros in L (upper bound from symbolic analysis).
     pub lnz: usize,
     /// Number of nonzeros in U (upper bound from symbolic analysis).
@@ -54,16 +50,11 @@ impl SymbolicAnalysis {
         let parent = Self::elimination_tree(n, col_ptr, row_idx, &q);
 
         // Step 3: Column counts (bounds for L/U storage).
-        let (cp, lnz, unz) = Self::column_counts(n, col_ptr, row_idx, &q);
-
-        // pinv starts as identity; partial pivoting updates it per solve.
-        let pinv = (0..n).map(|i| i as isize).collect();
+        let (lnz, unz) = Self::column_counts(n, col_ptr, row_idx, &q);
 
         Ok(Self {
             q,
-            pinv,
             parent,
-            cp,
             lnz,
             unz,
         })
@@ -134,21 +125,20 @@ impl SymbolicAnalysis {
         col_ptr: &[usize],
         row_idx: &[usize],
         q: &[usize],
-    ) -> (Vec<usize>, usize, usize) {
+    ) -> (usize, usize) {
         let qinv = inverse_permutation(q);
 
         // Count entries per column of L (lower triangular part of A(:,q)).
-        let cp: Vec<usize> = q
+        let lnz: usize = q
             .iter()
             .enumerate()
             .map(|(k, &orig_col)| lower_column_count(&qinv, row_idx, col_ptr, k, orig_col))
-            .collect();
-        let lnz: usize = cp.iter().sum();
+            .sum();
 
         // U bound: at most nnz(A) + fill (same order as L).
         let unz = lnz.max(col_ptr[n]);
 
-        (cumulative_pointers(&cp), lnz, unz)
+        (lnz, unz)
     }
 }
 
@@ -207,20 +197,6 @@ fn inverse_permutation(q: &[usize]) -> Vec<usize> {
     let mut qinv = vec![0usize; q.len()];
     q.iter().enumerate().for_each(|(k, &orig)| qinv[orig] = k);
     qinv
-}
-
-/// Convert per-column counts into cumulative column pointers.
-///
-/// `[c0, c1, ..]` becomes `[0, c0, c0+c1, ..]` (n+1 pointers for n columns).
-fn cumulative_pointers(counts: &[usize]) -> Vec<usize> {
-    let mut pointers = Vec::with_capacity(counts.len() + 1);
-    let mut sum = 0usize;
-    pointers.push(0);
-    counts.iter().for_each(|&count| {
-        sum += count;
-        pointers.push(sum);
-    });
-    pointers
 }
 
 /// One AMD fill step after eliminating `min_node`.
@@ -317,13 +293,6 @@ impl<S> FactorData<S> {
             val: Vec::with_capacity(nnz),
         }
     }
-
-    /// Clear stored entries but keep capacity (for reuse across solves).
-    pub fn clear_entries(&mut self) {
-        self.idx.clear();
-        self.val.clear();
-        self.ptr.fill(0);
-    }
 }
 
 /// Workspace for numeric factorization and solve.
@@ -332,13 +301,9 @@ impl<S> FactorData<S> {
 /// them without allocating.
 #[derive(Debug, Clone)]
 pub struct NumericWorkspace {
-    /// Scatter vector for sparse operations (n entries).
+    /// Permuted RHS / back-substitution buffer (n entries).
     pub x: Vec<Numeric>,
-    /// Nonzero pattern indices (up to 2n entries).
-    pub xi: Vec<usize>,
-    /// Stack for tree traversal.
-    pub stack: Vec<usize>,
-    /// Solution vector (n entries).
+    /// Forward-substitution buffer (n entries).
     pub sol: Vec<Numeric>,
 }
 
@@ -347,16 +312,7 @@ impl NumericWorkspace {
     pub fn new(n: usize) -> Self {
         Self {
             x: vec![0.0; n],
-            xi: Vec::with_capacity(2 * n),
-            stack: Vec::with_capacity(n),
             sol: vec![0.0; n],
         }
-    }
-
-    /// Clear workspace (zero x, clear xi/stack).
-    pub fn clear(&mut self) {
-        self.x.fill(0.0);
-        self.xi.clear();
-        self.stack.clear();
     }
 }

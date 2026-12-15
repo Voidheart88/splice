@@ -11,6 +11,7 @@ mod rsparse;
 mod selector;
 mod solver_stability_analysis;
 mod splice_solver;
+mod splice_solver_alloc;
 mod system;
 
 use std::collections::HashMap;

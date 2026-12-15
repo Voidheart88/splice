@@ -1,0 +1,140 @@
+//! Allocation-free proofs for the SpliceSolver.
+//!
+//! The diode-circuit baseline is small (n=3); these tests size the systems
+//! so that dense LU fill exceeds the sparse symbolic bound, exposing any
+//! capacity undersizing in the factor extraction buffers.
+
+use crate::sim::tests::allocation::measure_allocations;
+use crate::solver::tests::generate_solvable_system;
+use crate::solver::{Solver, SpliceSolver};
+
+/// Tridiagonal system with known solution.
+///
+/// A·x = b with A tridiagonal (2 on diagonal, -1 off), b chosen so that
+/// x[i] = 1 for all i. LU of a tridiagonal stays banded, so this probes
+/// the baseline: repeated solves at a larger size must not allocate.
+#[test]
+fn splice_solver_no_allocation_on_banded_system() {
+    let n = 100;
+    let mut solver = SpliceSolver::new(n).unwrap();
+
+    // Pattern: tridiagonal.
+    let pattern: Vec<(usize, usize)> = (0..n)
+        .flat_map(|i| {
+            let mut row = vec![(i, i)];
+            if i > 0 {
+                row.push((i, i - 1));
+            }
+            if i + 1 < n {
+                row.push((i, i + 1));
+            }
+            row
+        })
+        .collect();
+    solver.try_init(pattern, vec![]).unwrap();
+
+    let stamp = |solver: &mut SpliceSolver| {
+        (0..n).for_each(|i| {
+            solver.insert_a(&(i, i, 2.0));
+            if i > 0 {
+                solver.insert_a(&(i, i - 1, -1.0));
+            }
+            if i + 1 < n {
+                solver.insert_a(&(i, i + 1, -1.0));
+            }
+            // x = all ones needs b = 1 at both boundaries and 0 inside.
+            let rhs = if i == 0 || i + 1 == n { 1.0 } else { 0.0 };
+            solver.insert_b(&(i, rhs));
+        });
+    };
+
+    // Warm-up: any internal capacity grows once.
+    stamp(&mut solver);
+    let solution = solver.solve().unwrap();
+    assert_eq!(solution.len(), n);
+
+    // Sanity: the solution is all ones.
+    solution
+        .iter()
+        .enumerate()
+        .for_each(|(i, &v)| assert!((v - 1.0).abs() < 1e-9, "x[{i}] = {v}"));
+
+    // Measured solve: must not allocate.
+    stamp(&mut solver);
+    let stats = measure_allocations(|| {
+        solver.solve().unwrap();
+    });
+    assert_eq!(
+        (stats.count, stats.bytes),
+        (0, 0),
+        "warm solve on a banded system must not allocate"
+    );
+}
+
+/// Random sparse system whose dense LU fill exceeds the sparse bound.
+///
+/// **Given** a 100x100 random sparse system (density 0.1) whose LU
+///        elimination creates fill far beyond the symbolic nnz estimate
+/// **When** the system is solved twice
+/// **Then** the warm solve performs zero allocations - the factor buffers
+///        must be sized for the dense fill the dense kernel produces
+#[test]
+fn splice_solver_no_allocation_on_fill_heavy_system() {
+    let n = 100;
+    let (a_mat, b_vec, x_vec) = generate_solvable_system(n, 0.1);
+    let mut solver = SpliceSolver::new(n).unwrap();
+
+    let pattern: Vec<(usize, usize)> = a_mat
+        .iter()
+        .enumerate()
+        .flat_map(|(i, row)| {
+            row.iter()
+                .enumerate()
+                .filter(|&(_, &val)| val != 0.0)
+                .map(move |(j, _)| (i, j))
+        })
+        .collect();
+    solver.try_init(pattern, vec![]).unwrap();
+
+    let stamp = |solver: &mut SpliceSolver| {
+        a_mat.iter().enumerate().for_each(|(i, row)| {
+            row.iter().enumerate().for_each(|(j, val)| {
+                solver.insert_a(&(i, j, *val));
+            });
+        });
+        b_vec
+            .iter()
+            .enumerate()
+            .for_each(|(i, val)| solver.insert_b(&(i, *val)));
+    };
+
+    // Warm-up: any internal capacity grows once.
+    stamp(&mut solver);
+    let solution = solver.solve().unwrap();
+    assert_eq!(solution.len(), n);
+
+    // Sanity: the solution matches the expected vector.
+    solution
+        .iter()
+        .zip(x_vec.iter())
+        .enumerate()
+        .for_each(|(i, (&s, &x))| {
+            let abs_error = (s - x).abs();
+            let rel_error = abs_error / x.abs().max(1e-15);
+            assert!(
+                abs_error < 1e-9 || rel_error < 1e-9,
+                "x[{i}] = {s}, expected {x}"
+            );
+        });
+
+    // Measured solve: must not allocate.
+    stamp(&mut solver);
+    let stats = measure_allocations(|| {
+        solver.solve().unwrap();
+    });
+    assert_eq!(
+        (stats.count, stats.bytes),
+        (0, 0),
+        "warm solve on a fill-heavy system must not allocate: {stats:?}"
+    );
+}

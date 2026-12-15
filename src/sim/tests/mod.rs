@@ -17,7 +17,7 @@ use crate::spot::*;
 use std::collections::HashMap;
 
 mod ac;
-mod allocation;
+pub mod allocation;
 mod assembly;
 mod dc;
 mod initial_guess;

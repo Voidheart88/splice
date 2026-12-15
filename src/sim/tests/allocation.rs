@@ -38,11 +38,11 @@ static ALLOCATOR: CountingAllocator = CountingAllocator;
 
 /// Allocation measurements of one code region.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct AllocationStats {
+pub struct AllocationStats {
     /// Number of allocations.
-    count: usize,
+    pub(crate) count: usize,
     /// Total bytes allocated.
-    bytes: usize,
+    pub(crate) bytes: usize,
 }
 
 /// Current per-thread allocation counters.
@@ -54,7 +54,7 @@ fn allocation_stats() -> AllocationStats {
 }
 
 /// Runs `f` and returns how many allocations (and bytes) it made on this thread.
-fn measure_allocations(f: impl FnOnce()) -> AllocationStats {
+pub fn measure_allocations(f: impl FnOnce()) -> AllocationStats {
     let before = allocation_stats();
     f();
     let after = allocation_stats();
