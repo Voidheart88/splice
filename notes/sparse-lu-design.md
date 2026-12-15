@@ -1,5 +1,9 @@
 # Design: Allocation-Free Sparse LU Solver
 
+**Status:** Phase 1 (dense numeric kernel) is implemented, integrated and
+verified; see section 6. Phase 2 (sparse left-looking kernel) remains future
+work. The phase-2 sections below are the design for that step.
+
 **Goal:** a sparse LU solver owned by Splice that never allocates after
 initialization. It must implement the existing `Solver` trait and support
 either a functional API (`solve(&LinearSystem) -> &[Numeric]`) or an in-place
@@ -13,9 +17,9 @@ chapter 4-6 (`cs_sqr`, `cs_lu`, `cs_lsolve`, `cs_usolve`, `cs_ipvec`).
 Everything a solve needs must exist before the first solve:
 
 1. **A fixed matrix pattern.** The element sparsity union
-   (`Element::get_triple_indices`) already provides `(row, col)` pairs at
+   (`Element::get_stamp_indices`) already provides `(row, col)` pairs at
    `try_init`. The solver stores them in CSC form and never changes them.
-   Any stamp outside this pattern is a bug in `triple_idx` - the solver must
+   Any stamp outside this pattern is a bug in `stamp_indices` - the solver must
    return an error, never grow (growing would allocate).
 2. **Symbolic analysis, once.** Column ordering (AMD/COLAMD), elimination
    tree, column counts of L, fill estimate for U. This sizes L/U exactly.
@@ -105,7 +109,10 @@ All in place; no temporaries.
   data-dependent; only the *capacity* is fixed. The symbolic counts must be
   worst-case bounds (cs_sqr provides this); the factorization fills slots
   sequentially and must never exceed `lnz`/`unz` - assert instead of growing.
-- **Exact pattern.** `triple_idx` must be a superset of every stamp ever
+  (Phase 1 relaxes this: the dense kernel extracts into `Vec`s that grow
+  once on the first solve and keep their capacity; warm solves allocate
+  nothing, proven by the banded and fill-heavy allocation tests.)
+- **Exact pattern.** `stamp_indices` must be a superset of every stamp ever
   produced. A missing entry must be a hard error (or fixed in the model),
   never a silent drop or a grow.
 - **Duplicates.** Multiple stamps can hit one `(r, c)`; accumulate.
@@ -185,3 +192,43 @@ no-allocation-after-init rule; the functional form always returns a borrow
 or writes into caller-owned memory. Both entry points share the same
 factorization state (L/U arrays are reused; factorization runs per call
 because the matrix changes every iteration).
+
+## 9. Implementation status (Phase 1 - shipped)
+
+`src/solver/splice_solver/` implements the solver with a dense numeric
+kernel, integrated like every other backend (`Solvers::Splice` through the
+network dispatch and the simulation pipeline).
+
+**Implemented:**
+- CSC pattern with position map (`mod.rs::SparsePattern`), sorted in
+  true CSC order `(col, row)`; stamps outside the pattern are dropped.
+- Symbolic phase (`symbolic.rs`): AMD min-degree ordering with fill
+  simulation on `A + A^T`, elimination tree with path compression
+  (foundation of the Phase-2 sparse solve), conservative lnz/unz bounds.
+- Numeric phase (`numeric.rs`): dense right-looking LU with partial
+  pivoting on a pre-allocated n x n work matrix, generic over a `Scalar`
+  trait so the real and complex systems share one code path; CSC L/U
+  extraction into capacity-persistent buffers (grow once on the first
+  solve, never on warm solves).
+- Solve pipeline: row permutation (`piv`), forward/backward substitution,
+  column permutation (`q`) - all in place on pre-allocated buffers.
+- `solve_cplx`: complex pattern, symbolic analysis and factorization own
+  their state; exercised end-to-end by the AC parity test.
+
+**Verified by:**
+- Unit tests incl. complex solves and singular detection
+  (`src/solver/tests/splice_solver.rs`).
+- Cross-backend consistency and full-analysis parity: OP, transient and
+  AC results match `FaerSolver` within 1e-9
+  (`src/sim/tests/solver_parity.rs`).
+- Allocation proofs beyond the small diode baseline: banded and
+  fill-heavy 100x100 systems allocate zero bytes per warm solve
+  (`src/solver/tests/splice_solver_alloc.rs`).
+- Pattern-completeness guards: real stamps vs `get_stamp_indices`, AC
+  stamps vs `get_cplx_stamp_indices` for every element type
+  (`src/models/tests/pattern_completeness.rs`).
+
+**Phase 2 (open):** replace the dense kernel with the sparse left-looking
+LU from section 3.3 (etree reach, symbolic pattern per column). The
+`Solver` trait, pipeline and all tests stay unchanged - the etree and
+symbolic groundwork are already in place.
