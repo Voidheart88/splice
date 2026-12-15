@@ -91,8 +91,8 @@ Splice uses a clean, modular architecture:
 
 ```
 ┌─────────────┐    ┌──────────────┐    ┌──────────┐    ┌───────────┐
-│  Frontends  │ -> │  Simulation  │ -> │  Solver  │ -> │  Backends │
-│  (KiCad,    │    │  (MNA Setup) │    │ (Matrix  │    │ (CSV,Plot,│
+│  Frontends  │    │  Simulation  │    │  Solver  │    │  Backends │
+│  (KiCad,    │ -> │  (MNA Setup) │ -> │ (Matrix  │ -> │ (CSV,Plot,│
 │   SPICE)    │    │              │    │  Solve)  │    │ Network)  │
 └─────────────┘    └──────────────┘    └──────────┘    └───────────┘
 ```

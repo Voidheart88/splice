@@ -504,3 +504,7 @@ rejects new markers, so open work is tracked here instead.
   Newton iterations. Reference: Davis, Direct Methods for Sparse Linear
   Systems / CSparse. Large effort - only worth it if solver allocations
   become a real bottleneck.
+
+# Not working circuits:
+tests/diode_ac_simple.cir -> should work
+tests/zener_diode_test.cir -> should work

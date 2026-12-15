@@ -34,7 +34,7 @@ fn bdf_coefficients(order: usize) -> &'static [Numeric] {
         4 => &BDF4,
         5 => &BDF5,
         6 => &BDF6,
-        _ => &BACKWARD_EULER,
+        _ => &BACKWARD_EULER, // TODO: This is silent -> This should at least warn the user
     }
 }
 
@@ -58,7 +58,7 @@ fn method_coefficients(method: &IntegrationMethodEnum) -> (&'static [Numeric], N
 /// element. All scales are precomputed, so element evaluation performs only
 /// multiplications and additions.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct CompanionCoeffs {
+pub struct CompanionCoeffs { 
     /// Leading BDF coefficient `a0`.
     a0: Numeric,
     /// Trailing BDF coefficients `a1..ak`.

@@ -120,7 +120,6 @@
 //! - [`crate::sim`] - Simulation engine that processes elements
 //! - [`API_GUIDE.md`](../../notes/API_GUIDE.md) - Public API documentation
 
-#![allow(clippy::collapsible_if)]
 pub mod bjt;
 pub mod capacitor;
 pub mod controlled_sources;

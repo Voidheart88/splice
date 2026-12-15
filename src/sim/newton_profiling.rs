@@ -108,7 +108,6 @@ pub fn get_profile() -> NewtonProfile {
 }
 
 /// Update profile with iteration data
-#[allow(clippy::too_many_arguments)]
 pub fn update_profile(
     iterations: usize,
     armijo_steps: usize,

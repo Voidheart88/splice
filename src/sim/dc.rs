@@ -51,7 +51,7 @@ fn find_vsource_index(elements: &[Element], srcnam: &Arc<str>) -> Result<usize, 
 /// The first source is the outer loop, the optional second source the inner
 /// loop, matching SPICE's `.dc V1 ... V2 ...` semantics.
 fn sweep_pairs(outer: &[Numeric], inner: Option<&[Numeric]>) -> Vec<(Numeric, Option<Numeric>)> {
-    inner.map_or_else(
+    inner.map_or_else( // FIXME: Please do not use nested iters
         || outer.iter().map(|&o| (o, None)).collect(),
         |values| {
             outer

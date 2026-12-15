@@ -78,13 +78,13 @@
 //! - [`crate::models`] - Circuit element definitions
 
 pub(crate) mod commands;
-pub mod integration;
+pub mod integration; // CHECK: Is necessary to have this pub?
 pub(crate) mod newton_armijo;
-pub(crate) mod newton_profiling;
-pub mod options;
-pub mod pipeline;
-pub mod preparation;
-pub mod simulation_result;
+pub(crate) mod newton_profiling; // FIXME: Is this still necessary? If its only for tests: hide it behind a test cfg
+pub mod options; // CHECK: Is necessary to have this pub?
+pub mod pipeline; // CHECK: Is necessary to have this pub?
+pub mod preparation; 
+pub mod simulation_result; 
 
 mod ac;
 pub(crate) mod autotune;

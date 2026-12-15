@@ -119,7 +119,7 @@ fn extract_diode_params(diode: &DiodeBundle, v_d: Numeric) -> (Numeric, Numeric)
     let g_d = diode.small_signal_conductance(v_d, i_d);
 
     // Extract capacitance (depletion + diffusion)
-    let c_d = crate::models::diode::total_capacitance(
+    let c_d = crate::models::diode::total_capacitance( // TODO: Replace with qualified use
         v_d,
         options.cjo,
         options.vj,

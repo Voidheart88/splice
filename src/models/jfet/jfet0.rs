@@ -121,7 +121,6 @@ impl Jfet0Bundle {
     }
 
     /// Full three-terminal conductance stamp for the JFET.
-    #[allow(clippy::too_many_arguments)]
     fn full_conductance_stamp(
         d: usize,
         g: usize,

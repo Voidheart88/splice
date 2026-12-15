@@ -63,7 +63,6 @@ pub(super) struct KicadSchematic {
     pub(super) components: Vec<KicadComponent>,
     pub(super) nets: Vec<KicadNet>,
     /// Kept for future SPICE directive support
-    #[allow(dead_code)]
     pub(super) spice_directives: Vec<String>,
     pub(super) simulation_commands: Vec<SimulationCommand>,
     pub(super) global_labels: Vec<KicadGlobalLabel>,
