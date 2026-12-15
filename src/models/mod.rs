@@ -294,16 +294,10 @@ pub enum Element {
     CCVS(CCVSBundle),
 }
 
-fn triples4_to_16<T: Copy + Default>(t: Triples<T, 4>) -> Triples<T, 16> {
+fn triples_to_16<T: Copy + Default, const N: usize>(t: Triples<T, N>) -> Triples<T, 16> {
     // Only convert the valid entries: `data()` exposes the full fixed
     // capacity, whose unfilled slots default to (0, 0, T::default()) and
     // would inject phantom stamps at (0, 0).
-    let d = t.as_slice();
-    Triples::new(d)
-}
-
-fn triples6_to_16<T: Copy + Default>(t: Triples<T, 6>) -> Triples<T, 16> {
-    // Only convert the valid entries; see `triples4_to_16`.
     let d = t.as_slice();
     Triples::new(d)
 }
@@ -317,20 +311,19 @@ fn pairs2_to_4<T: Copy + Default>(p: Pairs<T, 2>) -> Pairs<T, 4> {
     }
 }
 
-/// Convert Triples<Numeric, N> to Triples<ComplexNumeric, 16>
+/// Convert Triples<Numeric, N> to Triples<ComplexNumeric, 16>.
+///
+/// Only the valid entries are converted: padding the fixed-capacity array
+/// with `(0, 0)` defaults would inject phantom stamps at `(0, 0)`.
 fn numeric_triples_to_complex<const N: usize>(
     t: &Triples<Numeric, N>,
 ) -> Triples<ComplexNumeric, 16> {
-    let complex_data: [(usize, usize, ComplexNumeric); 16] = t
+    let complex_data: Vec<(usize, usize, ComplexNumeric)> = t
         .as_slice()
         .iter()
         .take(16)
-        .map(|(r, c, v)| (*r, *c, Complex::new(*v, 0.0)))
-        .chain(std::iter::repeat((0, 0, Complex::default())))
-        .take(16)
-        .collect::<Vec<_>>()
-        .try_into()
-        .unwrap_or_else(|_| [(0, 0, Complex::default()); 16]);
+        .map(|&(r, c, v)| (r, c, Complex::new(v, 0.0)))
+        .collect();
     Triples::new(&complex_data)
 }
 
@@ -429,16 +422,16 @@ impl Element {
     /// Returns the constant triples of the element, if applicable.
     pub(crate) fn get_constant_triples(&self) -> Option<Triples<Numeric, 16>> {
         match self {
-            Self::VSourceSin(ele) => Some(triples4_to_16(ele.triples())),
-            Self::VSource(ele) => Some(triples4_to_16(ele.triples())),
-            Self::VSourceStep(ele) => Some(triples4_to_16(ele.triples())),
-            Self::Resistor(ele) => Some(triples4_to_16(ele.triples())),
-            Self::Gain(ele) => Some(triples4_to_16(ele.triples())), // Gain ist linear und konstant
-            Self::Summer(ele) => Some(triples4_to_16(ele.triples())), // Summer ist linear und konstant
-            Self::VCVS(ele) => Some(triples6_to_16(ele.triples())),
-            Self::VCCS(ele) => Some(triples4_to_16(ele.triples())),
-            Self::CCCS(ele) => Some(triples4_to_16(ele.triples())),
-            Self::CCVS(ele) => Some(triples6_to_16(ele.triples())),
+            Self::VSourceSin(ele) => Some(triples_to_16(ele.triples())),
+            Self::VSource(ele) => Some(triples_to_16(ele.triples())),
+            Self::VSourceStep(ele) => Some(triples_to_16(ele.triples())),
+            Self::Resistor(ele) => Some(triples_to_16(ele.triples())),
+            Self::Gain(ele) => Some(triples_to_16(ele.triples())), // Gain ist linear und konstant
+            Self::Summer(ele) => Some(triples_to_16(ele.triples())), // Summer ist linear und konstant
+            Self::VCVS(ele) => Some(triples_to_16(ele.triples())),
+            Self::VCCS(ele) => Some(triples_to_16(ele.triples())),
+            Self::CCCS(ele) => Some(triples_to_16(ele.triples())),
+            Self::CCVS(ele) => Some(triples_to_16(ele.triples())),
             _ => None,
         }
     }
@@ -460,10 +453,10 @@ impl Element {
         coeffs: &CompanionCoeffs,
     ) -> Option<Triples<Numeric, 16>> {
         match self {
-            Self::Capacitor(ele) => Some(triples4_to_16(ele.triples(coeffs))),
-            Self::Inductor(ele) => Some(triples4_to_16(ele.triples(coeffs))),
+            Self::Capacitor(ele) => Some(triples_to_16(ele.triples(coeffs))),
+            Self::Inductor(ele) => Some(triples_to_16(ele.triples(coeffs))),
             Self::CoupledInductors(ele) => Some(ele.get_time_variant_triples(coeffs)),
-            Self::Integrator(ele) => Some(triples4_to_16(ele.triples(coeffs))),
+            Self::Integrator(ele) => Some(triples_to_16(ele.triples(coeffs))),
             _ => None,
         }
     }
@@ -560,9 +553,9 @@ impl Element {
             Self::Diode(diode) => {
                 // Diode should be linearized before AC analysis
                 // Use ac_triples() which includes both conductance and capacitive susceptance
-                Some(triples4_to_16(diode.ac_triples(freq)))
+                Some(triples_to_16(diode.ac_triples(freq)))
             }
-            Self::Mos0(mos) => Some(triples4_to_16(mos.ac_triples())),
+            Self::Mos0(mos) => Some(triples_to_16(mos.ac_triples())),
             Self::Bjt0(bjt) => {
                 // BJT should be linearized before AC analysis
                 // Use triples() which checks ac_mode internally
@@ -571,11 +564,11 @@ impl Element {
             Self::Jfet0(jfet) => Some(numeric_triples_to_complex(&jfet.triples(&[]))),
             Self::Sw(sw) => Some(numeric_triples_to_complex(&sw.triples(&[]))),
             Self::Csw(csw) => Some(numeric_triples_to_complex(&csw.triples(&[]))),
-            Self::Capacitor(cap) => Some(triples4_to_16(cap.ac_triples(freq))),
-            Self::Inductor(ind) => Some(triples4_to_16(ind.ac_triples(freq))),
+            Self::Capacitor(cap) => Some(triples_to_16(cap.ac_triples(freq))),
+            Self::Inductor(ind) => Some(triples_to_16(ind.ac_triples(freq))),
             Self::CoupledInductors(coupled) => Some(coupled.get_ac_triples(freq)),
-            Self::Resistor(res) => Some(triples4_to_16(res.ac_triples())),
-            Self::VSource(vsource) => Some(triples4_to_16(vsource.ac_triples())),
+            Self::Resistor(res) => Some(triples_to_16(res.ac_triples())),
+            Self::VSource(vsource) => Some(triples_to_16(vsource.ac_triples())),
             Self::VSourceStep(_)
             | Self::VSourcePulse(_)
             | Self::VSourceSin(_)
@@ -584,13 +577,13 @@ impl Element {
             | Self::ISourceSin(_)
             | Self::ISourceStep(_)
             | Self::Bjt1(_) => None,
-            Self::Gain(gain) => Some(triples4_to_16(gain.ac_triples())),
-            Self::Integrator(ele) => Some(triples4_to_16(ele.ac_triples(freq))),
-            Self::Summer(ele) => Some(triples4_to_16(ele.ac_triples())),
-            Self::VCVS(vcvs) => Some(triples6_to_16(vcvs.ac_triples())),
-            Self::VCCS(vccs) => Some(triples4_to_16(vccs.ac_triples())),
-            Self::CCCS(cccs) => Some(triples4_to_16(cccs.ac_triples())),
-            Self::CCVS(ccvs) => Some(triples6_to_16(ccvs.ac_triples())),
+            Self::Gain(gain) => Some(triples_to_16(gain.ac_triples())),
+            Self::Integrator(ele) => Some(triples_to_16(ele.ac_triples(freq))),
+            Self::Summer(ele) => Some(triples_to_16(ele.ac_triples())),
+            Self::VCVS(vcvs) => Some(triples_to_16(vcvs.ac_triples())),
+            Self::VCCS(vccs) => Some(triples_to_16(vccs.ac_triples())),
+            Self::CCCS(cccs) => Some(triples_to_16(cccs.ac_triples())),
+            Self::CCVS(ccvs) => Some(triples_to_16(ccvs.ac_triples())),
         }
     }
 
@@ -636,6 +629,13 @@ impl Element {
     }
 
     /// Returns the indices of the complex triples for the element.
+    ///
+    /// The declared complex pattern must be a superset of every position the
+    /// element can stamp during AC analysis. Nonlinear devices (Diode, Bjt0,
+    /// Jfet0, Sw, Csw) contribute no complex entries in nonlinear mode, but
+    /// after small-signal linearization their AC admittance stamps land on
+    /// the same terminal positions as the real stamps - so they declare
+    /// their `triple_idx` here. Bjt1 has no AC path and stays excluded.
     pub(crate) fn get_cplx_triple_indices(&self) -> Option<Vec<(usize, usize)>> {
         fn to_vec<const N: usize>(idx: TripleIdx<N>) -> Vec<(usize, usize)> {
             idx.as_slice().to_vec()
@@ -647,12 +647,9 @@ impl Element {
             some [
                 Mos0, Capacitor, Inductor, Resistor, VSource, VSourceStep,
                 VSourcePulse, VSourceSin, Gain, Integrator, Summer, VCVS, VCCS,
-                CCCS, CCVS,
+                CCCS, CCVS, Diode, Bjt0, Jfet0, Sw, Csw,
             ]
-            none [
-                Diode, Bjt0, Bjt1, Jfet0, Sw, Csw, ISource, ISourcePulse, ISourceSin,
-                ISourceStep,
-            ]
+            none [Bjt1, ISource, ISourcePulse, ISourceSin, ISourceStep]
         )
     }
 

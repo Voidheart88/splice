@@ -27,4 +27,5 @@ mod op;
 mod options;
 mod preparation;
 mod simulation_result;
+mod solver_parity;
 mod tran;

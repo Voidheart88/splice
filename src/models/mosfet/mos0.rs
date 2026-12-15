@@ -4,7 +4,6 @@ use num::{Complex, Zero};
 
 use super::super::*;
 use crate::frontends::spice::ModelParams;
-use crate::models::terminal_utils::match_two_terminal;
 
 /// Maximum Jacobian entries of one MOSFET: 3 channel blocks x 4 plus 5
 /// capacitance blocks x 4.
@@ -797,7 +796,10 @@ impl Mos0Bundle {
     /// Models the MOSFET as:
     /// - Drain-source conductance gds
     /// - VCCS from gate-source to drain-source with transconductance gm
-    pub fn ac_triples(&self) -> Triples<ComplexNumeric, 4> {
+    ///
+    /// Capacity 8: the gds block stamps up to 4 entries and the gm block
+    /// up to 4 more when all of drain, source and gate are connected.
+    pub fn ac_triples(&self) -> Triples<ComplexNumeric, 8> {
         // Use stored AC parameters if available, otherwise compute from default operating point
         let params = self.ac_mode.as_ref().unwrap_or(&MOSFETACParams {
             gm: 1e-6,
@@ -845,15 +847,25 @@ impl Mos0Bundle {
     }
 
     /// Returns a reference to the triples representing matrix A.
-    pub fn triple_idx(&self) -> Option<TripleIdx<4>> {
-        match_two_terminal(
-            self.d_idx(),
-            self.s_idx(),
-            |d, s| Some(TripleIdx::new(&[(d, d), (s, s), (d, s), (s, d)])),
-            |d| Some(TripleIdx::new(&[(d, d)])),
-            |s| Some(TripleIdx::new(&[(s, s)])),
-            || Some(TripleIdx::new(&[])),
-        )
+    ///
+    /// The stamps (channel conductances, transconductances and the
+    /// capacitance companions) always land inside the terminal block
+    /// `{d, g, s, b} × {d, g, s, b}`, independent of which terminals are
+    /// grounded. The declared pattern is therefore the full cross product
+    /// of the present terminals - a structural superset for every
+    /// operating point, AC mode and partial connection.
+    pub fn triple_idx(&self) -> Option<TripleIdx<16>> {
+        let terminals = [self.d_idx(), self.g_idx(), self.s_idx(), self.b_idx()];
+        let present: Vec<usize> = terminals.iter().flatten().copied().collect();
+        if present.is_empty() {
+            return None;
+        }
+
+        let mut indices = Vec::with_capacity(present.len() * present.len());
+        present.iter().for_each(|&row| {
+            present.iter().for_each(|&col| indices.push((row, col)));
+        });
+        Some(TripleIdx::new(&indices))
     }
 
     /// Returns a reference to the pairs representing vector b.

@@ -266,18 +266,21 @@ fn symmetric_adjacency(n: usize, col_ptr: &[usize], row_idx: &[usize]) -> Vec<Ve
     (0..n).for_each(|col| {
         row_idx[col_ptr[col]..col_ptr[col + 1]]
             .iter()
-            .for_each(|&row| {
-                if row != col {
-                    adjacency[col].push(row);
-                    adjacency[row].push(col);
-                }
-            });
+            .for_each(|&row| add_symmetric_edge(&mut adjacency, row, col));
     });
     adjacency.iter_mut().for_each(|list| {
         list.sort_unstable();
         list.dedup();
     });
     adjacency
+}
+
+/// Add both directions of an undirected pattern edge, skipping self-loops.
+fn add_symmetric_edge(adjacency: &mut [Vec<usize>], row: usize, col: usize) {
+    if row != col {
+        adjacency[col].push(row);
+        adjacency[row].push(col);
+    }
 }
 
 /// Insert `value` into a sorted vector if not already present.

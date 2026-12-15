@@ -588,3 +588,122 @@ fn splice_solver_resets() {
     assert!((res2[0] - 2.0).abs() < epsilon, "res2[0] = {}", res2[0]);
     assert!((res2[1] - 2.0).abs() < epsilon, "res2[1] = {}", res2[1]);
 }
+
+/// SpliceSolver Complex Solve Test (no imaginary part)
+///
+/// **Given** a 2x2 complex system with zero imaginary parts
+///         [[5, 2], [5, -2]] · x = [7, 3] (solution [1, 1])
+/// **When** solve_cplx() is called
+/// **Then** the correct complex solution [1+0i, 1+0i] is returned
+#[test]
+fn solve_complex_small_wo_imag() {
+    // Given: 2x2 complex system with zero imaginary parts
+    let a_matrix = [
+        (0, 0, ComplexNumeric { re: 5.0, im: 0.0 }),
+        (0, 1, ComplexNumeric { re: 2.0, im: 0.0 }),
+        (1, 0, ComplexNumeric { re: 5.0, im: 0.0 }),
+        (1, 1, ComplexNumeric { re: -2.0, im: 0.0 }),
+    ];
+
+    let b_vector = [
+        ComplexNumeric { re: 7.0, im: 0.0 },
+        ComplexNumeric { re: 3.0, im: 0.0 },
+    ];
+
+    let mut solver = SpliceSolver::new(2).unwrap();
+    let pattern: Vec<(usize, usize)> = a_matrix.iter().map(|&(r, c, _)| (r, c)).collect();
+    solver.try_init(vec![], pattern).unwrap();
+
+    a_matrix.iter().for_each(|trpl| solver.insert_cplx_a(trpl));
+    b_vector
+        .iter()
+        .enumerate()
+        .for_each(|(idx, val)| solver.insert_cplx_b(&(idx, *val)));
+
+    // When: solve_cplx() is called
+    let solution = solver.solve_cplx().unwrap();
+
+    // Then: the correct complex solution is returned
+    assert_eq!(solution[0], ComplexNumeric { re: 1.0, im: 0.0 });
+    assert_eq!(solution[1], ComplexNumeric { re: 1.0, im: 0.0 });
+}
+
+/// SpliceSolver Complex Solve Test (with imaginary parts)
+///
+/// **Given** a 2x2 complex system [[1, i], [-i, 2]] · x = [1+i, 2-2i]
+///         (solution [0, 1-i])
+/// **When** solve_cplx() is called
+/// **Then** the correct complex solution [0+0i, 1-i] is returned,
+///         exercising the full complex LU path (complex multipliers,
+///         complex pivot magnitudes and triangular solves)
+#[test]
+fn solve_complex_small_with_imag() {
+    // Given: 2x2 complex system with nonzero imaginary parts
+    let i = ComplexNumeric { re: 0.0, im: 1.0 };
+    let a_matrix = [
+        (0, 0, ComplexNumeric { re: 1.0, im: 0.0 }),
+        (0, 1, i),
+        (1, 0, -i),
+        (1, 1, ComplexNumeric { re: 2.0, im: 0.0 }),
+    ];
+
+    let b_vector = [
+        ComplexNumeric { re: 1.0, im: 1.0 },
+        ComplexNumeric { re: 2.0, im: -2.0 },
+    ];
+
+    let mut solver = SpliceSolver::new(2).unwrap();
+    let pattern: Vec<(usize, usize)> = a_matrix.iter().map(|&(r, c, _)| (r, c)).collect();
+    solver.try_init(vec![], pattern).unwrap();
+
+    a_matrix.iter().for_each(|trpl| solver.insert_cplx_a(trpl));
+    b_vector
+        .iter()
+        .enumerate()
+        .for_each(|(idx, val)| solver.insert_cplx_b(&(idx, *val)));
+
+    // When: solve_cplx() is called
+    let solution = solver.solve_cplx().unwrap();
+
+    // Then: the correct complex solution is returned
+    assert_eq!(solution[0], ComplexNumeric { re: 0.0, im: 0.0 });
+    assert_eq!(solution[1], ComplexNumeric { re: 1.0, im: -1.0 });
+}
+
+/// SpliceSolver Complex Solve Reset Test
+///
+/// **Given** a SpliceSolver that solves a complex system, then has new
+///         values inserted
+/// **When** solve_cplx() runs again
+/// **Then** the state was reset and the second solution is correct
+#[test]
+fn splice_solver_cplx_resets() {
+    // Given: identity system with solution [1, 1]
+    let one = ComplexNumeric { re: 1.0, im: 0.0 };
+    let mut solver = SpliceSolver::new(2).unwrap();
+    solver.try_init(vec![], vec![(0, 0), (1, 1)]).unwrap();
+
+    solver.insert_cplx_a(&(0, 0, one));
+    solver.insert_cplx_a(&(1, 1, one));
+    solver.insert_cplx_b(&(0, one));
+    solver.insert_cplx_b(&(1, one));
+
+    let res1 = solver.solve_cplx().unwrap();
+    assert_eq!(res1[0], one);
+    assert_eq!(res1[1], one);
+
+    // Given: values updated to 3x identity with solution [2, 2]
+    let three = ComplexNumeric { re: 3.0, im: 0.0 };
+    let two = ComplexNumeric { re: 2.0, im: 0.0 };
+    solver.insert_cplx_a(&(0, 0, three));
+    solver.insert_cplx_a(&(1, 1, three));
+    solver.insert_cplx_b(&(0, ComplexNumeric { re: 6.0, im: 0.0 }));
+    solver.insert_cplx_b(&(1, ComplexNumeric { re: 6.0, im: 0.0 }));
+
+    // When: solve_cplx() runs again
+    let res2 = solver.solve_cplx().unwrap();
+
+    // Then: the second solution reflects the updated values
+    assert_eq!(res2[0], two);
+    assert_eq!(res2[1], two);
+}

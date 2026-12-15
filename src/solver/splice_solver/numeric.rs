@@ -14,7 +14,7 @@
 use num::{Complex, One};
 
 use super::symbolic::{FactorData, SymbolicAnalysis};
-use crate::spot::{Numeric, PIVOT_MAGNITUDE_FLOOR, NUMERIC_ZERO};
+use crate::spot::{NUMERIC_ZERO, Numeric, PIVOT_MAGNITUDE_FLOOR};
 
 /// Scalar abstraction for the LU kernel.
 ///
