@@ -191,16 +191,31 @@ impl<T> ThreeTerminalBuilder<T> {
         self
     }
 
+    /// Dispatch to the stored closure for the configured terminal
+    /// combination.
+    ///
+    /// # Panics
+    ///
+    /// Every arm requires its builder setter to have been called. The
+    /// setters are the only way to populate the closures, and callers
+    /// always configure all eight arms, so a missing closure is a
+    /// programmer error, not a runtime condition.
     pub fn build(self) -> T {
         match (self.term1, self.term2, self.term3) {
-            (Some(t1), Some(t2), Some(t3)) => self.all.unwrap()(t1, t2, t3),
-            (Some(t1), Some(t2), None) => self.first_second.unwrap()(t1, t2),
-            (Some(t1), None, Some(t3)) => self.first_third.unwrap()(t1, t3),
-            (None, Some(t2), Some(t3)) => self.second_third.unwrap()(t2, t3),
-            (Some(t1), None, None) => self.first_only.unwrap()(t1),
-            (None, Some(t2), None) => self.second_only.unwrap()(t2),
-            (None, None, Some(t3)) => self.third_only.unwrap()(t3),
-            (None, None, None) => self.none.unwrap()(),
+            (Some(t1), Some(t2), Some(t3)) => self.all.expect("all arm not configured")(t1, t2, t3),
+            (Some(t1), Some(t2), None) => {
+                self.first_second.expect("first_second arm not configured")(t1, t2)
+            }
+            (Some(t1), None, Some(t3)) => {
+                self.first_third.expect("first_third arm not configured")(t1, t3)
+            }
+            (None, Some(t2), Some(t3)) => {
+                self.second_third.expect("second_third arm not configured")(t2, t3)
+            }
+            (Some(t1), None, None) => self.first_only.expect("first_only arm not configured")(t1),
+            (None, Some(t2), None) => self.second_only.expect("second_only arm not configured")(t2),
+            (None, None, Some(t3)) => self.third_only.expect("third_only arm not configured")(t3),
+            (None, None, None) => self.none.expect("none arm not configured")(),
         }
     }
 }

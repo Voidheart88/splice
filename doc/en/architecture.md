@@ -27,7 +27,7 @@ These modules are `pub(crate)` only, meaning they're accessible within the libra
 
 #### **Tier 2: Benchmark-Required Modules (`pub`)**
 Modules that **ARE** used by benchmarks must remain `pub`:
-- `solver` - Solver backends (Faer, Nalgebra, RSparse, FaerSparse)
+- `solver` - Solver backends (Splice, Faer, Nalgebra, RSparse, FaerSparse)
 - `spot` - Type aliases (`Numeric`, `ComplexNumeric`) and constants
 - `frontends/serde` - Serde serialization types for network benchmark
 - `sim/integration` - Integration method enums
@@ -113,7 +113,8 @@ INPUT LAYER (File Formats)
                                                          ▼
                                               ┌───────────────────┐
                                               │ Solver Backends   │
-                                              │ - Faer            │
+                                              │ - Splice            │
+                                              │ - Splice          │
                                               │ - FaerSparse      │
                                               │ - Nalgebra        │
                                               │ - RSparse         │
@@ -211,6 +212,7 @@ Each element module (resistor, capacitor, diode, etc.) provides:
 
 | Solver | Visibility | Use Case |
 |--------|-----------|----------|
+| `SpliceSolver` | `pub` | Own allocation-free sparse LU |
 | `FaerSolver` | `pub` | Dense matrices, modern Rust |
 | `FaerSparseSolver` | `pub` | Sparse matrices |
 | `NalgebraSolver` | `pub` | Small to medium matrices |
@@ -318,7 +320,7 @@ use splice::bench_prelude::*;
 - Keeps benchmark-specific code out of public API (`#[doc(hidden)]`)
 
 **Exports:**
-- Solver types: `FaerSolver`, `FaerSparseSolver`, `NalgebraSolver`, `RSparseSolver`
+- Solver types: `SpliceSolver`, `FaerSolver`, `FaerSparseSolver`, `NalgebraSolver`, `RSparseSolver`
 - Core types: `Numeric`, `Solver`, `Unit`, `Variable`
 - Frontend types: `SerdeCircuit`, `SerdeElement`, etc.
 - Helper functions: `generate_solvable_system()`, `create_*_circuit()`, `rc_analytical_solution_golden()`
@@ -345,3 +347,4 @@ See `CONTRIBUTING.md` for development guidelines.
 ---
 
 *Last updated: November 2026*
+

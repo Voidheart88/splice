@@ -112,5 +112,7 @@ Result: `main()` is pure orchestration (~15 lines), FIXMEs deleted.
 11. `BackendError::Unimplemented`, `CantFindMaxMin` typos in user-facing messages.
 12. Network loop blocking `main` - move to a subcommand.
 13. `spot.rs` magic-number audit (most constants centralized already).
-14. Regenerate element docs when model docs change (`gen_element_docs`).
+14. Update the Typst element reference pages in `doc/en/chapters/` when model docs change.
 15. Inline test modules → `tests.rs` submodules across models.
+
+

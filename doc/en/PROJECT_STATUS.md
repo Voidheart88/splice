@@ -1,7 +1,7 @@
 # Splice Project Status
 
-**Last Updated:** December 6, 2026  
-**Version:** 0.6.3
+**Last Updated:** December 15, 2026  
+**Version:** 0.6.12
 
 ## 🎯 Project Overview
 
@@ -40,9 +40,14 @@ Splice is a blazingly fast circuit simulator written in Rust, designed for high-
   - Sinusoidal (`isource_sine`)
 
 #### Active Elements (Semiconductors)
-- ✅ **Diode** (D) - with SPICE model parameters
-- ✅ **BJT** (Q) - Bipolar Junction Transistor
-- ✅ **MOSFET** (M) - Metal-Oxide-Semiconductor FET
+- ✅ **Diode** (D) - with SPICE model parameters (incl. Zener breakdown)
+- ✅ **BJT** (Q) - Bipolar Junction Transistor (Ebers-Moll + Gummel-Poon variants)
+- ✅ **MOSFET** (M) - Metal-Oxide-Semiconductor FET (LEVEL 1-3)
+- ✅ **JFET** (J) - Junction Field-Effect Transistor
+
+#### Switches
+- ✅ **Voltage-Controlled Switch** (S)
+- ✅ **Current-Controlled Switch** (W)
 
 #### Controlled Sources
 - ✅ **VCVS** - Voltage-Controlled Voltage Source
@@ -70,24 +75,24 @@ Splice is a blazingly fast circuit simulator written in Rust, designed for high-
 - ✅ **Raw Binary** - for post-processing
 
 ### Solver Backends
+- ✅ **Splice** - own allocation-free sparse LU (0 allocations per warm solve, real + complex)
 - ✅ **Faer** - modern Rust linear algebra (dense)
 - ✅ **FaerSparse** - sparse matrix support
 - ✅ **Nalgebra** - alternative dense solver
 - ✅ **RSparse** - alternative sparse solver
 
 ### Testing & Quality
-- ✅ **767 unit + 5 integration + 32 doc tests passing** (2 ignored performance tests)
+- ✅ **838 unit + 5 integration + 20 doc tests passing** (7 ignored performance/manual tests)
 - ✅ **Unit tests** for all modules
 - ✅ **Integration tests** for full simulation flows
+- ✅ **Cross-backend parity tests** - OP, transient and AC results agree across all solvers
 - ✅ **Benchmarks** for performance tracking
-- ✅ **Mutation testing** campaign documented in `notes/MUTATION_TESTING.md`
+- ✅ **Mutation testing** campaign documented in `notes/mutants-triage.md` and `notes/missed-mutants.md`
 
 ### Documentation
-- ✅ **Auto-generated element documentation** from Rust docstrings
 - ✅ **Architecture documentation** (Typst format)
 - ✅ **Developer manual** (German & English)
 - ✅ **User manual** (German & English)
-- ✅ **15 element reference pages** (auto-generated)
 
 ## 🚧 In Progress
 
@@ -103,12 +108,15 @@ Splice is a blazingly fast circuit simulator written in Rust, designed for high-
 - [x] Complete semiconductor support in KiCad frontend
 - [x] Add controlled source support in KiCad frontend
 - [x] Implement SPICE directive parsing from KiCad
+- [x] Own allocation-free sparse solver (SpliceSolver, v0.6.12)
 - [ ] Improve error messages for unsupported components
 - [ ] Add example circuits for documentation
 
 ### Medium Term (v0.7)
-- [ ] Subcircuit support (`.subckt`)
-- [ ] Model library support (`.lib`, `.model`)
+- [x] Subcircuit support (`.subckt`)
+- [x] `.model` directive support (D, NPN/PNP, NJF/PJF, SW/CSW, NMOS/PMOS)
+- [ ] Model library support (`.lib`)
+- [ ] AC linearization for JFET/SW/CSW (currently panics for them in every backend)
 - [ ] Temperature analysis (`.temp`)
 - [ ] Noise analysis (`.noise`)
 - [ ] Fourier analysis (`.four`)
@@ -124,26 +132,14 @@ Splice is a blazingly fast circuit simulator written in Rust, designed for high-
 
 | Metric | Value |
 |--------|-------|
-| **Test Coverage** | 767 unit + 5 integration + 32 doc tests passing |
-| **Supported Elements** | 20+ element types (23 `Element` variants) |
+| **Test Coverage** | 838 unit + 5 integration + 20 doc tests passing |
+| **Supported Elements** | 20+ element types (26 `Element` variants) |
 | **Frontends** | 4 (SPICE, KiCad, YAML/JSON, Network) |
-| **Solver Backends** | 4 (Faer, FaerSparse, Nalgebra, RSparse) |
+| **Solver Backends** | 5 (Splice, Faer, FaerSparse, Nalgebra, RSparse) |
 | **Backends** | 5 (CSV, Plot, HTML, Raw, Network) |
-| **Lines of Code** | ~48,800 Rust (`src`, `benches`, `test`) |
-| **Documentation Pages** | 15+ element references + architecture + integration guide |
+| **Documentation Pages** | architecture + integration guide + developer/user manuals |
 
 ## 🔧 Development Tools
-
-### Documentation Generation
-```bash
-# Auto-generate element documentation from Rust docstrings
-cargo run --bin gen_element_docs
-```
-
-This generates:
-- Individual element documentation in Typst format
-- Elements index with cross-references
-- Automatic extraction of public API, arguments, and usage examples
 
 ### Running Tests
 ```bash
@@ -185,7 +181,7 @@ Simulation Object
   ↓
 Simulator (Newton-Armijo)
   ↓
-Solver (Faer/Nalgebra/RSparse)
+Solver (Splice/Faer/Nalgebra/RSparse)
   ↓
 Results → Backend (CSV/Plot/Network)
 ```
@@ -197,7 +193,7 @@ See `CONTRIBUTING.md` for development guidelines.
 ### Key Guidelines
 1. **Visibility:** New internal modules should be `pub(crate)` by default
 2. **Tests:** Every new module needs comprehensive tests
-3. **Documentation:** Update docstrings; run `gen_element_docs` to regenerate
+3. **Documentation:** Update docstrings when changing public APIs
 4. **Benchmarks:** Document why `pub` visibility is required if needed
 
 ## 📄 License
@@ -206,5 +202,4 @@ MIT OR Apache-2.0
 
 ---
 
-**For detailed element documentation, see:** `doc/en/chapters/elements_index.typ`  
-**For architecture details, see:** `doc/en/chapters/architecture.typ`
+**For architecture details, see:** `doc/en/architecture.md`

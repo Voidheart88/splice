@@ -27,7 +27,7 @@ options
 let results = simulate(&schematic, &options)?;
 
 // Get results
-println!("V(out) = {} V", results.voltage("out"));
+println!("V(out) = {} V", results.voltage("out").expect("node out"));
 
 // Get transient waveform
 if let Some(waveform) = results.transient("out") {
@@ -63,16 +63,17 @@ cargo run -- test/simple_ac.cir
 - ✅ Transient analysis (`.tran`)
 
 ### Components
-- Passive: Resistors, Capacitors, Inductors
-- Active: Diodes, MOSFETs, BJTs
-- Sources: Voltage, Current (DC, AC, Pulse, Sine)
+- Passive: Resistors, Capacitors, Inductors, Coupled Inductors
+- Active: Diodes, MOSFETs, BJTs, JFETs
+- Switches: Voltage-controlled (S), Current-controlled (W)
+- Sources: Voltage, Current (DC, AC, Pulse, Sine, Step)
 - Controlled Sources: VCVS, VCCS, CCVS, CCCS
-- Coupled Inductors
+- Behavioral: Integrator, Summer, Gain
 
 ### Key Features
 - **Adaptive Time Step Control** - Automatic step size adjustment for transient simulations
 - **Multiple Integration Methods** - Backward Euler, Trapezoidal, BDF
-- **Multiple Solvers** - Faer, FaerSparse, Nalgebra, RSparse
+- **Multiple Solvers** - Splice (own allocation-free LU), Faer, FaerSparse, Nalgebra, RSparse
 - **Network Mode** - Run as a server with MessagePack protocol
 - **Excellent Error Messages** - Clear diagnostics for convergence issues
 
@@ -132,9 +133,9 @@ Benchmark results are stored in `target/criterion/`.
 src/
 ├── frontends/     # Parsers (KiCad, SPICE, YAML/JSON, Network)
 ├── backends/      # Output (CSV, Plot, HTML, Raw, Network)
-├── models/        # Circuit elements (R, L, C, V, I, D, BJT, MOSFET)
+├── models/        # Circuit elements (R, L, C, V, I, D, BJT, JFET, MOSFET, SW)
 ├── sim/           # Simulation orchestration (AC, DC, OP, TRAN)
-├── solver/        # Numerical solvers (Faer, FaerSparse, Nalgebra, RSparse)
+├── solver/        # Numerical solvers (Splice, Faer, FaerSparse, Nalgebra, RSparse)
 └── main.rs        # CLI entry point
 ```
 

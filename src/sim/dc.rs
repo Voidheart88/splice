@@ -49,7 +49,9 @@ fn find_vsource_index(elements: &[Element], srcnam: &Arc<str>) -> Result<usize, 
 /// Builds the sweep grid as `(outer, inner)` pairs in outer-major order.
 ///
 /// The first source is the outer loop, the optional second source the inner
-/// loop, matching SPICE's `.dc V1 ... V2 ...` semantics.
+/// loop, matching SPICE's `.dc V1 ... V2 ...` semantics. The inner
+/// iteration inside `flat_map` is the Cartesian product - it has no
+/// allocation-free single-iterator equivalent.
 fn sweep_pairs(outer: &[Numeric], inner: Option<&[Numeric]>) -> Vec<(Numeric, Option<Numeric>)> {
     inner.map_or_else(
         || outer.iter().map(|&o| (o, None)).collect(),

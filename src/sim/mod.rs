@@ -78,11 +78,18 @@
 //! - [`crate::models`] - Circuit element definitions
 
 pub(crate) mod commands;
-pub mod integration; // CHECK: Is necessary to have this pub?
+// `pub` (not `pub(crate)`): the external benchmarks build
+// `SimulationOption`/`IntegrationMethodEnum` through this module
+// (documented in doc/en/architecture.md, Tier 2).
+pub mod integration;
 pub(crate) mod newton_armijo;
 pub(crate) mod newton_profiling;
-pub mod options; // CHECK: Is necessary to have this pub?
-pub mod pipeline; // CHECK: Is necessary to have this pub?
+// `pub`: re-exported at `sim::SimulationOption` for the public API and
+// the external benchmarks.
+pub mod options;
+// `pub`: `main.rs` builds `SimulationRequest` through the crate's public
+// re-export path.
+pub mod pipeline;
 pub mod preparation;
 pub mod simulation_result;
 

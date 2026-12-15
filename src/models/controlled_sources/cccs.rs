@@ -73,55 +73,71 @@ impl CCCSBundle {
     /// This contributes to the matrix as:
     /// pos * gain * `ctrl_branch`
     /// neg * -gain * `ctrl_branch`
+    ///
+    /// Grounded terminals stamp independently: a grounded output terminal
+    /// needs no equation row, and a missing controlling branch disables
+    /// the element entirely.
     pub fn triples(&self) -> Triples<Numeric, 4> {
-        // CHECK: This could be a Dual-Match
-        if let (Some(pos_idx), Some(neg_idx), Some(ctrl_branch_idx)) = (
-            self.positive.as_ref().map(|v| v.idx()),
-            self.negative.as_ref().map(|v| v.idx()),
-            self.controlling_branch.as_ref().map(|v| v.idx()),
-        ) {
-            Triples::new(&[
-                (pos_idx, ctrl_branch_idx, self.options.gain),
-                (neg_idx, ctrl_branch_idx, -self.options.gain),
-            ])
-        } else {
-            Triples::new(&[])
+        let gain = self.options.gain;
+        let ctrl = self.controlling_branch.as_ref().map(|v| v.idx());
+        let mut data = [(0usize, 0usize, 0.0); 4];
+        let mut n = 0usize;
+
+        if let (Some(pos_idx), Some(ctrl_idx)) = (self.positive.as_ref().map(|v| v.idx()), ctrl) {
+            data[n] = (pos_idx, ctrl_idx, gain);
+            n += 1;
         }
+        if let (Some(neg_idx), Some(ctrl_idx)) = (self.negative.as_ref().map(|v| v.idx()), ctrl) {
+            data[n] = (neg_idx, ctrl_idx, -gain);
+            n += 1;
+        }
+
+        Triples::new(&data[..n])
     }
 
-    /// Returns the triple indices for the CCCS
+    /// Returns the triple indices for the CCCS.
+    ///
+    /// Mirrors the positions [`Self::triples`] can stamp, including
+    /// partial (grounded-terminal) connections.
     pub fn stamp_indices(&self) -> Option<StampIndices<4>> {
-        // CHECK: This could be a Dual-Match
-        if let (Some(pos_idx), Some(neg_idx), Some(ctrl_branch_idx)) = (
-            self.positive.as_ref().map(|v| v.idx()),
-            self.negative.as_ref().map(|v| v.idx()),
-            self.controlling_branch.as_ref().map(|v| v.idx()),
-        ) {
-            Some(StampIndices::new(&[
-                (pos_idx, ctrl_branch_idx),
-                (neg_idx, ctrl_branch_idx),
-            ]))
-        } else {
+        let ctrl = self.controlling_branch.as_ref().map(|v| v.idx());
+        let mut data = [(0usize, 0usize); 4];
+        let mut n = 0usize;
+
+        if let (Some(pos_idx), Some(ctrl_idx)) = (self.positive.as_ref().map(|v| v.idx()), ctrl) {
+            data[n] = (pos_idx, ctrl_idx);
+            n += 1;
+        }
+        if let (Some(neg_idx), Some(ctrl_idx)) = (self.negative.as_ref().map(|v| v.idx()), ctrl) {
+            data[n] = (neg_idx, ctrl_idx);
+            n += 1;
+        }
+
+        if n == 0 {
             None
+        } else {
+            Some(StampIndices::new(&data[..n]))
         }
     }
 
     /// Returns the AC triples for the CCCS
     /// For AC analysis, the CCCS behaves the same as in DC since it's a linear element
     pub fn ac_triples(&self) -> Triples<ComplexNumeric, 4> {
-        if let (Some(pos_idx), Some(neg_idx), Some(ctrl_branch_idx)) = (
-            self.positive.as_ref().map(|v| v.idx()),
-            self.negative.as_ref().map(|v| v.idx()),
-            self.controlling_branch.as_ref().map(|v| v.idx()),
-        ) {
-            let gain = ComplexNumeric::new(self.options.gain, 0.0);
-            Triples::new(&[
-                (pos_idx, ctrl_branch_idx, gain),
-                (neg_idx, ctrl_branch_idx, -gain),
-            ])
-        } else {
-            Triples::new(&[])
+        let gain = ComplexNumeric::new(self.options.gain, 0.0);
+        let ctrl = self.controlling_branch.as_ref().map(|v| v.idx());
+        let mut data = [(0usize, 0usize, ComplexNumeric::new(0.0, 0.0)); 4];
+        let mut n = 0usize;
+
+        if let (Some(pos_idx), Some(ctrl_idx)) = (self.positive.as_ref().map(|v| v.idx()), ctrl) {
+            data[n] = (pos_idx, ctrl_idx, gain);
+            n += 1;
         }
+        if let (Some(neg_idx), Some(ctrl_idx)) = (self.negative.as_ref().map(|v| v.idx()), ctrl) {
+            data[n] = (neg_idx, ctrl_idx, -gain);
+            n += 1;
+        }
+
+        Triples::new(&data[..n])
     }
 }
 

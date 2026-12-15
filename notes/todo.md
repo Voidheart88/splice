@@ -514,17 +514,19 @@ instead of in the code:
   use types for this.
 - [ ] **Network port configurability** - `src/network/mod.rs`: make the
   port changeable (environment variables?).
-- [ ] **Qualified use in AC params** - `src/sim/ac.rs`: replace the
-  `crate::models::diode::total_capacitance` path with a qualified use.
-- [ ] **Nested iters in DC sweep** - `src/sim/dc.rs`: do not use nested
-  iterators.
+- [x] **Qualified use in AC params** - DONE: `src/sim/ac.rs` imports
+  `total_capacitance` through a qualified `use` instead of the inline
+  `crate::models::diode::` path.
+- [x] **Nested iters in DC sweep** - DONE: `sweep_pairs` in `src/sim/dc.rs`
+  uses an explicit `match` on the optional inner sweep; the remaining
+  `flat_map`/`map` nesting is the Cartesian product itself and has no
+  allocation-free single-iterator equivalent.
 - [ ] **Silent integration-method fallback** -
   `src/sim/integration/companion.rs`: the `_ => &BACKWARD_EULER` arm is
   silent - it should at least warn the user.
-- [ ] **newton_profiling necessity** - `src/sim/mod.rs`: is
-  `pub(crate) mod newton_profiling` still necessary? If it is only for
-  tests, hide it behind a test cfg. (Production note: `newton_armijo`
-  calls `set_profile`, so it is currently production code.)
+- [ ] **newton_profiling necessity** - `src/sim/mod.rs`: ANSWERED -
+  `newton_armijo` calls `set_profile`, so the module is production code
+  (not test-only) and stays `pub(crate)`.
 - [ ] **Numeric conversion helpers at the plot boundary** -
   `src/backends/plot.rs`: wrap the Numeric type or add generic helpers
   for the f64 conversions the plotters crate forces at this boundary.

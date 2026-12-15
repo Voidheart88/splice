@@ -22,9 +22,14 @@ impl ProcessSerdeElement for SerdeVSource {
         var_map: &mut std::collections::HashMap<std::sync::Arc<str>, usize>,
     ) -> Element {
         let name = self.name.as_str();
+        // The process trait is infallible, so a failed branch-variable
+        // lookup (only possible for a corrupted variable map) panics with
+        // a clear message instead of an opaque unwrap.
+        let branch = get_variable(&format!("{name}#branch"), Unit::Ampere, variables, var_map)
+            .unwrap_or_else(|| panic!("failed to create branch variable for {name}"));
         let ele = VSourceBundle::new(
             Arc::from(name),
-            get_variable(&format!("{name}#branch"), Unit::Ampere, variables, var_map).unwrap(),
+            branch,
             get_variable(&self.node0, Unit::Volt, variables, var_map),
             get_variable(&self.node1, Unit::Volt, variables, var_map),
             self.value,

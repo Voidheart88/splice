@@ -2,6 +2,51 @@
 
 All notable changes to Splice will be documented in this file.
 
+## [0.6.12] - 2026-12-15
+
+### Added
+- **SpliceSolver**: own allocation-free sparse LU solver (AMD column ordering, elimination tree, scalar-generic dense LU kernel serving the real and complex systems). Zero allocations per warm solve, ~4x faster than nalgebra on sparse 100x100 systems and ~1.4x faster on the diode OP Newton loop; OP/tran/AC results match FaerSolver within 1e-9. Wired through `Solvers::Splice` (network dispatch, simulation pipeline, CLI).
+- **Cross-backend test suites**: comparative correctness (15 systems x 4 backends, promoted to the standard suite), full-analysis parity (OP/tran/AC vs FaerSolver) and allocation proofs on banded and fill-heavy 100x100 systems.
+
+### Fixed
+- **Element stamp patterns**: VSource family declared diagonal positions but stamps off-diagonal (branch, node) pairs; Mos0 pattern covered only the drain-source block and its AC triples had insufficient capacity; JFET pattern required all three terminals. All patterns now cover every position an element can stamp, enforced by new pattern-completeness guards (`src/models/tests/pattern_completeness.rs`).
+- **Controlled-source names**: VCVS/VCCS/CCCS/CCVS SPICE parsing used prefix-stripped names, colliding in `validate_unique_elements`.
+- **Phantom stamps**: `triples_to_16` and `numeric_triples_to_complex` injected phantom `(0,0)` stamps from unfilled capacity slots.
+- **Zener breakdown**: exponent normalized by BV instead of N*Vt (breakdown ~200x too soft); the current jumped from 0 to -IBV at the knee, leaving load lines that cannot supply IBV without a DC solution. The breakdown current is now continuous at the knee.
+- **SPICE grammar (ngspice compatibility)**: blank lines between directives; `DC` keyword on voltage sources; pure-AC sources (`V1 1 0 AC 1`); standard `.ac dec N fstart fend` order; `.out V(node)` form; silent `SPACE` rule (a whitespace pair swallowed every diode model name); named `MODEL_TYPE` rule (the inline alternation consumed the first `.model` parameter, silently dropping IS); diode model names starting with 'D' accepted.
+
+### Changed
+- **API naming**: stamp-terminology rename (`TripleIdx` -> `StampIndices`, `triple_idx` -> `stamp_indices`, `get_triple_indices` -> `get_stamp_indices`, `get_cplx_triple_indices` -> `get_cplx_stamp_indices`).
+- Dead code removed from the solver internals (unused `pinv`/`cp`, workspace buffers, `apply_row_permutation`, `clear_entries`).
+
+## [0.6.11] - 2026-12-14
+
+### Added
+- **Newton-loop allocation proofs**: the hot loop performs no heap allocation (counting-allocator tests), Newton workspace and transient buffers reused across timesteps.
+
+### Performance
+- Newton workspace and tran buffers reused across timesteps.
+
+## [0.6.10] - 2026-12-12
+
+### Added
+- **Gummel-Poon BJT1 model**: normalized base charge, Early effect, high-injection roll-off, leakage diodes, full analytic Jacobian.
+
+### Performance
+- Hot-loop allocations eliminated in stamping and Newton; faer sparse pattern and symbolic LU cached at init; dense faer solution vector reused; rsparse symbolic analysis and work vectors reused (faer_sparse per-solve allocations 26 -> 14).
+
+## [0.6.8] - 2026-12-11
+
+### Added
+- **NPN/PNP and NMOS/PMOS support** (channel-type resolution from `.model` types).
+- **JFET and voltage/current-controlled switch models** (NJF/PJF, SW, CSW).
+- **ngspice grammar and input module** (`src/frontends/ngspice.rs`, `frontends/pest/ngspice.pest`).
+- KiCad SPICE-directive parsing with full fixture coverage.
+
+### Changed
+- Transient state initialized from the OP; integration companion models consolidated behind precomputed coefficients; solver pipeline tightened (typestate solver, pure `LinearSystem` assembly, index-keyed result IR, adaptive solver selection); `SimulationOptions` parsed once into a typed struct; `SimulationResults` carries a `VariableTable`; unknown integration methods rejected; duplicated helpers consolidated; kicad frontend split into a module folder.
+- `Numeric` discipline enforced (no raw f64 in domain code); magic numbers centralized in `spot.rs`; `serve` subcommand for the network loop.
+
 ## [0.6.7] - 2026-12-10
 
 ### Fixed
@@ -133,3 +178,4 @@ None - this is a feature addition with full backward compatibility.
 
 ## Contributors
 - Implementation and testing completed in December 2026
+

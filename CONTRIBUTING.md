@@ -20,7 +20,8 @@ cargo test -- --nocapture
 
 [`cargo-mutants`](https://mutants.rs/) checks whether the tests detect small
 changes to the production code. The project tracks its mutation score and the
-remaining work in [`notes/MUTATION_TESTING.md`](notes/MUTATION_TESTING.md).
+remaining work in [`notes/mutants-triage.md`](notes/mutants-triage.md) and
+[`notes/missed-mutants.md`](notes/missed-mutants.md).
 
 ```bash
 # Run the mutants for one file while adding kill tests
@@ -35,7 +36,7 @@ python3 scripts/mutants_report.py check-docs
 
 When a test is added to kill mutants, include a `**Mutation coverage**` section
 in its docstring naming the source file and `cargo-mutants` function. See the
-[docstring convention](notes/MUTATION_TESTING.md#test-docstring-convention)
+[docstring convention](notes/mutants-triage.md#test-docstring-convention)
 for the exact format. Do not add a test that merely executes the code: the test
 must fail for the mutant it claims to cover.
 

@@ -91,41 +91,67 @@ impl VCCSBundle {
     /// pos * -trans * `ctrl_neg`
     /// neg * -trans * `ctrl_pos`
     /// neg * trans * `ctrl_neg`
+    ///
+    /// Grounded terminals stamp independently: each output terminal is
+    /// stamped against each connected control terminal.
     pub fn triples(&self) -> Triples<Numeric, 4> {
-        if let (Some(pos_idx), Some(neg_idx), Some(ctrl_pos_idx), Some(ctrl_neg_idx)) = (
-            self.positive.as_ref().map(|v| v.idx()),
-            self.negative.as_ref().map(|v| v.idx()),
-            self.controlling_positive.as_ref().map(|v| v.idx()),
-            self.controlling_negative.as_ref().map(|v| v.idx()),
-        ) {
-            // VCCS matrix contributions
-            Triples::new(&[
-                (pos_idx, ctrl_pos_idx, self.options.transconductance),
-                (pos_idx, ctrl_neg_idx, -self.options.transconductance),
-                (neg_idx, ctrl_pos_idx, -self.options.transconductance),
-                (neg_idx, ctrl_neg_idx, self.options.transconductance),
-            ])
-        } else {
-            Triples::new(&[])
+        let gm = self.options.transconductance;
+        let ctrl_pos = self.controlling_positive.as_ref().map(|v| v.idx());
+        let ctrl_neg = self.controlling_negative.as_ref().map(|v| v.idx());
+        let mut data = [(0usize, 0usize, 0.0); 4];
+        let mut n = 0usize;
+
+        if let (Some(pos_idx), Some(cp)) = (self.positive.as_ref().map(|v| v.idx()), ctrl_pos) {
+            data[n] = (pos_idx, cp, gm);
+            n += 1;
         }
+        if let (Some(pos_idx), Some(cn)) = (self.positive.as_ref().map(|v| v.idx()), ctrl_neg) {
+            data[n] = (pos_idx, cn, -gm);
+            n += 1;
+        }
+        if let (Some(neg_idx), Some(cp)) = (self.negative.as_ref().map(|v| v.idx()), ctrl_pos) {
+            data[n] = (neg_idx, cp, -gm);
+            n += 1;
+        }
+        if let (Some(neg_idx), Some(cn)) = (self.negative.as_ref().map(|v| v.idx()), ctrl_neg) {
+            data[n] = (neg_idx, cn, gm);
+            n += 1;
+        }
+
+        Triples::new(&data[..n])
     }
 
-    /// Returns the triple indices for the VCCS
+    /// Returns the triple indices for the VCCS.
+    ///
+    /// Mirrors the positions [`Self::triples`] can stamp, including
+    /// partial (grounded-terminal) connections.
     pub fn stamp_indices(&self) -> Option<StampIndices<4>> {
-        if let (Some(pos_idx), Some(neg_idx), Some(ctrl_pos_idx), Some(ctrl_neg_idx)) = (
-            self.positive.as_ref().map(|v| v.idx()),
-            self.negative.as_ref().map(|v| v.idx()),
-            self.controlling_positive.as_ref().map(|v| v.idx()),
-            self.controlling_negative.as_ref().map(|v| v.idx()),
-        ) {
-            Some(StampIndices::new(&[
-                (pos_idx, ctrl_pos_idx),
-                (pos_idx, ctrl_neg_idx),
-                (neg_idx, ctrl_pos_idx),
-                (neg_idx, ctrl_neg_idx),
-            ]))
-        } else {
+        let ctrl_pos = self.controlling_positive.as_ref().map(|v| v.idx());
+        let ctrl_neg = self.controlling_negative.as_ref().map(|v| v.idx());
+        let mut data = [(0usize, 0usize); 4];
+        let mut n = 0usize;
+
+        if let (Some(pos_idx), Some(cp)) = (self.positive.as_ref().map(|v| v.idx()), ctrl_pos) {
+            data[n] = (pos_idx, cp);
+            n += 1;
+        }
+        if let (Some(pos_idx), Some(cn)) = (self.positive.as_ref().map(|v| v.idx()), ctrl_neg) {
+            data[n] = (pos_idx, cn);
+            n += 1;
+        }
+        if let (Some(neg_idx), Some(cp)) = (self.negative.as_ref().map(|v| v.idx()), ctrl_pos) {
+            data[n] = (neg_idx, cp);
+            n += 1;
+        }
+        if let (Some(neg_idx), Some(cn)) = (self.negative.as_ref().map(|v| v.idx()), ctrl_neg) {
+            data[n] = (neg_idx, cn);
+            n += 1;
+        }
+
+        if n == 0 {
             None
+        } else {
+            Some(StampIndices::new(&data[..n]))
         }
     }
 

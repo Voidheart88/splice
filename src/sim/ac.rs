@@ -6,6 +6,7 @@ use num::{One, Zero};
 
 use crate::Simulator;
 use crate::models::bjt::BJTACParams;
+use crate::models::diode::total_capacitance;
 use crate::models::mosfet::MOSFETACParams;
 use crate::models::{Bjt0Bundle, DiodeBundle, Element, Mos0Bundle, Unit, Variable};
 use crate::sim::SimulatorError;
@@ -119,7 +120,7 @@ fn extract_diode_params(diode: &DiodeBundle, v_d: Numeric) -> (Numeric, Numeric)
     let g_d = diode.small_signal_conductance(v_d, i_d);
 
     // Extract capacitance (depletion + diffusion)
-    let c_d = crate::models::diode::total_capacitance(
+    let c_d = total_capacitance(
         v_d,
         options.cjo,
         options.vj,

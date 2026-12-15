@@ -14,7 +14,7 @@ impl KicadFrontend {
             .unwrap_or_else(|| format!("N_{ref_name}_{pin}"))
     }
 
-    /// CHECK: if a component pin is marked as no-connect
+    /// Check if a component pin is marked as no-connect.
     pub(super) fn is_no_connect(
         component_ref: &str,
         pin: &str,

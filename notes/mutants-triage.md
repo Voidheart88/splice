@@ -85,7 +85,7 @@ exclude_globs = ["src/bench_prelude.rs"]
 
 2. **Cover autotune logging (optional):** Add test asserting log output format, or exclude as "recommendation-only" code.
 
-3. **Document exclusions** in `notes/MUTATION_TESTING.md` under "Excluded Code".
+3. **Document exclusions** in `notes/missed-mutants.md` under "Excluded Code".
 
 **Decision:** ✅ Recommended exclusion for profiling/CLI/network. ⚠️ Autotune logging could be tested but low priority.
 
@@ -489,7 +489,7 @@ fn test_selector_automatic_large_circuit() {
 |---|---:|---|
 | `get_ac_triples` | 18 | AC small-signal stamp |
 | `get_time_variant_triples` | 7 | Transient stamp |
-| `get_triple_indices` | 6 | Index mapping |
+| `get_stamp_indices` | 6 | Index mapping |
 | `get_pairs` | 4 | History pairs |
 | `set_node_indices`, `calculate_mutual_inductance` | 3 | Setup |
 
@@ -695,7 +695,7 @@ exclude_globs = [
    - Week 2: Plot backend (B3), Sim core (B13), Solvers (B5)
    - Week 3-4: Device models (B6-B11)
 4. **Update ratchet allowlist**: Remove batches as they reach >90% caught.
-5. **Document progress** in `notes/MUTATION_TESTING.md`.
+5. **Document progress** in `notes/missed-mutants.md`.
 
 ---
 
@@ -703,5 +703,6 @@ exclude_globs = [
 
 - Raw data: `notes/missed-mutants.md` (862 entries)
 - Parsed JSON: `%TEMP%\opencode\mutants.json`
-- Policy: `notes/MUTATION_TESTING.md`
+- Policy: `notes/missed-mutants.md`
 - Configuration: `.cargo/mutants.toml`
+

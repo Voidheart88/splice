@@ -25,7 +25,7 @@ Diese Module sind nur innerhalb der Bibliothek zugänglich.
 
 #### **Stufe 2: Benchmark-Module (`pub`)**
 Module, die von Benchmarks verwendet werden **müssen** `pub` bleiben:
-- `solver` - Löser-Backends (Faer, Nalgebra, RSparse)
+- `solver` - Löser-Backends (Splice, Faer, Nalgebra, RSparse)
 - `spot` - Typ-Aliase (`Numeric`, `ComplexNumeric`) und Konstanten
 - `frontends/serde` - Serde-Typen für Network-Benchmark
 - `sim/integration`, `sim/options`, `sim/simulation_result`
@@ -76,7 +76,7 @@ Simulation (Elemente + Befehle)
     ↓
 Simulator (Matrix-Builder)
     ↓
-Solver (Faer/Nalgebra/RSparse)
+Solver (Splice/Faer/Nalgebra/RSparse)
     ↓
 Ergebnisse
     ↓

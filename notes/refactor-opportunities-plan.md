@@ -21,10 +21,10 @@ reconciled with `notes/todo.md` (project priorities).
 - **A2 (done)** - verified: no `Box<dyn IntegrationMethod>` or method structs remain; coefficients are tested through `CompanionCoeffs`.
 - **A3 (done)** - `ForwardEuler` variant already removed from `IntegrationMethodEnum`/`api::IntegrationMethod`; unknown serde option names (incl. `forward_euler`) now return a `FrontendError::ParseError` instead of silently aliasing Backward Euler. Commit `c93fa92`.
 - **A4 (done)** - verified: CSW resolves its controlling source to a branch index in `preparation.rs` and `csw_current_control` passes against ngspice.
-- **C1 (done)** - `element_dispatch!` macro generates exhaustive arms from variant lists; `name`/`get_triple_indices`/`get_cplx_triple_indices` drop from 26 arms each to one invocation, `get_ac_pairs` 26 -> 3, `get_ac_triples` None arms grouped via or-patterns. Commit `e62c545`.
+- **C1 (done)** - `element_dispatch!` macro generates exhaustive arms from variant lists; `name`/`get_stamp_indices`/`get_cplx_stamp_indices` drop from 26 arms each to one invocation, `get_ac_pairs` 26 -> 3, `get_ac_triples` None arms grouped via or-patterns. Commit `e62c545`.
 - **D1 (done)** - `BackendError::Unimplemented`/`CantFindMaxMin` messages corrected. Commit `d8cf864`.
 - **D3 (done)** - `TEMP_NOMINAL`/`NUMERIC_EPSILON` added to `spot.rs`, SI suffix parsing consolidated in `models::spice_utils` (kicad + spice frontend delegate), typo fixes. Commit `4c78a38`.
-- **D4 (stale)** - `gen_element_docs` no longer exists (script file removed, no Cargo bin target); docs are not regenerated automatically.
+- **D4 (obsolete)** - `gen_element_docs` was removed (script file deleted, no Cargo bin target); the Typst element pages in `doc/en/chapters/` are maintained manually.
 - **D2 (done)** - `serve` subcommand added to the CLI; solver/verbose are global args; the legacy `-f network -b network` combo still routes to the server and `main` returns explicitly. Commit `828b472`.
 - **D5 (done, partial)** - inline `mod tests` blocks moved from `backends/{html,plot,raw}.rs` into child `tests.rs` submodules. The remaining `#[cfg(test)] impl` helper blocks (solver backends, `triples.rs`) stay in place: they must access private fields and are used by the external test tree.
   - Diode: companion current was stamped with the wrong sign (+I_eq
@@ -201,7 +201,7 @@ consume `OutputData`.
 | D1 | `BackendError::Unimplemented`, `CantFindMaxMin` message typos | minutes |
 | D2 | Network loop as a subcommand instead of blocking `main` | 1 day |
 | D3 | `spot.rs` magic-number audit | 1 day |
-| D4 | Regenerate element docs (`gen_element_docs`) after model changes | 0.5 day |
+| D4 | ~~Regenerate element docs (`gen_element_docs`) after model changes~~ obsolete: the generator was removed; update the Typst pages in `doc/en/chapters/` manually | done |
 | D5 | Inline test modules -> `tests.rs` submodules | 2-3 days, mechanical |
 
 ---

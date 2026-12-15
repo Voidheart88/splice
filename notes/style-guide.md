@@ -523,7 +523,7 @@ python3 scripts/mutants_report.py check-docs
 ```
 
 The full workflow and ratchet allowlist are documented in
-[`notes/MUTATION_TESTING.md`](MUTATION_TESTING.md).
+[`notes/missed-mutants.md`](missed-mutants.md).
 
 ### Test Each Transformation
 
@@ -596,7 +596,7 @@ Inline TODOs create technical debt and clutter the codebase. If something needs 
 **Exception — mutation-testing dead code:** when dead production code is found
 while closing a mutation-testing gap, mark it with a `FIXME:` that says it is
 dead and must be removed rather than tested. These markers are tracked in
-[`notes/MUTATION_TESTING.md`](MUTATION_TESTING.md#known-cleanup-items) and must
+[`notes/missed-mutants.md`](missed-mutants.md#known-cleanup-items) and must
 be resolved in the corresponding phase.
 
 ### Known Bugs in Tests: Use `#[ignore]` with FIXME
@@ -846,3 +846,4 @@ Before submitting code, verify:
 - [ ] Function length ≤ 50 lines
 
 ---
+
