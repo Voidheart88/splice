@@ -458,6 +458,7 @@ fn test_all_solver_variants() {
         Solvers::Nalgebra,
         Solvers::Faer,
         Solvers::FaerSparse,
+        Solvers::Splice,
     ];
 
     solvers.iter().for_each(|solver| match solver {
@@ -472,6 +473,9 @@ fn test_all_solver_variants() {
         }
         Solvers::FaerSparse => {
             // FaerSparse arm
+        }
+        Solvers::Splice => {
+            // Splice arm
         }
     });
 }

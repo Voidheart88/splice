@@ -46,6 +46,7 @@ impl TryFrom<SimulationRequest> for SimulationResults {
             Solvers::Nalgebra => run_sim_pipeline::<crate::solver::NalgebraSolver>(input),
             Solvers::Faer => run_sim_pipeline::<crate::solver::FaerSolver>(input),
             Solvers::FaerSparse => run_sim_pipeline::<crate::solver::FaerSparseSolver>(input),
+            Solvers::Splice => run_sim_pipeline::<crate::solver::SpliceSolver>(input),
         }?;
 
         Ok(outputs.into())

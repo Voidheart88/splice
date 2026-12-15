@@ -44,6 +44,8 @@ pub enum Solvers {
     Nalgebra,
     Faer,
     FaerSparse,
+    /// Allocation-free in-house sparse LU solver.
+    Splice,
 }
 
 /// Trait defining the Solver interface.

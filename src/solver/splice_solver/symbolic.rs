@@ -13,6 +13,8 @@
 //! the results are stored in fixed-size arrays that the numeric phase
 //! (which must not allocate) reuses.
 
+use crate::spot::Numeric;
+
 /// Symbolic analysis results.
 ///
 /// All fields are computed once in `try_init` and reused across solves.
@@ -52,7 +54,7 @@ impl SymbolicAnalysis {
         let parent = Self::elimination_tree(n, col_ptr, row_idx, &q);
 
         // Step 3: Column counts (bounds for L/U storage).
-        let (cp, lnz, unz) = Self::column_counts(n, col_ptr, row_idx, &q, &parent);
+        let (cp, lnz, unz) = Self::column_counts(n, col_ptr, row_idx, &q);
 
         // pinv starts as identity; partial pivoting updates it per solve.
         let pinv = (0..n).map(|i| i as isize).collect();
@@ -78,29 +80,12 @@ impl SymbolicAnalysis {
     /// a good ordering can reduce `nnz(L) + nnz(U)` by 10-50× on
     /// circuit matrices with ground/high-fanout nodes.
     fn amd_ordering(n: usize, col_ptr: &[usize], row_idx: &[usize]) -> Vec<usize> {
-        // Build symmetric adjacency lists from the CSC pattern.
-        // Edge (i, j) appears if A[i,j] or A[j,i] is in the pattern.
-        let mut adj: Vec<Vec<usize>> = vec![Vec::new(); n];
-        for col in 0..n {
-            for j in col_ptr[col]..col_ptr[col + 1] {
-                let row = row_idx[j];
-                if row != col {
-                    adj[col].push(row);
-                    adj[row].push(col);
-                }
-            }
-        }
-        // Dedup (pattern may contain symmetric entries already).
-        for list in &mut adj {
-            list.sort_unstable();
-            list.dedup();
-        }
-
-        let mut degree: Vec<usize> = adj.iter().map(Vec::len).collect();
+        let mut adjacency = symmetric_adjacency(n, col_ptr, row_idx);
+        let mut degree: Vec<usize> = adjacency.iter().map(Vec::len).collect();
         let mut eliminated = vec![false; n];
         let mut order = Vec::with_capacity(n);
 
-        for _ in 0..n {
+        (0..n).for_each(|_| {
             // Find the uneliminated node with minimum degree.
             let min_node = (0..n)
                 .filter(|&i| !eliminated[i])
@@ -109,32 +94,8 @@ impl SymbolicAnalysis {
 
             eliminated[min_node] = true;
             order.push(min_node);
-
-            // Active neighbors of the eliminated node.
-            let neighbors: Vec<usize> = adj[min_node]
-                .iter()
-                .filter(|&&j| !eliminated[j])
-                .copied()
-                .collect();
-            if neighbors.len() <= 1 {
-                continue;
-            }
-
-            // Create fill edges: neighbors become pairwise adjacent.
-            // Use sorted insertion to keep adjacency lists sorted
-            // (enables O(log d) duplicate checks).
-            for (pos, &i) in neighbors.iter().enumerate() {
-                for &j in &neighbors[pos + 1..] {
-                    insert_sorted(&mut adj[i], j);
-                    insert_sorted(&mut adj[j], i);
-                }
-            }
-
-            // Update degrees (count active neighbors only).
-            for &i in &neighbors {
-                degree[i] = adj[i].iter().filter(|&&j| !eliminated[j]).count();
-            }
-        }
+            amd_fill_step(&mut adjacency, &mut degree, &eliminated, min_node);
+        });
 
         order
     }
@@ -146,49 +107,19 @@ impl SymbolicAnalysis {
     /// permuted matrix, following Davis, Section 4.2: for each column `k`,
     /// walk from each upper-triangular entry `i < k` up the ancestor chain,
     /// linking unparented nodes to `k`. Path compression keeps it O(nnz).
-    fn elimination_tree(
-        n: usize,
-        col_ptr: &[usize],
-        row_idx: &[usize],
-        q: &[usize],
-    ) -> Vec<isize> {
+    fn elimination_tree(n: usize, col_ptr: &[usize], row_idx: &[usize], q: &[usize]) -> Vec<isize> {
         let mut parent = vec![-1isize; n];
         let mut ancestor = vec![-1isize; n];
+        let qinv = inverse_permutation(q);
 
-        // Build the inverse permutation: qinv[original] = permuted position.
-        let mut qinv = vec![0usize; n];
-        for (k, &orig) in q.iter().enumerate() {
-            qinv[orig] = k;
-        }
-
-        for k in 0..n {
-            // Column k of the permuted matrix = column q[k] of A.
-            let orig_col = q[k];
-            for j in col_ptr[orig_col]..col_ptr[orig_col + 1] {
-                let orig_row = row_idx[j];
-                // Strictly upper triangular part in permuted indices:
-                // row i < column k.
-                let perm_row = qinv[orig_row];
-                if perm_row >= k {
-                    continue;
-                }
-
-                // Walk up from perm_row towards k, linking to k.
-                let mut r = perm_row;
-                while r != usize::MAX && r < k {
-                    let next = if ancestor[r] != -1 {
-                        ancestor[r] as usize
-                    } else {
-                        usize::MAX
-                    };
-                    if ancestor[r] == -1 {
-                        parent[r] = k as isize;
-                    }
-                    ancestor[r] = k as isize;
-                    r = next;
-                }
-            }
-        }
+        q.iter().enumerate().for_each(|(k, &orig_col)| {
+            // Column k of the permuted matrix = column orig_col of A.
+            // Only the strictly upper triangular part (permuted row < k)
+            // contributes to the tree.
+            let rows = &row_idx[col_ptr[orig_col]..col_ptr[orig_col + 1]];
+            rows.iter()
+                .for_each(|&orig_row| link_entry(&mut parent, &mut ancestor, &qinv, orig_row, k));
+        });
 
         parent
     }
@@ -203,52 +134,150 @@ impl SymbolicAnalysis {
         col_ptr: &[usize],
         row_idx: &[usize],
         q: &[usize],
-        _parent: &[isize],
     ) -> (Vec<usize>, usize, usize) {
-        let mut cp = vec![0usize; n + 1];
-        let mut lnz = 0usize;
-
-        // Build inverse permutation.
-        let mut qinv = vec![0usize; n];
-        for (k, &orig) in q.iter().enumerate() {
-            qinv[orig] = k;
-        }
+        let qinv = inverse_permutation(q);
 
         // Count entries per column of L (lower triangular part of A(:,q)).
-        for k in 0..n {
-            let orig_col = q[k];
-            let mut count = 0usize;
-            for j in col_ptr[orig_col]..col_ptr[orig_col + 1] {
-                let orig_row = row_idx[j];
-                let perm_row = qinv[orig_row];
-                if perm_row > k {
-                    count += 1;
-                }
-            }
-            // Account for fill: each entry can generate fill in its ancestors.
-            // Conservative bound: column count × subtree depth.
-            // For now use a simple multiplier based on the column's
-            // non-diagonal entries (this will be refined with the etree).
-            let fill_estimate = count.saturating_sub(1);
-            let col_nnz = count + fill_estimate;
-            cp[k] = col_nnz;
-            lnz += col_nnz;
-        }
-
-        // Convert to cumulative pointers.
-        let mut sum = 0usize;
-        for k in 0..=n {
-            let tmp = cp[k];
-            cp[k] = sum;
-            sum += tmp;
-        }
+        let cp: Vec<usize> = q
+            .iter()
+            .enumerate()
+            .map(|(k, &orig_col)| lower_column_count(&qinv, row_idx, col_ptr, k, orig_col))
+            .collect();
+        let lnz: usize = cp.iter().sum();
 
         // U bound: at most nnz(A) + fill (same order as L).
-        let nnz_a = col_ptr[n];
-        let unz = lnz.max(nnz_a);
+        let unz = lnz.max(col_ptr[n]);
 
-        (cp, lnz, unz)
+        (cumulative_pointers(&cp), lnz, unz)
     }
+}
+
+/// Count the lower-triangular entries of permuted column `k` plus a
+/// conservative fill allowance (each entry can generate fill in its
+/// ancestors; refined with the etree in a later phase).
+fn lower_column_count(
+    qinv: &[usize],
+    row_idx: &[usize],
+    col_ptr: &[usize],
+    k: usize,
+    orig_col: usize,
+) -> usize {
+    let count = row_idx[col_ptr[orig_col]..col_ptr[orig_col + 1]]
+        .iter()
+        .filter(|&&orig_row| qinv[orig_row] > k)
+        .count();
+    count + count.saturating_sub(1)
+}
+
+/// Link one upper-triangular entry's ancestor chain into column `k`.
+///
+/// Entries at or below the diagonal in permuted indices are skipped.
+fn link_entry(
+    parent: &mut [isize],
+    ancestor: &mut [isize],
+    qinv: &[usize],
+    orig_row: usize,
+    k: usize,
+) {
+    let perm_row = qinv[orig_row];
+    if perm_row < k {
+        link_ancestors(parent, ancestor, perm_row, k);
+    }
+}
+
+/// Link all ancestors of `perm_row` up to (but excluding) `k` to `k`.
+///
+/// Path compression: every visited node's ancestor pointer is redirected
+/// to `k`, so later walks terminate early. Unparented nodes get
+/// `parent = k`.
+fn link_ancestors(parent: &mut [isize], ancestor: &mut [isize], start: usize, k: usize) {
+    let mut r = start;
+    while r != usize::MAX && r < k {
+        let next = usize::try_from(ancestor[r]).unwrap_or(usize::MAX);
+        if ancestor[r] == -1 {
+            parent[r] = k as isize;
+        }
+        ancestor[r] = k as isize;
+        r = next;
+    }
+}
+
+/// Build the inverse permutation: `qinv[original] = permuted position`.
+fn inverse_permutation(q: &[usize]) -> Vec<usize> {
+    let mut qinv = vec![0usize; q.len()];
+    q.iter().enumerate().for_each(|(k, &orig)| qinv[orig] = k);
+    qinv
+}
+
+/// Convert per-column counts into cumulative column pointers.
+///
+/// `[c0, c1, ..]` becomes `[0, c0, c0+c1, ..]` (n+1 pointers for n columns).
+fn cumulative_pointers(counts: &[usize]) -> Vec<usize> {
+    let mut pointers = Vec::with_capacity(counts.len() + 1);
+    let mut sum = 0usize;
+    pointers.push(0);
+    counts.iter().for_each(|&count| {
+        sum += count;
+        pointers.push(sum);
+    });
+    pointers
+}
+
+/// One AMD fill step after eliminating `min_node`.
+///
+/// The active neighbors of the eliminated node become pairwise connected
+/// (fill edges) and their degrees are refreshed. Sorted insertion keeps
+/// the adjacency lists duplicate-free with O(log d) checks.
+fn amd_fill_step(
+    adjacency: &mut [Vec<usize>],
+    degree: &mut [usize],
+    eliminated: &[bool],
+    min_node: usize,
+) {
+    let neighbors: Vec<usize> = adjacency[min_node]
+        .iter()
+        .filter(|&&j| !eliminated[j])
+        .copied()
+        .collect();
+    if neighbors.len() <= 1 {
+        return;
+    }
+
+    // Create fill edges: neighbors become pairwise adjacent.
+    neighbors.iter().enumerate().for_each(|(pos, &i)| {
+        neighbors[pos + 1..].iter().for_each(|&j| {
+            insert_sorted(&mut adjacency[i], j);
+            insert_sorted(&mut adjacency[j], i);
+        });
+    });
+
+    // Update degrees (count active neighbors only).
+    neighbors.iter().for_each(|&i| {
+        degree[i] = adjacency[i].iter().filter(|&&j| !eliminated[j]).count();
+    });
+}
+
+/// Build symmetric adjacency lists from the CSC pattern.
+///
+/// Edge `(i, j)` appears if `A[i, j]` or `A[j, i]` is in the pattern.
+/// Lists are sorted and deduplicated.
+fn symmetric_adjacency(n: usize, col_ptr: &[usize], row_idx: &[usize]) -> Vec<Vec<usize>> {
+    let mut adjacency: Vec<Vec<usize>> = vec![Vec::new(); n];
+    (0..n).for_each(|col| {
+        row_idx[col_ptr[col]..col_ptr[col + 1]]
+            .iter()
+            .for_each(|&row| {
+                if row != col {
+                    adjacency[col].push(row);
+                    adjacency[row].push(col);
+                }
+            });
+    });
+    adjacency.iter_mut().for_each(|list| {
+        list.sort_unstable();
+        list.dedup();
+    });
+    adjacency
 }
 
 /// Insert `value` into a sorted vector if not already present.
@@ -267,16 +296,16 @@ fn insert_sorted(list: &mut Vec<usize>, value: usize) {
 /// Storage is allocated once (`with_capacity`); the numeric phase fills
 /// `idx` and `val` in place without allocating.
 #[derive(Debug, Clone)]
-pub struct FactorData {
+pub struct FactorData<S> {
     /// Column pointers (n+1 entries).
     pub ptr: Vec<usize>,
     /// Row indices (up to capacity entries).
     pub idx: Vec<usize>,
     /// Numeric values (up to capacity entries).
-    pub val: Vec<f64>,
+    pub val: Vec<S>,
 }
 
-impl FactorData {
+impl<S> FactorData<S> {
     /// Create empty factor with given capacity.
     pub fn with_capacity(n: usize, nnz: usize) -> Self {
         Self {
@@ -301,13 +330,13 @@ impl FactorData {
 #[derive(Debug, Clone)]
 pub struct NumericWorkspace {
     /// Scatter vector for sparse operations (n entries).
-    pub x: Vec<f64>,
+    pub x: Vec<Numeric>,
     /// Nonzero pattern indices (up to 2n entries).
     pub xi: Vec<usize>,
     /// Stack for tree traversal.
     pub stack: Vec<usize>,
     /// Solution vector (n entries).
-    pub sol: Vec<f64>,
+    pub sol: Vec<Numeric>,
 }
 
 impl NumericWorkspace {

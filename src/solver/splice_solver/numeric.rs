@@ -1,171 +1,275 @@
 //! Numeric LU factorization with partial pivoting.
 //!
-//! Implements left-looking LU factorization following CSparse (Davis, Chapter 4).
-//! The factorization is in-place on pre-allocated storage.
+//! Phase 1 (current): dense right-looking LU on a pre-allocated work matrix.
+//! Correct for any size; O(n³) time, O(n²) space in the work matrix, both
+//! allocated once in `try_init`.
+//!
+//! Phase 2 (future): replace with CSparse-style sparse left-looking LU
+//! (Gilbert-Peierls) using the etree reach for the nonzero pattern. The
+//! `Solver` trait and solve pipeline stay unchanged.
+//!
+//! The kernel is generic over the scalar type so the same code path serves
+//! both the real and the complex system (AC analysis).
 
-use num::Zero;
+use num::{Complex, One};
 
-use super::symbolic::{FactorData, NumericWorkspace, SymbolicAnalysis};
-use crate::spot::Numeric;
+use super::symbolic::{FactorData, SymbolicAnalysis};
+use crate::spot::{Numeric, PIVOT_MAGNITUDE_FLOOR, NUMERIC_ZERO};
+
+/// Scalar abstraction for the LU kernel.
+///
+/// Provides the pivot magnitude comparison and the unit value; arithmetic
+/// operators come from the `num` bounds on the generic parameter.
+pub trait Scalar:
+    Copy
+    + Default
+    + PartialEq
+    + One
+    + std::ops::Add<Output = Self>
+    + std::ops::Sub<Output = Self>
+    + std::ops::Mul<Output = Self>
+    + std::ops::Div<Output = Self>
+{
+    /// Magnitude used for partial-pivot comparison.
+    fn magnitude(&self) -> Numeric;
+}
+
+impl Scalar for Numeric {
+    fn magnitude(&self) -> Numeric {
+        self.abs()
+    }
+}
+
+impl Scalar for Complex<Numeric> {
+    fn magnitude(&self) -> Numeric {
+        self.norm()
+    }
+}
 
 /// Numeric LU factorization.
 #[derive(Debug)]
-pub struct NumericFactorization {
-    /// L factor (unit diagonal).
-    pub L: FactorData,
-    /// U factor (upper triangular).
-    pub U: FactorData,
+pub struct NumericFactorization<S: Scalar> {
+    /// L factor (unit diagonal, strictly lower).
+    pub lower: FactorData<S>,
+    /// U factor (upper triangular including diagonal).
+    pub upper: FactorData<S>,
+    /// Pivot sequence: `piv[k]` = original row index now at position `k`.
+    /// `P·A` has row `k` = row `piv[k]` of `A`.
+    pub piv: Vec<usize>,
+    /// Dense work matrix (n×n, column-major) for the factorization.
+    /// Allocated once in `try_init`; zero allocation per solve.
+    work: Vec<S>,
 }
 
-impl NumericFactorization {
+impl<S: Scalar> NumericFactorization<S> {
     /// Create empty factorization with given capacities.
+    ///
+    /// `work` is the dense n×n elimination matrix, allocated here (once).
     pub fn with_capacity(n: usize, lnz: usize, unz: usize) -> Self {
         Self {
-            L: FactorData::with_capacity(n, lnz),
-            U: FactorData::with_capacity(n, unz),
+            lower: FactorData::with_capacity(n, lnz),
+            upper: FactorData::with_capacity(n, unz),
+            piv: vec![0; n],
+            work: vec![S::default(); n * n],
         }
     }
-    
+
     /// Perform numeric LU factorization with partial pivoting.
     ///
-    /// # Arguments
-    /// * `pattern` - CSC pattern (col_ptr, row_idx, values)
-    /// * `symbolic` - Symbolic analysis from `try_init`
-    /// * `workspace` - Reusable workspace
+    /// Computes `P·A(:,q) = L·U` where `q` is the column permutation from
+    /// the symbolic analysis and `P` is chosen by partial pivoting.
     ///
-    /// # Returns
-    /// * `Ok(())` - Factorization succeeded
-    /// * `Err(usize)` - Zero pivot at column `usize` (singular matrix)
+    /// # Arguments
+    /// * `col_ptr`, `row_idx`, `values` - CSC matrix (original ordering)
+    /// * `symbolic` - Symbolic analysis (contains `q`)
+    ///
+    /// # Errors
+    /// Returns the column index where a zero pivot was found.
     pub fn factorize(
         &mut self,
         n: usize,
         col_ptr: &[usize],
         row_idx: &[usize],
-        values: &[Numeric],
+        values: &[S],
         symbolic: &SymbolicAnalysis,
-        workspace: &mut NumericWorkspace,
     ) -> Result<(), usize> {
-        // Initialize L and U structure from symbolic analysis
-        self.L.ptr.copy_from_slice(&symbolic.cp);
-        self.U.ptr.clear();
-        self.U.ptr.push(0);
-        
-        let mut lnz_count = 0;
-        let mut unz_count = 0;
-        
-        // Factorize column by column (left-looking)
-        for k in 0..n {
-            // Scatter column k of A into workspace
-            workspace.clear();
-            
-            let col = symbolic.q[k];
-            for j in col_ptr[col]..col_ptr[col + 1] {
-                let i = row_idx[j];
-                workspace.x[i] = values[j];
-                workspace.xi.push(i);
-            }
-            
-            // Compute L(:,k) and U(k,k)
-            // For each nonzero in column k
-            let mut pivot_row = k;
-            let mut pivot_val = 0.0;
-            
-            // Process rows in topological order (using elimination tree)
-            for &i in &workspace.xi {
-                if i < k {
-                    // Above diagonal - contributes to U
-                    // U(i,k) = A(i,k) - sum(L(i,p) * U(p,k))
-                    let x_i = workspace.x[i];
-                    // For simplicity, store directly (full implementation needs L*U update)
-                    self.U.idx.push(i);
-                    self.U.val.push(x_i);
-                    unz_count += 1;
-                } else if i == k {
-                    // Diagonal - potential pivot
-                    pivot_val = workspace.x[i];
-                    pivot_row = i;
-                } else {
-                    // Below diagonal - contributes to L
-                    // L(i,k) = (A(i,k) - sum(L(i,p) * U(p,k))) / U(k,k)
-                    let x_i = workspace.x[i];
-                    if pivot_val.abs() > 1e-14 {
-                        let l_ik = x_i / pivot_val;
-                        self.L.idx.push(i);
-                        self.L.val.push(l_ik);
-                        lnz_count += 1;
-                    }
-                }
-            }
-            
-            // Check for zero pivot
-            if pivot_val.abs() < 1e-14 {
-                return Err(k);
-            }
-            
-            // Store U(k,k)
-            self.U.idx.push(k);
-            self.U.val.push(pivot_val);
-            unz_count += 1;
-            
-            // Finalize column pointers
-            self.L.ptr[k + 1] = lnz_count;
-            self.U.ptr.push(unz_count);
-        }
-        
+        self.scatter_matrix(n, col_ptr, row_idx, values, symbolic);
+        self.reset_pivots();
+        (0..n).try_for_each(|k| self.eliminate_column(n, k))?;
+        self.extract_factors(n);
         Ok(())
     }
-}
 
-/// Solve Ly = Pb (forward substitution).
-pub fn lsolve(L: &FactorData, b: &[Numeric], x: &mut [Numeric]) {
-    let n = b.len();
-    
-    // Forward substitution with unit diagonal
-    for i in 0..n {
-        let mut sum = b[i];
-        for j in L.ptr[i]..L.ptr[i + 1] {
-            let row = L.idx[j];
-            if row < i {
-                sum -= L.val[j] * x[row];
+    /// Scatter the CSC matrix into the dense work matrix, applying the
+    /// column permutation `q`: work column `k` holds `A(:, q[k])`.
+    fn scatter_matrix(
+        &mut self,
+        n: usize,
+        col_ptr: &[usize],
+        row_idx: &[usize],
+        values: &[S],
+        symbolic: &SymbolicAnalysis,
+    ) {
+        self.work.fill(S::default());
+        (0..n).for_each(|k| {
+            let orig_col = symbolic.q[k];
+            let range = col_ptr[orig_col]..col_ptr[orig_col + 1];
+            range.for_each(|j| self.work[k * n + row_idx[j]] = values[j]);
+        });
+    }
+
+    /// Reset the pivot sequence to the identity permutation.
+    fn reset_pivots(&mut self) {
+        self.piv.iter_mut().enumerate().for_each(|(i, p)| *p = i);
+    }
+
+    /// One right-looking elimination step for column `k`.
+    ///
+    /// Finds the partial pivot, swaps rows, computes the multipliers and
+    /// updates the trailing submatrix.
+    ///
+    /// # Errors
+    /// Returns `k` when the remaining column is numerically zero.
+    fn eliminate_column(&mut self, n: usize, k: usize) -> Result<(), usize> {
+        let (pivot_row, pivot_mag) = self.find_pivot(n, k);
+        if pivot_mag < PIVOT_MAGNITUDE_FLOOR {
+            return Err(k);
+        }
+        if pivot_row != k {
+            self.swap_rows(n, k, pivot_row);
+        }
+        self.apply_elimination(n, k);
+        Ok(())
+    }
+
+    /// Find the partial pivot: largest `|work(i, k)|` for rows `i >= k`.
+    ///
+    /// The work matrix is column-major: entry `(row, col)` sits at
+    /// `work[col * n + row]`. Returns `(row, magnitude)`.
+    fn find_pivot(&self, n: usize, k: usize) -> (usize, Numeric) {
+        (k..n)
+            .map(|i| (i, self.work[k * n + i].magnitude()))
+            .max_by(|a, b| a.1.total_cmp(&b.1))
+            .unwrap_or((k, NUMERIC_ZERO))
+    }
+
+    /// Swap rows `row_a` and `row_b` across all columns of the work matrix.
+    fn swap_rows(&mut self, n: usize, row_a: usize, row_b: usize) {
+        (0..n).for_each(|col| self.work.swap(col * n + row_a, col * n + row_b));
+        self.piv.swap(row_a, row_b);
+    }
+
+    /// Compute the multipliers `L(i, k)` and update the trailing submatrix.
+    fn apply_elimination(&mut self, n: usize, k: usize) {
+        let pivot = self.work[k * n + k];
+        (k + 1..n).for_each(|i| self.work[k * n + i] = self.work[k * n + i] / pivot);
+
+        (k + 1..n).for_each(|col| self.update_column(n, k, col));
+    }
+
+    /// Update trailing column `col` after eliminating column `k`:
+    /// `A(i, col) -= L(i, k) * U(k, col)` for all rows `i > k`.
+    fn update_column(&mut self, n: usize, k: usize, col: usize) {
+        let u_kj = self.work[col * n + k];
+        if u_kj == S::default() {
+            return;
+        }
+        (k + 1..n).for_each(|i| {
+            let update = self.work[k * n + i] * u_kj;
+            self.work[col * n + i] = self.work[col * n + i] - update;
+        });
+    }
+
+    /// Extract L and U into sparse (CSC) format from the reduced matrix.
+    ///
+    /// Entries below the diagonal belong to `lower`, entries on and above
+    /// the diagonal belong to `upper`.
+    fn extract_factors(&mut self, n: usize) {
+        self.lower.idx.clear();
+        self.lower.val.clear();
+        self.upper.idx.clear();
+        self.upper.val.clear();
+
+        (0..n).for_each(|k| {
+            self.extract_column(n, k);
+            self.lower.ptr[k + 1] = self.lower.idx.len();
+            self.upper.ptr[k + 1] = self.upper.idx.len();
+        });
+    }
+
+    /// Extract one column `k` of `lower` and `upper` from the work matrix.
+    fn extract_column(&mut self, n: usize, k: usize) {
+        (k + 1..n).for_each(|i| {
+            let v = self.work[k * n + i];
+            if v != S::default() {
+                self.lower.idx.push(i);
+                self.lower.val.push(v);
             }
-        }
-        x[i] = sum; // L has unit diagonal
-    }
-}
-
-/// Solve Ux = y (backward substitution).
-pub fn usolve(U: &FactorData, b: &[Numeric], x: &mut [Numeric]) {
-    let n = b.len();
-    
-    // Backward substitution
-    for i in (0..n).rev() {
-        let mut sum = Numeric::zero();
-        for j in U.ptr[i]..U.ptr[i + 1] {
-            let row = U.idx[j];
-            if row > i {
-                sum += U.val[j] * x[row];
-            } else if row == i {
-                // Diagonal
-                x[i] = (b[i] - sum) / U.val[j];
+        });
+        (0..=k).for_each(|i| {
+            let v = self.work[k * n + i];
+            if v != S::default() {
+                self.upper.idx.push(i);
+                self.upper.val.push(v);
             }
-        }
+        });
     }
 }
 
-/// Apply permutation: y = P*x
-pub fn permute_apply(pinv: &[isize], x: &[Numeric], y: &mut [Numeric]) {
-    for (i, &p) in pinv.iter().enumerate() {
-        if p >= 0 {
-            y[i] = x[p as usize];
+/// Solve `L·y = b` (forward substitution, unit diagonal).
+///
+/// `L` is stored in CSC with strictly lower entries; the diagonal is
+/// implicitly 1 and is not stored.
+pub fn lsolve<S: Scalar>(lower: &FactorData<S>, b: &[S], x: &mut [S]) {
+    let n = b.len();
+    x.copy_from_slice(b);
+    (0..n).for_each(|col| {
+        let xj = x[col];
+        if xj != S::default() {
+            (lower.ptr[col]..lower.ptr[col + 1]).for_each(|j| {
+                let row = lower.idx[j];
+                x[row] = x[row] - lower.val[j] * xj;
+            });
         }
-    }
+    });
 }
 
-/// Apply inverse permutation: y = P'*x
-pub fn permute_apply_transpose(pinv: &[isize], x: &[Numeric], y: &mut [Numeric]) {
-    for (i, &p) in pinv.iter().enumerate() {
-        if p >= 0 {
-            y[p as usize] = x[i];
-        }
-    }
+/// Solve `U·x = y` (backward substitution).
+///
+/// `U` is stored in CSC with entries at row <= col (upper triangular).
+pub fn usolve<S: Scalar>(upper: &FactorData<S>, b: &[S], x: &mut [S]) {
+    let n = b.len();
+    x.copy_from_slice(b);
+    (0..n).rev().for_each(|col| {
+        usolve_column(upper, col, x);
+    });
+}
+
+/// Back-substitute one column: divide by the diagonal and update rows above.
+fn usolve_column<S: Scalar>(upper: &FactorData<S>, col: usize, x: &mut [S]) {
+    let diag = upper.val[upper.ptr[col]..upper.ptr[col + 1]]
+        .iter()
+        .zip(&upper.idx[upper.ptr[col]..upper.ptr[col + 1]])
+        .find_map(|(&v, &row)| (row == col).then_some(v))
+        .unwrap_or_else(S::one);
+    x[col] = x[col] / diag;
+    let xc = x[col];
+    upper.idx[upper.ptr[col]..upper.ptr[col + 1]]
+        .iter()
+        .zip(&upper.val[upper.ptr[col]..upper.ptr[col + 1]])
+        .for_each(|(&row, &v)| {
+            if row < col {
+                x[row] = x[row] - v * xc;
+            }
+        });
+}
+
+/// Apply row permutation: `y[i] = b[piv[i]]`.
+///
+/// `piv` is the pivot sequence from factorization: row `piv[i]` of the
+/// original matrix becomes row `i` of `P·A`.
+pub fn apply_row_permutation(piv: &[usize], b: &[Numeric], y: &mut [Numeric]) {
+    piv.iter()
+        .zip(y.iter_mut())
+        .for_each(|(&p, y_i)| *y_i = b[p]);
 }

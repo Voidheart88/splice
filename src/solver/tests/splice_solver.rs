@@ -5,22 +5,13 @@ use crate::spot::*;
 /// Build CSC arrays from (row, col) pairs for symbolic analysis tests.
 fn build_csc(n: usize, entries: &[(usize, usize)]) -> (Vec<usize>, Vec<usize>) {
     let mut sorted: Vec<(usize, usize)> = entries.to_vec();
-    sorted.sort_unstable();
+    // CSC order: sort by column first, then row within each column.
+    sorted.sort_unstable_by_key(|&(row, col)| (col, row));
     sorted.dedup();
+    let row_idx: Vec<usize> = sorted.iter().map(|&(row, _)| row).collect();
     let mut col_ptr = vec![0usize; n + 1];
-    let mut row_idx = Vec::new();
-    let mut current_col = 0;
-    for &(row, col) in &sorted {
-        while current_col < col {
-            col_ptr[current_col + 1] = row_idx.len();
-            current_col += 1;
-        }
-        row_idx.push(row);
-    }
-    while current_col < n {
-        col_ptr[current_col + 1] = row_idx.len();
-        current_col += 1;
-    }
+    sorted.iter().for_each(|&(_, col)| col_ptr[col + 1] += 1);
+    (0..n).for_each(|col| col_ptr[col + 1] += col_ptr[col]);
     (col_ptr, row_idx)
 }
 
@@ -34,11 +25,19 @@ fn amd_ordering_is_valid_permutation() {
     // Arrow matrix: node 0 connects to everything (worst case for natural order)
     let n = 5;
     let entries = vec![
-        (0, 0), (0, 1), (0, 2), (0, 3), (0, 4),
-        (1, 0), (1, 1),
-        (2, 0), (2, 2),
-        (3, 0), (3, 3),
-        (4, 0), (4, 4),
+        (0, 0),
+        (0, 1),
+        (0, 2),
+        (0, 3),
+        (0, 4),
+        (1, 0),
+        (1, 1),
+        (2, 0),
+        (2, 2),
+        (3, 0),
+        (3, 3),
+        (4, 0),
+        (4, 4),
     ];
     let (col_ptr, row_idx) = build_csc(n, &entries);
 
@@ -46,12 +45,15 @@ fn amd_ordering_is_valid_permutation() {
 
     // Then: q is a valid permutation of 0..n
     let mut seen = vec![false; n];
-    for &col in &analysis.q {
+    analysis.q.iter().for_each(|&col| {
         assert!(col < n, "column index out of range: {col}");
         assert!(!seen[col], "column {col} appears twice in ordering");
         seen[col] = true;
-    }
-    assert!(seen.iter().all(|&s| s), "not all columns appear in ordering");
+    });
+    assert!(
+        seen.iter().all(|&s| s),
+        "not all columns appear in ordering"
+    );
 }
 
 /// AMD ordering avoids eliminating the dense hub first
@@ -65,11 +67,19 @@ fn amd_ordering_delays_dense_hub() {
     // Star/arrow: node 0 has degree 4, nodes 1-4 have degree 1 each.
     let n = 5;
     let entries = vec![
-        (0, 0), (0, 1), (0, 2), (0, 3), (0, 4),
-        (1, 0), (1, 1),
-        (2, 0), (2, 2),
-        (3, 0), (3, 3),
-        (4, 0), (4, 4),
+        (0, 0),
+        (0, 1),
+        (0, 2),
+        (0, 3),
+        (0, 4),
+        (1, 0),
+        (1, 1),
+        (2, 0),
+        (2, 2),
+        (3, 0),
+        (3, 3),
+        (4, 0),
+        (4, 4),
     ];
     let (col_ptr, row_idx) = build_csc(n, &entries);
 
@@ -93,14 +103,16 @@ fn amd_ordering_delays_dense_hub() {
 fn amd_ordering_fill_bound_is_bounded() {
     let n = 6;
     // Arrow: node 0 connects to all, rest only to themselves and node 0.
-    let mut entries = Vec::new();
-    for i in 0..n {
-        entries.push((i, i));
-        if i > 0 {
-            entries.push((0, i));
-            entries.push((i, 0));
-        }
-    }
+    let entries: Vec<(usize, usize)> = (0..n)
+        .flat_map(|i| {
+            let diagonal = (i, i);
+            if i > 0 {
+                vec![diagonal, (0, i), (i, 0)]
+            } else {
+                vec![diagonal]
+            }
+        })
+        .collect();
     let (col_ptr, row_idx) = build_csc(n, &entries);
 
     let analysis = SymbolicAnalysis::analyze(n, &col_ptr, &row_idx).expect("analyze");
@@ -128,23 +140,30 @@ fn amd_ordering_fill_bound_is_bounded() {
 fn elimination_tree_is_well_formed() {
     let n = 4;
     let entries = vec![
-        (0, 0), (0, 1), (1, 0), (1, 1), (1, 2),
-        (2, 1), (2, 2), (2, 3), (3, 2), (3, 3),
+        (0, 0),
+        (0, 1),
+        (1, 0),
+        (1, 1),
+        (1, 2),
+        (2, 1),
+        (2, 2),
+        (2, 3),
+        (3, 2),
+        (3, 3),
     ];
     let (col_ptr, row_idx) = build_csc(n, &entries);
 
     let analysis = SymbolicAnalysis::analyze(n, &col_ptr, &row_idx).expect("analyze");
 
     // Then: parent pointers form a valid forest (no cycles, parents > children)
-    for (i, &p) in analysis.parent.iter().enumerate() {
+    analysis.parent.iter().enumerate().for_each(|(i, &p)| {
         if p != -1 {
             let p = p as usize;
             assert!(p < n, "parent index {p} out of range");
             assert!(p > i, "parent {p} must be greater than child {i}");
         }
-    }
+    });
 }
-
 
 /// SpliceSolver Initialization Test
 ///
@@ -196,10 +215,10 @@ fn solve_small() {
 
     // When: solver runs
     let mut solver = SpliceSolver::new(2).unwrap();
-    
+
     // Initialize pattern (required for allocation-free operation)
     let pattern: Vec<(usize, usize)> = a_matrix.iter().map(|&(r, c, _)| (r, c)).collect();
-    solver.try_init(pattern.clone(), vec![]).unwrap();
+    solver.try_init(pattern, vec![]).unwrap();
 
     a_matrix.iter().for_each(|trpl| solver.insert_a(trpl));
     b_vector
@@ -213,9 +232,18 @@ fn solve_small() {
     };
 
     // Then: solution is [1, 1]
-    // TODO: Update when numeric LU is implemented
-    // For now, just verify it runs without error
     assert_eq!(solution.len(), 2);
+    let epsilon = 1e-12;
+    assert!(
+        (solution[0] - 1.0).abs() < epsilon,
+        "solution[0] = {}",
+        solution[0]
+    );
+    assert!(
+        (solution[1] - 1.0).abs() < epsilon,
+        "solution[1] = {}",
+        solution[1]
+    );
 }
 
 /// SpliceSolver Small System Solve Test (Second)
@@ -232,7 +260,7 @@ fn solve_small_2() {
 
     // When: solver runs
     let mut solver = SpliceSolver::new(2).unwrap();
-    
+
     // Initialize pattern
     let pattern: Vec<(usize, usize)> = a_matrix_elements.iter().map(|&(r, c, _)| (r, c)).collect();
     solver.try_init(pattern, vec![]).unwrap();
@@ -251,12 +279,18 @@ fn solve_small_2() {
     };
 
     // Then: solution is [2, 1] within tolerance
-    // TODO: Update when numeric LU is implemented
-    let epsilon = 1e-9;
     assert_eq!(solution.len(), 2);
-    // Placeholder - will be enabled after LU implementation
-    // assert!((solution[0] - 2.0).abs() < epsilon);
-    // assert!((solution[1] - 1.0).abs() < epsilon);
+    let epsilon = 1e-12;
+    assert!(
+        (solution[0] - 2.0).abs() < epsilon,
+        "solution[0] = {}",
+        solution[0]
+    );
+    assert!(
+        (solution[1] - 1.0).abs() < epsilon,
+        "solution[1] = {}",
+        solution[1]
+    );
 }
 
 /// SpliceSolver No Solution Test
@@ -264,10 +298,7 @@ fn solve_small_2() {
 /// **Given** a singular 2x2 system [[1, 1], [1, 1]] * [x, y] = [3, 5] (inconsistent)
 /// **When** SpliceSolver attempts to solve
 /// **Then** solve returns error or non-finite solution
-///
-/// TODO: Enable after numeric LU implementation
 #[test]
-#[ignore]
 fn solve_no_solution() {
     // Given: singular inconsistent system
     let a_matrix_elements = [(0, 0, 1.0), (0, 1, 1.0), (1, 0, 1.0), (1, 1, 1.0)];
@@ -276,7 +307,7 @@ fn solve_no_solution() {
 
     // When: solver attempts to solve
     let mut solver = SpliceSolver::new(2).unwrap();
-    
+
     let pattern: Vec<(usize, usize)> = a_matrix_elements.iter().map(|&(r, c, _)| (r, c)).collect();
     solver.try_init(pattern, vec![]).unwrap();
 
@@ -312,10 +343,10 @@ fn solve_no_solution() {
 fn insert_after_solve() {
     // Given: solver with initial values
     let mut solver = SpliceSolver::new(2).unwrap();
-    
+
     let pattern = vec![(0, 0), (0, 1), (1, 0), (1, 1)];
     solver.try_init(pattern, vec![]).unwrap();
-    
+
     solver.insert_a(&(0, 0, 1.0));
     solver.insert_a(&(0, 1, 1.0));
     solver.insert_a(&(1, 0, 1.0));
@@ -346,14 +377,11 @@ fn insert_after_solve() {
 /// **Given** a SpliceSolver that solves, then has a duplicate value inserted at (0,0)
 /// **When** solver runs with modified input
 /// **Then** solutions are different
-///
-/// TODO: Enable after numeric LU implementation
 #[test]
-#[ignore]
 fn insert_after_solve2() {
     // Given: solver with initial values
     let mut solver = SpliceSolver::new(2).unwrap();
-    
+
     let pattern = vec![(0, 0), (0, 1), (1, 0), (1, 1)];
     solver.try_init(pattern, vec![]).unwrap();
 
@@ -392,7 +420,7 @@ fn insert_after_solve2() {
 fn insert_after_solve3() {
     // Given: solver with initial values
     let mut solver = SpliceSolver::new(2).unwrap();
-    
+
     let pattern = vec![(0, 0), (0, 1), (1, 0), (1, 1)];
     solver.try_init(pattern, vec![]).unwrap();
 
@@ -446,16 +474,18 @@ pub fn splice_solve() {
 
     // When: solver runs
     let mut solver = SpliceSolver::new(SIZE).unwrap();
-    
+
     // Build pattern
-    let mut pattern = Vec::new();
-    for (i, row) in a_mat.iter().enumerate() {
-        for (j, &val) in row.iter().enumerate() {
-            if val != 0.0 {
-                pattern.push((i, j));
-            }
-        }
-    }
+    let pattern: Vec<(usize, usize)> = a_mat
+        .iter()
+        .enumerate()
+        .flat_map(|(i, row)| {
+            row.iter()
+                .enumerate()
+                .filter(|&(_, &val)| val != 0.0)
+                .map(move |(j, _)| (i, j))
+        })
+        .collect();
     solver.try_init(pattern, vec![]).unwrap();
 
     a_mat.iter().enumerate().for_each(|(idx, row)| {
@@ -471,20 +501,26 @@ pub fn splice_solve() {
     let solution = solver.solve().unwrap();
 
     // Then: solution matches expected within tolerances
-    // TODO: Enable after LU implementation
     const ABS_TOLERANCE: Numeric = 1e-12;
     const REL_TOLERANCE: Numeric = 1e-10;
 
-    // Placeholder - will be enabled after LU implementation
-    for (idx, _) in solution.iter().enumerate() {
-        let abs_error = (solution[idx] - x_vec[idx]).abs();
-        let rel_error = abs_error / x_vec[idx].abs().max(1e-15);
-        // For now, just print - will assert after LU is implemented
-        println!(
-            "Index {}: abs_error={:.15e}, rel_error={:.2e}",
-            idx, abs_error, rel_error
-        );
-    }
+    solution
+        .iter()
+        .zip(x_vec.iter())
+        .enumerate()
+        .for_each(|(idx, (&actual, &expected))| {
+            let abs_error = (actual - expected).abs();
+            let rel_error = abs_error / expected.abs().max(1e-15);
+            assert!(
+                abs_error < ABS_TOLERANCE || rel_error < REL_TOLERANCE,
+                "solution[{}] = {:.15e}, expected {:.15e}, abs_error {:.15e}, rel_error {:.15e}",
+                idx,
+                actual,
+                expected,
+                abs_error,
+                rel_error
+            );
+        });
 }
 
 /// SpliceSolver Reset Clears Matrix Test
@@ -496,10 +532,10 @@ pub fn splice_solve() {
 fn test_splice_solver_reset_clears_matrix() {
     // Given: SpliceSolver with inserted values
     let mut solver = SpliceSolver::new(2).unwrap();
-    
-    let pattern = vec![(0, 0), (0, 1)];
+
+    let pattern = vec![(0, 0), (0, 1), (1, 1)];
     solver.try_init(pattern, vec![]).unwrap();
-    
+
     solver.insert_a(&(0, 0, 5.0));
     solver.insert_a(&(0, 1, 3.0));
     solver.insert_b(&(0, 10.0));
@@ -527,18 +563,20 @@ fn test_splice_solver_reset_clears_matrix() {
 #[test]
 fn splice_solver_resets() {
     let mut solver = SpliceSolver::new(2).unwrap();
-    
+
     let pattern = vec![(0, 0), (1, 1)];
     solver.try_init(pattern, vec![]).unwrap();
-    
+
     solver.insert_a(&(0, 0, 1.0));
     solver.insert_a(&(1, 1, 1.0));
     solver.insert_b(&(0, 1.0));
     solver.insert_b(&(1, 1.0));
 
     let res1 = solver.solve().unwrap();
-    // TODO: Verify solution after LU implementation
     assert_eq!(res1.len(), 2);
+    let epsilon = 1e-12;
+    assert!((res1[0] - 1.0).abs() < epsilon, "res1[0] = {}", res1[0]);
+    assert!((res1[1] - 1.0).abs() < epsilon, "res1[1] = {}", res1[1]);
 
     solver.insert_a(&(0, 0, 3.0));
     solver.insert_a(&(1, 1, 3.0));
@@ -546,6 +584,7 @@ fn splice_solver_resets() {
     solver.insert_b(&(1, 6.0));
 
     let res2 = solver.solve().unwrap();
-    // TODO: Verify solution after LU implementation
     assert_eq!(res2.len(), 2);
+    assert!((res2[0] - 2.0).abs() < epsilon, "res2[0] = {}", res2[0]);
+    assert!((res2[1] - 2.0).abs() < epsilon, "res2[1] = {}", res2[1]);
 }

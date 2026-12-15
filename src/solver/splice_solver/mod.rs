@@ -13,10 +13,13 @@
 //!
 //! After `try_init`:
 //! - `insert_a/b` - zero allocations (position map lookup)
-//! - `solve` - zero allocations (numeric LU in pre-sized arrays)
+//! - `solve` / `solve_cplx` - zero allocations (numeric LU in pre-sized arrays)
 //! - `clear_values` - zero allocations
 //!
 //! The only allocations happen in `new()` and `try_init()`.
+//!
+//! The LU kernel in [`numeric`] is generic over the scalar type, so the real
+//! system (DC/transient) and the complex system (AC) share one code path.
 
 pub mod numeric;
 pub mod symbolic;
@@ -28,46 +31,36 @@ use num::Zero;
 use super::{Solver, SolverError};
 use crate::spot::{ComplexNumeric, Numeric};
 
-use numeric::{lsolve, usolve, NumericFactorization};
+use numeric::{NumericFactorization, lsolve, usolve};
 pub use symbolic::NumericWorkspace;
 use symbolic::SymbolicAnalysis;
 
 /// CSC pattern with position map for O(1) stamping.
-struct SparsePattern {
+struct SparsePattern<T> {
     /// Column pointers (n+1 entries).
     col_ptr: Vec<usize>,
-    /// Row indices (nnz entries).
+    /// Row indices (nnz entries, ascending within each column).
     row_idx: Vec<usize>,
     /// Matrix values (nnz entries) - refreshed per solve.
-    values: Vec<Numeric>,
+    values: Vec<T>,
     /// Position map: (row, col) -> index in values.
     positions: HashMap<(usize, usize), usize>,
 }
 
-impl SparsePattern {
+impl<T> SparsePattern<T>
+where
+    T: Copy + Default + std::ops::Add<Output = T>,
+{
     /// Build from (row, col) pairs.
+    ///
+    /// Entries are stored in CSC order: sorted by column, then by row
+    /// within each column. The position map preserves O(1) stamping.
     fn build(size: usize, pattern: impl Iterator<Item = (usize, usize)>) -> Self {
         let mut entries: Vec<(usize, usize)> = pattern.collect();
-        entries.sort_unstable();
+        entries.sort_unstable_by_key(|&(row, col)| (col, row));
         entries.dedup();
 
         let nnz = entries.len();
-        let mut col_ptr = Vec::with_capacity(size + 1);
-        let mut row_idx = Vec::with_capacity(nnz);
-
-        col_ptr.push(0);
-        let mut current_col = 0;
-        for (row, col) in &entries {
-            while current_col < *col {
-                col_ptr.push(row_idx.len());
-                current_col += 1;
-            }
-            row_idx.push(*row);
-        }
-        while col_ptr.len() <= size {
-            col_ptr.push(nnz);
-        }
-
         let positions = entries
             .iter()
             .enumerate()
@@ -75,56 +68,96 @@ impl SparsePattern {
             .collect();
 
         Self {
-            col_ptr,
-            row_idx,
-            values: vec![Zero::zero(); nnz],
+            col_ptr: column_pointers(&entries, size),
+            row_idx: entries.iter().map(|&(row, _)| row).collect(),
+            values: vec![T::default(); nnz],
             positions,
         }
     }
 
     /// Refresh values from triplets.
-    fn refresh(&mut self, triplets: &[(usize, usize, Numeric)]) {
-        self.values.fill(Numeric::zero());
-        for &(row, col, val) in triplets {
+    ///
+    /// Stamps outside the pattern are dropped; the pattern is a structural
+    /// superset fixed at `try_init`.
+    fn refresh(&mut self, triplets: &[(usize, usize, T)]) {
+        self.values.fill(T::default());
+        triplets.iter().for_each(|&(row, col, val)| {
             if let Some(&idx) = self.positions.get(&(row, col)) {
-                self.values[idx] += val;
+                self.values[idx] = self.values[idx] + val;
             }
-        }
+        });
     }
+}
+
+/// Compute CSC column pointers from entries sorted by `(col, row)`.
+///
+/// Empty columns produce repeated pointers; the result has `size + 1`
+/// entries.
+fn column_pointers(entries: &[(usize, usize)], size: usize) -> Vec<usize> {
+    let mut counts = vec![0usize; size + 1];
+    entries.iter().for_each(|&(_, col)| counts[col] += 1);
+
+    let mut pointers = Vec::with_capacity(size + 1);
+    let mut sum = 0usize;
+    pointers.push(0);
+    counts.iter().for_each(|&count| {
+        sum += count;
+        pointers.push(sum);
+    });
+    pointers
+}
+
+/// Run the symbolic analysis for one CSC pattern.
+///
+/// # Errors
+/// Returns [`SolverError::MatrixNonInvertible`] when the pattern is
+/// structurally singular.
+fn analyzed(
+    vars: usize,
+    col_ptr: &[usize],
+    row_idx: &[usize],
+) -> Result<SymbolicAnalysis, SolverError> {
+    SymbolicAnalysis::analyze(vars, col_ptr, row_idx).map_err(|_| SolverError::MatrixNonInvertible) // Structural singularity
 }
 
 /// Allocation-free sparse LU solver.
 ///
 /// All storage is allocated in `new()` and `try_init()`; solves are
-/// fully allocation-free.
+/// fully allocation-free. The real and complex systems each own their
+/// pattern, symbolic analysis and factorization.
 pub struct SpliceSolver {
     /// Number of variables.
     vars: usize,
 
     /// Real matrix pattern and values.
-    pattern: Option<SparsePattern>,
-    /// Symbolic analysis (computed once in try_init).
+    pattern: Option<SparsePattern<Numeric>>,
+    /// Real symbolic analysis (computed once in try_init).
     symbolic: Option<SymbolicAnalysis>,
-    /// Numeric LU factors (computed per solve).
-    numeric: Option<NumericFactorization>,
+    /// Real numeric LU factors (computed per solve).
+    numeric: Option<NumericFactorization<Numeric>>,
+    /// Complex matrix pattern and values.
+    cplx_pattern: Option<SparsePattern<ComplexNumeric>>,
+    /// Complex symbolic analysis (computed once in try_init).
+    cplx_symbolic: Option<SymbolicAnalysis>,
+    /// Complex numeric LU factors (computed per solve).
+    cplx_numeric: Option<NumericFactorization<ComplexNumeric>>,
     /// Workspace for factorization and solve.
     workspace: NumericWorkspace,
-    
+
     /// Assembly buffer for real matrix.
     a_entries: Vec<(usize, usize, Numeric)>,
-    /// RHS vector.
+    /// Real RHS vector.
     b_vec: Vec<Numeric>,
-    /// Solution vector.
+    /// Real solution vector.
     x_vec: Vec<Numeric>,
-
-    /// Complex matrix pattern and values.
-    cplx_pattern: Option<SparsePattern>,
     /// Assembly buffer for complex matrix.
     cplx_a_entries: Vec<(usize, usize, ComplexNumeric)>,
     /// Complex RHS vector.
-    cplx_b_vec: Vec<Numeric>,
+    cplx_b_vec: Vec<ComplexNumeric>,
     /// Complex solution vector.
     cplx_x_vec: Vec<ComplexNumeric>,
+    /// Complex scratch vector for the solve pipeline (pre-allocated).
+    cplx_w_vec: Vec<ComplexNumeric>,
 }
 
 impl Solver for SpliceSolver {
@@ -134,45 +167,49 @@ impl Solver for SpliceSolver {
             pattern: None,
             symbolic: None,
             numeric: None,
+            cplx_pattern: None,
+            cplx_symbolic: None,
+            cplx_numeric: None,
             workspace: NumericWorkspace::new(vars),
             a_entries: Vec::new(),
             b_vec: vec![Zero::zero(); vars],
             x_vec: vec![Zero::zero(); vars],
-            cplx_pattern: None,
             cplx_a_entries: Vec::new(),
-            cplx_b_vec: vec![Zero::zero(); 2 * vars],
-            cplx_x_vec: vec![ComplexNumeric::default(); vars],
+            cplx_b_vec: vec![ComplexNumeric::zero(); vars],
+            cplx_x_vec: vec![ComplexNumeric::zero(); vars],
+            cplx_w_vec: vec![ComplexNumeric::zero(); vars],
         })
     }
 
     fn try_init(
         &mut self,
         a_matrix: Vec<(usize, usize)>,
-        _cplx_a_matrix: Vec<(usize, usize)>,
+        cplx_a_matrix: Vec<(usize, usize)>,
     ) -> Result<(), SolverError> {
-        // Build real pattern
+        // Build the real pattern and run the symbolic analysis.
         if !a_matrix.is_empty() {
-            self.pattern = Some(SparsePattern::build(self.vars, a_matrix.iter().copied()));
-            
-            // Perform symbolic analysis
-            if let Some(ref pattern) = self.pattern {
-                match SymbolicAnalysis::analyze(
-                    self.vars,
-                    &pattern.col_ptr,
-                    &pattern.row_idx,
-                ) {
-                    Ok(symbolic) => {
-                        // Allocate numeric factors
-                        self.numeric = Some(NumericFactorization::with_capacity(
-                            self.vars,
-                            symbolic.lnz,
-                            symbolic.unz,
-                        ));
-                        self.symbolic = Some(symbolic);
-                    }
-                    Err(_e) => return Err(SolverError::MatrixNonInvertible), // Structural singularity
-                }
-            }
+            let pattern = SparsePattern::build(self.vars, a_matrix.iter().copied());
+            let symbolic = analyzed(self.vars, &pattern.col_ptr, &pattern.row_idx)?;
+            self.numeric = Some(NumericFactorization::with_capacity(
+                self.vars,
+                symbolic.lnz,
+                symbolic.unz,
+            ));
+            self.pattern = Some(pattern);
+            self.symbolic = Some(symbolic);
+        }
+
+        // Build the complex pattern and run its symbolic analysis.
+        if !cplx_a_matrix.is_empty() {
+            let cplx_pattern = SparsePattern::build(self.vars, cplx_a_matrix.iter().copied());
+            let cplx_symbolic = analyzed(self.vars, &cplx_pattern.col_ptr, &cplx_pattern.row_idx)?;
+            self.cplx_numeric = Some(NumericFactorization::with_capacity(
+                self.vars,
+                cplx_symbolic.lnz,
+                cplx_symbolic.unz,
+            ));
+            self.cplx_pattern = Some(cplx_pattern);
+            self.cplx_symbolic = Some(cplx_symbolic);
         }
 
         Ok(())
@@ -193,70 +230,157 @@ impl Solver for SpliceSolver {
 
     fn insert_cplx_b(&mut self, pair: &(usize, ComplexNumeric)) {
         let (row, val) = *pair;
-        self.cplx_b_vec[2 * row] += val.re;
-        self.cplx_b_vec[2 * row + 1] += val.im;
+        self.cplx_b_vec[row] += val;
     }
 
     fn solve(&mut self) -> Result<&[Numeric], SolverError> {
-        // Refresh pattern values from assembled entries
         if let Some(ref mut pattern) = self.pattern {
             pattern.refresh(&self.a_entries);
         }
 
-        // Perform numeric factorization
-        if let (Some(pattern), Some(numeric), Some(symbolic)) =
-            (&mut self.pattern, &mut self.numeric, &self.symbolic)
-        {
-            match numeric.factorize(
-                self.vars,
-                &pattern.col_ptr,
-                &pattern.row_idx,
-                &pattern.values,
-                symbolic,
-                &mut self.workspace,
-            ) {
-                Ok(()) => {
-                    // Factorization succeeded - now solve
-                    if let Some(ref num) = self.numeric {
-                        // Forward substitution: L*y = b
-                        lsolve(&num.L, &self.b_vec, &mut self.workspace.x);
-                        
-                        // Backward substitution: U*x = y
-                        usolve(&num.U, &self.workspace.x, &mut self.x_vec);
-                    }
-                }
-                Err(pivot_col) => {
-                    // Zero pivot - matrix is singular
-                    self.a_entries.clear();
-                    self.b_vec.fill(Numeric::zero());
-                    return Err(SolverError::MatrixNonInvertible);
-                }
-            }
-        }
-
-        // Clear for next iteration
+        // Factorize and solve: P·A(:,q) = L·U, then
+        // 1. y[k] = b[piv[k]]          (row permutation)
+        // 2. w = L\y                    (forward substitution)
+        // 3. z = U\w                    (backward substitution)
+        // 4. x[q[k]] = z[k]             (column permutation)
+        let factorize_result = self.factorize_real();
         self.a_entries.clear();
-        self.b_vec.fill(Numeric::zero());
+        self.b_vec.fill(Zero::zero());
+        factorize_result.map_err(|_| SolverError::MatrixNonInvertible)?;
 
         Ok(&self.x_vec)
     }
 
     fn solve_cplx(&mut self) -> Result<&[ComplexNumeric], SolverError> {
-        // TODO: Implement complex solve using real-valued 2n system
-        self.cplx_x_vec.fill(ComplexNumeric::default());
+        if let Some(ref mut pattern) = self.cplx_pattern {
+            pattern.refresh(&self.cplx_a_entries);
+        }
+
+        // Same pipeline as the real solve, on the complex buffers:
+        // permute RHS, triangular solves, undo column permutation.
+        let factorize_result = self.factorize_cplx();
         self.cplx_a_entries.clear();
-        self.cplx_b_vec.fill(Numeric::zero());
+        self.cplx_b_vec.fill(ComplexNumeric::zero());
+        factorize_result.map_err(|_| SolverError::MatrixNonInvertible)?;
+
         Ok(&self.cplx_x_vec)
     }
 
     fn clear_values(&mut self) {
         self.a_entries.clear();
-        self.b_vec.fill(Numeric::zero());
+        self.b_vec.fill(Zero::zero());
         self.cplx_a_entries.clear();
-        self.cplx_b_vec.fill(Numeric::zero());
+        self.cplx_b_vec.fill(ComplexNumeric::zero());
     }
 
     fn reset(&mut self) {
         self.clear_values();
+    }
+}
+
+impl SpliceSolver {
+    /// Factorize the real system and run the solve pipeline.
+    ///
+    /// # Errors
+    /// Returns the zero-pivot column when the matrix is singular. A missing
+    /// pattern is not an error: the solver was used without `try_init` and
+    /// there is nothing to solve.
+    fn factorize_real(&mut self) -> Result<(), usize> {
+        let Self {
+            vars,
+            pattern,
+            numeric,
+            symbolic,
+            workspace,
+            b_vec,
+            x_vec,
+            ..
+        } = self;
+        let (Some(pattern), Some(numeric), Some(symbolic)) = (&*pattern, &mut *numeric, &*symbolic)
+        else {
+            return Ok(());
+        };
+
+        numeric.factorize(
+            *vars,
+            &pattern.col_ptr,
+            &pattern.row_idx,
+            &pattern.values,
+            symbolic,
+        )?;
+
+        // Step 1: apply row permutation to the RHS.
+        workspace
+            .x
+            .iter_mut()
+            .zip(numeric.piv.iter())
+            .for_each(|(x, &p)| *x = b_vec[p]);
+
+        // Steps 2+3: triangular solves in place on the workspace.
+        lsolve(&numeric.lower, &workspace.x, &mut workspace.sol);
+        usolve(&numeric.upper, &workspace.sol, &mut workspace.x);
+
+        // Step 4: undo column permutation into the solution buffer.
+        symbolic
+            .q
+            .iter()
+            .zip(workspace.x.iter())
+            .for_each(|(&qk, &x)| x_vec[qk] = x);
+
+        Ok(())
+    }
+
+    /// Factorize the complex system and run the solve pipeline.
+    ///
+    /// # Errors
+    /// Returns the zero-pivot column when the matrix is singular. A missing
+    /// complex pattern is not an error: AC analysis was never initialized
+    /// and there is nothing to solve.
+    fn factorize_cplx(&mut self) -> Result<(), usize> {
+        let Self {
+            vars,
+            cplx_pattern,
+            cplx_numeric,
+            cplx_symbolic,
+            cplx_b_vec,
+            cplx_x_vec,
+            cplx_w_vec,
+            ..
+        } = self;
+        let (Some(pattern), Some(numeric), Some(symbolic)) =
+            (&*cplx_pattern, &mut *cplx_numeric, &*cplx_symbolic)
+        else {
+            return Ok(());
+        };
+
+        numeric.factorize(
+            *vars,
+            &pattern.col_ptr,
+            &pattern.row_idx,
+            &pattern.values,
+            symbolic,
+        )?;
+
+        // Step 1: apply row permutation to the RHS.
+        cplx_w_vec
+            .iter_mut()
+            .zip(numeric.piv.iter())
+            .for_each(|(w, &p)| *w = cplx_b_vec[p]);
+
+        // Step 2: forward substitution: L·y = P·b.
+        lsolve(&numeric.lower, cplx_w_vec, cplx_x_vec);
+
+        // Step 3: backward substitution: U·z = y.
+        usolve(&numeric.upper, cplx_x_vec, cplx_w_vec);
+
+        // Step 4: undo column permutation: x[q[k]] = z[k].
+        // q is a permutation, so each destination is unique.
+        symbolic
+            .q
+            .iter()
+            .zip(cplx_w_vec.iter())
+            .for_each(|(&qk, &z)| cplx_x_vec[qk] = z);
+
+        Ok(())
     }
 }

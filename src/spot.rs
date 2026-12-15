@@ -104,6 +104,13 @@ pub(crate) const ADAPTIVE_MIN_GROWTH_FACTOR: Numeric = 0.5;
 #[doc(hidden)]
 pub const SOLVER_SELECTION_THRESHOLD: usize = 50;
 
+/// Pivot-magnitude threshold below which a column counts as singular.
+///
+/// Compared against the partial-pivot magnitude; a column whose largest
+/// entry falls below this value makes the matrix numerically non-invertible.
+#[doc(hidden)]
+pub(crate) const PIVOT_MAGNITUDE_FLOOR: Numeric = 1e-300;
+
 /// Sum of relative changes between two vectors.
 ///
 /// Each term is `|new - old| / max(|old|, |new|, epsilon)`, guarding against

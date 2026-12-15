@@ -2,7 +2,7 @@
 // These tests verify that all solvers produce similar results for the same problems
 
 use crate::{
-    solver::{FaerSolver, NalgebraSolver, Solver, SolverError},
+    solver::{FaerSolver, NalgebraSolver, Solver, SolverError, SpliceSolver},
     spot::Numeric,
 };
 
@@ -58,6 +58,7 @@ fn test_simple_2x2_system() -> Result<(), String> {
     let mut solvers: Vec<Box<dyn Solver>> = vec![
         Box::new(FaerSolver::new(2).map_err(|e| e.to_string())?),
         Box::new(NalgebraSolver::new(2).map_err(|e| e.to_string())?),
+        Box::new(SpliceSolver::new(2).map_err(|e| e.to_string())?),
         // RSparseSolver has known overflow issues, so we exclude it from consistency tests
         // Box::new(RSparseSolver::new(2).map_err(|e| e.to_string())?),
     ];
@@ -126,6 +127,7 @@ fn test_simple_3x3_system() -> Result<(), String> {
     let mut solvers: Vec<Box<dyn Solver>> = vec![
         Box::new(FaerSolver::new(3).map_err(|e| e.to_string())?),
         Box::new(NalgebraSolver::new(3).map_err(|e| e.to_string())?),
+        Box::new(SpliceSolver::new(3).map_err(|e| e.to_string())?),
         // RSparseSolver has known overflow issues, so we exclude it from consistency tests
         // Box::new(RSparseSolver::new(3).map_err(|e| e.to_string())?),
     ];
@@ -205,6 +207,7 @@ fn test_ill_conditioned_consistency_helper() -> Result<(), String> {
     let mut solvers: Vec<Box<dyn Solver>> = vec![
         Box::new(FaerSolver::new(2).map_err(|e| e.to_string())?),
         Box::new(NalgebraSolver::new(2).map_err(|e| e.to_string())?),
+        Box::new(SpliceSolver::new(2).map_err(|e| e.to_string())?),
         // RSparseSolver has known overflow issues, so we exclude it from consistency tests
         // Box::new(RSparseSolver::new(2).map_err(|e| e.to_string())?),
     ];
@@ -306,6 +309,7 @@ fn test_circuit_like_system() -> Result<(), String> {
     let mut solvers: Vec<Box<dyn Solver>> = vec![
         Box::new(FaerSolver::new(3).map_err(|e| e.to_string())?),
         Box::new(NalgebraSolver::new(3).map_err(|e| e.to_string())?),
+        Box::new(SpliceSolver::new(3).map_err(|e| e.to_string())?),
         // RSparseSolver has known overflow issues, so we exclude it from consistency tests
         // Box::new(RSparseSolver::new(3).map_err(|e| e.to_string())?),
     ];
@@ -390,6 +394,7 @@ fn test_sparse_system_consistency_helper() -> Result<(), String> {
     let mut solvers: Vec<Box<dyn Solver>> = vec![
         Box::new(FaerSolver::new(4).map_err(|e| e.to_string())?),
         Box::new(NalgebraSolver::new(4).map_err(|e| e.to_string())?),
+        Box::new(SpliceSolver::new(4).map_err(|e| e.to_string())?),
         // RSparseSolver has known overflow issues, so we exclude it from consistency tests
         // Box::new(RSparseSolver::new(4).map_err(|e| e.to_string())?),
     ];
@@ -488,6 +493,7 @@ fn test_performance_consistency() {
     let mut solvers: Vec<Box<dyn Solver>> = vec![
         Box::new(FaerSolver::new(100).unwrap()),
         Box::new(NalgebraSolver::new(100).unwrap()),
+        Box::new(SpliceSolver::new(100).unwrap()),
         // RSparseSolver has known overflow issues, so we exclude it from consistency tests
         // Box::new(RSparseSolver::new(100).unwrap()),
     ];

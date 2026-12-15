@@ -18,7 +18,9 @@ use crate::sim::Simulator;
 use crate::sim::SimulatorError;
 use crate::sim::options::SimulationOption;
 use crate::sim::simulation_result::SimulationResults;
-use crate::solver::{FaerSolver, FaerSparseSolver, NalgebraSolver, RSparseSolver, Solvers};
+use crate::solver::{
+    FaerSolver, FaerSparseSolver, NalgebraSolver, RSparseSolver, Solvers, SpliceSolver,
+};
 
 pub use crate::backends::NetworkBackend;
 pub use crate::frontends::NetworkFrontend;
@@ -96,6 +98,7 @@ fn handle_network_connection(
         Solvers::Nalgebra => run_sim::<NalgebraSolver>(simulation),
         Solvers::Faer => run_sim::<FaerSolver>(simulation),
         Solvers::FaerSparse => run_sim::<FaerSparseSolver>(simulation),
+        Solvers::Splice => run_sim::<SpliceSolver>(simulation),
     };
 
     let results = match results {
