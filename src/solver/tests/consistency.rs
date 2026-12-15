@@ -768,7 +768,7 @@ fn run_comparative_system(
     });
 }
 
-/// Comparative correctness across solver backends (manual)
+/// Comparative correctness across solver backends
 ///
 /// **Given** randomly generated solvable systems (ground truth known)
 ///         across a matrix of sizes and densities, each solved by every
@@ -779,7 +779,6 @@ fn run_comparative_system(
 ///         stays within the conditioning-aware ground-truth bound
 ///         (relative 1e-7); the worst errors per backend are reported
 #[test]
-#[ignore = "Comparative correctness test - run manually"]
 fn test_comparative_correctness() {
     use std::collections::HashMap;
 
