@@ -3,14 +3,14 @@
 
 use super::{CCCSBundle, CCVSBundle, VCCSBundle, VCVSBundle};
 use crate::frontends::spice::Rule;
+use crate::frontends::spice_parser_helpers::SpiceElementParser;
 use crate::models::Unit;
 use crate::models::controlled_sources::cccs::CCCSOptions;
 use crate::models::controlled_sources::ccvs::CCVSOptions;
 use crate::models::controlled_sources::vccs::VCCSOptions;
 use crate::models::controlled_sources::vcvrs::VCVSOptions;
-use crate::models::spice_utils::SpiceParser;
 use crate::models::variable_utils::VariableBuilder;
-use crate::{Element, FrontendError, Variable};
+use crate::{Element, FrontendError};
 use pest::iterators::Pair;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -19,24 +19,25 @@ use std::sync::Arc;
 /// Syntax: E{name} {pos} {neg} {`ctrl_pos`} {`ctrl_neg`} {gain}
 pub fn process_vcvs(
     element: Pair<Rule>,
-    variables: &mut Vec<Variable>,
-    var_map: &mut std::collections::HashMap<Arc<str>, usize>,
+    variables: &mut Vec<crate::models::Variable>,
+    var_map: &mut HashMap<Arc<str>, usize>,
 ) -> Result<Element, FrontendError> {
-    let mut parser = SpiceParser::new(element);
+    let mut parser = SpiceElementParser::new(element);
 
-    // Parse name and nodes
-    let name_str = parser.parse_name("VCVS")?;
-    let pos_node = parser.parse_node("VCVS", "positive")?;
-    let neg_node = parser.parse_node("VCVS", "negative")?;
-    let ctrl_pos_node = parser.parse_node("VCVS", "controlling positive")?;
-    let ctrl_neg_node = parser.parse_node("VCVS", "controlling negative")?;
-    let gain = parser.parse_value("VCVS", "gain")?;
+    // Parse name and nodes. `parse_name` keeps the type prefix (e.g. "E1")
+    // so elements with the same numeric suffix stay distinguishable.
+    let name = parser.parse_name("VCVS")?;
+    let pos_node = parser.parse_node("VCVS", name, "positive")?;
+    let neg_node = parser.parse_node("VCVS", name, "negative")?;
+    let ctrl_pos_node = parser.parse_node("VCVS", name, "controlling positive")?;
+    let ctrl_neg_node = parser.parse_node("VCVS", name, "controlling negative")?;
+    let gain = parser.parse_value("VCVS", name, "gain")?;
 
     // Use VariableBuilder for clean variable creation
     let mut builder = VariableBuilder::with_index(variables.len());
-    let branch_var = builder.create_branch(&name_str, Unit::Ampere, var_map, variables);
+    let branch_var = builder.create_branch(name, Unit::Ampere, var_map, variables);
     let (pos_var, neg_var, ctrl_pos_var, ctrl_neg_var) = builder.get_or_create_quad(
-        [&pos_node, &neg_node, &ctrl_pos_node, &ctrl_neg_node],
+        [pos_node, neg_node, ctrl_pos_node, ctrl_neg_node],
         Unit::Volt,
         var_map,
         variables,
@@ -44,7 +45,7 @@ pub fn process_vcvs(
 
     // Create VCVS bundle
     let vcvs = VCVSBundle::new(
-        Arc::from(name_str),
+        Arc::from(name),
         branch_var,
         pos_var,
         neg_var,
@@ -60,23 +61,23 @@ pub fn process_vcvs(
 /// Syntax: G{name} {pos} {neg} {`ctrl_pos`} {`ctrl_neg`} {transconductance}
 pub fn process_vccs(
     element: Pair<Rule>,
-    variables: &mut Vec<Variable>,
+    variables: &mut Vec<crate::models::Variable>,
     var_map: &mut HashMap<Arc<str>, usize>,
 ) -> Result<Element, FrontendError> {
-    let mut parser = SpiceParser::new(element);
+    let mut parser = SpiceElementParser::new(element);
 
-    // Parse name and nodes
-    let name_str = parser.parse_name("VCCS")?;
-    let pos_node = parser.parse_node("VCCS", "positive")?;
-    let neg_node = parser.parse_node("VCCS", "negative")?;
-    let ctrl_pos_node = parser.parse_node("VCCS", "controlling positive")?;
-    let ctrl_neg_node = parser.parse_node("VCCS", "controlling negative")?;
-    let transconductance = parser.parse_value("VCCS", "transconductance")?;
+    // Parse name and nodes (prefix-preserving, see `process_vcvs`).
+    let name = parser.parse_name("VCCS")?;
+    let pos_node = parser.parse_node("VCCS", name, "positive")?;
+    let neg_node = parser.parse_node("VCCS", name, "negative")?;
+    let ctrl_pos_node = parser.parse_node("VCCS", name, "controlling positive")?;
+    let ctrl_neg_node = parser.parse_node("VCCS", name, "controlling negative")?;
+    let transconductance = parser.parse_value("VCCS", name, "transconductance")?;
 
     // Use VariableBuilder for clean variable creation
     let mut builder = VariableBuilder::with_index(variables.len());
     let (pos_var, neg_var, ctrl_pos_var, ctrl_neg_var) = builder.get_or_create_quad(
-        [&pos_node, &neg_node, &ctrl_pos_node, &ctrl_neg_node],
+        [pos_node, neg_node, ctrl_pos_node, ctrl_neg_node],
         Unit::Volt,
         var_map,
         variables,
@@ -84,7 +85,7 @@ pub fn process_vccs(
 
     // Create VCCS bundle
     let vccs = VCCSBundle::new(
-        Arc::from(name_str),
+        Arc::from(name),
         pos_var,
         neg_var,
         ctrl_pos_var,
@@ -99,31 +100,31 @@ pub fn process_vccs(
 /// Syntax: F{name} {pos} {neg} {`ctrl_branch`} {gain}
 pub fn process_cccs(
     element: Pair<Rule>,
-    variables: &mut Vec<Variable>,
+    variables: &mut Vec<crate::models::Variable>,
     var_map: &mut HashMap<Arc<str>, usize>,
 ) -> Result<Element, FrontendError> {
-    let mut parser = SpiceParser::new(element);
+    let mut parser = SpiceElementParser::new(element);
 
-    // Parse name and nodes
-    let name_str = parser.parse_name("CCCS")?;
-    let pos_node = parser.parse_node("CCCS", "positive")?;
-    let neg_node = parser.parse_node("CCCS", "negative")?;
-    let ctrl_branch = parser.parse_node("CCCS", "controlling branch")?;
-    let gain = parser.parse_value("CCCS", "gain")?;
+    // Parse name and nodes (prefix-preserving, see `process_vcvs`).
+    let name = parser.parse_name("CCCS")?;
+    let pos_node = parser.parse_node("CCCS", name, "positive")?;
+    let neg_node = parser.parse_node("CCCS", name, "negative")?;
+    let ctrl_branch = parser.parse_node("CCCS", name, "controlling branch")?;
+    let gain = parser.parse_value("CCCS", name, "gain")?;
 
     // Use VariableBuilder for clean variable creation
     let mut builder = VariableBuilder::with_index(variables.len());
     let (pos_var, neg_var, ctrl_branch_var) = builder.get_or_create_controlled_source(
-        &pos_node,
-        &neg_node,
-        &ctrl_branch,
+        pos_node,
+        neg_node,
+        ctrl_branch,
         var_map,
         variables,
     );
 
     // Create CCCS bundle
     let cccs = CCCSBundle::new(
-        Arc::from(name_str),
+        Arc::from(name),
         pos_var,
         neg_var,
         Some(ctrl_branch_var),
@@ -137,32 +138,32 @@ pub fn process_cccs(
 /// Syntax: H{name} {pos} {neg} {`ctrl_branch`} {gain}
 pub fn process_ccvs(
     element: Pair<Rule>,
-    variables: &mut Vec<Variable>,
+    variables: &mut Vec<crate::models::Variable>,
     var_map: &mut HashMap<Arc<str>, usize>,
 ) -> Result<Element, FrontendError> {
-    let mut parser = SpiceParser::new(element);
+    let mut parser = SpiceElementParser::new(element);
 
-    // Parse name and nodes
-    let name_str = parser.parse_name("CCVS")?;
-    let pos_node = parser.parse_node("CCVS", "positive")?;
-    let neg_node = parser.parse_node("CCVS", "negative")?;
-    let ctrl_branch = parser.parse_node("CCVS", "controlling branch")?;
-    let gain = parser.parse_value("CCVS", "gain")?;
+    // Parse name and nodes (prefix-preserving, see `process_vcvs`).
+    let name = parser.parse_name("CCVS")?;
+    let pos_node = parser.parse_node("CCVS", name, "positive")?;
+    let neg_node = parser.parse_node("CCVS", name, "negative")?;
+    let ctrl_branch = parser.parse_node("CCVS", name, "controlling branch")?;
+    let gain = parser.parse_value("CCVS", name, "gain")?;
 
     // Use VariableBuilder for clean variable creation
     let mut builder = VariableBuilder::with_index(variables.len());
-    let branch_var = builder.create_branch(&name_str, Unit::Ampere, var_map, variables);
+    let branch_var = builder.create_branch(name, Unit::Ampere, var_map, variables);
     let (pos_var, neg_var, ctrl_branch_var) = builder.get_or_create_controlled_source(
-        &pos_node,
-        &neg_node,
-        &ctrl_branch,
+        pos_node,
+        neg_node,
+        ctrl_branch,
         var_map,
         variables,
     );
 
     // Create CCVS bundle
     let ccvs = CCVSBundle::new(
-        Arc::from(name_str),
+        Arc::from(name),
         branch_var,
         pos_var,
         neg_var,

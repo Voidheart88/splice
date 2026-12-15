@@ -28,6 +28,11 @@ impl<T: Copy + Default, const N: usize> Triples<T, N> {
         }
     }
 
+    /// Returns the full fixed-capacity data array (test inspection only).
+    ///
+    /// Production code must use [`Self::as_slice`], which exposes only the
+    /// valid entries - the unfixed capacity slots default to `(0, 0, T::default())`.
+    #[cfg(test)]
     pub(crate) const fn data(&self) -> [(usize, usize, T); N] {
         self.data
     }

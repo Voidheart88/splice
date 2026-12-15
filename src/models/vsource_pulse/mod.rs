@@ -173,19 +173,28 @@ impl VSourcePulseBundle {
     }
 
     /// Returns the triples indices.
+    ///
+    /// Must mirror the positions stamped by [`Self::triples`]: the MNA
+    /// voltage-source stamps are off-diagonal `(branch, node)` and
+    /// `(node, branch)` pairs, not diagonal entries.
     pub fn triple_idx(&self) -> Option<TripleIdx<4>> {
+        let branch_idx = self.branch.idx();
         match (
             self.node0.as_ref().map(|v| v.idx()),
             self.node1.as_ref().map(|v| v.idx()),
         ) {
             (None, None) => None,
-            (None, Some(idx_1)) => Some(TripleIdx::new(&[(idx_1, idx_1)])),
-            (Some(idx_0), None) => Some(TripleIdx::new(&[(idx_0, idx_0)])),
+            (None, Some(idx_1)) => {
+                Some(TripleIdx::new(&[(branch_idx, idx_1), (idx_1, branch_idx)]))
+            }
+            (Some(idx_0), None) => {
+                Some(TripleIdx::new(&[(branch_idx, idx_0), (idx_0, branch_idx)]))
+            }
             (Some(idx_0), Some(idx_1)) => Some(TripleIdx::new(&[
-                (idx_0, idx_0),
-                (idx_1, idx_1),
-                (idx_0, idx_1),
-                (idx_1, idx_0),
+                (branch_idx, idx_0),
+                (idx_0, branch_idx),
+                (branch_idx, idx_1),
+                (idx_1, branch_idx),
             ])),
         }
     }

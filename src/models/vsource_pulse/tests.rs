@@ -333,7 +333,8 @@ fn test_vsource_pulse_triples_all_connections() {
 ///
 /// **Given** pulse sources between two nodes, to ground via one node, or floating
 /// **When** triple_idx() is called
-/// **Then** the indices match the connection (or None when floating)
+/// **Then** the indices cover exactly the positions stamped by triples()
+///       (off-diagonal branch/node incidence pairs), or None when floating
 ///
 /// **Mutation coverage**
 /// - `src/models/vsource_pulse/mod.rs` - `VSourcePulseBundle::triple_idx`
@@ -344,18 +345,18 @@ fn test_vsource_pulse_triple_idx_all_connections() {
     let n0 = Variable::new("1".into(), Unit::Volt, 0);
     let n1 = Variable::new("2".into(), Unit::Volt, 1);
 
-    // When/Then: each connection shape
+    // When/Then: each connection shape mirrors triples() positions
     assert_eq!(
         pulse_with_nodes(Some(n0.clone()), Some(n1.clone())).triple_idx(),
-        Some(TripleIdx::new(&[(0, 0), (1, 1), (0, 1), (1, 0)]))
+        Some(TripleIdx::new(&[(3, 0), (0, 3), (3, 1), (1, 3)]))
     );
     assert_eq!(
         pulse_with_nodes(Some(n0), None).triple_idx(),
-        Some(TripleIdx::new(&[(0, 0)]))
+        Some(TripleIdx::new(&[(3, 0), (0, 3)]))
     );
     assert_eq!(
         pulse_with_nodes(None, Some(n1)).triple_idx(),
-        Some(TripleIdx::new(&[(1, 1)]))
+        Some(TripleIdx::new(&[(3, 1), (1, 3)]))
     );
     assert_eq!(pulse_with_nodes(None, None).triple_idx(), None);
 }

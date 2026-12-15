@@ -295,13 +295,17 @@ pub enum Element {
 }
 
 fn triples4_to_16<T: Copy + Default>(t: Triples<T, 4>) -> Triples<T, 16> {
-    let d = t.data();
-    Triples::new(&[d[0], d[1], d[2], d[3]])
+    // Only convert the valid entries: `data()` exposes the full fixed
+    // capacity, whose unfilled slots default to (0, 0, T::default()) and
+    // would inject phantom stamps at (0, 0).
+    let d = t.as_slice();
+    Triples::new(d)
 }
 
 fn triples6_to_16<T: Copy + Default>(t: Triples<T, 6>) -> Triples<T, 16> {
-    let d = t.data();
-    Triples::new(&[d[0], d[1], d[2], d[3], d[4], d[5]])
+    // Only convert the valid entries; see `triples4_to_16`.
+    let d = t.as_slice();
+    Triples::new(d)
 }
 
 fn pairs2_to_4<T: Copy + Default>(p: Pairs<T, 2>) -> Pairs<T, 4> {

@@ -1357,7 +1357,10 @@ fn test_get_time_variant_triples_integrator_strong() {
     let triples = integrator.get_time_variant_triples(&be(delta_t));
     assert!(triples.is_some());
     let triples = triples.unwrap();
-    assert_eq!(triples.len(), 4);
+    // Two real stamps: (out, out) and (out, in). The conversion from
+    // Triples<_, 4> must not pad the unfixed capacity slots with phantom
+    // (0, 0) entries.
+    assert_eq!(triples.len(), 2);
 }
 
 #[test]

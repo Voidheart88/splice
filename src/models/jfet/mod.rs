@@ -140,22 +140,32 @@ impl Jfet0Bundle {
     }
 
     /// Returns the triple indices for MNA stamping
+    ///
+    /// Must mirror the positions stamped by `triples_from` for every
+    /// terminal combination, including partial connections (terminals
+    /// at ground are absent but the remaining pair still stamps).
     pub fn triple_idx(&self) -> Option<crate::models::triples::TripleIdx<9>> {
         use crate::models::triples::TripleIdx;
-        let d = self.d_idx()?;
-        let g = self.g_idx()?;
-        let s = self.s_idx()?;
-        Some(TripleIdx::new(&[
-            (d, d),
-            (d, g),
-            (d, s),
-            (g, d),
-            (g, g),
-            (g, s),
-            (s, d),
-            (s, g),
-            (s, s),
-        ]))
+        match (self.d_idx(), self.g_idx(), self.s_idx()) {
+            (Some(d), Some(g), Some(s)) => Some(TripleIdx::new(&[
+                (d, d),
+                (d, g),
+                (d, s),
+                (g, d),
+                (g, g),
+                (g, s),
+                (s, d),
+                (s, g),
+                (s, s),
+            ])),
+            (Some(d), Some(g), None) => Some(TripleIdx::new(&[(d, d), (d, g), (g, d), (g, g)])),
+            (Some(d), None, Some(s)) => Some(TripleIdx::new(&[(d, d), (d, s), (s, d), (s, s)])),
+            (None, Some(g), Some(s)) => Some(TripleIdx::new(&[(g, g), (g, s), (s, g), (s, s)])),
+            (Some(d), None, None) => Some(TripleIdx::new(&[(d, d)])),
+            (None, Some(g), None) => Some(TripleIdx::new(&[(g, g)])),
+            (None, None, Some(s)) => Some(TripleIdx::new(&[(s, s)])),
+            (None, None, None) => None,
+        }
     }
 
     /// Resolve model parameters from SPICE .model directive
