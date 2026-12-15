@@ -24,16 +24,12 @@ Execute these steps in order before finalizing a patch release on `master`:
 2. Increment the **patch** segment (`X.Y.Z` -> `X.Y.(Z+1)`).
 3. Run `cargo check` so `Cargo.lock` updates cleanly to the new version.
 
-## 3. Regenerate Documentation (If Public API or Models Changed)
-- If circuit models or public element docstrings were modified, regenerate Typst chapter files:
-  `cargo run --bin gen_element_docs`
-- Verify any version references in `README.md` or `doc/en/` if applicable.
-
-## 4. Final Review & Commit
+## 3. Final Review & Commit
 1. Review `git diff` to confirm:
    - No `TODO` or `FIXME` comments remain in production code.
    - No bare `#[ignore]` attributes exist without `FIXME: <reason>`.
    - `Cargo.toml` and `Cargo.lock` reflect the bumped patch version.
+   - Any version references in `README.md` or `doc/en/` are up to date.
 2. Stage and commit using the repository's conventional commit format (only after explicit user approval if `git commit` requires confirmation):
    ```text
    chore(release): bump version to vX.Y.Z
