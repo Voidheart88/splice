@@ -86,6 +86,11 @@ impl VSourceBundle {
         self.value
     }
 
+    /// Returns the AC small-signal magnitude of the voltage source.
+    pub const fn ac_value(&self) -> Option<Numeric> {
+        self.ac_value
+    }
+
     /// Returns a reference to the triples representing matrix A.
     pub fn triples(&self) -> Triples<Numeric, 4> {
         let branch_idx = self.branch_idx();

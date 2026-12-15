@@ -107,28 +107,30 @@ fn limited_exp(arg: Numeric) -> Numeric {
 
 /// Reverse breakdown current using exponential model.
 ///
-/// When reverse voltage exceeds breakdown voltage (BV), current increases exponentially.
-/// Model: I_bd = -IBV * exp(-V_d / BV) for V_d < -BV
-/// This provides smooth transition into breakdown region for Newton-Raphson convergence.
-fn breakdown_current(v_diode: Numeric, bv: Numeric, ibv: Numeric) -> Numeric {
+/// When reverse voltage exceeds breakdown voltage (BV), current increases
+/// exponentially. Model: `I_bd = -IBV * (exp(-(V_d + BV) / (N * V_T)) - 1)`
+/// for `V_d < -BV`. The `-1` makes the current **continuous at the knee**
+/// (zero at `V_d = -BV`, rising to `-IBV` one thermal voltage past it):
+/// a discontinuous knee with a finite `IBV` can leave load lines with no
+/// DC solution at all (the knee current must be suppliable through the
+/// circuit resistance), which no Newton iteration can converge to.
+fn breakdown_current(v_diode: Numeric, bv: Numeric, ibv: Numeric, n_vt: Numeric) -> Numeric {
     // Only conduct in reverse bias beyond breakdown
     if v_diode < -bv {
-        // Exponential breakdown model: I = -IBV * exp((V_d + BV) / BV)
-        // Normalized so I = -IBV at V_d = -BV
-        let breakdown_arg = (v_diode + bv) / bv;
-        -ibv * limited_exp(breakdown_arg)
+        let breakdown_arg = -(v_diode + bv) / n_vt;
+        -ibv * (limited_exp(breakdown_arg) - Numeric::one())
     } else {
         Numeric::zero()
     }
 }
 
-/// Breakdown conductance (derivative of breakdown current).
+/// Breakdown conductance (derivative of the breakdown current).
 ///
-/// g_bd = dI_bd/dV_d = -IBV/BV * exp((V_d + BV) / BV) for V_d < -BV
-fn breakdown_conductance(v_diode: Numeric, bv: Numeric, ibv: Numeric) -> Numeric {
+/// `g_bd = IBV / (N * V_T) * exp(-(V_d + BV) / (N * V_T))` for `V_d < -BV`.
+fn breakdown_conductance(v_diode: Numeric, bv: Numeric, ibv: Numeric, n_vt: Numeric) -> Numeric {
     if v_diode < -bv {
-        let breakdown_arg = (v_diode + bv) / bv;
-        -(ibv / bv) * limited_exp(breakdown_arg)
+        let breakdown_arg = -(v_diode + bv) / n_vt;
+        (ibv / n_vt) * limited_exp(breakdown_arg)
     } else {
         Numeric::zero()
     }
@@ -392,8 +394,9 @@ impl DiodeBundle {
         // Reverse breakdown (if parameters are specified)
         let (breakdown_current, breakdown_cond) =
             if let (Some(bv), Some(ibv)) = (self.value.bv, self.value.ibv) {
-                let i = breakdown_current(v_diode, bv, ibv);
-                let g = breakdown_conductance(v_diode, bv, ibv);
+                let n_vt = self.value.n * UT;
+                let i = breakdown_current(v_diode, bv, ibv, n_vt);
+                let g = breakdown_conductance(v_diode, bv, ibv, n_vt);
                 (i, g)
             } else {
                 (Numeric::zero(), Numeric::zero())

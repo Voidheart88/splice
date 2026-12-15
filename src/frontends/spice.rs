@@ -351,41 +351,69 @@ impl SpiceFrontend {
     ) -> Result<(), FrontendError> {
         let mut values = command.into_inner();
 
-        let fstart = crate::models::spice_utils::parse_spice_value(
-            values
-                .next()
-                .ok_or_else(|| FrontendError::ParseError("Missing fstart in .ac command".into()))?
-                .as_str(),
-        )
-        .ok_or_else(|| FrontendError::ParseError("Invalid fstart value".into()))?;
+        // Two accepted orders: standard ngspice `.ac <lin|dec|oct> <points>
+        // <fstart> <fend>` and the legacy `.ac <fstart> <fend> <steps>
+        // [option]`. The first token decides: a mode keyword means the
+        // standard order, a number the legacy order.
+        let first = values
+            .next()
+            .ok_or_else(|| FrontendError::ParseError("Missing .ac arguments".into()))?;
+        let first_str = first.as_str();
+        let standard = ACMode::try_from(first_str).is_ok();
 
-        let fend = crate::models::spice_utils::parse_spice_value(
-            values
-                .next()
-                .ok_or_else(|| FrontendError::ParseError("Missing fend in .ac command".into()))?
-                .as_str(),
-        )
-        .ok_or_else(|| FrontendError::ParseError("Invalid fend value".into()))?;
+        let (fstart, fend, step, mode) = if standard {
+            let mode = ACMode::try_from(first_str)
+                .map_err(|_| FrontendError::ParseError("Invalid AC mode".into()))?;
+            Self::ac_std_values(&mut values, mode)?
+        } else {
+            let fstart = parse_ac_value(first_str, "fstart")?;
+            Self::ac_legacy_values(&mut values, fstart)?
+        };
 
-        let step = values
+        commands.push(SimulationCommand::Ac(fstart, fend, step, mode));
+        Ok(())
+    }
+
+    /// Parse `<points> <fstart> <fend>` after a leading AC mode keyword.
+    fn ac_std_values(
+        values: &mut pest::iterators::Pairs<'_, Rule>,
+        mode: ACMode,
+    ) -> Result<(Numeric, Numeric, usize, ACMode), FrontendError> {
+        let step = Self::ac_steps(values)?;
+        let fstart = Self::ac_value(values)?;
+        let fend = Self::ac_value(values)?;
+        Ok((fstart, fend, step, mode))
+    }
+
+    /// Parse `<fend> <steps> [option]` after a leading fstart value.
+    fn ac_legacy_values(
+        values: &mut pest::iterators::Pairs<'_, Rule>,
+        fstart: Numeric,
+    ) -> Result<(Numeric, Numeric, usize, ACMode), FrontendError> {
+        let fend = Self::ac_value(values)?;
+        let step = Self::ac_steps(values)?;
+        let mode = values.next().map(ac_mode).transpose()?.unwrap_or_default();
+        Ok((fstart, fend, step, mode))
+    }
+
+    /// Parse one `.ac` frequency value from the pair stream.
+    fn ac_value(values: &mut pest::iterators::Pairs<'_, Rule>) -> Result<Numeric, FrontendError> {
+        let pair = values
+            .next()
+            .ok_or_else(|| FrontendError::ParseError("Missing frequency in .ac command".into()))?;
+        parse_ac_value(pair.as_str(), "frequency")
+    }
+
+    /// Parse the `.ac` point count from the pair stream.
+    fn ac_steps(values: &mut pest::iterators::Pairs<'_, Rule>) -> Result<usize, FrontendError> {
+        values
             .next()
             .ok_or_else(|| FrontendError::ParseError("Missing step in .ac command".into()))?
             .as_str()
             .parse::<usize>()
             .map_err(|_| {
                 FrontendError::ParseError("Invalid step value - must be an integer".into())
-            })?;
-
-        let mode = match values.next() {
-            Some(mode) => mode
-                .as_str()
-                .try_into()
-                .map_err(|_| FrontendError::ParseError("Invalid AC mode".into()))?,
-            None => ACMode::default(),
-        };
-
-        commands.push(SimulationCommand::Ac(fstart, fend, step, mode));
-        Ok(())
+            })
     }
 
     fn process_tran(
@@ -422,7 +450,7 @@ impl SpiceFrontend {
     ) -> Result<(), FrontendError> {
         let nodes: Vec<Arc<str>> = option
             .into_inner()
-            .map(|inner| Arc::from(inner.as_str()))
+            .map(|inner| Arc::from(out_target_node(inner.as_str())))
             .collect();
 
         if nodes.is_empty() {
@@ -952,6 +980,31 @@ impl From<pest::error::Error<Rule>> for FrontendError {
     fn from(value: pest::error::Error<Rule>) -> Self {
         Self::ParseError(format!("{value}"))
     }
+}
+
+/// Parse one `.ac` frequency value from its string form.
+fn parse_ac_value(value_str: &str, label: &str) -> Result<Numeric, FrontendError> {
+    crate::models::spice_utils::parse_spice_value(value_str)
+        .ok_or_else(|| FrontendError::ParseError(format!("Invalid {label} value: {value_str}")))
+}
+
+/// Parse an AC mode keyword pair (`lin` / `dec` / `oct`).
+fn ac_mode(pair: pest::iterators::Pair<'_, Rule>) -> Result<ACMode, FrontendError> {
+    pair.as_str()
+        .try_into()
+        .map_err(|_| FrontendError::ParseError("Invalid AC mode".into()))
+}
+
+/// Extract the node name from one `.out` target.
+///
+/// Supports the bare node form (`2`) and the voltage-function form
+/// (`V(2)`).
+fn out_target_node(target: &str) -> &str {
+    target
+        .strip_prefix(['V', 'v'])
+        .and_then(|rest| rest.strip_prefix('('))
+        .and_then(|rest| rest.strip_suffix(')'))
+        .unwrap_or(target)
 }
 
 pub trait ProcessSpiceElement {

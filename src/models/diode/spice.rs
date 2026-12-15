@@ -18,16 +18,15 @@ impl ProcessSpiceElement for DiodeBundle {
         let node0 = parser.parse_node("diode", name, "node0")?;
         let node1 = parser.parse_node("diode", name, "node1")?;
 
-        // Extract model name from remaining token if present
-        let model_name = parser.peek_more().and_then(|model_str| {
-            let model_str = model_str.trim();
-            // If it looks like a model name (not starting with 'd' for inline params)
-            if !model_str.is_empty() && !model_str.to_lowercase().starts_with('d') {
-                Some(Arc::from(model_str))
-            } else {
-                None
-            }
-        });
+        // The trailing token is the model name (ngspice diode syntax:
+        // Dxxx n+ n- mname [area]). Model names conventionally start with
+        // 'D' (DMOD, D1N4148, DZENER, ...), so every non-empty token is
+        // accepted; unknown names simply keep the default parameters.
+        let model_name = parser
+            .peek_more()
+            .map(|model_str| model_str.trim())
+            .filter(|model_str| !model_str.is_empty())
+            .map(Arc::from);
 
         // Create the diode element
         let dio = Self::new(

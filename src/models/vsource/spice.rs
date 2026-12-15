@@ -19,15 +19,29 @@ impl ProcessSpiceElement for VSourceBundle {
         let name = parser.parse_name("voltage source")?;
         let node0 = parser.parse_node("voltage source", name, "node0")?;
         let node1 = parser.parse_node("voltage source", name, "node1")?;
-        let value = parser.parse_value("voltage source", name, "value")?;
 
-        // Parse optional AC value using the helper's optional value parser
-        // SPICE format: Vxxx node+ node- value [AC ac_value]
-        // The AC option is parsed as a compound token "AC <value>"
-        let ac_value = if parser.has_more() {
-            parser.parse_optional_value_with_keyword().transpose()?
+        // SPICE forms: Vxxx n+ n- [DC] value [AC magnitude]
+        // and the pure AC source: Vxxx n+ n- AC magnitude (DC value 0).
+        let (value, ac_value) = if parser
+            .peek_more()
+            .is_some_and(|token| token.to_ascii_lowercase().starts_with("ac"))
+        {
+            // Pure AC source: the DC value defaults to zero.
+            let magnitude = parser
+                .parse_optional_value_with_keyword()
+                .transpose()?
+                .unwrap_or(0.0);
+            (0.0, Some(magnitude))
         } else {
-            None
+            let value = parser.parse_value("voltage source", name, "value")?;
+            // SPICE format: Vxxx node+ node- value [AC ac_value]
+            // The AC option is parsed as a compound token "AC <value>"
+            let ac_value = if parser.has_more() {
+                parser.parse_optional_value_with_keyword().transpose()?
+            } else {
+                None
+            };
+            (value, ac_value)
         };
 
         // Create branch variable

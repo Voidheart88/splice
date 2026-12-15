@@ -152,6 +152,130 @@ Q1 c b 0 QMOD
     assert!((v_b - 0.7).abs() < 0.1, "V(b) should be ~0.7V, got {v_b}");
 }
 
+/// [Regression] Zener diode breakdown clamps the output voltage
+///
+/// **Given** a Zener diode (BV=5.0, IBV=1e-3) reverse-biased through 1k
+///         from a 10V source (netlist: test/zener_diode_test.cir, the
+///         DC sweep form with the `DC` keyword and blank lines)
+/// **When** the OP analysis runs
+/// **Then** the diode node clamps to the breakdown region (4.9V..5.3V)
+///         and the branch current matches Ohm's law across the resistor.
+///         This pins three fixes: the silent SPACE pair that swallowed
+///         the diode model name, the model-type alternation that
+///         consumed the first `.model` parameter, and the breakdown
+///         knee continuity that left load lines without a DC solution.
+#[test]
+fn test_zener_diode_breakdown_clamps() {
+    // Given: Zener circuit from test/zener_diode_test.cir
+    let netlist = r#"
+.model DZENER D (IS=1e-9 N=1.5 BV=5.0 IBV=1e-3)
+
+V1 1 0 DC 10
+R1 1 2 1k
+D1 0 2 DZENER
+.op
+"#;
+
+    // When: simulation runs
+    let sim = create_simulation_from_spice(netlist).expect("parse");
+    let sim = prepare_simulation(sim, false).expect("prepare");
+    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).unwrap();
+    let results = simulator.run().expect("simulate");
+
+    // Then: the diode clamps node 2 around the breakdown voltage.
+    let v2 = get_op_voltage(&results, "2").expect("node 2 should exist");
+    assert!(
+        (4.9..5.3).contains(&v2),
+        "V(2) should clamp near BV=5.0, got {v2}"
+    );
+
+    // And: the branch current magnitude is consistent with the resistor
+    // drop (the MNA branch convention reports current into the source).
+    let i_branch = results
+        .results
+        .iter()
+        .find_map(|r| match r {
+            Sim::Op(vars) => vars.iter().find(|(idx, _)| *idx == 0).map(|(_, v)| v),
+            _ => None,
+        })
+        .expect("branch current should exist");
+    let expected = (10.0 - v2) / 1000.0;
+    assert!(
+        (i_branch.abs() - expected).abs() < 1e-6,
+        "|I(V1)| = {} should match (V1-V2)/R1 = {expected}",
+        i_branch.abs()
+    );
+}
+
+/// [Regression] Reverse-biased diode AC sweep shows the depletion corner
+///
+/// **Given** a 1N4148 reverse-biased at -5V through 1k (netlist:
+///         test/diode_ac_simple.cir - DC keyword + AC magnitude on one
+///         source, `.ac dec` standard order, `.out V(2)`)
+/// **When** the AC sweep runs from 1kHz to 100MHz
+/// **Then** the output is flat at low frequency and rolls off at the
+///         depletion-capacitance corner 1/(2*pi*R1*Cj) ~ 132 MHz
+///         (V(2) stays above 0.99 until 10 MHz and falls below 0.85
+///         at 100 MHz). This pins the pure-AC source form, the standard
+///         `.ac` order and the diode AC linearization.
+#[test]
+fn test_reverse_diode_ac_rolloff() {
+    // Given: reverse-biased diode AC circuit from test/diode_ac_simple.cir
+    let netlist = r#"
+.model D1N4148 D (IS=2.495e-9, RS=0.4755, N=1.679, CJO=1.7e-12, VJ=1.0, M=0.1959, TT=3.03e-9, BV=100, IBV=1e-4)
+
+V1 1 0 DC -5 AC 1
+R1 1 2 1k
+D1 2 0 D1N4148
+
+.ac dec 10 1k 100meg
+.out V(2)
+"#;
+
+    // When: simulation runs
+    let sim = create_simulation_from_spice(netlist).expect("parse");
+    let sim = prepare_simulation(sim, false).expect("prepare");
+    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).unwrap();
+    let results = simulator.run().expect("simulate");
+
+    // Then: extract |V(2)| at 1 kHz and 100 MHz from the AC sweep.
+    let points = results
+        .results
+        .iter()
+        .find_map(|r| match r {
+            Sim::Ac(points) => Some(points),
+            _ => None,
+        })
+        .expect("AC results");
+    let magnitude_at = |freq: f64| {
+        points
+            .iter()
+            .find(|(f, _)| (f - freq).abs() < freq * 0.01)
+            .map(|(_, values)| ac_node_magnitude(values, 2))
+            .unwrap_or_else(|| panic!("frequency {freq} in sweep"))
+    };
+
+    let low = magnitude_at(1000.0);
+    let high = magnitude_at(1.0e8);
+    assert!(
+        low > 0.99,
+        "|V(2)| at 1 kHz should be ~1 (capacitor open), got {low}"
+    );
+    assert!(
+        high < 0.85,
+        "|V(2)| at 100 MHz should roll off past the ~132 MHz corner, got {high}"
+    );
+}
+
+/// Magnitude of one node's complex AC value.
+fn ac_node_magnitude(values: &[(usize, crate::spot::ComplexNumeric)], idx: usize) -> f64 {
+    values
+        .iter()
+        .find(|(i, _)| *i == idx)
+        .map(|(_, v)| v.norm())
+        .expect("node in AC values")
+}
+
 // ============================================================================
 // CRITICAL: VSourcePulse Not Wired
 // ============================================================================

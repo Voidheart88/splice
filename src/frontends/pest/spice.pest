@@ -5,9 +5,9 @@
 // This grammar defines the syntax of the Spice language.
 
 // The whole file is a sequence of directives (elements or commands) separated by newlines.
-// The file may start/end with whitespace.
+// Blank lines between directives are allowed. The file may start/end with whitespace.
 // The parser is case‑insensitive.
-SPICE = { SOI ~ NEWLINE* ~ (_COMMENT | DIRECTIVE)* ~ NEWLINE* ~ WHITE_SPACE* ~ EOI }
+SPICE = { SOI ~ NEWLINE* ~ (_COMMENT | DIRECTIVE | NEWLINE)* ~ WHITE_SPACE* ~ EOI }
 
 // -------------------------------------------------------------------------------------------------
 // A directive: either an element definition or a simulation command
@@ -28,7 +28,9 @@ _COMMENT = { "*" ~ (!("\n") ~ ANY)* ~ ("\n" | EOI) }
 ELEMENT_NAME = { ASCII_ALPHANUMERIC* }
 
 // Horizontal whitespace only - never crosses a line boundary.
-SPACE = { " " | "\t" }
+// Silent: the SPACE pair must not pollute the element token stream
+// (the diode's optional model name is read via pair peeking).
+SPACE = _{ " " | "\t" }
 
 // A Node
 NODE = { ASCII_ALPHANUMERIC+}
@@ -80,15 +82,26 @@ ELEMENT = {
 // -------------------------------------------------------------------------------------------------
 // Voltage source – ordinary DC/AC
 // Syntax: V1 0 1 5 ac 100
+//         V1 0 1 DC 5            (ngspice DC keyword form)
+//         V1 0 1 AC 1            (pure AC source, DC value defaults to 0)
 // -------------------------------------------------------------------------------------------------
 ELE_VSOURCE = {
     ^"v" 
     ~ ELEMENT_NAME ~ WHITE_SPACE+ 
     ~ NODE ~ WHITE_SPACE+ 
     ~ NODE ~ WHITE_SPACE+ 
-    ~ VALUE 
+    ~ _VSOURCE_DC_VALUE
     ~ (WHITE_SPACE+ ~ SOURCE_AC_OPTION)? ~ WHITE_SPACE*
 }
+
+// DC value of a voltage source: an optional silent `DC` keyword before a
+// plain value, or the pure-AC form `AC magnitude` (DC value 0). The rule
+// is silent so the VALUE / VSOURCE_AC_ONLY pairs surface directly.
+_VSOURCE_DC_VALUE = _{
+    _DC_KEYWORD? ~ (VALUE | VSOURCE_AC_ONLY)
+}
+_DC_KEYWORD = _{ ^"dc" ~ WHITE_SPACE+ }
+VSOURCE_AC_ONLY = { ^"ac" ~ WHITE_SPACE+ ~ VALUE }
 
 // -------------------------------------------------------------------------------------------------
 // Voltage source – sinusoidal
@@ -301,13 +314,25 @@ CMD_DC_OPTIONAL_SRC = {
 CMD_DC_SRC = { ASCII_ALPHANUMERIC+ }
 
 // AC Simulation -----------------------------------------------------------------------------------
-// .ac <StartFreq> <EndFreq> <Steps> [<Option>]
+// Standard ngspice order: .ac <lin|dec|oct> <points> <fstart> <fend>
+// Legacy order (kept for compatibility): .ac <fstart> <fend> <steps> [lin|dec|oct]
 // 
-CMD_AC = {
+CMD_AC = { 
     ^".ac" ~ WHITE_SPACE+ 
+    ~ (_CMD_AC_STD | _CMD_AC_LEGACY) ~ WHITE_SPACE*
+}
+// Silent wrappers: the option/steps/fstart/fend pairs surface directly
+// so the command processing reads them positionally.
+_CMD_AC_STD = _{
+    CMD_AC_OPTION ~ WHITE_SPACE+ 
+    ~ CMD_AC_STEPS ~ WHITE_SPACE+ 
     ~ CMD_AC_FSTART ~ WHITE_SPACE+ 
+    ~ CMD_AC_FEND
+}
+_CMD_AC_LEGACY = _{
+    CMD_AC_FSTART ~ WHITE_SPACE+ 
     ~ CMD_AC_FEND ~ WHITE_SPACE+ 
-    ~ CMD_AC_STEPS ~ (WHITE_SPACE+ ~ CMD_AC_OPTION?)? ~ WHITE_SPACE*
+    ~ CMD_AC_STEPS ~ (WHITE_SPACE+ ~ CMD_AC_OPTION)?
 }
 
 CMD_AC_FSTART = { VALUE }
@@ -319,7 +344,10 @@ CMD_TRAN = { ^".tran" ~ WHITE_SPACE+ ~ VALUE ~ WHITE_SPACE+ ~ VALUE }
 
 // Misc commands
 CMD_INCLUDE = { ^".include" ~ WHITE_SPACE+ ~ (ASCII_ALPHANUMERIC | ".")+ }
-CMD_OUT     = { ^".out" ~ WHITE_SPACE+ ~ NODE+ ~ ((WHITE_SPACE+ ~ NODE+)+ | WHITE_SPACE*) }
+CMD_OUT     = { ^".out" ~ WHITE_SPACE+ ~ OUT_TARGET ~ ((WHITE_SPACE+ ~ OUT_TARGET)+ | WHITE_SPACE*) }
+
+// One output target: a bare node name or the voltage-function form V(node).
+OUT_TARGET  = { NODE ~ ("(" ~ NODE ~ ")")? }
 
 // Options command - supports GMIN and RSHUNT
 // Syntax: .options gmin=<value> rshunt=<value>
@@ -340,11 +368,16 @@ CMD_OPTIONS_RSHUNT = { ^"rshunt" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
 CMD_MODEL = {
     ^".model" ~ WHITE_SPACE+ 
     ~ ELEMENT_NAME ~ WHITE_SPACE+ 
-    ~ (^"D" | ^"NPN" | ^"PNP" | ^"NJF" | ^"PJF" | ^"SW" | ^"CSW" | ^"NMOS" | ^"PMOS") ~ WHITE_SPACE* 
+    ~ MODEL_TYPE ~ WHITE_SPACE* 
     ~ ^"(" ~ WHITE_SPACE* 
     ~ MODEL_PARAM ~ (WHITE_SPACE* ~ ","? ~ WHITE_SPACE* ~ MODEL_PARAM)* 
     ~ WHITE_SPACE* ~ ^")"
 }
+
+// The model type keyword. A named rule (not an inline alternation) so it
+// emits a pair - otherwise the model-type lookup consumes the first
+// MODEL_PARAM and the first parameter (typically IS) is silently dropped.
+MODEL_TYPE = { ^"D" | ^"NPN" | ^"PNP" | ^"NJF" | ^"PJF" | ^"SW" | ^"CSW" | ^"NMOS" | ^"PMOS" }
 MODEL_PARAM = {
     // Diode parameters
     MODEL_PAR_IS | MODEL_PAR_N | MODEL_PAR_BV | MODEL_PAR_IBV | MODEL_PAR_RS
