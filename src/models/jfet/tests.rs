@@ -154,7 +154,7 @@ fn test_jfet_conductances() {
 
 #[test]
 fn test_jfet_model_resolution() {
-    use crate::frontends::spice::ModelParams;
+    use crate::frontends::spice::{ModelParams, ModelType};
     use std::collections::HashMap;
 
     let mut jfet = create_test_jfet(ChannelType::NChannel);
@@ -167,10 +167,8 @@ fn test_jfet_model_resolution() {
     models.insert(
         "NJF".to_string(),
         ModelParams {
-            model_type: "NJF".to_string(),
-            is: 1e-14,
-            n: 1.0,
-            extra: params,
+            model_type: ModelType::Nfet,
+            params,
         },
     );
 
@@ -183,7 +181,7 @@ fn test_jfet_model_resolution() {
 
 #[test]
 fn test_pjf_model_resolution() {
-    use crate::frontends::spice::ModelParams;
+    use crate::frontends::spice::{ModelParams, ModelType};
     use std::collections::HashMap;
 
     let mut jfet = create_test_jfet(ChannelType::NChannel);
@@ -196,10 +194,8 @@ fn test_pjf_model_resolution() {
     models.insert(
         "PJF".to_string(),
         ModelParams {
-            model_type: "PJF".to_string(),
-            is: 1e-14,
-            n: 1.0,
-            extra: params,
+            model_type: ModelType::Pfet,
+            params,
         },
     );
 

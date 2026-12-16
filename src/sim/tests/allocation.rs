@@ -4,6 +4,7 @@
 //! test harness runs tests in parallel, so a shared counter would be racy).
 //! The hot paths must not allocate once their buffers are warm.
 
+// `unsafe` is required by the counting allocator's `unsafe impl GlobalAlloc`.
 #![allow(unsafe_code)]
 
 use std::alloc::{GlobalAlloc, Layout, System};

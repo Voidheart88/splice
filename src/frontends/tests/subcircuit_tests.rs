@@ -177,9 +177,9 @@ fn test_subcircuit_with_parameters() {
     assert_eq!(subckt.elements.len(), 1);
 
     let elem = &subckt.elements[0];
-    assert_eq!(elem.elem_type, "D");
-    assert_eq!(elem.name, "D1");
-    assert_eq!(elem.value, "1N4148");
+    assert_eq!(elem.elem_type.as_ref(), "D");
+    assert_eq!(elem.name.as_ref(), "D1");
+    assert_eq!(elem.value.as_ref(), "1N4148");
 }
 
 #[test]

@@ -47,12 +47,13 @@ pub struct SpiceParser;
 /// An element within a subcircuit.
 #[derive(Debug, Clone)]
 pub struct SubCircuitElement {
-    pub elem_type: String,
-    pub name: String,
+    pub elem_type: Arc<str>,
+    pub name: Arc<str>,
     pub node_pos: usize,
     pub node_neg: usize,
-    pub value: String,
-    pub params: Vec<String>,
+    pub value: Arc<str>,
+    /// Trailing tokens of the element line (currently parsed but unused).
+    pub params: Vec<Arc<str>>,
 }
 
 /// A subcircuit definition.
@@ -63,13 +64,52 @@ pub struct SubCircuit {
     pub elements: Vec<SubCircuitElement>,
 }
 
-/// Model parameters from .model directive
+
+/// Device family of a `.model` directive.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ModelType {
+    Diode,
+    Npn,
+    Pnp,
+    Nmos,
+    Pmos,
+    Nfet,
+    Pfet,
+    Sw,
+    Csw,
+}
+
+impl ModelType {
+    /// Parse the SPICE model type keyword (case-insensitive).
+    pub fn from_spice(token: &str) -> Option<Self> {
+        match token.to_ascii_uppercase().as_str() {
+            "D" => Some(Self::Diode),
+            "NPN" => Some(Self::Npn),
+            "PNP" => Some(Self::Pnp),
+            "NMOS" => Some(Self::Nmos),
+            "PMOS" => Some(Self::Pmos),
+            "NJF" => Some(Self::Nfet),
+            "PJF" => Some(Self::Pfet),
+            "SW" => Some(Self::Sw),
+            "CSW" => Some(Self::Csw),
+            _ => None,
+        }
+    }
+}
+
+/// Model parameters from a `.model` directive.
+///
+/// The parameters stay an untyped name→value bag at the parser boundary:
+/// each device bundle's `resolve_model` picks the entries it understands
+/// and ignores the rest. [`ModelType`] says which device family the
+/// directive describes.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ModelParams {
-    pub model_type: String, // "D", "NPN", "PNP", "NMOS", "PMOS"
-    pub is: Numeric,
-    pub n: Numeric,
-    pub extra: HashMap<String, Numeric>,
+    /// The device family named by the directive (`D`, `NPN`, `NMOS`, ...).
+    pub model_type: ModelType,
+    /// Every `name=value` parameter, keyed by its lowercase SPICE name
+    /// (e.g. `"is"`, `"bf"`, `"cjo"`).
+    pub params: HashMap<String, Numeric>,
 }
 
 /// Accumulated state while walking a SPICE netlist.
@@ -539,33 +579,26 @@ impl SpiceFrontend {
             .as_str()
             .to_string();
 
-        // Get model type (D, NPN, PNP, NMOS, PMOS)
-        let model_type = inner
+        // Get model type (D, NPN, PNP, NMOS, PMOS, NJF, PJF, SW, CSW)
+        let model_type_str = inner
             .next()
             .ok_or_else(|| {
                 FrontendError::ParseError("Missing model type in .model directive".into())
             })?
             .as_str()
-            .to_uppercase();
+            .to_string();
+        let model_type = ModelType::from_spice(&model_type_str).ok_or_else(|| {
+            FrontendError::ParseError(format!("Unknown model type: {model_type_str}"))
+        })?;
 
         // Parse parameters from remaining tokens
-        let mut is = Numeric::from(1e-14); // Default IS
-        let mut n = Numeric::from(1.0); // Default N
-        let mut extra = HashMap::new();
+        let mut params = HashMap::new();
 
         inner.for_each(|param| {
-            self.parse_spice_model_param(param, &mut is, &mut n, &mut extra);
+            self.parse_spice_model_param(param, &mut params);
         });
 
-        models.insert(
-            model_name,
-            ModelParams {
-                model_type,
-                is,
-                n,
-                extra,
-            },
-        );
+        models.insert(model_name, ModelParams { model_type, params });
         Ok(())
     }
 
@@ -599,37 +632,15 @@ impl SpiceFrontend {
         Ok(())
     }
 
-    /// Parse a single SPICE model parameter and update IS, N, or extra parameters.
-    fn parse_spice_model_param(
-        &self,
-        param: Pair<Rule>,
-        is: &mut Numeric,
-        n: &mut Numeric,
-        extra: &mut HashMap<String, Numeric>,
-    ) {
+    /// Parse a single SPICE model parameter into the parameter bag.
+    fn parse_spice_model_param(&self, param: Pair<Rule>, params: &mut HashMap<String, Numeric>) {
         let param_str = param.as_str();
-        let param_lower = param_str.to_lowercase();
 
-        // Parse IS=<value>
-        if param_lower.starts_with("is=") {
-            let value_str = param_str[3..].trim();
-            if let Some(value) = parse_spice_value(value_str) {
-                *is = value;
-            }
-        }
-        // Parse N=<value>
-        else if param_lower.starts_with("n=") {
-            let value_str = param_str[2..].trim();
-            if let Some(value) = parse_spice_value(value_str) {
-                *n = value;
-            }
-        }
-        // Parse all other parameters as extra (BV, IBV, RS, CJO, VJ, M, TT, etc.)
-        else if let Some(eq_pos) = param_str.find('=') {
+        if let Some(eq_pos) = param_str.find('=') {
             let param_name = param_str[..eq_pos].trim().to_lowercase();
             let value_str = param_str[eq_pos + 1..].trim();
             if let Some(value) = parse_spice_value(value_str) {
-                extra.insert(param_name, value);
+                params.insert(param_name, value);
             }
         }
     }
@@ -712,12 +723,13 @@ impl SpiceFrontend {
     fn parse_subckt_element_line(line: &str) -> Option<SubCircuitElement> {
         let tokens: Vec<&str> = line.split_whitespace().collect();
         let (name, rest) = tokens.split_first()?;
-        let elem_type: String = name
-            .chars()
-            .take_while(|c| c.is_alphabetic())
-            .collect::<String>()
-            .to_ascii_uppercase();
-        if !SUBCKT_ELEMENT_TYPES.contains(&elem_type.as_str()) {
+        let elem_type: Arc<str> = Arc::from(
+            name.chars()
+                .take_while(|c| c.is_alphabetic())
+                .collect::<String>()
+                .to_ascii_uppercase(),
+        );
+        if !SUBCKT_ELEMENT_TYPES.contains(&elem_type.as_ref()) {
             return None;
         }
         let [node_pos, node_neg, tail @ ..] = rest else {
@@ -726,11 +738,11 @@ impl SpiceFrontend {
         let (value, params) = tail.split_first().map_or(("", &[][..]), |(v, p)| (*v, p));
         Some(SubCircuitElement {
             elem_type,
-            name: (*name).to_string(),
+            name: Arc::from(*name),
             node_pos: node_pos.parse().ok()?,
             node_neg: node_neg.parse().ok()?,
-            value: value.to_string(),
-            params: params.iter().map(|p| (*p).to_string()).collect(),
+            value: Arc::from(value),
+            params: params.iter().map(|p| Arc::from(*p)).collect(),
         })
     }
 
@@ -826,7 +838,7 @@ impl SpiceFrontend {
         // Parse SPICE value with suffix (k, M, m, u, n, p, etc.)
         let val: Numeric = Self::parse_spice_value(&elem.value);
 
-        let element = match elem.elem_type.as_str() {
+        let element = match elem.elem_type.as_ref() {
             "R" => Element::Resistor(ResistorBundle::new(uname_arc, n_pos_var, n_neg_var, val)),
             "C" => Element::Capacitor(CapacitorBundle::new(uname_arc, n_pos_var, n_neg_var, val)),
             "L" => Element::Inductor(InductorBundle::new(uname_arc, n_pos_var, n_neg_var, val)),

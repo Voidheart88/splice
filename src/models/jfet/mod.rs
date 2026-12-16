@@ -11,7 +11,7 @@ mod tests;
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use crate::frontends::spice::ModelParams;
+use crate::frontends::spice::{ModelParams, ModelType};
 use crate::models::Variable;
 use crate::models::triples::StampIndices;
 use crate::spot::Numeric;
@@ -176,38 +176,38 @@ impl Jfet0Bundle {
             && let Some(model_params) = model_registry.get(model_name.as_ref())
         {
             // Set channel type from model type
-            if model_params.model_type.eq_ignore_ascii_case("PJF") {
+            if model_params.model_type == ModelType::Pfet {
                 self.channel = ChannelType::PChannel;
             } else {
                 self.channel = ChannelType::NChannel; // Default to NJF
             }
 
             // Extract JFET parameters
-            if let Some(beta) = model_params.extra.get("beta").copied() {
+            if let Some(beta) = model_params.params.get("beta").copied() {
                 self.options.beta = beta;
             }
-            if let Some(vto) = model_params.extra.get("vto").copied() {
+            if let Some(vto) = model_params.params.get("vto").copied() {
                 self.options.vto = vto;
             }
-            if let Some(lambda) = model_params.extra.get("lambda").copied() {
+            if let Some(lambda) = model_params.params.get("lambda").copied() {
                 self.options.lambda = lambda;
             }
-            if let Some(is) = model_params.extra.get("is").copied() {
+            if let Some(is) = model_params.params.get("is").copied() {
                 self.options.is = is;
             }
-            if let Some(n) = model_params.extra.get("n").copied() {
+            if let Some(n) = model_params.params.get("n").copied() {
                 self.options.n = n;
             }
-            if let Some(pb) = model_params.extra.get("pb").copied() {
+            if let Some(pb) = model_params.params.get("pb").copied() {
                 self.options.pb = pb;
             }
-            if let Some(cgd) = model_params.extra.get("cgd").copied() {
+            if let Some(cgd) = model_params.params.get("cgd").copied() {
                 self.options.cgd = cgd;
             }
-            if let Some(cgs) = model_params.extra.get("cgs").copied() {
+            if let Some(cgs) = model_params.params.get("cgs").copied() {
                 self.options.cgs = cgs;
             }
-            if let Some(fc) = model_params.extra.get("fc").copied() {
+            if let Some(fc) = model_params.params.get("fc").copied() {
                 self.options.fc = fc;
             }
         }

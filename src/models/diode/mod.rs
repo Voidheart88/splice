@@ -534,55 +534,59 @@ impl DiodeBundle {
         if let Some(model_name) = &self.model_name
             && let Some(model_params) = model_registry.get(model_name.as_ref())
         {
-            self.value.is = model_params.is;
-            self.value.n = model_params.n;
-            // Extract breakdown parameters from extra parameters if present
-            if let Some(bv) = model_params.extra.get("bv").copied() {
+            if let Some(is) = model_params.params.get("is").copied() {
+                self.value.is = is;
+            }
+            if let Some(n) = model_params.params.get("n").copied() {
+                self.value.n = n;
+            }
+            // Extract breakdown parameters from the parameter bag if present
+            if let Some(bv) = model_params.params.get("bv").copied() {
                 self.value.bv = Some(bv);
             }
-            if let Some(ibv) = model_params.extra.get("ibv").copied() {
+            if let Some(ibv) = model_params.params.get("ibv").copied() {
                 self.value.ibv = Some(ibv);
             }
             // Extract junction capacitance parameters
-            if let Some(cjo) = model_params.extra.get("cjo").copied() {
+            if let Some(cjo) = model_params.params.get("cjo").copied() {
                 self.value.cjo = cjo;
             }
-            if let Some(vj) = model_params.extra.get("vj").copied() {
+            if let Some(vj) = model_params.params.get("vj").copied() {
                 self.value.vj = vj;
             }
-            if let Some(m) = model_params.extra.get("m").copied() {
+            if let Some(m) = model_params.params.get("m").copied() {
                 self.value.m = m;
             }
-            if let Some(tt) = model_params.extra.get("tt").copied() {
+            if let Some(tt) = model_params.params.get("tt").copied() {
                 self.value.tt = tt;
             }
             // Extract temperature parameters
-            if let Some(eg) = model_params.extra.get("eg").copied() {
+            if let Some(eg) = model_params.params.get("eg").copied() {
                 self.value.eg = eg;
             }
-            if let Some(xti) = model_params.extra.get("xti").copied() {
+            if let Some(xti) = model_params.params.get("xti").copied() {
                 self.value.xti = xti;
             }
             // Extract high-injection parameters
-            if let Some(ikf) = model_params.extra.get("ikf").copied() {
+            if let Some(ikf) = model_params.params.get("ikf").copied() {
                 self.value.ikf = Some(ikf);
             }
             // Extract recombination parameters
-            if let Some(isr) = model_params.extra.get("isr").copied() {
+            if let Some(isr) = model_params.params.get("isr").copied() {
                 self.value.isr = Some(isr);
             }
-            if let Some(nr) = model_params.extra.get("nr").copied() {
+            if let Some(nr) = model_params.params.get("nr").copied() {
                 self.value.nr = nr;
             }
             // Extract noise parameters (stored for future noise analysis)
-            if let Some(kf) = model_params.extra.get("kf").copied() {
+            if let Some(kf) = model_params.params.get("kf").copied() {
                 self.value.kf = Some(kf);
             }
-            if let Some(af) = model_params.extra.get("af").copied() {
+            if let Some(af) = model_params.params.get("af").copied() {
                 self.value.af = Some(af);
             }
             // Nominal temperature is a SPICE model parameter given in Celsius.
-            if let Some(tnom_celsius) = model_params.extra.get("tnom").copied() {
+            if let Some(tnom_celsius) = model_params.params.get("tnom").copied() {
                 self.value.tnom = tnom_celsius + CELSIUS_OFFSET;
             }
         }

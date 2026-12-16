@@ -490,6 +490,12 @@ Splice currently implements **basic models** with 2-4 parameters each, while ngs
 These were inline FIXME/TODO comments in the source; `scripts/ci.py` now
 rejects new markers, so open work is tracked here instead.
 
+- [ ] **Typed per-device model parameters** - `frontends::spice::ModelParams`
+  still carries an untyped `params: HashMap<String, Numeric>` bag that each
+  device's `resolve_model` interprets by string key. Split it into per-device
+  payloads (e.g. `ModelParams::Diode(DiodeModelParams)`, `::Bjt(BjtModelParams)`,
+  ...) so unknown or misplaced parameters are rejected at the model boundary
+  instead of being silently ignored.
 - [x] **Network frontend/backend placement** - DONE (2026-12-16): the legacy
   two-process network mode was dropped; `NetworkFrontend`/`NetworkBackend`
   were deleted and network operation lives only in `src/network/mod.rs`

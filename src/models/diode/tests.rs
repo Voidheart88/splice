@@ -1,4 +1,5 @@
 use super::*;
+use crate::frontends::spice::ModelType;
 use crate::spot::TEMP_NOMINAL;
 
 /// [DiodeBundle] Create a new diode bundle and verify its properties mutation coverage
@@ -261,16 +262,16 @@ fn test_model_resolution_with_breakdown() {
     );
 
     let mut models = HashMap::new();
-    let mut extra = HashMap::new();
-    extra.insert("bv".to_string(), 5.6);
-    extra.insert("ibv".to_string(), 1e-3);
+    let mut params = HashMap::new();
+    params.insert("bv".to_string(), 5.6);
+    params.insert("ibv".to_string(), 1e-3);
+    params.insert("is".to_string(), 1e-9);
+    params.insert("n".to_string(), 1.5);
     models.insert(
         "DZENER".to_string(),
         ModelParams {
-            model_type: "D".to_string(),
-            is: 1e-9,
-            n: 1.5,
-            extra,
+            model_type: ModelType::Diode,
+            params,
         },
     );
 
@@ -418,16 +419,16 @@ fn test_model_resolution_with_recombination() {
     );
 
     let mut models = HashMap::new();
-    let mut extra = HashMap::new();
-    extra.insert("isr".to_string(), 1e-8);
-    extra.insert("nr".to_string(), 2.0);
+    let mut params = HashMap::new();
+    params.insert("isr".to_string(), 1e-8);
+    params.insert("nr".to_string(), 2.0);
+    params.insert("is".to_string(), 1e-14);
+    params.insert("n".to_string(), 1.0);
     models.insert(
         "DREC".to_string(),
         ModelParams {
-            model_type: "D".to_string(),
-            is: 1e-14,
-            n: 1.0,
-            extra,
+            model_type: ModelType::Diode,
+            params,
         },
     );
 

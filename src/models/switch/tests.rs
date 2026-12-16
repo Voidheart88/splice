@@ -87,7 +87,7 @@ fn test_switch_conductances() {
 
 #[test]
 fn test_switch_model_resolution() {
-    use crate::frontends::spice::ModelParams;
+    use crate::frontends::spice::{ModelParams, ModelType};
     use std::collections::HashMap;
 
     let mut sw = create_test_switch();
@@ -102,10 +102,8 @@ fn test_switch_model_resolution() {
     models.insert(
         "SW".to_string(),
         ModelParams {
-            model_type: "SW".to_string(),
-            is: 1e-14,
-            n: 1.0,
-            extra: params,
+            model_type: ModelType::Sw,
+            params,
         },
     );
 

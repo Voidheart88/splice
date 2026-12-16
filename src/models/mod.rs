@@ -179,7 +179,6 @@ pub use self::vsource::VSourceBundle;
 pub use self::vsource_pulse::VSourcePulseBundle;
 pub use self::vsource_sine::VSourceSinBundle;
 pub use self::vsource_step::VSourceStepBundle;
-
 pub use self::bjt::Bjt0Bundle;
 pub use self::bjt::Bjt1Bundle;
 pub use self::jfet::Jfet0Bundle;

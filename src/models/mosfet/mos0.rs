@@ -3,7 +3,7 @@ use std::sync::Arc;
 use num::{Complex, Zero};
 
 use super::super::*;
-use crate::frontends::spice::ModelParams;
+use crate::frontends::spice::{ModelParams, ModelType};
 
 /// Maximum Jacobian entries of one MOSFET: 3 channel blocks x 4 plus 5
 /// capacitance blocks x 4.
@@ -260,46 +260,46 @@ impl Mos0Bundle {
         };
 
         // Polarity from the model type
-        self.options.channel = if model_params.model_type.eq_ignore_ascii_case("PMOS") {
+        self.options.channel = if model_params.model_type == ModelType::Pmos {
             ChannelType::PChannel
         } else {
             ChannelType::NChannel
         };
 
         // Core DC parameters
-        let extra = &model_params.extra;
-        if let Some(vto) = extra.get("vto").copied() {
+        let params = &model_params.params;
+        if let Some(vto) = params.get("vto").copied() {
             self.options.vt0 = vto;
         }
-        if let Some(kp) = extra.get("kp").copied() {
+        if let Some(kp) = params.get("kp").copied() {
             self.options.kp = kp;
         }
-        if let Some(lambda) = extra.get("lambda").copied() {
+        if let Some(lambda) = params.get("lambda").copied() {
             self.options.lambda = Some(lambda);
         }
-        if let Some(level) = extra.get("level").copied() {
+        if let Some(level) = params.get("level").copied() {
             self.options.level = level;
         }
 
         // Geometry
-        if let Some(length) = extra.get("l").copied() {
+        if let Some(length) = params.get("l").copied() {
             self.options.length = length;
         }
-        if let Some(width) = extra.get("w").copied() {
+        if let Some(width) = params.get("w").copied() {
             self.options.width = width;
         }
 
         // Body effect and capacitances
-        if let Some(gamma) = extra.get("gamma").copied() {
+        if let Some(gamma) = params.get("gamma").copied() {
             self.options.gamma = Some(gamma);
         }
-        if let Some(phi) = extra.get("phi").copied() {
+        if let Some(phi) = params.get("phi").copied() {
             self.options.phi = phi;
         }
-        if let Some(theta) = extra.get("theta").copied() {
+        if let Some(theta) = params.get("theta").copied() {
             self.options.theta = Some(theta);
         }
-        if let Some(delta) = extra.get("delta").copied() {
+        if let Some(delta) = params.get("delta").copied() {
             self.options.delta = Some(delta);
         }
     }

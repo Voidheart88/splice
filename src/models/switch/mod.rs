@@ -121,23 +121,23 @@ impl SwBundle {
         if let Some(model_name) = &self.model_name
             && let Some(model_params) = model_registry.get(model_name.as_ref())
         {
-            if let Some(ron) = model_params.extra.get("ron").copied() {
+            if let Some(ron) = model_params.params.get("ron").copied() {
                 self.options.on_resistance = ron;
             }
-            if let Some(roff) = model_params.extra.get("roff").copied() {
+            if let Some(roff) = model_params.params.get("roff").copied() {
                 self.options.off_resistance = roff;
             }
             // VT/VH (ngspice standard) takes precedence over VON/VOFF (legacy)
-            if let Some(von) = model_params.extra.get("von").copied() {
+            if let Some(von) = model_params.params.get("von").copied() {
                 self.options.vt = von;
             }
-            if let Some(voff) = model_params.extra.get("voff").copied() {
+            if let Some(voff) = model_params.params.get("voff").copied() {
                 self.options.vh = voff.abs();
             }
-            if let Some(vt) = model_params.extra.get("vt").copied() {
+            if let Some(vt) = model_params.params.get("vt").copied() {
                 self.options.vt = vt;
             }
-            if let Some(vh) = model_params.extra.get("vh").copied() {
+            if let Some(vh) = model_params.params.get("vh").copied() {
                 self.options.vh = vh;
             }
         }
@@ -307,30 +307,30 @@ impl CswBundle {
         if let Some(model_name) = &self.model_name
             && let Some(model_params) = model_registry.get(model_name.as_ref())
         {
-            if let Some(ron) = model_params.extra.get("ron").copied() {
+            if let Some(ron) = model_params.params.get("ron").copied() {
                 self.options.on_resistance = ron;
             }
-            if let Some(roff) = model_params.extra.get("roff").copied() {
+            if let Some(roff) = model_params.params.get("roff").copied() {
                 self.options.off_resistance = roff;
             }
             // VT/VH (ngspice standard) takes precedence over ION/IOFF (legacy)
-            if let Some(ion) = model_params.extra.get("ion").copied() {
+            if let Some(ion) = model_params.params.get("ion").copied() {
                 self.options.vt = ion;
             }
-            if let Some(ioff) = model_params.extra.get("ioff").copied() {
+            if let Some(ioff) = model_params.params.get("ioff").copied() {
                 self.options.vh = ioff.abs();
             }
-            if let Some(vt) = model_params.extra.get("vt").copied() {
+            if let Some(vt) = model_params.params.get("vt").copied() {
                 self.options.vt = vt;
             }
-            if let Some(vh) = model_params.extra.get("vh").copied() {
+            if let Some(vh) = model_params.params.get("vh").copied() {
                 self.options.vh = vh;
             }
             // IT/IH (ngspice CSW threshold/hysteresis current)
-            if let Some(it) = model_params.extra.get("it").copied() {
+            if let Some(it) = model_params.params.get("it").copied() {
                 self.options.vt = it;
             }
-            if let Some(ih) = model_params.extra.get("ih").copied() {
+            if let Some(ih) = model_params.params.get("ih").copied() {
                 self.options.vh = ih.abs();
             }
         }

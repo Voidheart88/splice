@@ -2,7 +2,7 @@
 use std::sync::Arc;
 
 use super::super::*;
-use crate::frontends::spice::ModelParams;
+use crate::frontends::spice::{ModelParams, ModelType};
 use crate::models::spice_utils::limited_exp;
 use crate::models::terminal_utils::match_three_terminal;
 use crate::spot::BJT_MIN_JUNCTION_VOLTAGE;
@@ -431,128 +431,128 @@ impl Bjt0Bundle {
             && let Some(model_params) = model_registry.get(model_name.as_ref())
         {
             // Set transistor type from model type
-            if model_params.model_type == "PNP" {
+            if model_params.model_type == ModelType::Pnp {
                 self.value.transistor_type = TransistorType::Pnp;
             } else {
                 self.value.transistor_type = TransistorType::Npn;
             }
 
             // Extract DC transport model parameters
-            if let Some(bf) = model_params.extra.get("bf").copied() {
+            if let Some(bf) = model_params.params.get("bf").copied() {
                 self.value.beta = bf;
             }
-            if let Some(br) = model_params.extra.get("br").copied() {
+            if let Some(br) = model_params.params.get("br").copied() {
                 self.value.br = br;
             }
-            if let Some(nf) = model_params.extra.get("nf").copied() {
+            if let Some(nf) = model_params.params.get("nf").copied() {
                 self.value.n = nf;
             }
-            if let Some(nr) = model_params.extra.get("nr").copied() {
+            if let Some(nr) = model_params.params.get("nr").copied() {
                 self.value.nr = nr;
             }
-            if let Some(vaf) = model_params.extra.get("vaf").copied() {
+            if let Some(vaf) = model_params.params.get("vaf").copied() {
                 self.value.early_voltage = vaf;
             }
-            if let Some(var) = model_params.extra.get("var").copied() {
+            if let Some(var) = model_params.params.get("var").copied() {
                 self.value.var = var;
             }
             // Extract high-current parameters
-            if let Some(ikf) = model_params.extra.get("ikf").copied() {
+            if let Some(ikf) = model_params.params.get("ikf").copied() {
                 self.value.ikf = Some(ikf);
             }
-            if let Some(ikr) = model_params.extra.get("ikr").copied() {
+            if let Some(ikr) = model_params.params.get("ikr").copied() {
                 self.value.ikr = Some(ikr);
             }
             // Extract ohmic resistances
-            if let Some(rb) = model_params.extra.get("rb").copied() {
+            if let Some(rb) = model_params.params.get("rb").copied() {
                 self.value.rb = Some(rb);
             }
-            if let Some(rbm) = model_params.extra.get("rbm").copied() {
+            if let Some(rbm) = model_params.params.get("rbm").copied() {
                 self.value.rb = Some(rbm); // Use rbm as minimum rb
             }
-            if let Some(re) = model_params.extra.get("re").copied() {
+            if let Some(re) = model_params.params.get("re").copied() {
                 self.value.re = Some(re);
             }
-            if let Some(rc) = model_params.extra.get("rc").copied() {
+            if let Some(rc) = model_params.params.get("rc").copied() {
                 self.value.rc = Some(rc);
             }
             // Extract P1 leakage parameters
-            if let Some(ise) = model_params.extra.get("ise").copied() {
+            if let Some(ise) = model_params.params.get("ise").copied() {
                 self.value.ise = Some(ise);
             }
-            if let Some(isc) = model_params.extra.get("isc").copied() {
+            if let Some(isc) = model_params.params.get("isc").copied() {
                 self.value.isc = Some(isc);
             }
-            if let Some(ne) = model_params.extra.get("ne").copied() {
+            if let Some(ne) = model_params.params.get("ne").copied() {
                 self.value.ne = ne;
             }
-            if let Some(nc) = model_params.extra.get("nc").copied() {
+            if let Some(nc) = model_params.params.get("nc").copied() {
                 self.value.nc = nc;
             }
             // Extract P1 junction capacitance parameters
-            if let Some(cje) = model_params.extra.get("cje").copied() {
+            if let Some(cje) = model_params.params.get("cje").copied() {
                 self.value.cje = Some(cje);
             }
-            if let Some(cjc) = model_params.extra.get("cjc").copied() {
+            if let Some(cjc) = model_params.params.get("cjc").copied() {
                 self.value.cjc = Some(cjc);
             }
-            if let Some(vje) = model_params.extra.get("vje").copied() {
+            if let Some(vje) = model_params.params.get("vje").copied() {
                 self.value.vje = vje;
             }
-            if let Some(vjc) = model_params.extra.get("vjc").copied() {
+            if let Some(vjc) = model_params.params.get("vjc").copied() {
                 self.value.vjc = vjc;
             }
-            if let Some(mje) = model_params.extra.get("mje").copied() {
+            if let Some(mje) = model_params.params.get("mje").copied() {
                 self.value.mje = mje;
             }
-            if let Some(mjc) = model_params.extra.get("mjc").copied() {
+            if let Some(mjc) = model_params.params.get("mjc").copied() {
                 self.value.mjc = mjc;
             }
             // Extract transit time parameters
-            if let Some(tf) = model_params.extra.get("tf").copied() {
+            if let Some(tf) = model_params.params.get("tf").copied() {
                 self.value.tf = Some(tf);
             }
-            if let Some(tr) = model_params.extra.get("tr").copied() {
+            if let Some(tr) = model_params.params.get("tr").copied() {
                 self.value.tr = Some(tr);
             }
             // Extract P2 temperature parameters
-            if let Some(xti) = model_params.extra.get("xti").copied() {
+            if let Some(xti) = model_params.params.get("xti").copied() {
                 self.value.xti = xti;
             }
-            if let Some(eg) = model_params.extra.get("eg").copied() {
+            if let Some(eg) = model_params.params.get("eg").copied() {
                 self.value.eg = eg;
             }
-            if let Some(tnom) = model_params.extra.get("tnom").copied() {
+            if let Some(tnom) = model_params.params.get("tnom").copied() {
                 self.value.tnom = tnom;
             }
             // Extract P2 bias-dependent transit time parameters
-            if let Some(xtf) = model_params.extra.get("xtf").copied() {
+            if let Some(xtf) = model_params.params.get("xtf").copied() {
                 self.value.xtf = Some(xtf);
             }
-            if let Some(vtf) = model_params.extra.get("vtf").copied() {
+            if let Some(vtf) = model_params.params.get("vtf").copied() {
                 self.value.vtf = Some(vtf);
             }
-            if let Some(itf) = model_params.extra.get("itf").copied() {
+            if let Some(itf) = model_params.params.get("itf").copied() {
                 self.value.itf = Some(itf);
             }
-            if let Some(ptf) = model_params.extra.get("ptf").copied() {
+            if let Some(ptf) = model_params.params.get("ptf").copied() {
                 self.value.ptf = Some(ptf);
             }
             // Extract P2 noise parameters
-            if let Some(kf) = model_params.extra.get("kf").copied() {
+            if let Some(kf) = model_params.params.get("kf").copied() {
                 self.value.kf = Some(kf);
             }
-            if let Some(af) = model_params.extra.get("af").copied() {
+            if let Some(af) = model_params.params.get("af").copied() {
                 self.value.af = Some(af);
             }
             // Extract P2 substrate capacitance parameters
-            if let Some(cjs) = model_params.extra.get("cjs").copied() {
+            if let Some(cjs) = model_params.params.get("cjs").copied() {
                 self.value.cjs = Some(cjs);
             }
-            if let Some(mjs) = model_params.extra.get("mjs").copied() {
+            if let Some(mjs) = model_params.params.get("mjs").copied() {
                 self.value.mjs = mjs;
             }
-            if let Some(vjs) = model_params.extra.get("vjs").copied() {
+            if let Some(vjs) = model_params.params.get("vjs").copied() {
                 self.value.vjs = vjs;
             }
         }
