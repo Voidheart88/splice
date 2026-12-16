@@ -28,10 +28,6 @@ criterion_group!(
     hashmap_benches,
     bench_hashmap_insert,
     bench_hashmap_get_mut,
-    bench_nohash_insert,
-    bench_nohash_get_mut,
-    bench_fxhash_insert,
-    bench_fxhash_get_mut,
 );
 
 criterion_group!(model_benches, models_benchmark_group,);
