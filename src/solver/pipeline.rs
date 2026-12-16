@@ -48,6 +48,7 @@ impl SolverInput {
     }
 
     /// Get the number of variables
+    #[cfg(test)]
     pub fn num_variables(&self) -> usize {
         self.simulation.num_variables()
     }

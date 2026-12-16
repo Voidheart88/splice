@@ -27,7 +27,9 @@
 
 use crate::FrontendError;
 use crate::frontends::Simulation;
-use crate::models::{Element, Variable};
+use crate::models::Element;
+#[cfg(test)]
+use crate::models::Variable;
 use crate::sim::autotune::analyze_circuit_and_suggest_settings;
 use crate::sim::options::SimulationOption;
 use log::{error, info};
@@ -50,11 +52,13 @@ impl PreparedSimulation {
     }
 
     /// The MNA variables of the prepared simulation.
+    #[cfg(test)]
     pub fn variables(&self) -> &[Variable] {
         &self.0.variables
     }
 
     /// The number of MNA variables.
+    #[cfg(test)]
     pub fn num_variables(&self) -> usize {
         self.0.variables.len()
     }

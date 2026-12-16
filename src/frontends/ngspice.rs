@@ -77,6 +77,7 @@ impl NgspiceFrontend {
     /// Returns [`FrontendError::ParseError`] for invalid ngspice syntax or
     /// unresolved `{expressions}`, and propagates SPICE errors for the
     /// normalized deck.
+    #[cfg(test)]
     pub fn parse_ngspice_code(code: &str) -> Result<Simulation, FrontendError> {
         Self::parse_ngspice_code_at(code, "")
     }

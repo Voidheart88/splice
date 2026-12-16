@@ -1,7 +1,7 @@
 //! Tests for terminal utility functions
 
 use crate::models::terminal_utils::{
-    combine_triples, match_three_terminal, match_two_terminal, single_conductance,
+    match_three_terminal, match_two_terminal,
 };
 
 /// Test match_two_terminal with both terminals present
@@ -132,37 +132,4 @@ fn test_three_terminal_first_second() {
         .build();
     // Then: the 'first_second' closure should be invoked
     assert_eq!(result, "First & Second: 0, 1");
-}
-
-/// Test single_conductance helper
-///
-/// **Given** a node index and conductance value
-/// **When** single_conductance() is called
-/// **Then** a single triple should be returned
-#[test]
-fn test_single_conductance() {
-    // Given: a node index and conductance value
-    // When: single_conductance() is called
-    let single = single_conductance(0, 5.0);
-    // Then: a single triple should be returned
-    assert_eq!(single, [(0, 0, 5.0)]);
-}
-
-/// Test combine_triples utility
-///
-/// **Given** multiple arrays of triples
-/// **When** combine_triples() is called
-/// **Then** all triples should be concatenated
-#[test]
-fn test_combine_triples() {
-    // Given: multiple arrays of triples
-    let t1 = [(0, 0, 1.0), (1, 1, 1.0)];
-    let t2 = [(0, 1, -1.0)];
-    // When: combine_triples() is called
-    let combined = combine_triples(&[&t1, &t2]);
-    // Then: all triples should be concatenated
-    assert_eq!(combined.len(), 3);
-    assert_eq!(combined[0], (0, 0, 1.0));
-    assert_eq!(combined[1], (1, 1, 1.0));
-    assert_eq!(combined[2], (0, 1, -1.0));
 }

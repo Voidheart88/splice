@@ -110,6 +110,7 @@ pub struct SpiceFrontend {
 impl SpiceFrontend {
     /// Create a Simulation directly from SPICE code string for benchmarking
     /// This avoids the overhead of creating temporary files
+    #[cfg(any(test, feature = "bench-internals"))]
     pub fn parse_spice_code(spice_code: &str) -> Result<Simulation, FrontendError> {
         Self::parse_spice_code_at(spice_code, "")
     }

@@ -18,11 +18,10 @@ use thiserror::Error;
 pub use faer::FaerSolver;
 pub use faer_sparse::FaerSparseSolver;
 pub use nalgebra::NalgebraSolver;
-pub use pipeline::{SolverInput, SolverOutput};
 pub use rsparse::RSparseSolver;
 pub use selector::{SolverSelectionStrategy, SolverSelector};
 pub use splice_solver::SpliceSolver;
-pub use system::{LinearSystem, PatternReady, SolverState, Uninitialized};
+pub use system::{LinearSystem, PatternReady, SolverState};
 
 use crate::spot::{ComplexNumeric, Numeric};
 

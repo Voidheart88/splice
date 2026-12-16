@@ -1,12 +1,12 @@
 mod csv;
 mod html;
-mod pipeline;
+pub mod pipeline;
 mod plot;
 mod raw;
 
 pub use csv::CsvBackend;
 pub use html::HtmlBackend;
-pub use pipeline::{Metadata, OutputData, prepare_output};
+pub use pipeline::{OutputData, prepare_output};
 pub use plot::PlotBackend;
 pub use raw::RawBackend;
 
@@ -95,7 +95,7 @@ pub enum Backends {
 ///
 /// # Example
 ///
-/// ```no_run
+/// ```ignore
 /// use splice::backends::{Backend, OutputData, BackendError};
 ///
 /// // Implement backend trait

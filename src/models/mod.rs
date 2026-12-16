@@ -71,7 +71,7 @@
 //!
 //! For advanced configuration, construct bundles directly:
 //!
-//! ```rust
+//! ```ignore
 //! use splice::models::{Element, ResistorBundle};
 //! use std::sync::Arc;
 //!

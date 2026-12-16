@@ -22,7 +22,7 @@ use std::path::Path;
 /// SVG files in specified output directory
 ///
 /// # Example
-/// ```no_run
+/// ```ignore
 /// use splice::backends::PlotBackend;
 /// use splice::backends::OutputData;
 ///

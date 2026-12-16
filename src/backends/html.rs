@@ -14,7 +14,7 @@ use crate::backends::plot::PlotBackend;
 /// HTML files with embedded SVG plots in specified output directory
 ///
 /// # Example
-/// ```no_run
+/// ```ignore
 /// use splice::backends::HtmlBackend;
 /// use splice::backends::OutputData;
 ///

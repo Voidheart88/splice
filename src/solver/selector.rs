@@ -8,6 +8,7 @@ pub enum SolverSelectionStrategy {
     /// Automatically select the best solver based on circuit size
     Automatic,
     /// Use sparse solver for large circuits, dense for small
+    #[allow(dead_code)] // exercised by tests; runtime selection happens in the pipeline
     Hybrid,
 }
 
@@ -27,6 +28,7 @@ impl SolverSelector {
     }
 
     /// Create a new solver selector with custom threshold
+    #[allow(dead_code)] // exercised by tests; runtime selection happens in the pipeline
     pub const fn with_threshold(strategy: SolverSelectionStrategy, threshold: usize) -> Self {
         Self {
             strategy,
@@ -35,6 +37,7 @@ impl SolverSelector {
     }
 
     /// Select the appropriate solver based on circuit size
+    #[allow(dead_code)] // exercised by tests; runtime selection happens in the pipeline
     pub fn select_solver(&self, vars: usize) -> Result<Box<dyn Solver>, SolverError> {
         match self.strategy {
             SolverSelectionStrategy::Automatic => self.select_best_solver(vars),
@@ -46,6 +49,7 @@ impl SolverSelector {
     }
 
     /// Select the best solver based on performance data
+    #[allow(dead_code)] // exercised by tests; runtime selection happens in the pipeline
     fn select_best_solver(&self, vars: usize) -> Result<Box<dyn Solver>, SolverError> {
         // Based on our performance testing:
         // - Small circuits (<10 vars): Nalgebra is fastest

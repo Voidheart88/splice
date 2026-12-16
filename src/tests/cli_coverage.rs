@@ -156,7 +156,7 @@ fn test_serde_frontend_fails_with_invalid_yaml() {
 ///   (tests success path to contrast with error paths)
 #[test]
 fn test_serde_frontend_succeeds_with_valid_yaml() {
-    use crate::Frontend;
+    use crate::frontends::Frontend;
     use crate::frontends::serde::{SerdeFormat, SerdeFrontend};
     use std::io::Write;
 

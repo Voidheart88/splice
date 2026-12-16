@@ -39,46 +39,47 @@
 
 // Public API module
 pub mod api;
+pub use api::*;
 
-// CLI definition - public for the binary
-pub mod cli;
+// CLI runner - the binary only needs `run`
+mod runner;
+pub use runner::run;
 
 // Unified pipeline error type
-pub mod error;
+pub(crate) mod error;
 
-// Internal modules - public for CLI but hidden from docs
-#[doc(hidden)]
-pub mod backends;
-#[doc(hidden)]
-pub mod frontends;
-#[doc(hidden)]
-pub mod models;
-#[doc(hidden)]
-pub mod network;
-#[doc(hidden)]
-pub mod sim;
-#[doc(hidden)]
-pub mod solver;
-pub mod spot;
+// Internal modules - not reachable from outside the crate.
+pub(crate) mod backends;
+pub(crate) mod cli;
+pub(crate) mod network;
 
 // Crate-private common vocabulary
 pub(crate) mod prelude;
 
-// Re-export the minimal public API
-pub use api::*;
-pub use error::SpliceError;
-pub use models::Element;
-pub use spot::ComplexNumeric;
-pub use spot::Numeric;
-pub use spot::{ELE_CHRG, KB, TEMP, UT};
+/// Declare an internal module that is `pub` only for the benchmark binaries.
+///
+/// The benchmarks are external crates (`harness = false`) that are built with
+/// the `bench-internals` feature, so they can only see the internals when the
+/// feature is enabled - the default build keeps everything crate-private.
+macro_rules! bench_visible_module {
+    ($($name:ident),+ $(,)?) => {
+        $(
+            #[cfg(not(feature = "bench-internals"))]
+            pub(crate) mod $name;
 
-// Internal re-exports - hidden from docs
-#[doc(hidden)]
-pub use backends::{Backend, BackendError};
-#[doc(hidden)]
-pub use frontends::{Frontend, FrontendError};
-#[doc(hidden)]
-pub use models::Variable;
+            #[cfg(feature = "bench-internals")]
+            #[doc(hidden)]
+            pub mod $name;
+        )+
+    };
+}
+
+bench_visible_module!(frontends, models, sim, solver, spot);
+
+// Crate-internal re-exports: the modules refer to `crate::X` for these.
+pub(crate) use backends::BackendError;
+pub(crate) use frontends::FrontendError;
+pub(crate) use models::Variable;
 
 use crate::prelude::*;
 
@@ -93,7 +94,7 @@ use crate::prelude::*;
 ///
 /// # Example
 ///
-/// ```no_run
+/// ```ignore
 /// use splice::{run_sim_for_benchmark, solver::FaerSolver, frontends::Simulation};
 ///
 /// // let sim: Simulation = /* ... */;
@@ -120,7 +121,7 @@ pub fn run_sim_for_benchmark<T: Solver>(sim: Simulation) -> Result<(), String> {
 ///
 /// # Example
 ///
-/// ```no_run
+/// ```ignore
 /// use splice::{run_sim_with_results, solver::FaerSolver, frontends::Simulation};
 ///
 /// // let sim: Simulation = /* ... */;

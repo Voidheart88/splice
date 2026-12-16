@@ -119,7 +119,9 @@ use crate::sim::newton_armijo::NewtonArmijo;
 
 // Re-export for convenience
 pub use commands::SimulationCommand;
-pub use options::{IntegrationMethodEnum, SimulationOption, SimulationOptions};
+pub use options::SimulationOptions;
+#[cfg(feature = "bench-internals")]
+pub use options::{IntegrationMethodEnum, SimulationOption};
 pub use preparation::PreparedSimulation;
 // Note: NewtonArmijo and ArmijoParameters are now pub(crate) - internal only
 

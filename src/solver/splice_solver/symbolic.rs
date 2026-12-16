@@ -25,6 +25,10 @@ pub struct SymbolicAnalysis {
     pub q: Vec<usize>,
     /// Elimination tree: `parent[i]` = next node in column `i`'s dependency
     /// chain. `-1` for roots. Foundation of the sparse left-looking solve.
+    ///
+    /// Computed and tested, but the numeric kernel does not exploit it yet
+    /// (see `notes/sparse-lu-design.md`).
+    #[allow(dead_code)]
     pub parent: Vec<isize>,
     /// Number of nonzeros in L (upper bound from symbolic analysis).
     pub lnz: usize,

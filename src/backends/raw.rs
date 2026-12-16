@@ -47,7 +47,7 @@
 //! ```
 //!
 //! # Example
-//! ```no_run
+//! ```ignore
 //! use splice::backends::RawBackend;
 //! use splice::backends::OutputData;
 //!
@@ -79,7 +79,7 @@ use std::path::PathBuf;
 /// - Data: f64 values in little-endian
 ///
 /// # Example
-/// ```no_run
+/// ```ignore
 /// use splice::backends::RawBackend;
 /// use splice::backends::OutputData;
 ///

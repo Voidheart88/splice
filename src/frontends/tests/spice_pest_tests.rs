@@ -1,8 +1,8 @@
 use std::sync::Arc;
 
 use crate::{
-    Frontend, Simulation,
-    frontends::{DiodeBundle, ResistorBundle, VSourceBundle},
+    Simulation,
+    frontends::{DiodeBundle, Frontend, ResistorBundle, VSourceBundle},
     models::{Element, ISourceBundle, Unit, Variable},
     sim::commands::{ACMode, SimulationCommand},
     sim::options::SimulationOption,

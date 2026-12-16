@@ -1018,7 +1018,8 @@ R1 1 0 1000
 /// **Then** the output carries the sweep parameter and sweep values
 #[test]
 fn test_dc_output_has_sweep_metadata() {
-    use crate::backends::{Metadata, prepare_output};
+    use crate::backends::pipeline::Metadata;
+    use crate::backends::prepare_output;
 
     // Given: a resistor driven by a swept voltage source
     let netlist = r#"
@@ -1089,7 +1090,7 @@ R1 1 0 1000.0
 #[test]
 fn test_yaml_frontend() {
     // Given: YAML circuit definition file
-    use crate::Frontend;
+    use crate::frontends::Frontend;
     use crate::frontends::serde::{SerdeFormat, SerdeFrontend};
 
     let frontend =

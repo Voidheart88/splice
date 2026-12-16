@@ -6,7 +6,7 @@
 //!
 //! # Usage
 //!
-//! ```no_run
+//! ```ignore
 //! use splice::models::terminal_utils::{match_two_terminal, match_three_terminal};
 //!
 //! // For 2-terminal devices (diode)
@@ -20,40 +20,6 @@
 //! ```
 
 use num::Zero;
-
-/// Configuration for a two-terminal device (diode)
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum TwoTerminalConfig {
-    /// Both terminals connected
-    Both(usize, usize),
-    /// Only first terminal connected (anode)
-    First(usize),
-    /// Only second terminal connected (cathode)
-    Second(usize),
-    /// No terminals connected
-    None,
-}
-
-/// Configuration for a three-terminal device (BJT, MOSFET)
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ThreeTerminalConfig {
-    /// All three terminals connected
-    All(usize, usize, usize),
-    /// First and second connected, third grounded
-    FirstSecond(usize, usize),
-    /// First and third connected, second grounded
-    FirstThird(usize, usize),
-    /// Second and third connected, first grounded
-    SecondThird(usize, usize),
-    /// Only first terminal connected
-    First(usize),
-    /// Only second terminal connected
-    Second(usize),
-    /// Only third terminal connected
-    Third(usize),
-    /// No terminals connected
-    None,
-}
 
 /// Match terminal configuration for a two-terminal device
 ///
@@ -254,42 +220,4 @@ pub fn symmetric_conductance_pairs<N: Copy + Zero + std::ops::Neg<Output = N>>(
     g: N,
 ) -> [(usize, usize, N); 4] {
     [(t1, t1, g), (t2, t2, g), (t1, t2, -g), (t2, t1, -g)]
-}
-
-/// Helper to create a single-terminal conductance
-///
-/// Creates the pattern: [(t, t, g)]
-///
-/// # Arguments
-/// * `t` - Terminal index
-/// * `g` - Conductance value
-///
-/// # Returns
-/// Array of 1 triple
-pub const fn single_conductance<N: Copy>(t: usize, g: N) -> [(usize, usize, N); 1] {
-    [(t, t, g)]
-}
-
-/// Helper to create a default conductance for unconnected terminals
-///
-/// Returns zero conductance to maintain matrix structure
-///
-/// # Arguments
-/// * `t` - Terminal index
-///
-/// # Returns
-/// Array of 1 triple with zero conductance
-pub fn default_conductance<N: Copy + Zero>(t: usize) -> [(usize, usize, N); 1] {
-    single_conductance(t, N::zero())
-}
-
-/// Combine multiple triple arrays into a Vec
-///
-/// # Arguments
-/// * `arrays` - Slice of triple arrays
-///
-/// # Returns
-/// Vec containing all triples
-pub fn combine_triples<N: Copy>(arrays: &[&[(usize, usize, N)]]) -> Vec<(usize, usize, N)> {
-    arrays.iter().flat_map(|arr| arr.iter().copied()).collect()
 }

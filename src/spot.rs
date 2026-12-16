@@ -18,10 +18,6 @@ pub const NUMERIC_TEN: Numeric = 10.0;
 /// Pi
 pub const NUMERIC_PI: Numeric = std::f64::consts::PI;
 
-/// Default timestep for transient simulation
-#[doc(hidden)]
-pub const DEFAULT_TIMESTEP: Numeric = 1e-6;
-
 /// Autotune timestep divisor (fraction of smallest time constant)
 #[doc(hidden)]
 pub(crate) const AUTOTUNE_TIMESTEP_DIVISOR: Numeric = 20.0;

@@ -5,7 +5,7 @@ pub mod serde;
 pub(crate) mod spice;
 pub(crate) mod spice_parser_helpers;
 
-pub use frontend_utils::{VariableBuilder, build_simulation, validate_unique_elements};
+pub use frontend_utils::validate_unique_elements;
 
 use std::collections::HashMap;
 use std::io;
@@ -298,6 +298,7 @@ pub(crate) fn get_variable(
 /// Public function to create a Simulation from SPICE code for benchmarking
 /// This provides access to the SpiceParser for external benchmarks
 /// Parses directly from string without creating temporary files
+#[cfg(any(test, feature = "bench-internals"))]
 #[doc(hidden)]
 pub fn create_simulation_from_spice(spice_code: &str) -> Result<Simulation, FrontendError> {
     use crate::frontends::spice::SpiceFrontend;

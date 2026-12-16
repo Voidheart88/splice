@@ -483,37 +483,6 @@ fn generate_complex_entries(
 //Opens some Methods for Testing reasons
 #[cfg(test)]
 impl RSparseSolver {
-    /// Set matrix element with bounds checking and error logging
-    fn set_matrix_element(
-        matrix: &mut [Vec<Numeric>],
-        row: usize,
-        col: isize,
-        val: Numeric,
-        index: usize,
-        m: usize,
-        n: usize,
-    ) {
-        if row < m && col < n as isize {
-            matrix[row][col as usize] = val;
-        } else {
-            log::error!(
-                "Index out of bounds detected for element at index {index} (row={row}, col={col}, dims={m}x{n}). Skipping.",
-            );
-        }
-    }
-
-    /// Print a single matrix row in formatted style
-    fn print_matrix_row(row_data: &[Numeric], n: usize) {
-        print!("[");
-        row_data.iter().take(n).enumerate().for_each(|(col, val)| {
-            print!("{:>8.2}", val);
-            if col < n - 1 {
-                print!(", ");
-            }
-        });
-        println!("]");
-    }
-
     /// Returns the length of the vector `b_vec`.
     pub fn b_vec_len(&self) -> usize {
         self.b_vec.len()
@@ -541,11 +510,6 @@ impl RSparseSolver {
         (!matching.is_empty()).then(|| matching.iter().sum())
     }
 
-    /// Returns a mutable reference to the matrix entries `a_entries`.
-    pub fn a_entries_mut(&mut self) -> &mut Vec<(usize, usize, Numeric)> {
-        &mut self.a_entries
-    }
-
     /// Returns a reference to the vector `b_vec`.
     pub fn b_vec(&self) -> &Vec<Numeric> {
         &self.b_vec
@@ -562,34 +526,8 @@ impl RSparseSolver {
     }
 
     /// Returns a reference to the vector `cplx_b_vec`.
-    pub fn cplx_b_vec(&self) -> &Vec<Numeric> {
-        &self.cplx_b_vec
-    }
-
-    /// Returns a reference to the vector `cplx_b_vec`.
     pub fn sprs(&self) -> &Sprs<Numeric> {
         &self.sprs
     }
 
-    pub fn print_matrix_from_trpl(triple: Trpl<Numeric>) {
-        let m = triple.m;
-        let n = triple.n;
-        let p = triple.p;
-        let i = triple.i;
-        let x = triple.x;
-
-        let mut matrix = vec![vec![0.0; n]; m];
-        i.iter()
-            .zip(p.iter())
-            .zip(x.iter())
-            .enumerate()
-            .for_each(|(k, ((&row, &col), &val))| {
-                Self::set_matrix_element(&mut matrix, row, col, val, k, m, n);
-            });
-
-        // Print the matrix in a formatted way.
-        matrix.iter().take(m).for_each(|row_data| {
-            Self::print_matrix_row(row_data, n);
-        });
-    }
 }
