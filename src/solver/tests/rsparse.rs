@@ -24,7 +24,7 @@ fn init_solver() {
 
     let b_vector = [1.0, 2.0, 3.0];
 
-    let mut solver = RSparseSolver::new(3).unwrap();
+    let mut solver = RSparseSolver::new(3).expect("construction");
 
     a_matrix.iter().for_each(|trpl| solver.insert_a(trpl));
     b_vector
@@ -62,7 +62,7 @@ fn init_solver_cplx() {
         ComplexNumeric { re: 3.0, im: 0.0 },
     ];
 
-    let mut solver = RSparseSolver::new(3).unwrap();
+    let mut solver = RSparseSolver::new(3).expect("construction");
 
     a_matrix.iter().for_each(|trpl| solver.insert_cplx_a(trpl));
     b_vector
@@ -86,7 +86,7 @@ fn solve_small() {
 
     let b_vector = [7.0, 3.0];
 
-    let mut solver = RSparseSolver::new(3).unwrap();
+    let mut solver = RSparseSolver::new(3).expect("construction");
 
     a_matrix.iter().for_each(|trpl| solver.insert_a(trpl));
     b_vector
@@ -116,7 +116,7 @@ fn solve_small_2() {
 
     let b_vector_elements = [3.0, 1.0];
 
-    let mut solver = RSparseSolver::new(2).unwrap();
+    let mut solver = RSparseSolver::new(2).expect("construction");
 
     a_matrix_elements
         .iter()
@@ -159,7 +159,7 @@ fn solve_no_solution() {
     let a_matrix_elements = [(0, 0, 1.0), (0, 1, 1.0), (1, 0, 1.0), (1, 1, 1.0)];
     let b_vector_elements = [3.0, 5.0];
 
-    let mut solver = RSparseSolver::new(2).unwrap();
+    let mut solver = RSparseSolver::new(2).expect("construction");
 
     a_matrix_elements
         .iter()
@@ -188,7 +188,7 @@ fn solve_infinite_solutions_dependent() {
     let a_matrix_elements = [(0, 0, 1.0), (0, 1, 1.0), (1, 0, 2.0), (1, 1, 2.0)];
 
     let b_vector_elements = [3.0, 6.0];
-    let mut solver = RSparseSolver::new(2).unwrap();
+    let mut solver = RSparseSolver::new(2).expect("construction");
 
     a_matrix_elements
         .iter()
@@ -225,7 +225,7 @@ fn solve_complex_small_wo_imag() {
         ComplexNumeric { re: 3.0, im: 0.0 },
     ];
 
-    let mut solver = RSparseSolver::new(2).unwrap();
+    let mut solver = RSparseSolver::new(2).expect("construction");
 
     a_matrix.iter().for_each(|trpl| solver.insert_cplx_a(trpl));
     b_vector
@@ -253,7 +253,7 @@ fn insert_add_a() {
     // Given: initial matrix values and additional insertions at same positions
     let a_matrix_elements = [(0, 0, 1.0), (0, 1, 2.0), (1, 0, 3.0), (1, 1, 4.0)];
 
-    let mut solver = RSparseSolver::new(2).unwrap();
+    let mut solver = RSparseSolver::new(2).expect("construction");
 
     a_matrix_elements
         .iter()
@@ -268,10 +268,10 @@ fn insert_add_a() {
     println!("{:?}", solver.a_entries());
 
     // Then: they should be accumulated to 5.0 each
-    assert_eq!(solver.a_entry(0usize, 0usize).unwrap(), 5.0);
-    assert_eq!(solver.a_entry(1usize, 0usize).unwrap(), 5.0);
-    assert_eq!(solver.a_entry(0usize, 1usize).unwrap(), 5.0);
-    assert_eq!(solver.a_entry(1usize, 1usize).unwrap(), 5.0);
+    assert_eq!(solver.a_entry(0usize, 0usize).expect("a_entry"), 5.0);
+    assert_eq!(solver.a_entry(1usize, 0usize).expect("a_entry"), 5.0);
+    assert_eq!(solver.a_entry(0usize, 1usize).expect("a_entry"), 5.0);
+    assert_eq!(solver.a_entry(1usize, 1usize).expect("a_entry"), 5.0);
 }
 
 /// Test RSparseSolver with small electrical circuit system
@@ -285,7 +285,7 @@ fn solve_small_electrical() {
     let a_matrix = [(0, 0, 1.0 / 10.0), (0, 1, 1.0), (1, 0, 1.0), (1, 1, 0.0)];
     let b_vector = [0.0, 10.0];
 
-    let mut solver = RSparseSolver::new(3).unwrap();
+    let mut solver = RSparseSolver::new(3).expect("construction");
 
     a_matrix.iter().for_each(|trpl| solver.insert_a(trpl));
     b_vector
@@ -312,7 +312,7 @@ fn solve_small_electrical() {
 #[test]
 fn insert_after_solve() {
     // Given: a system that is solved, then re-inserted with same values
-    let mut solver = RSparseSolver::new(2).unwrap();
+    let mut solver = RSparseSolver::new(2).expect("construction");
 
     solver.insert_a(&(0, 0, 1.0));
     solver.insert_a(&(0, 1, 1.0));
@@ -321,7 +321,7 @@ fn insert_after_solve() {
     solver.insert_b(&(0, 3.0));
     solver.insert_b(&(1, 1.0));
 
-    let solution_0 = solver.solve().unwrap().to_vec();
+    let solution_0 = solver.solve().expect("solve").to_vec();
 
     solver.insert_a(&(0, 0, 1.0));
     solver.insert_a(&(0, 1, 1.0));
@@ -331,7 +331,7 @@ fn insert_after_solve() {
     solver.insert_b(&(1, 1.0));
 
     // When: solve() is called twice
-    let solution_1 = solver.solve().unwrap().to_vec();
+    let solution_1 = solver.solve().expect("solve").to_vec();
 
     // Then: both solutions should be identical
     assert_eq!(solution_0, solution_1)
@@ -345,7 +345,7 @@ fn insert_after_solve() {
 #[test]
 fn insert_after_solve2() {
     // Given: a system solved, then re-inserted with an extra value at (0,0)
-    let mut solver = RSparseSolver::new(2).unwrap();
+    let mut solver = RSparseSolver::new(2).expect("construction");
 
     solver.insert_a(&(0, 0, 1.0));
     solver.insert_a(&(0, 1, 1.0));
@@ -354,7 +354,7 @@ fn insert_after_solve2() {
     solver.insert_b(&(0, 3.0));
     solver.insert_b(&(1, 1.0));
 
-    let solution_0 = solver.solve().unwrap().to_vec();
+    let solution_0 = solver.solve().expect("solve").to_vec();
 
     solver.insert_a(&(0, 0, 1.0));
     solver.insert_a(&(0, 0, 1.0));
@@ -365,7 +365,7 @@ fn insert_after_solve2() {
     solver.insert_b(&(1, 1.0));
 
     // When: solve() is called twice
-    let solution_1 = solver.solve().unwrap().to_vec();
+    let solution_1 = solver.solve().expect("solve").to_vec();
 
     // Then: the solutions should differ
     assert!(solution_0 != solution_1)
@@ -379,7 +379,7 @@ fn insert_after_solve2() {
 #[test]
 fn insert_after_solve3() {
     // Given: a system with multiple solve/insert cycles
-    let mut solver = RSparseSolver::new(2).unwrap();
+    let mut solver = RSparseSolver::new(2).expect("construction");
 
     solver.insert_a(&(0, 0, 1.0));
     solver.insert_a(&(0, 1, 1.0));
@@ -388,7 +388,7 @@ fn insert_after_solve3() {
     solver.insert_b(&(0, 3.0));
     solver.insert_b(&(1, 1.0));
 
-    let solution_0 = solver.solve().unwrap().to_vec();
+    let solution_0 = solver.solve().expect("solve").to_vec();
 
     solver.insert_a(&(0, 0, 1.0));
     solver.insert_a(&(0, 0, 1.0));
@@ -398,7 +398,7 @@ fn insert_after_solve3() {
     solver.insert_b(&(0, 3.0));
     solver.insert_b(&(1, 1.0));
 
-    let _ = solver.solve().unwrap().to_vec();
+    let _ = solver.solve().expect("solve").to_vec();
 
     solver.insert_a(&(0, 0, 1.0));
     solver.insert_a(&(0, 1, 1.0));
@@ -408,7 +408,7 @@ fn insert_after_solve3() {
     solver.insert_b(&(1, 1.0));
 
     // When: the original values are restored and solved again
-    let solution_2 = solver.solve().unwrap().to_vec();
+    let solution_2 = solver.solve().expect("solve").to_vec();
     // Then: the solution should match the original
     assert_eq!(solution_0, solution_2)
 }
@@ -421,7 +421,7 @@ fn insert_after_solve3() {
 #[test]
 fn test_build_from_entries_basic() {
     // Given: a solver with 4 matrix entries
-    let mut solver = RSparseSolver::new(3).unwrap();
+    let mut solver = RSparseSolver::new(3).expect("construction");
     solver.insert_a(&(0, 0, 1.0));
     solver.insert_a(&(1, 1, 2.0));
     solver.insert_a(&(2, 0, 3.0));
@@ -447,7 +447,7 @@ fn test_build_from_entries_basic() {
 #[test]
 fn test_build_from_entries_empty() {
     // Given: a solver with no entries
-    let mut solver = RSparseSolver::new(0).unwrap();
+    let mut solver = RSparseSolver::new(0).expect("construction");
     // When: build_from_entries() is called
     solver.build_from_entries();
 
@@ -468,7 +468,7 @@ fn test_build_from_entries_empty() {
 #[test]
 fn test_build_from_entries_single_element() {
     // Given: a solver with a single entry at (5, 7)
-    let mut solver = RSparseSolver::new(7).unwrap();
+    let mut solver = RSparseSolver::new(7).expect("construction");
     solver.insert_a(&(5usize, 7usize, 100.0f64));
     // When: build_from_entries() is called
     solver.build_from_entries();
@@ -492,7 +492,7 @@ pub fn rsparse_solve() {
     // Given: a randomly generated solvable 10x10 system
     const SIZE: usize = 10;
     let (a_mat, b_vec, x_vec) = generate_solvable_system(SIZE, 0.5);
-    let mut solver = RSparseSolver::new(SIZE).unwrap();
+    let mut solver = RSparseSolver::new(SIZE).expect("construction");
 
     a_mat.iter().enumerate().for_each(|(idx, row)| {
         row.iter().enumerate().for_each(|(idy, val)| {
@@ -505,7 +505,7 @@ pub fn rsparse_solve() {
     });
 
     // When: the solver solves the system
-    let solution = solver.solve().unwrap();
+    let solution = solver.solve().expect("solve");
 
     // Then: the solution should match expected within tolerances
     // Use relaxed tolerances to avoid flaky failures
@@ -535,7 +535,7 @@ pub fn rsparse_solve() {
 #[test]
 pub fn rsparse_update_sprs() {
     // Given: a solver with diagonal entries
-    let mut solver = RSparseSolver::new(3).unwrap();
+    let mut solver = RSparseSolver::new(3).expect("construction");
     solver.insert_a(&(0, 0, 1.0));
     solver.insert_a(&(1, 1, 1.0));
     solver.insert_a(&(2, 2, 1.0));
@@ -559,7 +559,7 @@ pub fn rsparse_update_sprs() {
 #[test]
 pub fn rsparse_update_b_vec() {
     // Given: a solver with b vector entries
-    let mut solver = RSparseSolver::new(3).unwrap();
+    let mut solver = RSparseSolver::new(3).expect("construction");
     solver.insert_b(&(0, 1.0));
     solver.insert_b(&(1, 2.0));
     solver.insert_b(&(2, 3.0));
@@ -579,7 +579,7 @@ pub fn rsparse_update_b_vec() {
 #[test]
 fn insert_after_solve_test() {
     // Given: a system that is solved and re-inserted
-    let mut solver = RSparseSolver::new(2).unwrap();
+    let mut solver = RSparseSolver::new(2).expect("construction");
 
     solver.insert_a(&(0, 0, 1.0));
     solver.insert_a(&(0, 1, 1.0));
@@ -591,7 +591,7 @@ fn insert_after_solve_test() {
     println!("a_entries: {:?}", solver.a_entries());
     println!("b_vec: {:?}", solver.b_vec());
     println!("x_vec: {:?}", solver.x_vec());
-    let solution_0 = solver.solve().unwrap().to_vec();
+    let solution_0 = solver.solve().expect("solve").to_vec();
     println!("a_entries: {:?}", solver.a_entries());
     println!("b_vec: {:?}", solver.b_vec());
     println!("x_vec: {:?}", solver.x_vec());
@@ -604,7 +604,7 @@ fn insert_after_solve_test() {
     solver.insert_b(&(1, 1.0));
 
     // When: solve() is called multiple times
-    let solution_1 = solver.solve().unwrap().to_vec();
+    let solution_1 = solver.solve().expect("solve").to_vec();
 
     // Then: solutions should be consistent
     assert_eq!(solution_0, solution_1)
@@ -636,7 +636,7 @@ pub fn newton_raphson_test() {
         }
 
         let rhs: Vec<Numeric> = f_val.iter().map(|val| -val).collect();
-        let mut solver = RSparseSolver::new(SIZE).unwrap();
+        let mut solver = RSparseSolver::new(SIZE).expect("construction");
 
         (0..SIZE).for_each(|r| {
             (0..SIZE).for_each(|c| {
@@ -694,7 +694,7 @@ pub fn newton_raphson_test() {
 #[test]
 fn test_rsparse_solver_reset_clears_matrix() {
     // Given: RSparseSolver with inserted values
-    let mut solver = RSparseSolver::new(2).unwrap();
+    let mut solver = RSparseSolver::new(2).expect("construction");
     solver.insert_a(&(0, 0, 5.0));
     solver.insert_a(&(0, 1, 3.0));
     solver.insert_b(&(0, 10.0));
@@ -719,7 +719,7 @@ fn test_rsparse_solver_reset_clears_matrix() {
     assert_eq!(solver.b_vec_len(), 2);
 
     // Also test complex matrix reset
-    let mut solver_cplx = RSparseSolver::new(2).unwrap();
+    let mut solver_cplx = RSparseSolver::new(2).expect("construction");
     solver_cplx.insert_cplx_a(&(0, 0, ComplexNumeric { re: 5.0, im: 3.0 }));
     solver_cplx.insert_cplx_a(&(1, 0, ComplexNumeric { re: 2.0, im: 1.0 }));
     solver_cplx.insert_cplx_b(&(0, ComplexNumeric { re: 10.0, im: 5.0 }));

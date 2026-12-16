@@ -48,10 +48,10 @@ fn init_sim_rsparse() {
         variables,
     };
 
-    let mut simulator: Simulator<RSparseSolver> = Simulator::try_from(sim).unwrap();
+    let mut simulator: Simulator<RSparseSolver> = Simulator::try_from(sim).expect("conversion");
 
     // When: OP simulation runs
-    let result = simulator.run().unwrap();
+    let result = simulator.run().expect("run");
 
     let result = match result.results[0].clone() {
         Sim::Op(items) => result.variables.resolve(&items),
@@ -128,10 +128,10 @@ fn init_sim_faer() {
         variables,
     };
 
-    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).unwrap();
+    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).expect("conversion");
 
     // When: OP simulation runs
-    let result = simulator.run().unwrap();
+    let result = simulator.run().expect("run");
 
     let result = match result.results[0].clone() {
         Sim::Op(items) => result.variables.resolve(&items),
@@ -208,10 +208,10 @@ fn init_sim_nalgebra() {
         variables,
     };
 
-    let mut simulator: Simulator<NalgebraSolver> = Simulator::try_from(sim).unwrap();
+    let mut simulator: Simulator<NalgebraSolver> = Simulator::try_from(sim).expect("conversion");
 
     // When: OP simulation runs
-    let result = simulator.run().unwrap();
+    let result = simulator.run().expect("run");
 
     let result = match result.results[0].clone() {
         Sim::Op(items) => result.variables.resolve(&items),
@@ -289,10 +289,10 @@ fn test_vsource_sin_op() {
         variables,
     };
 
-    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).unwrap();
+    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).expect("conversion");
 
     // When: OP simulation runs
-    let result = simulator.run().unwrap();
+    let result = simulator.run().expect("run");
 
     let op_items = match &result.results[0] {
         Sim::Op(items) => items,
@@ -383,10 +383,10 @@ fn test_linear_circuit_without_nonlinear_elements() {
         variables,
     };
 
-    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).unwrap();
+    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).expect("conversion");
 
     // When: OP simulation runs
-    let result = simulator.run().unwrap();
+    let result = simulator.run().expect("run");
 
     // Then: simulation converges (no panic) and produces valid results
     match &result.results[0] {
@@ -462,10 +462,10 @@ fn test_initial_guess_diode_circuit() {
         variables,
     };
 
-    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).unwrap();
+    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).expect("conversion");
 
     // When: OP simulation runs (uses initial guess for diode)
-    let result = simulator.run().unwrap();
+    let result = simulator.run().expect("run");
 
     // Then: simulation converges
     match &result.results[0] {
@@ -527,7 +527,7 @@ fn test_convergence_detection() {
         variables,
     };
 
-    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).unwrap();
+    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).expect("conversion");
 
     // When: OP simulation runs
     let result = simulator.run();
@@ -591,10 +591,10 @@ fn test_find_op_linear_circuit_takes_direct_solve_path() {
         variables,
     };
 
-    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).unwrap();
+    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).expect("conversion");
 
     // When: OP simulation runs (find_op takes linear path due to !)
-    let result = simulator.run().unwrap();
+    let result = simulator.run().expect("run");
 
     // Then: linear circuit solves directly (no Newton iterations needed)
     match &result.results[0] {
@@ -673,10 +673,10 @@ fn test_find_op_nonlinear_circuit_takes_newton_path() {
         variables,
     };
 
-    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).unwrap();
+    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).expect("conversion");
 
     // When: OP simulation runs (find_op takes nonlinear Newton path)
-    let result = simulator.run().unwrap();
+    let result = simulator.run().expect("run");
 
     // Then: nonlinear circuit solves via Newton-Raphson
     match &result.results[0] {
@@ -737,7 +737,8 @@ fn test_has_nonlinear_elements_detection() {
         variables: vec![branch_1, node_1],
         models: HashMap::new(),
     };
-    let linear_simulator: Simulator<FaerSolver> = Simulator::try_from(linear_sim).unwrap();
+    let linear_simulator: Simulator<FaerSolver> =
+        Simulator::try_from(linear_sim).expect("conversion");
 
     // When: has_nonlinear_elements is called on linear circuit
     // Then: should return false
@@ -775,7 +776,8 @@ fn test_has_nonlinear_elements_detection() {
         variables: vec![branch_2, node_2],
         models: HashMap::new(),
     };
-    let nonlinear_simulator: Simulator<FaerSolver> = Simulator::try_from(nonlinear_sim).unwrap();
+    let nonlinear_simulator: Simulator<FaerSolver> =
+        Simulator::try_from(nonlinear_sim).expect("conversion");
 
     // When: has_nonlinear_elements is called on nonlinear circuit
     // Then: should return true
@@ -852,7 +854,7 @@ fn test_has_converged_correctly_detects() {
         variables,
     };
 
-    let simulator: Simulator<FaerSolver> = Simulator::try_from(sim).unwrap();
+    let simulator: Simulator<FaerSolver> = Simulator::try_from(sim).expect("conversion");
 
     // Test case 1: vectors are identical (should converge)
     let x1 = vec![1.0, 2.0];

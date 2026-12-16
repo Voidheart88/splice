@@ -15,7 +15,7 @@ fn process_minimal_vsource() {
     let _ = SpiceParser::parse(Rule::SPICE, input)
         .expect("unsuccessful parse")
         .next()
-        .unwrap();
+        .expect("parse tree");
 }
 
 /// Test parsing gain element SPICE statement
@@ -31,7 +31,7 @@ fn process_gain() {
     let test = SpiceParser::parse(Rule::SPICE, input)
         .expect("unsuccessful parse")
         .next()
-        .unwrap();
+        .expect("parse tree");
     // Then: output parse tree for debugging
     println!("{test:?}")
 }
@@ -49,7 +49,7 @@ fn process_whitespace() {
     SpiceParser::parse(Rule::SPICE, input)
         .expect("unsuccessful parse")
         .next()
-        .unwrap();
+        .expect("parse tree");
 }
 
 /// Test parsing minimal resistor SPICE statement
@@ -65,7 +65,7 @@ fn process_minimal_resistor() {
     SpiceParser::parse(Rule::SPICE, input)
         .expect("unsuccessful parse")
         .next()
-        .unwrap();
+        .expect("parse tree");
 }
 
 /// Test parsing resistor with uppercase designator
@@ -81,7 +81,7 @@ fn process_resistor_case() {
     SpiceParser::parse(Rule::SPICE, input)
         .expect("unsuccessful parse")
         .next()
-        .unwrap();
+        .expect("parse tree");
 }
 
 /// Test parsing voltage source with different case variations
@@ -97,14 +97,14 @@ fn process_vsource_case() {
     SpiceParser::parse(Rule::SPICE, input)
         .expect("unsuccessful parse")
         .next()
-        .unwrap();
+        .expect("parse tree");
     // Given: voltage source with lowercase
     let input = "v1 1 2 100";
     // When: SPICE pest parser processes the input
     SpiceParser::parse(Rule::SPICE, input)
         .expect("unsuccessful parse")
         .next()
-        .unwrap();
+        .expect("parse tree");
 }
 
 /// Test parsing resistor with numeric designator
@@ -120,7 +120,7 @@ fn process_resistor_with_designator() {
     SpiceParser::parse(Rule::SPICE, input)
         .expect("unsuccessful parse")
         .next()
-        .unwrap();
+        .expect("parse tree");
 }
 
 /// Test parsing minimal diode SPICE statement
@@ -136,7 +136,7 @@ fn process_minimal_diode() {
     SpiceParser::parse(Rule::SPICE, input)
         .expect("unsuccessful parse")
         .next()
-        .unwrap();
+        .expect("parse tree");
 }
 
 /// Test parsing .op operating point command
@@ -152,7 +152,7 @@ fn process_op_command() {
     SpiceParser::parse(Rule::SPICE, input)
         .expect("unsuccessful parse")
         .next()
-        .unwrap();
+        .expect("parse tree");
 }
 
 /// Test parsing .op command with mixed case
@@ -168,7 +168,7 @@ fn process_op_command_case() {
     SpiceParser::parse(Rule::SPICE, input)
         .expect("unsuccessful parse")
         .next()
-        .unwrap();
+        .expect("parse tree");
 }
 
 /// Test parsing .dc sweep command
@@ -184,7 +184,7 @@ fn process_dc_command() {
     SpiceParser::parse(Rule::SPICE, input)
         .expect("unsuccessful parse")
         .next()
-        .unwrap();
+        .expect("parse tree");
 }
 
 /// Test parsing .ac analysis command
@@ -200,7 +200,7 @@ fn process_ac_command() {
     SpiceParser::parse(Rule::SPICE, input)
         .expect("unsuccessful parse")
         .next()
-        .unwrap();
+        .expect("parse tree");
 }
 
 /// Test parsing .tran transient analysis command
@@ -216,7 +216,7 @@ fn process_tran_command() {
     SpiceParser::parse(Rule::SPICE, input)
         .expect("unsuccessful parse")
         .next()
-        .unwrap();
+        .expect("parse tree");
 }
 
 /// Test parsing .tran command with scientific notation suffix
@@ -232,7 +232,7 @@ fn process_with_suffix1() {
     SpiceParser::parse(Rule::SPICE, input)
         .expect("unsuccessful parse")
         .next()
-        .unwrap();
+        .expect("parse tree");
 }
 
 /// Test parsing resistor with scientific notation value
@@ -248,7 +248,7 @@ fn process_with_suffix2() {
     SpiceParser::parse(Rule::SPICE, input)
         .expect("unsuccessful parse")
         .next()
-        .unwrap();
+        .expect("parse tree");
 }
 
 /// Test parsing resistor with named nodes
@@ -264,7 +264,7 @@ fn process_node() {
     SpiceParser::parse(Rule::SPICE, input)
         .expect("unsuccessful parse")
         .next()
-        .unwrap();
+        .expect("parse tree");
 }
 
 /// Test parsing multiple SPICE statements on separate lines
@@ -280,7 +280,7 @@ fn process_lines() {
     SpiceParser::parse(Rule::SPICE, input)
         .expect("unsuccessful parse")
         .next()
-        .unwrap();
+        .expect("parse tree");
 }
 
 /// Test parsing SPICE with empty lines and trailing whitespace
@@ -296,7 +296,7 @@ fn process_empty_lines() {
     SpiceParser::parse(Rule::SPICE, input)
         .expect("unsuccessful parse")
         .next()
-        .unwrap();
+        .expect("parse tree");
 }
 
 /// Test parsing SPICE comment line
@@ -312,7 +312,7 @@ fn process_comment() {
     SpiceParser::parse(Rule::SPICE, input)
         .expect("unsuccessful parse")
         .next()
-        .unwrap();
+        .expect("parse tree");
 }
 
 /// Test parsing multiple diodes (regression test)
@@ -328,7 +328,7 @@ fn process_diode_regression1() {
     SpiceParser::parse(Rule::SPICE, input)
         .expect("unsuccessful parse")
         .next()
-        .unwrap();
+        .expect("parse tree");
 }
 
 /// Test parsing .include directive
@@ -344,7 +344,7 @@ fn process_include() {
     SpiceParser::parse(Rule::SPICE, input)
         .expect("unsuccessful parse")
         .next()
-        .unwrap();
+        .expect("parse tree");
 }
 
 /// Test parsing voltage source with AC parameter
@@ -360,7 +360,7 @@ fn process_ac_vsource() {
     SpiceParser::parse(Rule::SPICE, input)
         .expect("unsuccessful parse")
         .next()
-        .unwrap();
+        .expect("parse tree");
 }
 
 /// Test parsing MOSFET with three terminals
@@ -376,7 +376,7 @@ fn process_mos0() {
     SpiceParser::parse(Rule::SPICE, input)
         .expect("unsuccessful parse")
         .next()
-        .unwrap();
+        .expect("parse tree");
 }
 
 /// Test parsing .out option with single node
@@ -392,7 +392,7 @@ fn process_out_option1() {
     SpiceParser::parse(Rule::SPICE, input)
         .expect("unsuccessful parse")
         .next()
-        .unwrap();
+        .expect("parse tree");
 }
 
 /// Test parsing .out option with multiple nodes
@@ -408,7 +408,7 @@ fn process_out_option2() {
     SpiceParser::parse(Rule::SPICE, input)
         .expect("unsuccessful parse")
         .next()
-        .unwrap();
+        .expect("parse tree");
 }
 
 /// Test parsing .out option with trailing newline
@@ -424,7 +424,7 @@ fn process_out_option3() {
     SpiceParser::parse(Rule::SPICE, input)
         .expect("unsuccessful parse")
         .next()
-        .unwrap();
+        .expect("parse tree");
 }
 
 /// Test parsing voltage source with sine waveform
@@ -440,7 +440,7 @@ fn process_sine() {
     let test = SpiceParser::parse(Rule::SPICE, input)
         .expect("unsuccessful parse")
         .next()
-        .unwrap();
+        .expect("parse tree");
     // Then: output parse tree for debugging
     println!("{test:?}")
 }
@@ -458,7 +458,7 @@ fn process_sine2() {
     let test = SpiceParser::parse(Rule::SPICE, input)
         .expect("unsuccessful parse")
         .next()
-        .unwrap();
+        .expect("parse tree");
     // Then: output parse tree for debugging
     println!("{test:?}")
 }

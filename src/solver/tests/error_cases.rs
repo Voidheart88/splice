@@ -61,7 +61,7 @@ fn faer_solver_singular_matrix() {
     // Given: a FaerSolver with a singular matrix [[1,1],[1,1]]
     // When: solve() is called
     // Then: it should either return MatrixNonInvertible or non-finite values
-    test_singular_matrix::<FaerSolver>().unwrap();
+    test_singular_matrix::<FaerSolver>().expect("values");
 }
 
 /// Test NalgebraSolver handles singular matrices
@@ -74,7 +74,7 @@ fn nalgebra_solver_singular_matrix() {
     // Given: a NalgebraSolver with a singular matrix [[1,1],[1,1]]
     // When: solve() is called
     // Then: it should either return MatrixNonInvertible or non-finite values
-    test_singular_matrix::<NalgebraSolver>().unwrap();
+    test_singular_matrix::<NalgebraSolver>().expect("values");
 }
 
 /// Test RSparseSolver handles singular matrices
@@ -84,7 +84,7 @@ fn nalgebra_solver_singular_matrix() {
 /// **Then** it should return Err for singular matrix, not panic
 #[test]
 fn rsparse_solver_singular_matrix() {
-    let mut solver = RSparseSolver::new(2).unwrap();
+    let mut solver = RSparseSolver::new(2).expect("construction");
 
     // Setup singular matrix [[1,1],[1,1]]
     let indices = vec![(0, 0), (0, 1), (1, 0), (1, 1)];
@@ -146,7 +146,7 @@ fn faer_solver_zero_matrix() {
     // Given: a FaerSolver with a zero matrix
     // When: solve() is called
     // Then: it should detect singularity or return non-finite values
-    test_zero_matrix::<FaerSolver>().unwrap();
+    test_zero_matrix::<FaerSolver>().expect("values");
 }
 
 /// Test NalgebraSolver handles zero matrices
@@ -159,7 +159,7 @@ fn nalgebra_solver_zero_matrix() {
     // Given: a NalgebraSolver with a zero matrix
     // When: solve() is called
     // Then: it should detect singularity or return non-finite values
-    test_zero_matrix::<NalgebraSolver>().unwrap();
+    test_zero_matrix::<NalgebraSolver>().expect("values");
 }
 
 /// Test RSparseSolver handles zero matrices
@@ -169,7 +169,7 @@ fn nalgebra_solver_zero_matrix() {
 /// **Then** it should return Err for zero matrix, not panic
 #[test]
 fn rsparse_solver_zero_matrix() {
-    let mut solver = RSparseSolver::new(2).unwrap();
+    let mut solver = RSparseSolver::new(2).expect("construction");
 
     // Setup zero matrix [[0,0],[0,0]]
     let indices = vec![(0, 0), (0, 1), (1, 0), (1, 1)];
@@ -230,7 +230,7 @@ fn faer_solver_ill_conditioned_matrix() {
     // Given: a FaerSolver with an ill-conditioned matrix [[1,1],[1,1.0001]]
     // When: solve() is called
     // Then: it should either succeed with finite values or detect singularity
-    test_ill_conditioned_matrix::<FaerSolver>().unwrap();
+    test_ill_conditioned_matrix::<FaerSolver>().expect("singularity");
 }
 
 /// Test NalgebraSolver handles ill-conditioned matrices
@@ -243,7 +243,7 @@ fn nalgebra_solver_ill_conditioned_matrix() {
     // Given: a NalgebraSolver with an ill-conditioned matrix [[1,1],[1,1.0001]]
     // When: solve() is called
     // Then: it should either succeed with finite values or detect singularity
-    test_ill_conditioned_matrix::<NalgebraSolver>().unwrap();
+    test_ill_conditioned_matrix::<NalgebraSolver>().expect("singularity");
 }
 
 /// Test RSparseSolver handles ill-conditioned matrices
@@ -253,7 +253,7 @@ fn nalgebra_solver_ill_conditioned_matrix() {
 /// **Then** it should return Err for ill-conditioned matrix, not panic
 #[test]
 fn rsparse_solver_ill_conditioned_matrix() {
-    let mut solver = RSparseSolver::new(2).unwrap();
+    let mut solver = RSparseSolver::new(2).expect("construction");
 
     // Setup ill-conditioned matrix [[1,1],[1,1.0001]]
     let indices = vec![(0, 0), (0, 1), (1, 0), (1, 1)];
@@ -311,7 +311,7 @@ fn faer_solver_large_values() {
     // Given: a FaerSolver with large values (1e10)
     // When: solve() is called
     // Then: it should handle without unexpected overflow
-    test_large_values::<FaerSolver>().unwrap();
+    test_large_values::<FaerSolver>().expect("overflow");
 }
 
 /// Test NalgebraSolver handles large values
@@ -324,7 +324,7 @@ fn nalgebra_solver_large_values() {
     // Given: a NalgebraSolver with large values (1e10)
     // When: solve() is called
     // Then: it should handle without unexpected overflow
-    test_large_values::<NalgebraSolver>().unwrap();
+    test_large_values::<NalgebraSolver>().expect("overflow");
 }
 
 /// Test RSparseSolver handles large values
@@ -334,7 +334,7 @@ fn nalgebra_solver_large_values() {
 /// **Then** it should return Err for large values, not panic
 #[test]
 fn rsparse_solver_large_values() {
-    let mut solver = RSparseSolver::new(2).unwrap();
+    let mut solver = RSparseSolver::new(2).expect("construction");
 
     // Setup matrix with large values
     let indices = vec![(0, 0), (0, 1), (1, 0), (1, 1)];
@@ -392,7 +392,7 @@ fn faer_solver_small_values() {
     // Given: a FaerSolver with very small values (1e-10)
     // When: solve() is called
     // Then: it should handle without unexpected underflow
-    test_small_values::<FaerSolver>().unwrap();
+    test_small_values::<FaerSolver>().expect("underflow");
 }
 
 /// Test NalgebraSolver handles small values
@@ -405,7 +405,7 @@ fn nalgebra_solver_small_values() {
     // Given: a NalgebraSolver with very small values (1e-10)
     // When: solve() is called
     // Then: it should handle without unexpected underflow
-    test_small_values::<NalgebraSolver>().unwrap();
+    test_small_values::<NalgebraSolver>().expect("underflow");
 }
 
 /// Test RSparseSolver handles small values
@@ -415,7 +415,7 @@ fn nalgebra_solver_small_values() {
 /// **Then** it should return Err for small values, not panic
 #[test]
 fn rsparse_solver_small_values() {
-    let mut solver = RSparseSolver::new(2).unwrap();
+    let mut solver = RSparseSolver::new(2).expect("construction");
 
     // Setup matrix with small values
     let indices = vec![(0, 0), (0, 1), (1, 0), (1, 1)];
@@ -489,7 +489,7 @@ fn faer_solver_asymmetric_matrix() {
     // Given: a FaerSolver with an asymmetric matrix [[1,2],[3,4]]
     // When: solve() is called
     // Then: it should produce the correct solution [-4, 4.5]
-    test_asymmetric_matrix::<FaerSolver>().unwrap();
+    test_asymmetric_matrix::<FaerSolver>().expect("solve");
 }
 
 /// Test NalgebraSolver handles asymmetric matrices
@@ -502,7 +502,7 @@ fn nalgebra_solver_asymmetric_matrix() {
     // Given: a NalgebraSolver with an asymmetric matrix [[1,2],[3,4]]
     // When: solve() is called
     // Then: it should produce the correct solution [-4, 4.5]
-    test_asymmetric_matrix::<NalgebraSolver>().unwrap();
+    test_asymmetric_matrix::<NalgebraSolver>().expect("solve");
 }
 
 /// Test RSparseSolver handles asymmetric matrices
@@ -512,7 +512,7 @@ fn nalgebra_solver_asymmetric_matrix() {
 /// **Then** it should return Err for asymmetric matrix, not panic
 #[test]
 fn rsparse_solver_asymmetric_matrix() {
-    let mut solver = RSparseSolver::new(2).unwrap();
+    let mut solver = RSparseSolver::new(2).expect("construction");
 
     // Setup asymmetric matrix [[1,2],[3,4]]
     let indices = vec![(0, 0), (0, 1), (1, 0), (1, 1)];

@@ -24,7 +24,7 @@ fn init_solver() {
     let b_vector = [1.0, 2.0, 3.0];
 
     // When: solver created and populated
-    let mut solver = FaerSparseSolver::new(3).unwrap();
+    let mut solver = FaerSparseSolver::new(3).expect("construction");
 
     a_matrix.iter().for_each(|trpl| solver.insert_a(trpl));
     b_vector
@@ -51,7 +51,7 @@ fn solve_small() {
     let b_vector = [7.0, 3.0];
 
     // When: solver runs
-    let mut solver = FaerSparseSolver::new(2).unwrap();
+    let mut solver = FaerSparseSolver::new(2).expect("construction");
 
     a_matrix.iter().for_each(|trpl| solver.insert_a(trpl));
     b_vector
@@ -82,7 +82,7 @@ fn solve_small_2() {
     let b_vector_elements = [3.0, 1.0];
 
     // When: solver runs
-    let mut solver = FaerSparseSolver::new(2).unwrap();
+    let mut solver = FaerSparseSolver::new(2).expect("construction");
 
     a_matrix_elements
         .iter()
@@ -126,7 +126,7 @@ fn solve_no_solution() {
     let b_vector_elements = [3.0, 5.0];
 
     // When: solver attempts to solve
-    let mut solver = FaerSparseSolver::new(2).unwrap();
+    let mut solver = FaerSparseSolver::new(2).expect("construction");
 
     a_matrix_elements
         .iter()
@@ -142,7 +142,7 @@ fn solve_no_solution() {
         panic!("expected")
     }
     if result
-        .unwrap()
+        .expect("solve")
         .iter()
         .any(|val| val.is_infinite() || val.is_nan())
     {
@@ -164,7 +164,7 @@ fn solve_infinite_solutions_dependent() {
     let b_vector_elements = [3.0, 6.0];
 
     // When: solver attempts to solve
-    let mut solver = FaerSparseSolver::new(2).unwrap();
+    let mut solver = FaerSparseSolver::new(2).expect("construction");
 
     a_matrix_elements
         .iter()
@@ -180,7 +180,7 @@ fn solve_infinite_solutions_dependent() {
         panic!("expected")
     }
     if result
-        .unwrap()
+        .expect("solve")
         .iter()
         .any(|val| val.is_infinite() || val.is_nan())
     {
@@ -209,7 +209,7 @@ fn solve_complex_small_wo_imag() {
     ];
 
     // When: complex solver runs
-    let mut solver = FaerSparseSolver::new(2).unwrap();
+    let mut solver = FaerSparseSolver::new(2).expect("construction");
 
     a_matrix.iter().for_each(|trpl| solver.insert_cplx_a(trpl));
     b_vector
@@ -235,7 +235,7 @@ fn solve_complex_small_wo_imag() {
 #[test]
 fn insert_after_solve() {
     // Given: solver with initial values
-    let mut solver = FaerSparseSolver::new(2).unwrap();
+    let mut solver = FaerSparseSolver::new(2).expect("construction");
     solver.insert_a(&(0, 0, 1.0));
     solver.insert_a(&(0, 1, 1.0));
     solver.insert_a(&(1, 0, 1.0));
@@ -244,7 +244,7 @@ fn insert_after_solve() {
     solver.insert_b(&(1, 1.0));
 
     // When: first solve
-    let solution_0 = solver.solve().unwrap().to_vec();
+    let solution_0 = solver.solve().expect("solve").to_vec();
 
     // Given: same values re-inserted
     solver.insert_a(&(0, 0, 1.0));
@@ -255,7 +255,7 @@ fn insert_after_solve() {
     solver.insert_b(&(1, 1.0));
 
     // When: second solve
-    let solution_1 = solver.solve().unwrap().to_vec();
+    let solution_1 = solver.solve().expect("solve").to_vec();
 
     // Then: solutions are equal
     assert_eq!(solution_0, solution_1)
@@ -269,7 +269,7 @@ fn insert_after_solve() {
 #[test]
 fn insert_after_solve2() {
     // Given: solver with initial values
-    let mut solver = FaerSparseSolver::new(2).unwrap();
+    let mut solver = FaerSparseSolver::new(2).expect("construction");
 
     solver.insert_a(&(0, 0, 1.0));
     solver.insert_a(&(0, 1, 1.0));
@@ -279,7 +279,7 @@ fn insert_after_solve2() {
     solver.insert_b(&(1, 1.0));
 
     // When: first solve
-    let solution_0 = solver.solve().unwrap().to_vec();
+    let solution_0 = solver.solve().expect("solve").to_vec();
 
     // Given: duplicate value inserted at (0,0)
     solver.insert_a(&(0, 0, 1.0));
@@ -291,7 +291,7 @@ fn insert_after_solve2() {
     solver.insert_b(&(1, 1.0));
 
     // When: second solve
-    let solution_1 = solver.solve().unwrap().to_vec();
+    let solution_1 = solver.solve().expect("solve").to_vec();
 
     // Then: solutions are different
     assert!(solution_0 != solution_1)
@@ -305,7 +305,7 @@ fn insert_after_solve2() {
 #[test]
 fn insert_after_solve3() {
     // Given: solver with initial values
-    let mut solver = FaerSparseSolver::new(2).unwrap();
+    let mut solver = FaerSparseSolver::new(2).expect("construction");
 
     solver.insert_a(&(0, 0, 1.0));
     solver.insert_a(&(0, 1, 1.0));
@@ -315,7 +315,7 @@ fn insert_after_solve3() {
     solver.insert_b(&(1, 1.0));
 
     // When: first solve
-    let solution_0 = solver.solve().unwrap().to_vec();
+    let solution_0 = solver.solve().expect("solve").to_vec();
 
     // Given: values modified
     solver.insert_a(&(0, 0, 1.0));
@@ -327,7 +327,7 @@ fn insert_after_solve3() {
     solver.insert_b(&(1, 1.0));
 
     // When: second solve (result ignored)
-    let _ = solver.solve().unwrap().to_vec();
+    let _ = solver.solve().expect("solve").to_vec();
 
     // Given: values restored to original
     solver.insert_a(&(0, 0, 1.0));
@@ -338,7 +338,7 @@ fn insert_after_solve3() {
     solver.insert_b(&(1, 1.0));
 
     // When: third solve
-    let solution_2 = solver.solve().unwrap().to_vec();
+    let solution_2 = solver.solve().expect("solve").to_vec();
 
     // Then: first and third solutions are equal
     assert_eq!(solution_0, solution_2)
@@ -356,7 +356,7 @@ pub fn faer_solve() {
     let (a_mat, b_vec, x_vec) = generate_solvable_system(SIZE, 0.5);
 
     // When: solver runs
-    let mut solver = FaerSparseSolver::new(SIZE).unwrap();
+    let mut solver = FaerSparseSolver::new(SIZE).expect("construction");
 
     a_mat.iter().enumerate().for_each(|(idx, row)| {
         row.iter().enumerate().for_each(|(idy, val)| {
@@ -368,7 +368,7 @@ pub fn faer_solve() {
         solver.insert_b(&(idx, *entry));
     });
 
-    let solution = solver.solve().unwrap();
+    let solution = solver.solve().expect("solve");
 
     // Then: solution matches expected within tolerances
     const ABS_TOLERANCE: Numeric = 1e-12;
@@ -401,7 +401,7 @@ pub fn faer_solve() {
 #[test]
 fn test_faer_sparse_solver_reset_clears_matrix() {
     // Given: FaerSparseSolver with inserted values
-    let mut solver = FaerSparseSolver::new(2).unwrap();
+    let mut solver = FaerSparseSolver::new(2).expect("construction");
     solver.insert_a(&(0, 0, 5.0));
     solver.insert_a(&(0, 1, 3.0));
     solver.insert_b(&(0, 10.0));

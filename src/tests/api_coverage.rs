@@ -37,7 +37,7 @@ V1 in 0 5
 
     let sim = create_simulation_from_spice(netlist).expect("parse");
     let sim = prepare_simulation(sim, false).expect("prepare");
-    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).unwrap();
+    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).expect("conversion");
     let results = simulator.run().expect("simulate");
 
     let sim_results = SimResults { results };
@@ -82,7 +82,7 @@ V1 in 0 5
 
     let sim = create_simulation_from_spice(netlist).expect("parse");
     let sim = prepare_simulation(sim, false).expect("prepare");
-    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).unwrap();
+    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).expect("conversion");
     let results = simulator.run().expect("simulate");
 
     let sim_results = SimResults { results };
@@ -117,7 +117,7 @@ V1 in 0 5
 
     let sim = create_simulation_from_spice(netlist).expect("parse");
     let sim = prepare_simulation(sim, false).expect("prepare");
-    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).unwrap();
+    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).expect("conversion");
     let results = simulator.run().expect("simulate");
 
     let sim_results = SimResults { results };
@@ -163,7 +163,7 @@ V1 in 0 5
 
     let sim = create_simulation_from_spice(netlist).expect("parse");
     let sim = prepare_simulation(sim, false).expect("prepare");
-    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).unwrap();
+    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).expect("conversion");
     let results = simulator.run().expect("simulate");
 
     let sim_results = SimResults { results };
@@ -206,7 +206,7 @@ V1 in 0 5
 
     let sim = create_simulation_from_spice(netlist).expect("parse");
     let sim = prepare_simulation(sim, false).expect("prepare");
-    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).unwrap();
+    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).expect("conversion");
     let results = simulator.run().expect("simulate");
 
     let sim_results = SimResults { results };
@@ -249,7 +249,7 @@ V1 in 0 5
 
     let sim = create_simulation_from_spice(netlist).expect("parse");
     let sim = prepare_simulation(sim, false).expect("prepare");
-    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).unwrap();
+    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).expect("conversion");
     let results = simulator.run().expect("simulate");
 
     let sim_results = SimResults { results };
@@ -289,8 +289,8 @@ V1 in 0 5
     // And: verify correct node values (kills "replace == with !=" mutant)
     // Node "out" is connected to 5V source through resistor
     // With DC source from t=0, capacitor may start charged or charge quickly
-    let first_voltage = points.first().unwrap().1;
-    let last_voltage = points.last().unwrap().1;
+    let first_voltage = points.first().expect("first element").1;
+    let last_voltage = points.last().expect("last element").1;
 
     // Verify voltages are in expected range (0V to 5V)
     assert!(
@@ -331,7 +331,7 @@ V1 in 0 5
 
     let sim = create_simulation_from_spice(netlist).expect("parse");
     let sim = prepare_simulation(sim, false).expect("prepare");
-    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).unwrap();
+    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).expect("conversion");
     let results = simulator.run().expect("simulate");
 
     let sim_results = SimResults { results };
@@ -374,7 +374,7 @@ V1 in 0 0 AC 1
 
     let sim = create_simulation_from_spice(netlist).expect("parse");
     let sim = prepare_simulation(sim, false).expect("prepare");
-    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).unwrap();
+    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).expect("conversion");
     let results = simulator.run().expect("simulate");
 
     let sim_results = SimResults { results };
@@ -406,8 +406,8 @@ V1 in 0 0 AC 1
     });
 
     // And: frequency values should span the expected range (100 Hz to 10 kHz)
-    let first_freq = points.first().unwrap().0;
-    let last_freq = points.last().unwrap().0;
+    let first_freq = points.first().expect("first element").0;
+    let last_freq = points.last().expect("last element").0;
     assert!(
         (first_freq - 100.0).abs() < 10.0,
         "first frequency should be ~100 Hz, got {first_freq}"
@@ -419,7 +419,7 @@ V1 in 0 0 AC 1
 
     // And: verify correct node values (kills "replace == with !=" mutant)
     // At low frequency, capacitor is high impedance, so V(out) should be close to V(in) = 1V AC
-    let first_voltage = points.first().unwrap().1;
+    let first_voltage = points.first().expect("first element").1;
     let first_mag = first_voltage.re.hypot(first_voltage.im);
     assert!(
         first_mag > 0.5,
@@ -447,7 +447,7 @@ V1 in 0 5
 
     let sim = create_simulation_from_spice(netlist).expect("parse");
     let sim = prepare_simulation(sim, false).expect("prepare");
-    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).unwrap();
+    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).expect("conversion");
     let results = simulator.run().expect("simulate");
 
     let sim_results = SimResults { results };
@@ -490,7 +490,7 @@ V1 in 0 0
 
     let sim = create_simulation_from_spice(netlist).expect("parse");
     let sim = prepare_simulation(sim, false).expect("prepare");
-    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).unwrap();
+    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).expect("conversion");
     let results = simulator.run().expect("simulate");
 
     let sim_results = SimResults { results };
@@ -550,7 +550,7 @@ V1 in 0 5
 
     let sim = create_simulation_from_spice(netlist).expect("parse");
     let sim = prepare_simulation(sim, false).expect("prepare");
-    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).unwrap();
+    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).expect("conversion");
     let results = simulator.run().expect("simulate");
 
     let sim_results = SimResults { results };
@@ -591,7 +591,7 @@ C1 1 2 1u
 
     let sim = create_simulation_from_spice(netlist).expect("parse");
     let sim = prepare_simulation(sim, false).expect("prepare");
-    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).unwrap();
+    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).expect("conversion");
 
     // When: simulation is attempted
     let result = simulator.run();
@@ -631,7 +631,7 @@ D1 1 0
 
     let sim = create_simulation_from_spice(netlist).expect("parse");
     let sim = prepare_simulation(sim, false).expect("prepare");
-    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).unwrap();
+    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).expect("conversion");
 
     // When: simulation is attempted
     let result = simulator.run();
@@ -680,7 +680,7 @@ V1 in 0 5
 
     let sim = create_simulation_from_spice(netlist).expect("parse");
     let sim = prepare_simulation(sim, false).expect("prepare");
-    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).unwrap();
+    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).expect("conversion");
     let results = simulator.run().expect("simulate should succeed");
 
     let sim_results = SimResults { results };
@@ -726,7 +726,7 @@ V1 in 0 5
 
     let sim = create_simulation_from_spice(netlist).expect("parse");
     let sim = prepare_simulation(sim, false).expect("prepare");
-    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).unwrap();
+    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).expect("conversion");
 
     // When: simulation is run
     let result = simulator.run();
@@ -781,7 +781,7 @@ R3 3 0 1000
 
     let sim = create_simulation_from_spice(netlist).expect("parse");
     let sim = prepare_simulation(sim, false).expect("prepare");
-    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).unwrap();
+    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).expect("conversion");
     let results = simulator.run().expect("simulate");
 
     let sim_results = SimResults { results };
@@ -831,7 +831,7 @@ V1 in 0 5
 
     let sim = create_simulation_from_spice(netlist).expect("parse");
     let sim = prepare_simulation(sim, false).expect("prepare");
-    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).unwrap();
+    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).expect("conversion");
     let results = simulator.run().expect("simulate");
 
     let sim_results = SimResults { results };
@@ -900,7 +900,7 @@ C1 2 0 1u
 
     let sim = create_simulation_from_spice(netlist).expect("parse");
     let sim = prepare_simulation(sim, false).expect("prepare");
-    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).unwrap();
+    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).expect("conversion");
     let results = simulator.run().expect("simulate");
 
     let sim_results = SimResults { results };
@@ -914,15 +914,15 @@ C1 2 0 1u
     assert!(waveform_2.is_some(), "transient for node 2 should exist");
 
     // And: node 1 should be constant 5V (connected to DC source)
-    let points_1: Vec<_> = waveform_1.unwrap().collect();
+    let points_1: Vec<_> = waveform_1.expect("waveform_1").collect();
     points_1
         .iter()
         .for_each(|(_, v)| assert!((v - 5.0).abs() < 0.1, "V(1) should be ~5V, got {v}"));
 
     // And: node 2 should charge toward 5V (RC charging)
     // Note: Initial voltage depends on circuit configuration; we verify charging behavior
-    let points_2: Vec<_> = waveform_2.unwrap().collect();
-    let v2_final = points_2.last().unwrap().1;
+    let points_2: Vec<_> = waveform_2.expect("waveform_2").collect();
+    let v2_final = points_2.last().expect("last element").1;
 
     // Verify capacitor charges toward source voltage
     assert!(
@@ -1009,7 +1009,7 @@ fn test_schematic_duplicate_element() {
         500.0,
     ));
 
-    schematic.add_element(resistor1).unwrap();
+    schematic.add_element(resistor1).expect("add_element");
     // When: a duplicate resistor R1 is added
     let result = schematic.add_element(resistor2);
     // Then: it should return a DuplicateElement error for "R1"

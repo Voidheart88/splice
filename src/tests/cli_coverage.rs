@@ -133,7 +133,7 @@ fn test_serde_frontend_fails_with_invalid_yaml() {
 
     // When: attempting to parse
     let result = SerdeFrontend::try_new_from_path(
-        temp_file.path().to_str().unwrap().to_string(),
+        temp_file.path().to_str().expect("to_str").to_string(),
         SerdeFormat::Yaml,
     );
 
@@ -184,7 +184,7 @@ simulations:
 
     // When: attempting to parse
     let result = SerdeFrontend::try_new_from_path(
-        temp_file.path().to_str().unwrap().to_string(),
+        temp_file.path().to_str().expect("to_str").to_string(),
         SerdeFormat::Yaml,
     );
 
@@ -196,7 +196,7 @@ simulations:
     );
 
     // And: frontend should produce valid simulation
-    let frontend = result.unwrap();
+    let frontend = result.expect("frontend conversion");
     let sim = frontend.simulation();
     assert!(sim.is_ok(), "Frontend should produce valid simulation");
 }
@@ -275,7 +275,7 @@ V1 in 0 5
     // Then: should succeed with actual results
     assert!(result.is_ok(), "Solver should succeed");
 
-    let sim_result = result.unwrap();
+    let sim_result = result.expect("frontend conversion");
     // Verify results are not default (empty)
     match sim_result {
         Sim::Op(vars) => {
@@ -658,7 +658,7 @@ V1 in 0 5
         "Simulation should succeed: {:?}",
         result.err()
     );
-    let results = result.unwrap();
+    let results = result.expect("simulation run");
 
     // Verify results are not empty/default
     assert!(

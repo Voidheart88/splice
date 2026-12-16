@@ -29,7 +29,7 @@ fn init_solver() {
     let b_vector = [1.0, 2.0, 3.0];
 
     // When: NalgebraSolver is created and initialized
-    let mut solver = NalgebraSolver::new(3).unwrap();
+    let mut solver = NalgebraSolver::new(3).expect("construction");
 
     a_matrix.iter().for_each(|trpl| solver.insert_a(trpl));
     b_vector
@@ -55,7 +55,7 @@ fn solve_small() {
 
     let b_vector = [7.0, 3.0];
 
-    let mut solver = NalgebraSolver::new(2).unwrap();
+    let mut solver = NalgebraSolver::new(2).expect("construction");
 
     a_matrix.iter().for_each(|trpl| solver.insert_a(trpl));
     b_vector
@@ -85,7 +85,7 @@ fn solve_small_2() {
 
     let b_vector_elements = [3.0, 1.0];
 
-    let mut solver = NalgebraSolver::new(2).unwrap();
+    let mut solver = NalgebraSolver::new(2).expect("construction");
 
     a_matrix_elements
         .iter()
@@ -129,7 +129,7 @@ fn solve_no_solution() {
 
     let b_vector_elements = [3.0, 5.0];
 
-    let mut solver = NalgebraSolver::new(2).unwrap();
+    let mut solver = NalgebraSolver::new(2).expect("construction");
 
     a_matrix_elements
         .iter()
@@ -158,7 +158,7 @@ fn solve_infinite_solutions_dependent() {
     let a_matrix_elements = [(0, 0, 1.0), (0, 1, 1.0), (1, 0, 2.0), (1, 1, 2.0)];
 
     let b_vector_elements = [3.0, 6.0];
-    let mut solver = NalgebraSolver::new(2).unwrap();
+    let mut solver = NalgebraSolver::new(2).expect("construction");
 
     a_matrix_elements
         .iter()
@@ -195,7 +195,7 @@ fn solve_complex_small_wo_imag() {
         ComplexNumeric { re: 3.0, im: 0.0 },
     ];
 
-    let mut solver = NalgebraSolver::new(2).unwrap();
+    let mut solver = NalgebraSolver::new(2).expect("construction");
 
     a_matrix.iter().for_each(|trpl| solver.insert_cplx_a(trpl));
     b_vector
@@ -223,7 +223,7 @@ fn insert_add_a_mat() {
     // Given: two insertions at the same position (0, 0)
     let a_matrix = [(0, 0, 1.0), (0, 0, 1.0)];
 
-    let mut solver = NalgebraSolver::new(3).unwrap();
+    let mut solver = NalgebraSolver::new(3).expect("construction");
     // When: values are inserted
     a_matrix.iter().for_each(|trpl| solver.insert_a(trpl));
 
@@ -253,7 +253,7 @@ pub fn nalgebra_solve() {
         println!("Using random seed: {}", seed);
     }
 
-    let mut solver = NalgebraSolver::new(SIZE).unwrap();
+    let mut solver = NalgebraSolver::new(SIZE).expect("construction");
 
     a_mat.iter().enumerate().for_each(|(idx, row)| {
         row.iter().enumerate().for_each(|(idy, val)| {
@@ -266,7 +266,7 @@ pub fn nalgebra_solve() {
     });
 
     // When: the solver solves the system
-    let solution = solver.solve().unwrap();
+    let solution = solver.solve().expect("solve");
 
     // Then: the solution should match the expected result
     validate_solver_result(&logger, "nalgebra_solve", &a_mat, &b_vec, &x_vec, solution)
@@ -299,7 +299,7 @@ pub fn newton_raphson_test() {
         }
 
         let rhs: Vec<Numeric> = f_val.iter().map(|val| -val).collect();
-        let mut solver = NalgebraSolver::new(SIZE).unwrap();
+        let mut solver = NalgebraSolver::new(SIZE).expect("construction");
 
         (0..SIZE).for_each(|r| {
             (0..SIZE).for_each(|c| {
@@ -357,7 +357,7 @@ pub fn newton_raphson_test() {
 #[test]
 fn test_nalgebra_solver_reset_clears_matrix() {
     // Given: NalgebraSolver with inserted values
-    let mut solver = NalgebraSolver::new(2).unwrap();
+    let mut solver = NalgebraSolver::new(2).expect("construction");
     solver.insert_a(&(0, 0, 5.0));
     solver.insert_a(&(0, 1, 3.0));
     solver.insert_a(&(1, 0, 2.0));

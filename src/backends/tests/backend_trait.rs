@@ -36,14 +36,14 @@ fn test_to_backend_error_preserves_message() {
 fn create_temp_dir() -> String {
     let timestamp = SystemTime::now()
         .duration_since(UNIX_EPOCH)
-        .unwrap()
+        .expect("duration_since")
         .as_nanos();
     let temp_path = format!(
         "{}/splice_backend_test_{}",
-        std::env::temp_dir().to_str().unwrap(),
+        std::env::temp_dir().to_str().expect("to_str"),
         timestamp
     );
-    fs::create_dir_all(&temp_path).unwrap();
+    fs::create_dir_all(&temp_path).expect("create directory");
     temp_path
 }
 
@@ -96,7 +96,7 @@ fn test_backend_output_op_analysis() {
     );
 
     // Then: verify file has content (header + variables + data)
-    let metadata = fs::metadata(&filename).unwrap();
+    let metadata = fs::metadata(&filename).expect("file metadata");
     assert!(
         metadata.len() > 10,
         "Output file should contain header and data"
@@ -145,7 +145,7 @@ fn test_backend_output_tran_analysis() {
     );
 
     // Then: verify file has content
-    let metadata = fs::metadata(&filename).unwrap();
+    let metadata = fs::metadata(&filename).expect("file metadata");
     assert!(
         metadata.len() > 20,
         "Output file should contain time metadata"
@@ -194,7 +194,7 @@ fn test_backend_output_ac_analysis() {
     );
 
     // Then: verify file has content with frequency data
-    let metadata = fs::metadata(&filename).unwrap();
+    let metadata = fs::metadata(&filename).expect("file metadata");
     assert!(
         metadata.len() > 30,
         "Output file should contain frequency metadata"
@@ -244,7 +244,7 @@ fn test_backend_output_dc_analysis() {
     );
 
     // Then: verify file has content
-    let metadata = fs::metadata(&filename).unwrap();
+    let metadata = fs::metadata(&filename).expect("file metadata");
     assert!(
         metadata.len() > 15,
         "Output file should contain DC sweep data"
@@ -355,14 +355,14 @@ fn test_backend_output_writes_actual_data() {
     };
 
     // When: output() is called
-    backend.output(results).unwrap();
+    backend.output(results).expect("output");
 
     // Then: read the file and verify it contains our expected value
     let mut filename = PathBuf::from(&dir);
     filename.push("test_data_op.raw");
 
     // Read the binary file and check for our magic number and data
-    let file_content = fs::read(&filename).unwrap();
+    let file_content = fs::read(&filename).expect("read");
 
     // Verify magic number "SPLC" at start
     assert_eq!(

@@ -174,7 +174,7 @@ where
 #[test]
 fn faer_solver_resets() {
     // Given: FaerSolver with 2x2 identity system
-    test_solver_reset::<FaerSolver>().unwrap();
+    test_solver_reset::<FaerSolver>().expect("solver reset");
 }
 
 /// NalgebraSolver Reset Test
@@ -185,7 +185,7 @@ fn faer_solver_resets() {
 #[test]
 fn nalgebra_solver_resets() {
     // Given: NalgebraSolver with 2x2 identity system
-    test_solver_reset::<NalgebraSolver>().unwrap();
+    test_solver_reset::<NalgebraSolver>().expect("solver reset");
 }
 
 /// RSparseSolver Reset Test
@@ -196,5 +196,5 @@ fn nalgebra_solver_resets() {
 #[test]
 fn rsparse_solver_resets() {
     // Given: RSparseSolver with 2x2 identity system
-    test_solver_reset::<RSparseSolver>().unwrap();
+    test_solver_reset::<RSparseSolver>().expect("solver reset");
 }

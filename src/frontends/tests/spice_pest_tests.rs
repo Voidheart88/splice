@@ -28,7 +28,7 @@ fn parse_resistor1() {
         variables,
         subcircuits: _,
         models: _,
-    } = parser.simulation().unwrap();
+    } = parser.simulation().expect("parse");
 
     // Then: verify parsed elements match expected values
     assert_eq!(elements.len(), 1);
@@ -68,7 +68,7 @@ fn parse_resistor2() {
         variables,
         subcircuits: _,
         models: _,
-    } = parser.simulation().unwrap();
+    } = parser.simulation().expect("parse");
 
     // Then: verify parsed elements match expected values
     assert_eq!(elements.len(), 2);
@@ -117,7 +117,7 @@ fn parse_vsource1() {
         variables,
         subcircuits: _,
         models: _,
-    } = parser.simulation().unwrap();
+    } = parser.simulation().expect("parse");
 
     // Then: verify parsed elements match expected values
     assert_eq!(elements.len(), 1);
@@ -159,7 +159,7 @@ fn parse_vsource2() {
         variables,
         subcircuits: _,
         models: _,
-    } = parser.simulation().unwrap();
+    } = parser.simulation().expect("parse");
 
     // Then: verify parsed elements match expected values
     assert_eq!(elements.len(), 3);
@@ -217,7 +217,7 @@ fn parse_vr() {
         variables,
         subcircuits: _,
         models: _,
-    } = parser.simulation().unwrap();
+    } = parser.simulation().expect("parse");
 
     // Then: verify parsed elements match expected values
     assert_eq!(elements.len(), 2);
@@ -269,7 +269,7 @@ fn parse_wrong1() {
         elements,
         variables: _,
         models: _,
-    } = parser.simulation().unwrap();
+    } = parser.simulation().expect("parse");
 
     println!("{elements:?}")
 }
@@ -292,7 +292,7 @@ fn parse_diode1() {
         variables,
         subcircuits: _,
         models: _,
-    } = parser.simulation().unwrap();
+    } = parser.simulation().expect("parse");
 
     // Then: verify parsed elements match expected values
     assert_eq!(elements.len(), 1);
@@ -332,7 +332,7 @@ fn parse_diode2() {
         variables,
         subcircuits: _,
         models: _,
-    } = parser.simulation().unwrap();
+    } = parser.simulation().expect("parse");
 
     // Then: verify parsed elements match expected values
     assert_eq!(elements.len(), 2);
@@ -383,7 +383,7 @@ fn parse_regression1() {
         variables,
         subcircuits: _,
         models: _,
-    } = parser.simulation().unwrap();
+    } = parser.simulation().expect("parse");
 
     // Then: verify counts of parsed elements
     assert_eq!(variables.len(), 5);
@@ -412,7 +412,7 @@ fn parse_isource1() {
         variables,
         subcircuits: _,
         models: _,
-    } = parser.simulation().unwrap();
+    } = parser.simulation().expect("parse");
 
     // Then: verify parsed elements match expected values
     assert_eq!(elements.len(), 1);
@@ -452,7 +452,7 @@ fn parse_isource2() {
         variables,
         subcircuits: _,
         models: _,
-    } = parser.simulation().unwrap();
+    } = parser.simulation().expect("parse");
 
     // Then: verify parsed elements match expected values
     assert_eq!(elements.len(), 2);
@@ -507,7 +507,7 @@ fn parse_with_include() {
         variables,
         subcircuits: _,
         models: _,
-    } = parser.simulation().unwrap();
+    } = parser.simulation().expect("parse");
 
     // Then: verify included file elements are parsed correctly
     assert_eq!(elements.len(), 2);
@@ -567,7 +567,7 @@ fn parse_ac() {
         variables,
         subcircuits: _,
         models: _,
-    } = parser.simulation().unwrap();
+    } = parser.simulation().expect("parse");
 
     // Then: verify variables, elements, and AC command
     assert_eq!(
@@ -607,7 +607,7 @@ fn parse_ac_lin() {
         variables,
         subcircuits: _,
         models: _,
-    } = parser.simulation().unwrap();
+    } = parser.simulation().expect("parse");
 
     // Then: verify AC command uses Lin mode
     assert_eq!(
@@ -647,7 +647,7 @@ fn parse_ac_dec() {
         variables,
         subcircuits: _,
         models: _,
-    } = parser.simulation().unwrap();
+    } = parser.simulation().expect("parse");
 
     // Then: verify AC command uses Dec mode
     assert_eq!(
@@ -687,7 +687,7 @@ fn parse_ac_oct() {
         variables,
         subcircuits: _,
         models: _,
-    } = parser.simulation().unwrap();
+    } = parser.simulation().expect("parse");
 
     // Then: verify AC command uses Oct mode
     assert_eq!(
@@ -727,7 +727,7 @@ fn parse_vsource_ac_option() {
         variables,
         subcircuits: _,
         models: _,
-    } = parser.simulation().unwrap();
+    } = parser.simulation().expect("parse");
 
     // Then: verify VSource has AC value and AC command exists
     assert_eq!(
@@ -777,7 +777,7 @@ fn parse_dc_single() {
         variables,
         subcircuits: _,
         models: _,
-    } = parser.simulation().unwrap();
+    } = parser.simulation().expect("parse");
 
     // Then: verify DC command parameters
     assert_eq!(
@@ -817,7 +817,7 @@ fn parse_dc_double() {
         variables,
         subcircuits: _,
         models: _,
-    } = parser.simulation().unwrap();
+    } = parser.simulation().expect("parse");
 
     // Then: verify nested DC command parameters
     assert_eq!(
@@ -870,7 +870,7 @@ fn parse_mosfet() {
         variables,
         subcircuits: _,
         models: _,
-    } = parser.simulation().unwrap();
+    } = parser.simulation().expect("parse");
 
     // Then: verify MOSFET element and DC command
     assert_eq!(
@@ -914,7 +914,7 @@ fn parse_out1() {
         elements: _,
         variables: _,
         models: _,
-    } = parser.simulation().unwrap();
+    } = parser.simulation().expect("parse");
 }
 
 /// Test parsing minimal SPICE circuit
@@ -936,7 +936,7 @@ fn parse_minimal_circuit() {
         elements,
         variables,
         models: _,
-    } = parser.simulation().unwrap();
+    } = parser.simulation().expect("parse");
 
     // Then: output parsed components for debugging
     println!("{commands:?}");
@@ -964,7 +964,7 @@ fn parse_minimal_tran() {
         elements,
         variables,
         models: _,
-    } = parser.simulation().unwrap();
+    } = parser.simulation().expect("parse");
 
     // Then: output parsed components for debugging
     println!("{commands:?}");
@@ -992,7 +992,7 @@ fn parse_gain() {
         elements,
         variables,
         models: _,
-    } = parser.simulation().unwrap();
+    } = parser.simulation().expect("parse");
 
     // Then: output parsed components for debugging
     println!("{commands:?}");
@@ -1020,7 +1020,7 @@ fn parse_sine() {
         elements,
         variables,
         models: _,
-    } = parser.simulation().unwrap();
+    } = parser.simulation().expect("parse");
 
     // Then: output parsed components for debugging
     println!("{commands:?}");

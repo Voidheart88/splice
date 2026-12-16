@@ -6,14 +6,14 @@ use std::time::{SystemTime, UNIX_EPOCH};
 fn create_temp_dir() -> String {
     let timestamp = SystemTime::now()
         .duration_since(UNIX_EPOCH)
-        .unwrap()
+        .expect("duration_since")
         .as_nanos();
     let temp_path = format!(
         "{}/splice_raw_test_{}",
-        std::env::temp_dir().to_str().unwrap(),
+        std::env::temp_dir().to_str().expect("to_str"),
         timestamp
     );
-    fs::create_dir_all(&temp_path).unwrap();
+    fs::create_dir_all(&temp_path).expect("create directory");
     temp_path
 }
 
@@ -76,7 +76,7 @@ fn test_raw_backend_op() {
     let output_data = OutputData::new("op".into(), variables, data, None);
 
     // When: output_data() is called
-    backend.output_data(output_data).unwrap();
+    backend.output_data(output_data).expect("backend output");
 
     // Then: a binary file should be created
     let mut filename = PathBuf::from(&dir);
@@ -84,7 +84,7 @@ fn test_raw_backend_op() {
     assert!(filename.exists());
 
     // Verify file size (header + variables + metadata + data)
-    let metadata = fs::metadata(&filename).unwrap();
+    let metadata = fs::metadata(&filename).expect("file metadata");
     assert!(metadata.len() > 0);
 
     cleanup_dir(&dir);
@@ -115,7 +115,7 @@ fn test_raw_backend_dc() {
     let output_data = OutputData::new("dc".into(), variables, data, Some(metadata));
 
     // When: output_data() is called
-    backend.output_data(output_data).unwrap();
+    backend.output_data(output_data).expect("backend output");
 
     // Then: a binary file should be created with DC metadata
     let mut filename = PathBuf::from(&dir);
@@ -146,7 +146,7 @@ fn test_raw_backend_ac() {
     let output_data = OutputData::new("ac".into(), variables, data, Some(metadata));
 
     // When: output_data() is called
-    backend.output_data(output_data).unwrap();
+    backend.output_data(output_data).expect("backend output");
 
     // Then: a binary file should be created with AC metadata
     let mut filename = PathBuf::from(&dir);
@@ -177,7 +177,7 @@ fn test_raw_backend_tran() {
     let output_data = OutputData::new("tran".into(), variables, data, Some(metadata));
 
     // When: output_data() is called
-    backend.output_data(output_data).unwrap();
+    backend.output_data(output_data).expect("backend output");
 
     // Then: a binary file should be created with TRAN metadata
     let mut filename = PathBuf::from(&dir);
@@ -227,7 +227,7 @@ fn test_raw_backend_empty_data() {
 
     let output_data = OutputData::new("op".into(), vec![], vec![], None);
     // When: output_data() is called
-    backend.output_data(output_data).unwrap();
+    backend.output_data(output_data).expect("backend output");
 
     // Then: an empty binary file should be created
     let mut filename = PathBuf::from(&dir);
@@ -257,7 +257,7 @@ fn test_raw_backend_creates_directory() {
     let output_data = OutputData::new("op".into(), variables, data, None);
 
     // When: output_data() is called
-    backend.output_data(output_data).unwrap();
+    backend.output_data(output_data).expect("backend output");
 
     // Then: the nested directory structure should be created
     let mut filename = PathBuf::from(&nested_path);

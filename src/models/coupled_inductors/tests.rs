@@ -165,7 +165,7 @@ fn test_get_stamp_indices_with_indices() {
 
     // Then: Some is returned with 16 entries (full 2x2 coupling)
     assert!(indices.is_some());
-    let idx = indices.unwrap();
+    let idx = indices.expect("stamp indices");
     assert_eq!(idx.data().len(), 16);
 }
 
@@ -328,5 +328,5 @@ fn test_coupled_inductors_mna_contributions() {
     // Test triple indices
     let indices = coupled.get_stamp_indices();
     assert!(indices.is_some());
-    assert_eq!(indices.unwrap().len(), 16);
+    assert_eq!(indices.expect("stamp indices").len(), 16);
 }

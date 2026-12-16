@@ -286,7 +286,7 @@ fn test_stamp_indices_both_nodes() {
     let cap = CapacitorBundle::new(Arc::from("C1"), make_var(0), make_var(1), 1.0);
 
     // When: the triple index is generated
-    let idx = cap.stamp_indices().unwrap();
+    let idx = cap.stamp_indices().expect("stamp_indices");
 
     // Then: it contains 4 entries mapping to the matrix positions
     assert_eq!(idx.data().len(), 4);
@@ -307,7 +307,7 @@ fn test_stamp_indices_node0_none() {
     let cap = CapacitorBundle::new(Arc::from("C1"), None, make_var(1), 1.0);
 
     // When: the triple index is generated
-    let idx = cap.stamp_indices().unwrap();
+    let idx = cap.stamp_indices().expect("stamp_indices");
 
     // Then: it contains 1 entry for the connected node
     assert_eq!(idx.len(), 1);
@@ -325,7 +325,7 @@ fn test_stamp_indices_node1_none() {
     let cap = CapacitorBundle::new(Arc::from("C1"), make_var(0), None, 1.0);
 
     // When: the triple index is generated
-    let idx = cap.stamp_indices().unwrap();
+    let idx = cap.stamp_indices().expect("stamp_indices");
 
     // Then: it contains 1 entry for the connected node
     assert_eq!(idx.len(), 1);

@@ -380,7 +380,7 @@ fn analyze_solver_stability<S: Solver + 'static>(
             println!("  Failed to create solver: {}", e);
             return;
         }
-        let mut solver = solver_result.unwrap();
+        let mut solver = solver_result.expect("solver_result");
 
         let mut result = test_solver(
             &mut solver,
@@ -404,7 +404,7 @@ fn analyze_solver_stability<S: Solver + 'static>(
                 stats.failed,
                 stats.skipped
             );
-            std::io::stdout().flush().unwrap();
+            std::io::stdout().flush().expect("flush");
         }
 
         stats.add_result(&result);
@@ -428,7 +428,7 @@ fn save_analysis_results(
 ) -> Result<(), Box<dyn std::error::Error>> {
     let timestamp = SystemTime::now()
         .duration_since(UNIX_EPOCH)
-        .unwrap()
+        .expect("duration_since")
         .as_secs();
 
     let filename = format!("solver_stability_v2_{}.txt", timestamp);
@@ -460,7 +460,7 @@ fn save_analysis_results(
     sorted_results.sort_by(|a, b| {
         b.adjusted_success_rate
             .partial_cmp(&a.adjusted_success_rate)
-            .unwrap()
+            .expect("partial_cmp")
     });
 
     sorted_results.iter().enumerate().for_each(|(rank, stats)| {
@@ -472,31 +472,31 @@ fn save_analysis_results(
             stats.success_rate,
             stats.adjusted_success_rate
         )
-        .unwrap();
-        writeln!(file, "  Total Tests: {}", stats.total_tests).unwrap();
-        writeln!(file, "  Passed: {}", stats.successful).unwrap();
-        writeln!(file, "  Failed: {}", stats.failed).unwrap();
-        writeln!(file, "  Skipped: {}", stats.skipped).unwrap();
-        writeln!(file, "  Avg Abs Error: {:.15e}", stats.avg_abs_error).unwrap();
-        writeln!(file, "  Max Abs Error: {:.15e}", stats.max_abs_error).unwrap();
-        writeln!(file, "  Avg Rel Error: {:.15e}", stats.avg_rel_error).unwrap();
-        writeln!(file, "  Max Rel Error: {:.15e}", stats.max_rel_error).unwrap();
-        writeln!(file, "  Avg Solve Time: {:.3} ms", stats.avg_solve_time_ms).unwrap();
+        .expect("adjusted_success_rate");
+        writeln!(file, "  Total Tests: {}", stats.total_tests).expect("write line");
+        writeln!(file, "  Passed: {}", stats.successful).expect("write line");
+        writeln!(file, "  Failed: {}", stats.failed).expect("write line");
+        writeln!(file, "  Skipped: {}", stats.skipped).expect("write line");
+        writeln!(file, "  Avg Abs Error: {:.15e}", stats.avg_abs_error).expect("write line");
+        writeln!(file, "  Max Abs Error: {:.15e}", stats.max_abs_error).expect("write line");
+        writeln!(file, "  Avg Rel Error: {:.15e}", stats.avg_rel_error).expect("write line");
+        writeln!(file, "  Max Rel Error: {:.15e}", stats.max_rel_error).expect("write line");
+        writeln!(file, "  Avg Solve Time: {:.3} ms", stats.avg_solve_time_ms).expect("write line");
         writeln!(
             file,
             "  Avg Condition Number: {:.15e}",
             stats.avg_condition_number
         )
-        .unwrap();
+        .expect("avg_condition_number");
         writeln!(
             file,
             "  Max Condition Number: {:.15e}",
             stats.max_condition_number
         )
-        .unwrap();
+        .expect("max_condition_number");
 
         if !stats.failure_seeds.is_empty() {
-            writeln!(file, "  Failure Seeds: {:?}", stats.failure_seeds).unwrap();
+            writeln!(file, "  Failure Seeds: {:?}", stats.failure_seeds).expect("is_empty");
         }
 
         if !stats.failure_condition_numbers.is_empty() {
@@ -507,19 +507,19 @@ fn save_analysis_results(
                 "  Avg Failure Condition Number: {:.15e}",
                 avg_fail_cond
             )
-            .unwrap();
+            .expect("avg_fail_cond");
         }
 
         if !stats.condition_distribution.is_empty() {
-            writeln!(file, "  Condition Number Distribution:").unwrap();
+            writeln!(file, "  Condition Number Distribution:").expect("is_empty");
             let distribution = &stats.condition_distribution;
             distribution.iter().for_each(|(category, count)| {
                 let line = format!("    {category}: {count}");
-                writeln!(file, "{line}").unwrap();
+                writeln!(file, "{line}").expect("write line");
             });
         }
 
-        writeln!(file).unwrap();
+        writeln!(file).expect("write line");
     });
 
     // Cross-solver analysis
@@ -544,7 +544,7 @@ fn save_analysis_results(
     if !multi_solver_failures.is_empty() {
         writeln!(file, "Seeds failing for multiple solvers:")?;
         multi_solver_failures.iter().for_each(|(seed, solvers)| {
-            writeln!(file, "  Seed {}: Failed for {}", seed, solvers.join(", ")).unwrap();
+            writeln!(file, "  Seed {}: Failed for {}", seed, solvers.join(", ")).expect("join");
         });
     } else {
         writeln!(file, "No seeds failed for multiple solvers")?;
@@ -618,7 +618,7 @@ fn solver_stability_analysis_v2() {
 
     // Then: results should be saved and summary printed
     // Save results
-    save_analysis_results(&results, &config).unwrap();
+    save_analysis_results(&results, &config).expect("save_analysis_results");
 
     // Print summary
     println!("\n╔════════════════════════════════════════╗");

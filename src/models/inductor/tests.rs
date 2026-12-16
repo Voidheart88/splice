@@ -203,7 +203,7 @@ fn test_stamp_indices_both_nodes() {
         InductorBundle::new(Arc::from("InductorBundle9"), Some(node0), Some(node1), 1.0);
 
     // When: the triple index is generated
-    let idx = inductor_bundle.stamp_indices().unwrap();
+    let idx = inductor_bundle.stamp_indices().expect("stamp_indices");
 
     // Then: it contains 4 entries mapping to matrix positions
     assert_eq!(idx.data().len(), 4);
@@ -226,7 +226,7 @@ fn test_stamp_indices_node0_none() {
         InductorBundle::new(Arc::from("InductorBundle10"), None, Some(node1), 1.0);
 
     // When: the triple index is generated
-    let idx = inductor_bundle.stamp_indices().unwrap();
+    let idx = inductor_bundle.stamp_indices().expect("stamp_indices");
 
     // Then: it contains 1 entry for the connected node
     assert_eq!(idx.len(), 1);
@@ -246,7 +246,7 @@ fn test_stamp_indices_node1_none() {
         InductorBundle::new(Arc::from("InductorBundle11"), Some(node0), None, 1.0);
 
     // When: the triple index is generated
-    let idx = inductor_bundle.stamp_indices().unwrap();
+    let idx = inductor_bundle.stamp_indices().expect("stamp_indices");
 
     // Then: it contains 1 entry for the connected node
     assert_eq!(idx.len(), 1);

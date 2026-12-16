@@ -340,18 +340,46 @@ fn test_kicad_value_parsing_with_suffixes() {
     };
 
     // When/Then: verify each value parses correctly
-    assert_approx_eq(KicadFrontend::parse_value("10k").unwrap(), 10000.0, "10k");
-    assert_approx_eq(KicadFrontend::parse_value("100n").unwrap(), 100e-9, "100n");
-    assert_approx_eq(KicadFrontend::parse_value("1u").unwrap(), 1e-6, "1u");
-    assert_approx_eq(KicadFrontend::parse_value("4.7u").unwrap(), 4.7e-6, "4.7u");
-    assert_approx_eq(KicadFrontend::parse_value("5").unwrap(), 5.0, "5");
     assert_approx_eq(
-        KicadFrontend::parse_value("2.2meg").unwrap(),
+        KicadFrontend::parse_value("10k").expect("parse_value"),
+        10000.0,
+        "10k",
+    );
+    assert_approx_eq(
+        KicadFrontend::parse_value("100n").expect("parse_value"),
+        100e-9,
+        "100n",
+    );
+    assert_approx_eq(
+        KicadFrontend::parse_value("1u").expect("parse_value"),
+        1e-6,
+        "1u",
+    );
+    assert_approx_eq(
+        KicadFrontend::parse_value("4.7u").expect("parse_value"),
+        4.7e-6,
+        "4.7u",
+    );
+    assert_approx_eq(
+        KicadFrontend::parse_value("5").expect("parse_value"),
+        5.0,
+        "5",
+    );
+    assert_approx_eq(
+        KicadFrontend::parse_value("2.2meg").expect("parse_value"),
         2.2e6,
         "2.2meg",
     );
-    assert_approx_eq(KicadFrontend::parse_value("10p").unwrap(), 10e-12, "10p");
-    assert_approx_eq(KicadFrontend::parse_value("1f").unwrap(), 1e-15, "1f");
+    assert_approx_eq(
+        KicadFrontend::parse_value("10p").expect("parse_value"),
+        10e-12,
+        "10p",
+    );
+    assert_approx_eq(
+        KicadFrontend::parse_value("1f").expect("parse_value"),
+        1e-15,
+        "1f",
+    );
 }
 
 /// Test parsing KiCad BJT amplifier circuit
@@ -1065,7 +1093,7 @@ fn test_kicad_all_fixtures_parse() {
     let dir = "src/frontends/tests/kicad_files";
     std::fs::read_dir(dir)
         .expect("fixture dir")
-        .map(|entry| entry.unwrap().path())
+        .map(|entry| entry.expect("entry").path())
         .filter(|path| path.extension().is_some_and(|ext| ext == "kicad_sch"))
         .for_each(|path| assert_kicad_fixture(&path));
 }

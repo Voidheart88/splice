@@ -16,7 +16,7 @@ use crate::solver::{Solver, SpliceSolver};
 #[test]
 fn splice_solver_no_allocation_on_banded_system() {
     let n = 100;
-    let mut solver = SpliceSolver::new(n).unwrap();
+    let mut solver = SpliceSolver::new(n).expect("construction");
 
     // Pattern: tridiagonal.
     let pattern: Vec<(usize, usize)> = (0..n)
@@ -31,7 +31,7 @@ fn splice_solver_no_allocation_on_banded_system() {
             row
         })
         .collect();
-    solver.try_init(pattern, vec![]).unwrap();
+    solver.try_init(pattern, vec![]).expect("pattern init");
 
     let stamp = |solver: &mut SpliceSolver| {
         (0..n).for_each(|i| {
@@ -50,7 +50,7 @@ fn splice_solver_no_allocation_on_banded_system() {
 
     // Warm-up: any internal capacity grows once.
     stamp(&mut solver);
-    let solution = solver.solve().unwrap();
+    let solution = solver.solve().expect("solve");
     assert_eq!(solution.len(), n);
 
     // Sanity: the solution is all ones.
@@ -62,7 +62,7 @@ fn splice_solver_no_allocation_on_banded_system() {
     // Measured solve: must not allocate.
     stamp(&mut solver);
     let stats = measure_allocations(|| {
-        solver.solve().unwrap();
+        solver.solve().expect("solve");
     });
     assert_eq!(
         (stats.count, stats.bytes),
@@ -82,7 +82,7 @@ fn splice_solver_no_allocation_on_banded_system() {
 fn splice_solver_no_allocation_on_fill_heavy_system() {
     let n = 100;
     let (a_mat, b_vec, x_vec) = generate_solvable_system(n, 0.1);
-    let mut solver = SpliceSolver::new(n).unwrap();
+    let mut solver = SpliceSolver::new(n).expect("construction");
 
     let pattern: Vec<(usize, usize)> = a_mat
         .iter()
@@ -94,7 +94,7 @@ fn splice_solver_no_allocation_on_fill_heavy_system() {
                 .map(move |(j, _)| (i, j))
         })
         .collect();
-    solver.try_init(pattern, vec![]).unwrap();
+    solver.try_init(pattern, vec![]).expect("pattern init");
 
     let stamp = |solver: &mut SpliceSolver| {
         a_mat.iter().enumerate().for_each(|(i, row)| {
@@ -110,7 +110,7 @@ fn splice_solver_no_allocation_on_fill_heavy_system() {
 
     // Warm-up: any internal capacity grows once.
     stamp(&mut solver);
-    let solution = solver.solve().unwrap();
+    let solution = solver.solve().expect("solve");
     assert_eq!(solution.len(), n);
 
     // Sanity: the solution matches the expected vector.
@@ -130,7 +130,7 @@ fn splice_solver_no_allocation_on_fill_heavy_system() {
     // Measured solve: must not allocate.
     stamp(&mut solver);
     let stats = measure_allocations(|| {
-        solver.solve().unwrap();
+        solver.solve().expect("solve");
     });
     assert_eq!(
         (stats.count, stats.bytes),

@@ -74,7 +74,7 @@ fn test_cccs_triple_indices() {
     let cccs = CCCSBundle::new("F1".into(), Some(v1), Some(v2), Some(ctrl_branch), None);
 
     // When: the triple indices are generated
-    let indices = cccs.stamp_indices().unwrap();
+    let indices = cccs.stamp_indices().expect("stamp_indices");
     let data = indices.data();
 
     // Then: they map to correct matrix positions
@@ -215,7 +215,7 @@ fn test_ccvs_triple_indices() {
     );
 
     // When: the triple indices are generated
-    let indices = ccvs.stamp_indices().unwrap();
+    let indices = ccvs.stamp_indices().expect("stamp_indices");
     let data = indices.data();
 
     // Then: they map to correct matrix positions
@@ -461,7 +461,7 @@ fn test_vcvs_triple_indices() {
     );
 
     // When: the triple indices are generated
-    let indices = vcvs.stamp_indices().unwrap();
+    let indices = vcvs.stamp_indices().expect("stamp_indices");
     let data = indices.data();
 
     // Then: they map to correct matrix positions (6 entries)
@@ -501,7 +501,7 @@ fn test_vccs_stamp_indices_preserves_structure() {
     let idx = vccs.stamp_indices();
     // Should have 4 entries (pos->ctrl_pos, pos->ctrl_neg, neg->ctrl_pos, neg->ctrl_neg)
     assert!(idx.is_some());
-    let idx = idx.unwrap();
+    let idx = idx.expect("stamp indices");
     assert_eq!(idx.data().len(), 4);
 }
 

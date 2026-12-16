@@ -1045,7 +1045,7 @@ fn test_get_stamp_indices_to_vec() {
 
     let indices = resistor.get_stamp_indices();
     assert!(indices.is_some());
-    let indices = indices.unwrap();
+    let indices = indices.expect("stamp indices");
     assert!(indices.len() >= 2);
 }
 
@@ -1081,7 +1081,7 @@ fn test_get_cplx_stamp_indices_to_vec() {
 
     let indices = inductor.get_cplx_stamp_indices();
     assert!(indices.is_some());
-    let indices = indices.unwrap();
+    let indices = indices.expect("stamp indices");
     assert!(indices.len() >= 2);
 }
 
@@ -1172,7 +1172,7 @@ fn test_get_constant_triples_gain_strong() {
 
     let triples = gain.get_constant_triples();
     assert!(triples.is_some());
-    let triples = triples.unwrap();
+    let triples = triples.expect("element triples");
     // Verify non-empty result to catch mutants
     assert!(!triples.is_empty());
     let data = triples.as_slice();
@@ -1195,7 +1195,7 @@ fn test_get_constant_triples_summer_strong() {
 
     let triples = summer.get_constant_triples();
     assert!(triples.is_some());
-    let triples = triples.unwrap();
+    let triples = triples.expect("element triples");
     assert!(!triples.is_empty());
 }
 
@@ -1218,7 +1218,7 @@ fn test_get_constant_triples_vccs_strong() {
 
     let triples = vccs.get_constant_triples();
     assert!(triples.is_some());
-    let triples = triples.unwrap();
+    let triples = triples.expect("element triples");
     assert!(!triples.is_empty());
 }
 
@@ -1237,7 +1237,7 @@ fn test_get_constant_triples_cccs_strong() {
 
     let triples = cccs.get_constant_triples();
     assert!(triples.is_some());
-    let triples = triples.unwrap();
+    let triples = triples.expect("element triples");
     assert!(!triples.is_empty());
 }
 
@@ -1258,7 +1258,7 @@ fn test_get_constant_triples_ccvs_strong() {
 
     let triples = ccvs.get_constant_triples();
     assert!(triples.is_some());
-    let triples = triples.unwrap();
+    let triples = triples.expect("element triples");
     assert!(!triples.is_empty());
 }
 
@@ -1275,7 +1275,7 @@ fn test_get_constant_pairs_isource_strong() {
 
     let pairs = isource.get_constant_pairs();
     assert!(pairs.is_some());
-    let pairs = pairs.unwrap();
+    let pairs = pairs.expect("element pairs");
     assert_eq!(pairs.len(), 2);
     let data = pairs.as_slice();
     assert_eq!(data[0].0, 1);
@@ -1303,7 +1303,7 @@ fn test_get_constant_pairs_isource_pulse_strong() {
 
     let pairs = isource_pulse.get_constant_pairs();
     assert!(pairs.is_some());
-    let pairs = pairs.unwrap();
+    let pairs = pairs.expect("element pairs");
     assert_eq!(pairs.len(), 2);
 }
 
@@ -1321,7 +1321,7 @@ fn test_get_time_variant_triples_inductor_strong() {
 
     let triples = inductor.get_time_variant_triples(&be(delta_t));
     assert!(triples.is_some());
-    let triples = triples.unwrap();
+    let triples = triples.expect("element triples");
     assert_eq!(triples.len(), 4);
 }
 
@@ -1337,7 +1337,7 @@ fn test_get_time_variant_triples_coupled_inductors_strong() {
 
     let triples = coupled_inductors.get_time_variant_triples(&be(delta_t));
     assert!(triples.is_some());
-    let triples = triples.unwrap();
+    let triples = triples.expect("element triples");
     assert_eq!(triples.len(), 16);
 }
 
@@ -1356,7 +1356,7 @@ fn test_get_time_variant_triples_integrator_strong() {
 
     let triples = integrator.get_time_variant_triples(&be(delta_t));
     assert!(triples.is_some());
-    let triples = triples.unwrap();
+    let triples = triples.expect("element triples");
     // Two real stamps: (out, out) and (out, in). The conversion from
     // Triples<_, 4> must not pad the unfixed capacity slots with phantom
     // (0, 0) entries.
@@ -1378,7 +1378,7 @@ fn test_numeric_triples_to_complex_conversion_strong() {
 
     let ac_triples = resistor.get_ac_triples(1000.0);
     assert!(ac_triples.is_some());
-    let ac_triples = ac_triples.unwrap();
+    let ac_triples = ac_triples.expect("AC triples");
     assert!(!ac_triples.is_empty());
     // Verify the conversion produces non-zero complex values
     let data = ac_triples.as_slice();
@@ -1400,7 +1400,7 @@ fn test_get_nonlinear_triples_diode_strong() {
 
     let triples = diode.get_nonlinear_triples(&x_vec);
     assert!(triples.is_some());
-    let triples = triples.unwrap();
+    let triples = triples.expect("element triples");
     // Verify non-empty result to catch to_vec mutants
     assert!(!triples.is_empty());
 }
@@ -1420,7 +1420,7 @@ fn test_get_nonlinear_pairs_diode_strong() {
 
     let pairs = diode.get_nonlinear_pairs(&x_vec);
     assert!(pairs.is_some());
-    let pairs = pairs.unwrap();
+    let pairs = pairs.expect("element pairs");
     // Verify non-empty result to catch to_vec mutants
     assert!(!pairs.is_empty());
 }
@@ -1540,7 +1540,7 @@ fn test_get_nonlinear_triples_mos0_strong() {
 
     let triples = mos.get_nonlinear_triples(&x_vec);
     assert!(triples.is_some());
-    let triples = triples.unwrap();
+    let triples = triples.expect("element triples");
     assert!(!triples.is_empty());
 }
 
@@ -1561,7 +1561,7 @@ fn test_get_nonlinear_pairs_mos0_strong() {
 
     let pairs = mos.get_nonlinear_pairs(&x_vec);
     assert!(pairs.is_some());
-    let pairs = pairs.unwrap();
+    let pairs = pairs.expect("element pairs");
     assert!(!pairs.is_empty());
 }
 
@@ -1581,7 +1581,7 @@ fn test_get_nonlinear_triples_bjt1_strong() {
 
     let triples = bjt.get_nonlinear_triples(&x_vec);
     assert!(triples.is_some());
-    let triples = triples.unwrap();
+    let triples = triples.expect("element triples");
     assert!(!triples.is_empty());
 }
 
@@ -1601,7 +1601,7 @@ fn test_get_nonlinear_pairs_bjt1_strong() {
 
     let pairs = bjt.get_nonlinear_pairs(&x_vec);
     assert!(pairs.is_some());
-    let pairs = pairs.unwrap();
+    let pairs = pairs.expect("element pairs");
     assert!(!pairs.is_empty());
 }
 

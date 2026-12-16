@@ -55,10 +55,10 @@ fn test_ac_rc_cutoff_frequency() {
         variables,
     };
 
-    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).unwrap();
+    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).expect("conversion");
 
     // When: AC simulation runs
-    let result = simulator.run().unwrap();
+    let result = simulator.run().expect("run");
 
     // Extract AC results
     let ac_results = match &result.results[0] {

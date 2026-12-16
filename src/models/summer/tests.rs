@@ -144,7 +144,7 @@ fn test_summer_stamp_indices() {
 
     // Then: it returns Some with 3 entries (output->output + 2 inputs)
     assert!(stamp_indices.is_some());
-    let idx = stamp_indices.unwrap();
+    let idx = stamp_indices.expect("stamp indices");
     assert_eq!(idx.len(), 3); // output->output + 2 inputs
 }
 

@@ -23,14 +23,14 @@ fn test_variable_builder_new() {
     // When: get_or_create() is called for new variables
     let var1 = builder
         .get_or_create("Vout", Unit::Volt, &mut var_map, &mut variables)
-        .unwrap();
+        .expect("get_or_create");
     // Then: first variable should have index 0
     assert_eq!(var1.idx(), 0);
     assert_eq!(builder.next_index(), 1);
 
     let var2 = builder
         .get_or_create("Vin", Unit::Volt, &mut var_map, &mut variables)
-        .unwrap();
+        .expect("get_or_create");
     // Then: second variable should have index 1
     assert_eq!(var2.idx(), 1);
     assert_eq!(builder.next_index(), 2);
@@ -51,10 +51,10 @@ fn test_variable_builder_reuse() {
     // When: get_or_create() is called twice with same name
     let var1 = builder
         .get_or_create("GND", Unit::Volt, &mut var_map, &mut variables)
-        .unwrap();
+        .expect("get_or_create");
     let var2 = builder
         .get_or_create("GND", Unit::Volt, &mut var_map, &mut variables)
-        .unwrap();
+        .expect("get_or_create");
 
     // Then: the same index should be returned and only one variable created
     assert_eq!(var1.idx(), var2.idx());

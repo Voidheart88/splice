@@ -46,10 +46,10 @@ fn test_dc_linear_resistor() {
         variables,
     };
 
-    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).unwrap();
+    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).expect("conversion");
 
     // When: DC simulation runs
-    let result = simulator.run().unwrap();
+    let result = simulator.run().expect("run");
 
     let dc_results = match &result.results[0] {
         Sim::Dc(results) => &results.steps,
@@ -151,10 +151,10 @@ fn test_dc_resistor_divider() {
         variables,
     };
 
-    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).unwrap();
+    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).expect("conversion");
 
     // When: DC simulation runs
-    let result = simulator.run().unwrap();
+    let result = simulator.run().expect("run");
 
     let dc_results = match &result.results[0] {
         Sim::Dc(results) => &results.steps,

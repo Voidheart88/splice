@@ -39,8 +39,8 @@ fn test_network_frontend_basic() {
     };
 
     // When: MessagePack serialization/deserialization
-    let serialized = rmp_serde::to_vec(&circuit).unwrap();
-    let deserialized: SerdeCircuit = rmp_serde::from_slice(&serialized).unwrap();
+    let serialized = rmp_serde::to_vec(&circuit).expect("serialization");
+    let deserialized: SerdeCircuit = rmp_serde::from_slice(&serialized).expect("from_slice");
 
     // Then: verify circuit was correctly serialized/deserialized
     assert_eq!(deserialized.elements.len(), 2);
@@ -70,7 +70,7 @@ fn test_network_backend_basic() {
     };
 
     // When: MessagePack serialization
-    let serialized = rmp_serde::to_vec(&results).unwrap();
+    let serialized = rmp_serde::to_vec(&results).expect("serialization");
     // Then: verify non-empty output
     assert!(!serialized.is_empty());
 }
@@ -109,7 +109,7 @@ fn test_network_integration() {
     };
 
     // When: JSON serialization and frontend parsing
-    let json_string = serde_json::to_string(&circuit).unwrap();
+    let json_string = serde_json::to_string(&circuit).expect("serialization");
     let frontend_result = crate::frontends::serde::SerdeFrontend::try_new_from_string(
         json_string,
         crate::frontends::serde::SerdeFormat::Json,
@@ -120,7 +120,7 @@ fn test_network_integration() {
         Ok(frontend) => {
             // Use the Frontend trait method
             let sim_result = crate::frontends::Frontend::simulation(&frontend);
-            let sim = sim_result.unwrap();
+            let sim = sim_result.expect("parse");
 
             // Verify the simulation was created correctly
             assert_eq!(sim.commands.len(), 1);
@@ -170,7 +170,7 @@ fn test_network_dc_analysis() {
     };
 
     // When: JSON serialization and frontend parsing
-    let json_string = serde_json::to_string(&circuit).unwrap();
+    let json_string = serde_json::to_string(&circuit).expect("serialization");
     let frontend_result = crate::frontends::serde::SerdeFrontend::try_new_from_string(
         json_string,
         crate::frontends::serde::SerdeFormat::Json,
@@ -181,7 +181,7 @@ fn test_network_dc_analysis() {
         Ok(frontend) => {
             // Use the Frontend trait method
             let sim_result = crate::frontends::Frontend::simulation(&frontend);
-            let sim = sim_result.unwrap();
+            let sim = sim_result.expect("parse");
 
             // Verify the simulation was created correctly
             assert_eq!(sim.commands.len(), 1);

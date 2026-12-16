@@ -33,9 +33,9 @@ fn test_bjt0_new_and_properties() {
 
     // Then: the name, terminal indices, and default options are correct
     assert_eq!(*bjt.name(), *"BJT0");
-    assert_eq!(bjt.base().unwrap().idx(), 0);
-    assert_eq!(bjt.collector().unwrap().idx(), 1);
-    assert_eq!(bjt.emitter().unwrap().idx(), 2);
+    assert_eq!(bjt.base().expect("base").idx(), 0);
+    assert_eq!(bjt.collector().expect("collector").idx(), 1);
+    assert_eq!(bjt.emitter().expect("emitter").idx(), 2);
     // default options
     let opts = bjt.options();
     assert_eq!(opts.is, 1e-16);
@@ -72,9 +72,9 @@ fn test_bjt1_basic_properties() {
     assert_eq!(model_opts.n, opts.n);
     assert_eq!(model_opts.beta, opts.beta);
     assert_eq!(*bjt1.name(), *"BJT1");
-    assert_eq!(bjt1.b_idx().unwrap(), 0);
-    assert_eq!(bjt1.c_idx().unwrap(), 1);
-    assert_eq!(bjt1.e_idx().unwrap(), 2);
+    assert_eq!(bjt1.b_idx().expect("terminal index"), 0);
+    assert_eq!(bjt1.c_idx().expect("terminal index"), 1);
+    assert_eq!(bjt1.e_idx().expect("terminal index"), 2);
 }
 
 /// [Bjt0Bundle] Verify triples structure for a BJT
@@ -791,7 +791,7 @@ fn test_bjt0_stamp_indices_all_configurations() {
     // Given/When/Then: all terminals
     let all = bjt_all();
     assert_eq!(
-        all.stamp_indices().unwrap().to_vec(),
+        all.stamp_indices().expect("stamp_indices").to_vec(),
         vec![
             (0, 0),
             (2, 2),
@@ -818,7 +818,7 @@ fn test_bjt0_stamp_indices_all_configurations() {
         None,
     );
     assert_eq!(
-        bc.stamp_indices().unwrap().to_vec(),
+        bc.stamp_indices().expect("stamp_indices").to_vec(),
         vec![(0, 0), (1, 1), (0, 1), (1, 0)]
     );
     let be = Bjt0Bundle::new(
@@ -830,7 +830,7 @@ fn test_bjt0_stamp_indices_all_configurations() {
         None,
     );
     assert_eq!(
-        be.stamp_indices().unwrap().to_vec(),
+        be.stamp_indices().expect("stamp_indices").to_vec(),
         vec![(0, 0), (2, 2), (0, 2), (2, 0)]
     );
     let ce = Bjt0Bundle::new(
@@ -841,15 +841,27 @@ fn test_bjt0_stamp_indices_all_configurations() {
         None,
         None,
     );
-    assert_eq!(ce.stamp_indices().unwrap().to_vec(), vec![(1, 1), (2, 2)]);
+    assert_eq!(
+        ce.stamp_indices().expect("stamp_indices").to_vec(),
+        vec![(1, 1), (2, 2)]
+    );
 
     // Given/When/Then: single terminals
     let b = Bjt0Bundle::new(Arc::from("Q1"), Some(var("B", 0)), None, None, None, None);
-    assert_eq!(b.stamp_indices().unwrap().to_vec(), vec![(0, 0)]);
+    assert_eq!(
+        b.stamp_indices().expect("stamp_indices").to_vec(),
+        vec![(0, 0)]
+    );
     let c = Bjt0Bundle::new(Arc::from("Q1"), None, Some(var("C", 1)), None, None, None);
-    assert_eq!(c.stamp_indices().unwrap().to_vec(), vec![(1, 1)]);
+    assert_eq!(
+        c.stamp_indices().expect("stamp_indices").to_vec(),
+        vec![(1, 1)]
+    );
     let e = Bjt0Bundle::new(Arc::from("Q1"), None, None, Some(var("E", 2)), None, None);
-    assert_eq!(e.stamp_indices().unwrap().to_vec(), vec![(2, 2)]);
+    assert_eq!(
+        e.stamp_indices().expect("stamp_indices").to_vec(),
+        vec![(2, 2)]
+    );
 
     // Given/When/Then: no terminals
     let none = Bjt0Bundle::new(Arc::from("Q1"), None, None, None, None, None);

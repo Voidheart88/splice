@@ -11,12 +11,12 @@ use crate::sim::options::{IntegrationMethodEnum, SimulationOption};
 #[test]
 fn process_minimal() {
     // Given: simple YAML circuit file
-    let mut input = File::open("src/frontends/tests/yaml_files/simple.yaml").unwrap();
+    let mut input = File::open("src/frontends/tests/yaml_files/simple.yaml").expect("open file");
     let mut input_string = String::new();
-    input.read_to_string(&mut input_string).unwrap();
+    input.read_to_string(&mut input_string).expect("read file");
     // When: YAML is deserialized
     // Then: SerdeCircuit is created
-    let _: SerdeCircuit = serde_yml::from_str(&input_string).unwrap();
+    let _: SerdeCircuit = serde_yml::from_str(&input_string).expect("deserialization");
 }
 
 /// Test parsing full YAML circuit file
@@ -27,12 +27,12 @@ fn process_minimal() {
 #[test]
 fn process_full() {
     // Given: full YAML circuit file
-    let mut input = File::open("src/frontends/tests/yaml_files/full.yaml").unwrap();
+    let mut input = File::open("src/frontends/tests/yaml_files/full.yaml").expect("open file");
     let mut input_string = String::new();
-    input.read_to_string(&mut input_string).unwrap();
+    input.read_to_string(&mut input_string).expect("read file");
     // When: YAML is deserialized
     // Then: SerdeCircuit is created
-    let _: SerdeCircuit = serde_yml::from_str(&input_string).unwrap();
+    let _: SerdeCircuit = serde_yml::from_str(&input_string).expect("deserialization");
 }
 
 /// Build a `SerdeOption` carrying only an integration method.
@@ -73,7 +73,8 @@ fn forward_euler_integration_is_rejected() {
 
 /// Assert that an integration method alias maps to the expected variant.
 fn assert_integration_alias(name: &str, expected: IntegrationMethodEnum) {
-    let converted = SimulationOption::try_from(integration_option(name)).unwrap();
+    let converted =
+        SimulationOption::try_from(integration_option(name)).expect("integration_option");
     match converted {
         SimulationOption::IntegrationMethod(method) => {
             assert_eq!(method, expected, "wrong variant for '{name}'");

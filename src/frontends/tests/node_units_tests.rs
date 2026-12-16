@@ -26,7 +26,7 @@ R1 1 2 100
     );
 
     // Then: verify nodes have correct units
-    let simulation = result.unwrap();
+    let simulation = result.expect("parse");
     let variables = simulation.variables;
 
     // Find nodes 1 and 2 and check their units
@@ -36,8 +36,8 @@ R1 1 2 100
     assert!(node_1.is_some(), "Node 1 not found");
     assert!(node_2.is_some(), "Node 2 not found");
 
-    let node_1 = node_1.unwrap();
-    let node_2 = node_2.unwrap();
+    let node_1 = node_1.expect("node lookup");
+    let node_2 = node_2.expect("node lookup");
 
     assert_eq!(node_1.unit(), Unit::Volt, "Node 1 should have Volt unit");
     assert_eq!(node_2.unit(), Unit::Volt, "Node 2 should have Volt unit");
@@ -69,7 +69,7 @@ I1 0 3 0.01
     );
 
     // Then: verify nodes have correct units
-    let simulation = result.unwrap();
+    let simulation = result.expect("parse");
     let variables = simulation.variables;
 
     // Find nodes and check their units
@@ -81,9 +81,9 @@ I1 0 3 0.01
     assert!(node_2.is_some(), "Node 2 not found");
     assert!(node_3.is_some(), "Node 3 not found");
 
-    let node_1 = node_1.unwrap();
-    let node_2 = node_2.unwrap();
-    let node_3 = node_3.unwrap();
+    let node_1 = node_1.expect("node lookup");
+    let node_2 = node_2.expect("node lookup");
+    let node_3 = node_3.expect("node lookup");
 
     assert_eq!(node_1.unit(), Unit::Volt, "Node 1 should have Volt unit");
     assert_eq!(node_2.unit(), Unit::Volt, "Node 2 should have Volt unit");

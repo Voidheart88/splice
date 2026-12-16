@@ -59,6 +59,6 @@ fn test_prepare_simulation_with_autotune() {
 
     // Then: preparation succeeds and autotune adds options
     assert!(result.is_ok());
-    let sim = result.unwrap();
+    let sim = result.expect("prepare simulation");
     assert!(!sim.options.is_empty());
 }

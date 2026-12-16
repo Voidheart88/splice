@@ -348,7 +348,7 @@ impl From<IntegrationMethod> for sim::options::IntegrationMethodEnum {
 ///
 /// ```no_run
 /// # use splice::api::{Schematic, SimOptions, simulate};
-/// # let results = simulate(&Schematic::new(), &SimOptions::new()).unwrap();
+/// # let results = simulate(&Schematic::new(), &SimOptions::new()).expect("simulate");
 /// // Get operating point voltage
 /// let v_out = results.voltage("out");
 ///

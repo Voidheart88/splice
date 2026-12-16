@@ -73,7 +73,7 @@ impl FlakyTestLogger {
         // Generate unique filename with timestamp
         let timestamp = SystemTime::now()
             .duration_since(UNIX_EPOCH)
-            .unwrap()
+            .expect("duration_since")
             .as_millis();
 
         let filename = format!("{}_{}.log", test_name, timestamp);
@@ -96,27 +96,27 @@ impl FlakyTestLogger {
         // Write Matrix A
         writeln!(file, "=== MATRIX A ({}x{}) ===", size, size)?;
         matrix_a.iter().enumerate().for_each(|(i, row)| {
-            write!(file, "[").unwrap();
+            write!(file, "[").expect("write row");
             let rendered: Vec<String> = row.iter().map(|val| format!("{val:.15e}")).collect();
-            write!(file, "{}", rendered.join(", ")).unwrap();
-            writeln!(file, "], // Row {}", i).unwrap();
+            write!(file, "{}", rendered.join(", ")).expect("write row");
+            writeln!(file, "], // Row {}", i).expect("write row");
         });
         writeln!(file)?;
 
         // Write Vector B
         writeln!(file, "=== VECTOR B (size {}) ===", vector_b.len())?;
-        write!(file, "[").unwrap();
+        write!(file, "[").expect("write row");
         vector_b.iter().enumerate().for_each(|(i, val)| {
-            write!(file, "{:.15e}", val).unwrap();
+            write!(file, "{:.15e}", val).expect("write row");
             if i < vector_b.len() - 1 {
-                write!(file, ", ").unwrap();
+                write!(file, ", ").expect("write row");
             }
         });
         writeln!(file, "]\n")?;
 
         // Write Expected Solution
         writeln!(file, "=== EXPECTED SOLUTION ===")?;
-        write!(file, "[").unwrap();
+        write!(file, "[").expect("write row");
         write!(
             file,
             "[{}]",

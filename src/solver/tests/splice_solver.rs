@@ -188,7 +188,7 @@ fn init_solver() {
     let b_vector = [1.0, 2.0, 3.0];
 
     // When: solver created and populated
-    let mut solver = SpliceSolver::new(3).unwrap();
+    let mut solver = SpliceSolver::new(3).expect("construction");
 
     a_matrix.iter().for_each(|trpl| solver.insert_a(trpl));
     b_vector
@@ -197,7 +197,7 @@ fn init_solver() {
         .for_each(|(idx, val)| solver.insert_b(&(idx, *val)));
 
     // Then: dimensions are correct (via solve output)
-    let solution = solver.solve().unwrap();
+    let solution = solver.solve().expect("solve");
     assert_eq!(solution.len(), 3);
 }
 
@@ -214,11 +214,11 @@ fn solve_small() {
     let b_vector = [7.0, 3.0];
 
     // When: solver runs
-    let mut solver = SpliceSolver::new(2).unwrap();
+    let mut solver = SpliceSolver::new(2).expect("construction");
 
     // Initialize pattern (required for allocation-free operation)
     let pattern: Vec<(usize, usize)> = a_matrix.iter().map(|&(r, c, _)| (r, c)).collect();
-    solver.try_init(pattern, vec![]).unwrap();
+    solver.try_init(pattern, vec![]).expect("pattern init");
 
     a_matrix.iter().for_each(|trpl| solver.insert_a(trpl));
     b_vector
@@ -259,11 +259,11 @@ fn solve_small_2() {
     let b_vector_elements = [3.0, 1.0];
 
     // When: solver runs
-    let mut solver = SpliceSolver::new(2).unwrap();
+    let mut solver = SpliceSolver::new(2).expect("construction");
 
     // Initialize pattern
     let pattern: Vec<(usize, usize)> = a_matrix_elements.iter().map(|&(r, c, _)| (r, c)).collect();
-    solver.try_init(pattern, vec![]).unwrap();
+    solver.try_init(pattern, vec![]).expect("pattern init");
 
     a_matrix_elements
         .iter()
@@ -306,10 +306,10 @@ fn solve_no_solution() {
     let b_vector_elements = [3.0, 5.0];
 
     // When: solver attempts to solve
-    let mut solver = SpliceSolver::new(2).unwrap();
+    let mut solver = SpliceSolver::new(2).expect("construction");
 
     let pattern: Vec<(usize, usize)> = a_matrix_elements.iter().map(|&(r, c, _)| (r, c)).collect();
-    solver.try_init(pattern, vec![]).unwrap();
+    solver.try_init(pattern, vec![]).expect("pattern init");
 
     a_matrix_elements
         .iter()
@@ -325,7 +325,7 @@ fn solve_no_solution() {
         return; // Expected
     }
     if result
-        .unwrap()
+        .expect("solve")
         .iter()
         .any(|val| val.is_infinite() || val.is_nan())
     {
@@ -342,10 +342,10 @@ fn solve_no_solution() {
 #[test]
 fn insert_after_solve() {
     // Given: solver with initial values
-    let mut solver = SpliceSolver::new(2).unwrap();
+    let mut solver = SpliceSolver::new(2).expect("construction");
 
     let pattern = vec![(0, 0), (0, 1), (1, 0), (1, 1)];
-    solver.try_init(pattern, vec![]).unwrap();
+    solver.try_init(pattern, vec![]).expect("pattern init");
 
     solver.insert_a(&(0, 0, 1.0));
     solver.insert_a(&(0, 1, 1.0));
@@ -355,7 +355,7 @@ fn insert_after_solve() {
     solver.insert_b(&(1, 1.0));
 
     // When: first solve
-    let solution_0 = solver.solve().unwrap().to_vec();
+    let solution_0 = solver.solve().expect("solve").to_vec();
 
     // Given: same values re-inserted
     solver.insert_a(&(0, 0, 1.0));
@@ -366,7 +366,7 @@ fn insert_after_solve() {
     solver.insert_b(&(1, 1.0));
 
     // When: second solve
-    let solution_1 = solver.solve().unwrap().to_vec();
+    let solution_1 = solver.solve().expect("solve").to_vec();
 
     // Then: solutions are equal
     assert_eq!(solution_0, solution_1)
@@ -380,10 +380,10 @@ fn insert_after_solve() {
 #[test]
 fn insert_after_solve2() {
     // Given: solver with initial values
-    let mut solver = SpliceSolver::new(2).unwrap();
+    let mut solver = SpliceSolver::new(2).expect("construction");
 
     let pattern = vec![(0, 0), (0, 1), (1, 0), (1, 1)];
-    solver.try_init(pattern, vec![]).unwrap();
+    solver.try_init(pattern, vec![]).expect("pattern init");
 
     solver.insert_a(&(0, 0, 1.0));
     solver.insert_a(&(0, 1, 1.0));
@@ -393,7 +393,7 @@ fn insert_after_solve2() {
     solver.insert_b(&(1, 1.0));
 
     // When: first solve
-    let solution_0 = solver.solve().unwrap().to_vec();
+    let solution_0 = solver.solve().expect("solve").to_vec();
 
     // Given: duplicate value inserted at (0,0)
     solver.insert_a(&(0, 0, 1.0));
@@ -405,7 +405,7 @@ fn insert_after_solve2() {
     solver.insert_b(&(1, 1.0));
 
     // When: second solve
-    let solution_1 = solver.solve().unwrap().to_vec();
+    let solution_1 = solver.solve().expect("solve").to_vec();
 
     // Then: solutions are different
     assert!(solution_0 != solution_1)
@@ -419,10 +419,10 @@ fn insert_after_solve2() {
 #[test]
 fn insert_after_solve3() {
     // Given: solver with initial values
-    let mut solver = SpliceSolver::new(2).unwrap();
+    let mut solver = SpliceSolver::new(2).expect("construction");
 
     let pattern = vec![(0, 0), (0, 1), (1, 0), (1, 1)];
-    solver.try_init(pattern, vec![]).unwrap();
+    solver.try_init(pattern, vec![]).expect("pattern init");
 
     solver.insert_a(&(0, 0, 1.0));
     solver.insert_a(&(0, 1, 1.0));
@@ -432,7 +432,7 @@ fn insert_after_solve3() {
     solver.insert_b(&(1, 1.0));
 
     // When: first solve
-    let solution_0 = solver.solve().unwrap().to_vec();
+    let solution_0 = solver.solve().expect("solve").to_vec();
 
     // Given: values modified
     solver.insert_a(&(0, 0, 1.0));
@@ -444,7 +444,7 @@ fn insert_after_solve3() {
     solver.insert_b(&(1, 1.0));
 
     // When: second solve (result ignored)
-    let _ = solver.solve().unwrap().to_vec();
+    let _ = solver.solve().expect("solve").to_vec();
 
     // Given: values restored to original
     solver.insert_a(&(0, 0, 1.0));
@@ -455,7 +455,7 @@ fn insert_after_solve3() {
     solver.insert_b(&(1, 1.0));
 
     // When: third solve
-    let solution_2 = solver.solve().unwrap().to_vec();
+    let solution_2 = solver.solve().expect("solve").to_vec();
 
     // Then: first and third solutions are equal
     assert_eq!(solution_0, solution_2)
@@ -473,7 +473,7 @@ pub fn splice_solve() {
     let (a_mat, b_vec, x_vec) = generate_solvable_system(SIZE, 0.5);
 
     // When: solver runs
-    let mut solver = SpliceSolver::new(SIZE).unwrap();
+    let mut solver = SpliceSolver::new(SIZE).expect("construction");
 
     // Build pattern
     let pattern: Vec<(usize, usize)> = a_mat
@@ -486,7 +486,7 @@ pub fn splice_solve() {
                 .map(move |(j, _)| (i, j))
         })
         .collect();
-    solver.try_init(pattern, vec![]).unwrap();
+    solver.try_init(pattern, vec![]).expect("pattern init");
 
     a_mat.iter().enumerate().for_each(|(idx, row)| {
         row.iter().enumerate().for_each(|(idy, val)| {
@@ -498,7 +498,7 @@ pub fn splice_solve() {
         solver.insert_b(&(idx, *entry));
     });
 
-    let solution = solver.solve().unwrap();
+    let solution = solver.solve().expect("solve");
 
     // Then: solution matches expected within tolerances
     const ABS_TOLERANCE: Numeric = 1e-12;
@@ -531,10 +531,10 @@ pub fn splice_solve() {
 #[test]
 fn test_splice_solver_reset_clears_matrix() {
     // Given: SpliceSolver with inserted values
-    let mut solver = SpliceSolver::new(2).unwrap();
+    let mut solver = SpliceSolver::new(2).expect("construction");
 
     let pattern = vec![(0, 0), (0, 1), (1, 1)];
-    solver.try_init(pattern, vec![]).unwrap();
+    solver.try_init(pattern, vec![]).expect("pattern init");
 
     solver.insert_a(&(0, 0, 5.0));
     solver.insert_a(&(0, 1, 3.0));
@@ -551,7 +551,7 @@ fn test_splice_solver_reset_clears_matrix() {
     solver.insert_a(&(1, 1, 1.0));
     solver.insert_b(&(0, 1.0));
     solver.insert_b(&(1, 1.0));
-    let result = solver.solve().unwrap();
+    let result = solver.solve().expect("solve");
     assert_eq!(result.len(), 2);
 }
 
@@ -562,17 +562,17 @@ fn test_splice_solver_reset_clears_matrix() {
 /// **Then** both solutions are correct, verifying state reset between solves
 #[test]
 fn splice_solver_resets() {
-    let mut solver = SpliceSolver::new(2).unwrap();
+    let mut solver = SpliceSolver::new(2).expect("construction");
 
     let pattern = vec![(0, 0), (1, 1)];
-    solver.try_init(pattern, vec![]).unwrap();
+    solver.try_init(pattern, vec![]).expect("pattern init");
 
     solver.insert_a(&(0, 0, 1.0));
     solver.insert_a(&(1, 1, 1.0));
     solver.insert_b(&(0, 1.0));
     solver.insert_b(&(1, 1.0));
 
-    let res1 = solver.solve().unwrap();
+    let res1 = solver.solve().expect("solve");
     assert_eq!(res1.len(), 2);
     let epsilon = 1e-12;
     assert!((res1[0] - 1.0).abs() < epsilon, "res1[0] = {}", res1[0]);
@@ -583,7 +583,7 @@ fn splice_solver_resets() {
     solver.insert_b(&(0, 6.0));
     solver.insert_b(&(1, 6.0));
 
-    let res2 = solver.solve().unwrap();
+    let res2 = solver.solve().expect("solve");
     assert_eq!(res2.len(), 2);
     assert!((res2[0] - 2.0).abs() < epsilon, "res2[0] = {}", res2[0]);
     assert!((res2[1] - 2.0).abs() < epsilon, "res2[1] = {}", res2[1]);
@@ -610,9 +610,9 @@ fn solve_complex_small_wo_imag() {
         ComplexNumeric { re: 3.0, im: 0.0 },
     ];
 
-    let mut solver = SpliceSolver::new(2).unwrap();
+    let mut solver = SpliceSolver::new(2).expect("construction");
     let pattern: Vec<(usize, usize)> = a_matrix.iter().map(|&(r, c, _)| (r, c)).collect();
-    solver.try_init(vec![], pattern).unwrap();
+    solver.try_init(vec![], pattern).expect("pattern init");
 
     a_matrix.iter().for_each(|trpl| solver.insert_cplx_a(trpl));
     b_vector
@@ -621,7 +621,7 @@ fn solve_complex_small_wo_imag() {
         .for_each(|(idx, val)| solver.insert_cplx_b(&(idx, *val)));
 
     // When: solve_cplx() is called
-    let solution = solver.solve_cplx().unwrap();
+    let solution = solver.solve_cplx().expect("complex solve");
 
     // Then: the correct complex solution is returned
     assert_eq!(solution[0], ComplexNumeric { re: 1.0, im: 0.0 });
@@ -652,9 +652,9 @@ fn solve_complex_small_with_imag() {
         ComplexNumeric { re: 2.0, im: -2.0 },
     ];
 
-    let mut solver = SpliceSolver::new(2).unwrap();
+    let mut solver = SpliceSolver::new(2).expect("construction");
     let pattern: Vec<(usize, usize)> = a_matrix.iter().map(|&(r, c, _)| (r, c)).collect();
-    solver.try_init(vec![], pattern).unwrap();
+    solver.try_init(vec![], pattern).expect("pattern init");
 
     a_matrix.iter().for_each(|trpl| solver.insert_cplx_a(trpl));
     b_vector
@@ -663,7 +663,7 @@ fn solve_complex_small_with_imag() {
         .for_each(|(idx, val)| solver.insert_cplx_b(&(idx, *val)));
 
     // When: solve_cplx() is called
-    let solution = solver.solve_cplx().unwrap();
+    let solution = solver.solve_cplx().expect("complex solve");
 
     // Then: the correct complex solution is returned
     assert_eq!(solution[0], ComplexNumeric { re: 0.0, im: 0.0 });
@@ -680,15 +680,17 @@ fn solve_complex_small_with_imag() {
 fn splice_solver_cplx_resets() {
     // Given: identity system with solution [1, 1]
     let one = ComplexNumeric { re: 1.0, im: 0.0 };
-    let mut solver = SpliceSolver::new(2).unwrap();
-    solver.try_init(vec![], vec![(0, 0), (1, 1)]).unwrap();
+    let mut solver = SpliceSolver::new(2).expect("construction");
+    solver
+        .try_init(vec![], vec![(0, 0), (1, 1)])
+        .expect("pattern init");
 
     solver.insert_cplx_a(&(0, 0, one));
     solver.insert_cplx_a(&(1, 1, one));
     solver.insert_cplx_b(&(0, one));
     solver.insert_cplx_b(&(1, one));
 
-    let res1 = solver.solve_cplx().unwrap();
+    let res1 = solver.solve_cplx().expect("complex solve");
     assert_eq!(res1[0], one);
     assert_eq!(res1[1], one);
 
@@ -701,7 +703,7 @@ fn splice_solver_cplx_resets() {
     solver.insert_cplx_b(&(1, ComplexNumeric { re: 6.0, im: 0.0 }));
 
     // When: solve_cplx() runs again
-    let res2 = solver.solve_cplx().unwrap();
+    let res2 = solver.solve_cplx().expect("complex solve");
 
     // Then: the second solution reflects the updated values
     assert_eq!(res2[0], two);

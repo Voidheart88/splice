@@ -98,9 +98,9 @@ fn test_sparse_performance() {
         println!("\nTesting sparse system size: {size}x{size}");
 
         let mut solvers: Vec<Box<dyn Solver>> = vec![
-            Box::new(FaerSolver::new(size).unwrap()),
-            Box::new(NalgebraSolver::new(size).unwrap()),
-            Box::new(SpliceSolver::new(size).unwrap()),
+            Box::new(FaerSolver::new(size).expect("construction")),
+            Box::new(NalgebraSolver::new(size).expect("construction")),
+            Box::new(SpliceSolver::new(size).expect("construction")),
         ];
 
         solvers.iter_mut().enumerate().for_each(|(i, solver)| {
@@ -109,14 +109,14 @@ fn test_sparse_performance() {
                 .expect("init");
 
             fill_tridiagonal(solver.as_mut(), size);
-            solver.solve().unwrap(); // warm-up (consumes the values)
+            solver.solve().expect("solve"); // warm-up (consumes the values)
 
             let start = Instant::now();
             let iterations = 100;
             (0..iterations).for_each(|_| {
                 solver.reset();
                 fill_tridiagonal(solver.as_mut(), size);
-                solver.solve().unwrap();
+                solver.solve().expect("solve");
             });
 
             let avg = start.elapsed().as_secs_f64() / iterations as Numeric;
@@ -163,7 +163,7 @@ fn test_simple_2x2_system() -> Result<(), String> {
         let result = solver
             .solve()
             .map_err(|e| format!("Solver {} failed: {:?}", i, e))
-            .unwrap();
+            .expect("solve");
         results.push(result.to_vec());
 
         println!("Solver {} result: x = {}, y = {}", i, result[0], result[1]);
@@ -194,7 +194,7 @@ fn test_2x2_system_consistency() {
     // Given: multiple solvers with the same 2x2 linear system
     // When: all solvers solve the system
     // Then: they should produce consistent results within tolerance
-    test_simple_2x2_system().unwrap();
+    test_simple_2x2_system().expect("test_simple_2x2_system");
 }
 
 /// Test that all solvers produce consistent results for a 3x3 system
@@ -237,7 +237,7 @@ fn test_simple_3x3_system() -> Result<(), String> {
         solver.insert_b(&(2, 9.0));
 
         // Solve the system
-        let result = solver.solve().unwrap();
+        let result = solver.solve().expect("solve");
         results.push(result.to_vec());
 
         println!(
@@ -276,7 +276,7 @@ fn test_3x3_system_consistency() {
     // Given: multiple solvers with the same 3x3 diagonal-dominant system
     // When: all solvers solve the system
     // Then: they should produce consistent results within tolerance
-    test_simple_3x3_system().unwrap();
+    test_simple_3x3_system().expect("test_simple_3x3_system");
 }
 
 /// Test that all solvers handle the same ill-conditioned matrix similarly
@@ -369,7 +369,7 @@ fn test_ill_conditioned_consistency() {
     // Given: multiple solvers with an ill-conditioned matrix
     // When: all solvers attempt to solve the system
     // Then: they should either all succeed with similar results or some may detect singularity
-    test_ill_conditioned_consistency_helper().unwrap();
+    test_ill_conditioned_consistency_helper().expect("test_ill_conditioned_consistency_helper");
 }
 
 /// Test that all solvers produce consistent results for a circuit-like system
@@ -421,7 +421,7 @@ fn test_circuit_like_system() -> Result<(), String> {
         solver.insert_b(&(2, 0.0)); // Equation 3
 
         // Solve the system
-        let result = solver.solve().unwrap();
+        let result = solver.solve().expect("solve");
         results.push(result.to_vec());
 
         println!(
@@ -463,7 +463,7 @@ fn test_circuit_like_system_consistency() {
     // Given: multiple solvers with a circuit-like linear system
     // When: all solvers solve the system
     // Then: they should produce consistent results
-    test_circuit_like_system().unwrap();
+    test_circuit_like_system().expect("test_circuit_like_system");
 }
 
 /// Test that all solvers handle sparse systems consistently
@@ -515,7 +515,7 @@ fn test_sparse_system_consistency_helper() -> Result<(), String> {
         solver.insert_b(&(3, 6.0));
 
         // Solve the system
-        let result = solver.solve().unwrap();
+        let result = solver.solve().expect("solve");
         results.push(result.to_vec());
 
         println!(
@@ -554,7 +554,7 @@ fn test_sparse_system_consistency() {
     // Given: multiple solvers with the same sparse 4x4 system
     // When: all solvers solve the system
     // Then: they should produce consistent results within tolerance
-    test_sparse_system_consistency_helper().unwrap();
+    test_sparse_system_consistency_helper().expect("test_sparse_system_consistency_helper");
 }
 
 /// Test performance consistency - all solvers should have reasonable performance
@@ -577,11 +577,11 @@ fn test_performance_consistency() {
         // larger than the filled subsystem sees zero rows and reports a
         // singular matrix.
         let mut solvers: Vec<Box<dyn Solver>> = vec![
-            Box::new(FaerSolver::new(size).unwrap()),
-            Box::new(NalgebraSolver::new(size).unwrap()),
-            Box::new(SpliceSolver::new(size).unwrap()),
+            Box::new(FaerSolver::new(size).expect("construction")),
+            Box::new(NalgebraSolver::new(size).expect("construction")),
+            Box::new(SpliceSolver::new(size).expect("construction")),
             // RSparseSolver has known overflow issues, so we exclude it from consistency tests
-            // Box::new(RSparseSolver::new(size).unwrap()),
+            // Box::new(RSparseSolver::new(size).expect("construction")),
         ];
 
         solvers.iter_mut().enumerate().for_each(|(i, solver)| {
@@ -602,7 +602,7 @@ fn test_performance_consistency() {
             let iterations = 10;
 
             (0..iterations).for_each(|_| {
-                solver.solve().unwrap();
+                solver.solve().expect("solve");
                 // Reset for next iteration
                 solver.reset();
 
@@ -627,13 +627,22 @@ fn test_performance_consistency() {
 /// consistency tests).
 fn correctness_backends(size: usize) -> Vec<(&'static str, Box<dyn Solver>)> {
     vec![
-        ("faer", Box::new(FaerSolver::new(size).unwrap())),
-        ("nalgebra", Box::new(NalgebraSolver::new(size).unwrap())),
+        (
+            "faer",
+            Box::new(FaerSolver::new(size).expect("construction")),
+        ),
+        (
+            "nalgebra",
+            Box::new(NalgebraSolver::new(size).expect("construction")),
+        ),
         (
             "faer-sparse",
-            Box::new(FaerSparseSolver::new(size).unwrap()),
+            Box::new(FaerSparseSolver::new(size).expect("construction")),
         ),
-        ("splice", Box::new(SpliceSolver::new(size).unwrap())),
+        (
+            "splice",
+            Box::new(SpliceSolver::new(size).expect("construction")),
+        ),
     ]
 }
 

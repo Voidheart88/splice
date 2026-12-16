@@ -16,7 +16,7 @@ fn test_serialize_op() {
     let sim = Sim::Op(vec![(0, 1.23)]);
 
     // When: serialized to JSON
-    let json = serde_json::to_string(&sim).unwrap();
+    let json = serde_json::to_string(&sim).expect("serialization");
 
     // Then: JSON contains expected type and value
     assert!(json.contains(r#""type":"op""#));
@@ -40,7 +40,7 @@ fn test_serialize_dc() {
     });
 
     // When: serialized to JSON
-    let json = serde_json::to_string(&sim).unwrap();
+    let json = serde_json::to_string(&sim).expect("serialization");
 
     // Then: JSON contains expected type and value
     assert!(json.contains(r#""type":"dc""#));
@@ -58,7 +58,7 @@ fn test_serialize_tran() {
     let sim = Sim::Tran(vec![(0.001, vec![(0, 2.5)])]);
 
     // When: serialized to JSON
-    let json = serde_json::to_string(&sim).unwrap();
+    let json = serde_json::to_string(&sim).expect("serialization");
 
     // Then: JSON contains expected type and value
     assert!(json.contains(r#""type":"tran""#));
@@ -76,7 +76,7 @@ fn test_serialize_ac() {
     let sim = Sim::Ac(vec![(1000.0, vec![(0, Complex::new(1.0, -0.5))])]);
 
     // When: serialized to JSON
-    let json = serde_json::to_string(&sim).unwrap();
+    let json = serde_json::to_string(&sim).expect("serialization");
 
     // Then: JSON contains expected type and frequency
     assert!(json.contains(r#""type":"ac""#));

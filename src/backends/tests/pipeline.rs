@@ -19,7 +19,7 @@ fn test_prepare_op_output() {
     ]);
 
     // When: prepare_op_output() is called
-    let output = prepare_op_output(&data, &variables).unwrap();
+    let output = prepare_op_output(&data, &variables).expect("prepare_op_output");
 
     // Then: OutputData should have correct analysis type and dimensions
     assert_eq!(output.analysis_type, "op");
@@ -39,7 +39,7 @@ fn test_prepare_tran_output() {
     let variables = VariableTable::new(&[Variable::new("V1".into(), Unit::Volt, 0)]);
 
     // When: prepare_tran_output() is called
-    let output = prepare_tran_output(&data, &variables).unwrap();
+    let output = prepare_tran_output(&data, &variables).expect("prepare_tran_output");
 
     // Then: OutputData should have correct analysis type and dimensions
     assert_eq!(output.analysis_type, "tran");

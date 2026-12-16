@@ -103,7 +103,7 @@ fn test_integrator_stamp_indices() {
 
     // Then: it returns Some with 2 entries (output->output and output->input)
     assert!(stamp_indices.is_some());
-    let idx = stamp_indices.unwrap();
+    let idx = stamp_indices.expect("stamp indices");
     assert_eq!(idx.len(), 2); // output->output and output->input
 }
 
