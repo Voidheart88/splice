@@ -1,7 +1,7 @@
 # Splice Project Status
 
 **Last Updated:** December 15, 2026  
-**Version:** 0.6.12
+**Version:** 0.6.13
 
 ## 🎯 Project Overview
 
@@ -108,7 +108,7 @@ Splice is a blazingly fast circuit simulator written in Rust, designed for high-
 - [x] Complete semiconductor support in KiCad frontend
 - [x] Add controlled source support in KiCad frontend
 - [x] Implement SPICE directive parsing from KiCad
-- [x] Own allocation-free sparse solver (SpliceSolver, v0.6.12)
+- [x] Own allocation-free sparse solver (SpliceSolver, v0.6.12; sparse Phase 2 in v0.6.13)
 - [ ] Improve error messages for unsupported components
 - [ ] Add example circuits for documentation
 
