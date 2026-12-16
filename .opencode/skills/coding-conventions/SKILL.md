@@ -20,6 +20,12 @@ description: Enforces Splice Rust coding standards, transformation pipeline patt
 - Always use `Numeric` (defined in `src/spot.rs`) instead of raw `f64`/`f32` in domain, solver, and simulation code.
 - Raw `f64` is only permitted at external crate boundaries (e.g., `plotters`) where required by the dependency's API.
 
+## 3a. Memory Allocation Policy
+**Allocations happen in setup (`new`/`try_init`), NEVER in a hot loop.**
+- Buffers needed by repeatedly-executed paths (Newton iteration, timestep, sweep point) are allocated beforehand with an estimated capacity and reused via `clear()` (keeps capacity) or in-place writes.
+- If the size genuinely cannot be known beforehand (adaptive steps, pivot-dependent fill), the vector may grow on first use - but this is a **review/benchmark item**: name the growth point and prove warm loops allocate zero bytes via the counting-allocator tests (`src/sim/tests/allocation.rs`).
+- Never allocate a full-system temporary per element inside a loop (`vec![0.0; vars.len()]` per element = O(n²) setup).
+
 ## 4. Structural Limits (Checked by `scripts/ci.py` & Style Guide)
 - **No `for` loops:** `scripts/ci.py` flags any `for` or `async for` statement. Always use iterator pipelines (`.iter().map(...).collect()`, `.filter()`, `.fold()`, `.for_each()`).
 - **Nesting depth <= 4 levels:** `scripts/ci.py` flags lines indented >= 5 tabs or >= 20 spaces. Use guard clauses (`let Some(x) = opt else { return ...; };`), early returns, and helper functions.

@@ -70,23 +70,36 @@ impl SymbolicAnalysis {
     /// This is the single most impactful part of the symbolic phase:
     /// a good ordering can reduce `nnz(L) + nnz(U)` by 10-50× on
     /// circuit matrices with ground/high-fanout nodes.
+    ///
+    /// The minimum-degree node is tracked in a binary heap with lazy
+    /// deletion (O(n log n) setup instead of an O(n^2) linear scan, which
+    /// dominates the whole simulation beyond ~20k nodes): every degree
+    /// update pushes a fresh entry, and stale entries (eliminated node or
+    /// outdated degree) are skipped on pop.
     fn amd_ordering(n: usize, col_ptr: &[usize], row_idx: &[usize]) -> Vec<usize> {
+        use std::cmp::Reverse;
+
         let mut adjacency = symmetric_adjacency(n, col_ptr, row_idx);
         let mut degree: Vec<usize> = adjacency.iter().map(Vec::len).collect();
         let mut eliminated = vec![false; n];
         let mut order = Vec::with_capacity(n);
 
-        (0..n).for_each(|_| {
-            // Find the uneliminated node with minimum degree.
-            let min_node = (0..n)
-                .filter(|&i| !eliminated[i])
-                .min_by_key(|&i| degree[i])
-                .unwrap_or(0);
+        let mut heap = std::collections::BinaryHeap::with_capacity(n);
+        (0..n).for_each(|node| heap.push(Reverse((degree[node], node))));
 
-            eliminated[min_node] = true;
-            order.push(min_node);
-            amd_fill_step(&mut adjacency, &mut degree, &eliminated, min_node);
-        });
+        while let Some(Reverse((deg, node))) = heap.pop() {
+            // Skip stale entries: the node is gone or its degree changed.
+            if eliminated[node] || degree[node] != deg {
+                continue;
+            }
+            eliminated[node] = true;
+            order.push(node);
+            let updated = amd_fill_step(&mut adjacency, &mut degree, &eliminated, node);
+            // Re-push the touched neighbors with their current degrees.
+            updated.iter().for_each(|&i| {
+                heap.push(Reverse((degree[i], i)));
+            });
+        }
 
         order
     }
@@ -203,20 +216,21 @@ fn inverse_permutation(q: &[usize]) -> Vec<usize> {
 ///
 /// The active neighbors of the eliminated node become pairwise connected
 /// (fill edges) and their degrees are refreshed. Sorted insertion keeps
-/// the adjacency lists duplicate-free with O(log d) checks.
+/// the adjacency lists duplicate-free with O(log d) checks. Returns the
+/// neighbors whose degrees changed (the caller re-queues them).
 fn amd_fill_step(
     adjacency: &mut [Vec<usize>],
     degree: &mut [usize],
     eliminated: &[bool],
     min_node: usize,
-) {
+) -> Vec<usize> {
     let neighbors: Vec<usize> = adjacency[min_node]
         .iter()
         .filter(|&&j| !eliminated[j])
         .copied()
         .collect();
     if neighbors.len() <= 1 {
-        return;
+        return neighbors;
     }
 
     // Create fill edges: neighbors become pairwise adjacent.
@@ -231,6 +245,8 @@ fn amd_fill_step(
     neighbors.iter().for_each(|&i| {
         degree[i] = adjacency[i].iter().filter(|&&j| !eliminated[j]).count();
     });
+
+    neighbors
 }
 
 /// Build symmetric adjacency lists from the CSC pattern.

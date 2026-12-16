@@ -560,6 +560,44 @@ fn process(items: Vec<Item>) { ... }
 fn process(items: &[Item]) { ... }
 ```
 
+### Memory Allocation Policy (mandatory review item)
+
+**Allocations happen in setup, NEVER in a hot loop.** Every buffer a
+repeatedly-executed code path needs (Newton iteration, timestep, sweep
+point, frequency point) must be allocated beforehand - in construction
+(`new`), initialization (`try_init`) or an explicit workspace struct -
+and reused via `clear()` (which keeps capacity) or in-place writes.
+
+1. **Estimate the size beforehand** whenever possible: allocate the
+   buffer with the expected capacity at setup (`Vec::with_capacity`,
+   `vec![...; n]`).
+2. **If the size genuinely cannot be known** (e.g. adaptive step counts,
+   fill counts that depend on pivot choices), the vector is allowed to
+   grow on first use and keep its capacity. This is acceptable but is a
+   **review and benchmark item**: name the growth point in the PR and
+   prove with the counting-allocator tests (`src/sim/tests/allocation.rs`)
+   that warm loops allocate zero bytes.
+
+Rationale from experience: per-element temporaries sized by the whole
+system (`vec![0.0; vars.len()]` inside an element loop) silently turn
+setup into O(n²) and dominated a 50k-element simulation with 2.7 s of
+hidden allocation cost. Counting-allocator proofs are the regression
+guard: `test_newton_loop_does_not_allocate` and the solver allocation
+benchmarks pin the hot loops to zero.
+
+```rust
+// Bad: full-size temporary per element (O(n^2) setup)
+elements.iter().for_each(|e| {
+    let local = vec![0.0; vars.len()];
+    write_guess(e, &mut local);
+    acc.iter_mut().zip(local).for_each(|(a, l)| *a += l);
+});
+
+// Good: elements write directly into the pre-allocated accumulator
+let mut acc = vec![0.0; vars.len()];
+elements.iter().for_each(|e| write_guess(e, &mut acc));
+```
+
 ### Use Iterators
 
 ```rust
