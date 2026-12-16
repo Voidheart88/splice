@@ -41,6 +41,22 @@ impl From<SourceData> for TargetData {
 - [x] Check if every f64 in the codebase is of `Numeric` type - DONE (no stray f64 literals in `src/`)
 - [x] Refactor the codebase to a data-transformation pattern - DONE (`From`/`TryFrom` pipeline in place)
 
+## 🔭 Future: Multiple Domains
+
+Today the simulator has the **electrical domain** (nodes carry voltages and
+branch currents) and a **control domain** (inputs/outputs of the
+gain/integrator/summer blocks). More domains are planned - e.g. a
+**thermal** domain where junction temperature would be a solved variable
+coupling into the device models (electro-thermal simulation).
+
+Until then, the junction temperature is a property of the model /
+simulation, not a runtime domain variable: `.options temp` sets the
+circuit temperature globally, `TNOM` is a per-model parameter, and the
+device bundles store their temperature-scaled parameters (`IS`, `VJ`,
+`CJO`, ...). When a thermal domain lands, temperature becomes an input
+provided at evaluation time (the current threading through
+`get_nonlinear_stamps` already has that shape).
+
 ## 🎯 ngspice Compatibility - Completed Items
 
 ### ✅ Default RSHUNT/GMIN values
