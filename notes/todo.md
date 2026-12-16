@@ -531,6 +531,6 @@ instead of in the code:
   `src/backends/plot.rs`: wrap the Numeric type or add generic helpers
   for the f64 conversions the plotters crate forces at this boundary.
 
-# Not working circuits:
-tests/diode_ac_simple.cir -> should work
-tests/zener_diode_test.cir -> should work
+# Working again (fixed 2026-12-15):
+test/diode_ac_simple.cir and test/zener_diode_test.cir now simulate
+correctly; see the v0.6.12 changelog entry for the six fixes involved.
