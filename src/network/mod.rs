@@ -27,7 +27,8 @@ pub use crate::frontends::NetworkFrontend;
 
 /// Run a simulation with a specific solver
 fn run_sim<T: crate::solver::Solver>(sim: Simulation) -> Result<SimulationResults, SimulatorError> {
-    let mut sim: Simulator<T> = Simulator::try_from(sim)?;
+    let prepared = crate::sim::PreparedSimulation::try_from(sim)?;
+    let mut sim: Simulator<T> = Simulator::try_from(prepared)?;
     sim.run()
 }
 

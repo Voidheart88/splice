@@ -1,6 +1,7 @@
 //! AC analysis tests
 
 use super::*;
+use crate::sim::PreparedSimulation;
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -55,7 +56,9 @@ fn test_ac_rc_cutoff_frequency() {
         variables,
     };
 
-    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).expect("conversion");
+    let mut simulator: Simulator<FaerSolver> =
+        Simulator::try_from(PreparedSimulation::try_from(sim).expect("prepare"))
+            .expect("conversion");
 
     // When: AC simulation runs
     let result = simulator.run().expect("run");

@@ -16,6 +16,8 @@ use clap::ValueEnum;
 use miette::Diagnostic;
 use thiserror::Error;
 
+use crate::cli::CliError::NoPathGiven;
+use crate::frontends::spice::{ModelParams, SubCircuit};
 use crate::models::*;
 use crate::sim::commands::SimulationCommand;
 use crate::sim::options::SimulationOption;
@@ -182,10 +184,8 @@ pub struct Simulation {
     pub options: Vec<SimulationOption>,
     pub elements: Vec<Element>,
     pub variables: Vec<Variable>,
-    /// Parsed subcircuit definitions from `.subckt` / `.ends` directives
-    pub subcircuits: Vec<crate::frontends::spice::SubCircuit>,
-    /// Parsed model parameters from `.model` directives
-    pub models: HashMap<String, crate::frontends::spice::ModelParams>,
+    pub subcircuits: Vec<SubCircuit>,
+    pub models: HashMap<String, ModelParams>,
 }
 
 /// The Frontend trait defines the interface between the choosen frontend
@@ -195,6 +195,40 @@ pub trait Frontend {
     /// a circuit.
     /// This Simulation consists of a vector with `CircuitElements` and a vector of commands
     fn simulation(&self) -> Result<Simulation, FrontendError>;
+}
+
+/// A frontend decorated with CLI-level settings that are not part of the
+/// input format.
+///
+/// Today this is the solver backend: the CLI selects it, but it belongs to the
+/// simulation data, so the decorated frontend appends it as a
+/// [`SimulationOption::Solver`] to every produced simulation.
+struct ConfiguredFrontend {
+    inner: Box<dyn Frontend>,
+    solver: crate::solver::Solvers,
+}
+
+impl Frontend for ConfiguredFrontend {
+    fn simulation(&self) -> Result<Simulation, FrontendError> {
+        let mut simulation = self.inner.simulation()?;
+        simulation
+            .options
+            .push(SimulationOption::Solver(self.solver));
+        Ok(simulation)
+    }
+}
+
+impl TryFrom<Box<dyn Frontend>> for Simulation {
+    type Error = FrontendError;
+
+    /// Runs the selected frontend and produces the raw simulation.
+    ///
+    /// # Errors
+    ///
+    /// Returns the frontend's parse or I/O error.
+    fn try_from(frontend: Box<dyn Frontend>) -> Result<Self, Self::Error> {
+        frontend.simulation()
+    }
 }
 
 impl TryFrom<&crate::cli::Cli> for Box<dyn Frontend> {
@@ -207,7 +241,7 @@ impl TryFrom<&crate::cli::Cli> for Box<dyn Frontend> {
     /// Fails when no path was given, the file cannot be read, or the selected
     /// frontend cannot be constructed.
     fn try_from(cli: &crate::cli::Cli) -> Result<Self, Self::Error> {
-        let path = cli.path.as_ref().ok_or(crate::cli::CliError::NoPathGiven)?;
+        let path = cli.path.as_ref().ok_or(NoPathGiven)?;
 
         log::info!("Read schematic");
 
@@ -231,7 +265,12 @@ impl TryFrom<&crate::cli::Cli> for Box<dyn Frontend> {
             Frontends::Select => SelectFrontend::try_from_path(path.clone())?,
         };
 
-        Ok(frontend)
+        // The solver backend is CLI-level configuration but belongs to the
+        // simulation data - carry it through the frontend.
+        Ok(Box::new(ConfiguredFrontend {
+            inner: frontend,
+            solver: cli.solver,
+        }))
     }
 }
 

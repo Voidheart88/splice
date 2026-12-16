@@ -7,7 +7,7 @@ use crate::SimulationResults;
 use crate::api::{Schematic, SimOptions, simulate};
 use crate::frontends::create_simulation_from_spice;
 use crate::models::Element;
-use crate::sim::{Simulator, prepare_simulation, simulation_result::Sim};
+use crate::sim::{PreparedSimulation, Simulator, simulation_result::Sim};
 use crate::solver::FaerSolver;
 
 // ============================================================================
@@ -142,7 +142,7 @@ Q1 c b 0 QMOD
 
     // When: simulation runs
     let sim = create_simulation_from_spice(netlist).expect("parse");
-    let sim = prepare_simulation(sim, false).expect("prepare");
+    let sim = PreparedSimulation::try_from(sim).expect("prepare");
     let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).expect("conversion");
     let results = simulator.run().expect("simulate");
 
@@ -181,7 +181,7 @@ D1 0 2 DZENER
 
     // When: simulation runs
     let sim = create_simulation_from_spice(netlist).expect("parse");
-    let sim = prepare_simulation(sim, false).expect("prepare");
+    let sim = PreparedSimulation::try_from(sim).expect("prepare");
     let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).expect("conversion");
     let results = simulator.run().expect("simulate");
 
@@ -237,7 +237,7 @@ D1 2 0 D1N4148
 
     // When: simulation runs
     let sim = create_simulation_from_spice(netlist).expect("parse");
-    let sim = prepare_simulation(sim, false).expect("prepare");
+    let sim = PreparedSimulation::try_from(sim).expect("prepare");
     let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).expect("conversion");
     let results = simulator.run().expect("simulate");
 
@@ -351,7 +351,7 @@ R1 out 0 1000.0
 
     // When: simulation runs
     let sim = create_simulation_from_spice(netlist).expect("parse");
-    let sim = prepare_simulation(sim, false).expect("prepare");
+    let sim = PreparedSimulation::try_from(sim).expect("prepare");
     let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).expect("conversion");
     let results = simulator.run().expect("simulate");
 
@@ -389,7 +389,7 @@ R3 mid 0 1000.0
 
     // When: simulation runs
     let sim = create_simulation_from_spice(netlist).expect("parse");
-    let sim = prepare_simulation(sim, false).expect("prepare");
+    let sim = PreparedSimulation::try_from(sim).expect("prepare");
     let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).expect("conversion");
     let results = simulator.run().expect("simulate");
 
@@ -430,7 +430,7 @@ R2 out 0 1000.0
 
     // When: simulation runs
     let sim = create_simulation_from_spice(netlist).expect("parse");
-    let sim = prepare_simulation(sim, false).expect("prepare");
+    let sim = PreparedSimulation::try_from(sim).expect("prepare");
     let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).expect("conversion");
     let results = simulator.run().expect("simulate");
 
@@ -465,7 +465,9 @@ R1 2 0 1000
 
     // When: simulation is prepared
     let sim = create_simulation_from_spice(netlist).expect("parse");
-    let sim = prepare_simulation(sim, false).expect("prepare");
+    let sim = PreparedSimulation::try_from(sim)
+        .expect("prepare")
+        .into_inner();
 
     // Then: mutual inductance is calculated correctly
     let mut found = false;
@@ -504,7 +506,7 @@ R1 2 0 10
 
     // When: transient simulation is executed
     let sim = create_simulation_from_spice(netlist).expect("parse");
-    let sim = prepare_simulation(sim, false).expect("prepare");
+    let sim = PreparedSimulation::try_from(sim).expect("prepare");
     let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).expect("conversion");
     let results = simulator.run().expect("simulate");
 
@@ -537,7 +539,7 @@ C1 2 0 0.000001
 
     // When: transient simulation runs with backward Euler
     let sim_be = create_simulation_from_spice(netlist).expect("parse");
-    let sim_be = prepare_simulation(sim_be, false).expect("prepare");
+    let sim_be = PreparedSimulation::try_from(sim_be).expect("prepare");
     let mut sim_be: Simulator<FaerSolver> = Simulator::try_from(sim_be).expect("conversion");
     let results_be = sim_be.run().expect("simulate");
 
@@ -568,7 +570,7 @@ C1 2 0 0.000001
     sim.options.push(SimulationOption::IntegrationMethod(
         IntegrationMethodEnum::Trapezoidal,
     ));
-    let sim = prepare_simulation(sim, false).expect("prepare");
+    let sim = PreparedSimulation::try_from(sim).expect("prepare");
     let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).expect("conversion");
     let results = simulator.run().expect("simulate");
 
@@ -594,7 +596,7 @@ C1 2 0 0.000001
 
     // When: transient simulation runs with BDF method
     let sim = create_simulation_from_spice(netlist).expect("parse");
-    let sim = prepare_simulation(sim, false).expect("prepare");
+    let sim = PreparedSimulation::try_from(sim).expect("prepare");
     let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).expect("conversion");
     let results = simulator.run().expect("simulate");
 
@@ -629,7 +631,7 @@ D1 out 0 DMOD
 .op
 "#;
     let sim = create_simulation_from_spice(netlist).expect("parse");
-    let sim = prepare_simulation(sim, false).expect("prepare");
+    let sim = PreparedSimulation::try_from(sim).expect("prepare");
     let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).expect("conversion");
 
     // When: AC and OP run in sequence
@@ -644,7 +646,7 @@ D1 out 0 DMOD
 .op
 "#;
     let sim_op = create_simulation_from_spice(netlist_op).expect("parse op");
-    let sim_op = prepare_simulation(sim_op, false).expect("prepare op");
+    let sim_op = PreparedSimulation::try_from(sim_op).expect("prepare op");
     let mut simulator_op: Simulator<FaerSolver> = Simulator::try_from(sim_op).expect("conversion");
     let results_op = simulator_op.run().expect("simulate op");
 
@@ -673,7 +675,7 @@ L1 2 0 0.001
 
     // When: AC analysis is performed
     let sim = create_simulation_from_spice(netlist).expect("parse");
-    let sim = prepare_simulation(sim, false).expect("prepare");
+    let sim = PreparedSimulation::try_from(sim).expect("prepare");
     let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).expect("conversion");
     let results = simulator.run().expect("simulate");
 
@@ -725,7 +727,7 @@ D1 in 0
 
     // When: AC analysis is executed
     let sim = create_simulation_from_spice(netlist).expect("parse");
-    let sim = prepare_simulation(sim, false).expect("prepare");
+    let sim = PreparedSimulation::try_from(sim).expect("prepare");
     let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).expect("conversion");
     let results = simulator.run().expect("simulate");
 
@@ -767,7 +769,7 @@ V1 in 0 5.0
 
     // When: operating point analysis is performed
     let sim = create_simulation_from_spice(netlist).expect("parse");
-    let sim = prepare_simulation(sim, false).expect("prepare");
+    let sim = PreparedSimulation::try_from(sim).expect("prepare");
     let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).expect("conversion");
     let results = simulator.run().expect("simulate");
 
@@ -800,7 +802,9 @@ R1 out 0 1000
 
     // When: simulation is prepared
     let sim = create_simulation_from_spice(netlist).expect("parse");
-    let sim = prepare_simulation(sim, false).expect("prepare");
+    let sim = PreparedSimulation::try_from(sim)
+        .expect("prepare")
+        .into_inner();
 
     // Then: ground node "0" is not a variable
     sim.variables.iter().for_each(|var| {
@@ -904,7 +908,7 @@ R1 1 0 1000
 
     // When: simulation is attempted
     let sim = create_simulation_from_spice(netlist).expect("parse");
-    let sim = prepare_simulation(sim, false).expect("prepare");
+    let sim = PreparedSimulation::try_from(sim).expect("prepare");
     let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).expect("conversion");
     let result = simulator.run();
 
@@ -938,7 +942,7 @@ R1 1 2 1000
 
     // When: DC sweep simulation is executed
     let sim = create_simulation_from_spice(netlist).expect("parse");
-    let sim = prepare_simulation(sim, false).expect("prepare");
+    let sim = PreparedSimulation::try_from(sim).expect("prepare");
     let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).expect("conversion");
     let results = simulator.run().expect("simulate");
 
@@ -999,7 +1003,7 @@ R1 1 0 1000
 
     // When: DC sweep simulation is executed
     let sim = create_simulation_from_spice(netlist).expect("parse");
-    let sim = prepare_simulation(sim, false).expect("prepare");
+    let sim = PreparedSimulation::try_from(sim).expect("prepare");
     let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).expect("conversion");
     let results = simulator.run().expect("simulate");
 
@@ -1025,7 +1029,7 @@ R1 1 0 1000
 .dc V1 0 2 1
 "#;
     let sim = create_simulation_from_spice(netlist).expect("parse");
-    let sim = prepare_simulation(sim, false).expect("prepare");
+    let sim = PreparedSimulation::try_from(sim).expect("prepare");
     let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).expect("conversion");
     let results = simulator.run().expect("simulate");
 
@@ -1066,7 +1070,7 @@ R1 1 0 1000.0
 
     // When: simulation is parsed, prepared, and executed
     let sim = create_simulation_from_spice(netlist).expect("parse");
-    let sim = prepare_simulation(sim, false).expect("prepare");
+    let sim = PreparedSimulation::try_from(sim).expect("prepare");
     let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).expect("conversion");
     let results = simulator.run().expect("simulate");
 
@@ -1096,7 +1100,7 @@ fn test_yaml_frontend() {
 
     // When: YAML is parsed and simulation is executed
     let sim = frontend.simulation().expect("get simulation");
-    let sim = prepare_simulation(sim, false).expect("prepare");
+    let sim = PreparedSimulation::try_from(sim).expect("prepare");
     let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).expect("conversion");
     let results = simulator.run().expect("simulate");
 
@@ -1181,7 +1185,7 @@ Q1 2 2 0 NPN1
 .op
 "#;
     let simulation = create_simulation_from_spice(netlist).expect("parse");
-    let prepared = prepare_simulation(simulation, false).expect("prepare");
+    let prepared = PreparedSimulation::try_from(simulation).expect("prepare");
     let mut simulator: Simulator<FaerSolver> = Simulator::try_from(prepared).expect("conversion");
 
     // When: the operating point is simulated

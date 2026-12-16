@@ -490,7 +490,11 @@ impl SpiceFrontend {
         let rshunt =
             Self::parse_option_value(param_str, "rshunt", "RSHUNT", SimulationOption::RShunt)?;
         let temp = Self::parse_option_value(param_str, "temp", "TEMP", SimulationOption::Temp)?;
-        if let Some(option) = gmin.or(rshunt).or(temp) {
+        let autotune = param_str
+            .trim()
+            .strip_prefix("autotune")
+            .map(|rest| SimulationOption::autotune_from_flag(rest.strip_prefix('=')));
+        if let Some(option) = gmin.or(rshunt).or(temp).or(autotune) {
             options.push(option);
         }
         Ok(())

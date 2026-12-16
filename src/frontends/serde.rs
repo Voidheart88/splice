@@ -216,6 +216,8 @@ pub struct SerdeOption {
     pub rshunt: Option<Numeric>,
     /// Circuit temperature in degrees Celsius (default: 27 C)
     pub temp: Option<Numeric>,
+    /// Derive simulation settings from the circuit structure.
+    pub autotune: Option<bool>,
 }
 
 /// Represents a circuit defined in a serialization format (e.g., YAML or JSON).
@@ -353,6 +355,11 @@ impl TryFrom<SerdeOption> for SimulationOption {
         // Check for temperature
         if let Some(temp) = option.temp {
             return Ok(Self::Temp(temp));
+        }
+
+        // Check for autotune
+        if let Some(autotune) = option.autotune {
+            return Ok(Self::AutoTune(autotune));
         }
 
         // Check for integration method

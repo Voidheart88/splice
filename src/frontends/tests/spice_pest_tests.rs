@@ -5,6 +5,7 @@ use crate::{
     frontends::{DiodeBundle, ResistorBundle, VSourceBundle},
     models::{Element, ISourceBundle, Unit, Variable},
     sim::commands::{ACMode, SimulationCommand},
+    sim::options::SimulationOption,
 };
 
 use super::super::spice::*;
@@ -1027,4 +1028,35 @@ fn parse_sine() {
     println!("{options:?}");
     println!("{elements:?}");
     println!("{variables:?}");
+}
+
+/// Test parsing `.options autotune` from a SPICE netlist
+///
+/// **Given** a SPICE netlist with a bare `.options autotune` and one with
+///         `.options autotune=0`
+/// **When** the SPICE frontend parses the netlist
+/// **Then** the corresponding autotune options are produced
+///
+/// **Mutation coverage**
+/// - `src/frontends/spice.rs` - `process_option`
+///   (kills mutants in the autotune flag parsing)
+#[test]
+fn parse_options_autotune() {
+    // Given: a bare autotune flag
+    let code = "R1 1 0 1k\nV1 1 0 1\n.options autotune\n.op";
+
+    // When: the netlist is parsed
+    let sim = SpiceFrontend::parse_spice_code(code).expect("parse");
+
+    // Then: autotune is enabled
+    assert_eq!(sim.options, vec![SimulationOption::AutoTune(true)]);
+
+    // Given: an explicit zero value
+    let code = "R1 1 0 1k\nV1 1 0 1\n.options autotune=0\n.op";
+
+    // When: the netlist is parsed
+    let sim = SpiceFrontend::parse_spice_code(code).expect("parse");
+
+    // Then: autotune is disabled
+    assert_eq!(sim.options, vec![SimulationOption::AutoTune(false)]);
 }

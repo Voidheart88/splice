@@ -36,10 +36,6 @@ pub struct Cli {
     #[arg(short, long, default_value = "csv")]
     pub backend: Backends,
 
-    /// Automatically tune simulation options
-    #[arg(long, default_value = "false")]
-    pub autotune: bool,
-
     /// Input file path
     pub path: Option<String>,
 }

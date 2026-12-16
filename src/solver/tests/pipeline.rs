@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use crate::frontends::Simulation;
 use crate::models::{Unit, Variable};
+use crate::sim::PreparedSimulation;
 use crate::sim::commands::SimulationCommand;
 use crate::sim::simulation_result::{Sim, SimulationResults, VariableTable};
 use crate::solver::pipeline::{SolverInput, SolverOutput};
@@ -39,11 +40,12 @@ fn test_solver_input_creation() {
         .push(Variable::new(Arc::from("V2"), Unit::Volt, 1));
 
     // When: SolverInput created
-    let input = SolverInput::from_simulation(simulation);
+    let input =
+        SolverInput::from_prepared(PreparedSimulation::try_from(simulation).expect("prepare"));
 
     // Then: input has correct properties
     assert_eq!(input.num_variables(), 2);
-    assert_eq!(input.simulation.variables.len(), 2);
+    assert_eq!(input.simulation.variables().len(), 2);
 }
 
 /// SolverOutput Creation Test
@@ -109,12 +111,13 @@ fn test_solver_input_tran_command() {
     let simulation = one_variable_simulation(vec![SimulationCommand::Tran(0.01, 0.1)]);
 
     // When: SolverInput created
-    let input = SolverInput::from_simulation(simulation);
+    let input =
+        SolverInput::from_prepared(PreparedSimulation::try_from(simulation).expect("prepare"));
 
     // Then: input has correct properties
     assert_eq!(input.num_variables(), 1);
     assert!(matches!(
-        input.simulation.commands[0],
+        input.simulation.into_inner().commands[0],
         SimulationCommand::Tran(..)
     ));
 }

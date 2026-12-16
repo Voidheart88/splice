@@ -205,6 +205,44 @@ fn test_ngspice_options() {
     assert_eq!(simulation.options.len(), 3);
 }
 
+/// Test `.options autotune`
+///
+/// **Given** a `.options` line with a bare `autotune` and one with `autotune=0`
+/// **When** the ngspice frontend parses it
+/// **Then** the autotune option is enabled respectively disabled
+///
+/// **Mutation coverage**
+/// - `src/frontends/ngspice.rs` - `apply_option`
+///   (kills mutants in the bare-flag branch and the flag interpretation)
+#[test]
+fn test_ngspice_options_autotune() {
+    // Given: a bare autotune flag
+    let code = "* title\nV1 1 0 1\nR1 1 0 1k\n.options autotune\n.op\n";
+
+    // When: the deck is parsed
+    let simulation = parse(code);
+
+    // Then: autotune is enabled
+    assert!(
+        simulation
+            .options
+            .contains(&SimulationOption::AutoTune(true))
+    );
+
+    // Given: an explicit zero value
+    let code = "* title\nV1 1 0 1\nR1 1 0 1k\n.options autotune=0\n.op\n";
+
+    // When: the deck is parsed
+    let simulation = parse(code);
+
+    // Then: autotune is disabled
+    assert!(
+        simulation
+            .options
+            .contains(&SimulationOption::AutoTune(false))
+    );
+}
+
 /// Test `.options method=`
 ///
 /// **Given** a `.options method=gear` line

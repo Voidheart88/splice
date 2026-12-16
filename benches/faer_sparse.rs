@@ -139,10 +139,7 @@ D1 out 0 DMOD
 
     c.bench_function("FaerSparse::OP Newton hot loop (diode)", |b| {
         b.iter_batched(
-            || {
-                let sim = create_simulation_from_spice(netlist).unwrap();
-                splice::sim::prepare_simulation(sim, false).unwrap()
-            },
+            || create_simulation_from_spice(netlist).unwrap(),
             |sim| {
                 black_box(run_sim_with_results::<FaerSparseSolver>(sim).unwrap());
             },

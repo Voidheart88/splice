@@ -12,9 +12,9 @@ use crate::frontends::create_simulation_from_spice;
 use crate::models::bjt::BJTACParams;
 use crate::models::mosfet::MOSFETACParams;
 use crate::models::*;
+use crate::sim::PreparedSimulation;
 use crate::sim::integration::CompanionCoeffs;
 use crate::sim::options::IntegrationMethodEnum;
-use crate::sim::prepare_simulation;
 use crate::spot::Numeric;
 
 /// Netlist covering every element type supported by the SPICE frontend.
@@ -171,7 +171,9 @@ fn assert_pattern_covers_stamps(element: &Element, x_vec: &[Numeric], label: &st
 #[test]
 fn test_stamp_pattern_is_complete_superset() {
     let sim = create_simulation_from_spice(ALL_ELEMENTS_NETLIST).expect("parse");
-    let sim = prepare_simulation(sim, false).expect("prepare");
+    let sim = PreparedSimulation::try_from(sim)
+        .expect("prepare")
+        .into_inner();
     let x_vec = biased_x(sim.variables.len() + 4);
 
     assert!(
@@ -197,7 +199,9 @@ fn test_stamp_pattern_is_complete_superset() {
 #[test]
 fn test_ac_stamp_pattern_is_complete_superset() {
     let sim = create_simulation_from_spice(AC_ELEMENTS_NETLIST).expect("parse");
-    let mut sim = prepare_simulation(sim, false).expect("prepare");
+    let mut sim = PreparedSimulation::try_from(sim)
+        .expect("prepare")
+        .into_inner();
     linearize_for_pattern_test(&mut sim.elements);
 
     sim.elements.iter().for_each(|element| {

@@ -294,7 +294,9 @@ COMMAND = {
 }
 
 // Open‑loop operating point calculation – `.op`
-CMD_OP = { ^".op" ~ WHITE_SPACE* }
+// The word boundary keeps `.options` from matching as `.op` + garbage:
+// PEG choice is committed once an alternative succeeds.
+CMD_OP = { ^".op" ~ !ASCII_ALPHANUMERIC ~ WHITE_SPACE* }
 
 // DC sweep ----------------------------------------------------------------------------------------
 // .dc <Source> <Start> <End> <Step> [<Optional Source> <Start2> <End2> <Step2>]
@@ -358,10 +360,11 @@ CMD_OPTIONS_PARAMS = {
     CMD_OPTIONS_PARAM ~ (WHITE_SPACE+ ~ CMD_OPTIONS_PARAM)*
 }
 CMD_OPTIONS_PARAM = {
-    CMD_OPTIONS_GMIN | CMD_OPTIONS_RSHUNT
+    CMD_OPTIONS_GMIN | CMD_OPTIONS_RSHUNT | CMD_OPTIONS_AUTOTUNE
 }
 CMD_OPTIONS_GMIN = { ^"gmin" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
 CMD_OPTIONS_RSHUNT = { ^"rshunt" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
+CMD_OPTIONS_AUTOTUNE = { ^"autotune" ~ (WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE)? }
 
 // Model directive - supports diode and BJT models
 // Syntax: .model <name> D (IS=<val> ...) or .model <name> NPN (IS=<val> BF=<val> ...)

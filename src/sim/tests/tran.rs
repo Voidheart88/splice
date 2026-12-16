@@ -3,6 +3,7 @@
 use std::sync::Arc;
 
 use super::*;
+use crate::sim::PreparedSimulation;
 use crate::sim::integration::CompanionCoeffs;
 use crate::sim::options::IntegrationMethodEnum;
 
@@ -68,7 +69,9 @@ fn run_sim_tran() {
         variables,
     };
 
-    let mut simulator: Simulator<NalgebraSolver> = Simulator::try_from(sim).expect("conversion");
+    let mut simulator: Simulator<NalgebraSolver> =
+        Simulator::try_from(PreparedSimulation::try_from(sim).expect("prepare"))
+            .expect("conversion");
 
     // When: transient simulation runs
     let result = simulator.run().expect("run");
@@ -140,7 +143,9 @@ fn test_vsource_sin_tran() {
         variables,
     };
 
-    let mut simulator: Simulator<NalgebraSolver> = Simulator::try_from(sim).expect("conversion");
+    let mut simulator: Simulator<NalgebraSolver> =
+        Simulator::try_from(PreparedSimulation::try_from(sim).expect("prepare"))
+            .expect("conversion");
 
     // When: transient simulation runs
     let result = simulator.run().expect("run");
@@ -268,7 +273,9 @@ fn test_rc_sinusoidal_tran() {
         variables,
     };
 
-    let mut simulator: Simulator<NalgebraSolver> = Simulator::try_from(sim).expect("conversion");
+    let mut simulator: Simulator<NalgebraSolver> =
+        Simulator::try_from(PreparedSimulation::try_from(sim).expect("prepare"))
+            .expect("conversion");
 
     // When: transient simulation runs
     let result = simulator.run().expect("run");
@@ -435,7 +442,9 @@ fn test_rc_constant_tran() {
         variables,
     };
 
-    let mut simulator: Simulator<NalgebraSolver> = Simulator::try_from(sim).expect("conversion");
+    let mut simulator: Simulator<NalgebraSolver> =
+        Simulator::try_from(PreparedSimulation::try_from(sim).expect("prepare"))
+            .expect("conversion");
 
     // When: transient simulation runs
     let result = simulator.run().expect("run");
@@ -533,7 +542,9 @@ fn test_rc_step_response() {
         variables,
     };
 
-    let mut simulator: Simulator<NalgebraSolver> = Simulator::try_from(sim).expect("conversion");
+    let mut simulator: Simulator<NalgebraSolver> =
+        Simulator::try_from(PreparedSimulation::try_from(sim).expect("prepare"))
+            .expect("conversion");
 
     // When: transient simulation runs
     let result = simulator.run().expect("run");
@@ -662,7 +673,9 @@ fn test_rc_bdf_transient() {
         variables,
     };
 
-    let mut simulator: Simulator<NalgebraSolver> = Simulator::try_from(sim).expect("conversion");
+    let mut simulator: Simulator<NalgebraSolver> =
+        Simulator::try_from(PreparedSimulation::try_from(sim).expect("prepare"))
+            .expect("conversion");
 
     // When: transient simulation runs with BDF2
     let result = simulator.run().expect("run");
@@ -747,7 +760,9 @@ fn test_inductor_current_voltage_calculation() {
         variables,
     };
 
-    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).expect("conversion");
+    let mut simulator: Simulator<FaerSolver> =
+        Simulator::try_from(PreparedSimulation::try_from(sim).expect("prepare"))
+            .expect("conversion");
 
     // When: OP simulation runs
     let result = simulator.run().expect("run");
@@ -794,7 +809,7 @@ Rload s 0 100
 .op
 "#;
     let sim = crate::frontends::create_simulation_from_spice(netlist).expect("parse");
-    let sim = crate::sim::prepare_simulation(sim, false).expect("prepare");
+    let sim = crate::sim::PreparedSimulation::try_from(sim).expect("prepare");
     let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).expect("conversion");
 
     // When: OP simulation runs
@@ -865,7 +880,9 @@ fn test_capacitor_voltage_update() {
         variables,
     };
 
-    let mut simulator: Simulator<NalgebraSolver> = Simulator::try_from(sim).expect("conversion");
+    let mut simulator: Simulator<NalgebraSolver> =
+        Simulator::try_from(PreparedSimulation::try_from(sim).expect("prepare"))
+            .expect("conversion");
 
     // When: transient simulation runs
     let result = simulator.run().expect("run");
@@ -943,7 +960,9 @@ fn test_timestep_adjustment() {
         variables,
     };
 
-    let mut simulator: Simulator<NalgebraSolver> = Simulator::try_from(sim).expect("conversion");
+    let mut simulator: Simulator<NalgebraSolver> =
+        Simulator::try_from(PreparedSimulation::try_from(sim).expect("prepare"))
+            .expect("conversion");
 
     // When: transient simulation runs
     let result = simulator.run();
@@ -1015,7 +1034,9 @@ fn test_adjust_timestep_increases_on_fast_convergence() {
         variables,
     };
 
-    let simulator: Simulator<FaerSolver> = Simulator::try_from(sim).expect("conversion");
+    let simulator: Simulator<FaerSolver> =
+        Simulator::try_from(PreparedSimulation::try_from(sim).expect("prepare"))
+            .expect("conversion");
 
     // Two nearly identical solution vectors (small change)
     let x_prev = vec![10.0, 10.001]; // Very small change
@@ -1085,7 +1106,9 @@ fn test_adjust_timestep_decreases_on_slow_convergence() {
         variables,
     };
 
-    let simulator: Simulator<FaerSolver> = Simulator::try_from(sim).expect("conversion");
+    let simulator: Simulator<FaerSolver> =
+        Simulator::try_from(PreparedSimulation::try_from(sim).expect("prepare"))
+            .expect("conversion");
 
     // Two very different solution vectors (large change)
     let x_prev = vec![0.0, 0.0];
@@ -1154,7 +1177,9 @@ fn test_adjust_timestep_clamped_to_minimum() {
         variables,
     };
 
-    let simulator: Simulator<FaerSolver> = Simulator::try_from(sim).expect("conversion");
+    let simulator: Simulator<FaerSolver> =
+        Simulator::try_from(PreparedSimulation::try_from(sim).expect("prepare"))
+            .expect("conversion");
 
     // Extreme change
     let x_prev = vec![0.0, 0.0];
@@ -1215,7 +1240,9 @@ fn test_adjust_timestep_clamped_to_maximum() {
         variables,
     };
 
-    let simulator: Simulator<FaerSolver> = Simulator::try_from(sim).expect("conversion");
+    let simulator: Simulator<FaerSolver> =
+        Simulator::try_from(PreparedSimulation::try_from(sim).expect("prepare"))
+            .expect("conversion");
 
     // Nearly identical solutions
     let x_prev = vec![10.0, 10.0];
@@ -1319,7 +1346,9 @@ fn test_update_capacitor_voltages_stores() {
         variables,
     };
 
-    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).expect("conversion");
+    let mut simulator: Simulator<FaerSolver> =
+        Simulator::try_from(PreparedSimulation::try_from(sim).expect("prepare"))
+            .expect("conversion");
 
     // Solve to get node voltages
     let system = simulator.assemble_constant();
@@ -1389,7 +1418,9 @@ fn test_update_inductor_currents_stores() {
         variables,
     };
 
-    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).expect("conversion");
+    let mut simulator: Simulator<FaerSolver> =
+        Simulator::try_from(PreparedSimulation::try_from(sim).expect("prepare"))
+            .expect("conversion");
 
     // Solve to get currents
     let system = simulator.assemble_constant();

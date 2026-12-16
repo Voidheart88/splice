@@ -381,6 +381,11 @@ fn value_end(text: &str) -> usize {
 
 /// Applies an ngspice option assignment (`key=value`) to the option list.
 fn apply_option(assignment: &str, options: &mut Vec<SimulationOption>) {
+    let assignment = assignment.trim();
+    if assignment.eq_ignore_ascii_case("autotune") {
+        options.push(SimulationOption::AutoTune(true));
+        return;
+    }
     let Some((key, value)) = assignment.split_once('=') else {
         trace!("ngspice option without value ignored: {assignment}");
         return;
@@ -399,6 +404,7 @@ fn apply_option(assignment: &str, options: &mut Vec<SimulationOption>) {
             options.extend(numeric.map(|iterations| SimulationOption::MaxIter(iterations as usize)))
         }
         "method" => options.extend(parse_method(value)),
+        "autotune" => options.push(SimulationOption::autotune_from_flag(Some(value))),
         _ => trace!("ngspice option ignored: {assignment}"),
     }
 }

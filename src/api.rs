@@ -288,6 +288,13 @@ impl SimOptions {
         self
     }
 
+    /// Derive simulation settings from the circuit structure.
+    pub fn autotune(&mut self) -> &mut Self {
+        self.options
+            .push(sim::options::SimulationOption::AutoTune(true));
+        self
+    }
+
     /// Set relative tolerance for Newton convergence
     ///
     /// Convergence requires `|Δx| <= reltol * |x| + abstol`.
@@ -530,7 +537,14 @@ impl From<sim::SimulatorError> for SimError {
                 Self::InvalidConfiguration(format!("Voltage source {name} not found"))
             }
             E::CircuitError(message) => Self::InvalidConfiguration(message),
+            E::Preparation(error) => Self::InvalidConfiguration(error.to_string()),
         }
+    }
+}
+
+impl From<frontends::FrontendError> for SimError {
+    fn from(error: frontends::FrontendError) -> Self {
+        Self::InvalidConfiguration(error.to_string())
     }
 }
 
@@ -589,9 +603,11 @@ pub fn simulate(schematic: &Schematic, options: &SimOptions) -> Result<SimResult
         eprintln!("Solver selection: {} vars -> {}", vars, solver_type);
     }
 
-    // Create simulator with selected solver
+    // Prepare the simulation (cross-element setup + autotune), then create
+    // the simulator with the selected solver.
+    let prepared = sim::preparation::PreparedSimulation::try_from(simulation)?;
     let mut simulator: sim::Simulator<solver::FaerSparseSolver> =
-        sim::Simulator::try_from(simulation).map_err(SimError::from)?;
+        sim::Simulator::try_from(prepared).map_err(SimError::from)?;
 
     // Run simulation and convert stage errors into the public error type
     simulator

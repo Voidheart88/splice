@@ -11,14 +11,14 @@ use std::sync::Arc;
 use crate::frontends::create_simulation_from_spice;
 use crate::models::Unit;
 use crate::sim::simulation_result::Sim;
-use crate::sim::{Simulator, prepare_simulation};
+use crate::sim::{PreparedSimulation, Simulator};
 use crate::solver::{FaerSolver, Solver, SpliceSolver};
 use crate::spot::{ComplexNumeric, Numeric};
 
 /// Run a netlist to completion on one backend and return the results.
 fn run<SO: Solver>(netlist: &str) -> crate::SimulationResults {
     let sim = create_simulation_from_spice(netlist).expect("parse");
-    let sim = prepare_simulation(sim, false).expect("prepare");
+    let sim = PreparedSimulation::try_from(sim).expect("prepare");
     let mut simulator: Simulator<SO> = Simulator::try_from(sim).expect("simulator");
     simulator.run().expect("run")
 }

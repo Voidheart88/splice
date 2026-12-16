@@ -3,6 +3,7 @@
 use std::sync::Arc;
 
 use super::*;
+use crate::sim::PreparedSimulation;
 
 /// Generate Initial Guess - VSource Test
 ///
@@ -47,7 +48,9 @@ fn test_generate_initial_guess_vsource() {
         variables,
     };
 
-    let simulator: Simulator<FaerSolver> = Simulator::try_from(sim).expect("conversion");
+    let simulator: Simulator<FaerSolver> =
+        Simulator::try_from(PreparedSimulation::try_from(sim).expect("prepare"))
+            .expect("conversion");
 
     // When: generate_initial_guess is called
     let guess = simulator.generate_initial_guess();
@@ -120,7 +123,9 @@ fn test_generate_initial_guess_diode() {
         variables,
     };
 
-    let simulator: Simulator<FaerSolver> = Simulator::try_from(sim).expect("conversion");
+    let simulator: Simulator<FaerSolver> =
+        Simulator::try_from(PreparedSimulation::try_from(sim).expect("prepare"))
+            .expect("conversion");
 
     // When: generate_initial_guess is called
     let guess = simulator.generate_initial_guess();
@@ -175,7 +180,9 @@ fn test_generate_initial_guess_bjt() {
         variables,
     };
 
-    let simulator: Simulator<FaerSolver> = Simulator::try_from(sim).expect("conversion");
+    let simulator: Simulator<FaerSolver> =
+        Simulator::try_from(PreparedSimulation::try_from(sim).expect("prepare"))
+            .expect("conversion");
 
     // When: generate_initial_guess is called
     let guess = simulator.generate_initial_guess();

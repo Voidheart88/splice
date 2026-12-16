@@ -87,8 +87,8 @@ pub(crate) mod newton_profiling;
 // `pub`: re-exported at `sim::SimulationOption` for the public API and
 // the external benchmarks.
 pub mod options;
-// `pub`: `main.rs` builds `SimulationRequest` through the crate's public
-// re-export path.
+// `pub`: `main.rs` converts a `Simulation` into `SimulationResults` through
+// this module's public re-export path.
 pub mod pipeline;
 pub mod preparation;
 pub mod simulation_result;
@@ -115,7 +115,7 @@ use crate::sim::newton_armijo::NewtonArmijo;
 // Re-export for convenience
 pub use commands::SimulationCommand;
 pub use options::{IntegrationMethodEnum, SimulationOption, SimulationOptions};
-pub use preparation::prepare_simulation;
+pub use preparation::PreparedSimulation;
 // Note: NewtonArmijo and ArmijoParameters are now pub(crate) - internal only
 
 use crate::Simulation;
@@ -150,6 +150,11 @@ pub enum SimulatorError {
     #[error("{0}")]
     #[diagnostic(help("Check your circuit for coupling errors"))]
     CircuitError(String),
+
+    /// Error raised while preparing the parsed simulation.
+    #[error(transparent)]
+    #[diagnostic(transparent)]
+    Preparation(#[from] crate::frontends::FrontendError),
 }
 
 impl From<SolverError> for SimulatorError {
@@ -676,16 +681,16 @@ macro_rules! resolve_models {
     };
 }
 
-impl<SO: Solver> TryFrom<Simulation> for Simulator<SO> {
+impl<SO: Solver> TryFrom<PreparedSimulation> for Simulator<SO> {
     type Error = SimulatorError;
 
-    /// Builds a simulator (solver backend + sparsity pattern) from a simulation.
+    /// Builds a simulator (solver backend + sparsity pattern) from a prepared simulation.
     ///
     /// # Errors
     ///
     /// Returns [`SimulatorError`] if the solver backend cannot be created or
     /// its sparsity pattern cannot be initialized.
-    fn try_from(sim: Simulation) -> Result<Self, Self::Error> {
+    fn try_from(sim: PreparedSimulation) -> Result<Self, Self::Error> {
         let Simulation {
             commands,
             options,
@@ -693,7 +698,7 @@ impl<SO: Solver> TryFrom<Simulation> for Simulator<SO> {
             variables,
             models,
             ..
-        } = sim;
+        } = sim.into_inner();
 
         let settings: SimulationOptions = options.into();
 

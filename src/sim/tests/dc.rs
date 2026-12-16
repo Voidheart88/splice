@@ -3,6 +3,7 @@
 use std::sync::Arc;
 
 use super::*;
+use crate::sim::PreparedSimulation;
 
 /// DC Sweep Linearity Test for Resistor
 ///
@@ -46,7 +47,9 @@ fn test_dc_linear_resistor() {
         variables,
     };
 
-    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).expect("conversion");
+    let mut simulator: Simulator<FaerSolver> =
+        Simulator::try_from(PreparedSimulation::try_from(sim).expect("prepare"))
+            .expect("conversion");
 
     // When: DC simulation runs
     let result = simulator.run().expect("run");
@@ -151,7 +154,9 @@ fn test_dc_resistor_divider() {
         variables,
     };
 
-    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).expect("conversion");
+    let mut simulator: Simulator<FaerSolver> =
+        Simulator::try_from(PreparedSimulation::try_from(sim).expect("prepare"))
+            .expect("conversion");
 
     // When: DC simulation runs
     let result = simulator.run().expect("run");

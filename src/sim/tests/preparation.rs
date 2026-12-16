@@ -3,62 +3,102 @@
 use std::collections::HashMap;
 
 use crate::frontends::Simulation;
-use crate::sim::preparation::prepare_simulation;
+use crate::sim::PreparedSimulation;
+use crate::sim::options::{IntegrationMethodEnum, SimulationOption};
 
-/// Simulation Preparation Without Autotune Test mutation coverage
+/// Build an empty raw simulation with the given options.
+fn empty_simulation(options: Vec<SimulationOption>) -> Simulation {
+    Simulation {
+        subcircuits: vec![],
+        models: HashMap::new(),
+        elements: vec![],
+        variables: vec![],
+        commands: vec![],
+        options,
+    }
+}
+
+/// Simulation Preparation Without Autotune Test
 ///
 /// **Given** an empty Simulation with no elements, variables, commands, or options
-/// **When** prepare_simulation is called with autotune=false
-/// **Then** preparation succeeds (result is Ok)
+/// **When** `PreparedSimulation::try_from` is called
+/// **Then** preparation succeeds and adds no options
 ///
 /// **Mutation coverage**
-/// - `src/sim/mod.rs::Simulator<SO>::generate_initial_guess`
-///   (kills literal substitutions; tests initial guess paths)
+/// - `src/sim/preparation.rs` - `apply_autotune_if_requested`
+///   (kills mutants that drop the `requested` check or add suggestions unconditionally)
 #[test]
 fn test_prepare_simulation_without_autotune() {
     // Given: empty simulation
-    let sim = Simulation {
-        subcircuits: vec![],
-        models: HashMap::new(),
-        elements: vec![],
-        variables: vec![],
-        commands: vec![],
-        options: vec![],
-    };
+    let sim = empty_simulation(vec![]);
 
-    // When: preparation runs without autotune
-    let result = prepare_simulation(sim, false);
+    // When: preparation runs without an autotune option
+    let result = PreparedSimulation::try_from(sim);
 
-    // Then: preparation succeeds
-    assert!(result.is_ok());
+    // Then: preparation succeeds and the option list stays empty
+    let prepared = result.expect("prepare simulation");
+    assert!(prepared.into_inner().options.is_empty());
 }
 
-/// Simulation Preparation With Autotune Test mutation coverage
+/// Simulation Preparation With Autotune Test
 ///
-/// **Given** an empty Simulation with no elements, variables, commands, or options
-/// **When** prepare_simulation is called with autotune=true
-/// **Then** preparation succeeds and adds options (autotune options)
+/// **Given** an empty Simulation whose options request autotune
+/// **When** `PreparedSimulation::try_from` is called
+/// **Then** preparation succeeds, consumes the autotune option and adds suggestions
 ///
 /// **Mutation coverage**
-/// - `src/sim/mod.rs::Simulator<SO>::generate_initial_guess`
-///   (kills literal substitutions; tests initial guess paths)
+/// - `src/sim/preparation.rs` - `apply_autotune_if_requested`
+///   (kills mutants in the retain of `AutoTune` and the prepend of suggestions)
 #[test]
 fn test_prepare_simulation_with_autotune() {
-    // Given: empty simulation
-    let sim = Simulation {
-        subcircuits: vec![],
-        models: HashMap::new(),
-        elements: vec![],
-        variables: vec![],
-        commands: vec![],
-        options: vec![],
-    };
+    // Given: empty simulation requesting autotune
+    let sim = empty_simulation(vec![SimulationOption::AutoTune(true)]);
 
     // When: preparation runs with autotune enabled
-    let result = prepare_simulation(sim, true);
+    let result = PreparedSimulation::try_from(sim);
 
-    // Then: preparation succeeds and autotune adds options
-    assert!(result.is_ok());
-    let sim = result.expect("prepare simulation");
-    assert!(!sim.options.is_empty());
+    // Then: preparation succeeds, autotune adds options and is consumed itself
+    let prepared = result.expect("prepare simulation").into_inner();
+    assert!(!prepared.options.is_empty());
+    assert!(
+        !prepared
+            .options
+            .iter()
+            .any(|option| matches!(option, SimulationOption::AutoTune(_))),
+        "the autotune option must be stripped during preparation"
+    );
+}
+
+/// Explicit Options Win Over Autotune Test
+///
+/// **Given** a Simulation that requests autotune and sets an integration method
+/// **When** `PreparedSimulation::try_from` is called
+/// **Then** the explicit method comes last, so folding the options keeps it
+///
+/// **Mutation coverage**
+/// - `src/sim/preparation.rs` - `apply_autotune_if_requested`
+///   (kills mutants that append the suggestions instead of prepending them)
+#[test]
+fn test_explicit_options_win_over_autotune() {
+    // Given: autotune requested plus an explicit integration method
+    let sim = empty_simulation(vec![
+        SimulationOption::AutoTune(true),
+        SimulationOption::IntegrationMethod(IntegrationMethodEnum::Trapezoidal),
+    ]);
+
+    // When: preparation runs
+    let prepared = PreparedSimulation::try_from(sim)
+        .expect("prepare simulation")
+        .into_inner();
+
+    // Then: the last integration method in the list is the explicit one
+    let last_method = prepared
+        .options
+        .iter()
+        .rev()
+        .find_map(|option| match option {
+            SimulationOption::IntegrationMethod(method) => Some(method.clone()),
+            _ => None,
+        });
+    assert_eq!(last_method, Some(IntegrationMethodEnum::Trapezoidal));
 }

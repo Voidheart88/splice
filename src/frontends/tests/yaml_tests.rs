@@ -35,11 +35,33 @@ fn process_full() {
     let _: SerdeCircuit = serde_yml::from_str(&input_string).expect("deserialization");
 }
 
+/// Autotune Option Conversion Test
+///
+/// **Given** a `SerdeOption` with `autotune: Some(true)`
+/// **When** it is converted into a `SimulationOption`
+/// **Then** the autotune option is produced
+///
+/// **Mutation coverage**
+/// - `src/frontends/serde.rs` - `<SimulationOption as TryFrom<SerdeOption>>::try_from`
+///   (kills mutants that drop the autotune field)
+#[test]
+fn serde_option_autotune() {
+    let option = SerdeOption {
+        autotune: Some(true),
+        ..Default::default()
+    };
+    assert_eq!(
+        SimulationOption::try_from(option).expect("convert"),
+        SimulationOption::AutoTune(true)
+    );
+}
+
 /// Build a `SerdeOption` carrying only an integration method.
 fn integration_option(method: &str) -> SerdeOption {
     SerdeOption {
         out: None,
         temp: None,
+        autotune: None,
         integration: Some(method.to_string()),
         gmin: None,
         rshunt: None,

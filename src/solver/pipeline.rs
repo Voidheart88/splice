@@ -6,7 +6,7 @@
 //! # Transformation Pipeline
 //!
 //! ```text
-//! Simulation → SolverInput → [Simulator::run()] → SolverOutput → SimulationResults
+//! Simulation → PreparedSimulation → SolverInput → [Simulator::run()] → SolverOutput → SimulationResults
 //! ```
 //!
 //! # Example
@@ -14,10 +14,10 @@
 //! Wrap simulation in solver input and output:
 //!
 //! ```ignore
-//! # use splice::frontends::Simulation;
+//! # use splice::sim::preparation::PreparedSimulation;
 //! # use splice::solver::pipeline::{SolverInput, SolverOutput};
-//! let simulation: Simulation = /* ... */;
-//! let input = SolverInput::from_simulation(simulation);
+//! let prepared: PreparedSimulation = /* PreparedSimulation::try_from(simulation)? */;
+//! let input = SolverInput::from_prepared(prepared);
 //!
 //! // Run through simulator (existing API)
 //! // let results = simulator.run()?;
@@ -26,7 +26,7 @@
 //! // let output = SolverOutput::from_results(results);
 //! ```
 
-use crate::frontends::Simulation;
+use crate::sim::preparation::PreparedSimulation;
 use crate::sim::simulation_result::SimulationResults;
 
 /// Solver input data structure
@@ -36,21 +36,21 @@ use crate::sim::simulation_result::SimulationResults;
 ///
 /// # Fields
 ///
-/// * `simulation` - The simulation to execute
+/// * `simulation` - The prepared simulation to execute
 #[derive(Debug, Clone)]
 pub struct SolverInput {
-    pub simulation: Simulation,
+    pub simulation: PreparedSimulation,
 }
 
 impl SolverInput {
-    /// Create a new solver input from a simulation
-    pub fn from_simulation(simulation: Simulation) -> Self {
+    /// Create a new solver input from a prepared simulation
+    pub fn from_prepared(simulation: PreparedSimulation) -> Self {
         Self { simulation }
     }
 
     /// Get the number of variables
     pub fn num_variables(&self) -> usize {
-        self.simulation.variables.len()
+        self.simulation.num_variables()
     }
 }
 

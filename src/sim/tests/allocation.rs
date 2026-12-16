@@ -150,7 +150,7 @@ fn test_element_stamping_does_not_allocate() {
 #[test]
 fn test_system_assembly_does_not_allocate() {
     use crate::frontends::create_simulation_from_spice;
-    use crate::sim::prepare_simulation;
+    use crate::sim::PreparedSimulation;
     use crate::solver::{FaerSolver, LinearSystem};
 
     // Given: a prepared diode circuit
@@ -162,7 +162,7 @@ D1 out 0 DMOD
 .op
 "#;
     let sim = create_simulation_from_spice(netlist).expect("parse");
-    let sim = prepare_simulation(sim, false).expect("prepare");
+    let sim = PreparedSimulation::try_from(sim).expect("prepare");
     let simulator: crate::sim::Simulator<FaerSolver> =
         crate::sim::Simulator::try_from(sim).expect("simulator");
     let x = vec![0.0; simulator.vars.len()];
@@ -192,7 +192,7 @@ D1 out 0 DMOD
 #[test]
 fn test_solver_allocation_report() {
     use crate::frontends::create_simulation_from_spice;
-    use crate::sim::prepare_simulation;
+    use crate::sim::PreparedSimulation;
     use crate::solver::FaerSolver;
 
     // Given: a prepared diode circuit
@@ -204,7 +204,7 @@ D1 out 0 DMOD
 .op
 "#;
     let sim = create_simulation_from_spice(netlist).expect("parse");
-    let sim = prepare_simulation(sim, false).expect("prepare");
+    let sim = PreparedSimulation::try_from(sim).expect("prepare");
     let mut simulator: crate::sim::Simulator<FaerSolver> =
         crate::sim::Simulator::try_from(sim).expect("simulator");
 
@@ -254,7 +254,7 @@ D1 out 0 DMOD
 #[test]
 fn test_solver_allocation_report_by_backend() {
     use crate::frontends::create_simulation_from_spice;
-    use crate::sim::prepare_simulation;
+    use crate::sim::PreparedSimulation;
     use crate::solver::{
         FaerSolver, FaerSparseSolver, NalgebraSolver, RSparseSolver, Solver, SpliceSolver,
     };
@@ -269,7 +269,7 @@ D1 out 0 DMOD
 .op
 "#;
         let sim = create_simulation_from_spice(netlist).expect("parse");
-        let sim = prepare_simulation(sim, false).expect("prepare");
+        let sim = PreparedSimulation::try_from(sim).expect("prepare");
         let mut simulator: crate::sim::Simulator<SO> =
             crate::sim::Simulator::try_from(sim).expect("simulator");
         let x = vec![0.0; simulator.vars.len()];
@@ -298,7 +298,7 @@ D1 out 0 DMOD
 #[test]
 fn test_tran_allocation_report() {
     use crate::frontends::create_simulation_from_spice;
-    use crate::sim::prepare_simulation;
+    use crate::sim::PreparedSimulation;
     use crate::solver::FaerSparseSolver;
 
     // Given: an RC circuit with 10 timesteps
@@ -309,7 +309,7 @@ C1 out 0 1u
 .tran 1m 10m
 "#;
     let sim = create_simulation_from_spice(netlist).expect("parse");
-    let sim = prepare_simulation(sim, false).expect("prepare");
+    let sim = PreparedSimulation::try_from(sim).expect("prepare");
     let mut simulator: crate::sim::Simulator<FaerSparseSolver> =
         crate::sim::Simulator::try_from(sim).expect("simulator");
 
@@ -407,8 +407,8 @@ impl crate::solver::Solver for MockSolver {
 #[test]
 fn test_newton_loop_does_not_allocate() {
     use crate::frontends::create_simulation_from_spice;
+    use crate::sim::PreparedSimulation;
     use crate::sim::newton_armijo::{NewtonArmijo, NewtonWorkspace};
-    use crate::sim::prepare_simulation;
 
     // Given: a nonlinear circuit with the mock solver
     let netlist = r#"
@@ -419,7 +419,7 @@ D1 out 0 DMOD
 .op
 "#;
     let sim = create_simulation_from_spice(netlist).expect("parse");
-    let sim = prepare_simulation(sim, false).expect("prepare");
+    let sim = PreparedSimulation::try_from(sim).expect("prepare");
     let mut simulator: crate::sim::Simulator<MockSolver> =
         crate::sim::Simulator::try_from(sim).expect("simulator");
     let armijo = NewtonArmijo::new();

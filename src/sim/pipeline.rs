@@ -3,44 +3,45 @@
 //! Explicit input/output types of the simulation stage:
 //!
 //! ```text
-//! Simulation → SimulationRequest → [solver pipeline] → SimulationResults
+//! Simulation → PreparedSimulation → SolverInput → [solver pipeline] → SimulationResults
 //! ```
 //!
-//! [`SimulationRequest`] carries the prepared simulation together with the
-//! selected solver backend and transforms itself into
+//! [`Simulation`] carries everything the run needs - the solver backend travels
+//! as a [`SimulationOption::Solver`] - and transforms itself into
 //! [`SimulationResults`] via `TryFrom`.
 
 use crate::frontends::Simulation;
 use crate::sim::Simulator;
 use crate::sim::SimulatorError;
 use crate::sim::commands::SimulationCommand;
+use crate::sim::options::SimulationOption;
+use crate::sim::preparation::PreparedSimulation;
 use crate::sim::simulation_result::SimulationResults;
 use crate::solver::Solver;
 use crate::solver::Solvers;
 use crate::solver::pipeline::{SolverInput, SolverOutput};
 
-/// A simulation request: the prepared simulation plus the selected solver.
-#[derive(Debug, Clone)]
-pub struct SimulationRequest(pub Simulation, pub Solvers);
-
-impl TryFrom<SimulationRequest> for SimulationResults {
+impl TryFrom<Simulation> for SimulationResults {
     type Error = SimulatorError;
 
-    /// Runs the requested simulation on the selected solver backend.
+    /// Prepares and runs the requested simulation.
+    ///
+    /// The solver backend is read from the simulation's options
+    /// ([`SimulationOption::Solver`], default [`Solvers::default`]).
     ///
     /// # Errors
     ///
-    /// Returns [`SimulatorError`] if the simulation fails to converge or the
-    /// solver reports an error.
-    fn try_from(
-        SimulationRequest(mut simulation, solver_type): SimulationRequest,
-    ) -> Result<Self, Self::Error> {
+    /// Returns [`SimulatorError`] if preparation fails, the simulation fails
+    /// to converge or the solver reports an error.
+    fn try_from(mut simulation: Simulation) -> Result<Self, Self::Error> {
         // A netlist without any analysis command still gets an operating point.
         if simulation.commands.is_empty() {
             simulation.commands.push(SimulationCommand::Op);
         }
 
-        let input = SolverInput::from_simulation(simulation);
+        let solver_type = extract_solver(&mut simulation.options);
+        let prepared = PreparedSimulation::try_from(simulation)?;
+        let input = SolverInput::from_prepared(prepared);
         let outputs = match solver_type {
             Solvers::Rsparse => run_sim_pipeline::<crate::solver::RSparseSolver>(input),
             Solvers::Nalgebra => run_sim_pipeline::<crate::solver::NalgebraSolver>(input),
@@ -53,6 +54,23 @@ impl TryFrom<SimulationRequest> for SimulationResults {
     }
 }
 
+/// Remove the solver options from the list, returning the selected backend.
+///
+/// The last solver option wins; [`Solvers::default`] applies when none was
+/// given.
+fn extract_solver(options: &mut Vec<SimulationOption>) -> Solvers {
+    let solver = options
+        .iter()
+        .rev()
+        .find_map(|option| match option {
+            SimulationOption::Solver(solver) => Some(*solver),
+            _ => None,
+        })
+        .unwrap_or_default();
+    options.retain(|option| !matches!(option, SimulationOption::Solver(_)));
+    solver
+}
+
 /// Run the solver pipeline for one concrete solver backend.
 fn run_sim_pipeline<T: Solver + 'static>(
     input: SolverInput,
@@ -61,4 +79,56 @@ fn run_sim_pipeline<T: Solver + 'static>(
     let results = simulator.run()?;
     let output = SolverOutput::from_results(results);
     Ok(vec![output])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Extract Solver Option Test
+    ///
+    /// **Given** an option list with two solver options around another option
+    /// **When** `extract_solver` is called
+    /// **Then** the last solver wins and every solver option is removed
+    ///
+    /// **Mutation coverage**
+    /// - `src/sim/pipeline.rs` - `extract_solver`
+    ///   (kills mutants in the reversed search and the retain)
+    #[test]
+    fn test_extract_solver_last_wins_and_strips() {
+        // Given: two solver options and an unrelated option
+        let mut options = vec![
+            SimulationOption::Solver(Solvers::Nalgebra),
+            SimulationOption::GMin(1e-12),
+            SimulationOption::Solver(Solvers::Splice),
+        ];
+
+        // When: the solver is extracted
+        let solver = extract_solver(&mut options);
+
+        // Then: the last solver wins and no solver option remains
+        assert_eq!(solver, Solvers::Splice);
+        assert_eq!(options, vec![SimulationOption::GMin(1e-12)]);
+    }
+
+    /// Extract Solver Option Default Test
+    ///
+    /// **Given** an option list without a solver option
+    /// **When** `extract_solver` is called
+    /// **Then** the default solver is returned
+    ///
+    /// **Mutation coverage**
+    /// - `src/sim/pipeline.rs` - `extract_solver`
+    ///   (kills mutants that replace the default with another backend)
+    #[test]
+    fn test_extract_solver_defaults() {
+        // Given: an option list without a solver
+        let mut options = vec![SimulationOption::MaxIter(10)];
+
+        // When: the solver is extracted
+        let solver = extract_solver(&mut options);
+
+        // Then: the default solver is returned
+        assert_eq!(solver, Solvers::default());
+    }
 }

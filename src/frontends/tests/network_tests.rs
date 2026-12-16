@@ -33,6 +33,7 @@ fn test_network_frontend_basic() {
         options: vec![SerdeOption {
             out: Some("n1".to_string()),
             temp: None,
+            autotune: None,
             integration: None,
             gmin: None,
             rshunt: None,
@@ -104,6 +105,7 @@ fn test_network_integration() {
         options: vec![SerdeOption {
             out: Some("n1".to_string()),
             temp: None,
+            autotune: None,
             integration: None,
             gmin: None,
             rshunt: None,
@@ -166,6 +168,7 @@ fn test_network_dc_analysis() {
         options: vec![SerdeOption {
             out: Some("n1".to_string()),
             temp: None,
+            autotune: None,
             integration: None,
             gmin: None,
             rshunt: None,

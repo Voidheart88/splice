@@ -5,7 +5,7 @@ use crate::Simulation;
 use crate::Simulator;
 use crate::sim::Sim;
 use crate::sim::SimulationCommand;
-use crate::sim::{IntegrationMethodEnum, SimulationOption};
+use crate::sim::{IntegrationMethodEnum, PreparedSimulation, SimulationOption};
 use crate::solver::FaerSolver;
 use std::collections::HashMap;
 
@@ -74,7 +74,8 @@ fn test_reltol_option_affects_convergence() {
         variables: variables.clone(),
     };
     let simulator_default: Simulator<FaerSolver> =
-        Simulator::try_from(sim_default).expect("conversion");
+        Simulator::try_from(PreparedSimulation::try_from(sim_default).expect("prepare"))
+            .expect("conversion");
 
     // When/Then: with the default absolute tolerance the change is too large
     let x_old = vec![100.0];
@@ -94,7 +95,8 @@ fn test_reltol_option_affects_convergence() {
         variables,
     };
     let simulator_reltol: Simulator<FaerSolver> =
-        Simulator::try_from(sim_reltol).expect("conversion");
+        Simulator::try_from(PreparedSimulation::try_from(sim_reltol).expect("prepare"))
+            .expect("conversion");
 
     // Then: 0.5 <= 1e-2 * 100.5 + abstol, so it converges
     assert!(
@@ -121,7 +123,9 @@ fn test_maxiter_option_is_read() {
     };
 
     // When: the simulator is created
-    let simulator: Simulator<FaerSolver> = Simulator::try_from(sim).expect("conversion");
+    let simulator: Simulator<FaerSolver> =
+        Simulator::try_from(PreparedSimulation::try_from(sim).expect("prepare"))
+            .expect("conversion");
 
     // Then: the configured cap is used
     assert_eq!(simulator.settings.maxiter, 7);
@@ -168,7 +172,8 @@ fn test_gmin_option_affects_simulation() {
         variables: variables.clone(),
     };
     let mut simulator_default: Simulator<FaerSolver> =
-        Simulator::try_from(sim_default).expect("conversion");
+        Simulator::try_from(PreparedSimulation::try_from(sim_default).expect("prepare"))
+            .expect("conversion");
     let result_default = simulator_default.run().expect("run");
 
     // Test with explicitly set GMin
@@ -181,7 +186,8 @@ fn test_gmin_option_affects_simulation() {
         variables,
     };
     let mut simulator_explicit: Simulator<FaerSolver> =
-        Simulator::try_from(sim_explicit).expect("conversion");
+        Simulator::try_from(PreparedSimulation::try_from(sim_explicit).expect("prepare"))
+            .expect("conversion");
     let result_explicit = simulator_explicit.run().expect("run");
 
     // Both should produce similar results
@@ -250,7 +256,8 @@ fn test_rshunt_option_affects_simulation() {
         variables: variables.clone(),
     };
     let mut simulator_default: Simulator<FaerSolver> =
-        Simulator::try_from(sim_default).expect("conversion");
+        Simulator::try_from(PreparedSimulation::try_from(sim_default).expect("prepare"))
+            .expect("conversion");
     let result_default = simulator_default.run().expect("run");
 
     // Test with smaller RShunt (more conductance to ground)
@@ -263,7 +270,8 @@ fn test_rshunt_option_affects_simulation() {
         variables,
     };
     let mut simulator_small_rshunt: Simulator<FaerSolver> =
-        Simulator::try_from(sim_small_rshunt).expect("conversion");
+        Simulator::try_from(PreparedSimulation::try_from(sim_small_rshunt).expect("prepare"))
+            .expect("conversion");
     let result_small_rshunt = simulator_small_rshunt.run().expect("run");
 
     let get_node_voltage = |result: &crate::sim::simulation_result::SimulationResults| -> Numeric {
@@ -347,7 +355,8 @@ fn test_integration_method_option_affects_simulation() {
         variables: variables.clone(),
     };
     let mut simulator_be: Simulator<NalgebraSolver> =
-        Simulator::try_from(sim_be).expect("conversion");
+        Simulator::try_from(PreparedSimulation::try_from(sim_be).expect("prepare"))
+            .expect("conversion");
     let result_be = simulator_be.run().expect("run");
 
     // Test with GearBDF order 2
@@ -362,7 +371,8 @@ fn test_integration_method_option_affects_simulation() {
         variables,
     };
     let mut simulator_bdf: Simulator<NalgebraSolver> =
-        Simulator::try_from(sim_bdf).expect("conversion");
+        Simulator::try_from(PreparedSimulation::try_from(sim_bdf).expect("prepare"))
+            .expect("conversion");
     let result_bdf = simulator_bdf.run().expect("run");
 
     let get_final_voltage = |result: &crate::sim::simulation_result::SimulationResults| -> Numeric {
@@ -437,7 +447,9 @@ fn test_settings_integration_returns_default_backward_euler() {
         variables,
     };
 
-    let simulator = Simulator::<FaerSolver>::try_from(sim).expect("conversion");
+    let simulator =
+        Simulator::<FaerSolver>::try_from(PreparedSimulation::try_from(sim).expect("prepare"))
+            .expect("conversion");
 
     // When/Then: no integration method was specified, so the default
     // BackwardEuler (L-stable, dissipative) is used for transient simulation
@@ -473,7 +485,8 @@ fn test_settings_integration_returns_default_backward_euler() {
     };
 
     let mut simulator_tran: Simulator<NalgebraSolver> =
-        Simulator::try_from(sim_tran).expect("conversion");
+        Simulator::try_from(PreparedSimulation::try_from(sim_tran).expect("prepare"))
+            .expect("conversion");
     let result = simulator_tran.run().expect("run");
 
     // Verify simulation runs (BackwardEuler default is used)
@@ -540,7 +553,9 @@ fn test_settings_integration_returns_explicit_gear_bdf() {
         variables,
     };
 
-    let mut simulator: Simulator<NalgebraSolver> = Simulator::try_from(sim).expect("conversion");
+    let mut simulator: Simulator<NalgebraSolver> =
+        Simulator::try_from(PreparedSimulation::try_from(sim).expect("prepare"))
+            .expect("conversion");
 
     // When: simulation runs with explicit GearBDF
     let result = simulator.run().expect("run");
@@ -601,7 +616,9 @@ fn test_settings_gmin_returns_default_value() {
         variables,
     };
 
-    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).expect("conversion");
+    let mut simulator: Simulator<FaerSolver> =
+        Simulator::try_from(PreparedSimulation::try_from(sim).expect("prepare"))
+            .expect("conversion");
 
     // When: OP simulation runs (uses settings.gmin internally)
     let result = simulator.run().expect("run");
@@ -675,7 +692,9 @@ fn test_settings_gmin_returns_explicit_value() {
         variables,
     };
 
-    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).expect("conversion");
+    let mut simulator: Simulator<FaerSolver> =
+        Simulator::try_from(PreparedSimulation::try_from(sim).expect("prepare"))
+            .expect("conversion");
 
     // When: OP simulation runs with explicit GMin
     let result = simulator.run().expect("run");
@@ -748,7 +767,9 @@ fn test_settings_rshunt_returns_default_value() {
         variables,
     };
 
-    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).expect("conversion");
+    let mut simulator: Simulator<FaerSolver> =
+        Simulator::try_from(PreparedSimulation::try_from(sim).expect("prepare"))
+            .expect("conversion");
 
     // When: OP simulation runs (uses settings.rshunt internally)
     let result = simulator.run().expect("run");
@@ -820,7 +841,9 @@ fn test_settings_rshunt_returns_explicit_value() {
         variables,
     };
 
-    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).expect("conversion");
+    let mut simulator: Simulator<FaerSolver> =
+        Simulator::try_from(PreparedSimulation::try_from(sim).expect("prepare"))
+            .expect("conversion");
 
     // When: OP simulation runs with explicit RShunt
     let result = simulator.run().expect("run");
@@ -891,7 +914,9 @@ fn test_settings_integration_default_backward_euler() {
         variables,
     };
 
-    let mut simulator: Simulator<NalgebraSolver> = Simulator::try_from(sim).expect("conversion");
+    let mut simulator: Simulator<NalgebraSolver> =
+        Simulator::try_from(PreparedSimulation::try_from(sim).expect("prepare"))
+            .expect("conversion");
 
     // When: transient simulation runs
     let result = simulator.run().expect("run");
@@ -962,7 +987,9 @@ fn test_settings_integration_explicit_gear_bdf_order_3() {
         variables,
     };
 
-    let mut simulator: Simulator<NalgebraSolver> = Simulator::try_from(sim).expect("conversion");
+    let mut simulator: Simulator<NalgebraSolver> =
+        Simulator::try_from(PreparedSimulation::try_from(sim).expect("prepare"))
+            .expect("conversion");
 
     // When: transient simulation runs with explicit GearBDF
     let result = simulator.run().expect("run");
@@ -1023,7 +1050,9 @@ fn test_settings_gmin_default_value_affects_simulation() {
         variables,
     };
 
-    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).expect("conversion");
+    let mut simulator: Simulator<FaerSolver> =
+        Simulator::try_from(PreparedSimulation::try_from(sim).expect("prepare"))
+            .expect("conversion");
 
     // When: OP simulation runs (uses settings.gmin internally)
     let result = simulator.run().expect("run");
@@ -1092,7 +1121,9 @@ fn test_settings_gmin_explicit_value_affects_simulation() {
         variables,
     };
 
-    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).expect("conversion");
+    let mut simulator: Simulator<FaerSolver> =
+        Simulator::try_from(PreparedSimulation::try_from(sim).expect("prepare"))
+            .expect("conversion");
 
     // When: OP simulation runs with explicit GMin
     let result = simulator.run().expect("run");
@@ -1161,7 +1192,9 @@ fn test_settings_rshunt_default_value_affects_simulation() {
         variables,
     };
 
-    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).expect("conversion");
+    let mut simulator: Simulator<FaerSolver> =
+        Simulator::try_from(PreparedSimulation::try_from(sim).expect("prepare"))
+            .expect("conversion");
 
     // When: OP simulation runs (uses settings.rshunt internally)
     let result = simulator.run().expect("run");
@@ -1228,7 +1261,9 @@ fn test_settings_rshunt_explicit_value_affects_simulation() {
         variables,
     };
 
-    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).expect("conversion");
+    let mut simulator: Simulator<FaerSolver> =
+        Simulator::try_from(PreparedSimulation::try_from(sim).expect("prepare"))
+            .expect("conversion");
 
     // When: OP simulation runs with explicit RShunt
     let result = simulator.run().expect("run");
@@ -1273,6 +1308,10 @@ fn test_serialize_tolerance_options() {
     assert_eq!(
         serde_json::to_string(&SimulationOption::MaxIter(42)).expect("MaxIter"),
         r#"{"type":"maxiter","value":42}"#
+    );
+    assert_eq!(
+        serde_json::to_string(&SimulationOption::AutoTune(true)).expect("AutoTune"),
+        r#"{"type":"autotune","value":true}"#
     );
 }
 
@@ -1416,7 +1455,9 @@ fn test_temp_option_changes_diode_solution() {
             elements,
             variables: vec![branch, source_node, diode_node],
         };
-        let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).expect("conversion");
+        let mut simulator: Simulator<FaerSolver> =
+            Simulator::try_from(PreparedSimulation::try_from(sim).expect("prepare"))
+                .expect("conversion");
         let result = simulator.run().expect("run");
         let Sim::Op(items) = &result.results[0] else {
             panic!("Expected OP result");

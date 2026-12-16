@@ -6,7 +6,7 @@
 use std::collections::HashMap;
 
 use crate::frontends::create_simulation_from_spice;
-use crate::sim::prepare_simulation;
+use crate::sim::PreparedSimulation;
 use crate::solver::FaerSolver;
 use crate::{run_sim_for_benchmark, run_sim_with_results};
 
@@ -34,10 +34,10 @@ V1 in 0 5
 "#;
 
     let sim = create_simulation_from_spice(netlist).expect("parse netlist");
-    let sim = prepare_simulation(sim, false).expect("prepare simulation");
+    let sim = PreparedSimulation::try_from(sim).expect("prepare simulation");
 
     // When: run_sim_for_benchmark is called
-    let result = run_sim_for_benchmark::<FaerSolver>(sim);
+    let result = run_sim_for_benchmark::<FaerSolver>(sim.into_inner());
 
     // Then: it returns Ok(())
     assert!(
@@ -121,10 +121,10 @@ V1 in 0 5
 "#;
 
     let sim = create_simulation_from_spice(netlist).expect("parse netlist");
-    let sim = prepare_simulation(sim, false).expect("prepare simulation");
+    let sim = PreparedSimulation::try_from(sim).expect("prepare simulation");
 
     // When: run_sim_with_results is called
-    let result = run_sim_with_results::<FaerSolver>(sim);
+    let result = run_sim_with_results::<FaerSolver>(sim.into_inner());
 
     // Then: it returns Ok with actual results
     let results = result.expect("run_sim_with_results should succeed for valid circuit");
@@ -250,10 +250,10 @@ V1 in 0 5
 "#;
 
     let sim = create_simulation_from_spice(netlist).expect("parse netlist");
-    let sim = prepare_simulation(sim, false).expect("prepare simulation");
+    let sim = PreparedSimulation::try_from(sim).expect("prepare simulation");
 
     // When: run_sim_with_results is called
-    let result = run_sim_with_results::<FaerSolver>(sim);
+    let result = run_sim_with_results::<FaerSolver>(sim.into_inner());
 
     // Then: it returns Ok with transient results
     let results = result.expect("run_sim_with_results should succeed for valid RC circuit");
@@ -353,10 +353,10 @@ V1 in 0 0 AC 1
 "#;
 
     let sim = create_simulation_from_spice(netlist).expect("parse netlist");
-    let sim = prepare_simulation(sim, false).expect("prepare simulation");
+    let sim = PreparedSimulation::try_from(sim).expect("prepare simulation");
 
     // When: run_sim_with_results is called
-    let result = run_sim_with_results::<FaerSolver>(sim);
+    let result = run_sim_with_results::<FaerSolver>(sim.into_inner());
 
     // Then: it returns Ok with AC results
     let results = result.expect("run_sim_with_results should succeed for valid AC circuit");

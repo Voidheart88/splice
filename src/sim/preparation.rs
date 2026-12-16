@@ -6,76 +6,82 @@
 //! # Transformation Pipeline
 //!
 //! ```text
-//! Raw Simulation → Validate → Setup Coupled Inductors → Apply Autotune → Prepared Simulation
+//! Simulation → Validate → Setup Coupled Inductors → Setup Switch Branches
+//!            → Apply Autotune → PreparedSimulation
 //! ```
+//!
+//! [`PreparedSimulation`] is the only input a [`crate::sim::Simulator`] accepts,
+//! so the preparation steps cannot be skipped by accident.
 //!
 //! # Example
 //!
-//! Prepare simulation for execution with validation and autotune:
+//! Prepare a simulation for execution with validation and autotune:
 //!
 //! ```ignore
 //! # use splice::frontends::Simulation;
-//! # use splice::sim::preparation::prepare_simulation;
+//! # use splice::sim::preparation::PreparedSimulation;
 //! let raw_sim: Simulation = /* frontend.simulation()? */;
-//! let prepared_sim = prepare_simulation(raw_sim, true)?;
+//! let prepared_sim = PreparedSimulation::try_from(raw_sim)?;
 //! // let results = simulator.run()?;
 //! ```
 
 use crate::FrontendError;
 use crate::frontends::Simulation;
 use crate::models::Element;
+use crate::sim::options::SimulationOption;
 use log::{error, info};
 use std::collections::HashMap;
 use std::sync::Arc;
 
-/// Prepare a simulation for execution
+/// A [`Simulation`] that passed the preparation stage.
 ///
-/// # Transformation
-///
-/// `Raw Simulation → Prepared Simulation`
-///
-/// This function performs all necessary post-processing steps:
-/// 1. Setup coupled inductor node indices
-/// 2. Apply autotune options (if enabled)
-/// 3. Validate simulation consistency
-///
-/// # Arguments
-///
-/// * `simulation` - Raw simulation from frontend
-/// * `autotune` - Whether to apply autotune analysis
-///
-/// # Returns
-///
-/// A prepared simulation ready for solver execution
-///
-/// # Errors
-///
-/// Returns error if:
-/// - Coupled inductor setup fails
-/// - Autotune analysis fails
-/// - Simulation validation fails
-pub fn prepare_simulation(
-    mut simulation: Simulation,
-    autotune: bool,
-) -> Result<Simulation, FrontendError> {
-    // Stage 1: Setup coupled inductors.
-    // This must run after parsing: coupling needs the node indices and values
-    // of the coupled inductors, which are only known once every element exists.
-    setup_coupled_inductors(&mut simulation)?;
+/// Constructing a [`crate::sim::Simulator`] requires this type, which makes
+/// the cross-element setup (coupled inductors, switch control branches) and
+/// the autotune analysis unskippable: the only way to obtain one is
+/// [`PreparedSimulation::try_from`].
+#[derive(Debug, Clone)]
+pub struct PreparedSimulation(Simulation);
 
-    // Stage 2: Resolve current-controlled switch control branches.
-    // The controlling voltage source is only known once all variables exist.
-    setup_switch_control_branches(&mut simulation);
-
-    // Stage 3: Apply autotune (if enabled)
-    if autotune {
-        apply_autotune(&mut simulation)?;
+impl PreparedSimulation {
+    /// Unwrap the prepared simulation.
+    pub fn into_inner(self) -> Simulation {
+        self.0
     }
 
-    // Stage 4: Validate (already done by validate_unique_elements in frontends)
-    // Additional validation can be added here
+    /// The MNA variables of the prepared simulation.
+    pub fn variables(&self) -> &[crate::models::Variable] {
+        &self.0.variables
+    }
 
-    Ok(simulation)
+    /// The number of MNA variables.
+    pub fn num_variables(&self) -> usize {
+        self.0.variables.len()
+    }
+}
+
+impl TryFrom<Simulation> for PreparedSimulation {
+    type Error = FrontendError;
+
+    /// Prepare a raw frontend result for simulation.
+    ///
+    /// # Transformation
+    ///
+    /// `Raw Simulation → Prepared Simulation`
+    ///
+    /// This function performs all necessary post-processing steps:
+    /// 1. Setup coupled inductor node indices
+    /// 2. Resolve current-controlled switch control branches
+    /// 3. Apply autotune options (if requested via `SimulationOption::AutoTune`)
+    ///
+    /// # Errors
+    ///
+    /// Returns [`FrontendError`] if coupled inductors are misconfigured.
+    fn try_from(mut simulation: Simulation) -> Result<Self, Self::Error> {
+        setup_coupled_inductors(&mut simulation)?;
+        setup_switch_control_branches(&mut simulation);
+        apply_autotune_if_requested(&mut simulation);
+        Ok(Self(simulation))
+    }
 }
 
 /// Setup coupled inductor node indices
@@ -134,27 +140,29 @@ fn setup_switch_control_branches(simulation: &mut Simulation) {
         });
 }
 
-/// Apply autotune analysis to simulation
+/// Consume the `autotune` option and prepend the suggested settings.
 ///
-/// Analyzes the circuit and suggests optimal simulation settings.
-/// This can improve convergence and performance.
-///
-/// # Arguments
-///
-/// * `simulation` - Simulation to analyze and tune
-///
-/// # Errors
-///
-/// Returns error if autotune analysis fails
-fn apply_autotune(simulation: &mut Simulation) -> Result<(), FrontendError> {
-    info!("Autotune mode enabled");
+/// The suggestions are prepended so that explicit user options - applied
+/// later when the option list is folded into
+/// [`crate::sim::options::SimulationOptions`] - take precedence over the
+/// autotuned values.
+fn apply_autotune_if_requested(simulation: &mut Simulation) {
+    let requested = simulation
+        .options
+        .iter()
+        .any(|option| matches!(option, SimulationOption::AutoTune(true)));
+    simulation
+        .options
+        .retain(|option| !matches!(option, SimulationOption::AutoTune(_)));
+    if !requested {
+        return;
+    }
 
-    let autotune_options = crate::sim::autotune::analyze_circuit_and_suggest_settings(
+    info!("Autotune mode enabled");
+    let mut suggested = crate::sim::autotune::analyze_circuit_and_suggest_settings(
         &simulation.elements,
         &simulation.commands,
     );
-
-    simulation.options.extend(autotune_options);
-
-    Ok(())
+    suggested.append(&mut simulation.options);
+    simulation.options = suggested;
 }

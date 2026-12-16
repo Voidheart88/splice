@@ -38,14 +38,28 @@ pub enum SolverError {
     MatrixNonInvertible,
 }
 
-#[derive(Debug, Copy, Clone, ValueEnum, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Copy, Clone, ValueEnum, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
 pub enum Solvers {
     Rsparse,
     Nalgebra,
     Faer,
+    #[default]
     FaerSparse,
     /// Allocation-free in-house sparse LU solver.
     Splice,
+}
+
+impl Solvers {
+    /// The CLI name of the solver.
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Rsparse => "rsparse",
+            Self::Nalgebra => "nalgebra",
+            Self::Faer => "faer",
+            Self::FaerSparse => "faer-sparse",
+            Self::Splice => "splice",
+        }
+    }
 }
 
 /// Trait defining the Solver interface.

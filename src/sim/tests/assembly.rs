@@ -3,6 +3,7 @@
 use std::sync::Arc;
 
 use super::*;
+use crate::sim::PreparedSimulation;
 
 /// Build Constant A Matrix - Has Non-Empty Entries Test
 ///
@@ -47,7 +48,9 @@ fn test_build_constant_a_mat_has_entries() {
         variables,
     };
 
-    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).expect("conversion");
+    let mut simulator: Simulator<FaerSolver> =
+        Simulator::try_from(PreparedSimulation::try_from(sim).expect("prepare"))
+            .expect("conversion");
 
     // When: the constant part of the system is assembled
     let system = simulator.assemble_constant();
@@ -114,7 +117,9 @@ fn test_build_nonlinear_a_mat_changes_with_voltage() {
         variables,
     };
 
-    let simulator: Simulator<FaerSolver> = Simulator::try_from(sim).expect("conversion");
+    let simulator: Simulator<FaerSolver> =
+        Simulator::try_from(PreparedSimulation::try_from(sim).expect("prepare"))
+            .expect("conversion");
 
     // When: the operating-point system is assembled at a diode voltage
     // (This is called internally during Newton-Raphson iterations)
@@ -182,7 +187,9 @@ fn test_build_ac_a_mat_has_complex_entries() {
         variables,
     };
 
-    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).expect("conversion");
+    let mut simulator: Simulator<FaerSolver> =
+        Simulator::try_from(PreparedSimulation::try_from(sim).expect("prepare"))
+            .expect("conversion");
 
     // When: the AC system is assembled at 100 Hz
     let freq = 100.0;
@@ -252,7 +259,8 @@ fn test_build_time_variant_uses_integration_method() {
         variables: variables.clone(),
     };
     let mut simulator_trap: Simulator<NalgebraSolver> =
-        Simulator::try_from(sim_trap).expect("conversion");
+        Simulator::try_from(PreparedSimulation::try_from(sim_trap).expect("prepare"))
+            .expect("conversion");
     let result_trap = simulator_trap.run().expect("run");
 
     // Test with BDF method
@@ -267,7 +275,8 @@ fn test_build_time_variant_uses_integration_method() {
         variables,
     };
     let mut simulator_bdf: Simulator<NalgebraSolver> =
-        Simulator::try_from(sim_bdf).expect("conversion");
+        Simulator::try_from(PreparedSimulation::try_from(sim_bdf).expect("prepare"))
+            .expect("conversion");
     let result_bdf = simulator_bdf.run().expect("run");
 
     // Extract final voltages
@@ -349,7 +358,9 @@ fn test_init_solver_initializes_matrices() {
         variables,
     };
 
-    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).expect("conversion");
+    let mut simulator: Simulator<FaerSolver> =
+        Simulator::try_from(PreparedSimulation::try_from(sim).expect("prepare"))
+            .expect("conversion");
 
     // When: run() is called (internally calls init_solver)
     let result = simulator.run();
@@ -404,7 +415,9 @@ fn test_add_gmin_rshunt_skips_when_both_zero() {
         variables,
     };
 
-    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).expect("conversion");
+    let mut simulator: Simulator<FaerSolver> =
+        Simulator::try_from(PreparedSimulation::try_from(sim).expect("prepare"))
+            .expect("conversion");
 
     // When: OP simulation runs (add_gmin_rshunt called, should skip due to g_total <= 0)
     let result = simulator.run();
@@ -461,7 +474,9 @@ fn test_add_gmin_rshunt_modifies_matrix() {
         variables,
     };
 
-    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).expect("conversion");
+    let mut simulator: Simulator<FaerSolver> =
+        Simulator::try_from(PreparedSimulation::try_from(sim).expect("prepare"))
+            .expect("conversion");
 
     // Build matrix without GMIN/RSHUNT first (temporarily set to zero)
     let sim_no_gmin = Simulation {
@@ -492,7 +507,8 @@ fn test_add_gmin_rshunt_modifies_matrix() {
         ],
     };
     let mut simulator_no_gmin: Simulator<FaerSolver> =
-        Simulator::try_from(sim_no_gmin).expect("conversion");
+        Simulator::try_from(PreparedSimulation::try_from(sim_no_gmin).expect("prepare"))
+            .expect("conversion");
     let system_no_gmin = simulator_no_gmin.assemble_constant();
     let sol_no_gmin = simulator_no_gmin
         .solver

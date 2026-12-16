@@ -1,6 +1,7 @@
 use serde::Serialize;
 use std::sync::Arc;
 
+use crate::solver::Solvers;
 use crate::spot::Numeric;
 
 /// Simulation options that can be set via .options command
@@ -22,6 +23,29 @@ pub enum SimulationOption {
     MaxIter(usize),
     /// Circuit temperature in degrees Celsius (default: 27 C)
     Temp(Numeric),
+    /// Derive simulation settings from the circuit structure.
+    ///
+    /// Consumed by the preparation stage ([`crate::sim::preparation`]), which
+    /// strips it and prepends the suggested options.
+    AutoTune(bool),
+    /// Linear solver backend to use.
+    ///
+    /// Consumed by the simulation pipeline ([`crate::sim::pipeline`]) before
+    /// the option list is folded into [`SimulationOptions`].
+    Solver(Solvers),
+}
+
+impl SimulationOption {
+    /// Interpret an autotune flag value.
+    ///
+    /// An absent value or anything but `0`/`false` enables autotune.
+    pub fn autotune_from_flag(value: Option<&str>) -> Self {
+        let enabled = value.is_none_or(|value| {
+            let value = value.trim();
+            !(value == "0" || value.eq_ignore_ascii_case("false"))
+        });
+        Self::AutoTune(enabled)
+    }
 }
 
 /// Default values for simulation options
@@ -88,6 +112,11 @@ impl SimulationOptions {
             SimulationOption::AbsTol(value) => self.abstol = *value,
             SimulationOption::MaxIter(value) => self.maxiter = *value,
             SimulationOption::Temp(value) => self.temp = *value + crate::spot::CELSIUS_OFFSET,
+            // Consumed by the preparation stage, which strips it before the
+            // option list is folded - it never influences the typed settings.
+            SimulationOption::AutoTune(_) => {}
+            // Consumed by the simulation pipeline before the options are folded.
+            SimulationOption::Solver(_) => {}
         }
         self
     }
@@ -162,6 +191,18 @@ struct MaxIterWrapper {
     value: usize,
 }
 
+#[derive(Serialize)]
+struct BoolOptionWrapper {
+    r#type: &'static str,
+    value: bool,
+}
+
+#[derive(Serialize)]
+struct SolverOptionWrapper {
+    r#type: &'static str,
+    value: &'static str,
+}
+
 impl Serialize for SimulationOption {
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
     where
@@ -206,6 +247,16 @@ impl Serialize for SimulationOption {
             Self::Temp(value) => NumericOptionWrapper {
                 r#type: "temp",
                 value: *value,
+            }
+            .serialize(serializer),
+            Self::AutoTune(value) => BoolOptionWrapper {
+                r#type: "autotune",
+                value: *value,
+            }
+            .serialize(serializer),
+            Self::Solver(solver) => SolverOptionWrapper {
+                r#type: "solver",
+                value: solver.name(),
             }
             .serialize(serializer),
         }

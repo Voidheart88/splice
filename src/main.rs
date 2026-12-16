@@ -34,9 +34,7 @@ use miette::Result;
 
 use splice::backends::{Backend, Backends};
 use splice::cli::{Cli, Command};
-use splice::frontends::{Frontend, Frontends};
-use splice::sim::pipeline::SimulationRequest;
-use splice::sim::prepare_simulation;
+use splice::frontends::{Frontend, Frontends, Simulation};
 use splice::sim::simulation_result::SimulationResults;
 
 /// Main entry point for the Splice CLI
@@ -57,9 +55,8 @@ fn main() -> Result<()> {
 
     info!("Splice - a blazingly fast circuit simulator");
     let frontend: Box<dyn Frontend> = (&cli).try_into()?;
-    let simulation = frontend.simulation()?;
-    let prepared_sim = prepare_simulation(simulation, cli.autotune)?;
-    let results: SimulationResults = SimulationRequest(prepared_sim, cli.solver).try_into()?;
+    let simulation: Simulation = frontend.try_into()?;
+    let results: SimulationResults = simulation.try_into()?;
     let backend: Box<dyn Backend> = (&cli).try_into()?;
     backend.output(results)?;
 

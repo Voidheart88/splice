@@ -6,7 +6,7 @@
 
 use crate::backends::{BackendError, Backends};
 use crate::frontends::{Frontends, create_simulation_from_spice};
-use crate::sim::{prepare_simulation, simulation_result::Sim};
+use crate::sim::simulation_result::Sim;
 use crate::solver::Solvers;
 use tempfile::NamedTempFile;
 
@@ -212,7 +212,7 @@ simulations:
 /// **Then** it may fail or handle gracefully (solver-dependent)
 ///
 /// **Mutation coverage**
-/// - `src/main.rs` — `<impl TryFrom<SimulationRequest> for SimulationResults>::try_from`
+/// - `src/sim/pipeline.rs` - `<impl TryFrom<Simulation> for SimulationResults>::try_from`
 ///   (kills mutant: `replace ... with Ok(Default::default())` by testing error handling)
 #[test]
 fn test_simulation_with_floating_node() {
@@ -224,7 +224,6 @@ C1 1 2 1u
 "#;
 
     let simulation = create_simulation_from_spice(netlist).expect("parse");
-    let prepared_sim = prepare_simulation(simulation, false).expect("prepare");
 
     // When: simulation is attempted with each solver
     let solvers = [
@@ -237,7 +236,7 @@ C1 1 2 1u
     solvers.into_iter().for_each(|solver| {
         // Then: may succeed or fail depending on solver
         // The key is exercising the error path
-        match run_simulation(prepared_sim.clone(), solver) {
+        match run_simulation(simulation.clone(), solver) {
             Ok(_) => {
                 // Some solvers handle singular matrices gracefully
             }
@@ -255,7 +254,7 @@ C1 1 2 1u
 /// **Then** all solvers produce valid results
 ///
 /// **Mutation coverage**
-/// - `src/main.rs` — `<impl TryFrom<SimulationRequest> for SimulationResults>::try_from`
+/// - `src/sim/pipeline.rs` - `<impl TryFrom<Simulation> for SimulationResults>::try_from`
 ///   (kills mutant: `replace ... with Ok(Default::default())` by verifying actual results)
 #[test]
 fn test_simulation_succeeds_with_valid_circuit() {
@@ -267,10 +266,9 @@ V1 in 0 5
 "#;
 
     let simulation = create_simulation_from_spice(netlist).expect("parse");
-    let prepared_sim = prepare_simulation(simulation, false).expect("prepare");
 
     // When: simulation is run with Faer solver (most stable)
-    let result = run_simulation(prepared_sim, Solvers::Faer);
+    let result = run_simulation(simulation, Solvers::Faer);
 
     // Then: should succeed with actual results
     assert!(result.is_ok(), "Solver should succeed");
@@ -290,14 +288,15 @@ V1 in 0 5
 /// Helper function to run a simulation with a specific solver.
 /// Delegates to the library's simulation pipeline.
 fn run_simulation(
-    simulation: crate::frontends::Simulation,
+    mut simulation: crate::frontends::Simulation,
     solver: Solvers,
 ) -> Result<Sim, crate::sim::SimulatorError> {
     use crate::sim::SimulatorError;
-    use crate::sim::pipeline::SimulationRequest;
+    use crate::sim::options::SimulationOption;
     use crate::sim::simulation_result::SimulationResults;
 
-    let results: SimulationResults = SimulationRequest(simulation, solver).try_into()?;
+    simulation.options.push(SimulationOption::Solver(solver));
+    let results: SimulationResults = simulation.try_into()?;
     results
         .results
         .into_iter()
@@ -448,7 +447,7 @@ fn test_backends_equality() {
 /// **Then** each produces valid results
 ///
 /// **Mutation coverage**
-/// - `src/main.rs` — `<impl TryFrom<SimulationRequest> for SimulationResults>::try_from`
+/// - `src/sim/pipeline.rs` - `<impl TryFrom<Simulation> for SimulationResults>::try_from`
 ///   (tests all match arms)
 #[test]
 fn test_all_solver_variants() {
@@ -573,7 +572,6 @@ fn test_all_backend_variants() {
 // ============================================================================
 
 use crate::cli::Cli;
-use crate::sim::pipeline::SimulationRequest;
 use crate::sim::simulation_result::SimulationResults;
 use clap::Parser;
 
@@ -626,18 +624,18 @@ fn test_network_loop_condition_requires_both() {
     );
 }
 
-/// Test SimulationRequest try_from actually runs simulation (not default)
+/// Test Simulation try_from actually runs simulation (not default)
 ///
 /// **Mutation coverage**
-/// - `src/main.rs:186:9` — `<impl TryFrom<SimulationRequest> for SimulationResults>::try_from`
+/// - `src/sim/pipeline.rs` - `<impl TryFrom<Simulation> for SimulationResults>::try_from`
 ///   (kills mutant: `replace ... with Ok(Default::default())`)
 ///
 /// This test verifies that the try_from implementation actually runs the
 /// simulation and returns real results, not default/empty results.
 #[test]
-fn test_simulation_request_try_from_returns_real_results() {
+fn test_simulation_try_from_returns_real_results() {
     use crate::frontends::create_simulation_from_spice;
-    use crate::sim::prepare_simulation;
+    use crate::sim::options::SimulationOption;
 
     // Given: a simple valid circuit
     let netlist = r#"
@@ -645,12 +643,13 @@ R1 in 0 1000
 V1 in 0 5
 .op
 "#;
-    let simulation = create_simulation_from_spice(netlist).expect("parse netlist");
-    let prepared = prepare_simulation(simulation, false).expect("prepare");
+    let mut simulation = create_simulation_from_spice(netlist).expect("parse netlist");
 
-    // When: converted via TryFrom
-    let request = SimulationRequest(prepared, Solvers::Faer);
-    let result = SimulationResults::try_from(request);
+    // When: converted via TryFrom with the Faer backend selected as data
+    simulation
+        .options
+        .push(SimulationOption::Solver(Solvers::Faer));
+    let result = SimulationResults::try_from(simulation);
 
     // Then: should succeed with actual results (not default/empty)
     assert!(

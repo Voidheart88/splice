@@ -164,6 +164,7 @@ pub fn create_simple_rc_circuit() -> SerdeCircuit {
         options: vec![SerdeOption {
             out: Some("n1".to_string()),
             temp: None,
+            autotune: None,
             integration: None,
             gmin: None,
             rshunt: None,
@@ -227,6 +228,7 @@ pub fn create_medium_circuit(size: usize) -> SerdeCircuit {
         options: vec![SerdeOption {
             out: Some(format!("n{}", size + 1)),
             temp: None,
+            autotune: None,
             integration: None,
             gmin: None,
             rshunt: None,
@@ -269,6 +271,7 @@ pub fn create_large_circuit(rows: usize, cols: usize) -> SerdeCircuit {
         options: vec![SerdeOption {
             out: Some("n1".to_string()),
             temp: None,
+            autotune: None,
             integration: None,
             gmin: None,
             rshunt: None,
