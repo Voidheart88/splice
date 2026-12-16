@@ -368,8 +368,10 @@ Splice currently implements **basic models** with 2-4 parameters each, while ngs
   `IS(T) = IS·exp((T/Tnom−1)·EG/(N·Vt) + XTI/N·ln(T/Tnom))` (2026-12-16).
   Closes the measured ~4% gap vs ngspice on the rd-ladder: V(N2)
   0.6924 -> 0.72005 (ngspice: 0.7201).
-- [ ] Temperature scaling for the remaining diode parameters
-  (VJ, CJO, RS, BV) and for the BJT/MOSFET models
+- [x] Temperature scaling for VJ/CJO (junction potential + capacitance,
+  per-model TNOM in Celsius) - 2026-12-16, constants in `spot.rs`
+- [ ] Temperature coefficients TRS1/TRS2, TBV1, TTT1/TTT2 (RS/BV/TT) and
+  temperature scaling for the BJT/MOSFET models
 
 **Diode:**
 - [ ] Add `IKF` (high-injection knee current)
