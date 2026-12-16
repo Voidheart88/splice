@@ -33,6 +33,7 @@ use super::{
 };
 use super::{Frontend, FrontendError, Simulation, validate_unique_elements};
 use crate::models::VSourceBundle;
+use crate::models::spice_utils::parse_spice_value;
 use crate::models::vsource_sine::VSourceSinBundle;
 use crate::models::vsource_step::VSourceStepBundle;
 use crate::sim::commands::{ACMode, SimulationCommand};
@@ -308,7 +309,7 @@ impl SpiceFrontend {
             .ok_or_else(|| FrontendError::ParseError("Missing source in .dc command".into()))?
             .as_str();
 
-        let vstart = crate::models::spice_utils::parse_spice_value(
+        let vstart = parse_spice_value(
             inner
                 .next()
                 .ok_or_else(|| FrontendError::ParseError("Missing vstart in .dc command".into()))?
@@ -316,7 +317,7 @@ impl SpiceFrontend {
         )
         .ok_or_else(|| FrontendError::ParseError("Invalid vstart value".into()))?;
 
-        let vend = crate::models::spice_utils::parse_spice_value(
+        let vend = parse_spice_value(
             inner
                 .next()
                 .ok_or_else(|| FrontendError::ParseError("Missing vend in .dc command".into()))?
@@ -324,7 +325,7 @@ impl SpiceFrontend {
         )
         .ok_or_else(|| FrontendError::ParseError("Invalid vend value".into()))?;
 
-        let vstep = crate::models::spice_utils::parse_spice_value(
+        let vstep = parse_spice_value(
             inner
                 .next()
                 .ok_or_else(|| FrontendError::ParseError("Missing vstep in .dc command".into()))?
@@ -423,7 +424,7 @@ impl SpiceFrontend {
     ) -> Result<(), FrontendError> {
         let mut inner = command.into_inner();
 
-        let tstep = crate::models::spice_utils::parse_spice_value(
+        let tstep = parse_spice_value(
             inner
                 .next()
                 .ok_or_else(|| FrontendError::ParseError("Missing tstep in .tran command".into()))?
@@ -431,7 +432,7 @@ impl SpiceFrontend {
         )
         .ok_or_else(|| FrontendError::ParseError("Invalid tstep value".into()))?;
 
-        let tstop = crate::models::spice_utils::parse_spice_value(
+        let tstop = parse_spice_value(
             inner
                 .next()
                 .ok_or_else(|| FrontendError::ParseError("Missing tstop in .tran command".into()))?
@@ -514,7 +515,7 @@ impl SpiceFrontend {
             return Ok(None);
         };
         let value_str = param_str[eq_pos + 1..].trim();
-        let value = crate::models::spice_utils::parse_spice_value(value_str).ok_or_else(|| {
+        let value = parse_spice_value(value_str).ok_or_else(|| {
             FrontendError::ParseError(format!("Invalid {label} value: {value_str}"))
         })?;
         Ok(Some(wrap(value)))
@@ -611,14 +612,14 @@ impl SpiceFrontend {
         // Parse IS=<value>
         if param_lower.starts_with("is=") {
             let value_str = param_str[3..].trim();
-            if let Some(value) = crate::models::spice_utils::parse_spice_value(value_str) {
+            if let Some(value) = parse_spice_value(value_str) {
                 *is = value;
             }
         }
         // Parse N=<value>
         else if param_lower.starts_with("n=") {
             let value_str = param_str[2..].trim();
-            if let Some(value) = crate::models::spice_utils::parse_spice_value(value_str) {
+            if let Some(value) = parse_spice_value(value_str) {
                 *n = value;
             }
         }
@@ -626,7 +627,7 @@ impl SpiceFrontend {
         else if let Some(eq_pos) = param_str.find('=') {
             let param_name = param_str[..eq_pos].trim().to_lowercase();
             let value_str = param_str[eq_pos + 1..].trim();
-            if let Some(value) = crate::models::spice_utils::parse_spice_value(value_str) {
+            if let Some(value) = parse_spice_value(value_str) {
                 extra.insert(param_name, value);
             }
         }
@@ -740,7 +741,7 @@ impl SpiceFrontend {
         if val_str.is_empty() {
             return 1.0;
         }
-        crate::models::spice_utils::parse_spice_value(val_str.trim()).unwrap_or(1.0)
+        parse_spice_value(val_str.trim()).unwrap_or(1.0)
     }
 
     /// Create (or fetch) the branch current variable of a voltage source.
@@ -989,7 +990,7 @@ impl From<pest::error::Error<Rule>> for FrontendError {
 
 /// Parse one `.ac` frequency value from its string form.
 fn parse_ac_value(value_str: &str, label: &str) -> Result<Numeric, FrontendError> {
-    crate::models::spice_utils::parse_spice_value(value_str)
+    parse_spice_value(value_str)
         .ok_or_else(|| FrontendError::ParseError(format!("Invalid {label} value: {value_str}")))
 }
 

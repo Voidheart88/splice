@@ -19,7 +19,7 @@ We implemented a two-tier visibility strategy:
 #### **Tier 1: Internal Modules (`pub(crate)`)**
 Modules that are **NOT** used by external benchmarks:
 - `guesser` - Initial guess generation (internal to simulation)
-- `backends` - Output backends (CSV, Plot, Network)
+- `backends` - Output backends (CSV, Plot, HTML, Raw)
 - `sim/newton_armijo` - Newton-Raphson solver with Armijo line search
 - `sim/autotune` - Automatic parameter tuning
 
@@ -96,8 +96,7 @@ INPUT LAYER (File Formats)
 │
 ├─ SPICE Netlist ──▶ SpiceFrontend ──┐
 ├─ YAML/JSON ─────▶ SerdeFrontend ───┼─▶ simulation() ──┐
-├─ KiCad ─────────▶ KicadFrontend ───┤                 │
-└─ Network ───────▶ NetworkFrontend ─┘                 │
+└─ KiCad ─────────▶ KicadFrontend ───┘                 │
                                                          ▼
                                                   ┌──────────────┐
                                                   │  Simulation  │
@@ -128,8 +127,8 @@ INPUT LAYER (File Formats)
                     ┌────────────────────────────────────┼────────────────────────────────────┐
                     ▼                                  ▼                                     ▼
            ┌────────────────┐                ┌────────────────┐                   ┌────────────────┐
-           │  CsvBackend    │                │  PlotBackend   │                   │ NetworkBackend │
-           │  (CSV Export)  │                │  (SVG/PNG)     │                   │  (HTTP API)    │
+           │  CsvBackend    │                │  PlotBackend   │                   │  HtmlBackend   │
+           │  (CSV Export)  │                │  (SVG/PNG)     │                   │  (Report)      │
            └────────────────┘                └────────────────┘                   └────────────────┘
 ```
 
@@ -186,7 +185,6 @@ impl From<SerdeVSourceStep> for Element {
 | `serde` | `pub` | YAML/JSON parsing, network API |
 | `spice` | `pub(crate)` | SPICE netlist parser |
 | `kicad` | `pub(crate)` | KiCad schematic parser |
-| `network` | `pub(crate)` | Network protocol handler |
 
 ### `models/`
 **Purpose**: Circuit element implementations
@@ -225,7 +223,7 @@ Each element module (resistor, capacitor, diode, etc.) provides:
 |---------|-----------|---------------|
 | `CsvBackend` | `pub(crate)` | CSV files |
 | `PlotBackend` | `pub(crate)` | SVG/PNG plots |
-| `NetworkBackend` | `pub(crate)` | HTTP API responses |
+| `HtmlBackend` | `pub(crate)` | HTML reports with embedded plots |
 | `RawBackend` | `pub(crate)` | Raw binary data |
 
 ### `spot/`

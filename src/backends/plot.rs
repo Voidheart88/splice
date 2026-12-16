@@ -1,6 +1,7 @@
 use super::{Backend, OutputData};
 use crate::backends::BackendError;
 use crate::backends::pipeline::Metadata;
+use crate::backends::pipeline::OutputVariable;
 use plotters::prelude::*;
 use std::path::Path;
 
@@ -333,7 +334,7 @@ impl PlotBackend {
     }
 
     /// Helper: choose the operating-point bar color based on variable kind
-    fn op_color(var: &crate::backends::pipeline::OutputVariable) -> RGBColor {
+    fn op_color(var: &OutputVariable) -> RGBColor {
         if var.name.starts_with('V') || var.unit == "V" {
             BLUE
         } else {

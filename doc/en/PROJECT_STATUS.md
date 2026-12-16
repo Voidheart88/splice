@@ -134,9 +134,9 @@ Splice is a blazingly fast circuit simulator written in Rust, designed for high-
 |--------|-------|
 | **Test Coverage** | 838 unit + 5 integration + 20 doc tests passing |
 | **Supported Elements** | 20+ element types (26 `Element` variants) |
-| **Frontends** | 4 (SPICE, KiCad, YAML/JSON, Network) |
+| **Frontends** | 4 (SPICE, ngspice, KiCad, YAML/JSON) |
 | **Solver Backends** | 5 (Splice, Faer, FaerSparse, Nalgebra, RSparse) |
-| **Backends** | 5 (CSV, Plot, HTML, Raw, Network) |
+| **Backends** | 4 (CSV, Plot, HTML, Raw) |
 | **Documentation Pages** | architecture + integration guide + developer/user manuals |
 
 ## 🔧 Development Tools
@@ -183,7 +183,7 @@ Simulator (Newton-Armijo)
   ↓
 Solver (Splice/Faer/Nalgebra/RSparse)
   ↓
-Results → Backend (CSV/Plot/Network)
+Results → Backend (CSV/Plot/HTML/Raw)
 ```
 
 ## 📝 Contributing

@@ -12,17 +12,17 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-/// Test that to_backend_error converts io::Error to BackendError::IoError
+/// Test that io::Error converts into BackendError::IoError
 ///
 /// **Mutation coverage**
-/// - `src/backends/mod.rs` — `to_backend_error`
-///   (kills mutant: `replace to_backend_error -> BackendError with Default::default()`)
+/// - `src/backends/mod.rs` - `<BackendError as From<std::io::Error>>::from`
+///   (kills mutant: `replace ... with Default::default()`)
 ///
-/// This test verifies the error conversion function preserves the error message.
+/// This test verifies the error conversion preserves the error message.
 #[test]
-fn test_to_backend_error_preserves_message() {
+fn test_backend_error_from_io_error_preserves_message() {
     let io_error = std::io::Error::new(std::io::ErrorKind::NotFound, "test error message");
-    let backend_error = super::super::to_backend_error(io_error);
+    let backend_error = BackendError::from(io_error);
 
     match backend_error {
         BackendError::IoError(msg) => {

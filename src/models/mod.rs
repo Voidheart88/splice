@@ -154,6 +154,7 @@ use std::sync::Arc;
 use num::{Complex, One, Zero};
 
 use crate::sim::integration::CompanionCoeffs;
+use crate::spot::UT;
 use crate::spot::*;
 use serde::Serialize;
 
@@ -530,7 +531,7 @@ impl Element {
     /// Returns the nonlinear pairs of the element, if applicable.
     #[cfg(test)]
     pub(crate) fn get_nonlinear_pairs(&self, x_vec: &[Numeric]) -> Option<Vec<(usize, Numeric)>> {
-        self.get_nonlinear_stamps(x_vec, crate::spot::UT)
+        self.get_nonlinear_stamps(x_vec, UT)
             .map(|stamps| stamps.pairs().to_vec())
     }
 

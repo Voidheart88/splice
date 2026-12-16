@@ -2,8 +2,10 @@
 use std::sync::Arc;
 
 use super::super::*;
+use crate::frontends::spice::ModelParams;
 use crate::models::spice_utils::limited_exp;
 use crate::models::terminal_utils::match_three_terminal;
+use crate::spot::BJT_MIN_JUNCTION_VOLTAGE;
 use crate::spot::*;
 
 /// BJT transistor type
@@ -424,10 +426,7 @@ impl Bjt0Bundle {
     /// Resolve model parameters from the model registry.
     /// If a model name is set and found in the registry, overrides BJT parameters.
     /// Called once during simulation setup, NOT inside `triples()` (performance critical path).
-    pub fn resolve_model(
-        &mut self,
-        model_registry: &HashMap<String, crate::frontends::spice::ModelParams>,
-    ) {
+    pub fn resolve_model(&mut self, model_registry: &HashMap<String, ModelParams>) {
         if let Some(model_name) = &self.model_name
             && let Some(model_params) = model_registry.get(model_name.as_ref())
         {
@@ -610,7 +609,7 @@ impl Bjt0Bundle {
 
         // Diffusion current and conductance of one junction.
         let junction = |v: Numeric| {
-            if v > crate::spot::BJT_MIN_JUNCTION_VOLTAGE {
+            if v > BJT_MIN_JUNCTION_VOLTAGE {
                 let e = Numeric::exp((v / vte).min(MAX_JUNCTION_EXPONENT));
                 (is * (e - Numeric::one()) * sign, is * e / vte)
             } else {

@@ -27,7 +27,8 @@
 
 use crate::FrontendError;
 use crate::frontends::Simulation;
-use crate::models::Element;
+use crate::models::{Element, Variable};
+use crate::sim::autotune::analyze_circuit_and_suggest_settings;
 use crate::sim::options::SimulationOption;
 use log::{error, info};
 use std::collections::HashMap;
@@ -49,7 +50,7 @@ impl PreparedSimulation {
     }
 
     /// The MNA variables of the prepared simulation.
-    pub fn variables(&self) -> &[crate::models::Variable] {
+    pub fn variables(&self) -> &[Variable] {
         &self.0.variables
     }
 
@@ -159,10 +160,8 @@ fn apply_autotune_if_requested(simulation: &mut Simulation) {
     }
 
     info!("Autotune mode enabled");
-    let mut suggested = crate::sim::autotune::analyze_circuit_and_suggest_settings(
-        &simulation.elements,
-        &simulation.commands,
-    );
+    let mut suggested =
+        analyze_circuit_and_suggest_settings(&simulation.elements, &simulation.commands);
     suggested.append(&mut simulation.options);
     simulation.options = suggested;
 }

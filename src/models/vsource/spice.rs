@@ -3,13 +3,15 @@ use std::sync::Arc;
 use crate::frontends::FrontendError;
 use crate::frontends::get_variable;
 use crate::frontends::spice::ProcessSpiceElement;
+use crate::frontends::spice::Rule;
 use crate::frontends::spice_parser_helpers::SpiceElementParser;
+use crate::models::Variable;
 use crate::models::{Element, Unit, VSourceBundle};
 
 impl ProcessSpiceElement for VSourceBundle {
     fn process(
-        element: pest::iterators::Pair<crate::frontends::spice::Rule>,
-        variables: &mut Vec<crate::models::Variable>,
+        element: pest::iterators::Pair<Rule>,
+        variables: &mut Vec<Variable>,
         var_map: &mut std::collections::HashMap<std::sync::Arc<str>, usize>,
     ) -> Result<Element, FrontendError> {
         // Use the helper parser for common parsing logic

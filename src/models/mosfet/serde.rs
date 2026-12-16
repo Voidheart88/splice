@@ -3,6 +3,7 @@ use std::sync::Arc;
 use serde::{Deserialize, Serialize};
 
 use crate::frontends::{get_variable, serde::ProcessSerdeElement};
+use crate::models::Variable;
 use crate::models::{Element, Mos0Bundle, Unit};
 
 #[derive(Debug, Deserialize, Serialize)]
@@ -16,7 +17,7 @@ pub struct SerdeMos0 {
 impl ProcessSerdeElement for SerdeMos0 {
     fn process(
         &self,
-        variables: &mut Vec<crate::models::Variable>,
+        variables: &mut Vec<Variable>,
         var_map: &mut std::collections::HashMap<std::sync::Arc<str>, usize>,
     ) -> Element {
         let name = self.name.as_str();

@@ -1,5 +1,6 @@
 use super::types::*;
 use super::*;
+use crate::sim::commands::ACMode;
 
 #[derive(Parser, Debug)]
 #[grammar = "frontends/pest/kicad.pest"]
@@ -435,9 +436,9 @@ impl KicadFrontend {
             ));
         }
         let mode = match parts[1].to_lowercase().as_str() {
-            "dec" => crate::sim::commands::ACMode::Dec,
-            "oct" => crate::sim::commands::ACMode::Oct,
-            _ => crate::sim::commands::ACMode::Lin, // default to lin
+            "dec" => ACMode::Dec,
+            "oct" => ACMode::Oct,
+            _ => ACMode::Lin, // default to lin
         };
         let npoints = parts[2].parse::<usize>().unwrap_or(10);
         let fstart = parts[3].parse::<Numeric>().unwrap_or(1.0);

@@ -490,12 +490,13 @@ Splice currently implements **basic models** with 2-4 parameters each, while ngs
 These were inline FIXME/TODO comments in the source; `scripts/ci.py` now
 rejects new markers, so open work is tracked here instead.
 
-- [ ] **Network frontend/backend placement** - `src/frontends/network.rs`,
-  `src/backends/network.rs`: network is not really a front- or backend;
-  consider moving these parts into the `network` module.
-- [x] **NetworkBackend mutation** - RESOLVED: `&TcpStream` implements
-  `Write`, so `output_data(&self)` writes directly without `try_clone` or
-  `&mut`; the backend stays a pure transformation.
+- [x] **Network frontend/backend placement** - DONE (2026-12-16): the legacy
+  two-process network mode was dropped; `NetworkFrontend`/`NetworkBackend`
+  were deleted and network operation lives only in `src/network/mod.rs`
+  (`splice serve`).
+- [x] **NetworkBackend mutation** - RESOLVED (obsolete): the backend was
+  removed with the legacy network mode; the server loop writes MessagePack
+  directly over the TCP stream.
 - [x] **Bjt1 real model** - DONE: `Bjt1Bundle` is now a real Gummel-Poon
   implementation (normalized base charge, Early effect, high-injection
   roll-off, leakage diodes, full analytic Jacobian validated against

@@ -299,8 +299,8 @@ If you encounter performance problems:
   - See: `src/models/tests/integration_tests.rs`, `src/solver/tests/`
 
 - [ ] Improve network mode documentation and examples
-  - ✅ `NetworkBackend` implemented in `src/backends/network.rs`
-  - ✅ Network tests exist in `src/frontends/tests/network_tests.rs`
+  - ✅ `serve` subcommand runs the MessagePack server loop in `src/network/mod.rs`
+  - ✅ Network serialization tests exist in `src/frontends/tests/network_tests.rs`
   - ❌ No user-facing documentation or usage examples
 
 ### Medium Priority

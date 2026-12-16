@@ -1,4 +1,5 @@
 use crate::frontends::{get_variable, serde::ProcessSerdeElement};
+use crate::models::Variable;
 use crate::models::{Element, GainBundle, Unit};
 use crate::spot::Numeric;
 use serde::{Deserialize, Serialize};
@@ -17,7 +18,7 @@ pub struct SerdeGain {
 impl ProcessSerdeElement for SerdeGain {
     fn process(
         &self,
-        variables: &mut Vec<crate::models::Variable>,
+        variables: &mut Vec<Variable>,
         var_map: &mut HashMap<Arc<str>, usize>,
     ) -> Element {
         let input_var = get_variable(self.input.as_str(), Unit::Volt, variables, var_map);

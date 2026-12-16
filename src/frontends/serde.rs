@@ -26,6 +26,7 @@ use std::sync::Arc;
 
 use super::{Element, Frontend, FrontendError, Simulation};
 
+use crate::models::CoupledInductorsBundle;
 use crate::models::SerdeCoupledInductors;
 use crate::models::Variable;
 use crate::models::bjt::serde::{SerdeBjt0, SerdeBjt1};
@@ -464,7 +465,7 @@ impl ProcessSerdeElement for SerdeElement {
 
 impl ProcessSerdeElement for SerdeCoupledInductors {
     fn process(&self, _: &mut Vec<Variable>, _: &mut HashMap<Arc<str>, usize>) -> Element {
-        let coupled_inductors = crate::models::CoupledInductorsBundle::new(
+        let coupled_inductors = CoupledInductorsBundle::new(
             Arc::from(self.name.as_str()),
             Arc::from(self.inductor1.as_str()),
             Arc::from(self.inductor2.as_str()),

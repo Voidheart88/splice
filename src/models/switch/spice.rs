@@ -3,17 +3,20 @@
 use std::sync::Arc;
 
 use super::{CswBundle, SwBundle, SwitchOptions};
+use crate::frontends::FrontendError;
 use crate::frontends::get_variable;
 use crate::frontends::spice::ProcessSpiceElement;
+use crate::frontends::spice::Rule;
 use crate::frontends::spice_parser_helpers::SpiceElementParser;
+use crate::models::Variable;
 use crate::models::{Element, Unit};
 
 impl ProcessSpiceElement for SwBundle {
     fn process(
-        element: pest::iterators::Pair<crate::frontends::spice::Rule>,
-        variables: &mut Vec<crate::models::Variable>,
+        element: pest::iterators::Pair<Rule>,
+        variables: &mut Vec<Variable>,
         var_map: &mut std::collections::HashMap<std::sync::Arc<str>, usize>,
-    ) -> Result<Element, crate::frontends::FrontendError> {
+    ) -> Result<Element, FrontendError> {
         let mut parser = SpiceElementParser::new(element);
 
         // SPICE voltage-controlled switch: S<name> <node1> <node2> <ctrl+> <ctrl-> [model]
@@ -49,10 +52,10 @@ impl ProcessSpiceElement for SwBundle {
 
 impl ProcessSpiceElement for CswBundle {
     fn process(
-        element: pest::iterators::Pair<crate::frontends::spice::Rule>,
-        variables: &mut Vec<crate::models::Variable>,
+        element: pest::iterators::Pair<Rule>,
+        variables: &mut Vec<Variable>,
         var_map: &mut std::collections::HashMap<std::sync::Arc<str>, usize>,
-    ) -> Result<Element, crate::frontends::FrontendError> {
+    ) -> Result<Element, FrontendError> {
         let mut parser = SpiceElementParser::new(element);
 
         // SPICE current-controlled switch: W<name> <node1> <node2> <Vname> [model]
@@ -63,7 +66,7 @@ impl ProcessSpiceElement for CswBundle {
         // Remaining tokens: <Vname> [model]
         let remaining = parser.parse_remaining_values();
         let missing_vname = || {
-            crate::frontends::FrontendError::ParseError(
+            FrontendError::ParseError(
                 "Current-controlled switch requires controlling voltage source name".into(),
             )
         };
@@ -74,7 +77,7 @@ impl ProcessSpiceElement for CswBundle {
         };
         let vname = vname.trim();
         if !vname.starts_with('V') && !vname.starts_with('v') {
-            return Err(crate::frontends::FrontendError::ParseError(
+            return Err(FrontendError::ParseError(
                 "Controlling source for CSW must be a voltage source (Vname)".into(),
             ));
         }

@@ -5,6 +5,7 @@ use std::sync::Arc;
 use serde::{Deserialize, Serialize};
 
 use crate::frontends::{get_variable, serde::ProcessSerdeElement};
+use crate::models::Variable;
 use crate::models::{Bjt0Bundle, Bjt1Bundle, Element, Unit};
 use crate::spot::Numeric;
 
@@ -47,7 +48,7 @@ pub struct SerdeBjt1 {
 impl ProcessSerdeElement for SerdeBjt0 {
     fn process(
         &self,
-        variables: &mut Vec<crate::models::Variable>,
+        variables: &mut Vec<Variable>,
         var_map: &mut HashMap<Arc<str>, usize>,
     ) -> Element {
         let options = self.options.as_ref().map(|opts| super::bjt0::Bjt0Options {
@@ -106,7 +107,7 @@ impl ProcessSerdeElement for SerdeBjt0 {
 impl ProcessSerdeElement for SerdeBjt1 {
     fn process(
         &self,
-        variables: &mut Vec<crate::models::Variable>,
+        variables: &mut Vec<Variable>,
         var_map: &mut HashMap<Arc<str>, usize>,
     ) -> Element {
         let options = self.options.as_ref().map(|opts| super::bjt1::Bjt1Options {

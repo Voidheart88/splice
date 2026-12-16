@@ -1,24 +1,27 @@
 use std::sync::Arc;
 
+use crate::frontends::FrontendError;
 use crate::frontends::get_variable;
 use crate::frontends::spice::ProcessSpiceElement;
+use crate::frontends::spice::Rule;
 use crate::frontends::spice_parser_helpers::SpiceElementParser;
+use crate::models::Variable;
 use crate::models::{Element, GainBundle, Unit};
 use crate::spot::Numeric;
 
 impl ProcessSpiceElement for GainBundle {
     fn process(
-        element: pest::iterators::Pair<crate::frontends::spice::Rule>,
-        variables: &mut Vec<crate::models::Variable>,
+        element: pest::iterators::Pair<Rule>,
+        variables: &mut Vec<Variable>,
         var_map: &mut std::collections::HashMap<std::sync::Arc<str>, usize>,
-    ) -> Result<Element, crate::frontends::FrontendError> {
+    ) -> Result<Element, FrontendError> {
         // Use the helper parser for common parsing logic
         let mut parser = SpiceElementParser::new(element);
 
         // Parse the name (without the leading 'A') - special case for gain blocks
         let remaining = parser.parse_remaining_values();
         if remaining.is_empty() {
-            return Err(crate::frontends::FrontendError::ParseError(
+            return Err(FrontendError::ParseError(
                 "Missing values in gain block".to_string(),
             ));
         }
@@ -26,14 +29,14 @@ impl ProcessSpiceElement for GainBundle {
 
         // Parse remaining values manually since we already consumed them
         if remaining.len() < 3 {
-            return Err(crate::frontends::FrontendError::ParseError(format!(
+            return Err(FrontendError::ParseError(format!(
                 "Insufficient values in gain block '{name}': expected input_node, output_node, value"
             )));
         }
         let input_node_str = remaining[1];
         let output_node_str = remaining[2];
         let value = remaining[3].parse::<Numeric>().map_err(|_| {
-            crate::frontends::FrontendError::ParseError(format!(
+            FrontendError::ParseError(format!(
                 "Invalid gain value in gain block '{name}': must be a number"
             ))
         })?;

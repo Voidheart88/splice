@@ -5,6 +5,7 @@ use super::{CCCSBundle, CCVSBundle, VCCSBundle, VCVSBundle};
 use crate::frontends::spice::Rule;
 use crate::frontends::spice_parser_helpers::SpiceElementParser;
 use crate::models::Unit;
+use crate::models::Variable;
 use crate::models::controlled_sources::cccs::CCCSOptions;
 use crate::models::controlled_sources::ccvs::CCVSOptions;
 use crate::models::controlled_sources::vccs::VCCSOptions;
@@ -19,7 +20,7 @@ use std::sync::Arc;
 /// Syntax: E{name} {pos} {neg} {`ctrl_pos`} {`ctrl_neg`} {gain}
 pub fn process_vcvs(
     element: Pair<Rule>,
-    variables: &mut Vec<crate::models::Variable>,
+    variables: &mut Vec<Variable>,
     var_map: &mut HashMap<Arc<str>, usize>,
 ) -> Result<Element, FrontendError> {
     let mut parser = SpiceElementParser::new(element);
@@ -61,7 +62,7 @@ pub fn process_vcvs(
 /// Syntax: G{name} {pos} {neg} {`ctrl_pos`} {`ctrl_neg`} {transconductance}
 pub fn process_vccs(
     element: Pair<Rule>,
-    variables: &mut Vec<crate::models::Variable>,
+    variables: &mut Vec<Variable>,
     var_map: &mut HashMap<Arc<str>, usize>,
 ) -> Result<Element, FrontendError> {
     let mut parser = SpiceElementParser::new(element);
@@ -100,7 +101,7 @@ pub fn process_vccs(
 /// Syntax: F{name} {pos} {neg} {`ctrl_branch`} {gain}
 pub fn process_cccs(
     element: Pair<Rule>,
-    variables: &mut Vec<crate::models::Variable>,
+    variables: &mut Vec<Variable>,
     var_map: &mut HashMap<Arc<str>, usize>,
 ) -> Result<Element, FrontendError> {
     let mut parser = SpiceElementParser::new(element);
@@ -138,7 +139,7 @@ pub fn process_cccs(
 /// Syntax: H{name} {pos} {neg} {`ctrl_branch`} {gain}
 pub fn process_ccvs(
     element: Pair<Rule>,
-    variables: &mut Vec<crate::models::Variable>,
+    variables: &mut Vec<Variable>,
     var_map: &mut HashMap<Arc<str>, usize>,
 ) -> Result<Element, FrontendError> {
     let mut parser = SpiceElementParser::new(element);

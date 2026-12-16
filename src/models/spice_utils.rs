@@ -19,6 +19,7 @@
 //! ```
 
 use crate::FrontendError;
+use crate::frontends::spice::Rule;
 use crate::spot::Numeric;
 use pest::iterators::Pair;
 
@@ -26,12 +27,12 @@ use pest::iterators::Pair;
 ///
 /// Provides a fluent interface for extracting tokens from SPICE lines
 pub struct SpiceParser<'a> {
-    inner: pest::iterators::Pairs<'a, crate::frontends::spice::Rule>,
+    inner: pest::iterators::Pairs<'a, Rule>,
 }
 
 impl<'a> SpiceParser<'a> {
     /// Create a new SPICE parser from a pair
-    pub fn new(element: Pair<'a, crate::frontends::spice::Rule>) -> Self {
+    pub fn new(element: Pair<'a, Rule>) -> Self {
         Self {
             inner: element.into_inner(),
         }

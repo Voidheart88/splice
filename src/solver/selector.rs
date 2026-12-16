@@ -1,5 +1,6 @@
 /// Intelligent solver selection based on circuit characteristics
 use super::{FaerSparseSolver, NalgebraSolver, Solver, SolverError};
+use crate::spot::SOLVER_SELECTION_THRESHOLD;
 
 /// Solver selection strategy based on circuit size and characteristics
 #[derive(Debug, Clone, Copy)]
@@ -21,7 +22,7 @@ impl SolverSelector {
     pub const fn new(strategy: SolverSelectionStrategy) -> Self {
         Self {
             strategy,
-            circuit_size_threshold: crate::spot::SOLVER_SELECTION_THRESHOLD,
+            circuit_size_threshold: SOLVER_SELECTION_THRESHOLD,
         }
     }
 

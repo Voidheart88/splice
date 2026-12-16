@@ -11,6 +11,9 @@ mod tests;
 use std::collections::HashMap;
 use std::sync::Arc;
 
+use crate::frontends::spice::ModelParams;
+use crate::models::Variable;
+use crate::models::triples::StampIndices;
 use crate::spot::Numeric;
 
 /// JFET channel type for polarity handling
@@ -73,9 +76,9 @@ impl Default for JfetOptions {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Jfet0Bundle {
     pub name: Arc<str>,
-    pub drain: Option<crate::models::Variable>,
-    pub gate: Option<crate::models::Variable>,
-    pub source: Option<crate::models::Variable>,
+    pub drain: Option<Variable>,
+    pub gate: Option<Variable>,
+    pub source: Option<Variable>,
     pub model_name: Option<Arc<str>>,
     pub options: JfetOptions,
     pub channel: ChannelType,
@@ -101,9 +104,9 @@ impl Jfet0Bundle {
 
     pub fn with_indices(
         name: Arc<str>,
-        drain: Option<crate::models::Variable>,
-        gate: Option<crate::models::Variable>,
-        source: Option<crate::models::Variable>,
+        drain: Option<Variable>,
+        gate: Option<Variable>,
+        source: Option<Variable>,
         channel: ChannelType,
         options: JfetOptions,
         model_name: Option<Arc<str>>,
@@ -144,8 +147,7 @@ impl Jfet0Bundle {
     /// Must mirror the positions stamped by `triples_from` for every
     /// terminal combination, including partial connections (terminals
     /// at ground are absent but the remaining pair still stamps).
-    pub fn stamp_indices(&self) -> Option<crate::models::triples::StampIndices<9>> {
-        use crate::models::triples::StampIndices;
+    pub fn stamp_indices(&self) -> Option<StampIndices<9>> {
         match (self.d_idx(), self.g_idx(), self.s_idx()) {
             (Some(d), Some(g), Some(s)) => Some(StampIndices::new(&[
                 (d, d),
@@ -169,10 +171,7 @@ impl Jfet0Bundle {
     }
 
     /// Resolve model parameters from SPICE .model directive
-    pub fn resolve_model(
-        &mut self,
-        model_registry: &HashMap<String, crate::frontends::spice::ModelParams>,
-    ) {
+    pub fn resolve_model(&mut self, model_registry: &HashMap<String, ModelParams>) {
         if let Some(model_name) = &self.model_name
             && let Some(model_params) = model_registry.get(model_name.as_ref())
         {

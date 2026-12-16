@@ -2,6 +2,8 @@
 //! This module provides abstractions to reduce code duplication in element parsing
 
 use crate::frontends::FrontendError;
+use crate::frontends::spice::Rule;
+use crate::models::spice_utils::parse_spice_value;
 use crate::spot::Numeric;
 use pest::iterators::Pair;
 
@@ -10,12 +12,12 @@ use pest::iterators::Pair;
 pub struct SpiceElementParser<'a> {
     ele: &'a str,
     offset: usize,
-    inner: std::iter::Peekable<pest::iterators::Pairs<'a, crate::frontends::spice::Rule>>,
+    inner: std::iter::Peekable<pest::iterators::Pairs<'a, Rule>>,
 }
 
 impl<'a> SpiceElementParser<'a> {
     /// Create a new parser for a SPICE element
-    pub fn new(element: Pair<'a, crate::frontends::spice::Rule>) -> Self {
+    pub fn new(element: Pair<'a, Rule>) -> Self {
         let ele = element.as_str();
         let offset = element.as_span().start();
         let inner = element.into_inner().peekable();
@@ -65,7 +67,7 @@ impl<'a> SpiceElementParser<'a> {
             ))
         })?;
 
-        crate::models::spice_utils::parse_spice_value(self.span_str(pair.as_span()))
+        parse_spice_value(self.span_str(pair.as_span()))
             .ok_or_else(|| invalid_value_error(element_type, element_name, value_name))
     }
 
@@ -79,7 +81,7 @@ impl<'a> SpiceElementParser<'a> {
     ) -> Result<Numeric, FrontendError> {
         // Try to parse the value, return default if not available
         self.inner.next().map_or(Ok(default), |pair| {
-            crate::models::spice_utils::parse_spice_value(self.span_str(pair.as_span()))
+            parse_spice_value(self.span_str(pair.as_span()))
                 .ok_or_else(|| invalid_value_error(element_type, element_name, value_name))
         })
     }
@@ -93,7 +95,7 @@ impl<'a> SpiceElementParser<'a> {
             let value_str = token.split_whitespace().last().ok_or_else(|| {
                 FrontendError::ParseError("Invalid optional value: empty token".to_string())
             })?;
-            crate::models::spice_utils::parse_spice_value(value_str).ok_or_else(|| {
+            parse_spice_value(value_str).ok_or_else(|| {
                 FrontendError::ParseError("Invalid optional value: must be a number".to_string())
             })
         })

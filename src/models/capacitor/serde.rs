@@ -3,6 +3,7 @@ use std::sync::Arc;
 use serde::{Deserialize, Serialize};
 
 use crate::frontends::{get_variable, serde::ProcessSerdeElement};
+use crate::models::Variable;
 use crate::models::{CapacitorBundle, Element, Unit};
 use crate::spot::Numeric;
 
@@ -17,7 +18,7 @@ pub struct SerdeCapacitor {
 impl ProcessSerdeElement for SerdeCapacitor {
     fn process(
         &self,
-        variables: &mut Vec<crate::models::Variable>,
+        variables: &mut Vec<Variable>,
         var_map: &mut std::collections::HashMap<std::sync::Arc<str>, usize>,
     ) -> Element {
         let res = CapacitorBundle::new(

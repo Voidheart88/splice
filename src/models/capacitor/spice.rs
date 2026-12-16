@@ -3,14 +3,17 @@ use crate::frontends::spice::ProcessSpiceElement;
 use crate::frontends::spice_parser_helpers::SpiceElementParser;
 use crate::models::{CapacitorBundle, Element, Unit};
 
+use crate::frontends::FrontendError;
+use crate::frontends::spice::Rule;
+use crate::models::Variable;
 use std::sync::Arc;
 
 impl ProcessSpiceElement for CapacitorBundle {
     fn process(
-        element: pest::iterators::Pair<crate::frontends::spice::Rule>,
-        variables: &mut Vec<crate::models::Variable>,
+        element: pest::iterators::Pair<Rule>,
+        variables: &mut Vec<Variable>,
         var_map: &mut std::collections::HashMap<std::sync::Arc<str>, usize>,
-    ) -> Result<Element, crate::frontends::FrontendError> {
+    ) -> Result<Element, FrontendError> {
         // Use the helper parser for common parsing logic
         let mut parser = SpiceElementParser::new(element);
 

@@ -17,9 +17,10 @@ use crate::sim::commands::SimulationCommand;
 use crate::sim::options::SimulationOption;
 use crate::sim::preparation::PreparedSimulation;
 use crate::sim::simulation_result::SimulationResults;
-use crate::solver::Solver;
-use crate::solver::Solvers;
 use crate::solver::pipeline::{SolverInput, SolverOutput};
+use crate::solver::{
+    FaerSolver, FaerSparseSolver, NalgebraSolver, RSparseSolver, Solver, Solvers, SpliceSolver,
+};
 
 impl TryFrom<Simulation> for SimulationResults {
     type Error = SimulatorError;
@@ -43,11 +44,11 @@ impl TryFrom<Simulation> for SimulationResults {
         let prepared = PreparedSimulation::try_from(simulation)?;
         let input = SolverInput::from_prepared(prepared);
         let outputs = match solver_type {
-            Solvers::Rsparse => run_sim_pipeline::<crate::solver::RSparseSolver>(input),
-            Solvers::Nalgebra => run_sim_pipeline::<crate::solver::NalgebraSolver>(input),
-            Solvers::Faer => run_sim_pipeline::<crate::solver::FaerSolver>(input),
-            Solvers::FaerSparse => run_sim_pipeline::<crate::solver::FaerSparseSolver>(input),
-            Solvers::Splice => run_sim_pipeline::<crate::solver::SpliceSolver>(input),
+            Solvers::Rsparse => run_sim_pipeline::<RSparseSolver>(input),
+            Solvers::Nalgebra => run_sim_pipeline::<NalgebraSolver>(input),
+            Solvers::Faer => run_sim_pipeline::<FaerSolver>(input),
+            Solvers::FaerSparse => run_sim_pipeline::<FaerSparseSolver>(input),
+            Solvers::Splice => run_sim_pipeline::<SpliceSolver>(input),
         }?;
 
         Ok(outputs.into())

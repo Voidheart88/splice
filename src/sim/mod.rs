@@ -119,10 +119,14 @@ pub use preparation::PreparedSimulation;
 // Note: NewtonArmijo and ArmijoParameters are now pub(crate) - internal only
 
 use crate::Simulation;
+use crate::frontends::FrontendError;
+use crate::models::Unit;
 use crate::models::{
     Bjt0Bundle, CapacitorBundle, DiodeBundle, Element, InductorBundle, Pairs, Stamps, Triples,
     VSourceBundle, Variable,
 };
+use crate::sim::newton_profiling::get_profile;
+use crate::sim::simulation_result::VariableTable;
 use crate::solver::{LinearSystem, PatternReady, Solver, SolverError, SolverState};
 use crate::spot::*;
 use ac::AcSimulation;
@@ -154,7 +158,7 @@ pub enum SimulatorError {
     /// Error raised while preparing the parsed simulation.
     #[error(transparent)]
     #[diagnostic(transparent)]
-    Preparation(#[from] crate::frontends::FrontendError),
+    Preparation(#[from] FrontendError),
 }
 
 impl From<SolverError> for SimulatorError {
@@ -188,7 +192,7 @@ impl<SO: Solver> Simulator<SO> {
         let results = results?;
 
         Ok(SimulationResults {
-            variables: crate::sim::simulation_result::VariableTable::new(&self.vars),
+            variables: VariableTable::new(&self.vars),
             results,
         })
     }
@@ -235,7 +239,7 @@ impl<SO: Solver> Simulator<SO> {
 
         // Profiling: report Newton-Raphson statistics when requested
         if std::env::var("SPLICE_PROFILE_NEWTON").is_ok() {
-            let profile = crate::sim::newton_profiling::get_profile();
+            let profile = get_profile();
             if profile.iterations > 0 {
                 profile.print_report("Nonlinear OP Analysis");
             }
@@ -429,7 +433,7 @@ impl<SO: Solver> Simulator<SO> {
         // numerical garbage instead of reporting MatrixNonInvertible.
         // Ground itself is never a variable, so no index needs to be skipped.
         (0..self.vars.len())
-            .filter(|&idx| self.vars[idx].unit() == crate::models::Unit::Volt)
+            .filter(|&idx| self.vars[idx].unit() == Unit::Volt)
             .for_each(|idx| {
                 system.stamp_a((idx, idx, g_total));
             });
@@ -504,11 +508,7 @@ impl<SO: Solver> Simulator<SO> {
     /// Fills `mask` with the voltage-variable mask, reusing its capacity.
     pub(crate) fn fill_voltage_mask(&self, mask: &mut Vec<bool>) {
         mask.clear();
-        mask.extend(
-            self.vars
-                .iter()
-                .map(|var| var.unit() == crate::models::Unit::Volt),
-        );
+        mask.extend(self.vars.iter().map(|var| var.unit() == Unit::Volt));
     }
 
     /// Adjusts the timestep based on error estimation for adaptive timestep control

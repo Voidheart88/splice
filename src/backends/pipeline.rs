@@ -22,6 +22,7 @@
 //! ```
 
 use crate::backends::BackendError;
+use crate::models::Unit;
 use crate::models::Variable;
 use crate::sim::simulation_result::{DcResult, Sim, SimulationResults, VariableTable};
 use crate::spot::Numeric;
@@ -330,10 +331,10 @@ fn format_variable(var: &Variable) -> String {
 }
 
 /// Convert unit to string representation
-fn unit_to_string(unit: crate::models::Unit) -> String {
+fn unit_to_string(unit: Unit) -> String {
     match unit {
-        crate::models::Unit::Volt => "V".to_string(),
-        crate::models::Unit::Ampere => "A".to_string(),
-        crate::models::Unit::None => "".to_string(),
+        Unit::Volt => "V".to_string(),
+        Unit::Ampere => "A".to_string(),
+        Unit::None => "".to_string(),
     }
 }

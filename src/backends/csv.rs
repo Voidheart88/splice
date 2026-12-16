@@ -2,6 +2,7 @@ use std::io::Write;
 
 use super::{Backend, OutputData};
 use crate::BackendError;
+use crate::backends::pipeline::Metadata;
 
 /// Build a validation error for unexpected analysis metadata.
 fn metadata_error(analysis: &str, expected: &str, got: &impl std::fmt::Debug) -> BackendError {
@@ -100,7 +101,7 @@ impl CsvBackend {
 
         // Get DC sweep info from metadata
         let (parameter, sweep_values, second) = match &data.metadata {
-            Some(crate::backends::pipeline::Metadata::Dc {
+            Some(Metadata::Dc {
                 parameter,
                 values,
                 second_parameter,
@@ -159,7 +160,7 @@ impl CsvBackend {
 
         // Get frequencies from metadata
         let frequencies = match &data.metadata {
-            Some(crate::backends::pipeline::Metadata::Ac { frequencies }) => frequencies,
+            Some(Metadata::Ac { frequencies }) => frequencies,
             Some(other) => return Err(metadata_error("AC", "Ac", other)),
             None => return Err(missing_metadata("AC frequencies missing")),
         };
@@ -196,7 +197,7 @@ impl CsvBackend {
 
         // Get time points from metadata
         let time_points = match &data.metadata {
-            Some(crate::backends::pipeline::Metadata::Tran { time_points }) => time_points,
+            Some(Metadata::Tran { time_points }) => time_points,
             Some(other) => return Err(metadata_error("TRAN", "Tran", other)),
             None => return Err(missing_metadata("TRAN time points missing")),
         };

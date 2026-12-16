@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use crate::frontends::get_variable;
 use crate::frontends::serde::ProcessSerdeElement;
+use crate::models::Variable;
 use crate::models::{Element, SummerBundle, Unit};
 use crate::spot::Numeric;
 
@@ -19,7 +20,7 @@ pub struct SerdeSummer {
 impl ProcessSerdeElement for SerdeSummer {
     fn process(
         &self,
-        variables: &mut Vec<crate::models::Variable>,
+        variables: &mut Vec<Variable>,
         var_map: &mut std::collections::HashMap<Arc<str>, usize>,
     ) -> Element {
         let name = Arc::from(self.name.as_str());

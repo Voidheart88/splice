@@ -5,7 +5,8 @@
 //! library functions that they use, ensuring error paths are exercised.
 
 use crate::backends::{BackendError, Backends};
-use crate::frontends::{Frontends, create_simulation_from_spice};
+use crate::frontends::{Frontends, Simulation, create_simulation_from_spice};
+use crate::sim::SimulatorError;
 use crate::sim::simulation_result::Sim;
 use crate::solver::Solvers;
 use tempfile::NamedTempFile;
@@ -287,11 +288,7 @@ V1 in 0 5
 
 /// Helper function to run a simulation with a specific solver.
 /// Delegates to the library's simulation pipeline.
-fn run_simulation(
-    mut simulation: crate::frontends::Simulation,
-    solver: Solvers,
-) -> Result<Sim, crate::sim::SimulatorError> {
-    use crate::sim::SimulatorError;
+fn run_simulation(mut simulation: Simulation, solver: Solvers) -> Result<Sim, SimulatorError> {
     use crate::sim::options::SimulationOption;
     use crate::sim::simulation_result::SimulationResults;
 
@@ -362,59 +359,17 @@ fn test_backend_creation_succeeds() {
 // main() Logic Tests
 // ============================================================================
 
-/// Test main network condition logic (&& vs ||)
-///
-/// **Given** various frontend/backend combinations
-/// **When** the network loop condition is evaluated
-/// **Then** && operator correctly requires both conditions
-///
-/// **Mutation coverage**
-/// - `src/main.rs` — `main`
-///   (kills mutant: `replace && with || in main`)
-///   (kills mutant: `replace == with != in main`)
-#[test]
-fn test_main_network_condition_logic() {
-    // Test case 1: frontend=network, backend=csv (should be false)
-    let case1 = Frontends::Network == Frontends::Network && Backends::Csv == Backends::Network;
-    assert!(
-        !case1,
-        "Network loop should NOT run when only frontend is Network"
-    );
-
-    // Test case 2: frontend=select, backend=network (should be false)
-    let case2 = Frontends::Select == Frontends::Network && Backends::Network == Backends::Network;
-    assert!(
-        !case2,
-        "Network loop should NOT run when only backend is Network"
-    );
-
-    // Test case 3: frontend=network, backend=network (should be true)
-    let case3 = Frontends::Network == Frontends::Network && Backends::Network == Backends::Network;
-    assert!(case3, "Network loop should run when both are Network");
-
-    // Test case 4: frontend=select, backend=csv (should be false)
-    let case4 = Frontends::Select == Frontends::Network && Backends::Csv == Backends::Network;
-    assert!(
-        !case4,
-        "Network loop should NOT run when neither is Network"
-    );
-}
-
 /// Test Frontends enum equality
 ///
 /// **Given** Frontends enum values
 /// **When** compared with == and !=
 /// **Then** equality works correctly
-///
-/// **Mutation coverage**
-/// - `src/main.rs` — `main`
-///   (kills mutant: `replace == with != in main`)
 #[test]
 fn test_frontends_equality() {
     // Test == operator
-    assert!(Frontends::Network == Frontends::Network);
+    assert!(Frontends::Ngspice == Frontends::Ngspice);
     assert!(Frontends::Select == Frontends::Select);
-    assert!(Frontends::Network != Frontends::Select);
+    assert!(Frontends::Ngspice != Frontends::Select);
     assert!(Frontends::Spice != Frontends::Kicad);
 }
 
@@ -423,16 +378,12 @@ fn test_frontends_equality() {
 /// **Given** Backends enum values
 /// **When** compared with == and !=
 /// **Then** equality works correctly
-///
-/// **Mutation coverage**
-/// - `src/main.rs` — `main`
-///   (kills mutant: `replace == with != in main`)
 #[test]
 fn test_backends_equality() {
     // Test == operator
-    assert!(Backends::Network == Backends::Network);
+    assert!(Backends::Plot == Backends::Plot);
     assert!(Backends::Csv == Backends::Csv);
-    assert!(Backends::Network != Backends::Csv);
+    assert!(Backends::Plot != Backends::Csv);
     assert!(Backends::Html != Backends::Raw);
 }
 
@@ -496,7 +447,6 @@ fn test_all_frontend_variants() {
         Frontends::Ngspice,
         Frontends::Yaml,
         Frontends::Json,
-        Frontends::Network,
         Frontends::Kicad,
         Frontends::Select,
     ];
@@ -513,9 +463,6 @@ fn test_all_frontend_variants() {
         }
         Frontends::Json => {
             // Json arm
-        }
-        Frontends::Network => {
-            // Network arm
         }
         Frontends::Kicad => {
             // Kicad arm
@@ -540,13 +487,7 @@ fn test_all_backend_variants() {
     use crate::backends::Backends;
 
     // Verify all backend variants exist and can be matched
-    let backends = [
-        Backends::Csv,
-        Backends::Raw,
-        Backends::Plot,
-        Backends::Network,
-        Backends::Html,
-    ];
+    let backends = [Backends::Csv, Backends::Raw, Backends::Plot, Backends::Html];
 
     backends.iter().for_each(|backend| match backend {
         Backends::Csv => {
@@ -557,9 +498,6 @@ fn test_all_backend_variants() {
         }
         Backends::Plot => {
             // Plot arm
-        }
-        Backends::Network => {
-            // Network arm
         }
         Backends::Html => {
             // Html arm
@@ -574,55 +512,6 @@ fn test_all_backend_variants() {
 use crate::cli::Cli;
 use crate::sim::simulation_result::SimulationResults;
 use clap::Parser;
-
-/// Test the network loop condition logic (&& operator)
-///
-/// **Mutation coverage**
-/// - `src/main.rs:92:21` — `replace == with != in main`
-/// - `src/main.rs:92:43` — `replace && with || in main`
-/// - `src/main.rs:92:58` — `replace == with != in main`
-///
-/// This test verifies the exact condition used in main() for detecting
-/// when to run the network loop. The mutant changing && to || would
-/// make the condition true when only one side matches.
-#[test]
-fn test_network_loop_condition_requires_both() {
-    // Test case: frontend=Network, backend=Csv (should NOT trigger network loop)
-    let frontend_is_network = Frontends::Network == Frontends::Network;
-    let backend_is_network = Backends::Csv == Backends::Network;
-    let should_run_network_loop = frontend_is_network && backend_is_network;
-    assert!(
-        !should_run_network_loop,
-        "Network loop should NOT run when frontend is Network but backend is Csv"
-    );
-
-    // Test case: frontend=Select, backend=Network (should NOT trigger network loop)
-    let frontend_is_network = Frontends::Select == Frontends::Network;
-    let backend_is_network = Backends::Network == Backends::Network;
-    let should_run_network_loop = frontend_is_network && backend_is_network;
-    assert!(
-        !should_run_network_loop,
-        "Network loop should NOT run when backend is Network but frontend is Select"
-    );
-
-    // Test case: frontend=Select, backend=Csv (should NOT trigger network loop)
-    let frontend_is_network = Frontends::Select == Frontends::Network;
-    let backend_is_network = Backends::Csv == Backends::Network;
-    let should_run_network_loop = frontend_is_network && backend_is_network;
-    assert!(
-        !should_run_network_loop,
-        "Network loop should NOT run when neither is Network"
-    );
-
-    // Test case: frontend=Network, backend=Network (SHOULD trigger network loop)
-    let frontend_is_network = Frontends::Network == Frontends::Network;
-    let backend_is_network = Backends::Network == Backends::Network;
-    let should_run_network_loop = frontend_is_network && backend_is_network;
-    assert!(
-        should_run_network_loop,
-        "Network loop SHOULD run when both frontend and backend are Network"
-    );
-}
 
 /// Test Simulation try_from actually runs simulation (not default)
 ///
@@ -713,23 +602,6 @@ fn test_main_pipeline_components() {
         _ => panic!("Expected Backends::Csv"),
     }
     assert_eq!(cli.path, Some("test.cir".to_string()));
-
-    // Test that the network condition check works correctly
-    // (this is the key logic in main that the mutant would skip)
-    let should_run_network = cli.frontend == Frontends::Network && cli.backend == Backends::Network;
-    assert!(
-        !should_run_network,
-        "Should not run network loop with spice/csv"
-    );
-
-    // Test with network/network configuration
-    let args = ["splice", "--frontend", "network", "--backend", "network"];
-    let cli = Cli::parse_from(args.iter());
-    let should_run_network = cli.frontend == Frontends::Network && cli.backend == Backends::Network;
-    assert!(
-        should_run_network,
-        "Should run network loop with network/network"
-    );
 
     // Test the explicit serve subcommand (global solver/verbose flags)
     let cli = Cli::parse_from(["splice", "serve", "--solver", "faer", "--verbose", "info"]);

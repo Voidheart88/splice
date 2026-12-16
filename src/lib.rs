@@ -78,6 +78,7 @@ pub use frontends::{Frontend, FrontendError};
 pub use models::Variable;
 
 use frontends::Simulation;
+use sim::PreparedSimulation;
 use sim::Simulator;
 use sim::simulation_result::SimulationResults;
 use solver::Solver;
@@ -101,7 +102,7 @@ use solver::Solver;
 /// ```
 #[doc(hidden)]
 pub fn run_sim_for_benchmark<T: Solver>(sim: Simulation) -> Result<(), String> {
-    let prepared = crate::sim::PreparedSimulation::try_from(sim).map_err(|e| format!("{e:?}"))?;
+    let prepared = PreparedSimulation::try_from(sim).map_err(|e| format!("{e:?}"))?;
     let mut sim: Simulator<T> = Simulator::try_from(prepared).map_err(|e| format!("{e:?}"))?;
     match sim.run() {
         Ok(_) => Ok(()),
@@ -128,7 +129,7 @@ pub fn run_sim_for_benchmark<T: Solver>(sim: Simulation) -> Result<(), String> {
 /// ```
 #[doc(hidden)]
 pub fn run_sim_with_results<T: Solver>(sim: Simulation) -> Result<SimulationResults, String> {
-    let prepared = crate::sim::PreparedSimulation::try_from(sim).map_err(|e| format!("{e:?}"))?;
+    let prepared = PreparedSimulation::try_from(sim).map_err(|e| format!("{e:?}"))?;
     let mut sim: Simulator<T> = Simulator::try_from(prepared).map_err(|e| format!("{e:?}"))?;
     match sim.run() {
         Ok(results) => Ok(results),

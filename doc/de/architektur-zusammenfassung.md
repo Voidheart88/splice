@@ -17,7 +17,7 @@ Viele interne Module waren als `pub` exponiert, nur um Benchmarking zu unterstü
 #### **Stufe 1: Interne Module (`pub(crate)`)**
 Module, die **NICHT** von Benchmarks verwendet werden:
 - `guesser` - Startwert-Schätzung (intern für Simulation)
-- `backends` - Ausgabe-Backends (CSV, Plot, Network)
+- `backends` - Ausgabe-Backends (CSV, Plot, HTML, Raw)
 - `sim/newton_armijo` - Newton-Raphson Löser
 - `sim/autotune` - Automatische Parameter-Optimierung
 
@@ -80,7 +80,7 @@ Solver (Splice/Faer/Nalgebra/RSparse)
     ↓
 Ergebnisse
     ↓
-Ausgabe (CSV/Plot/Network)
+Ausgabe (CSV/Plot/HTML/Raw)
 ```
 
 ---
@@ -132,7 +132,7 @@ Jedes Element-Modul (Widerstand, Kondensator, Diode, etc.) bietet:
 |---------|-------------|----------------|
 | `CsvBackend` | `pub(crate)` | CSV Dateien |
 | `PlotBackend` | `pub(crate)` | SVG/PNG Plots |
-| `NetworkBackend` | `pub(crate)` | HTTP API Antworten |
+| `HtmlBackend` | `pub(crate)` | HTML-Reports mit eingebetteten Plots |
 
 ### `spot/`
 **Zweck**: Typ-Aliase und Konstanten

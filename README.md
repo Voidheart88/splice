@@ -74,7 +74,7 @@ cargo run -- test/simple_ac.cir
 - **Adaptive Time Step Control** - Automatic step size adjustment for transient simulations
 - **Multiple Integration Methods** - Backward Euler, Trapezoidal, BDF
 - **Multiple Solvers** - Splice (own allocation-free LU), Faer, FaerSparse, Nalgebra, RSparse
-- **Network Mode** - Run as a server with MessagePack protocol
+- **Network Mode** - Run as a server (`splice serve`) with MessagePack protocol
 - **Excellent Error Messages** - Clear diagnostics for convergence issues
 
 ## Documentation
@@ -94,14 +94,16 @@ Splice uses a clean, modular architecture:
 ┌─────────────┐    ┌──────────────┐    ┌──────────┐    ┌───────────┐
 │  Frontends  │    │  Simulation  │    │  Solver  │    │  Backends │
 │  (KiCad,    │ -> │  (MNA Setup) │ -> │ (Matrix  │ -> │ (CSV,Plot,│
-│   SPICE)    │    │              │    │  Solve)  │    │ Network)  │
+│   SPICE)    │    │              │    │  Solve)  │    │  HTML)    │
 └─────────────┘    └──────────────┘    └──────────┘    └───────────┘
 ```
 
-- **Frontends** - Parsers for KiCad, SPICE netlists, YAML/JSON, network input
+- **Frontends** - Parsers for KiCad, SPICE/ngspice netlists, YAML/JSON
 - **Simulation** - MNA matrix assembly and command execution
 - **Solver** - Numerical linear algebra backends
-- **Backends** - Output formats (CSV, plots, HTML, raw, network)
+- **Backends** - Output formats (CSV, plots, HTML, raw)
+
+Network mode runs as a server (`splice serve`) speaking MessagePack over TCP.
 
 For detailed architecture, see [`doc/en/architecture.md`](doc/en/architecture.md).
 
@@ -131,8 +133,8 @@ Benchmark results are stored in `target/criterion/`.
 
 ```
 src/
-├── frontends/     # Parsers (KiCad, SPICE, YAML/JSON, Network)
-├── backends/      # Output (CSV, Plot, HTML, Raw, Network)
+├── frontends/     # Parsers (KiCad, SPICE, YAML/JSON)
+├── backends/      # Output (CSV, Plot, HTML, Raw)
 ├── models/        # Circuit elements (R, L, C, V, I, D, BJT, JFET, MOSFET, SW)
 ├── sim/           # Simulation orchestration (AC, DC, OP, TRAN)
 ├── solver/        # Numerical solvers (Splice, Faer, FaerSparse, Nalgebra, RSparse)

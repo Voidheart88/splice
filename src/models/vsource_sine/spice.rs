@@ -5,12 +5,13 @@ use std::sync::Arc;
 use crate::frontends::FrontendError;
 use crate::frontends::get_variable;
 use crate::frontends::spice::ProcessSpiceElement;
+use crate::frontends::spice::Rule;
 use crate::models::{Element, Unit, VSourceSinBundle, Variable};
 use crate::spot::Numeric;
 
 impl ProcessSpiceElement for VSourceSinBundle {
     fn process(
-        element: pest::iterators::Pair<crate::frontends::spice::Rule>,
+        element: pest::iterators::Pair<Rule>,
         variables: &mut Vec<Variable>,
         var_map: &mut std::collections::HashMap<std::sync::Arc<str>, usize>,
     ) -> Result<Element, FrontendError> {

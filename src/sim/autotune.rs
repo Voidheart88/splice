@@ -3,6 +3,11 @@ use log::info;
 use crate::models::Element;
 use crate::sim::commands::SimulationCommand;
 use crate::sim::options::{IntegrationMethodEnum, SimulationOption};
+use crate::spot::AUTOTUNE_TIMESTEP_DIVISOR;
+use crate::spot::AUTOTUNE_WIDE_FREQ_RATIO;
+use crate::spot::NUMERIC_ONE;
+use crate::spot::NUMERIC_PI;
+use crate::spot::NUMERIC_TWO;
 use crate::spot::Numeric;
 
 /// Represents a time constant analysis result
@@ -240,7 +245,7 @@ fn suggest_optimal_timestep(analysis: &CircuitCharacteristics) -> Option<Numeric
     analysis.time_constants.min_time_constant.map(|min_tc| {
         // Use 1/20 to 1/50 of the smallest time constant as a good starting point
         // This ensures we capture the fastest dynamics in the circuit
-        let suggested_timestep = min_tc / crate::spot::AUTOTUNE_TIMESTEP_DIVISOR;
+        let suggested_timestep = min_tc / AUTOTUNE_TIMESTEP_DIVISOR;
 
         // Apply reasonable bounds
         suggested_timestep.clamp(1e-12, 1e-6)
@@ -256,14 +261,14 @@ fn suggest_ac_parameters_based_on_circuit(analysis: &CircuitCharacteristics) {
         // Calculate frequency range based on time constants
         // f_min = 1/(2π * max_time_constant)
         // f_max = 1/(2π * min_time_constant)
-        let two_pi = crate::spot::NUMERIC_TWO * crate::spot::NUMERIC_PI;
-        let f_min = crate::spot::NUMERIC_ONE / (two_pi * max_tc);
-        let f_max = crate::spot::NUMERIC_ONE / (two_pi * min_tc);
+        let two_pi = NUMERIC_TWO * NUMERIC_PI;
+        let f_min = NUMERIC_ONE / (two_pi * max_tc);
+        let f_max = NUMERIC_ONE / (two_pi * min_tc);
 
         info!("  -> Suggested AC frequency range: {f_min:.2e} Hz to {f_max:.2e} Hz");
 
         // Suggest logarithmic scale for wide frequency ranges
-        if f_max / f_min > crate::spot::AUTOTUNE_WIDE_FREQ_RATIO {
+        if f_max / f_min > AUTOTUNE_WIDE_FREQ_RATIO {
             info!("  -> Suggested AC mode: Decade (logarithmic scale) for wide frequency range");
         }
     }

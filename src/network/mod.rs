@@ -1,9 +1,7 @@
-//! Network Module - Unified TCP server, frontend, and backend for Splice
+//! Network Module - TCP server for Splice
 //!
-//! Combines:
-//! - [`NetworkFrontend`] - Receives circuits over TCP (MessagePack)
-//! - [`NetworkBackend`] - Sends simulation results over TCP (MessagePack)
-//! - [`network_loop`] - Request-response server loop
+//! Contains [`network_loop`] - the MessagePack request-response server loop
+//! started by the `serve` subcommand.
 
 use std::collections::HashMap;
 use std::net::{TcpListener, TcpStream};
@@ -14,20 +12,18 @@ use log::{error, info};
 use crate::frontends::serde::{ProcessSerdeElement, SerdeCircuit};
 use crate::frontends::{FrontendError, Simulation};
 use crate::models::{Element, Variable};
+use crate::sim::PreparedSimulation;
 use crate::sim::Simulator;
 use crate::sim::SimulatorError;
 use crate::sim::options::SimulationOption;
 use crate::sim::simulation_result::SimulationResults;
 use crate::solver::{
-    FaerSolver, FaerSparseSolver, NalgebraSolver, RSparseSolver, Solvers, SpliceSolver,
+    FaerSolver, FaerSparseSolver, NalgebraSolver, RSparseSolver, Solver, Solvers, SpliceSolver,
 };
 
-pub use crate::backends::NetworkBackend;
-pub use crate::frontends::NetworkFrontend;
-
 /// Run a simulation with a specific solver
-fn run_sim<T: crate::solver::Solver>(sim: Simulation) -> Result<SimulationResults, SimulatorError> {
-    let prepared = crate::sim::PreparedSimulation::try_from(sim)?;
+fn run_sim<T: Solver>(sim: Simulation) -> Result<SimulationResults, SimulatorError> {
+    let prepared = PreparedSimulation::try_from(sim)?;
     let mut sim: Simulator<T> = Simulator::try_from(prepared)?;
     sim.run()
 }

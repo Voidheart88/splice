@@ -7,6 +7,7 @@ use crate::{Element, FrontendError};
 use pest::iterators::Pair;
 use std::sync::Arc;
 
+use crate::models::controlled_sources::spice::process_cccs;
 use num::Complex;
 
 type ComplexNumeric = Complex<Numeric>;
@@ -148,6 +149,6 @@ impl ProcessSpiceElement for CCCSBundle {
         var_map: &mut std::collections::HashMap<Arc<str>, usize>,
     ) -> Result<Element, FrontendError> {
         // Delegate to the module-level function
-        crate::models::controlled_sources::spice::process_cccs(element, variables, var_map)
+        process_cccs(element, variables, var_map)
     }
 }

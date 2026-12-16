@@ -30,6 +30,7 @@ use crate::frontends;
 use crate::models::Variable;
 use crate::models::variable_utils::VariableBuilder;
 use crate::sim;
+use crate::sim::PreparedSimulation;
 use crate::sim::simulation_result::{SimulationResults, VariableTable};
 use crate::solver;
 use num::Complex;
@@ -605,7 +606,7 @@ pub fn simulate(schematic: &Schematic, options: &SimOptions) -> Result<SimResult
 
     // Prepare the simulation (cross-element setup + autotune), then create
     // the simulator with the selected solver.
-    let prepared = sim::preparation::PreparedSimulation::try_from(simulation)?;
+    let prepared = PreparedSimulation::try_from(simulation)?;
     let mut simulator: sim::Simulator<solver::FaerSparseSolver> =
         sim::Simulator::try_from(prepared).map_err(SimError::from)?;
 

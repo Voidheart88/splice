@@ -32,9 +32,10 @@ use clap::Parser;
 use log::info;
 use miette::Result;
 
-use splice::backends::{Backend, Backends};
+use splice::backends::Backend;
 use splice::cli::{Cli, Command};
-use splice::frontends::{Frontend, Frontends, Simulation};
+use splice::frontends::{Frontend, Simulation};
+use splice::network::network_loop;
 use splice::sim::simulation_result::SimulationResults;
 
 /// Main entry point for the Splice CLI
@@ -45,11 +46,10 @@ fn main() -> Result<()> {
     let cli = Cli::parse();
     initialize_logging(cli.verbose)?;
 
-    // The network server loop runs forever. It is selected explicitly via
-    // the `serve` subcommand, or by the legacy network/network combo.
-    let legacy_network = cli.frontend == Frontends::Network && cli.backend == Backends::Network;
-    if cli.command == Some(Command::Serve) || legacy_network {
-        splice::network::network_loop(cli.solver);
+    // The network server loop runs forever and is selected explicitly via
+    // the `serve` subcommand.
+    if cli.command == Some(Command::Serve) {
+        network_loop(cli.solver);
         return Ok(());
     }
 

@@ -1,6 +1,5 @@
 pub(crate) mod frontend_utils;
 pub(crate) mod kicad;
-pub(crate) mod network;
 pub(crate) mod ngspice;
 pub mod serde;
 pub(crate) mod spice;
@@ -16,13 +15,15 @@ use clap::ValueEnum;
 use miette::Diagnostic;
 use thiserror::Error;
 
+use crate::cli::Cli;
 use crate::cli::CliError::NoPathGiven;
+use crate::error::SpliceError;
 use crate::frontends::spice::{ModelParams, SubCircuit};
 use crate::models::*;
 use crate::sim::commands::SimulationCommand;
 use crate::sim::options::SimulationOption;
+use crate::solver::Solvers;
 pub use kicad::KicadFrontend;
-pub use network::NetworkFrontend;
 pub use ngspice::NgspiceFrontend;
 pub use serde::SerdeFrontend;
 pub use spice::SpiceFrontend;
@@ -34,7 +35,6 @@ pub enum Frontends {
     Ngspice,
     Yaml,
     Json,
-    Network,
     Kicad,
     Select,
 }
@@ -205,7 +205,7 @@ pub trait Frontend {
 /// [`SimulationOption::Solver`] to every produced simulation.
 struct ConfiguredFrontend {
     inner: Box<dyn Frontend>,
-    solver: crate::solver::Solvers,
+    solver: Solvers,
 }
 
 impl Frontend for ConfiguredFrontend {
@@ -231,8 +231,8 @@ impl TryFrom<Box<dyn Frontend>> for Simulation {
     }
 }
 
-impl TryFrom<&crate::cli::Cli> for Box<dyn Frontend> {
-    type Error = crate::error::SpliceError;
+impl TryFrom<&Cli> for Box<dyn Frontend> {
+    type Error = SpliceError;
 
     /// Selects the frontend requested on the command line.
     ///
@@ -240,7 +240,7 @@ impl TryFrom<&crate::cli::Cli> for Box<dyn Frontend> {
     ///
     /// Fails when no path was given, the file cannot be read, or the selected
     /// frontend cannot be constructed.
-    fn try_from(cli: &crate::cli::Cli) -> Result<Self, Self::Error> {
+    fn try_from(cli: &Cli) -> Result<Self, Self::Error> {
         let path = cli.path.as_ref().ok_or(NoPathGiven)?;
 
         log::info!("Read schematic");
@@ -256,11 +256,6 @@ impl TryFrom<&crate::cli::Cli> for Box<dyn Frontend> {
                 path.clone(),
                 serde::SerdeFormat::Json,
             )?),
-            Frontends::Network => {
-                let frontend = NetworkFrontend::new(8080)?;
-                log::info!("Network frontend started on port {}", frontend.get_port());
-                Box::new(frontend)
-            }
             Frontends::Kicad => Box::new(KicadFrontend::new()),
             Frontends::Select => SelectFrontend::try_from_path(path.clone())?,
         };

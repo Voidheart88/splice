@@ -1,9 +1,13 @@
 use super::*;
+use crate::models::mosfet::ChannelType;
+use crate::models::mosfet::Mos0Options;
+use crate::models::spice_utils::parse_spice_value;
+use crate::spot::TEMP_NOMINAL;
 
 impl KicadFrontend {
     pub(crate) fn parse_value(value: &str) -> Result<Numeric, FrontendError> {
         let value = value.trim();
-        crate::models::spice_utils::parse_spice_value(value)
+        parse_spice_value(value)
             .ok_or_else(|| FrontendError::ParseError(format!("Invalid value: {value}")))
     }
 
@@ -47,7 +51,7 @@ impl KicadFrontend {
             // P2 parameters
             xti: Self::param_or(&params, &["xti"], 3.0),
             eg: Self::param_or(&params, &["eg"], 1.11),
-            tnom: Self::param_or(&params, &["tnom"], crate::spot::TEMP_NOMINAL),
+            tnom: Self::param_or(&params, &["tnom"], TEMP_NOMINAL),
             xtf: Self::param_or_opt(&params, &["xtf"]),
             vtf: Self::param_or_opt(&params, &["vtf"]),
             itf: Self::param_or_opt(&params, &["itf"]),
@@ -62,17 +66,17 @@ impl KicadFrontend {
 
     /// Parse MOSFET model parameters from value string
     /// Supports: "IRF540" (model name) or "kp=118e-6,vt0=0.43" (parameters)
-    pub(super) fn parse_mosfet_model(value: &str) -> crate::models::mosfet::Mos0Options {
+    pub(super) fn parse_mosfet_model(value: &str) -> Mos0Options {
         let Some(params) = Self::parse_model_params(value) else {
-            return crate::models::mosfet::Mos0Options::default();
+            return Mos0Options::default();
         };
 
-        crate::models::mosfet::Mos0Options {
+        Mos0Options {
             // Channel type (determined from VTO sign or explicit parameter)
             channel: if Self::param_or(&params, &["channel", "type"], 0.0) == 1.0 {
-                crate::models::mosfet::ChannelType::PChannel
+                ChannelType::PChannel
             } else {
-                crate::models::mosfet::ChannelType::default()
+                ChannelType::default()
             },
             // P0 parameters
             vt0: Self::param_or(&params, &["vt0", "vto", "vt"], 0.43),
@@ -104,7 +108,7 @@ impl KicadFrontend {
             // P2: Temperature
             xti: Self::param_or(&params, &["xti"], 3.0),
             eg: Self::param_or(&params, &["eg"], 1.11),
-            tnom: Self::param_or(&params, &["tnom"], crate::spot::TEMP_NOMINAL),
+            tnom: Self::param_or(&params, &["tnom"], TEMP_NOMINAL),
         }
     }
 

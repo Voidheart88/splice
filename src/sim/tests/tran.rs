@@ -809,7 +809,7 @@ Rload s 0 100
 .op
 "#;
     let sim = crate::frontends::create_simulation_from_spice(netlist).expect("parse");
-    let sim = crate::sim::PreparedSimulation::try_from(sim).expect("prepare");
+    let sim = PreparedSimulation::try_from(sim).expect("prepare");
     let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).expect("conversion");
 
     // When: OP simulation runs

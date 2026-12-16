@@ -12,8 +12,10 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use crate::frontends::spice::ModelParams;
+use crate::models::Variable;
 use crate::models::pairs::Pairs;
-use crate::models::triples::Triples;
+use crate::models::terminal_utils::match_two_terminal;
+use crate::models::triples::{StampIndices, Triples};
 use crate::spot::*;
 
 /// Switch model parameters (ngspice compatible)
@@ -40,10 +42,10 @@ impl Default for SwitchOptions {
 #[derive(Debug, Clone, PartialEq)]
 pub struct SwBundle {
     pub name: Arc<str>,
-    pub node1: Option<crate::models::Variable>,
-    pub node2: Option<crate::models::Variable>,
-    pub ctrl_p: Option<crate::models::Variable>, // Positive control
-    pub ctrl_n: Option<crate::models::Variable>, // Negative control
+    pub node1: Option<Variable>,
+    pub node2: Option<Variable>,
+    pub ctrl_p: Option<Variable>, // Positive control
+    pub ctrl_n: Option<Variable>, // Negative control
     pub model_name: Option<Arc<str>>,
     pub options: SwitchOptions,
 }
@@ -63,10 +65,10 @@ impl SwBundle {
 
     pub fn with_indices(
         name: Arc<str>,
-        node1: Option<crate::models::Variable>,
-        node2: Option<crate::models::Variable>,
-        ctrl_p: Option<crate::models::Variable>,
-        ctrl_n: Option<crate::models::Variable>,
+        node1: Option<Variable>,
+        node2: Option<Variable>,
+        ctrl_p: Option<Variable>,
+        ctrl_n: Option<Variable>,
         model_name: Option<Arc<str>>,
         options: SwitchOptions,
     ) -> Self {
@@ -107,8 +109,7 @@ impl SwBundle {
     }
 
     /// Returns the triple indices for MNA stamping
-    pub fn stamp_indices(&self) -> Option<crate::models::triples::StampIndices<4>> {
-        use crate::models::triples::StampIndices;
+    pub fn stamp_indices(&self) -> Option<StampIndices<4>> {
         let n1 = self.n1_idx()?;
         let n2 = self.n2_idx()?;
         Some(StampIndices::new(&[(n1, n1), (n1, n2), (n2, n1), (n2, n2)]))
@@ -200,7 +201,7 @@ impl SwBundle {
     pub fn pairs(&self) -> Pairs<Numeric, 2> {
         // Newton-Raphson companion model for linear resistor: I_eq = 0
         // The conductance is stamped separately via triples()
-        crate::models::terminal_utils::match_two_terminal(
+        match_two_terminal(
             self.n1_idx(),
             self.n2_idx(),
             |n1, n2| Pairs::new(&[(n1, Numeric::zero()), (n2, Numeric::zero())]),
@@ -215,7 +216,7 @@ impl SwBundle {
         let v_ctrl = self.control_voltage(x_vec);
         let g = self.switch_conductance(v_ctrl);
 
-        crate::models::terminal_utils::match_two_terminal(
+        match_two_terminal(
             self.n1_idx(),
             self.n2_idx(),
             |n1, n2| Triples::new(&[(n1, n1, g), (n1, n2, -g), (n2, n1, -g), (n2, n2, g)]),
@@ -238,8 +239,8 @@ impl SwBundle {
 #[derive(Debug, Clone, PartialEq)]
 pub struct CswBundle {
     pub name: Arc<str>,
-    pub node1: Option<crate::models::Variable>,
-    pub node2: Option<crate::models::Variable>,
+    pub node1: Option<Variable>,
+    pub node2: Option<Variable>,
     pub control_vsource: Option<Arc<str>>, // Name of controlling voltage source
     pub control_branch_idx: Option<usize>, // Resolved MNA index of the control branch current
     pub model_name: Option<Arc<str>>,
@@ -261,8 +262,8 @@ impl CswBundle {
 
     pub fn with_indices(
         name: Arc<str>,
-        node1: Option<crate::models::Variable>,
-        node2: Option<crate::models::Variable>,
+        node1: Option<Variable>,
+        node2: Option<Variable>,
         control_vsource: Option<Arc<str>>,
         model_name: Option<Arc<str>>,
         options: SwitchOptions,
@@ -294,8 +295,7 @@ impl CswBundle {
     }
 
     /// Returns the triple indices for MNA stamping
-    pub fn stamp_indices(&self) -> Option<crate::models::triples::StampIndices<4>> {
-        use crate::models::triples::StampIndices;
+    pub fn stamp_indices(&self) -> Option<StampIndices<4>> {
         let n1 = self.n1_idx()?;
         let n2 = self.n2_idx()?;
         Some(StampIndices::new(&[(n1, n1), (n1, n2), (n2, n1), (n2, n2)]))
@@ -388,7 +388,7 @@ impl CswBundle {
     pub fn pairs(&self) -> Pairs<Numeric, 2> {
         // Newton-Raphson companion model for linear resistor: I_eq = 0
         // The conductance is stamped separately via triples()
-        crate::models::terminal_utils::match_two_terminal(
+        match_two_terminal(
             self.n1_idx(),
             self.n2_idx(),
             |n1, n2| Pairs::new(&[(n1, Numeric::zero()), (n2, Numeric::zero())]),
@@ -403,7 +403,7 @@ impl CswBundle {
         let i_ctrl = self.control_current(x_vec);
         let g = self.switch_conductance(i_ctrl);
 
-        crate::models::terminal_utils::match_two_terminal(
+        match_two_terminal(
             self.n1_idx(),
             self.n2_idx(),
             |n1, n2| Triples::new(&[(n1, n1, g), (n1, n2, -g), (n2, n1, -g), (n2, n2, g)]),

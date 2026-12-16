@@ -3,6 +3,7 @@ use std::sync::Arc;
 use serde::{Deserialize, Serialize};
 
 use crate::frontends::{get_variable, serde::ProcessSerdeElement};
+use crate::models::Variable;
 use crate::models::{Element, ISourceBundle, Unit};
 use crate::spot::*;
 
@@ -17,7 +18,7 @@ pub struct SerdeISource {
 impl ProcessSerdeElement for SerdeISource {
     fn process(
         &self,
-        variables: &mut Vec<crate::models::Variable>,
+        variables: &mut Vec<Variable>,
         var_map: &mut std::collections::HashMap<std::sync::Arc<str>, usize>,
     ) -> Element {
         let name = self.name.as_str();

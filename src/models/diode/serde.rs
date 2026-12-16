@@ -5,6 +5,7 @@ use std::sync::Arc;
 use serde::{Deserialize, Serialize};
 
 use crate::frontends::{get_variable, serde::ProcessSerdeElement};
+use crate::models::Variable;
 use crate::models::{DiodeBundle, Element, Unit};
 
 #[derive(Debug, Deserialize, Serialize)]
@@ -17,7 +18,7 @@ pub struct SerdeDiode {
 impl ProcessSerdeElement for SerdeDiode {
     fn process(
         &self,
-        variables: &mut Vec<crate::models::Variable>,
+        variables: &mut Vec<Variable>,
         var_map: &mut HashMap<std::sync::Arc<str>, usize>,
     ) -> Element {
         let res = DiodeBundle::new(

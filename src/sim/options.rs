@@ -2,7 +2,12 @@ use serde::Serialize;
 use std::sync::Arc;
 
 use crate::solver::Solvers;
+use crate::spot::CELSIUS_OFFSET;
+use crate::spot::DEFAULT_ABSTOL;
+use crate::spot::DEFAULT_MAXITER;
+use crate::spot::DEFAULT_RELTOL;
 use crate::spot::Numeric;
+use crate::spot::TEMP;
 
 /// Simulation options that can be set via .options command
 #[derive(Debug, Clone, PartialEq, PartialOrd)]
@@ -91,10 +96,10 @@ impl Default for SimulationOptions {
             integration: IntegrationMethodEnum::BackwardEuler,
             gmin: defaults::GMIN,
             rshunt: defaults::RSHUNT,
-            reltol: crate::spot::DEFAULT_RELTOL,
-            abstol: crate::spot::DEFAULT_ABSTOL,
-            maxiter: crate::spot::DEFAULT_MAXITER,
-            temp: crate::spot::TEMP,
+            reltol: DEFAULT_RELTOL,
+            abstol: DEFAULT_ABSTOL,
+            maxiter: DEFAULT_MAXITER,
+            temp: TEMP,
         }
     }
 }
@@ -111,7 +116,7 @@ impl SimulationOptions {
             SimulationOption::RelTol(value) => self.reltol = *value,
             SimulationOption::AbsTol(value) => self.abstol = *value,
             SimulationOption::MaxIter(value) => self.maxiter = *value,
-            SimulationOption::Temp(value) => self.temp = *value + crate::spot::CELSIUS_OFFSET,
+            SimulationOption::Temp(value) => self.temp = *value + CELSIUS_OFFSET,
             // Consumed by the preparation stage, which strips it before the
             // option list is folded - it never influences the typed settings.
             SimulationOption::AutoTune(_) => {}
