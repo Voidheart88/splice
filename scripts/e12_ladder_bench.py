@@ -23,14 +23,16 @@ SPLICE = os.environ.get("SPLICE_BIN", str(ROOT / "target" / "release" / f"splice
 NGSPICE = os.environ.get("NGSPICE_BIN") or shutil.which("ngspice_con") or shutil.which("ngspice")
 
 E12 = [10, 12, 15, 18, 22, 27, 33, 39, 47, 56, 68, 82]
-# Cap for smoke runs; the default covers the full table.
+# Lower/upper caps for smoke runs or partial tables; the defaults cover
+# the full range.
+MIN_SECTIONS = int(os.environ.get("E12_MIN_SECTIONS", "0"))
 MAX_SECTIONS = int(os.environ.get("E12_MAX_SECTIONS", "1000000"))
 # E12 steps per decade, capped at one million sections (deduplicated:
 # 10 x 100 000 is exactly 1 000 000).
 SIZES = [
     s
     for s in sorted({v * decade for decade in (1, 10, 100, 1000, 10000, 100000) for v in E12})
-    if s <= MAX_SECTIONS
+    if MIN_SECTIONS <= s <= MAX_SECTIONS
 ]
 
 
@@ -196,10 +198,7 @@ def plot(results):
             ha="center",
         )
     ax1.set_ylabel("end-to-end runtime [ms]")
-    ax1.set_title(
-        "Homogeneous RD ladder (R = 10 ohm, default diode), sizes at E12 steps\n"
-        "10 - 1 000 000 sections, operating point, release builds, best of 5"
-    )
+    ax1.set_title("Performance Benchmark, splice vs ngspice")
     ax1.legend()
     ax1.grid(True, which="both", alpha=0.3)
 
