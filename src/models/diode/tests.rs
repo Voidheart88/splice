@@ -272,10 +272,30 @@ fn test_model_resolution_with_breakdown() {
 
     diode.resolve_model(&models);
 
-    assert_eq!(diode.value.is, 1e-9);
+    // IS comes from the model, scaled from TNOM (27 C) to the analysis
+    // temperature; N is the model's emission coefficient (it enters the
+    // temperature factor too).
+    assert_eq!(diode.value.is, 1e-9 * is_temperature_factor(1.5, 1.11, 3.0));
     assert_eq!(diode.value.n, 1.5);
     assert_eq!(diode.value.bv, Some(5.6));
     assert_eq!(diode.value.ibv, Some(1e-3));
+}
+
+/// [DiodeBundle] IS temperature scaling matches the ngspice reference
+///
+/// **Given** the default diode parameters (N=1, EG=1.11, XTI=3)
+/// **When** the IS temperature factor is evaluated at the 20 C analysis
+///         temperature against the 27 C nominal temperature
+/// **Then** it equals the ngspice value (~0.3344, i.e. IS shrinks by ~3x)
+#[test]
+fn temperature_factor_matches_ngspice_reference() {
+    let factor = is_temperature_factor(1.0, 1.11, 3.0);
+    assert!(
+        (factor - 0.3344).abs() < 1e-3,
+        "factor = {factor}, expected ~0.3344"
+    );
+    // A larger emission coefficient weakens the exponential scaling.
+    assert!(is_temperature_factor(2.0, 1.11, 3.0) > factor);
 }
 
 /// [DiodeBundle] Verify recombination current modeling

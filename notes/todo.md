@@ -362,9 +362,14 @@ Splice currently implements **basic models** with 2-4 parameters each, while ngs
 **Goal:** Temperature, noise, and high-fidelity modeling
 
 **All Devices:**
-- [ ] Add `EG` (activation energy)
-- [ ] Add `XTI` (IS temperature exponent)
-- [ ] Implement temperature scaling: `IS(T) = IS(T0) * (T/T0)^(XTI/EG) * exp(...)`
+- [x] Add `EG` (activation energy) - parsed, applied to the diode IS scaling
+- [x] Add `XTI` (IS temperature exponent) - parsed, applied to the diode IS scaling
+- [x] Implement temperature scaling for the diode IS:
+  `IS(T) = IS·exp((T/Tnom−1)·EG/(N·Vt) + XTI/N·ln(T/Tnom))` (2026-12-16).
+  Closes the measured ~4% gap vs ngspice on the rd-ladder: V(N2)
+  0.6924 -> 0.72005 (ngspice: 0.7201).
+- [ ] Temperature scaling for the remaining diode parameters
+  (VJ, CJO, RS, BV) and for the BJT/MOSFET models
 
 **Diode:**
 - [ ] Add `IKF` (high-injection knee current)

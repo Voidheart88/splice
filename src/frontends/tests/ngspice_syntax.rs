@@ -159,8 +159,9 @@ fn ngspice_diode_model_resolution() {
 
     let options = diode.options();
     assert_eq!(
-        options.is, 1e-9,
-        "IS must come from the model, not the default"
+        options.is,
+        1e-9 * crate::models::diode::is_temperature_factor(1.5, 1.11, 3.0),
+        "IS must come from the model (temperature-scaled), not the default"
     );
     assert_eq!(options.n, 1.5, "N must come from the model");
     assert_eq!(options.bv, Some(5.0), "BV must come from the model");

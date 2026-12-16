@@ -138,7 +138,9 @@ pub enum SimulatorError {
     SolverFailure(SolverError),
 
     #[error("The Simulation did not converge after {max_iter} steps (abstol={tol})")]
-    #[diagnostic(help("Try increasing maxiter or abstol (current: {tol}) or check for unstable elements"))]
+    #[diagnostic(help(
+        "Try increasing maxiter or abstol (current: {tol}) or check for unstable elements"
+    ))]
     NonConvergentMaxIter { max_iter: usize, tol: Numeric },
 
     #[error("Voltage source {0} not found")]

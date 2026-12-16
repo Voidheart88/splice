@@ -508,9 +508,17 @@ impl DiodeBundle {
         self.model_name.as_ref()
     }
 
-    /// Resolve model parameters from the model registry.
-    /// If a model name is set and found in the registry, overrides diode parameters.
-    /// Called once during simulation setup, NOT inside `triples()` (performance critical path).
+    /// Resolve model parameters from the model registry and apply the
+    /// temperature scaling.
+    ///
+    /// If a model name is set and found in the registry, the diode parameters
+    /// are overridden; afterwards `is` is scaled from the nominal temperature
+    /// (`TEMP_NOMINAL`, 27 C - the SPICE default at which model parameters
+    /// are specified) to the analysis temperature (`TEMP`) using `n`, `eg`
+    /// and `xti` (see [`is_temperature_factor`]).
+    ///
+    /// One-shot preparation: called exactly once during simulation setup,
+    /// NOT inside `triples()` (performance critical path).
     pub fn resolve_model(&mut self, model_registry: &HashMap<String, ModelParams>) {
         if let Some(model_name) = &self.model_name
             && let Some(model_params) = model_registry.get(model_name.as_ref())
@@ -563,7 +571,31 @@ impl DiodeBundle {
                 self.value.af = Some(af);
             }
         }
+
+        // Temperature scaling from TNOM (model parameter reference) to TEMP.
+        // ngspice: IS(T) = IS·exp((T/Tnom − 1)·EG/(N·Vt) + XTI/N·ln(T/Tnom)).
+        self.value.is *= is_temperature_factor(self.value.n, self.value.eg, self.value.xti);
     }
+}
+
+/// Temperature factor for the saturation current, `IS(T)/IS(Tnom)`.
+///
+/// Standard SPICE diode scaling (ngspice manual, diode temperature
+/// dependence):
+///
+/// ```text
+/// IS(T)/IS(Tnom) = exp( (T/Tnom − 1)·EG/(N·Vt(T)) + XTI/N·ln(T/Tnom) )
+/// ```
+///
+/// with `Vt(T) = k·T/q`. At the default 20 C analysis temperature against
+/// the 27 C nominal temperature this is ~0.334 for the default
+/// `N=1, EG=1.11, XTI=3` - the parameter set is specified at 27 C.
+pub(crate) fn is_temperature_factor(n: Numeric, eg: Numeric, xti: Numeric) -> Numeric {
+    let t_ratio = TEMP / TEMP_NOMINAL;
+    let vt = KB * TEMP / ELE_CHRG;
+    let forward = (t_ratio - Numeric::one()) * eg / (n * vt);
+    let generation = xti / n * t_ratio.ln();
+    (forward + generation).exp()
 }
 
 #[cfg(test)]

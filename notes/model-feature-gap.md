@@ -16,6 +16,14 @@ Splice currently implements **basic models** with 2-4 parameters each, while ngs
 
 **Priority:** Critical for correctness and real-world applicability
 
+> **Update 2026-12-16:** the diode now applies IS temperature scaling
+> (`EG`/`XTI`, from TNOM=27 C to the analysis temperature), which closes
+> the measured ~4% gap vs ngspice on the rd-ladder benchmark (V(N2)
+> 0.6924 -> 0.72005; ngspice 0.7201). Several other rows below have also
+> landed since this analysis (BV/IBV breakdown, CJO/VJ/M/TT capacitance,
+> IKF/ISR/NR) - the table reflects the 2026-12-09 state; `DiodeOptions`
+> is the source of truth for the current parameter set.
+
 ---
 
 ## 1. Diode Models
