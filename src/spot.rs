@@ -52,6 +52,25 @@ pub const TEMP: Numeric = 293.15;
 /// Nominal temperature in K (27 °C, SPICE default for model parameters)
 pub const TEMP_NOMINAL: Numeric = 300.15;
 
+/// Offset between Celsius and Kelvin (0 °C = 273.15 K)
+pub const CELSIUS_OFFSET: Numeric = 273.15;
+
+/// Silicon bandgap at 0 K in eV: `Eg(T) = SILICON_BANDGAP_ZERO
+/// − SILICON_BANDGAP_ALPHA·T²/(T + SILICON_BANDGAP_BETA)` (ngspice `diotemp.c`)
+pub const SILICON_BANDGAP_ZERO: Numeric = 1.16;
+
+/// Silicon bandgap temperature coefficient in eV/K
+pub const SILICON_BANDGAP_ALPHA: Numeric = 7.02e-4;
+
+/// Silicon bandgap temperature offset in K
+pub const SILICON_BANDGAP_BETA: Numeric = 1108.0;
+
+/// SPICE bandgap reference factor of the junction temperature equations
+pub const JUNCTION_REF_FACTOR: Numeric = 1.115_087_7;
+
+/// SPICE junction temperature coefficient in 1/K
+pub const JUNCTION_TEMP_COEFF: Numeric = 400e-6;
+
 /// Guard epsilon for divisions and solver drop tolerances
 #[doc(hidden)]
 pub const NUMERIC_EPSILON: Numeric = 1e-12;

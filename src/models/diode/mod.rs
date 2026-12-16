@@ -512,14 +512,18 @@ impl DiodeBundle {
     /// temperature scaling.
     ///
     /// If a model name is set and found in the registry, the diode parameters
-    /// are overridden; afterwards `is` is scaled from the nominal temperature
-    /// (`TEMP_NOMINAL`, 27 C - the SPICE default at which model parameters
-    /// are specified) to the analysis temperature (`TEMP`) using `n`, `eg`
-    /// and `xti` (see [`is_temperature_factor`]).
+    /// are overridden; afterwards `is`, `vj` and `cjo` are scaled from the
+    /// nominal temperature `tnom` (per-model `TNOM` in Celsius, default
+    /// `TEMP_NOMINAL` = 27 C - the SPICE reference at which model parameters
+    /// are specified) to the analysis temperature (`TEMP`):
+    ///
+    /// - `is` uses `n`, `eg`, `xti` (see [`is_temperature_factor`])
+    /// - `vj`/`cjo` use `m` (see [`junction_temperature_scaling`])
     ///
     /// One-shot preparation: called exactly once during simulation setup,
     /// NOT inside `triples()` (performance critical path).
     pub fn resolve_model(&mut self, model_registry: &HashMap<String, ModelParams>) {
+        let mut tnom = TEMP_NOMINAL;
         if let Some(model_name) = &self.model_name
             && let Some(model_params) = model_registry.get(model_name.as_ref())
         {
@@ -570,18 +574,24 @@ impl DiodeBundle {
             if let Some(af) = model_params.extra.get("af").copied() {
                 self.value.af = Some(af);
             }
+            // Nominal temperature is a SPICE model parameter given in Celsius.
+            if let Some(tnom_celsius) = model_params.extra.get("tnom").copied() {
+                tnom = tnom_celsius + CELSIUS_OFFSET;
+            }
         }
 
         // Temperature scaling from TNOM (model parameter reference) to TEMP.
-        // ngspice: IS(T) = IS·exp((T/Tnom − 1)·EG/(N·Vt) + XTI/N·ln(T/Tnom)).
-        self.value.is *= is_temperature_factor(self.value.n, self.value.eg, self.value.xti);
+        self.value.is *= is_temperature_factor(self.value.n, self.value.eg, self.value.xti, tnom);
+        let (vj, cjo) =
+            junction_temperature_scaling(self.value.vj, self.value.cjo, self.value.m, tnom);
+        self.value.vj = vj;
+        self.value.cjo = cjo;
     }
 }
 
 /// Temperature factor for the saturation current, `IS(T)/IS(Tnom)`.
 ///
-/// Standard SPICE diode scaling (ngspice manual, diode temperature
-/// dependence):
+/// Standard SPICE diode scaling (ngspice `diotemp.c`):
 ///
 /// ```text
 /// IS(T)/IS(Tnom) = exp( (T/Tnom − 1)·EG/(N·Vt(T)) + XTI/N·ln(T/Tnom) )
@@ -590,12 +600,60 @@ impl DiodeBundle {
 /// with `Vt(T) = k·T/q`. At the default 20 C analysis temperature against
 /// the 27 C nominal temperature this is ~0.334 for the default
 /// `N=1, EG=1.11, XTI=3` - the parameter set is specified at 27 C.
-pub(crate) fn is_temperature_factor(n: Numeric, eg: Numeric, xti: Numeric) -> Numeric {
-    let t_ratio = TEMP / TEMP_NOMINAL;
+pub(crate) fn is_temperature_factor(
+    n: Numeric,
+    eg: Numeric,
+    xti: Numeric,
+    tnom: Numeric,
+) -> Numeric {
+    let t_ratio = TEMP / tnom;
     let vt = KB * TEMP / ELE_CHRG;
     let forward = (t_ratio - Numeric::one()) * eg / (n * vt);
     let generation = xti / n * t_ratio.ln();
     (forward + generation).exp()
+}
+
+/// Temperature scaling of the junction potential and capacitance.
+///
+/// Port of the ngspice `diotemp.c` equations (`tlevc = 0`, the SPICE3
+/// default): the junction potential `VJ` and the zero-bias capacitance
+/// `CJO` are rescaled from the nominal temperature `tnom` to the analysis
+/// temperature, using a temperature-dependent silicon bandgap. Returns the
+/// scaled `(vj, cjo)`.
+pub(crate) fn junction_temperature_scaling(
+    vj: Numeric,
+    cjo: Numeric,
+    m: Numeric,
+    tnom: Numeric,
+) -> (Numeric, Numeric) {
+    let t = TEMP;
+    // SPICE reference temperature (27 C) the equations are formulated around.
+    let reftemp = TEMP_NOMINAL;
+    let vt = KB * t / ELE_CHRG;
+    let vtnom = KB * tnom / ELE_CHRG;
+    let egfet = silicon_bandgap(t);
+    let egfet1 = silicon_bandgap(tnom);
+
+    let fact2 = t / reftemp;
+    let arg = -egfet / (2.0 * KB * t) + JUNCTION_REF_FACTOR / (KB * (reftemp + reftemp));
+    let pbfact = -2.0 * vt * ELE_CHRG.mul_add(arg, 1.5 * fact2.ln());
+    let arg1 = -egfet1 / (KB * 2.0 * tnom) + JUNCTION_REF_FACTOR / (2.0 * KB * reftemp);
+    let fact1 = tnom / reftemp;
+    let pbfact1 = -2.0 * vtnom * ELE_CHRG.mul_add(arg1, 1.5 * fact1.ln());
+
+    let pbo = (vj - pbfact1) / fact1;
+    let gmaold = (vj - pbo) / pbo;
+    let mut cjo_t = cjo / m.mul_add(JUNCTION_TEMP_COEFF.mul_add(tnom - reftemp, -gmaold), 1.0);
+    let vj_t = fact2.mul_add(pbo, pbfact);
+    let gmanew = (vj_t - pbo) / pbo;
+    cjo_t *= m.mul_add(JUNCTION_TEMP_COEFF.mul_add(t - reftemp, -gmanew), 1.0);
+
+    (vj_t, cjo_t)
+}
+
+/// Temperature-dependent silicon bandgap (eV), from ngspice `diotemp.c`.
+fn silicon_bandgap(t: Numeric) -> Numeric {
+    SILICON_BANDGAP_ZERO - SILICON_BANDGAP_ALPHA * t * t / (t + SILICON_BANDGAP_BETA)
 }
 
 #[cfg(test)]
