@@ -46,8 +46,8 @@ pub const KB: Numeric = 1.380_649e-23;
 /// Elementary Charge
 pub const ELE_CHRG: Numeric = 1.602_176_634e-19;
 
-/// Room temperature in K
-pub const TEMP: Numeric = 293.15;
+/// Room temperature in K (SPICE default, 27 °C)
+pub const TEMP: Numeric = 300.15;
 
 /// Nominal temperature in K (27 °C, SPICE default for model parameters)
 pub const TEMP_NOMINAL: Numeric = 300.15;

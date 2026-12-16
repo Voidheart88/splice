@@ -10,7 +10,7 @@ point; the ratio is flat at ~1.8-1.9x from 10k sections on).
 - Splice `feature/sparse-lu-phase2`, release build, **SpliceSolver**
   invoked via `--solver splice`
 - Both timed end-to-end (parse + OP solve + output) via subprocess with
-  stdin=DEVNULL; temperature aligned at 20 C
+  stdin=DEVNULL; both at the 27 C SPICE default temperature
 
 ## Results: homogeneous RD ladder, E12 section counts, best of 5
 
@@ -66,12 +66,13 @@ Reading:
 - Both tools are essentially linear in sections up to 1M (ngspice
   ~n^1.03, Splice ~n^1.02 extrapolated from the anchor rows): the ratio
   stays between 1.4x and 2.3x with no downward trend at the large end.
-- Node check V(N2) is identical at all 61 points - ngspice 0.7201 vs
-  splice 0.6924 - the documented TNOM gap (~3.8%): ngspice scales IS
-  from TNOM=27 C to the analysis temperature, Splice does not yet
-  implement IS temperature scaling (see notes/todo.md). Constant offset,
-  not a solver difference; ngspice at reltol=1e-9 reproduces its own
-  answer exactly.
+- Node check: the V(N2) column was measured while Splice's analysis
+  temperature was still fixed at 20 C (ngspice aligned to it) and before
+  the diode temperature scaling landed, so it shows a constant ~3.8%
+  offset (ngspice 0.7201 vs splice 0.6924). Since 2026-12-16 Splice
+  scales IS/VJ/CJO from TNOM to the analysis temperature and defaults to
+  the 27 C SPICE temperature; the node values now match ngspice
+  (V(N1) 0.839470 and V(N2) 0.72005 vs ngspice 0.839470/0.7201 at 20 C).
 
 ## Corrected benchmark methodology
 

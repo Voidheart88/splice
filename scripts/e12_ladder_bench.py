@@ -29,7 +29,7 @@ def write_netlists(sections):
     sp_path = os.path.join(BASE, f"e12-rd-ladder-{sections}.cir")
     ng_path = os.path.join(BASE, f"e12-rd-ladder-{sections}-ng.cir")
     with open(sp_path, "w") as sp, open(ng_path, "w") as ng:
-        ng.write("* e12 rd-ladder benchmark\n.model diode D\n.options temp=20.0\n")
+        ng.write("* e12 rd-ladder benchmark\n.model diode D\n")
         for _, s_line, n_line in gen_ladder(sections):
             sp.write(s_line + "\n")
             ng.write(n_line + "\n")

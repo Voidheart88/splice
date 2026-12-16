@@ -287,31 +287,41 @@ fn test_model_resolution_with_breakdown() {
 /// [DiodeBundle] IS temperature scaling matches the ngspice reference
 ///
 /// **Given** the default diode parameters (N=1, EG=1.11, XTI=3)
-/// **When** the IS temperature factor is evaluated at the 20 C analysis
-///         temperature against the 27 C nominal temperature
-/// **Then** it equals the ngspice value (~0.3344, i.e. IS shrinks by ~3x)
+/// **When** the IS temperature factor is evaluated
+/// **Then** it is exactly 1 at the nominal temperature (the 27 C default)
+///         and equals the ngspice value (~2.991) when TNOM is 20 C
 #[test]
 fn temperature_factor_matches_ngspice_reference() {
-    let factor = is_temperature_factor(1.0, 1.11, 3.0, TEMP_NOMINAL);
+    // No scaling when the analysis temperature is the nominal temperature.
+    assert_eq!(is_temperature_factor(1.0, 1.11, 3.0, TEMP_NOMINAL), 1.0);
+
+    // TNOM below the analysis temperature: IS grows (~3x here).
+    let factor = is_temperature_factor(1.0, 1.11, 3.0, 293.15);
     assert!(
-        (factor - 0.3344).abs() < 1e-3,
-        "factor = {factor}, expected ~0.3344"
+        (factor - 2.990_822_4).abs() < 1e-5,
+        "factor = {factor}, expected ~2.9908224"
     );
     // A larger emission coefficient weakens the exponential scaling.
-    assert!(is_temperature_factor(2.0, 1.11, 3.0, TEMP_NOMINAL) > factor);
+    assert!(is_temperature_factor(2.0, 1.11, 3.0, 293.15) < factor);
 }
 
 /// [DiodeBundle] VJ/CJO temperature scaling matches the ngspice reference
 ///
 /// **Given** the default junction parameters (VJ=0.8, CJO=1pF, M=0.5)
-/// **When** the junction scaling is evaluated at the 20 C analysis
-///         temperature against the 27 C nominal temperature
-/// **Then** it equals the values from ngspice's `diotemp.c` equations
+/// **When** the junction scaling is evaluated
+/// **Then** it is the identity at the nominal temperature and equals the
+///         values from ngspice's `diotemp.c` equations when TNOM is 20 C
 #[test]
 fn junction_temperature_scaling_matches_ngspice_reference() {
+    // Identity at the nominal temperature (the 27 C default).
     let (vj, cjo) = junction_temperature_scaling(0.8, 1e-12, 0.5, TEMP_NOMINAL);
-    assert!((vj - 0.810_993_14).abs() < 1e-6, "vj = {vj}");
-    assert!((cjo - 9.917_292_9e-13).abs() < 1e-17, "cjo = {cjo}");
+    assert!((vj - 0.8).abs() < 1e-12, "vj = {vj}");
+    assert!((cjo - 1e-12).abs() < 1e-24, "cjo = {cjo}");
+
+    // TNOM 20 C: the junction potential shrinks, the capacitance grows.
+    let (vj, cjo) = junction_temperature_scaling(0.8, 1e-12, 0.5, 293.15);
+    assert!((vj - 0.788_744_36).abs() < 1e-6, "vj = {vj}");
+    assert!((cjo - 1.008_608_6e-12).abs() < 1e-17, "cjo = {cjo}");
 }
 
 /// [DiodeBundle] Verify recombination current modeling

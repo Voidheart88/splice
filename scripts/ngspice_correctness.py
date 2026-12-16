@@ -78,9 +78,9 @@ def ngspice_prepare(netlist: str, case: Case) -> str:
     # Align simulator defaults with Splice.
     if ".options" not in text.lower():
         lines = text.splitlines()
-        lines.insert(1, ".options temp=20 rshunt=1e9")
+        lines.insert(1, ".options temp=27 rshunt=1e9")
         text = "\n".join(lines) + "\n"
-    text = text.replace("is=1e-14 n=1 rs=0", "is=1e-14 n=1 rs=0 tnom=20")
+    text = text.replace("is=1e-14 n=1 rs=0", "is=1e-14 n=1 rs=0 tnom=27")
     if case.kind == "tran":
         prints = " ".join(f"v({n})" for n in case.tran_nodes)
         # wrdata gives a stable parseable format in batch mode.
@@ -373,7 +373,7 @@ D1 2 0
 .op
 """,
         ngspice_netlist="""* diode dc
-.model DMOD D(is=1e-14 n=1 rs=0 tnom=20)
+.model DMOD D(is=1e-14 n=1 rs=0 tnom=27)
 V1 1 0 5
 R1 1 2 1000
 D1 2 0 DMOD
@@ -419,7 +419,7 @@ Vg 1 0 0
 R1 2 0 1e9
 J1 2 1 0 NJF1
 .model NJF1 NJF (BETA=1e-4 VTO=2.0 LAMBDA=0.01)
-.options temp=20
+.options temp=27
 .op
 """,
     ))
@@ -444,7 +444,7 @@ Vg 1 0 3
 R1 2 0 1e9
 J1 2 1 0 PJF1
 .model PJF1 PJF (BETA=1e-4 VTO=2.0)
-.options temp=20
+.options temp=27
 .op
 """,
     ))
@@ -469,7 +469,7 @@ Vg 1 0 0
 R1 2 0 1e9
 J1 2 1 0 NJF1
 .model NJF1 NJF (BETA=1e-4 VTO=2.0)
-.options temp=20
+.options temp=27
 .op
 """,
     ))
@@ -494,7 +494,7 @@ Vg 1 0 0
 R1 2 0 1e9
 J1 2 1 0 NJF1
 .model NJF1 NJF (BETA=1e-4 VTO=2.0 LAMBDA=0.02)
-.options temp=20
+.options temp=27
 .op
 """,
     ))
@@ -519,7 +519,7 @@ Vs 0 0 0
 R1 1 0 1e9
 J1 0 1 0 NJF1
 .model NJF1 NJF (IS=1e-14 N=1.5)
-.options temp=20
+.options temp=27
 .op
 """,
     ))
@@ -549,7 +549,7 @@ Vin 1 0 5
 S1 1 2 3 0 SW1
 Rload 2 0 1000
 .model SW1 SW (RON=1 ROFF=1e12 VT=0.5 VH=0.5)
-.options temp=20
+.options temp=27
 .op
 """,
     ))
@@ -574,7 +574,7 @@ Vin 1 0 5
 S1 1 2 3 0 SW1
 Rload 2 0 1000
 .model SW1 SW (RON=1 ROFF=1e12 VT=0.5 VH=0.5)
-.options temp=20
+.options temp=27
 .op
 """,
     ))
@@ -599,7 +599,7 @@ Vin 1 0 5
 S1 1 2 3 0 SW1
 Rload 2 0 1000
 .model SW1 SW (RON=1 ROFF=1e12 VT=0.75 VH=0.25)
-.options temp=20
+.options temp=27
 .op
 """,
     ))
@@ -626,7 +626,7 @@ Vin 1 0 5
 W1 1 2 Vctrl CSW1
 Rload 2 0 1000
 .model CSW1 CSW (RON=0.5 ROFF=1e10 VT=10m VH=5m)
-.options temp=20
+.options temp=27
 .op
 """,
     ))
@@ -657,7 +657,7 @@ Vs 4 0 0
 Rd 3 2 1000
 M1 2 1 4 4 NMOS1
 .model NMOS1 NMOS (LEVEL=1 VTO=1.0 KP=50u L=1u W=10u LAMBDA=0.05)
-.options temp=20
+.options temp=27
 .op
 """,
     ))
@@ -684,7 +684,7 @@ Vs 4 0 5
 Rd 3 2 1000
 M1 2 1 4 4 PMOS1
 .model PMOS1 PMOS (LEVEL=1 VTO=-1.0 KP=25u L=1u W=10u)
-.options temp=20
+.options temp=27
 .op
 """,
     ))
@@ -713,7 +713,7 @@ Vb 5 0 -1
 Rd 3 2 1000
 M1 2 1 5 4 NMOS2
 .model NMOS2 NMOS (LEVEL=2 VTO=0.8 KP=40u GAMMA=0.5 PHI=0.6 L=1u W=10u)
-.options temp=20
+.options temp=27
 .op
 """,
     ))
@@ -740,7 +740,7 @@ Vs 4 0 0
 Rd 3 2 1000
 M1 2 1 4 4 NMOS3
 .model NMOS3 NMOS (LEVEL=3 VTO=0.7 KP=35u THETA=0.1 L=1u W=10u)
-.options temp=20
+.options temp=27
 .op
 """,
     ))
@@ -766,7 +766,7 @@ Vd 3 0 5
 R1 3 0 1e9
 M1 3 1 0 0 NMOS1
 .model NMOS1 NMOS (LEVEL=1 VTO=1.0 KP=50u CGSO=1p CGDO=1p)
-.options temp=20
+.options temp=27
 .tran 0.1u 3u
 """,
     ))
@@ -797,7 +797,7 @@ Rb 1 2 10000
 Rc 3 4 1000
 Q1 4 2 0 NPN1
 .model NPN1 NPN (BF=100 IS=1e-15 VAF=100)
-.options temp=20
+.options temp=27
 .op
 """,
     ))
@@ -824,7 +824,7 @@ Rb 1 2 10000
 Rc 4 0 1000
 Q1 4 2 0 PNP1
 .model PNP1 PNP (BF=80 IS=2e-15)
-.options temp=20
+.options temp=27
 .op
 """,
     ))
@@ -851,7 +851,7 @@ Rb 1 2 1000
 Rc 3 4 100
 Q1 4 2 0 NPN1
 .model NPN1 NPN (BF=100 IS=1e-15)
-.options temp=20
+.options temp=27
 .op
 """,
     ))
@@ -878,7 +878,7 @@ Rb 1 2 10000
 Rc 3 4 1000
 Q1 4 2 0 NPN1
 .model NPN1 NPN (BF=100 IS=1e-15 VAF=50)
-.options temp=20
+.options temp=27
 .op
 """,
     ))
@@ -905,7 +905,7 @@ Rb 1 2 10000
 Rc 3 4 1000
 Q1 2 4 3 NPN1
 .model NPN1 NPN (BF=100 BR=5 IS=1e-15)
-.options temp=20
+.options temp=27
 .op
 """,
     ))
@@ -932,7 +932,7 @@ V1 1 0 120
 R1 1 2 1000
 D1 2 0 D1
 .model D1 D (BV=100 IBV=1u IS=1e-14)
-.options temp=20
+.options temp=27
 .op
 """,
     ))
@@ -955,7 +955,7 @@ V1 1 0 -5
 R1 1 0 1e9
 D1 1 0 D1
 .model D1 D (CJO=2p VJ=0.8 M=0.5 IS=1e-14)
-.options temp=20
+.options temp=27
 .op
 """,
     ))
@@ -979,7 +979,7 @@ V1 1 0 PULSE(0 5 0 1n 1n 100n 200n)
 R1 1 2 100
 D1 2 0 D1
 .model D1 D (TT=10n IS=1e-14)
-.options temp=20
+.options temp=27
 .tran 1n 300n
 """,
     ))
