@@ -33,9 +33,8 @@ struct JfetEvaluation {
 impl Jfet0Bundle {
     /// Evaluates the Shichman-Hodges channel and gate diodes at `x_vec`.
     ///
-    /// `temp` is the circuit temperature in kelvin.
-    fn evaluate(&self, x_vec: &[Numeric], temp: Numeric) -> JfetEvaluation {
-        let vt = KB * temp / ELE_CHRG;
+    /// `vt` is the thermal voltage `k·T/q`.
+    fn evaluate(&self, x_vec: &[Numeric], vt: Numeric) -> JfetEvaluation {
         let d_voltage = self.d_idx().map_or_else(Numeric::zero, |idx| x_vec[idx]);
         let g_voltage = self.g_idx().map_or_else(Numeric::zero, |idx| x_vec[idx]);
         let s_voltage = self.s_idx().map_or_else(Numeric::zero, |idx| x_vec[idx]);
@@ -86,20 +85,20 @@ impl Jfet0Bundle {
 
     /// Returns the Jacobian and companion-current stamps from one evaluation.
     ///
-    /// `temp` is the circuit temperature in kelvin.
+    /// `vt` is the thermal voltage `k·T/q`.
     pub fn nonlinear_stamps(
         &self,
         x_vec: &[Numeric],
-        temp: Numeric,
+        vt: Numeric,
     ) -> (Triples<Numeric, 16>, Pairs<Numeric, 4>) {
-        let eval = self.evaluate(x_vec, temp);
+        let eval = self.evaluate(x_vec, vt);
         (self.triples_from(&eval), self.pairs_from(&eval))
     }
 
     /// Compute DC currents using Shichman-Hodges model
     /// Supports both NJF and PJF with automatic polarity handling
     pub fn pairs(&self, x_vec: &[Numeric]) -> Pairs<Numeric, 4> {
-        self.pairs_from(&self.evaluate(x_vec, TEMP))
+        self.pairs_from(&self.evaluate(x_vec, UT))
     }
 
     /// Companion-current stamps for an evaluated bias point.
@@ -152,7 +151,7 @@ impl Jfet0Bundle {
 
     /// Compute conductances for Newton-Raphson
     pub fn triples(&self, x_vec: &[Numeric]) -> Triples<Numeric, 16> {
-        self.triples_from(&self.evaluate(x_vec, TEMP))
+        self.triples_from(&self.evaluate(x_vec, UT))
     }
 
     /// Jacobian stamps for an evaluated bias point.

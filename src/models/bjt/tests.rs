@@ -132,11 +132,11 @@ fn test_bjt1_base_charge_effects() {
         var: 1e9,
         ..Default::default()
     });
-    let (i_no_early, _, _) = no_early.terminal_model(&bias, crate::spot::TEMP);
+    let (i_no_early, _, _) = no_early.terminal_model(&bias, crate::spot::UT);
 
     // Then: the Early effect increases the collector current
     let with_early = make(Bjt1Options::default());
-    let (i_with_early, _, _) = with_early.terminal_model(&bias, crate::spot::TEMP);
+    let (i_with_early, _, _) = with_early.terminal_model(&bias, crate::spot::UT);
     assert!(
         i_with_early[1] > i_no_early[1],
         "Early effect should raise Ic: {} vs {}",
@@ -149,9 +149,9 @@ fn test_bjt1_base_charge_effects() {
         ikf: Some(1e-3),
         ..Default::default()
     });
-    let (i_high_inj, _, _) = high_injection.terminal_model(&[0.75, 5.0, 0.0], crate::spot::TEMP);
+    let (i_high_inj, _, _) = high_injection.terminal_model(&[0.75, 5.0, 0.0], crate::spot::UT);
     let (i_low_inj, _, _) =
-        make(Bjt1Options::default()).terminal_model(&[0.75, 5.0, 0.0], crate::spot::TEMP);
+        make(Bjt1Options::default()).terminal_model(&[0.75, 5.0, 0.0], crate::spot::UT);
     assert!(
         i_high_inj[1] < i_low_inj[1],
         "IKF roll-off should lower Ic: {} vs {}",
@@ -164,7 +164,7 @@ fn test_bjt1_base_charge_effects() {
         ise: Some(1e-12),
         ..Default::default()
     });
-    let (i_leak, _, _) = with_leakage.terminal_model(&bias, crate::spot::TEMP);
+    let (i_leak, _, _) = with_leakage.terminal_model(&bias, crate::spot::UT);
     assert!(
         i_leak[0] > i_with_early[0],
         "ISE leakage should raise Ib: {} vs {}",
@@ -204,7 +204,7 @@ fn test_bjt1_jacobian_matches_numeric_derivative() {
         }),
     );
     let x = [0.65, 0.3, 0.0];
-    let (_, jac, _) = bjt1.terminal_model(&x, crate::spot::TEMP);
+    let (_, jac, _) = bjt1.terminal_model(&x, crate::spot::UT);
 
     // When: central differences are computed for every terminal
     let h = 1e-6;
@@ -214,8 +214,8 @@ fn test_bjt1_jacobian_matches_numeric_derivative() {
             let mut minus = x;
             plus[col] += h;
             minus[col] -= h;
-            (bjt1.terminal_model(&plus, crate::spot::TEMP).0[row]
-                - bjt1.terminal_model(&minus, crate::spot::TEMP).0[row])
+            (bjt1.terminal_model(&plus, crate::spot::UT).0[row]
+                - bjt1.terminal_model(&minus, crate::spot::UT).0[row])
                 / (2.0 * h)
         })
     });
@@ -270,8 +270,8 @@ fn test_bjt1_pnp_polarity() {
         }),
     );
 
-    let (i_npn, _, _) = npn.terminal_model(&[0.6, 0.0, 0.0], crate::spot::TEMP);
-    let (i_pnp, _, _) = pnp.terminal_model(&[-0.6, 0.0, 0.0], crate::spot::TEMP);
+    let (i_npn, _, _) = npn.terminal_model(&[0.6, 0.0, 0.0], crate::spot::UT);
+    let (i_pnp, _, _) = pnp.terminal_model(&[-0.6, 0.0, 0.0], crate::spot::UT);
 
     i_npn.iter().zip(i_pnp.iter()).for_each(|(npn_i, pnp_i)| {
         assert!(

@@ -374,11 +374,10 @@ impl DiodeBundle {
 
     /// Diffusion + recombination + breakdown at the given junction voltage.
     ///
-    /// `temp` is the circuit temperature in kelvin (`Vt = k·T/q`).
+    /// `vt` is the thermal voltage `k·T/q` of the circuit temperature.
     ///
     /// Returns `(total_current, total_conductance)`.
-    fn evaluate(&self, v_diode: Numeric, temp: Numeric) -> (Numeric, Numeric) {
-        let vt = KB * temp / ELE_CHRG;
+    fn evaluate(&self, v_diode: Numeric, vt: Numeric) -> (Numeric, Numeric) {
         // Forward diffusion - Shockley equation (overflow-safe exponential)
         let exp_v = limited_exp(v_diode / (self.value.n * vt));
         let forward_current = self.value.is * (exp_v - Numeric::one());
@@ -446,14 +445,14 @@ impl DiodeBundle {
 
     /// Returns the Jacobian and companion-current stamps from one evaluation.
     ///
-    /// `temp` is the circuit temperature in kelvin.
+    /// `vt` is the thermal voltage `k·T/q` of the circuit temperature.
     pub fn nonlinear_stamps(
         &self,
         x_vec: &[Numeric],
-        temp: Numeric,
+        vt: Numeric,
     ) -> (Triples<Numeric, 4>, Pairs<Numeric, 2>) {
         let v_diode = self.junction_voltage(x_vec);
-        let (total_current, total_cond) = self.evaluate(v_diode, temp);
+        let (total_current, total_cond) = self.evaluate(v_diode, vt);
         (
             self.conductance_stamps(total_cond),
             self.current_stamps(v_diode, total_current, total_cond),
@@ -469,7 +468,7 @@ impl DiodeBundle {
             return self.conductance_stamps(params.g);
         }
 
-        self.nonlinear_stamps(x_vec, TEMP).0
+        self.nonlinear_stamps(x_vec, UT).0
     }
 
     /// Returns a reference to the triples representing matrix A.
@@ -486,7 +485,7 @@ impl DiodeBundle {
 
     /// Returns a reference to the pairs representing vector b.
     pub fn pairs(&self, x_vec: &[Numeric]) -> Pairs<Numeric, 2> {
-        self.nonlinear_stamps(x_vec, TEMP).1
+        self.nonlinear_stamps(x_vec, UT).1
     }
 
     pub fn a_idx(&self) -> Option<usize> {

@@ -292,10 +292,10 @@ impl<SO: Solver> Simulator<SO> {
 
     /// Assemble the nonlinear contributions at `x_vec` on top of a base system.
     fn stamp_nonlinear(&self, x_vec: &[Numeric], system: &mut LinearSystem) {
-        let temp = self.settings.temp;
+        let vt = KB * self.settings.temp / ELE_CHRG;
         self.elements
             .iter()
-            .filter_map(|ele| ele.get_nonlinear_stamps(x_vec, temp))
+            .filter_map(|ele| ele.get_nonlinear_stamps(x_vec, vt))
             .for_each(|stamps| Self::stamp_stamps(system, &stamps));
     }
 

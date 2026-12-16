@@ -1,3 +1,5 @@
+use std::io::Write;
+
 use super::{Backend, OutputData};
 use crate::BackendError;
 
@@ -32,6 +34,27 @@ impl Backend for CsvBackend {
     }
 }
 
+/// Stream one CSV value, writing the separator before every value but the
+/// first of a row.
+fn write_value(
+    out: &mut impl std::io::Write,
+    value: &impl std::fmt::Display,
+    first: &mut bool,
+) -> Result<(), BackendError> {
+    if !*first {
+        out.write_all(b",")?;
+    }
+    *first = false;
+    write!(out, "{value}")?;
+    Ok(())
+}
+
+/// Terminate a CSV row.
+fn end_row(out: &mut impl std::io::Write) -> Result<(), BackendError> {
+    out.write_all(b"\n")?;
+    Ok(())
+}
+
 impl CsvBackend {
     /// Creates a new `CsvBackend` instance.
     ///
@@ -47,17 +70,25 @@ impl CsvBackend {
         if data.data.is_empty() {
             return Ok(());
         }
+        let stdout = std::io::stdout();
+        let mut out = std::io::BufWriter::new(stdout.lock());
 
-        // Print header
-        let headers: Vec<String> = data.variables.iter().map(|v| v.name.clone()).collect();
-        println!("{}", headers.join(","));
+        // Header
+        let mut first = true;
+        data.variables
+            .iter()
+            .try_for_each(|v| write_value(&mut out, &v.name, &mut first))?;
+        end_row(&mut out)?;
 
-        // Print data
-        data.data.iter().for_each(|row| {
-            let values: Vec<String> = row.iter().map(|v| format!("{v}")).collect();
-            println!("{}", values.join(","));
-        });
+        // Data rows
+        data.data.iter().try_for_each(|row| {
+            let mut first = true;
+            row.iter()
+                .try_for_each(|v| write_value(&mut out, v, &mut first))?;
+            end_row(&mut out)
+        })?;
 
+        out.flush()?;
         Ok(())
     }
 
@@ -83,26 +114,40 @@ impl CsvBackend {
             None => return Err(missing_metadata("DC sweep parameter missing")),
         };
 
-        // Print header with sweep parameter(s)
-        let mut headers = vec![parameter.to_string()];
+        let stdout = std::io::stdout();
+        let mut out = std::io::BufWriter::new(stdout.lock());
+
+        // Header with sweep parameter(s)
+        let mut first = true;
+        write_value(&mut out, &parameter, &mut first)?;
         if let Some((second_parameter, _)) = second {
-            headers.push(second_parameter.to_string());
+            write_value(&mut out, &second_parameter, &mut first)?;
         }
-        headers.extend(data.variables.iter().map(|v| v.name.clone()));
-        println!("{}", headers.join(","));
+        data.variables
+            .iter()
+            .try_for_each(|v| write_value(&mut out, &v.name, &mut first))?;
+        end_row(&mut out)?;
 
-        // Print data with sweep values; points are outer-major, so the
-        // outer value repeats once per inner value.
+        // Data with sweep values; points are outer-major, so the outer
+        // value repeats once per inner value.
         let inner_len = second.map_or(1, |(_, values)| values.len().max(1));
-        data.data.iter().enumerate().for_each(|(i, row)| {
-            let mut values = vec![sweep_values.get(i / inner_len).unwrap_or(&0.0).to_string()];
+        data.data.iter().enumerate().try_for_each(|(i, row)| {
+            let mut first = true;
+            write_value(
+                &mut out,
+                sweep_values.get(i / inner_len).unwrap_or(&0.0),
+                &mut first,
+            )?;
             if let Some((_, inner_values)) = second {
-                values.push(inner_values.get(i % inner_len).unwrap_or(&0.0).to_string());
+                let inner = inner_values.get(i % inner_len).unwrap_or(&0.0);
+                write_value(&mut out, inner, &mut first)?;
             }
-            values.extend(row.iter().map(|v| format!("{v}")));
-            println!("{}", values.join(","));
-        });
+            row.iter()
+                .try_for_each(|v| write_value(&mut out, v, &mut first))?;
+            end_row(&mut out)
+        })?;
 
+        out.flush()?;
         Ok(())
     }
 
@@ -119,20 +164,27 @@ impl CsvBackend {
             None => return Err(missing_metadata("AC frequencies missing")),
         };
 
-        // Print header
-        let headers = std::iter::once("frequency".to_string())
-            .chain(data.variables.iter().map(|v| v.name.clone()))
-            .collect::<Vec<_>>();
-        println!("{}", headers.join(","));
+        let stdout = std::io::stdout();
+        let mut out = std::io::BufWriter::new(stdout.lock());
 
-        // Print data
-        data.data.iter().enumerate().for_each(|(i, row)| {
-            let values = std::iter::once(format!("{}", frequencies[i]))
-                .chain(row.iter().map(|v| format!("{v}")))
-                .collect::<Vec<_>>();
-            println!("{}", values.join(","));
-        });
+        // Header
+        let mut first = true;
+        write_value(&mut out, &"frequency", &mut first)?;
+        data.variables
+            .iter()
+            .try_for_each(|v| write_value(&mut out, &v.name, &mut first))?;
+        end_row(&mut out)?;
 
+        // Data rows (frequency first)
+        data.data.iter().enumerate().try_for_each(|(i, row)| {
+            let mut first = true;
+            write_value(&mut out, &frequencies[i], &mut first)?;
+            row.iter()
+                .try_for_each(|v| write_value(&mut out, v, &mut first))?;
+            end_row(&mut out)
+        })?;
+
+        out.flush()?;
         Ok(())
     }
 
@@ -149,20 +201,27 @@ impl CsvBackend {
             None => return Err(missing_metadata("TRAN time points missing")),
         };
 
-        // Print header
-        let headers = std::iter::once("time".to_string())
-            .chain(data.variables.iter().map(|v| v.name.clone()))
-            .collect::<Vec<_>>();
-        println!("{}", headers.join(","));
+        let stdout = std::io::stdout();
+        let mut out = std::io::BufWriter::new(stdout.lock());
 
-        // Print data
-        data.data.iter().enumerate().for_each(|(i, row)| {
-            let values = std::iter::once(format!("{}", time_points[i]))
-                .chain(row.iter().map(|v| format!("{v}")))
-                .collect::<Vec<_>>();
-            println!("{}", values.join(","));
-        });
+        // Header
+        let mut first = true;
+        write_value(&mut out, &"time", &mut first)?;
+        data.variables
+            .iter()
+            .try_for_each(|v| write_value(&mut out, &v.name, &mut first))?;
+        end_row(&mut out)?;
 
+        // Data rows (time first)
+        data.data.iter().enumerate().try_for_each(|(i, row)| {
+            let mut first = true;
+            write_value(&mut out, &time_points[i], &mut first)?;
+            row.iter()
+                .try_for_each(|v| write_value(&mut out, v, &mut first))?;
+            end_row(&mut out)
+        })?;
+
+        out.flush()?;
         Ok(())
     }
 }

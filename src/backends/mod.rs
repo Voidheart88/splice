@@ -54,15 +54,15 @@ impl From<DrawingAreaErrorKind<std::io::Error>> for BackendError {
     }
 }
 
-impl From<rmp_serde::encode::Error> for BackendError {
-    fn from(err: rmp_serde::encode::Error) -> Self {
-        Self::MessagePackEncodeError(err.to_string())
-    }
-}
-
 impl From<std::io::Error> for BackendError {
     fn from(err: std::io::Error) -> Self {
         Self::IoError(err.to_string())
+    }
+}
+
+impl From<rmp_serde::encode::Error> for BackendError {
+    fn from(err: rmp_serde::encode::Error) -> Self {
+        Self::MessagePackEncodeError(err.to_string())
     }
 }
 

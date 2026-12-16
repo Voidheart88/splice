@@ -501,15 +501,15 @@ impl Element {
     ///
     /// This is the Newton hot path: models that share work between the
     /// Jacobian (triples) and the companion currents (pairs) evaluate it only
-    /// once and hand both parts back together. `temp` is the circuit
-    /// temperature in kelvin (model exponentials use `Vt = k·T/q`).
-    pub(crate) fn get_nonlinear_stamps(&self, x_vec: &[Numeric], temp: Numeric) -> Option<Stamps> {
+    /// once and hand both parts back together. `vt` is the thermal voltage
+    /// `k·T/q` of the circuit temperature.
+    pub(crate) fn get_nonlinear_stamps(&self, x_vec: &[Numeric], vt: Numeric) -> Option<Stamps> {
         match self {
-            Self::Diode(ele) => Some(Stamps::new(ele.nonlinear_stamps(x_vec, temp))),
-            Self::Mos0(ele) => Some(Stamps::new(ele.nonlinear_stamps(x_vec, temp))),
-            Self::Bjt0(ele) => Some(Stamps::new(ele.nonlinear_stamps(x_vec, temp))),
-            Self::Bjt1(ele) => Some(Stamps::new(ele.nonlinear_stamps(x_vec, temp))),
-            Self::Jfet0(ele) => Some(Stamps::new(ele.nonlinear_stamps(x_vec, temp))),
+            Self::Diode(ele) => Some(Stamps::new(ele.nonlinear_stamps(x_vec, vt))),
+            Self::Mos0(ele) => Some(Stamps::new(ele.nonlinear_stamps(x_vec, vt))),
+            Self::Bjt0(ele) => Some(Stamps::new(ele.nonlinear_stamps(x_vec, vt))),
+            Self::Bjt1(ele) => Some(Stamps::new(ele.nonlinear_stamps(x_vec, vt))),
+            Self::Jfet0(ele) => Some(Stamps::new(ele.nonlinear_stamps(x_vec, vt))),
             Self::Sw(ele) => Some(Stamps::new(ele.nonlinear_stamps(x_vec))),
             Self::Csw(ele) => Some(Stamps::new(ele.nonlinear_stamps(x_vec))),
             _ => None,
@@ -521,16 +521,16 @@ impl Element {
     pub(crate) fn get_nonlinear_triples(
         &self,
         x_vec: &[Numeric],
-        temp: Numeric,
+        vt: Numeric,
     ) -> Option<Vec<(usize, usize, Numeric)>> {
-        self.get_nonlinear_stamps(x_vec, temp)
+        self.get_nonlinear_stamps(x_vec, vt)
             .map(|stamps| stamps.triples().to_vec())
     }
 
     /// Returns the nonlinear pairs of the element, if applicable.
     #[cfg(test)]
     pub(crate) fn get_nonlinear_pairs(&self, x_vec: &[Numeric]) -> Option<Vec<(usize, Numeric)>> {
-        self.get_nonlinear_stamps(x_vec, crate::spot::TEMP)
+        self.get_nonlinear_stamps(x_vec, crate::spot::UT)
             .map(|stamps| stamps.pairs().to_vec())
     }
 

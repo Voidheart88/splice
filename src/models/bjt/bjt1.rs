@@ -173,10 +173,9 @@ impl Bjt1Bundle {
     }
 
     /// Evaluate the Gummel-Poon equations for NPN-normalized junction
-    /// voltages. `temp` is the circuit temperature in kelvin.
-    fn evaluate(&self, v_be: Numeric, v_bc: Numeric, temp: Numeric) -> GpEvaluation {
+    /// voltages. `vt` is the thermal voltage `k·T/q`.
+    fn evaluate(&self, v_be: Numeric, v_bc: Numeric, vt: Numeric) -> GpEvaluation {
         let o = &self.value;
-        let vt = KB * temp / ELE_CHRG;
         let vt_f = o.n * vt;
         let vt_r = o.nr * vt;
 
@@ -236,7 +235,7 @@ impl Bjt1Bundle {
     pub(super) fn terminal_model(
         &self,
         x_vec: &[Numeric],
-        temp: Numeric,
+        vt: Numeric,
     ) -> ([Numeric; 3], [[Numeric; 3]; 3], [Numeric; 3]) {
         let sign = self.value.transistor_type.sign();
         let node_v = |node: Option<usize>| node.map_or_else(Numeric::zero, |idx| x_vec[idx]);
@@ -246,7 +245,7 @@ impl Bjt1Bundle {
             node_v(self.e_idx()),
         );
 
-        let gp = self.evaluate((v_b - v_e) * sign, (v_b - v_c) * sign, temp);
+        let gp = self.evaluate((v_b - v_e) * sign, (v_b - v_c) * sign, vt);
 
         let i_b = gp.i_b * sign;
         let i_c = gp.i_c * sign;
@@ -350,14 +349,14 @@ impl Bjt1Bundle {
     /// Returns the Jacobian and companion-current stamps from one evaluation.
     ///
     /// This is the Newton hot path: the Gummel-Poon equations are evaluated
-    /// once for both the matrix and the right-hand side. `temp` is the
-    /// circuit temperature in kelvin.
+    /// once for both the matrix and the right-hand side. `vt` is the thermal
+    /// voltage `k·T/q`.
     pub fn nonlinear_stamps(
         &self,
         x_vec: &[Numeric],
-        temp: Numeric,
+        vt: Numeric,
     ) -> (Triples<Numeric, 16>, Pairs<Numeric, 3>) {
-        let (currents, jac, v) = self.terminal_model(x_vec, temp);
+        let (currents, jac, v) = self.terminal_model(x_vec, vt);
         let ieq = std::array::from_fn(|row| {
             currents[row] - (0..3).map(|col| jac[row][col] * v[col]).sum::<Numeric>()
         });
@@ -370,12 +369,12 @@ impl Bjt1Bundle {
 
     /// Returns the Newton-Raphson Jacobian stamps (Gummel-Poon).
     pub fn triples(&self, x_vec: &[Numeric]) -> Triples<Numeric, 16> {
-        self.nonlinear_stamps(x_vec, TEMP).0
+        self.nonlinear_stamps(x_vec, UT).0
     }
 
     /// Returns the Newton-Raphson RHS companion currents (Gummel-Poon).
     pub fn pairs(&self, x_vec: &[Numeric]) -> Pairs<Numeric, 3> {
-        self.nonlinear_stamps(x_vec, TEMP).1
+        self.nonlinear_stamps(x_vec, UT).1
     }
 }
 

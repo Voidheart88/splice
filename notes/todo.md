@@ -518,7 +518,19 @@ rejects new markers, so open work is tracked here instead.
   iterations (measured via `SPLICE_PROFILE_NEWTON`). Better convergence
   (line search, initial guess, or limiting) would cut both runtime and
   allocations proportionally.
-- [x] **Own sparse matrix solver** - DONE (v0.6.12 + Phase 2): `SpliceSolver`
+- [ ] **Supernodal LU (KLU-style) for SpliceSolver** - group columns into
+  dense supernodes and use BLAS-2/3 panels instead of the column-by-column
+  GP kernel. Could land as a separate solver variant so both stay
+  comparable. Expect modest gains on very sparse ladders (1-3 nnz/column,
+  few supernodes) and large gains on circuits with dense fill clusters
+  (supply/ground rails). Partial pivoting needs threshold pivoting within
+  the panel.
+- [ ] **MOSFET capacitance correctness/perf pass** - `mos0::triples_from`
+  computes and stamps junction capacitances on every Newton iteration,
+  including DC OP (where capacitors are open), and there are no
+  time-variant companion stamps for MOS capacitances. Needs a correctness
+  review (DC: no C stamps; transient: C/dt companion; AC: jωC) and
+  gating per analysis type - also removes powf-heavy work from the hot loop.- [x] **Own sparse matrix solver** - DONE (v0.6.12 + Phase 2): `SpliceSolver`
   implements the `Solver` trait with AMD ordering, elimination tree and a
   Gilbert-Peierls sparse left-looking LU kernel with partial pivoting (real +
   complex, original-row storage with lazy `pinv` re-interpretation). Zero
