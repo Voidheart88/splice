@@ -24,11 +24,7 @@ criterion_group!(
     bench_resistor_ladder,
 );
 
-criterion_group!(
-    hashmap_benches,
-    bench_hashmap_insert,
-    bench_hashmap_get_mut,
-);
+criterion_group!(hashmap_benches, bench_hashmap_insert, bench_hashmap_get_mut,);
 
 criterion_group!(model_benches, models_benchmark_group,);
 

@@ -20,6 +20,7 @@ use crate::cli::CliError::NoPathGiven;
 use crate::error::SpliceError;
 use crate::frontends::spice::{ModelParams, SubCircuit};
 use crate::models::*;
+use crate::models::variable_utils::VariableBuilder;
 use crate::sim::commands::SimulationCommand;
 use crate::sim::options::SimulationOption;
 use crate::solver::Solvers;
@@ -291,8 +292,7 @@ pub(crate) fn get_variable(
     variables: &mut Vec<Variable>,
     var_map: &mut HashMap<Arc<str>, usize>,
 ) -> Option<Variable> {
-    crate::models::variable_utils::VariableBuilder::with_index(variables.len())
-        .get_or_create(inp, unit, var_map, variables)
+    VariableBuilder::with_index(variables.len()).get_or_create(inp, unit, var_map, variables)
 }
 
 /// Public function to create a Simulation from SPICE code for benchmarking

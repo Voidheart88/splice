@@ -10,6 +10,7 @@ use miette::Result;
 use crate::backends::Backend;
 use crate::cli::{Cli, Command};
 use crate::frontends::Frontend;
+use crate::network::network_loop;
 use crate::prelude::*;
 
 /// Run the Splice CLI.
@@ -25,7 +26,7 @@ pub fn run() -> Result<()> {
     // The network server loop runs forever and is selected explicitly via
     // the `serve` subcommand.
     if cli.command == Some(Command::Serve) {
-        crate::network::network_loop(cli.solver);
+        network_loop(cli.solver);
         return Ok(());
     }
 
