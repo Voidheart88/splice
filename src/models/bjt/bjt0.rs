@@ -561,10 +561,8 @@ impl Bjt0Bundle {
     ///
     /// The simplified hybrid-π model derives parameters from currents.
     pub fn small_signal_params(&self, v_ce: Numeric, i_c: Numeric, i_b: Numeric) -> BJTACParams {
-        const VT: Numeric = 0.026; // Thermal voltage
-
-        let gm = i_c / VT;
-        let gpi = i_b / VT; // or gm / beta
+        let gm = i_c / UT;
+        let gpi = i_b / UT; // or gm / beta
 
         // Use forward Early voltage for normal operation (V_ce > 0)
         // Use reverse Early voltage for inverse operation (V_ce < 0)

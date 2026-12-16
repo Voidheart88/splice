@@ -13,8 +13,6 @@ use crate::models::triples::Triples;
 use crate::spot::*;
 use num::Zero;
 
-const UT: Numeric = 0.026; // Thermal voltage at 300K
-
 /// JFET evaluation at one bias point: terminal voltages, channel current and
 /// gate junction diode terms from a single computation.
 #[derive(Debug, Clone, Copy)]

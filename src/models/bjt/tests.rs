@@ -3,6 +3,7 @@ use super::bjt1::Bjt1Options;
 use super::*;
 use crate::models::{Pairs, Triples, Unit, Variable};
 use crate::spot::Numeric;
+use crate::spot::UT;
 
 use std::sync::Arc;
 
@@ -300,12 +301,11 @@ fn test_bjt0_small_signal_params() {
     let params = bjt.small_signal_params(5.0, i_c, i_b);
 
     // Then: gm, gpi, and go are computed correctly
-    // gm = i_c / VT = 1e-3 / 0.026 ≈ 38.46 mS
-    // gpi = i_b / VT = 10e-6 / 0.026 ≈ 384.6 uS
+    // gm = i_c / UT ≈ 39.6 mS
+    // gpi = i_b / UT ≈ 396 uS
     // go = i_c / VA = 1e-3 / 100 = 10 uS
-    const VT: Numeric = 0.026;
-    let expected_gm = i_c / VT;
-    let expected_gpi = i_b / VT;
+    let expected_gm = i_c / UT;
+    let expected_gpi = i_b / UT;
     let expected_go = i_c / 100.0; // default early_voltage
 
     assert!((params.gm - expected_gm).abs() < 1e-6);

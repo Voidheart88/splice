@@ -4,6 +4,7 @@ use num::{Complex, Zero};
 
 use super::super::*;
 use crate::frontends::spice::ModelParams;
+use crate::spot::UT;
 
 /// Maximum Jacobian entries of one MOSFET: 3 channel blocks x 4 plus 5
 /// capacitance blocks x 4.
@@ -884,7 +885,7 @@ impl Mos0Bundle {
         let (i_ds, g_ds, g_m, g_mb) = (eval.i_ds, eval.g_ds, eval.g_m, eval.g_mb);
 
         // Junction diode currents (bulk-drain and bulk-source)
-        let vt = 0.026; // Thermal voltage
+        let vt = UT;
         let is = opts.is.unwrap_or(1e-14);
 
         let (i_bd, g_bd) = if is > 0.0 && v_bd > -5.0 * vt {
