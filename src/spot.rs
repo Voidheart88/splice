@@ -115,10 +115,6 @@ pub(crate) const ADAPTIVE_MAX_GROWTH_FACTOR: Numeric = 2.0;
 #[doc(hidden)]
 pub(crate) const ADAPTIVE_MIN_GROWTH_FACTOR: Numeric = 0.5;
 
-/// Default threshold for solver selection (number of variables)
-#[doc(hidden)]
-pub const SOLVER_SELECTION_THRESHOLD: usize = 50;
-
 /// Pivot-magnitude threshold below which a column counts as singular.
 ///
 /// Compared against the partial-pivot magnitude; a column whose largest

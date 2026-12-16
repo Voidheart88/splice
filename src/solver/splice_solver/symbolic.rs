@@ -24,11 +24,11 @@ pub struct SymbolicAnalysis {
     /// column `k` in the permuted matrix. AMD ordering minimizes fill.
     pub q: Vec<usize>,
     /// Elimination tree: `parent[i]` = next node in column `i`'s dependency
-    /// chain. `-1` for roots. Foundation of the sparse left-looking solve.
+    /// chain. `-1` for roots.
     ///
-    /// Computed and tested, but the numeric kernel does not exploit it yet
-    /// (see `notes/sparse-lu-design.md`).
-    #[allow(dead_code)]
+    /// Test-only for now: the numeric kernel does not exploit it yet (see
+    /// `notes/sparse-lu-design.md`).
+    #[cfg(test)]
     pub parent: Vec<isize>,
     /// Number of nonzeros in L (upper bound from symbolic analysis).
     pub lnz: usize,
@@ -50,7 +50,9 @@ impl SymbolicAnalysis {
         // Step 1: AMD ordering on the symmetric pattern (A + A^T).
         let q = Self::amd_ordering(n, col_ptr, row_idx);
 
-        // Step 2: Elimination tree of the permuted matrix.
+        // Step 2: Elimination tree of the permuted matrix (test-only: the
+        // numeric kernel does not exploit it yet).
+        #[cfg(test)]
         let parent = Self::elimination_tree(n, col_ptr, row_idx, &q);
 
         // Step 3: Column counts (bounds for L/U storage).
@@ -58,6 +60,7 @@ impl SymbolicAnalysis {
 
         Ok(Self {
             q,
+            #[cfg(test)]
             parent,
             lnz,
             unz,
@@ -115,6 +118,9 @@ impl SymbolicAnalysis {
     /// permuted matrix, following Davis, Section 4.2: for each column `k`,
     /// walk from each upper-triangular entry `i < k` up the ancestor chain,
     /// linking unparented nodes to `k`. Path compression keeps it O(nnz).
+    ///
+    /// Test-only: the numeric kernel does not use the etree yet.
+    #[cfg(test)]
     fn elimination_tree(n: usize, col_ptr: &[usize], row_idx: &[usize], q: &[usize]) -> Vec<isize> {
         let mut parent = vec![-1isize; n];
         let mut ancestor = vec![-1isize; n];
@@ -179,6 +185,7 @@ fn lower_column_count(
 /// Link one upper-triangular entry's ancestor chain into column `k`.
 ///
 /// Entries at or below the diagonal in permuted indices are skipped.
+#[cfg(test)]
 fn link_entry(
     parent: &mut [isize],
     ancestor: &mut [isize],
@@ -197,6 +204,7 @@ fn link_entry(
 /// Path compression: every visited node's ancestor pointer is redirected
 /// to `k`, so later walks terminate early. Unparented nodes get
 /// `parent = k`.
+#[cfg(test)]
 fn link_ancestors(parent: &mut [isize], ancestor: &mut [isize], start: usize, k: usize) {
     let mut r = start;
     while r != usize::MAX && r < k {
