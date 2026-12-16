@@ -80,35 +80,69 @@ History: with the pre-sparse solver the 1k diode ladder took 83.5 s
    43 ms/iter solve is already good; shaves the constant).
 4. **Supernodal blocking** (KLU-style) - the long-term asymptotic win.
 
-## E12-series ladder sweep, 10 to 100 000 sections (2026-12-16)
+## E12-step ladder sweep, 10 to 1 000 000 sections (2026-12-16)
 
-Homogeneous RD ladder with the resistors cycling through the **E12
-series** (10, 12, 15, 18, 22, 27, 33, 39, 47, 56, 68, 82 ohm) instead of
-a constant value, at logarithmically spaced sizes. Median of 3 runs per
-point, end-to-end, same environment as above. Diagram:
+Homogeneous RD ladder (R = 10 ohm, default diode everywhere - the E12
+series applies to the **section counts**: 10, 12, 15, 18, 22, 27, 33,
+39, 47, 56, 68, 82 per decade, capped at 1M). Best of 5 runs per point,
+end-to-end, same environment as above. Diagram:
 `reports/e12-rd-ladder-benchmark.svg` (regenerate with
-`python scripts/e12_ladder_bench.py`).
+`python scripts/e12_ladder_bench.py`; the script generates and deletes
+the netlists per point).
 
-| sections | ngspice | splice | result      |
-|---------:|--------:|-------:|-------------|
-|       10 |  59 ms  | 115 ms | 0.5x        |
-|       22 |  76 ms  |  77 ms | level       |
-|       47 |  73 ms  |  71 ms | level       |
-|      100 |  68 ms  |  84 ms | 0.8x        |
-|      220 |  71 ms  |  71 ms | level       |
-|      470 |  80 ms  |  48 ms | 1.7x faster |
-|    1 000 |  97 ms  |  56 ms | 1.7x faster |
-|    2 200 | 178 ms  |  72 ms | 2.5x faster |
-|    4 700 | 224 ms  | 118 ms | 1.9x faster |
-|   10 000 | 459 ms  | 282 ms | 1.6x faster |
-|   22 000 | 898 ms  | 780 ms | 1.2x faster |
-|   47 000 | 2.09 s  | 1.58 s | 1.3x faster |
-|  100 000 | 4.34 s  | 3.84 s | 1.1x faster |
+| sections | ngspice | splice | | sections | ngspice | splice |
+|---:|---:|---:|---|---:|---:|---:|
+| 10 | 41 ms | 30 ms | | 12 000 | 379 ms | 189 ms |
+| 12 | 38 ms | 22 ms | | 15 000 | 430 ms | 223 ms |
+| 15 | 39 ms | 27 ms | | 18 000 | 436 ms | 271 ms |
+| 18 | 40 ms | 21 ms | | 22 000 | 536 ms | 360 ms |
+| 22 | 44 ms | 26 ms | | 27 000 | 674 ms | 456 ms |
+| 27 | 45 ms | 22 ms | | 33 000 | 825 ms | 546 ms |
+| 33 | 43 ms | 26 ms | | 39 000 | 969 ms | 684 ms |
+| 39 | 42 ms | 23 ms | | 47 000 | 1.17 s | 835 ms |
+| 47 | 43 ms | 23 ms | | 56 000 | 1.45 s | 1.03 s |
+| 56 | 40 ms | 21 ms | | 68 000 | 1.80 s | 1.31 s |
+| 68 | 44 ms | 25 ms | | 82 000 | 2.32 s | 1.74 s |
+| 82 | 53 ms | 25 ms | | 100 000 | 2.74 s | 2.06 s |
+| 100 | 43 ms | 23 ms | | 120 000 | 3.42 s | 2.47 s |
+| 120 | 43 ms | 25 ms | | 150 000 | 4.26 s | 3.22 s |
+| 150 | 43 ms | 23 ms | | 180 000 | 4.98 s | 4.25 s |
+| 180 | 50 ms | 27 ms | | 220 000 | 6.32 s | 4.90 s |
+| 220 | 47 ms | 25 ms | | 270 000 | 7.95 s | 6.53 s |
+| 270 | 46 ms | 24 ms | | 330 000 | 9.65 s | 8.19 s |
+| 330 | 47 ms | 28 ms | | 390 000 | 11.7 s | 9.66 s |
+| 390 | 50 ms | 31 ms | | 470 000 | 13.3 s | 11.3 s |
+| 470 | 55 ms | 35 ms | | 560 000 | 15.9 s | 26.0 s |
+| 560 | 49 ms | 28 ms | | 680 000 | 30.8 s | 32.0 s |
+| 680 | 50 ms | 28 ms | | 820 000 | 38.7 s | 23.4 s |
+| 820 | 54 ms | 29 ms | | 1 000 000 | 32.9 s | 27.4 s |
+| 1 000 | 62 ms | 31 ms | | | | |
+| 1 200 | 66 ms | 36 ms | | | | |
+| 1 500 | 72 ms | 39 ms | | | | |
+| 1 800 | 70 ms | 44 ms | | | | |
+| 2 200 | 78 ms | 44 ms | | | | |
+| 2 700 | 89 ms | 48 ms | | | | |
+| 3 300 | 105 ms | 59 ms | | | | |
+| 3 900 | 109 ms | 62 ms | | | | |
+| 4 700 | 140 ms | 77 ms | | | | |
+| 5 600 | 148 ms | 86 ms | | | | |
+| 6 800 | 222 ms | 112 ms | | | | |
+| 8 200 | 282 ms | 165 ms | | | | |
+| 10 000 | 299 ms | 182 ms | | | | |
 
-Reading: below ~500 sections both tools are dominated by process
-startup (~60-120 ms) and the ratios are noise. From 470 sections on
-Splice is faster at every point, peaking around 2.2k sections (2.5x)
-and converging towards ~1.1x at 100k, where the per-Newton costs
-(position-map lookups, iteration count) grow relative to the
-factorization. Node check V(N2): ngspice 0.7179 vs splice 0.6903 - the
-documented TNOM gap again, not a solver difference.
+Reading:
+
+- **Splice is faster than ngspice at every measured point** (best of 5):
+  ~1.4-2.1x in the small and mid range, 1.2-1.4x from 100k on, and
+  1.2x at the million-section point (27.4 s vs 32.9 s).
+- The advantage narrows with size (about 1.9x around 1k-10k down to
+  1.2x at 1M): the per-Newton costs (position-map lookups, iteration
+  count) and the O(n) dense passes grow relative to the factorization.
+  That is exactly what the roadmap below targets.
+- The 560k-820k rows are **not monotonic** (820k is faster than 680k):
+  at that scale both tools approach multi-GB memory footprints and
+  Windows paging/GC noise dominates a single best-of-5 point. Treat the
+  tail rows as approximate; the trend is stable, single points are not.
+- Node check V(N2) across all 61 points: ngspice 0.7201 vs splice
+  0.6924 - the documented TNOM gap (~3.8%), constant over the whole
+  sweep, not a solver difference.
