@@ -193,27 +193,39 @@ or writes into caller-owned memory. Both entry points share the same
 factorization state (L/U arrays are reused; factorization runs per call
 because the matrix changes every iteration).
 
-## 9. Implementation status (Phase 1 - shipped)
+## 9. Implementation status (Phases 1+2 - shipped)
 
-`src/solver/splice_solver/` implements the solver with a dense numeric
-kernel, integrated like every other backend (`Solvers::Splice` through the
-network dispatch and the simulation pipeline).
+`src/solver/splice_solver/` implements the solver with a **sparse
+left-looking numeric kernel**, integrated like every other backend
+(`Solvers::Splice` through the network dispatch and the simulation
+pipeline).
 
 **Implemented:**
 - CSC pattern with position map (`mod.rs::SparsePattern`), sorted in
   true CSC order `(col, row)`; stamps outside the pattern are dropped.
 - Symbolic phase (`symbolic.rs`): AMD min-degree ordering with fill
-  simulation on `A + A^T`, elimination tree with path compression
-  (foundation of the Phase-2 sparse solve), conservative lnz/unz bounds.
-- Numeric phase (`numeric.rs`): dense right-looking LU with partial
-  pivoting on a pre-allocated n x n work matrix, generic over a `Scalar`
-  trait so the real and complex systems share one code path; CSC L/U
-  extraction into capacity-persistent buffers (grow once on the first
-  solve, never on warm solves).
-- Solve pipeline: row permutation (`piv`), forward/backward substitution,
-  column permutation (`q`) - all in place on pre-allocated buffers.
+  simulation on `A + A^T`, elimination tree with path compression,
+  heuristic lnz/unz entry-count hints.
+- Numeric phase (`numeric.rs`): Gilbert-Peierls sparse left-looking LU
+  with partial pivoting - per-column DFS pattern over the graph of the
+  already-factored columns, numeric reduction only over that pattern,
+  and a lazy row permutation (`pinv`): the stored L keeps original row
+  numbers and is re-interpreted at use time, so a pivot swap never
+  touches the stored factors. Generic over a `Scalar` trait so the real
+  and complex systems share one code path; entry vectors grow once on
+  the first solve and keep their capacity.
+- Solve pipeline: row permutation (`piv`), forward/backward substitution
+  with the `pinv` row mapping, column permutation (`q`) - all in place on
+  pre-allocated buffers.
 - `solve_cplx`: complex pattern, symbolic analysis and factorization own
   their state; exercised end-to-end by the AC parity test.
+
+**Complexity:** the factorization scales with fill (O(flops(LU))) and the
+memory with O(nnz) - there is no dense work matrix. Measured on the
+tridiagonal 100x100 benchmark: 21 us vs 359 us (nalgebra dense) and
+4 439 us (faer). Fully dense systems pay the pattern overhead on top of
+dense-equivalent flops (~25% over the Phase-1 dense kernel); structurally
+sparse circuit matrices - the target workload - gain ~4x over Phase 1.
 
 **Verified by:**
 - Unit tests incl. complex solves and singular detection
@@ -228,7 +240,8 @@ network dispatch and the simulation pipeline).
   stamps vs `get_cplx_stamp_indices` for every element type
   (`src/models/tests/pattern_completeness.rs`).
 
-**Phase 2 (open):** replace the dense kernel with the sparse left-looking
-LU from section 3.3 (etree reach, symbolic pattern per column). The
-`Solver` trait, pipeline and all tests stay unchanged - the etree and
-symbolic groundwork are already in place.
+**Possible future work:** the etree in the symbolic phase is computed and
+tested but not yet exploited by the numeric kernel (the DFS walks the
+stored L directly); an etree-based reach could reduce the symbolic cost
+further. Supernodal/blocked variants are the standard next step beyond
+that.

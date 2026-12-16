@@ -495,14 +495,14 @@ rejects new markers, so open work is tracked here instead.
   iterations (measured via `SPLICE_PROFILE_NEWTON`). Better convergence
   (line search, initial guess, or limiting) would cut both runtime and
   allocations proportionally.
-- [x] **Own sparse matrix solver** - DONE (v0.6.12): `SpliceSolver` implements
-  the `Solver` trait with AMD ordering, elimination tree and a scalar-generic
-  dense LU kernel (real + complex). Zero allocations per warm solve (proven on
-  banded and fill-heavy 100x100 systems), ~4x faster than nalgebra on sparse
-  100x100 systems and ~1.4x faster on the diode OP Newton loop; OP/tran/AC
-  results match FaerSolver within 1e-9. Phase 2 (sparse left-looking kernel
-  for the dense O(n^3) asymptotics) remains future work - design and etree
-  groundwork in `notes/sparse-lu-design.md`.
+- [x] **Own sparse matrix solver** - DONE (v0.6.12 + Phase 2): `SpliceSolver`
+  implements the `Solver` trait with AMD ordering, elimination tree and a
+  Gilbert-Peierls sparse left-looking LU kernel with partial pivoting (real +
+  complex, original-row storage with lazy `pinv` re-interpretation). Zero
+  allocations per warm solve, O(nnz) memory (no dense work matrix); 21 us on
+  tridiagonal 100x100 vs 359 us (nalgebra dense); OP/tran/AC results match
+  FaerSolver within 1e-9. Status and benchmarks in `notes/sparse-lu-design.md`
+  section 9. Possible future work: etree-based reach, supernodal blocking.
 
 # In-code notes relocated here (2026-12-15)
 

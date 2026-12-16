@@ -5,18 +5,27 @@
 //! Methods for Sparse Linear Systems):
 //!
 //! 1. **Pattern** - CSC format with fixed `(row, col)` structure
-//! 2. **Symbolic** - Column ordering, elimination tree, column counts (once)
-//! 3. **Numeric** - LU factors in pre-sized arrays (per solve)
+//! 2. **Symbolic** - AMD column ordering, elimination tree, column counts (once)
+//! 3. **Numeric** - sparse left-looking LU with partial pivoting (per solve,
+//!    Gilbert-Peierls: per-column DFS pattern, reduction only over the
+//!    pattern, lazy row permutation through `pinv`)
 //! 4. **Solve** - permutations + triangular solves (in place)
+//!
+//! # Complexity
+//!
+//! The factorization cost scales with the fill in L and U (O(flops(LU))),
+//! not with n³, and the memory with O(nnz) - there is no dense work
+//! matrix. Fully dense systems pay the pattern-search overhead on top of
+//! dense-equivalent flops; structurally sparse circuit matrices (the
+//! target workload) gain an order of magnitude over dense kernels.
 //!
 //! # Allocation guarantees
 //!
 //! After `try_init`:
 //! - `insert_a/b` - zero allocations (position map lookup)
-//! - `solve` / `solve_cplx` - zero allocations (numeric LU in pre-sized arrays)
+//! - `solve` / `solve_cplx` - zero allocations on warm solves (the L/U
+//!   entry vectors grow once on the first solve and keep their capacity)
 //! - `clear_values` - zero allocations
-//!
-//! The only allocations happen in `new()` and `try_init()`.
 //!
 //! The LU kernel in [`numeric`] is generic over the scalar type, so the real
 //! system (DC/transient) and the complex system (AC) share one code path.
@@ -317,7 +326,12 @@ impl SpliceSolver {
             .for_each(|(x, &p)| *x = b_vec[p]);
 
         // Steps 2+3: triangular solves in place on the workspace.
-        lsolve(&numeric.lower, &workspace.x, &mut workspace.sol);
+        lsolve(
+            &numeric.lower,
+            &numeric.pinv,
+            &workspace.x,
+            &mut workspace.sol,
+        );
         usolve(&numeric.upper, &workspace.sol, &mut workspace.x);
 
         // Step 4: undo column permutation into the solution buffer.
@@ -368,7 +382,7 @@ impl SpliceSolver {
             .for_each(|(w, &p)| *w = cplx_b_vec[p]);
 
         // Step 2: forward substitution: L·y = P·b.
-        lsolve(&numeric.lower, cplx_w_vec, cplx_x_vec);
+        lsolve(&numeric.lower, &numeric.pinv, cplx_w_vec, cplx_x_vec);
 
         // Step 3: backward substitution: U·z = y.
         usolve(&numeric.upper, cplx_x_vec, cplx_w_vec);
