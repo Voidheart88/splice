@@ -4,11 +4,11 @@
 Runtime is measured for all circuit types. Accuracy is the maximum absolute
 node-voltage deviation from ngspice and is only meaningful for operating-point
 analyses (R, RD, Checkerboard); diode circuits are compared at matching
-temperature (Splice defaults to 20 degC, ngspice to 27 degC).
+temperature (both simulators default to 27 degC).
 
 Outputs:
-- notes/runtime_comparison.png
-- notes/accuracy_comparison.png
+- reports/runtime_comparison.svg
+- reports/accuracy_comparison.svg
 """
 
 import math
@@ -204,8 +204,10 @@ def main():
         axis.legend()
     figure.suptitle("Runtime: Splice vs ngspice (single run per point)")
     figure.tight_layout()
-    runtime_path = REPO_ROOT / "notes" / "runtime_comparison.png"
-    figure.savefig(runtime_path, dpi=150)
+    output_dir = REPO_ROOT / "reports"
+    output_dir.mkdir(exist_ok=True)
+    runtime_path = output_dir / "runtime_comparison.svg"
+    figure.savefig(runtime_path)
 
     # Accuracy plot: max node-voltage deviation from ngspice
     figure, axis = plt.subplots(figsize=(8, 5))
@@ -221,8 +223,8 @@ def main():
     axis.grid(True, which="both", alpha=0.3)
     axis.legend()
     figure.tight_layout()
-    accuracy_path = REPO_ROOT / "notes" / "accuracy_comparison.png"
-    figure.savefig(accuracy_path, dpi=150)
+    accuracy_path = output_dir / "accuracy_comparison.svg"
+    figure.savefig(accuracy_path)
 
     print(f"\nWrote {runtime_path}")
     print(f"Wrote {accuracy_path}")

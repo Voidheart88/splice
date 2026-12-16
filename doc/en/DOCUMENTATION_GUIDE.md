@@ -51,6 +51,30 @@ Conventions:
 - **No TODO/FIXME markers** in docstrings - `scripts/ci.py` rejects them;
   track open work in `notes/todo.md` instead.
 
+## Keeping Documentation Actual
+
+Docs go stale when notes pile up faster than they are retired. The rules:
+
+1. **One home per fact.**
+   - *What changed* -> `changelog.md` (per release, never rewritten)
+   - *Where we are now* -> `doc/en/PROJECT_STATUS.md`
+   - *What is next* -> `notes/todo.md` (the single backlog)
+   - *Why a design looks like it does* -> design docs (`notes/sparse-lu-design.md`,
+     `doc/en/architecture.md`)
+   - *What we measured* -> dated records (`notes/ngspice-comparison-YYYY-MM-DD.md`)
+2. **Notes are ephemeral by default.** Every note in `notes/` is indexed in
+   `notes/README.md`; when its work lands it moves to `notes/archive/` and stops
+   being maintained. Never leave a note that "might still be useful" unindexed.
+3. **Records are dated, not updated.** A benchmark or analysis record keeps its
+   date in the file name; a newer run supersedes it instead of editing it.
+4. **Scripts document themselves.** `scripts/README.md` lists every script with
+   purpose and status; remove or fix scripts that no longer run instead of
+   leaving them.
+5. **Review before release.** The release checklist re-checks `notes/README.md`,
+   `PROJECT_STATUS.md` and `scripts/README.md` for stale claims.
+6. **Generated output is not documentation.** Plots, reports and netlists go to
+   `reports/` (gitignored). Diagrams are committed as SVG, never PNG.
+
 ## The Typst Manual
 
 ```bash

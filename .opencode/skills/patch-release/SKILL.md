@@ -8,15 +8,20 @@ description: Step-by-step checklist and verification gates for preparing a Splic
 Execute these steps in order before finalizing a patch release on `master`:
 
 ## 1. Pre-Release Quality & CI Gates
-1. Ensure the working tree contains only intended changes and protected files (`scripts/ci.py`, `justfile`) are untouched:
+1. Documentation review (see "Keeping Documentation Actual" in
+   `doc/en/DOCUMENTATION_GUIDE.md`):
+   - `notes/README.md`: is every active note still true? Archive landed work.
+   - `doc/en/PROJECT_STATUS.md`: version and feature status current?
+   - `scripts/README.md`: any script that no longer runs?
+2. Ensure the working tree contains only intended changes and protected files (`scripts/ci.py`, `justfile`) are untouched:
    `git status` and `git diff -- scripts/ci.py justfile`
-2. Run formatting, strict nursery Clippy lints, and the full test suite:
+3. Run formatting, strict nursery Clippy lints, and the full test suite:
    `just check` (runs `cargo fmt`, `cargo clippy --all-targets --all-features -- -D warnings -D clippy::nursery`, `cargo test`)
-3. Run the custom static quality gate:
+4. Run the custom static quality gate:
    `python3 scripts/ci.py src`
-4. Verify Rust API documentation builds cleanly:
+5. Verify Rust API documentation builds cleanly:
    `cargo doc --no-deps`
-5. If mutation kill tests were added or changed, verify docstrings:
+6. If mutation kill tests were added or changed, verify docstrings:
    `python3 scripts/mutants_report.py check-docs`
 
 ## 2. Bump Patch Version
