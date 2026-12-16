@@ -61,6 +61,9 @@ pub mod sim;
 pub mod solver;
 pub mod spot;
 
+// Crate-private common vocabulary
+pub(crate) mod prelude;
+
 // Re-export the minimal public API
 pub use api::*;
 pub use error::SpliceError;
@@ -77,11 +80,7 @@ pub use frontends::{Frontend, FrontendError};
 #[doc(hidden)]
 pub use models::Variable;
 
-use frontends::Simulation;
-use sim::PreparedSimulation;
-use sim::Simulator;
-use sim::simulation_result::SimulationResults;
-use solver::Solver;
+use crate::prelude::*;
 
 /// Run a simulation with a specific solver for benchmarking
 ///

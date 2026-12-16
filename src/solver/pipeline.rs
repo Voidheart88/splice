@@ -26,8 +26,7 @@
 //! // let output = SolverOutput::from_results(results);
 //! ```
 
-use crate::sim::preparation::PreparedSimulation;
-use crate::sim::simulation_result::SimulationResults;
+use crate::prelude::*;
 
 /// Solver input data structure
 ///

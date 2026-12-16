@@ -10,17 +10,9 @@
 //! as a [`SimulationOption::Solver`] - and transforms itself into
 //! [`SimulationResults`] via `TryFrom`.
 
-use crate::frontends::Simulation;
-use crate::sim::Simulator;
-use crate::sim::SimulatorError;
-use crate::sim::commands::SimulationCommand;
-use crate::sim::options::SimulationOption;
-use crate::sim::preparation::PreparedSimulation;
-use crate::sim::simulation_result::SimulationResults;
+use crate::prelude::*;
 use crate::solver::pipeline::{SolverInput, SolverOutput};
-use crate::solver::{
-    FaerSolver, FaerSparseSolver, NalgebraSolver, RSparseSolver, Solver, Solvers, SpliceSolver,
-};
+use crate::solver::{FaerSolver, FaerSparseSolver, NalgebraSolver, RSparseSolver, SpliceSolver};
 
 impl TryFrom<Simulation> for SimulationResults {
     type Error = SimulatorError;

@@ -17,7 +17,7 @@ use thiserror::Error;
 
 use crate::cli::Cli;
 use crate::error::SpliceError;
-use crate::sim::simulation_result::SimulationResults;
+use crate::prelude::SimulationResults;
 
 /// Error that can occur during output.
 #[derive(Debug, Error, Diagnostic)]

@@ -107,8 +107,13 @@ use miette::Diagnostic;
 use num::{Complex, One, Zero};
 use thiserror::Error;
 
+use crate::frontends::FrontendError;
 use crate::models::bjt::BJTACParams;
 use crate::models::mosfet::MOSFETACParams;
+use crate::models::{
+    Bjt0Bundle, CapacitorBundle, DiodeBundle, InductorBundle, Pairs, Stamps, Triples, VSourceBundle,
+};
+use crate::prelude::*;
 use crate::sim::integration::CompanionCoeffs;
 use crate::sim::newton_armijo::NewtonArmijo;
 
@@ -118,22 +123,12 @@ pub use options::{IntegrationMethodEnum, SimulationOption, SimulationOptions};
 pub use preparation::PreparedSimulation;
 // Note: NewtonArmijo and ArmijoParameters are now pub(crate) - internal only
 
-use crate::Simulation;
-use crate::frontends::FrontendError;
-use crate::models::Unit;
-use crate::models::{
-    Bjt0Bundle, CapacitorBundle, DiodeBundle, Element, InductorBundle, Pairs, Stamps, Triples,
-    VSourceBundle, Variable,
-};
 use crate::sim::newton_profiling::get_profile;
-use crate::sim::simulation_result::VariableTable;
-use crate::solver::{LinearSystem, PatternReady, Solver, SolverError, SolverState};
+use crate::solver::{PatternReady, SolverState};
 use crate::spot::*;
 use ac::AcSimulation;
 use dc::DcSimulation;
 use op::OpSimulation;
-use simulation_result::Sim;
-use simulation_result::SimulationResults;
 use tran::TranSimulation;
 
 #[derive(Debug, Error, Diagnostic)]

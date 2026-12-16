@@ -9,17 +9,10 @@ use std::sync::Arc;
 
 use log::{error, info};
 
+use crate::frontends::FrontendError;
 use crate::frontends::serde::{ProcessSerdeElement, SerdeCircuit};
-use crate::frontends::{FrontendError, Simulation};
-use crate::models::{Element, Variable};
-use crate::sim::PreparedSimulation;
-use crate::sim::Simulator;
-use crate::sim::SimulatorError;
-use crate::sim::options::SimulationOption;
-use crate::sim::simulation_result::SimulationResults;
-use crate::solver::{
-    FaerSolver, FaerSparseSolver, NalgebraSolver, RSparseSolver, Solver, Solvers, SpliceSolver,
-};
+use crate::prelude::*;
+use crate::solver::{FaerSolver, FaerSparseSolver, NalgebraSolver, RSparseSolver, SpliceSolver};
 
 /// Run a simulation with a specific solver
 fn run_sim<T: Solver>(sim: Simulation) -> Result<SimulationResults, SimulatorError> {

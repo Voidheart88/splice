@@ -26,13 +26,11 @@
 //! # Ok::<(), splice::api::SimError>(())
 //! ```
 
-use crate::frontends;
-use crate::models::Variable;
+use crate::frontends::FrontendError;
 use crate::models::variable_utils::VariableBuilder;
-use crate::sim;
-use crate::sim::PreparedSimulation;
-use crate::sim::simulation_result::{SimulationResults, VariableTable};
-use crate::solver;
+use crate::prelude::*;
+use crate::sim::commands::ACMode;
+use crate::solver::{FaerSparseSolver, SolverSelectionStrategy, SolverSelector};
 use num::Complex;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -56,7 +54,7 @@ use std::sync::Arc;
 /// ```
 pub struct Schematic {
     /// Internal representation - not part of public API
-    pub(crate) simulation: frontends::Simulation,
+    pub(crate) simulation: Simulation,
 }
 
 /// Schematic creation/modification errors
@@ -74,7 +72,7 @@ impl Schematic {
     /// Create a new empty schematic
     pub fn new() -> Self {
         Self {
-            simulation: frontends::Simulation {
+            simulation: Simulation {
                 subcircuits: vec![],
                 elements: Vec::new(),
                 variables: Vec::new(),
@@ -172,9 +170,9 @@ impl Default for Schematic {
 /// ```
 pub struct SimOptions {
     /// Internal simulation commands
-    pub(crate) commands: Vec<sim::commands::SimulationCommand>,
+    pub(crate) commands: Vec<SimulationCommand>,
     /// Internal simulation options
-    pub(crate) options: Vec<sim::options::SimulationOption>,
+    pub(crate) options: Vec<SimulationOption>,
     /// Output nodes to save
     pub(crate) output_nodes: Vec<Arc<str>>,
 }
@@ -191,7 +189,7 @@ impl SimOptions {
 
     /// Enable operating point analysis
     pub fn op(&mut self) -> &mut Self {
-        self.commands.push(sim::commands::SimulationCommand::Op);
+        self.commands.push(SimulationCommand::Op);
         self
     }
 
@@ -202,8 +200,7 @@ impl SimOptions {
     /// * `tstep` - Time step
     /// * `tstop` - Stop time
     pub fn tran(&mut self, tstep: Numeric, tstop: Numeric) -> &mut Self {
-        self.commands
-            .push(sim::commands::SimulationCommand::Tran(tstep, tstop));
+        self.commands.push(SimulationCommand::Tran(tstep, tstop));
         self
     }
 
@@ -215,12 +212,8 @@ impl SimOptions {
     /// * `fstop` - Stop frequency
     /// * `steps` - Number of frequency points
     pub fn ac(&mut self, fstart: Numeric, fstop: Numeric, steps: usize) -> &mut Self {
-        self.commands.push(sim::commands::SimulationCommand::Ac(
-            fstart,
-            fstop,
-            steps,
-            sim::commands::ACMode::Dec,
-        ));
+        self.commands
+            .push(SimulationCommand::Ac(fstart, fstop, steps, ACMode::Dec));
         self
     }
 
@@ -233,7 +226,7 @@ impl SimOptions {
     /// * `stop` - Stop value
     /// * `step` - Step size
     pub fn dc(&mut self, source: &str, start: Numeric, stop: Numeric, step: Numeric) -> &mut Self {
-        self.commands.push(sim::commands::SimulationCommand::Dc(
+        self.commands.push(SimulationCommand::Dc(
             Arc::from(source),
             start,
             stop,
@@ -257,7 +250,7 @@ impl SimOptions {
         first: (&str, Numeric, Numeric, Numeric),
         second: (&str, Numeric, Numeric, Numeric),
     ) -> &mut Self {
-        self.commands.push(sim::commands::SimulationCommand::Dc(
+        self.commands.push(SimulationCommand::Dc(
             Arc::from(first.0),
             first.1,
             first.2,
@@ -283,16 +276,13 @@ impl SimOptions {
     /// Set integration method
     pub fn integration_method(&mut self, method: IntegrationMethod) -> &mut Self {
         self.options
-            .push(sim::options::SimulationOption::IntegrationMethod(
-                method.into(),
-            ));
+            .push(SimulationOption::IntegrationMethod(method.into()));
         self
     }
 
     /// Derive simulation settings from the circuit structure.
     pub fn autotune(&mut self) -> &mut Self {
-        self.options
-            .push(sim::options::SimulationOption::AutoTune(true));
+        self.options.push(SimulationOption::AutoTune(true));
         self
     }
 
@@ -300,8 +290,7 @@ impl SimOptions {
     ///
     /// Convergence requires `|Δx| <= reltol * |x| + abstol`.
     pub fn reltol(&mut self, tol: Numeric) -> &mut Self {
-        self.options
-            .push(sim::options::SimulationOption::RelTol(tol));
+        self.options.push(SimulationOption::RelTol(tol));
         self
     }
 
@@ -309,22 +298,19 @@ impl SimOptions {
     ///
     /// Convergence requires `|Δx| <= reltol * |x| + abstol`.
     pub fn abstol(&mut self, tol: Numeric) -> &mut Self {
-        self.options
-            .push(sim::options::SimulationOption::AbsTol(tol));
+        self.options.push(SimulationOption::AbsTol(tol));
         self
     }
 
     /// Set the circuit temperature in degrees Celsius
     pub fn temp(&mut self, celsius: Numeric) -> &mut Self {
-        self.options
-            .push(sim::options::SimulationOption::Temp(celsius));
+        self.options.push(SimulationOption::Temp(celsius));
         self
     }
 
     /// Set maximum number of Newton iterations
     pub fn maxiter(&mut self, iter: usize) -> &mut Self {
-        self.options
-            .push(sim::options::SimulationOption::MaxIter(iter));
+        self.options.push(SimulationOption::MaxIter(iter));
         self
     }
 }
@@ -343,7 +329,7 @@ pub enum IntegrationMethod {
     BackwardEuler,
 }
 
-impl From<IntegrationMethod> for sim::options::IntegrationMethodEnum {
+impl From<IntegrationMethod> for IntegrationMethodEnum {
     fn from(method: IntegrationMethod) -> Self {
         match method {
             IntegrationMethod::Gear => Self::GearBdf { order: 2 },
@@ -525,9 +511,9 @@ pub use crate::spot::Numeric;
 // simulate() - Main Entry Point
 // ============================================================================
 
-impl From<sim::SimulatorError> for SimError {
-    fn from(error: sim::SimulatorError) -> Self {
-        use sim::SimulatorError as E;
+impl From<SimulatorError> for SimError {
+    fn from(error: SimulatorError) -> Self {
+        use SimulatorError as E;
         match error {
             E::NonConvergentMaxIter { max_iter, tol } => Self::Convergence {
                 max_iterations: max_iter,
@@ -543,8 +529,8 @@ impl From<sim::SimulatorError> for SimError {
     }
 }
 
-impl From<frontends::FrontendError> for SimError {
-    fn from(error: frontends::FrontendError) -> Self {
+impl From<FrontendError> for SimError {
+    fn from(error: FrontendError) -> Self {
         Self::InvalidConfiguration(error.to_string())
     }
 }
@@ -583,9 +569,9 @@ pub fn simulate(schematic: &Schematic, options: &SimOptions) -> Result<SimResult
 
     // Add output options
     if !options.output_nodes.is_empty() {
-        simulation.options.push(sim::options::SimulationOption::Out(
-            options.output_nodes.clone(),
-        ));
+        simulation
+            .options
+            .push(SimulationOption::Out(options.output_nodes.clone()));
     }
 
     // Add simulation commands
@@ -596,7 +582,7 @@ pub fn simulate(schematic: &Schematic, options: &SimOptions) -> Result<SimResult
 
     // Select solver automatically using the solver selector
     let vars = simulation.variables.len();
-    let selector = solver::SolverSelector::new(solver::SolverSelectionStrategy::Automatic);
+    let selector = SolverSelector::new(SolverSelectionStrategy::Automatic);
     let solver_type = selector.recommend_solver(vars);
 
     // Log solver selection for debugging
@@ -607,8 +593,8 @@ pub fn simulate(schematic: &Schematic, options: &SimOptions) -> Result<SimResult
     // Prepare the simulation (cross-element setup + autotune), then create
     // the simulator with the selected solver.
     let prepared = PreparedSimulation::try_from(simulation)?;
-    let mut simulator: sim::Simulator<solver::FaerSparseSolver> =
-        sim::Simulator::try_from(prepared).map_err(SimError::from)?;
+    let mut simulator: Simulator<FaerSparseSolver> =
+        Simulator::try_from(prepared).map_err(SimError::from)?;
 
     // Run simulation and convert stage errors into the public error type
     simulator
