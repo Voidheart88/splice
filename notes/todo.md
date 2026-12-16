@@ -502,7 +502,10 @@ rejects new markers, so open work is tracked here instead.
   allocations per warm solve, O(nnz) memory (no dense work matrix); 21 us on
   tridiagonal 100x100 vs 359 us (nalgebra dense); OP/tran/AC results match
   FaerSolver within 1e-9. Status and benchmarks in `notes/sparse-lu-design.md`
-  section 9. Possible future work: etree-based reach, supernodal blocking.
+  section 9. Heap-queue AMD, numeric refactorization (cached pivot sequence +
+  patterns) and cached stamp positions landed 2026-12-16; Splice now beats
+  ngspice on the 10-1M-section rd-ladder (notes/ngspice-comparison-2026-12-16.md).
+  Possible future work: fused assembly, supernodal blocking.
 
 # In-code notes relocated here (2026-12-15)
 
