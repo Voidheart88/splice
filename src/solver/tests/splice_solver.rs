@@ -293,6 +293,115 @@ fn solve_small_2() {
     );
 }
 
+/// SpliceSolver Refactorization Reuses Structure Test
+///
+/// **Given** a SpliceSolver initialized for a fixed pattern that already solved once
+/// **When** the matrix values change and it solves again (numeric refactor)
+/// **Then** the solution matches a fresh solver that runs the full factorization
+#[test]
+fn refactorizes_with_reused_structure() {
+    // Given: one solver, solved once with the first value set
+    let pattern = vec![(0, 0), (0, 1), (1, 0), (1, 1), (1, 2), (2, 1), (2, 2)];
+    let mut solver = SpliceSolver::new(3).expect("construction");
+    solver
+        .try_init(pattern.clone(), vec![])
+        .expect("pattern init");
+
+    [
+        (0, 0, 4.0),
+        (0, 1, 1.0),
+        (1, 0, 1.0),
+        (1, 1, 4.0),
+        (1, 2, 1.0),
+        (2, 1, 1.0),
+        (2, 2, 4.0),
+    ]
+    .iter()
+    .for_each(|trpl| solver.insert_a(trpl));
+    [(0, 1.0), (1, 2.0), (2, 3.0)]
+        .iter()
+        .for_each(|trpl| solver.insert_b(trpl));
+    let _ = solver.solve().expect("first solve");
+
+    // When: the values change (same pattern) and the solver runs again
+    let second = [
+        (0, 0, 5.0),
+        (0, 1, 2.0),
+        (1, 0, 2.0),
+        (1, 1, 5.0),
+        (1, 2, 2.0),
+        (2, 1, 2.0),
+        (2, 2, 5.0),
+    ];
+    second.iter().for_each(|trpl| solver.insert_a(trpl));
+    [(0, 2.0), (1, 1.0), (2, 2.0)]
+        .iter()
+        .for_each(|trpl| solver.insert_b(trpl));
+    let reused = solver.solve().expect("second solve").to_vec();
+
+    // Then: it equals a fresh solver's full factorization of the same system
+    let mut fresh = SpliceSolver::new(3).expect("construction");
+    fresh.try_init(pattern, vec![]).expect("pattern init");
+    second.iter().for_each(|trpl| fresh.insert_a(trpl));
+    [(0, 2.0), (1, 1.0), (2, 2.0)]
+        .iter()
+        .for_each(|trpl| fresh.insert_b(trpl));
+    let expected = fresh.solve().expect("fresh solve");
+
+    reused
+        .iter()
+        .zip(expected.iter())
+        .for_each(|(&actual, &want)| {
+            let error = (actual - want).abs() / want.abs().max(1.0);
+            assert!(error < 1e-12, "reuse {actual} vs full {want}");
+        });
+}
+
+/// SpliceSolver Refactorization Fallback Test
+///
+/// **Given** a SpliceSolver that solved a diagonally dominant system once
+/// **When** the new values make the reused pivot zero
+/// **Then** it falls back to full pivoting and still solves correctly
+#[test]
+fn refactor_falls_back_when_reused_pivot_fails() {
+    // Given: a solved 2x2 system (no pivoting needed, pivot sequence fixed)
+    let pattern = vec![(0, 0), (0, 1), (1, 0), (1, 1)];
+    let mut solver = SpliceSolver::new(2).expect("construction");
+    solver.try_init(pattern, vec![]).expect("pattern init");
+
+    [(0, 0, 2.0), (0, 1, 1.0), (1, 0, 1.0), (1, 1, 2.0)]
+        .iter()
+        .for_each(|trpl| solver.insert_a(trpl));
+    [(0, 3.0), (1, 3.0)]
+        .iter()
+        .for_each(|trpl| solver.insert_b(trpl));
+    let first = solver.solve().expect("first solve").to_vec();
+    assert!((first[0] - 1.0).abs() < 1e-12 && (first[1] - 1.0).abs() < 1e-12);
+
+    // When: the diagonal becomes zero - the reused pivot is unusable
+    [(0, 0, 0.0), (0, 1, 1.0), (1, 0, 1.0), (1, 1, 0.0)]
+        .iter()
+        .for_each(|trpl| solver.insert_a(trpl));
+    [(0, 2.0), (1, 3.0)]
+        .iter()
+        .for_each(|trpl| solver.insert_b(trpl));
+
+    // Then: the fallback pivots and the solution is [3, 2]
+    let second = solver.solve().expect("second solve").to_vec();
+    assert!((second[0] - 3.0).abs() < 1e-12, "second[0] = {}", second[0]);
+    assert!((second[1] - 2.0).abs() < 1e-12, "second[1] = {}", second[1]);
+
+    // And a third solve reuses the structure rebuilt by the fallback
+    [(0, 0, 2.0), (0, 1, 1.0), (1, 0, 1.0), (1, 1, 2.0)]
+        .iter()
+        .for_each(|trpl| solver.insert_a(trpl));
+    [(0, 3.0), (1, 3.0)]
+        .iter()
+        .for_each(|trpl| solver.insert_b(trpl));
+    let third = solver.solve().expect("third solve").to_vec();
+    assert!((third[0] - 1.0).abs() < 1e-12 && (third[1] - 1.0).abs() < 1e-12);
+}
+
 /// SpliceSolver No Solution Test
 ///
 /// **Given** a singular 2x2 system [[1, 1], [1, 1]] * [x, y] = [3, 5] (inconsistent)

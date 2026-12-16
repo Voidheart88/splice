@@ -32,7 +32,6 @@ use num::{Complex, One};
 
 use super::symbolic::{FactorData, SymbolicAnalysis};
 use crate::spot::{NUMERIC_ZERO, Numeric, PIVOT_MAGNITUDE_FLOOR};
-
 /// Scalar abstraction for the LU kernel.
 ///
 /// Provides the pivot magnitude comparison and the unit value; arithmetic
@@ -89,6 +88,14 @@ pub struct NumericFactorization<S: Scalar> {
     dfs_stack: Vec<usize>,
     /// Dense scatter vector for one column (n entries).
     x: Vec<S>,
+    /// Per-column elimination pattern pointers (`n+1`), recorded after a
+    /// successful full factorization and valid for the final permutation.
+    cached_pattern_ptr: Vec<usize>,
+    /// Elimination pattern entries (position space, ascending per column).
+    cached_pattern_idx: Vec<usize>,
+    /// True when the cached patterns match the stored factors, so the next
+    /// factorization can reuse the pivot sequence (numeric-only refactor).
+    can_reuse: bool,
 }
 
 impl<S: Scalar> NumericFactorization<S> {
@@ -106,6 +113,9 @@ impl<S: Scalar> NumericFactorization<S> {
             pattern: Vec::with_capacity(n),
             dfs_stack: Vec::with_capacity(n),
             x: vec![S::default(); n],
+            cached_pattern_ptr: vec![0; n + 1],
+            cached_pattern_idx: Vec::with_capacity(lnz + unz),
+            can_reuse: false,
         }
     }
 
@@ -114,6 +124,13 @@ impl<S: Scalar> NumericFactorization<S> {
     /// Computes `P·A(:,q) = L·U` where `q` is the column permutation from
     /// the symbolic analysis and `P` is chosen by partial pivoting.
     ///
+    /// When a previous factorization of the same matrix pattern is
+    /// available, the stored pivot sequence and elimination patterns are
+    /// reused: the symbolic reach is skipped and only the numerics are
+    /// recomputed ([`Self::refactor_numeric`]). If a reused pivot turns out
+    /// to be numerically unusable, the factorization falls back to full
+    /// partial pivoting.
+    ///
     /// # Arguments
     /// * `col_ptr`, `row_idx`, `values` - CSC matrix (original ordering)
     /// * `symbolic` - Symbolic analysis (contains `q`)
@@ -121,6 +138,36 @@ impl<S: Scalar> NumericFactorization<S> {
     /// # Errors
     /// Returns the column index where a zero pivot was found.
     pub fn factorize(
+        &mut self,
+        n: usize,
+        col_ptr: &[usize],
+        row_idx: &[usize],
+        values: &[S],
+        symbolic: &SymbolicAnalysis,
+    ) -> Result<(), usize> {
+        if self.can_reuse {
+            if self
+                .refactor_numeric(n, col_ptr, row_idx, values, &symbolic.q)
+                .is_ok()
+            {
+                return Ok(());
+            }
+            // The reused pivot sequence was numerically unusable (or the
+            // matrix is singular): redo with fresh partial pivoting.
+            self.can_reuse = false;
+        }
+
+        self.factorize_full(n, col_ptr, row_idx, values, symbolic)?;
+        self.cache_patterns();
+        self.can_reuse = true;
+        Ok(())
+    }
+
+    /// Full factorization: symbolic reach + numerics + partial pivoting.
+    ///
+    /// # Errors
+    /// Returns the column index where a zero pivot was found.
+    fn factorize_full(
         &mut self,
         n: usize,
         col_ptr: &[usize],
@@ -253,6 +300,163 @@ impl<S: Scalar> NumericFactorization<S> {
         pattern.iter().for_each(|&p| x[p] = S::default());
         x[k] = S::default();
         Ok(())
+    }
+
+    /// Numeric-only refactorization with the cached pivot sequence.
+    ///
+    /// Same elimination as [`Self::factorize_full`], but the pattern of each
+    /// column comes from [`Self::cached_pattern_ptr`] instead of a DFS, and
+    /// the pivot is the diagonal entry of the fixed permutation (no search,
+    /// no swap). The permutation from the last full factorization is kept.
+    ///
+    /// # Errors
+    /// Returns the column index whose reused pivot fell below the magnitude
+    /// floor; the permutation is stale and the caller must refactor fully.
+    fn refactor_numeric(
+        &mut self,
+        n: usize,
+        col_ptr: &[usize],
+        row_idx: &[usize],
+        values: &[S],
+        q: &[usize],
+    ) -> Result<(), usize> {
+        // Clear factors; keep piv/pinv (the fixed pivot sequence).
+        self.lower.idx.clear();
+        self.lower.val.clear();
+        self.lower.ptr.fill(0);
+        self.upper.idx.clear();
+        self.upper.val.clear();
+        self.upper.ptr.fill(0);
+
+        (0..n).try_for_each(|k| self.refactor_column(k, col_ptr, row_idx, values, q))
+    }
+
+    /// Refactor one column along the cached pattern (fixed pivot at `k`).
+    ///
+    /// # Errors
+    /// Returns `k` when the pivot magnitude is below the floor.
+    fn refactor_column(
+        &mut self,
+        k: usize,
+        col_ptr: &[usize],
+        row_idx: &[usize],
+        values: &[S],
+        q: &[usize],
+    ) -> Result<(), usize> {
+        let orig_col = q[k];
+        // Split field borrows so the loops below can work disjointly.
+        let Self {
+            cached_pattern_ptr,
+            cached_pattern_idx,
+            x,
+            lower,
+            upper,
+            pinv,
+            piv,
+            ..
+        } = self;
+        let pattern = &cached_pattern_idx[cached_pattern_ptr[k]..cached_pattern_ptr[k + 1]];
+
+        lower.ptr[k] = lower.idx.len();
+        upper.ptr[k] = upper.idx.len();
+
+        // Scatter A(:, q[k]) into the dense work vector.
+        (col_ptr[orig_col]..col_ptr[orig_col + 1]).for_each(|j| {
+            x[pinv[row_idx[j]]] = values[j];
+        });
+
+        // Reduce against the cached pattern columns < k (ascending order is
+        // topological: L edges always go from smaller to larger positions).
+        pattern.iter().copied().filter(|&i| i < k).for_each(|i| {
+            let u_ik = x[i];
+            upper.idx.push(i);
+            upper.val.push(u_ik);
+            (lower.ptr[i]..lower.ptr[i + 1]).for_each(|t| {
+                let p = pinv[lower.idx[t]];
+                x[p] = x[p] - lower.val[t] * u_ik;
+            });
+        });
+
+        // Fixed pivot: the diagonal position of the stored permutation.
+        let pivot = x[k];
+        if pivot.magnitude() < PIVOT_MAGNITUDE_FLOOR {
+            pattern.iter().for_each(|&p| x[p] = S::default());
+            return Err(k);
+        }
+
+        upper.idx.push(k);
+        upper.val.push(pivot);
+        upper.ptr[k + 1] = upper.idx.len();
+
+        pattern.iter().filter(|&&p| p > k).for_each(|&p| {
+            lower.idx.push(piv[p]);
+            lower.val.push(x[p] / pivot);
+        });
+        lower.ptr[k + 1] = lower.idx.len();
+
+        pattern.iter().for_each(|&p| x[p] = S::default());
+        Ok(())
+    }
+
+    /// Record the elimination pattern of every column of the current
+    /// factors for reuse by [`Self::refactor_numeric`].
+    ///
+    /// Column `k`'s pattern is `{U rows of k} ∪ {k} ∪ pinv(L rows of k)` in
+    /// final position space: all entries of a column's elimination set,
+    /// closed under L edges (any row reached from a pattern column is itself
+    /// a stored factor entry of that column).
+    fn cache_patterns(&mut self) {
+        let n = self.piv.len();
+        self.cached_pattern_ptr.fill(0);
+        self.cached_pattern_idx.clear();
+        (0..n).for_each(|k| self.cache_column_pattern(k));
+        // The reuse path writes at most one L/U entry per cached pattern
+        // entry: reserve now so warm refactors never reallocate.
+        let capacity = self.cached_pattern_idx.len();
+        reserve_entries(&mut self.lower.idx, capacity);
+        reserve_entries(&mut self.upper.idx, capacity);
+        reserve_entries(&mut self.lower.val, capacity);
+        reserve_entries(&mut self.upper.val, capacity);
+    }
+
+    /// Append column `k`'s elimination pattern to the cache.
+    ///
+    /// Pattern = `{U rows of k} ∪ {k} ∪ pinv(L rows of k)` in final position
+    /// space: every entry of the column's elimination set, closed under L
+    /// edges (any row reached from a pattern column is itself a stored
+    /// factor entry of that column).
+    fn cache_column_pattern(&mut self, k: usize) {
+        let Self {
+            upper,
+            lower,
+            pinv,
+            pattern,
+            cached_pattern_ptr,
+            cached_pattern_idx,
+            ..
+        } = self;
+        pattern.clear();
+        pattern.extend(
+            upper.idx[upper.ptr[k]..upper.ptr[k + 1]]
+                .iter()
+                .copied()
+                .chain(std::iter::once(k))
+                .chain((lower.ptr[k]..lower.ptr[k + 1]).map(|t| pinv[lower.idx[t]])),
+        );
+        pattern.sort_unstable();
+        pattern.dedup();
+        cached_pattern_idx.extend_from_slice(pattern);
+        cached_pattern_ptr[k + 1] = cached_pattern_idx.len();
+    }
+}
+
+/// Reserve `capacity` slots in `entries` without over-reserving.
+///
+/// `Vec::reserve` is additive (capacity beyond the current length), so only
+/// the missing amount is requested.
+fn reserve_entries<T>(entries: &mut Vec<T>, capacity: usize) {
+    if capacity > entries.capacity() {
+        entries.reserve(capacity - entries.len());
     }
 }
 

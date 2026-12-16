@@ -54,6 +54,15 @@ struct SparsePattern<T> {
     values: Vec<T>,
     /// Position map: (row, col) -> index in values.
     positions: HashMap<(usize, usize), usize>,
+    /// Packed keys (`row * n + col`) of the last refreshed triplet sequence.
+    last_keys: Vec<usize>,
+    /// Resolved value index per triplet of the last refresh
+    /// (`usize::MAX` for stamps outside the pattern).
+    ///
+    /// Newton iterations restamp the same structure with new values; when
+    /// the key sequence matches, the refresh skips the hash lookups and
+    /// walks these indices directly.
+    last_indices: Vec<usize>,
 }
 
 impl<T> SparsePattern<T>
@@ -81,18 +90,67 @@ where
             row_idx: entries.iter().map(|&(row, _)| row).collect(),
             values: vec![T::default(); nnz],
             positions,
+            last_keys: Vec::new(),
+            last_indices: Vec::new(),
         }
     }
 
     /// Refresh values from triplets.
     ///
     /// Stamps outside the pattern are dropped; the pattern is a structural
-    /// superset fixed at `try_init`.
+    /// superset fixed at `try_init`. When the triplet sequence matches the
+    /// previous refresh (the common Newton case), the cached index sequence
+    /// replaces the hash lookups.
     fn refresh(&mut self, triplets: &[(usize, usize, T)]) {
         self.values.fill(T::default());
-        triplets.iter().for_each(|&(row, col, val)| {
-            if let Some(&idx) = self.positions.get(&(row, col)) {
+        if self.matches_last(triplets) {
+            self.apply_cached(triplets);
+        } else {
+            self.rebuild_positions(triplets);
+        }
+    }
+
+    /// Apply `triplets` through the cached index sequence (no hash lookups).
+    fn apply_cached(&mut self, triplets: &[(usize, usize, T)]) {
+        triplets
+            .iter()
+            .zip(self.last_indices.iter())
+            .filter(|(_, idx)| **idx != usize::MAX)
+            .for_each(|(&(_, _, val), &idx)| {
                 self.values[idx] = self.values[idx] + val;
+            });
+    }
+
+    /// True when `triplets` has the same (row, col) sequence as the last
+    /// refresh (values may differ).
+    fn matches_last(&self, triplets: &[(usize, usize, T)]) -> bool {
+        let n = self.col_ptr.len().saturating_sub(1);
+        self.last_keys.len() == triplets.len()
+            && triplets
+                .iter()
+                .zip(self.last_keys.iter())
+                .all(|(&(row, col, _), &key)| row * n + col == key)
+    }
+
+    /// Resolve and cache the value index of every triplet (hash lookups).
+    fn rebuild_positions(&mut self, triplets: &[(usize, usize, T)]) {
+        let n = self.col_ptr.len().saturating_sub(1);
+        let Self {
+            positions,
+            values,
+            last_keys,
+            last_indices,
+            ..
+        } = self;
+        last_keys.clear();
+        last_indices.clear();
+        triplets.iter().for_each(|&(row, col, val)| {
+            last_keys.push(row * n + col);
+            if let Some(&idx) = positions.get(&(row, col)) {
+                last_indices.push(idx);
+                values[idx] = values[idx] + val;
+            } else {
+                last_indices.push(usize::MAX);
             }
         });
     }
