@@ -94,6 +94,18 @@ for k in 0..n:
 Every write goes into pre-allocated slots; the pivot search and scatter use
 the fixed workspace. Singularity is a zero pivot column -> `MatrixNonInvertible`.
 
+**Refactorization (per solve after the first):** the first full
+factorization caches the pivot sequence and, per column, its elimination
+pattern in final position space (`{U rows} ∪ {k} ∪ pinv(L rows)` - closed
+under L edges by construction). Later solves with the same matrix pattern
+(Newton iterations, AC frequency points) skip the reach, the pattern sort
+and the pivot search: they scatter, reduce along the cached pattern and
+write the factors with the fixed pivot at the diagonal. A pivot-magnitude
+check falls back to a full factorization with fresh partial pivoting when
+the reused sequence is numerically unusable. The assembled triplet
+sequence is cached the same way (`SparsePattern::last_indices`), so the
+per-stamp hash lookup is skipped when the stamp order is unchanged.
+
 ### 3.4 Triangular solves (per solve, in place)
 ```text
 x = P*b        (ipvec, cached buffer)
@@ -214,6 +226,13 @@ pipeline).
   touches the stored factors. Generic over a `Scalar` trait so the real
   and complex systems share one code path; entry vectors grow once on
   the first solve and keep their capacity.
+- Numeric refactorization (`numeric.rs::refactor_numeric`): after the
+  first full factorization the pivot sequence and per-column patterns
+  are cached, so subsequent solves with the same pattern skip the
+  symbolic reach/sort/pivot search; a pivot-magnitude check falls back
+  to full pivoting. Plus cached stamp positions
+  (`SparsePattern::last_indices`) to skip the hash lookup on unchanged
+  triplet sequences.
 - Solve pipeline: row permutation (`piv`), forward/backward substitution
   with the `pinv` row mapping, column permutation (`q`) - all in place on
   pre-allocated buffers.
@@ -242,6 +261,8 @@ sparse circuit matrices - the target workload - gain ~4x over Phase 1.
 
 **Possible future work:** the etree in the symbolic phase is computed and
 tested but not yet exploited by the numeric kernel (the DFS walks the
-stored L directly); an etree-based reach could reduce the symbolic cost
-further. Supernodal/blocked variants are the standard next step beyond
-that.
+stored L directly; the refactorization path skips the reach altogether for
+repeat solves, so the etree would mainly help the first factorization).
+Supernodal/blocked variants are the standard next step beyond that, and
+the assembly path (element stamping into `LinearSystem`) is now the
+largest Newton-loop cost on million-node ladders.
