@@ -7,8 +7,13 @@ use crate::SimulationResults;
 use crate::api::{Schematic, SimOptions, simulate};
 use crate::frontends::create_simulation_from_spice;
 use crate::models::Element;
+use crate::models::Unit;
+use crate::sim::integration::CompanionCoeffs;
+use crate::sim::simulation_result::VariableTable;
 use crate::sim::{PreparedSimulation, Simulator, simulation_result::Sim};
 use crate::solver::FaerSolver;
+use crate::spot::ComplexNumeric;
+use crate::spot::UT;
 
 // ============================================================================
 // CRITICAL: API with constructed elements
@@ -104,9 +109,9 @@ fn test_bjt_nonlinear_stamping_wired() {
     // Given: BJT with base, collector, emitter connected
     let bjt = Bjt0Bundle::new(
         Arc::from("Q1"),
-        Some(Variable::new(Arc::from("C"), crate::models::Unit::Volt, 0)),
-        Some(Variable::new(Arc::from("B"), crate::models::Unit::Volt, 1)),
-        Some(Variable::new(Arc::from("E"), crate::models::Unit::Volt, 2)),
+        Some(Variable::new(Arc::from("C"), Unit::Volt, 0)),
+        Some(Variable::new(Arc::from("B"), Unit::Volt, 1)),
+        Some(Variable::new(Arc::from("E"), Unit::Volt, 2)),
         Some(Bjt0Options::default()),
         None,
     );
@@ -118,10 +123,7 @@ fn test_bjt_nonlinear_stamping_wired() {
         elem.get_stamp_indices().is_some(),
         "BJT should expose triple indices"
     );
-    assert!(
-        elem.get_nonlinear_triples(&[0.0, 0.0, 0.0], crate::spot::UT)
-            .is_some()
-    );
+    assert!(elem.get_nonlinear_triples(&[0.0, 0.0, 0.0], UT).is_some());
     assert!(elem.get_nonlinear_pairs(&[0.0, 0.0, 0.0]).is_some());
 }
 
@@ -271,7 +273,7 @@ D1 2 0 D1N4148
 }
 
 /// Magnitude of one node's complex AC value.
-fn ac_node_magnitude(values: &[(usize, crate::spot::ComplexNumeric)], idx: usize) -> f64 {
+fn ac_node_magnitude(values: &[(usize, ComplexNumeric)], idx: usize) -> f64 {
     values
         .iter()
         .find(|(i, _)| *i == idx)
@@ -297,15 +299,11 @@ fn test_vsource_pulse_get_triples_returns_none() {
     // Given: configured VSourcePulse
     let pulse = VSourcePulseBundle::builder(
         Arc::from("V1"),
-        Variable::new(Arc::from("V1#branch"), crate::models::Unit::Ampere, 0),
+        Variable::new(Arc::from("V1#branch"), Unit::Ampere, 0),
     )
     .nodes(
-        Some(Variable::new(Arc::from("0"), crate::models::Unit::Volt, 1)),
-        Some(Variable::new(
-            Arc::from("out"),
-            crate::models::Unit::Volt,
-            2,
-        )),
+        Some(Variable::new(Arc::from("0"), Unit::Volt, 1)),
+        Some(Variable::new(Arc::from("out"), Unit::Volt, 2)),
     )
     .initial_value(0.0)
     .pulsed_value(5.0)
@@ -324,7 +322,7 @@ fn test_vsource_pulse_get_triples_returns_none() {
         "VSourcePulse currently has no constant triples through Element"
     );
     assert!(
-        elem.get_time_variant_triples(&crate::sim::integration::CompanionCoeffs::dc())
+        elem.get_time_variant_triples(&CompanionCoeffs::dc())
             .is_none(),
         "VSourcePulse currently has no time-variant triples through Element"
     );
@@ -1145,8 +1143,8 @@ fn get_tran_final_voltage(results: &SimulationResults, node_name: &str) -> Optio
 
 /// Verify all AC analysis values are finite (not NaN or infinite).
 fn verify_ac_values_finite(
-    variables: &crate::sim::simulation_result::VariableTable,
-    points: &[(f64, Vec<(usize, crate::spot::ComplexNumeric)>)],
+    variables: &VariableTable,
+    points: &[(f64, Vec<(usize, ComplexNumeric)>)],
 ) {
     points
         .iter()

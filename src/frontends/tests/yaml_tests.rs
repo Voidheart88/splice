@@ -1,6 +1,7 @@
 use std::{fs::File, io::Read};
 
 use super::super::serde::*;
+use crate::frontends::FrontendError;
 use crate::sim::options::{IntegrationMethodEnum, SimulationOption};
 
 /// Test parsing minimal YAML circuit file
@@ -87,7 +88,7 @@ fn forward_euler_integration_is_rejected() {
 
     // Then: it is rejected with a parse error naming the method
     match result {
-        Err(crate::frontends::FrontendError::ParseError(msg)) => {
+        Err(FrontendError::ParseError(msg)) => {
             assert!(msg.contains("forward_euler"), "unexpected message: {msg}");
         }
         other => panic!("expected ParseError, got: {other:?}"),

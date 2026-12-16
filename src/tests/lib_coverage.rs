@@ -7,6 +7,7 @@ use std::collections::HashMap;
 
 use crate::frontends::create_simulation_from_spice;
 use crate::sim::PreparedSimulation;
+use crate::sim::simulation_result::Sim;
 use crate::solver::FaerSolver;
 use crate::{run_sim_for_benchmark, run_sim_with_results};
 
@@ -141,7 +142,7 @@ V1 in 0 5
         .results
         .iter()
         .filter_map(|sim_result| match sim_result {
-            crate::sim::simulation_result::Sim::Op(vars) => Some(vars),
+            Sim::Op(vars) => Some(vars),
             _ => None,
         })
         .flatten()
@@ -263,7 +264,7 @@ V1 in 0 5
         .results
         .iter()
         .filter_map(|sim_result| match sim_result {
-            crate::sim::simulation_result::Sim::Tran(points) => Some(points),
+            Sim::Tran(points) => Some(points),
             _ => None,
         })
         .collect();
@@ -366,7 +367,7 @@ V1 in 0 0 AC 1
         .results
         .iter()
         .filter_map(|sim_result| match sim_result {
-            crate::sim::simulation_result::Sim::Ac(points) => Some(points),
+            Sim::Ac(points) => Some(points),
             _ => None,
         })
         .collect();

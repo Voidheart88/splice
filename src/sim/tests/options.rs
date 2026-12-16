@@ -3,10 +3,17 @@ use std::sync::Arc;
 use super::*;
 use crate::Simulation;
 use crate::Simulator;
+use crate::models::DiodeBundle;
 use crate::sim::Sim;
 use crate::sim::SimulationCommand;
+use crate::sim::simulation_result::SimulationResults;
 use crate::sim::{IntegrationMethodEnum, PreparedSimulation, SimulationOption};
 use crate::solver::FaerSolver;
+use crate::spot::CELSIUS_OFFSET;
+use crate::spot::DEFAULT_ABSTOL;
+use crate::spot::DEFAULT_MAXITER;
+use crate::spot::DEFAULT_RELTOL;
+use crate::spot::TEMP;
 use std::collections::HashMap;
 
 /// SimulationOption::Out Serialization Test
@@ -191,7 +198,7 @@ fn test_gmin_option_affects_simulation() {
     let result_explicit = simulator_explicit.run().expect("run");
 
     // Both should produce similar results
-    let get_node_voltage = |result: &crate::sim::simulation_result::SimulationResults| -> Numeric {
+    let get_node_voltage = |result: &SimulationResults| -> Numeric {
         match &result.results[0] {
             Sim::Op(items) => result
                 .variables
@@ -274,7 +281,7 @@ fn test_rshunt_option_affects_simulation() {
             .expect("conversion");
     let result_small_rshunt = simulator_small_rshunt.run().expect("run");
 
-    let get_node_voltage = |result: &crate::sim::simulation_result::SimulationResults| -> Numeric {
+    let get_node_voltage = |result: &SimulationResults| -> Numeric {
         match &result.results[0] {
             Sim::Op(items) => result
                 .variables
@@ -375,7 +382,7 @@ fn test_integration_method_option_affects_simulation() {
             .expect("conversion");
     let result_bdf = simulator_bdf.run().expect("run");
 
-    let get_final_voltage = |result: &crate::sim::simulation_result::SimulationResults| -> Numeric {
+    let get_final_voltage = |result: &SimulationResults| -> Numeric {
         match &result.results[0] {
             Sim::Tran(items) => result
                 .variables
@@ -455,7 +462,7 @@ fn test_settings_integration_returns_default_backward_euler() {
     // BackwardEuler (L-stable, dissipative) is used for transient simulation
     assert_eq!(
         simulator.settings.integration,
-        crate::sim::options::IntegrationMethodEnum::BackwardEuler
+        IntegrationMethodEnum::BackwardEuler
     );
 
     // Then: verify by checking transient behavior matches BackwardEuler characteristics
@@ -1390,10 +1397,10 @@ fn test_simulation_options_defaults() {
     assert_eq!(settings.integration, IntegrationMethodEnum::BackwardEuler);
     assert_eq!(settings.gmin, defaults::GMIN);
     assert_eq!(settings.rshunt, defaults::RSHUNT);
-    assert_eq!(settings.reltol, crate::spot::DEFAULT_RELTOL);
-    assert_eq!(settings.abstol, crate::spot::DEFAULT_ABSTOL);
-    assert_eq!(settings.maxiter, crate::spot::DEFAULT_MAXITER);
-    assert_eq!(settings.temp, crate::spot::TEMP);
+    assert_eq!(settings.reltol, DEFAULT_RELTOL);
+    assert_eq!(settings.abstol, DEFAULT_ABSTOL);
+    assert_eq!(settings.maxiter, DEFAULT_MAXITER);
+    assert_eq!(settings.temp, TEMP);
     assert!(settings.out.is_none());
 }
 
@@ -1408,7 +1415,7 @@ fn test_temp_option_converts_to_kelvin() {
 
     let settings = SimulationOptions::from(vec![SimulationOption::Temp(10.0)]);
 
-    assert_eq!(settings.temp, 10.0 + crate::spot::CELSIUS_OFFSET);
+    assert_eq!(settings.temp, 10.0 + CELSIUS_OFFSET);
 }
 
 /// Temperature Option Changes the Solution Test
@@ -1439,7 +1446,7 @@ fn test_temp_option_changes_diode_solution() {
                 Some(diode_node.clone()),
                 100.0,
             )),
-            Element::Diode(crate::models::DiodeBundle::new(
+            Element::Diode(DiodeBundle::new(
                 Arc::from("D1"),
                 Some(diode_node.clone()),
                 None,

@@ -9,7 +9,11 @@
 use crate::frontends::Simulation;
 use crate::frontends::spice::SpiceFrontend;
 use crate::models::Element;
+use crate::models::diode::is_temperature_factor;
 use crate::sim::commands::{ACMode, SimulationCommand};
+use crate::sim::options::SimulationOption;
+use crate::spot::TEMP;
+use crate::spot::TEMP_NOMINAL;
 
 /// Parse an inline netlist.
 fn parse(netlist: &str) -> Simulation {
@@ -120,7 +124,7 @@ fn ngspice_out_voltage_function() {
         .options
         .iter()
         .find_map(|o| match o {
-            crate::sim::options::SimulationOption::Out(nodes) => Some(nodes),
+            SimulationOption::Out(nodes) => Some(nodes),
             _ => None,
         })
         .expect(".out must produce an Out option");
@@ -160,13 +164,7 @@ fn ngspice_diode_model_resolution() {
     let options = diode.options();
     assert_eq!(
         options.is,
-        1e-9 * crate::models::diode::is_temperature_factor(
-            crate::spot::TEMP,
-            1.5,
-            1.11,
-            3.0,
-            crate::spot::TEMP_NOMINAL
-        ),
+        1e-9 * is_temperature_factor(TEMP, 1.5, 1.11, 3.0, TEMP_NOMINAL),
         "IS must come from the model (temperature-scaled), not the default"
     );
     assert_eq!(options.n, 1.5, "N must come from the model");

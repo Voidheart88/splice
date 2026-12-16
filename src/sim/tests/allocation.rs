@@ -9,7 +9,13 @@
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
 
+use crate::models::mosfet::Mos0Bundle;
+use crate::sim::Simulator;
+use crate::solver::SolverError;
+use crate::solver::{LinearSystem, Solver};
+use crate::spot::ComplexNumeric;
 use crate::spot::Numeric;
+use crate::spot::UT;
 
 thread_local! {
     /// Allocations made by the current thread.
@@ -114,7 +120,7 @@ fn test_element_stamping_does_not_allocate() {
 
     // Given: a MOSFET with all terminals connected
     let var = |name: &str, idx: usize| Variable::new(Arc::from(name), Unit::Volt, idx);
-    let element = Element::Mos0(crate::models::mosfet::Mos0Bundle::new(
+    let element = Element::Mos0(Mos0Bundle::new(
         Arc::from("M1"),
         Some(var("G", 0)),
         Some(var("D", 1)),
@@ -125,12 +131,12 @@ fn test_element_stamping_does_not_allocate() {
     let x = [0.5, 2.0, 0.0, 0.0];
 
     // Warm-up: any internal capacity grows once.
-    element.get_nonlinear_stamps(&x, crate::spot::UT);
+    element.get_nonlinear_stamps(&x, UT);
 
     // When: stamping repeatedly
     let stats = measure_allocations(|| {
         (0..REPEATS).for_each(|_| {
-            element.get_nonlinear_stamps(&x, crate::spot::UT);
+            element.get_nonlinear_stamps(&x, UT);
         })
     });
 
@@ -151,7 +157,7 @@ fn test_element_stamping_does_not_allocate() {
 fn test_system_assembly_does_not_allocate() {
     use crate::frontends::create_simulation_from_spice;
     use crate::sim::PreparedSimulation;
-    use crate::solver::{FaerSolver, LinearSystem};
+    use crate::solver::FaerSolver;
 
     // Given: a prepared diode circuit
     let netlist = r#"
@@ -163,8 +169,7 @@ D1 out 0 DMOD
 "#;
     let sim = create_simulation_from_spice(netlist).expect("parse");
     let sim = PreparedSimulation::try_from(sim).expect("prepare");
-    let simulator: crate::sim::Simulator<FaerSolver> =
-        crate::sim::Simulator::try_from(sim).expect("simulator");
+    let simulator: Simulator<FaerSolver> = Simulator::try_from(sim).expect("simulator");
     let x = vec![0.0; simulator.vars.len()];
     let mut system = LinearSystem::new(simulator.vars.len());
 
@@ -205,8 +210,7 @@ D1 out 0 DMOD
 "#;
     let sim = create_simulation_from_spice(netlist).expect("parse");
     let sim = PreparedSimulation::try_from(sim).expect("prepare");
-    let mut simulator: crate::sim::Simulator<FaerSolver> =
-        crate::sim::Simulator::try_from(sim).expect("simulator");
+    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).expect("simulator");
 
     // When: one Newton solve runs
     let solve = measure_allocations(|| {
@@ -219,7 +223,7 @@ D1 out 0 DMOD
 
     // Where: one linear solve alone (assembly is allocation-free)
     let x = vec![0.0; simulator.vars.len()];
-    let mut system = crate::solver::LinearSystem::new(simulator.vars.len());
+    let mut system = LinearSystem::new(simulator.vars.len());
     simulator.assemble_op_into(&x, &mut system);
     let linear = measure_allocations(|| {
         simulator.solver.solve(&system).expect("linear solve");
@@ -256,7 +260,7 @@ fn test_solver_allocation_report_by_backend() {
     use crate::frontends::create_simulation_from_spice;
     use crate::sim::PreparedSimulation;
     use crate::solver::{
-        FaerSolver, FaerSparseSolver, NalgebraSolver, RSparseSolver, Solver, SpliceSolver,
+        FaerSolver, FaerSparseSolver, NalgebraSolver, RSparseSolver, SpliceSolver,
     };
 
     /// Measure one linear solve for a backend.
@@ -270,10 +274,9 @@ D1 out 0 DMOD
 "#;
         let sim = create_simulation_from_spice(netlist).expect("parse");
         let sim = PreparedSimulation::try_from(sim).expect("prepare");
-        let mut simulator: crate::sim::Simulator<SO> =
-            crate::sim::Simulator::try_from(sim).expect("simulator");
+        let mut simulator: Simulator<SO> = Simulator::try_from(sim).expect("simulator");
         let x = vec![0.0; simulator.vars.len()];
-        let mut system = crate::solver::LinearSystem::new(simulator.vars.len());
+        let mut system = LinearSystem::new(simulator.vars.len());
         simulator.assemble_op_into(&x, &mut system);
         // Warm-up: any internal capacity grows once.
         simulator.solver.solve(&system).expect("warm-up solve");
@@ -310,8 +313,7 @@ C1 out 0 1u
 "#;
     let sim = create_simulation_from_spice(netlist).expect("parse");
     let sim = PreparedSimulation::try_from(sim).expect("prepare");
-    let mut simulator: crate::sim::Simulator<FaerSparseSolver> =
-        crate::sim::Simulator::try_from(sim).expect("simulator");
+    let mut simulator: Simulator<FaerSparseSolver> = Simulator::try_from(sim).expect("simulator");
 
     // When: the transient run executes
     let stats = measure_allocations(|| {
@@ -331,20 +333,20 @@ struct MockSolver {
     a: Vec<(usize, usize, Numeric)>,
     b: Vec<(usize, Numeric)>,
     x: Vec<Numeric>,
-    cplx_a: Vec<(usize, usize, crate::spot::ComplexNumeric)>,
-    cplx_b: Vec<(usize, crate::spot::ComplexNumeric)>,
-    cplx_x: Vec<crate::spot::ComplexNumeric>,
+    cplx_a: Vec<(usize, usize, ComplexNumeric)>,
+    cplx_b: Vec<(usize, ComplexNumeric)>,
+    cplx_x: Vec<ComplexNumeric>,
 }
 
-impl crate::solver::Solver for MockSolver {
-    fn new(vars: usize) -> Result<Self, crate::solver::SolverError> {
+impl Solver for MockSolver {
+    fn new(vars: usize) -> Result<Self, SolverError> {
         Ok(Self {
             a: Vec::with_capacity(vars * vars),
             b: Vec::with_capacity(vars),
             x: vec![1.0; vars],
             cplx_a: Vec::new(),
             cplx_b: Vec::new(),
-            cplx_x: vec![crate::spot::ComplexNumeric::default(); vars],
+            cplx_x: vec![ComplexNumeric::default(); vars],
         })
     }
 
@@ -352,7 +354,7 @@ impl crate::solver::Solver for MockSolver {
         &mut self,
         _: Vec<(usize, usize)>,
         _: Vec<(usize, usize)>,
-    ) -> Result<(), crate::solver::SolverError> {
+    ) -> Result<(), SolverError> {
         Ok(())
     }
 
@@ -364,20 +366,20 @@ impl crate::solver::Solver for MockSolver {
         self.b.push(*b_vec);
     }
 
-    fn insert_cplx_a(&mut self, a_mat: &(usize, usize, crate::spot::ComplexNumeric)) {
+    fn insert_cplx_a(&mut self, a_mat: &(usize, usize, ComplexNumeric)) {
         self.cplx_a.push(*a_mat);
     }
 
-    fn insert_cplx_b(&mut self, b_vec: &(usize, crate::spot::ComplexNumeric)) {
+    fn insert_cplx_b(&mut self, b_vec: &(usize, ComplexNumeric)) {
         self.cplx_b.push(*b_vec);
     }
 
     /// Constant solution: Newton converges once the iterate stops changing.
-    fn solve(&mut self) -> Result<&[Numeric], crate::solver::SolverError> {
+    fn solve(&mut self) -> Result<&[Numeric], SolverError> {
         Ok(&self.x)
     }
 
-    fn solve_cplx(&mut self) -> Result<&[crate::spot::ComplexNumeric], crate::solver::SolverError> {
+    fn solve_cplx(&mut self) -> Result<&[ComplexNumeric], SolverError> {
         Ok(&self.cplx_x)
     }
 
@@ -420,14 +422,11 @@ D1 out 0 DMOD
 "#;
     let sim = create_simulation_from_spice(netlist).expect("parse");
     let sim = PreparedSimulation::try_from(sim).expect("prepare");
-    let mut simulator: crate::sim::Simulator<MockSolver> =
-        crate::sim::Simulator::try_from(sim).expect("simulator");
+    let mut simulator: Simulator<MockSolver> = Simulator::try_from(sim).expect("simulator");
     let armijo = NewtonArmijo::new();
     let mut workspace = NewtonWorkspace::new(simulator.vars.len());
 
-    let build = |sim: &crate::sim::Simulator<MockSolver>,
-                 x: &[Numeric],
-                 system: &mut crate::solver::LinearSystem| {
+    let build = |sim: &Simulator<MockSolver>, x: &[Numeric], system: &mut LinearSystem| {
         sim.assemble_op_into(x, system);
     };
 

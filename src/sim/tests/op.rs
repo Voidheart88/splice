@@ -4,6 +4,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use super::*;
+use crate::models::DiodeBundle;
 use crate::sim::PreparedSimulation;
 
 /// RSparse Solver OP Simulation Test
@@ -453,7 +454,7 @@ fn test_initial_guess_diode_circuit() {
     ));
 
     // Diode (nonlinear element requiring initial guess)
-    let diode = Element::Diode(crate::models::DiodeBundle::new(
+    let diode = Element::Diode(DiodeBundle::new(
         Arc::from("D1"),
         Some(node_2.clone()),
         None,
@@ -670,7 +671,7 @@ fn test_find_op_nonlinear_circuit_takes_newton_path() {
         1000.0,
     ));
 
-    let diode = Element::Diode(crate::models::DiodeBundle::new(
+    let diode = Element::Diode(DiodeBundle::new(
         Arc::from("D1"),
         Some(node_2.clone()),
         None,
@@ -780,7 +781,7 @@ fn test_has_nonlinear_elements_detection() {
         None,
     ));
 
-    let diode = Element::Diode(crate::models::DiodeBundle::new(
+    let diode = Element::Diode(DiodeBundle::new(
         Arc::from("D1"),
         Some(node_2.clone()),
         None,

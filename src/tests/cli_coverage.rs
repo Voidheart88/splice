@@ -510,6 +510,7 @@ fn test_all_backend_variants() {
 // ============================================================================
 
 use crate::cli::Cli;
+use crate::cli::Command;
 use crate::sim::simulation_result::SimulationResults;
 use clap::Parser;
 
@@ -605,7 +606,7 @@ fn test_main_pipeline_components() {
 
     // Test the explicit serve subcommand (global solver/verbose flags)
     let cli = Cli::parse_from(["splice", "serve", "--solver", "faer", "--verbose", "info"]);
-    assert_eq!(cli.command, Some(crate::cli::Command::Serve));
+    assert_eq!(cli.command, Some(Command::Serve));
     match cli.solver {
         Solvers::Faer => {}
         _ => panic!("Expected Solvers::Faer"),

@@ -3,6 +3,8 @@
 use std::sync::Arc;
 
 use super::*;
+use crate::models::Bjt0Bundle;
+use crate::models::DiodeBundle;
 use crate::sim::PreparedSimulation;
 
 /// Generate Initial Guess - VSource Test
@@ -103,7 +105,7 @@ fn test_generate_initial_guess_diode() {
     ));
 
     // Diode with anode at node_2, cathode at ground
-    let diode = Element::Diode(crate::models::DiodeBundle::new(
+    let diode = Element::Diode(DiodeBundle::new(
         Arc::from("D1"),
         Some(node_2.clone()),
         None,
@@ -159,7 +161,7 @@ fn test_generate_initial_guess_bjt() {
     let node_e = Variable::new(Arc::from("e"), Unit::Volt, 2);
 
     // BJT with base, collector, emitter all connected to nodes
-    let bjt = Element::Bjt0(crate::models::Bjt0Bundle::new(
+    let bjt = Element::Bjt0(Bjt0Bundle::new(
         Arc::from("Q1"),
         Some(node_b.clone()),
         Some(node_c.clone()),
@@ -259,8 +261,7 @@ fn test_guess_diode_voltage_both_nodes() {
     let node_a = Variable::new(Arc::from("a"), Unit::Volt, 0);
     let node_c = Variable::new(Arc::from("c"), Unit::Volt, 1);
 
-    let diode =
-        crate::models::DiodeBundle::new(Arc::from("D1"), Some(node_a), Some(node_c), None, None); // model_name
+    let diode = DiodeBundle::new(Arc::from("D1"), Some(node_a), Some(node_c), None, None); // model_name
 
     // When: guess_diode is called
     let mut local_guess = vec![0.0; 2];
@@ -295,7 +296,7 @@ fn test_guess_diode_voltage_anode_only() {
     // Given: DiodeBundle with only anode connected
     let node_a = Variable::new(Arc::from("a"), Unit::Volt, 0);
 
-    let diode = crate::models::DiodeBundle::new(
+    let diode = DiodeBundle::new(
         Arc::from("D1"),
         Some(node_a),
         None, // cathode is ground
@@ -329,7 +330,7 @@ fn test_guess_diode_voltage_cathode_only() {
     // Given: DiodeBundle with only cathode connected
     let node_c = Variable::new(Arc::from("c"), Unit::Volt, 0);
 
-    let diode = crate::models::DiodeBundle::new(
+    let diode = DiodeBundle::new(
         Arc::from("D1"),
         None, // anode is ground
         Some(node_c),

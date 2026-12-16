@@ -1,5 +1,7 @@
 // Tests for controlled sources
 
+use crate::models::Unit;
+
 // CCCS tests
 /// [CCCSBundle] Create a CCCS and verify its name
 ///
@@ -24,7 +26,6 @@ fn test_cccs_creation() {
 /// **Then** it contains 2 entries with correct gain values
 #[test]
 fn test_cccs_triples() {
-    use crate::models::Unit;
     use crate::models::Variable;
     use crate::models::controlled_sources::CCCSBundle;
     use crate::models::controlled_sources::cccs::CCCSOptions;
@@ -62,7 +63,6 @@ fn test_cccs_triples() {
 /// **Then** they map to correct matrix positions
 #[test]
 fn test_cccs_triple_indices() {
-    use crate::models::Unit;
     use crate::models::Variable;
     use crate::models::controlled_sources::CCCSBundle;
 
@@ -490,10 +490,10 @@ fn test_vccs_stamp_indices_preserves_structure() {
     // Given: a VCCS with positive=1, negative=2, ctrl+=3, ctrl-=4
     let vccs = VCCSBundle::new(
         "test".into(),
-        Some(Variable::new("1".into(), crate::models::Unit::Volt, 1)),
-        Some(Variable::new("2".into(), crate::models::Unit::Ampere, 2)),
-        Some(Variable::new("3".into(), crate::models::Unit::Volt, 3)),
-        Some(Variable::new("4".into(), crate::models::Unit::Ampere, 4)),
+        Some(Variable::new("1".into(), Unit::Volt, 1)),
+        Some(Variable::new("2".into(), Unit::Ampere, 2)),
+        Some(Variable::new("3".into(), Unit::Volt, 3)),
+        Some(Variable::new("4".into(), Unit::Ampere, 4)),
         None,
     );
 

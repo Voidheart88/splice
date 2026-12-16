@@ -1,9 +1,11 @@
+use crate::frontends::Element;
 use crate::frontends::NgspiceFrontend;
+use crate::frontends::Simulation;
 use crate::sim::commands::{ACMode, SimulationCommand};
 use crate::sim::options::{IntegrationMethodEnum, SimulationOption};
 
 /// Parse an ngspice deck and return the resulting simulation.
-fn parse(code: &str) -> crate::frontends::Simulation {
+fn parse(code: &str) -> Simulation {
     NgspiceFrontend::parse_ngspice_code(code).expect("ngspice deck should parse")
 }
 
@@ -90,7 +92,7 @@ fn test_ngspice_param_substitution() {
 
     // Then: the resistor carries the substituted value
     match &simulation.elements[0] {
-        crate::frontends::Element::Resistor(resistor) => assert_eq!(resistor.value(), 2000.0),
+        Element::Resistor(resistor) => assert_eq!(resistor.value(), 2000.0),
         other => panic!("Expected resistor, got {other:?}"),
     }
 }

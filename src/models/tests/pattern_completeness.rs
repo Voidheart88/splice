@@ -16,6 +16,7 @@ use crate::sim::PreparedSimulation;
 use crate::sim::integration::CompanionCoeffs;
 use crate::sim::options::IntegrationMethodEnum;
 use crate::spot::Numeric;
+use crate::spot::UT;
 
 /// Netlist covering every element type supported by the SPICE frontend.
 const ALL_ELEMENTS_NETLIST: &str = r#"
@@ -135,7 +136,7 @@ fn actual_stamp_positions(element: &Element, x_vec: &[Numeric]) -> Vec<(usize, u
     .iter()
     .for_each(|coeffs| extend(&element.get_time_variant_triples(coeffs)));
 
-    if let Some(triples) = element.get_nonlinear_triples(x_vec, crate::spot::UT) {
+    if let Some(triples) = element.get_nonlinear_triples(x_vec, UT) {
         positions.extend(triples.iter().map(|&(r, c, _)| (r, c)));
     }
 

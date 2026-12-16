@@ -132,11 +132,11 @@ fn test_bjt1_base_charge_effects() {
         var: 1e9,
         ..Default::default()
     });
-    let (i_no_early, _, _) = no_early.terminal_model(&bias, crate::spot::UT);
+    let (i_no_early, _, _) = no_early.terminal_model(&bias, UT);
 
     // Then: the Early effect increases the collector current
     let with_early = make(Bjt1Options::default());
-    let (i_with_early, _, _) = with_early.terminal_model(&bias, crate::spot::UT);
+    let (i_with_early, _, _) = with_early.terminal_model(&bias, UT);
     assert!(
         i_with_early[1] > i_no_early[1],
         "Early effect should raise Ic: {} vs {}",
@@ -149,9 +149,8 @@ fn test_bjt1_base_charge_effects() {
         ikf: Some(1e-3),
         ..Default::default()
     });
-    let (i_high_inj, _, _) = high_injection.terminal_model(&[0.75, 5.0, 0.0], crate::spot::UT);
-    let (i_low_inj, _, _) =
-        make(Bjt1Options::default()).terminal_model(&[0.75, 5.0, 0.0], crate::spot::UT);
+    let (i_high_inj, _, _) = high_injection.terminal_model(&[0.75, 5.0, 0.0], UT);
+    let (i_low_inj, _, _) = make(Bjt1Options::default()).terminal_model(&[0.75, 5.0, 0.0], UT);
     assert!(
         i_high_inj[1] < i_low_inj[1],
         "IKF roll-off should lower Ic: {} vs {}",
@@ -164,7 +163,7 @@ fn test_bjt1_base_charge_effects() {
         ise: Some(1e-12),
         ..Default::default()
     });
-    let (i_leak, _, _) = with_leakage.terminal_model(&bias, crate::spot::UT);
+    let (i_leak, _, _) = with_leakage.terminal_model(&bias, UT);
     assert!(
         i_leak[0] > i_with_early[0],
         "ISE leakage should raise Ib: {} vs {}",
@@ -204,7 +203,7 @@ fn test_bjt1_jacobian_matches_numeric_derivative() {
         }),
     );
     let x = [0.65, 0.3, 0.0];
-    let (_, jac, _) = bjt1.terminal_model(&x, crate::spot::UT);
+    let (_, jac, _) = bjt1.terminal_model(&x, UT);
 
     // When: central differences are computed for every terminal
     let h = 1e-6;
@@ -214,8 +213,7 @@ fn test_bjt1_jacobian_matches_numeric_derivative() {
             let mut minus = x;
             plus[col] += h;
             minus[col] -= h;
-            (bjt1.terminal_model(&plus, crate::spot::UT).0[row]
-                - bjt1.terminal_model(&minus, crate::spot::UT).0[row])
+            (bjt1.terminal_model(&plus, UT).0[row] - bjt1.terminal_model(&minus, UT).0[row])
                 / (2.0 * h)
         })
     });
@@ -270,8 +268,8 @@ fn test_bjt1_pnp_polarity() {
         }),
     );
 
-    let (i_npn, _, _) = npn.terminal_model(&[0.6, 0.0, 0.0], crate::spot::UT);
-    let (i_pnp, _, _) = pnp.terminal_model(&[-0.6, 0.0, 0.0], crate::spot::UT);
+    let (i_npn, _, _) = npn.terminal_model(&[0.6, 0.0, 0.0], UT);
+    let (i_pnp, _, _) = pnp.terminal_model(&[-0.6, 0.0, 0.0], UT);
 
     i_npn.iter().zip(i_pnp.iter()).for_each(|(npn_i, pnp_i)| {
         assert!(
@@ -301,7 +299,7 @@ fn test_bjt0_small_signal_params() {
     // When: small_signal_params is called with i_c=1mA, i_b=10uA
     let i_c = 1e-3;
     let i_b = 10e-6;
-    let params = bjt.small_signal_params(5.0, i_c, i_b, crate::spot::UT);
+    let params = bjt.small_signal_params(5.0, i_c, i_b, UT);
 
     // Then: gm, gpi, and go are computed correctly
     // gm = i_c / UT ≈ 39.6 mS
@@ -446,7 +444,7 @@ fn test_bjt0_triples_exact_all_terminals() {
     let beta = opts.beta;
     let br = opts.br;
     let n = opts.n;
-    let vt = n * crate::spot::UT;
+    let vt = n * UT;
 
     let v_be = 0.5;
     let v_bc = 0.4;
@@ -513,7 +511,7 @@ fn test_bjt0_triples_exact_grounded_terminals() {
     let beta = opts.beta;
     let br = opts.br;
     let n = opts.n;
-    let vt = n * crate::spot::UT;
+    let vt = n * UT;
 
     let v_be = 0.7; // Vb - Ve (Ve=0)
     let v_bc = 0.4; // Vb - Vc
@@ -550,7 +548,7 @@ fn test_bjt0_triples_exact_grounded_terminals() {
     let is = opts.is;
     let beta = opts.beta;
     let n = opts.n;
-    let vt = n * crate::spot::UT;
+    let vt = n * UT;
 
     let v_be = 0.5; // Vb - Ve = 0.7 - 0.2
 
@@ -678,7 +676,7 @@ fn test_bjt0_pairs_exact_all_terminals() {
     let beta = opts.beta;
     let br = opts.br;
     let n = opts.n;
-    let vt = n * crate::spot::UT;
+    let vt = n * UT;
 
     let v_be = 0.5;
     let v_bc = 0.4;
@@ -727,7 +725,7 @@ fn test_bjt0_pairs_exact_all_terminals() {
     let opts = bjt_be.options();
     let is = opts.is;
     let n = opts.n;
-    let vt = n * crate::spot::UT;
+    let vt = n * UT;
 
     let v_be = 0.5; // Vb - Ve = 0.7 - 0.2
 
@@ -778,7 +776,7 @@ fn test_bjt0_small_signal_params_zero_early_voltage() {
     );
 
     // When: parameters are computed
-    let params = bjt.small_signal_params(5.0, 1e-3, 1e-5, crate::spot::UT);
+    let params = bjt.small_signal_params(5.0, 1e-3, 1e-5, UT);
 
     // Then: the fallback conductance is used
     assert_eq!(params.go, 1e-6);

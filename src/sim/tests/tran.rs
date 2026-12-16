@@ -3,9 +3,12 @@
 use std::sync::Arc;
 
 use super::*;
+use crate::frontends::create_simulation_from_spice;
+use crate::models::InductorBundle;
 use crate::sim::PreparedSimulation;
 use crate::sim::integration::CompanionCoeffs;
 use crate::sim::options::IntegrationMethodEnum;
+use crate::sim::simulation_result::SimulationResults;
 
 /// Backward Euler companion coefficients for a timestep.
 fn be(delta_t: Numeric) -> CompanionCoeffs {
@@ -13,11 +16,7 @@ fn be(delta_t: Numeric) -> CompanionCoeffs {
 }
 
 /// Resolve one result point and return the value of a named node.
-fn node_value(
-    results: &crate::sim::simulation_result::SimulationResults,
-    values: &[(usize, Numeric)],
-    name: &str,
-) -> Numeric {
+fn node_value(results: &SimulationResults, values: &[(usize, Numeric)], name: &str) -> Numeric {
     results
         .variables
         .resolve(values)
@@ -741,7 +740,7 @@ fn test_inductor_current_voltage_calculation() {
     ));
 
     // Inductor (short circuit at DC)
-    let inductor = Element::Inductor(crate::models::InductorBundle::new(
+    let inductor = Element::Inductor(InductorBundle::new(
         Arc::from("L1"),
         Some(node_1.clone()),
         None,
@@ -808,7 +807,7 @@ K1 L1 L2 0.99
 Rload s 0 100
 .op
 "#;
-    let sim = crate::frontends::create_simulation_from_spice(netlist).expect("parse");
+    let sim = create_simulation_from_spice(netlist).expect("parse");
     let sim = PreparedSimulation::try_from(sim).expect("prepare");
     let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).expect("conversion");
 
@@ -1279,7 +1278,7 @@ fn test_inductor_current_formula() {
     let node_0 = Variable::new(Arc::from("0"), Unit::Volt, 0);
     let node_1 = Variable::new(Arc::from("1"), Unit::Volt, 1);
 
-    let mut ind = crate::models::InductorBundle::new(
+    let mut ind = InductorBundle::new(
         Arc::from("L1"),
         Some(node_0),
         Some(node_1),
@@ -1399,7 +1398,7 @@ fn test_update_inductor_currents_stores() {
         None,
     ));
 
-    let inductor = Element::Inductor(crate::models::InductorBundle::new(
+    let inductor = Element::Inductor(InductorBundle::new(
         Arc::from("L1"),
         Some(node_1.clone()),
         None,

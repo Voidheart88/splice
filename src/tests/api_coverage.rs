@@ -943,6 +943,7 @@ C1 2 0 1u
 
 use crate::api::{Schematic, SchematicError, SimError, SimOptions};
 use crate::models::Element;
+use crate::models::resistor::ResistorBundle;
 use crate::sim;
 use crate::solver;
 use std::sync::Arc;
@@ -975,7 +976,7 @@ fn test_schematic_add_element() {
     // Given: a new empty schematic
     let mut schematic = Schematic::new();
     // When: a resistor element is added
-    let resistor = Element::Resistor(crate::models::resistor::ResistorBundle::new(
+    let resistor = Element::Resistor(ResistorBundle::new(
         Arc::from("R1"),
         None,   // node0
         None,   // node1
@@ -996,18 +997,8 @@ fn test_schematic_add_element() {
 fn test_schematic_duplicate_element() {
     // Given: a schematic with an existing resistor R1
     let mut schematic = Schematic::new();
-    let resistor1 = Element::Resistor(crate::models::resistor::ResistorBundle::new(
-        Arc::from("R1"),
-        None,
-        None,
-        1000.0,
-    ));
-    let resistor2 = Element::Resistor(crate::models::resistor::ResistorBundle::new(
-        Arc::from("R1"),
-        None,
-        None,
-        500.0,
-    ));
+    let resistor1 = Element::Resistor(ResistorBundle::new(Arc::from("R1"), None, None, 1000.0));
+    let resistor2 = Element::Resistor(ResistorBundle::new(Arc::from("R1"), None, None, 500.0));
 
     schematic.add_element(resistor1).expect("add_element");
     // When: a duplicate resistor R1 is added

@@ -1,6 +1,7 @@
 //! AC analysis tests
 
 use super::*;
+use crate::models::CapacitorBundle;
 use crate::sim::PreparedSimulation;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -36,7 +37,7 @@ fn test_ac_rc_cutoff_frequency() {
         1000.0,
     ));
 
-    let capacitor = Element::Capacitor(crate::models::CapacitorBundle::new(
+    let capacitor = Element::Capacitor(CapacitorBundle::new(
         Arc::from("C1"),
         Some(node_2.clone()),
         None,

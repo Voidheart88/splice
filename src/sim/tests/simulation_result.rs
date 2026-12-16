@@ -2,6 +2,7 @@
 
 use std::sync::Arc;
 
+use crate::sim::simulation_result::DcResult;
 use crate::sim::simulation_result::Sim;
 use num::Complex;
 
@@ -31,7 +32,7 @@ fn test_serialize_op() {
 #[test]
 fn test_serialize_dc() {
     // Given: DC result with single sweep point
-    let sim = Sim::Dc(crate::sim::simulation_result::DcResult {
+    let sim = Sim::Dc(DcResult {
         parameter: Arc::from("V1"),
         values: vec![0.0],
         steps: vec![vec![(0, 0.5)]],

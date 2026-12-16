@@ -1,7 +1,12 @@
 use std::sync::Arc;
 
+use crate::frontends::Frontend;
+use crate::frontends::serde::SerdeFormat;
+use crate::frontends::serde::SerdeFrontend;
 use crate::frontends::serde::{SerdeCircuit, SerdeDC, SerdeElement, SerdeOption, SerdeSimulation};
+use crate::models::Unit;
 use crate::models::resistor::serde::SerdeResistor;
+use crate::models::vsource::serde::SerdeVSource;
 use crate::sim::commands::SimulationCommand;
 use crate::sim::simulation_result::VariableTable;
 
@@ -21,7 +26,7 @@ fn test_network_frontend_basic() {
                 node1: "0".to_string(),
                 value: 10.0,
             }),
-            SerdeElement::VSource(crate::models::vsource::serde::SerdeVSource {
+            SerdeElement::VSource(SerdeVSource {
                 name: "V1".to_string(),
                 node0: "0".to_string(),
                 node1: "n1".to_string(),
@@ -64,11 +69,7 @@ fn test_network_backend_basic() {
     // Given: simulation results with Op data
     let results = SimulationResults {
         results: vec![Sim::Op(vec![(0, 5.0)])],
-        variables: VariableTable::new(&[Variable::new(
-            Arc::from("n1"),
-            crate::models::Unit::Volt,
-            0,
-        )]),
+        variables: VariableTable::new(&[Variable::new(Arc::from("n1"), Unit::Volt, 0)]),
     };
 
     // When: MessagePack serialization
@@ -93,7 +94,7 @@ fn test_network_integration() {
                 node1: "0".to_string(),
                 value: 100.0,
             }),
-            SerdeElement::VSource(crate::models::vsource::serde::SerdeVSource {
+            SerdeElement::VSource(SerdeVSource {
                 name: "V1".to_string(),
                 node0: "0".to_string(),
                 node1: "n1".to_string(),
@@ -114,16 +115,13 @@ fn test_network_integration() {
 
     // When: JSON serialization and frontend parsing
     let json_string = serde_json::to_string(&circuit).expect("serialization");
-    let frontend_result = crate::frontends::serde::SerdeFrontend::try_new_from_string(
-        json_string,
-        crate::frontends::serde::SerdeFormat::Json,
-    );
+    let frontend_result = SerdeFrontend::try_new_from_string(json_string, SerdeFormat::Json);
 
     // Then: verify simulation is created correctly
     match frontend_result {
         Ok(frontend) => {
             // Use the Frontend trait method
-            let sim_result = crate::frontends::Frontend::simulation(&frontend);
+            let sim_result = Frontend::simulation(&frontend);
             let sim = sim_result.expect("parse");
 
             // Verify the simulation was created correctly
@@ -154,7 +152,7 @@ fn test_network_dc_analysis() {
                 node1: "0".to_string(),
                 value: 100.0,
             }),
-            SerdeElement::VSource(crate::models::vsource::serde::SerdeVSource {
+            SerdeElement::VSource(SerdeVSource {
                 name: "V1".to_string(),
                 node0: "0".to_string(),
                 node1: "n1".to_string(),
@@ -162,9 +160,12 @@ fn test_network_dc_analysis() {
                 ac_value: None,
             }),
         ],
-        simulations: vec![crate::frontends::serde::SerdeSimulation::DC(
-            crate::frontends::serde::SerdeDC::new("V1".to_string(), 0.0, 10.0, 2.5),
-        )],
+        simulations: vec![SerdeSimulation::DC(SerdeDC::new(
+            "V1".to_string(),
+            0.0,
+            10.0,
+            2.5,
+        ))],
         options: vec![SerdeOption {
             out: Some("n1".to_string()),
             temp: None,
@@ -177,16 +178,13 @@ fn test_network_dc_analysis() {
 
     // When: JSON serialization and frontend parsing
     let json_string = serde_json::to_string(&circuit).expect("serialization");
-    let frontend_result = crate::frontends::serde::SerdeFrontend::try_new_from_string(
-        json_string,
-        crate::frontends::serde::SerdeFormat::Json,
-    );
+    let frontend_result = SerdeFrontend::try_new_from_string(json_string, SerdeFormat::Json);
 
     // Then: verify DC command parameters
     match frontend_result {
         Ok(frontend) => {
             // Use the Frontend trait method
-            let sim_result = crate::frontends::Frontend::simulation(&frontend);
+            let sim_result = Frontend::simulation(&frontend);
             let sim = sim_result.expect("parse");
 
             // Verify the simulation was created correctly
@@ -195,9 +193,7 @@ fn test_network_dc_analysis() {
             assert_eq!(sim.options.len(), 1);
 
             // Check that we have DC command with correct parameters
-            if let crate::sim::commands::SimulationCommand::Dc(source, start, stop, step, _) =
-                &sim.commands[0]
-            {
+            if let SimulationCommand::Dc(source, start, stop, step, _) = &sim.commands[0] {
                 assert_eq!(source.as_ref(), "V1");
                 assert!((start - 0.0).abs() < 1e-10);
                 assert!((stop - 10.0).abs() < 1e-10);

@@ -3,6 +3,7 @@
 use std::sync::Arc;
 
 use super::*;
+use crate::models::DiodeBundle;
 use crate::sim::PreparedSimulation;
 
 /// Build Constant A Matrix - Has Non-Empty Entries Test
@@ -97,7 +98,7 @@ fn test_build_nonlinear_a_mat_changes_with_voltage() {
         1000.0,
     ));
 
-    let diode = Element::Diode(crate::models::DiodeBundle::new(
+    let diode = Element::Diode(DiodeBundle::new(
         Arc::from("D1"),
         Some(node_2.clone()),
         None,

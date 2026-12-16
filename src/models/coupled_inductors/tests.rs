@@ -1,3 +1,5 @@
+use crate::models::InductorBundle;
+use crate::models::Unit;
 use crate::models::coupled_inductors::CoupledInductorsBundle;
 use crate::sim::integration::CompanionCoeffs;
 use crate::sim::options::IntegrationMethodEnum;
@@ -17,22 +19,10 @@ fn create_test_inductor(
     node1: Option<usize>,
     value: Numeric,
 ) -> Element {
-    Element::Inductor(crate::models::InductorBundle {
+    Element::Inductor(InductorBundle {
         name: Arc::from(name),
-        node0: node0.map(|idx| {
-            Variable::new(
-                Arc::from(format!("node{}", idx)),
-                crate::models::Unit::Volt,
-                idx,
-            )
-        }),
-        node1: node1.map(|idx| {
-            Variable::new(
-                Arc::from(format!("node{}", idx)),
-                crate::models::Unit::Volt,
-                idx,
-            )
-        }),
+        node0: node0.map(|idx| Variable::new(Arc::from(format!("node{}", idx)), Unit::Volt, idx)),
+        node1: node1.map(|idx| Variable::new(Arc::from(format!("node{}", idx)), Unit::Volt, idx)),
         value,
         previous_current: Numeric::zero(),
         previous_voltage: Numeric::zero(),
@@ -84,7 +74,7 @@ fn test_calculate_mutual_inductance() {
     coupled.calculate_mutual_inductance(10e-6, 15e-6); // L1=10µH, L2=15µH
 
     // Then: M = k * sqrt(L1 * L2) is correct
-    let product: crate::spot::Numeric = 10e-6 * 15e-6;
+    let product: Numeric = 10e-6 * 15e-6;
     let expected_m = 0.999 * product.sqrt();
     assert!((coupled.mutual_inductance() - expected_m).abs() < 1e-12);
 }

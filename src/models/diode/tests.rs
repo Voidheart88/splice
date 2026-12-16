@@ -1,4 +1,5 @@
 use super::*;
+use crate::spot::TEMP_NOMINAL;
 
 /// [DiodeBundle] Create a new diode bundle and verify its properties mutation coverage
 ///
@@ -153,7 +154,7 @@ fn test_breakdown_current() {
         tt: 1e-7,
         eg: 1.11,
         xti: 3.0,
-        tnom: crate::spot::TEMP_NOMINAL,
+        tnom: TEMP_NOMINAL,
         ikf: None,
         isr: None,
         nr: 2.0,
@@ -189,7 +190,7 @@ fn test_no_breakdown_below_threshold() {
         tt: 1e-7,
         eg: 1.11,
         xti: 3.0,
-        tnom: crate::spot::TEMP_NOMINAL,
+        tnom: TEMP_NOMINAL,
         ikf: None,
         isr: None,
         nr: 2.0,
@@ -225,7 +226,7 @@ fn test_breakdown_conductance() {
         tt: 1e-7,
         eg: 1.11,
         xti: 3.0,
-        tnom: crate::spot::TEMP_NOMINAL,
+        tnom: TEMP_NOMINAL,
         ikf: None,
         isr: None,
         nr: 2.0,
@@ -345,7 +346,7 @@ fn test_recombination_current() {
         tt: 1e-7,
         eg: 1.11,
         xti: 3.0,
-        tnom: crate::spot::TEMP_NOMINAL,
+        tnom: TEMP_NOMINAL,
         ikf: None,
         isr: Some(1e-9), // Recombination current
         nr: 2.0,         // Recombination emission coefficient
@@ -382,7 +383,7 @@ fn test_recombination_conductance() {
         tt: 1e-7,
         eg: 1.11,
         xti: 3.0,
-        tnom: crate::spot::TEMP_NOMINAL,
+        tnom: TEMP_NOMINAL,
         ikf: None,
         isr: Some(1e-9),
         nr: 2.0,
