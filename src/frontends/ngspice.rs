@@ -394,6 +394,7 @@ fn apply_option(assignment: &str, options: &mut Vec<SimulationOption>) {
         "rshunt" => options.extend(numeric.map(SimulationOption::RShunt)),
         "reltol" => options.extend(numeric.map(SimulationOption::RelTol)),
         "abstol" => options.extend(numeric.map(SimulationOption::AbsTol)),
+        "temp" => options.extend(numeric.map(SimulationOption::Temp)),
         "maxiter" => {
             options.extend(numeric.map(|iterations| SimulationOption::MaxIter(iterations as usize)))
         }

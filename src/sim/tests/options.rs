@@ -1354,5 +1354,89 @@ fn test_simulation_options_defaults() {
     assert_eq!(settings.reltol, crate::spot::DEFAULT_RELTOL);
     assert_eq!(settings.abstol, crate::spot::DEFAULT_ABSTOL);
     assert_eq!(settings.maxiter, crate::spot::DEFAULT_MAXITER);
+    assert_eq!(settings.temp, crate::spot::TEMP);
     assert!(settings.out.is_none());
+}
+
+/// SimulationOption::Temp Conversion Test
+///
+/// **Given** a Temp option in celsius
+/// **When** it is folded into the settings
+/// **Then** the stored temperature is in kelvin
+#[test]
+fn test_temp_option_converts_to_kelvin() {
+    use crate::sim::options::SimulationOptions;
+
+    let settings = SimulationOptions::from(vec![SimulationOption::Temp(10.0)]);
+
+    assert_eq!(settings.temp, 10.0 + crate::spot::CELSIUS_OFFSET);
+}
+
+/// Temperature Option Changes the Solution Test
+///
+/// **Given** a diode circuit simulated at the default temperature and
+///         again with `.options temp=100`
+/// **When** both operating points run
+/// **Then** the diode forward voltage is lower at the higher temperature
+///         (the saturation current grows exponentially with temperature)
+#[test]
+fn test_temp_option_changes_diode_solution() {
+    let run_at = |options: Vec<SimulationOption>| -> Numeric {
+        let source_node = Variable::new(Arc::from("1"), Unit::Volt, 1);
+        let diode_node = Variable::new(Arc::from("2"), Unit::Volt, 2);
+        let branch = Variable::new(Arc::from("V1#branch"), Unit::Ampere, 0);
+        let elements = vec![
+            Element::VSource(VSourceBundle::new(
+                Arc::from("V1"),
+                branch.clone(),
+                None,
+                Some(source_node.clone()),
+                10.0,
+                None,
+            )),
+            Element::Resistor(ResistorBundle::new(
+                Arc::from("R1"),
+                Some(source_node.clone()),
+                Some(diode_node.clone()),
+                100.0,
+            )),
+            Element::Diode(crate::models::DiodeBundle::new(
+                Arc::from("D1"),
+                Some(diode_node.clone()),
+                None,
+                None,
+                None,
+            )),
+        ];
+        let sim = Simulation {
+            subcircuits: vec![],
+            models: HashMap::new(),
+            commands: vec![SimulationCommand::Op],
+            options,
+            elements,
+            variables: vec![branch, source_node, diode_node],
+        };
+        let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).expect("conversion");
+        let result = simulator.run().expect("run");
+        let Sim::Op(items) = &result.results[0] else {
+            panic!("Expected OP result");
+        };
+        let resolved = result.variables.resolve(items);
+        resolved
+            .iter()
+            .find(|(v, _)| v.name() == Arc::from("2"))
+            .map(|(_, val)| *val)
+            .expect("node 2 voltage")
+    };
+
+    // When: the circuit runs at the default temperature and at 100 C
+    let v_default = run_at(vec![]);
+    let v_hot = run_at(vec![SimulationOption::Temp(100.0)]);
+
+    // Then: the hot diode drops less voltage (IS grows with temperature)
+    assert!(
+        v_hot < v_default,
+        "100 C voltage {v_hot} should be below the default {v_default}"
+    );
+    assert!(v_default - v_hot > 0.1, "delta {}", v_default - v_hot);
 }

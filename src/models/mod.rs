@@ -501,14 +501,15 @@ impl Element {
     ///
     /// This is the Newton hot path: models that share work between the
     /// Jacobian (triples) and the companion currents (pairs) evaluate it only
-    /// once and hand both parts back together.
-    pub(crate) fn get_nonlinear_stamps(&self, x_vec: &[Numeric]) -> Option<Stamps> {
+    /// once and hand both parts back together. `temp` is the circuit
+    /// temperature in kelvin (model exponentials use `Vt = k·T/q`).
+    pub(crate) fn get_nonlinear_stamps(&self, x_vec: &[Numeric], temp: Numeric) -> Option<Stamps> {
         match self {
-            Self::Diode(ele) => Some(Stamps::new(ele.nonlinear_stamps(x_vec))),
-            Self::Mos0(ele) => Some(Stamps::new(ele.nonlinear_stamps(x_vec))),
-            Self::Bjt0(ele) => Some(Stamps::new(ele.nonlinear_stamps(x_vec))),
-            Self::Bjt1(ele) => Some(Stamps::new(ele.nonlinear_stamps(x_vec))),
-            Self::Jfet0(ele) => Some(Stamps::new(ele.nonlinear_stamps(x_vec))),
+            Self::Diode(ele) => Some(Stamps::new(ele.nonlinear_stamps(x_vec, temp))),
+            Self::Mos0(ele) => Some(Stamps::new(ele.nonlinear_stamps(x_vec, temp))),
+            Self::Bjt0(ele) => Some(Stamps::new(ele.nonlinear_stamps(x_vec, temp))),
+            Self::Bjt1(ele) => Some(Stamps::new(ele.nonlinear_stamps(x_vec, temp))),
+            Self::Jfet0(ele) => Some(Stamps::new(ele.nonlinear_stamps(x_vec, temp))),
             Self::Sw(ele) => Some(Stamps::new(ele.nonlinear_stamps(x_vec))),
             Self::Csw(ele) => Some(Stamps::new(ele.nonlinear_stamps(x_vec))),
             _ => None,
@@ -520,16 +521,27 @@ impl Element {
     pub(crate) fn get_nonlinear_triples(
         &self,
         x_vec: &[Numeric],
+        temp: Numeric,
     ) -> Option<Vec<(usize, usize, Numeric)>> {
-        self.get_nonlinear_stamps(x_vec)
+        self.get_nonlinear_stamps(x_vec, temp)
             .map(|stamps| stamps.triples().to_vec())
     }
 
     /// Returns the nonlinear pairs of the element, if applicable.
     #[cfg(test)]
     pub(crate) fn get_nonlinear_pairs(&self, x_vec: &[Numeric]) -> Option<Vec<(usize, Numeric)>> {
-        self.get_nonlinear_stamps(x_vec)
+        self.get_nonlinear_stamps(x_vec, crate::spot::TEMP)
             .map(|stamps| stamps.pairs().to_vec())
+    }
+
+    /// Applies temperature-dependent model preparation (one-shot, in setup).
+    ///
+    /// Models that scale parameters by temperature implement this; others
+    /// are temperature-independent for now.
+    pub(crate) fn apply_temperature(&mut self, temp: Numeric) {
+        if let Self::Diode(ele) = self {
+            ele.apply_temperature(temp);
+        }
     }
 
     /// Checks if the element is nonlinear.

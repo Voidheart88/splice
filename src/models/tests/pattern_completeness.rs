@@ -135,7 +135,7 @@ fn actual_stamp_positions(element: &Element, x_vec: &[Numeric]) -> Vec<(usize, u
     .iter()
     .for_each(|coeffs| extend(&element.get_time_variant_triples(coeffs)));
 
-    if let Some(triples) = element.get_nonlinear_triples(x_vec) {
+    if let Some(triples) = element.get_nonlinear_triples(x_vec, crate::spot::TEMP) {
         positions.extend(triples.iter().map(|&(r, c, _)| (r, c)));
     }
 

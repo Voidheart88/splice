@@ -214,6 +214,8 @@ pub struct SerdeOption {
     pub gmin: Option<Numeric>,
     /// Shunt resistance to ground (default: 1e9 Ω)
     pub rshunt: Option<Numeric>,
+    /// Circuit temperature in degrees Celsius (default: 27 C)
+    pub temp: Option<Numeric>,
 }
 
 /// Represents a circuit defined in a serialization format (e.g., YAML or JSON).
@@ -346,6 +348,11 @@ impl TryFrom<SerdeOption> for SimulationOption {
         // Check for RSHUNT
         if let Some(rshunt) = option.rshunt {
             return Ok(Self::RShunt(rshunt));
+        }
+
+        // Check for temperature
+        if let Some(temp) = option.temp {
+            return Ok(Self::Temp(temp));
         }
 
         // Check for integration method

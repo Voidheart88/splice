@@ -161,6 +161,7 @@ fn ngspice_diode_model_resolution() {
     assert_eq!(
         options.is,
         1e-9 * crate::models::diode::is_temperature_factor(
+            crate::spot::TEMP,
             1.5,
             1.11,
             3.0,

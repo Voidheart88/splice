@@ -306,6 +306,13 @@ impl SimOptions {
         self
     }
 
+    /// Set the circuit temperature in degrees Celsius
+    pub fn temp(&mut self, celsius: Numeric) -> &mut Self {
+        self.options
+            .push(sim::options::SimulationOption::Temp(celsius));
+        self
+    }
+
     /// Set maximum number of Newton iterations
     pub fn maxiter(&mut self, iter: usize) -> &mut Self {
         self.options

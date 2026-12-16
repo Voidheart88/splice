@@ -32,7 +32,10 @@ struct JfetEvaluation {
 
 impl Jfet0Bundle {
     /// Evaluates the Shichman-Hodges channel and gate diodes at `x_vec`.
-    fn evaluate(&self, x_vec: &[Numeric]) -> JfetEvaluation {
+    ///
+    /// `temp` is the circuit temperature in kelvin.
+    fn evaluate(&self, x_vec: &[Numeric], temp: Numeric) -> JfetEvaluation {
+        let vt = KB * temp / ELE_CHRG;
         let d_voltage = self.d_idx().map_or_else(Numeric::zero, |idx| x_vec[idx]);
         let g_voltage = self.g_idx().map_or_else(Numeric::zero, |idx| x_vec[idx]);
         let s_voltage = self.s_idx().map_or_else(Numeric::zero, |idx| x_vec[idx]);
@@ -62,10 +65,10 @@ impl Jfet0Bundle {
         };
 
         // Gate junction diode currents and conductances
-        let i_gate_d = self.gate_diode_current(v_gd);
-        let g_gate_d = self.gate_diode_conductance(v_gd);
-        let i_gate_s = self.gate_diode_current(v_gs);
-        let g_gate_s = self.gate_diode_conductance(v_gs);
+        let i_gate_d = self.gate_diode_current(v_gd, vt);
+        let g_gate_d = self.gate_diode_conductance(v_gd, vt);
+        let i_gate_s = self.gate_diode_current(v_gs, vt);
+        let g_gate_s = self.gate_diode_conductance(v_gs, vt);
 
         JfetEvaluation {
             v_gs,
@@ -82,15 +85,21 @@ impl Jfet0Bundle {
     }
 
     /// Returns the Jacobian and companion-current stamps from one evaluation.
-    pub fn nonlinear_stamps(&self, x_vec: &[Numeric]) -> (Triples<Numeric, 16>, Pairs<Numeric, 4>) {
-        let eval = self.evaluate(x_vec);
+    ///
+    /// `temp` is the circuit temperature in kelvin.
+    pub fn nonlinear_stamps(
+        &self,
+        x_vec: &[Numeric],
+        temp: Numeric,
+    ) -> (Triples<Numeric, 16>, Pairs<Numeric, 4>) {
+        let eval = self.evaluate(x_vec, temp);
         (self.triples_from(&eval), self.pairs_from(&eval))
     }
 
     /// Compute DC currents using Shichman-Hodges model
     /// Supports both NJF and PJF with automatic polarity handling
     pub fn pairs(&self, x_vec: &[Numeric]) -> Pairs<Numeric, 4> {
-        self.pairs_from(&self.evaluate(x_vec))
+        self.pairs_from(&self.evaluate(x_vec, TEMP))
     }
 
     /// Companion-current stamps for an evaluated bias point.
@@ -143,7 +152,7 @@ impl Jfet0Bundle {
 
     /// Compute conductances for Newton-Raphson
     pub fn triples(&self, x_vec: &[Numeric]) -> Triples<Numeric, 16> {
-        self.triples_from(&self.evaluate(x_vec))
+        self.triples_from(&self.evaluate(x_vec, TEMP))
     }
 
     /// Jacobian stamps for an evaluated bias point.
@@ -237,17 +246,17 @@ impl Jfet0Bundle {
     }
 
     /// Gate junction diode current
-    fn gate_diode_current(&self, v_junction: Numeric) -> Numeric {
+    fn gate_diode_current(&self, v_junction: Numeric, vt: Numeric) -> Numeric {
         let is = self.options.is;
         let n = self.options.n;
-        is * (Numeric::exp(v_junction / (n * UT)).min(1e10) - 1.0)
+        is * (Numeric::exp(v_junction / (n * vt)).min(1e10) - 1.0)
     }
 
     /// Gate junction diode conductance
-    fn gate_diode_conductance(&self, v_junction: Numeric) -> Numeric {
+    fn gate_diode_conductance(&self, v_junction: Numeric, vt: Numeric) -> Numeric {
         let is = self.options.is;
         let n = self.options.n;
-        is / (n * UT) * Numeric::exp(v_junction / (n * UT)).min(1e10)
+        is / (n * vt) * Numeric::exp(v_junction / (n * vt)).min(1e10)
     }
 
     /// Compute junction capacitances

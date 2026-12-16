@@ -489,7 +489,8 @@ impl SpiceFrontend {
         let gmin = Self::parse_option_value(param_str, "gmin", "GMIN", SimulationOption::GMin)?;
         let rshunt =
             Self::parse_option_value(param_str, "rshunt", "RSHUNT", SimulationOption::RShunt)?;
-        if let Some(option) = gmin.or(rshunt) {
+        let temp = Self::parse_option_value(param_str, "temp", "TEMP", SimulationOption::Temp)?;
+        if let Some(option) = gmin.or(rshunt).or(temp) {
             options.push(option);
         }
         Ok(())

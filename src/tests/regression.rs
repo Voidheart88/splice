@@ -118,7 +118,10 @@ fn test_bjt_nonlinear_stamping_wired() {
         elem.get_stamp_indices().is_some(),
         "BJT should expose triple indices"
     );
-    assert!(elem.get_nonlinear_triples(&[0.0, 0.0, 0.0]).is_some());
+    assert!(
+        elem.get_nonlinear_triples(&[0.0, 0.0, 0.0], crate::spot::TEMP)
+            .is_some()
+    );
     assert!(elem.get_nonlinear_pairs(&[0.0, 0.0, 0.0]).is_some());
 }
 

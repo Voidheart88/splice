@@ -257,54 +257,56 @@ impl BjtConductances {
 ///
 /// Models carrier recombination in the B-E depletion region:
 /// I_le_be = ISE * (exp(V_be / (NE * V_T)) - 1)
-fn be_leakage_current(v_be: Numeric, ise: Numeric, ne: Numeric) -> Numeric {
-    let exp_arg = v_be / (ne * UT);
+///
+/// `vt` is the thermal voltage `k·T/q` of the circuit temperature.
+fn be_leakage_current(v_be: Numeric, ise: Numeric, ne: Numeric, vt: Numeric) -> Numeric {
+    let exp_arg = v_be / (ne * vt);
     let exp_v = limited_exp(exp_arg);
     ise * (exp_v - Numeric::one())
 }
 
 /// BJT base-emitter leakage conductance.
-fn be_leakage_conductance(v_be: Numeric, ise: Numeric, ne: Numeric) -> Numeric {
-    let exp_arg = v_be / (ne * UT);
+fn be_leakage_conductance(v_be: Numeric, ise: Numeric, ne: Numeric, vt: Numeric) -> Numeric {
+    let exp_arg = v_be / (ne * vt);
     let exp_v = limited_exp(exp_arg);
-    (ise * exp_v) / (ne * UT)
+    (ise * exp_v) / (ne * vt)
 }
 
 /// BJT base-collector leakage current.
-fn bc_leakage_current(v_bc: Numeric, isc: Numeric, nc: Numeric) -> Numeric {
-    let exp_arg = v_bc / (nc * UT);
+fn bc_leakage_current(v_bc: Numeric, isc: Numeric, nc: Numeric, vt: Numeric) -> Numeric {
+    let exp_arg = v_bc / (nc * vt);
     let exp_v = limited_exp(exp_arg);
     isc * (exp_v - Numeric::one())
 }
 
 /// BJT base-collector leakage conductance.
-fn bc_leakage_conductance(v_bc: Numeric, isc: Numeric, nc: Numeric) -> Numeric {
-    let exp_arg = v_bc / (nc * UT);
+fn bc_leakage_conductance(v_bc: Numeric, isc: Numeric, nc: Numeric, vt: Numeric) -> Numeric {
+    let exp_arg = v_bc / (nc * vt);
     let exp_v = limited_exp(exp_arg);
-    (isc * exp_v) / (nc * UT)
+    (isc * exp_v) / (nc * vt)
 }
 
 /// Base-emitter leakage current and conductance (zero without ISE).
-fn be_leakage(v_be: Numeric, ise: Option<Numeric>, ne: Numeric) -> (Numeric, Numeric) {
+fn be_leakage(v_be: Numeric, ise: Option<Numeric>, ne: Numeric, vt: Numeric) -> (Numeric, Numeric) {
     ise.map_or_else(
         || (Numeric::zero(), Numeric::zero()),
         |ise| {
             (
-                be_leakage_current(v_be, ise, ne),
-                be_leakage_conductance(v_be, ise, ne),
+                be_leakage_current(v_be, ise, ne, vt),
+                be_leakage_conductance(v_be, ise, ne, vt),
             )
         },
     )
 }
 
 /// Base-collector leakage current and conductance (zero without ISC).
-fn bc_leakage(v_bc: Numeric, isc: Option<Numeric>, nc: Numeric) -> (Numeric, Numeric) {
+fn bc_leakage(v_bc: Numeric, isc: Option<Numeric>, nc: Numeric, vt: Numeric) -> (Numeric, Numeric) {
     isc.map_or_else(
         || (Numeric::zero(), Numeric::zero()),
         |isc| {
             (
-                bc_leakage_current(v_bc, isc, nc),
-                bc_leakage_conductance(v_bc, isc, nc),
+                bc_leakage_current(v_bc, isc, nc, vt),
+                bc_leakage_conductance(v_bc, isc, nc, vt),
             )
         },
     )
@@ -559,10 +561,17 @@ impl Bjt0Bundle {
 
     /// Compute small-signal hybrid-π parameters at operating point.
     ///
-    /// The simplified hybrid-π model derives parameters from currents.
-    pub fn small_signal_params(&self, v_ce: Numeric, i_c: Numeric, i_b: Numeric) -> BJTACParams {
-        let gm = i_c / UT;
-        let gpi = i_b / UT; // or gm / beta
+    /// The simplified hybrid-π model derives parameters from currents;
+    /// `vt` is the thermal voltage of the circuit temperature.
+    pub fn small_signal_params(
+        &self,
+        v_ce: Numeric,
+        i_c: Numeric,
+        i_b: Numeric,
+        vt: Numeric,
+    ) -> BJTACParams {
+        let gm = i_c / vt;
+        let gpi = i_b / vt; // or gm / beta
 
         // Use forward Early voltage for normal operation (V_ce > 0)
         // Use reverse Early voltage for inverse operation (V_ce < 0)
@@ -582,7 +591,9 @@ impl Bjt0Bundle {
     }
 
     /// Evaluates both junction diodes at the solution `x_vec`.
-    fn evaluate(&self, x_vec: &[Numeric]) -> BjtEvaluation {
+    ///
+    /// `temp` is the circuit temperature in kelvin.
+    fn evaluate(&self, x_vec: &[Numeric], temp: Numeric) -> BjtEvaluation {
         use num::Zero;
 
         let sign = self.value.transistor_type.sign();
@@ -595,7 +606,8 @@ impl Bjt0Bundle {
         let v_bc = (v_base - v_collector) * sign;
 
         let is = self.value.is;
-        let vt = self.value.n * UT;
+        let vt_thermal = KB * temp / ELE_CHRG;
+        let vt = self.value.n * vt_thermal;
 
         // Diffusion current and conductance of one junction.
         let junction = |v: Numeric| {
@@ -610,8 +622,8 @@ impl Bjt0Bundle {
         let (i_bc, g_bc) = junction(v_bc);
 
         // Leakage diodes (if parameters specified)
-        let (i_le_be, g_le_be) = be_leakage(v_be, self.value.ise, self.value.ne);
-        let (i_le_bc, g_le_bc) = bc_leakage(v_bc, self.value.isc, self.value.nc);
+        let (i_le_be, g_le_be) = be_leakage(v_be, self.value.ise, self.value.ne, vt_thermal);
+        let (i_le_bc, g_le_bc) = bc_leakage(v_bc, self.value.isc, self.value.nc, vt_thermal);
 
         BjtEvaluation {
             v_be,
@@ -630,12 +642,16 @@ impl Bjt0Bundle {
     /// Returns the Jacobian and companion-current stamps from one evaluation.
     ///
     /// In AC mode only the small-signal Jacobian is meaningful, so the pairs
-    /// are empty.
-    pub fn nonlinear_stamps(&self, x_vec: &[Numeric]) -> (Triples<Numeric, 16>, Pairs<Numeric, 3>) {
+    /// are empty. `temp` is the circuit temperature in kelvin.
+    pub fn nonlinear_stamps(
+        &self,
+        x_vec: &[Numeric],
+        temp: Numeric,
+    ) -> (Triples<Numeric, 16>, Pairs<Numeric, 3>) {
         if let Some(params) = &self.ac_mode {
             return (self.ac_triples(params), Pairs::new(&[]));
         }
-        let eval = self.evaluate(x_vec);
+        let eval = self.evaluate(x_vec, temp);
         (self.triples_from(&eval), self.pairs_from(&eval))
     }
 
@@ -646,7 +662,7 @@ impl Bjt0Bundle {
             return self.ac_triples(params);
         }
 
-        self.triples_from(&self.evaluate(x_vec))
+        self.triples_from(&self.evaluate(x_vec, TEMP))
     }
 
     /// Jacobian stamps for an evaluated bias point.
@@ -719,7 +735,7 @@ impl Bjt0Bundle {
     /// Returns Newton-Raphson RHS companion current sources for the Ebers-Moll BJT (NPN/PNP).
     /// Uses Ieq = I(v) - G(v)*v for each nonlinear element.
     pub fn pairs(&self, x_vec: &[Numeric]) -> Pairs<Numeric, 3> {
-        self.pairs_from(&self.evaluate(x_vec))
+        self.pairs_from(&self.evaluate(x_vec, TEMP))
     }
 
     /// Companion-current stamps for an evaluated bias point.

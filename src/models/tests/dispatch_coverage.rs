@@ -742,7 +742,7 @@ fn test_get_nonlinear_triples_diode() {
     // x_vec needs to be sized for indices 1 and 2 (index 0 unused)
     let x_vec: Vec<Numeric> = vec![0.0, 0.0, 0.7];
 
-    let triples = diode.get_nonlinear_triples(&x_vec);
+    let triples = diode.get_nonlinear_triples(&x_vec, crate::spot::TEMP);
     assert!(triples.is_some());
 }
 
@@ -761,7 +761,7 @@ fn test_get_nonlinear_triples_mos0() {
     ));
     let x_vec: Vec<Numeric> = vec![0.0, 5.0, 3.0, 0.0];
 
-    let triples = mos.get_nonlinear_triples(&x_vec);
+    let triples = mos.get_nonlinear_triples(&x_vec, crate::spot::TEMP);
     assert!(triples.is_some());
 }
 
@@ -779,7 +779,7 @@ fn test_get_nonlinear_triples_bjt1() {
     ));
     let x_vec: Vec<Numeric> = vec![0.0, 5.0, 0.7, 0.0];
 
-    let triples = bjt.get_nonlinear_triples(&x_vec);
+    let triples = bjt.get_nonlinear_triples(&x_vec, crate::spot::TEMP);
     assert!(triples.is_some());
 }
 
@@ -797,7 +797,7 @@ fn test_get_nonlinear_triples_vcvs_returns_none() {
     ));
     let x_vec: Vec<Numeric> = vec![];
 
-    let triples = vcvs.get_nonlinear_triples(&x_vec);
+    let triples = vcvs.get_nonlinear_triples(&x_vec, crate::spot::TEMP);
     assert!(triples.is_none());
 }
 
@@ -815,7 +815,7 @@ fn test_get_nonlinear_triples_vccs_returns_none() {
     ));
     let x_vec: Vec<Numeric> = vec![];
 
-    let triples = vccs.get_nonlinear_triples(&x_vec);
+    let triples = vccs.get_nonlinear_triples(&x_vec, crate::spot::TEMP);
     assert!(triples.is_none());
 }
 
@@ -830,7 +830,7 @@ fn test_get_nonlinear_triples_cccs_returns_none() {
     ));
     let x_vec: Vec<Numeric> = vec![];
 
-    let triples = cccs.get_nonlinear_triples(&x_vec);
+    let triples = cccs.get_nonlinear_triples(&x_vec, crate::spot::TEMP);
     assert!(triples.is_none());
 }
 
@@ -846,7 +846,7 @@ fn test_get_nonlinear_triples_ccvs_returns_none() {
     ));
     let x_vec: Vec<Numeric> = vec![];
 
-    let triples = ccvs.get_nonlinear_triples(&x_vec);
+    let triples = ccvs.get_nonlinear_triples(&x_vec, crate::spot::TEMP);
     assert!(triples.is_none());
 }
 
@@ -1398,7 +1398,7 @@ fn test_get_nonlinear_triples_diode_strong() {
     ));
     let x_vec: Vec<Numeric> = vec![0.0, 0.0, 0.7];
 
-    let triples = diode.get_nonlinear_triples(&x_vec);
+    let triples = diode.get_nonlinear_triples(&x_vec, crate::spot::TEMP);
     assert!(triples.is_some());
     let triples = triples.expect("element triples");
     // Verify non-empty result to catch to_vec mutants
@@ -1538,7 +1538,7 @@ fn test_get_nonlinear_triples_mos0_strong() {
     ));
     let x_vec: Vec<Numeric> = vec![0.0, 5.0, 3.0, 0.0];
 
-    let triples = mos.get_nonlinear_triples(&x_vec);
+    let triples = mos.get_nonlinear_triples(&x_vec, crate::spot::TEMP);
     assert!(triples.is_some());
     let triples = triples.expect("element triples");
     assert!(!triples.is_empty());
@@ -1579,7 +1579,7 @@ fn test_get_nonlinear_triples_bjt1_strong() {
     ));
     let x_vec: Vec<Numeric> = vec![0.0, 5.0, 0.7, 0.0];
 
-    let triples = bjt.get_nonlinear_triples(&x_vec);
+    let triples = bjt.get_nonlinear_triples(&x_vec, crate::spot::TEMP);
     assert!(triples.is_some());
     let triples = triples.expect("element triples");
     assert!(!triples.is_empty());

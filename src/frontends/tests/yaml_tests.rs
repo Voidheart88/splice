@@ -39,6 +39,7 @@ fn process_full() {
 fn integration_option(method: &str) -> SerdeOption {
     SerdeOption {
         out: None,
+        temp: None,
         integration: Some(method.to_string()),
         gmin: None,
         rshunt: None,

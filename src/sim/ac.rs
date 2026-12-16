@@ -110,37 +110,37 @@ fn get_node_voltage(op_voltages: &HashMap<Arc<str>, Numeric>, node: Option<Arc<s
 }
 
 /// Extract small-signal conductance and capacitance from diode at operating point
-fn extract_diode_params(diode: &DiodeBundle, v_d: Numeric) -> (Numeric, Numeric) {
+fn extract_diode_params(diode: &DiodeBundle, v_d: Numeric, temp: Numeric) -> (Numeric, Numeric) {
     let options = diode.options();
+    let vt = KB * temp / ELE_CHRG;
 
     // Calculate diode current
-    let i_d = options.is * (Numeric::exp(v_d / (options.n * UT)) - Numeric::one());
+    let i_d = options.is * (Numeric::exp(v_d / (options.n * vt)) - Numeric::one());
 
     // Extract conductance
-    let g_d = diode.small_signal_conductance(v_d, i_d);
+    let g_d = diode.small_signal_conductance(v_d, i_d, vt);
 
     // Extract capacitance (depletion + diffusion)
-    let c_d = total_capacitance(
-        v_d,
-        options.cjo,
-        options.vj,
-        options.m,
-        options.tt,
-        options.is,
-        options.n,
-    );
+    let c_d = total_capacitance(v_d, options, vt);
 
     (g_d, c_d)
 }
 
 /// Extract BJT small-signal parameters at operating point
-fn extract_bjt_params(bjt: &Bjt0Bundle, v_be: Numeric, v_ce: Numeric) -> BJTACParams {
+fn extract_bjt_params(
+    bjt: &Bjt0Bundle,
+    v_be: Numeric,
+    v_ce: Numeric,
+    temp: Numeric,
+) -> BJTACParams {
     let options = bjt.options();
-    let vt = options.n * UT;
-    let i_be = options.is * (Numeric::exp((v_be / vt).min(MAX_JUNCTION_EXPONENT)) - Numeric::one());
+    let vt = KB * temp / ELE_CHRG;
+    let vte = options.n * vt;
+    let i_be =
+        options.is * (Numeric::exp((v_be / vte).min(MAX_JUNCTION_EXPONENT)) - Numeric::one());
     let i_c = options.beta * i_be;
     let i_b = i_be / options.beta;
-    bjt.small_signal_params(v_ce, i_c, i_b)
+    bjt.small_signal_params(v_ce, i_c, i_b, vt)
 }
 
 /// Extract MOSFET small-signal parameters at operating point
@@ -168,7 +168,13 @@ fn extract_small_signal_parameters<SO: Solver>(
         .iter()
         .enumerate()
         .for_each(|(idx, element)| {
-            process_element_for_small_signal(element, op_voltages, &mut params, idx)
+            process_element_for_small_signal(
+                element,
+                op_voltages,
+                &mut params,
+                idx,
+                simulation.settings.temp,
+            )
         });
 
     Ok(params)
@@ -180,13 +186,14 @@ fn process_element_for_small_signal(
     op_voltages: &HashMap<Arc<str>, Numeric>,
     params: &mut SmallSignalParams,
     idx: usize,
+    temp: Numeric,
 ) {
     match element {
         Element::Diode(diode) => {
             let Some(v_d) = diode_voltage(diode, op_voltages) else {
                 return;
             };
-            let (g_d, c_d) = extract_diode_params(diode, v_d);
+            let (g_d, c_d) = extract_diode_params(diode, v_d, temp);
             params.extend_to_capacity(idx);
             params.diode_g[idx] = g_d;
             params.diode_c[idx] = c_d;
@@ -196,7 +203,7 @@ fn process_element_for_small_signal(
             let Some((v_be, v_ce)) = bjt_bias(bjt, op_voltages) else {
                 return;
             };
-            let ac_params = extract_bjt_params(bjt, v_be, v_ce);
+            let ac_params = extract_bjt_params(bjt, v_be, v_ce, temp);
             params.extend_to_capacity(idx);
             params.bjt_params[idx] = ac_params;
         }

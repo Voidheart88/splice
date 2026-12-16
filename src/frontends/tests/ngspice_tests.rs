@@ -201,7 +201,8 @@ fn test_ngspice_options() {
     // Then: only the supported options are applied
     assert!(simulation.options.contains(&SimulationOption::RelTol(1e-4)));
     assert!(simulation.options.contains(&SimulationOption::GMin(1e-10)));
-    assert_eq!(simulation.options.len(), 2);
+    assert!(simulation.options.contains(&SimulationOption::Temp(27.0)));
+    assert_eq!(simulation.options.len(), 3);
 }
 
 /// Test `.options method=`

@@ -20,6 +20,8 @@ pub enum SimulationOption {
     AbsTol(Numeric),
     /// Maximum number of Newton iterations
     MaxIter(usize),
+    /// Circuit temperature in degrees Celsius (default: 27 C)
+    Temp(Numeric),
 }
 
 /// Default values for simulation options
@@ -54,6 +56,8 @@ pub struct SimulationOptions {
     pub abstol: Numeric,
     /// Maximum number of Newton iterations.
     pub maxiter: usize,
+    /// Circuit temperature in kelvin (`.options temp` is given in celsius).
+    pub temp: Numeric,
 }
 
 impl Default for SimulationOptions {
@@ -66,6 +70,7 @@ impl Default for SimulationOptions {
             reltol: crate::spot::DEFAULT_RELTOL,
             abstol: crate::spot::DEFAULT_ABSTOL,
             maxiter: crate::spot::DEFAULT_MAXITER,
+            temp: crate::spot::TEMP,
         }
     }
 }
@@ -82,6 +87,7 @@ impl SimulationOptions {
             SimulationOption::RelTol(value) => self.reltol = *value,
             SimulationOption::AbsTol(value) => self.abstol = *value,
             SimulationOption::MaxIter(value) => self.maxiter = *value,
+            SimulationOption::Temp(value) => self.temp = *value + crate::spot::CELSIUS_OFFSET,
         }
         self
     }
@@ -194,6 +200,11 @@ impl Serialize for SimulationOption {
             .serialize(serializer),
             Self::MaxIter(value) => MaxIterWrapper {
                 r#type: "maxiter",
+                value: *value,
+            }
+            .serialize(serializer),
+            Self::Temp(value) => NumericOptionWrapper {
+                r#type: "temp",
                 value: *value,
             }
             .serialize(serializer),

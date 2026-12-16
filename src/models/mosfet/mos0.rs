@@ -4,7 +4,6 @@ use num::{Complex, Zero};
 
 use super::super::*;
 use crate::frontends::spice::ModelParams;
-use crate::spot::UT;
 
 /// Maximum Jacobian entries of one MOSFET: 3 channel blocks x 4 plus 5
 /// capacitance blocks x 4.
@@ -521,16 +520,17 @@ impl Mos0Bundle {
     /// Returns the Jacobian and companion-current stamps from one evaluation.
     ///
     /// In AC mode only the small-signal Jacobian is meaningful, so the pairs
-    /// are empty.
+    /// are empty. `temp` is the circuit temperature in kelvin.
     pub fn nonlinear_stamps(
         &self,
         x_vec: &[Numeric],
+        temp: Numeric,
     ) -> (Triples<Numeric, MAX_MOS_TRIPLES>, Pairs<Numeric, 4>) {
         if let Some(params) = &self.ac_mode {
             return (self.ac_triples_numeric(params), Pairs::new(&[]));
         }
         let eval = self.evaluate(x_vec);
-        (self.triples_from(&eval), self.pairs_from(&eval))
+        (self.triples_from(&eval), self.pairs_from(&eval, temp))
     }
 
     /// Builds the Jacobian stamps for an evaluated bias point.
@@ -875,17 +875,19 @@ impl Mos0Bundle {
     /// - Bulk junction diode currents
     /// - Capacitance companion currents
     pub fn pairs(&self, x_vec: &[Numeric]) -> Pairs<Numeric, 4> {
-        self.pairs_from(&self.evaluate(x_vec))
+        self.pairs_from(&self.evaluate(x_vec), TEMP)
     }
 
     /// Builds the companion-current stamps for an evaluated bias point.
-    fn pairs_from(&self, eval: &MosEvaluation) -> Pairs<Numeric, 4> {
+    ///
+    /// `temp` is the circuit temperature in kelvin.
+    fn pairs_from(&self, eval: &MosEvaluation, temp: Numeric) -> Pairs<Numeric, 4> {
         let opts = &self.options;
         let (v_bs, v_bd) = (eval.v_bs, eval.v_bd);
         let (i_ds, g_ds, g_m, g_mb) = (eval.i_ds, eval.g_ds, eval.g_m, eval.g_mb);
 
         // Junction diode currents (bulk-drain and bulk-source)
-        let vt = UT;
+        let vt = KB * temp / ELE_CHRG;
         let is = opts.is.unwrap_or(1e-14);
 
         let (i_bd, g_bd) = if is > 0.0 && v_bd > -5.0 * vt {

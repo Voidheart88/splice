@@ -173,11 +173,12 @@ impl Bjt1Bundle {
     }
 
     /// Evaluate the Gummel-Poon equations for NPN-normalized junction
-    /// voltages.
-    fn evaluate(&self, v_be: Numeric, v_bc: Numeric) -> GpEvaluation {
+    /// voltages. `temp` is the circuit temperature in kelvin.
+    fn evaluate(&self, v_be: Numeric, v_bc: Numeric, temp: Numeric) -> GpEvaluation {
         let o = &self.value;
-        let vt_f = o.n * UT;
-        let vt_r = o.nr * UT;
+        let vt = KB * temp / ELE_CHRG;
+        let vt_f = o.n * vt;
+        let vt_r = o.nr * vt;
 
         // Junction exponentials (arguments clamped like Bjt0).
         let e_be = Numeric::exp((v_be / vt_f).min(MAX_JUNCTION_EXPONENT));
@@ -213,8 +214,8 @@ impl Bjt1Bundle {
         let i_bc = o.is / o.br * (e_bc - Numeric::one());
         let g_be = o.is / o.beta * e_be / vt_f;
         let g_bc = o.is / o.br * e_bc / vt_r;
-        let (i_le_be, g_le_be) = leakage(v_be, o.ise, o.ne);
-        let (i_le_bc, g_le_bc) = leakage(v_bc, o.isc, o.nc);
+        let (i_le_be, g_le_be) = leakage(v_be, o.ise, o.ne, vt);
+        let (i_le_bc, g_le_bc) = leakage(v_bc, o.isc, o.nc, vt);
 
         GpEvaluation {
             i_b: i_be + i_bc + i_le_be + i_le_bc,
@@ -235,6 +236,7 @@ impl Bjt1Bundle {
     pub(super) fn terminal_model(
         &self,
         x_vec: &[Numeric],
+        temp: Numeric,
     ) -> ([Numeric; 3], [[Numeric; 3]; 3], [Numeric; 3]) {
         let sign = self.value.transistor_type.sign();
         let node_v = |node: Option<usize>| node.map_or_else(Numeric::zero, |idx| x_vec[idx]);
@@ -244,7 +246,7 @@ impl Bjt1Bundle {
             node_v(self.e_idx()),
         );
 
-        let gp = self.evaluate((v_b - v_e) * sign, (v_b - v_c) * sign);
+        let gp = self.evaluate((v_b - v_e) * sign, (v_b - v_c) * sign, temp);
 
         let i_b = gp.i_b * sign;
         let i_c = gp.i_c * sign;
@@ -348,9 +350,14 @@ impl Bjt1Bundle {
     /// Returns the Jacobian and companion-current stamps from one evaluation.
     ///
     /// This is the Newton hot path: the Gummel-Poon equations are evaluated
-    /// once for both the matrix and the right-hand side.
-    pub fn nonlinear_stamps(&self, x_vec: &[Numeric]) -> (Triples<Numeric, 16>, Pairs<Numeric, 3>) {
-        let (currents, jac, v) = self.terminal_model(x_vec);
+    /// once for both the matrix and the right-hand side. `temp` is the
+    /// circuit temperature in kelvin.
+    pub fn nonlinear_stamps(
+        &self,
+        x_vec: &[Numeric],
+        temp: Numeric,
+    ) -> (Triples<Numeric, 16>, Pairs<Numeric, 3>) {
+        let (currents, jac, v) = self.terminal_model(x_vec, temp);
         let ieq = std::array::from_fn(|row| {
             currents[row] - (0..3).map(|col| jac[row][col] * v[col]).sum::<Numeric>()
         });
@@ -363,23 +370,28 @@ impl Bjt1Bundle {
 
     /// Returns the Newton-Raphson Jacobian stamps (Gummel-Poon).
     pub fn triples(&self, x_vec: &[Numeric]) -> Triples<Numeric, 16> {
-        self.nonlinear_stamps(x_vec).0
+        self.nonlinear_stamps(x_vec, TEMP).0
     }
 
     /// Returns the Newton-Raphson RHS companion currents (Gummel-Poon).
     pub fn pairs(&self, x_vec: &[Numeric]) -> Pairs<Numeric, 3> {
-        self.nonlinear_stamps(x_vec).1
+        self.nonlinear_stamps(x_vec, TEMP).1
     }
 }
 
 /// Leakage diode current and conductance (zero without the parameter).
-fn leakage(v: Numeric, saturation: Option<Numeric>, emission: Numeric) -> (Numeric, Numeric) {
+fn leakage(
+    v: Numeric,
+    saturation: Option<Numeric>,
+    emission: Numeric,
+    vt: Numeric,
+) -> (Numeric, Numeric) {
     saturation.map_or_else(
         || (Numeric::zero(), Numeric::zero()),
         |is_leak| {
-            let exp_v = limited_exp(v / (emission * UT));
+            let exp_v = limited_exp(v / (emission * vt));
             let current = is_leak * (exp_v - Numeric::one());
-            let conductance = is_leak * exp_v / (emission * UT);
+            let conductance = is_leak * exp_v / (emission * vt);
             (current, conductance)
         },
     )

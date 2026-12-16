@@ -32,6 +32,7 @@ fn test_network_frontend_basic() {
         simulations: vec![SerdeSimulation::OP],
         options: vec![SerdeOption {
             out: Some("n1".to_string()),
+            temp: None,
             integration: None,
             gmin: None,
             rshunt: None,
@@ -102,6 +103,7 @@ fn test_network_integration() {
         simulations: vec![SerdeSimulation::OP],
         options: vec![SerdeOption {
             out: Some("n1".to_string()),
+            temp: None,
             integration: None,
             gmin: None,
             rshunt: None,
@@ -163,6 +165,7 @@ fn test_network_dc_analysis() {
         )],
         options: vec![SerdeOption {
             out: Some("n1".to_string()),
+            temp: None,
             integration: None,
             gmin: None,
             rshunt: None,

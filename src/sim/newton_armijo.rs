@@ -23,8 +23,8 @@ use crate::solver::system::LinearSystem;
 /// - β (beta): Armijo parameter (typically 0.1 to 0.5), controls sufficient decrease
 /// - ρ (rho): Reduction factor (typically 0.5 to 0.8), controls step size reduction
 /// - `α_min`: Minimum step size before giving up
-use crate::spot::Numeric;
-use crate::spot::UT;
+use crate::spot::{ELE_CHRG, KB, Numeric};
+
 use num::{One, Zero};
 use std::ops::ControlFlow;
 use std::time::Instant;
@@ -49,31 +49,41 @@ struct NewtonIterationParams {
 /// Junction-style limiting of node-voltage changes (cf. SPICE `pnjlim`).
 ///
 /// For a proposed change `delta` at a voltage variable, the accepted magnitude
-/// is at most `UT * ln(1 + |delta| / UT)`. This keeps exponential device
-/// characteristics from being evaluated at wildly out-of-range voltages while
-/// still allowing logarithmic climb toward the operating point.
+/// is at most `UT * ln(1 + |delta| / UT)` with `UT = k·T/q` at the circuit
+/// temperature. This keeps exponential device characteristics from being
+/// evaluated at wildly out-of-range voltages while still allowing
+/// logarithmic climb toward the operating point.
 fn limit_voltage_changes(
     x_old: &[Numeric],
     x_new: &[Numeric],
     voltage_mask: &[bool],
+    temp: Numeric,
     out: &mut Vec<Numeric>,
 ) {
+    let ut = KB * temp / ELE_CHRG;
     out.clear();
     out.extend(
         x_new
             .iter()
             .zip(x_old.iter())
             .enumerate()
-            .map(|(idx, (&new, &old))| limited_change(idx, new, old, voltage_mask)),
+            .map(|(idx, (&new, &old))| limited_change(idx, new, old, voltage_mask, ut)),
     );
 }
 
-/// Junction-limited change of one solution entry.
-fn limited_change(idx: usize, new: Numeric, old: Numeric, voltage_mask: &[bool]) -> Numeric {
-    let limit_threshold = 2.0 * UT;
+/// Junction-limited change of one solution entry (`ut` is the thermal
+/// voltage of the circuit temperature).
+fn limited_change(
+    idx: usize,
+    new: Numeric,
+    old: Numeric,
+    voltage_mask: &[bool],
+    ut: Numeric,
+) -> Numeric {
+    let limit_threshold = 2.0 * ut;
     let delta = new - old;
     if voltage_mask.get(idx).copied().unwrap_or(false) && delta.abs() > limit_threshold {
-        let limited = UT * (Numeric::one() + delta.abs() / UT).ln();
+        let limited = ut * (Numeric::one() + delta.abs() / ut).ln();
         old + limited.copysign(delta)
     } else {
         new
@@ -378,6 +388,7 @@ impl NewtonArmijo {
                 x,
                 &workspace.x_new,
                 &workspace.voltage_mask,
+                simulator.settings.temp,
                 &mut workspace.x_next,
             );
             0
@@ -430,7 +441,7 @@ impl NewtonArmijo {
         // from the device models.
         let backtracks = std::cell::Cell::new(0usize);
         let accepted = alpha_sequence.into_iter().find_map(|alpha| {
-            Self::compute_step(alpha, x, workspace);
+            Self::compute_step(alpha, x, workspace, simulator.settings.temp);
 
             // Check if converged
             if simulator.has_converged(x, &workspace.trial) {
@@ -459,7 +470,7 @@ impl NewtonArmijo {
 
         // Fall back to the smallest step if nothing was accepted.
         if accepted.is_none() {
-            Self::compute_step(alpha_min, x, workspace);
+            Self::compute_step(alpha_min, x, workspace, simulator.settings.temp);
         }
 
         workspace.x_next.clear();
@@ -469,7 +480,7 @@ impl NewtonArmijo {
 
     /// Writes the junction-limited trial step `x + alpha·d` into
     /// `workspace.trial`.
-    fn compute_step(alpha: Numeric, x: &[Numeric], workspace: &mut NewtonWorkspace) {
+    fn compute_step(alpha: Numeric, x: &[Numeric], workspace: &mut NewtonWorkspace, temp: Numeric) {
         workspace.raw.clear();
         workspace.raw.extend(
             x.iter()
@@ -480,6 +491,7 @@ impl NewtonArmijo {
             x,
             &workspace.raw,
             &workspace.voltage_mask,
+            temp,
             &mut workspace.trial,
         );
     }

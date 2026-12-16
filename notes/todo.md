@@ -422,7 +422,7 @@ Splice currently implements **basic models** with 2-4 parameters each, while ngs
 
 **Infrastructure:**
 - `.model` directive parsing (currently diode-only, needs BJT/MOSFET)
-- Temperature analysis support (`.temp` directive)
+- Temperature analysis support: .options temp= is wired end-to-end (2026-12-16); the `.temp` directive and temperature sweeps are still open
 - AC analysis for capacitance validation
 - Noise analysis for noise parameters (future)
 

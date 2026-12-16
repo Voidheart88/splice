@@ -45,8 +45,9 @@ pub struct DiodeOptions {
     pub m: Numeric,   // Grading coefficient (default 0.5 = abrupt junction)
     pub tt: Numeric,  // Transit time (default 1e-7 s = small transit time)
     // Temperature parameters
-    pub eg: Numeric,  // Bandgap voltage (default 1.11 eV for Si)
-    pub xti: Numeric, // IS temperature exponent (default 3.0)
+    pub eg: Numeric,   // Bandgap voltage (default 1.11 eV for Si)
+    pub xti: Numeric,  // IS temperature exponent (default 3.0)
+    pub tnom: Numeric, // Nominal temperature in K (SPICE default 27 C, model reference)
     // High-injection parameters
     pub ikf: Option<Numeric>, // High-injection knee current (A)
     // Recombination current parameters
@@ -66,17 +67,18 @@ impl Default for DiodeOptions {
             rs: None,
             bv: None,
             ibv: None,
-            cjo: 1e-12, // Default 1pF zero-bias junction capacitance
-            vj: 0.8,    // Default 0.8V junction potential
-            m: 0.5,     // Default 0.5 = abrupt junction grading coefficient
-            tt: 1e-7,   // Default 1e-7 s = small transit time
-            eg: 1.11,   // Default 1.11 eV bandgap voltage (Si)
-            xti: 3.0,   // Default 3.0 IS temperature exponent
-            ikf: None,  // No high-injection knee current by default
-            isr: None,  // No recombination current by default
-            nr: 2.0,    // Default 2.0 recombination emission coefficient
-            kf: None,   // Flicker noise coefficient (noise analysis not implemented)
-            af: None,   // Flicker noise exponent (noise analysis not implemented)
+            cjo: 1e-12,         // Default 1pF zero-bias junction capacitance
+            vj: 0.8,            // Default 0.8V junction potential
+            m: 0.5,             // Default 0.5 = abrupt junction grading coefficient
+            tt: 1e-7,           // Default 1e-7 s = small transit time
+            eg: 1.11,           // Default 1.11 eV bandgap voltage (Si)
+            xti: 3.0,           // Default 3.0 IS temperature exponent
+            tnom: TEMP_NOMINAL, // Model parameters are specified at 27 C
+            ikf: None,          // No high-injection knee current by default
+            isr: None,          // No recombination current by default
+            nr: 2.0,            // Default 2.0 recombination emission coefficient
+            kf: None,           // Flicker noise coefficient (noise analysis not implemented)
+            af: None,           // Flicker noise exponent (noise analysis not implemented)
         }
     }
 }
@@ -144,12 +146,12 @@ fn breakdown_conductance(v_diode: Numeric, bv: Numeric, ibv: Numeric, n_vt: Nume
 /// where:
 /// - ISR: Recombination saturation current (A)
 /// - NR: Recombination emission coefficient (typically 2.0)
-/// - V_T: Thermal voltage (~26mV at 300K)
+/// - V_T: Thermal voltage `vt` (k·T/q of the circuit temperature)
 ///
 /// This current component dominates at low forward bias voltages
 /// and has a steeper exponential slope (NR ≈ 2) than diffusion current (N ≈ 1).
-fn recombination_current(v_diode: Numeric, isr: Numeric, nr: Numeric) -> Numeric {
-    let exp_arg = v_diode / (nr * UT);
+fn recombination_current(v_diode: Numeric, isr: Numeric, nr: Numeric, vt: Numeric) -> Numeric {
+    let exp_arg = v_diode / (nr * vt);
     let exp_v = limited_exp(exp_arg);
     isr * (exp_v - Numeric::one())
 }
@@ -157,10 +159,10 @@ fn recombination_current(v_diode: Numeric, isr: Numeric, nr: Numeric) -> Numeric
 /// Recombination conductance (derivative of recombination current).
 ///
 /// g_rec = dI_rec/dV_d = ISR / (NR * V_T) * exp(V_d / (NR * V_T))
-fn recombination_conductance(v_diode: Numeric, isr: Numeric, nr: Numeric) -> Numeric {
-    let exp_arg = v_diode / (nr * UT);
+fn recombination_conductance(v_diode: Numeric, isr: Numeric, nr: Numeric, vt: Numeric) -> Numeric {
+    let exp_arg = v_diode / (nr * vt);
     let exp_v = limited_exp(exp_arg);
-    (isr * exp_v) / (nr * UT)
+    (isr * exp_v) / (nr * vt)
 }
 
 /// Junction depletion capacitance.
@@ -194,11 +196,17 @@ fn junction_capacitance(v_diode: Numeric, cjo: Numeric, vj: Numeric, m: Numeric)
 /// C_d = TT * dI_D/dV_D = TT * g_d
 ///
 /// where TT is the transit time and g_d is the diffusion conductance.
-fn diffusion_capacitance(v_diode: Numeric, is: Numeric, n: Numeric, tt: Numeric) -> Numeric {
+fn diffusion_capacitance(
+    v_diode: Numeric,
+    is: Numeric,
+    n: Numeric,
+    tt: Numeric,
+    vt: Numeric,
+) -> Numeric {
     if v_diode > Numeric::zero() {
-        let exp_arg = v_diode / (n * UT);
+        let exp_arg = v_diode / (n * vt);
         let exp_v = limited_exp(exp_arg);
-        let g_d = (is * exp_v) / (n * UT);
+        let g_d = (is * exp_v) / (n * vt);
         tt * g_d
     } else {
         Numeric::zero()
@@ -209,17 +217,9 @@ fn diffusion_capacitance(v_diode: Numeric, is: Numeric, n: Numeric, tt: Numeric)
 ///
 /// Combines voltage-dependent depletion capacitance with diffusion capacitance.
 /// Used in AC small-signal analysis.
-pub fn total_capacitance(
-    v_diode: Numeric,
-    cjo: Numeric,
-    vj: Numeric,
-    m: Numeric,
-    tt: Numeric,
-    is: Numeric,
-    n: Numeric,
-) -> Numeric {
-    let c_depletion = junction_capacitance(v_diode, cjo, vj, m);
-    let c_diffusion = diffusion_capacitance(v_diode, is, n, tt);
+pub fn total_capacitance(v_diode: Numeric, options: &DiodeOptions, vt: Numeric) -> Numeric {
+    let c_depletion = junction_capacitance(v_diode, options.cjo, options.vj, options.m);
+    let c_diffusion = diffusion_capacitance(v_diode, options.is, options.n, options.tt, vt);
 
     c_depletion + c_diffusion
 }
@@ -355,13 +355,13 @@ impl DiodeBundle {
     /// # Returns
     ///
     /// Small-signal conductance in Siemens
-    pub fn small_signal_conductance(&self, _: Numeric, i_d: Numeric) -> Numeric {
+    pub fn small_signal_conductance(&self, _: Numeric, i_d: Numeric, vt: Numeric) -> Numeric {
         if i_d > Numeric::from(1e-12) {
             // Forward bias: g_d = I_D / V_T
-            i_d / UT
+            i_d / vt
         } else {
             // Reverse bias: use saturation current derivative
-            self.value.is / UT
+            self.value.is / vt
         }
     }
 
@@ -374,19 +374,22 @@ impl DiodeBundle {
 
     /// Diffusion + recombination + breakdown at the given junction voltage.
     ///
+    /// `temp` is the circuit temperature in kelvin (`Vt = k·T/q`).
+    ///
     /// Returns `(total_current, total_conductance)`.
-    fn evaluate(&self, v_diode: Numeric) -> (Numeric, Numeric) {
+    fn evaluate(&self, v_diode: Numeric, temp: Numeric) -> (Numeric, Numeric) {
+        let vt = KB * temp / ELE_CHRG;
         // Forward diffusion - Shockley equation (overflow-safe exponential)
-        let exp_v = limited_exp(v_diode / (self.value.n * UT));
+        let exp_v = limited_exp(v_diode / (self.value.n * vt));
         let forward_current = self.value.is * (exp_v - Numeric::one());
-        let forward_cond = forward_current / (self.value.n * UT);
+        let forward_cond = forward_current / (self.value.n * vt);
 
         // Recombination (if ISR is specified)
         let (recombination_current, recombination_cond) = self.value.isr.map_or_else(
             || (Numeric::zero(), Numeric::zero()),
             |isr| {
-                let i = recombination_current(v_diode, isr, self.value.nr);
-                let g = recombination_conductance(v_diode, isr, self.value.nr);
+                let i = recombination_current(v_diode, isr, self.value.nr, vt);
+                let g = recombination_conductance(v_diode, isr, self.value.nr, vt);
                 (i, g)
             },
         );
@@ -394,7 +397,7 @@ impl DiodeBundle {
         // Reverse breakdown (if parameters are specified)
         let (breakdown_current, breakdown_cond) =
             if let (Some(bv), Some(ibv)) = (self.value.bv, self.value.ibv) {
-                let n_vt = self.value.n * UT;
+                let n_vt = self.value.n * vt;
                 let i = breakdown_current(v_diode, bv, ibv, n_vt);
                 let g = breakdown_conductance(v_diode, bv, ibv, n_vt);
                 (i, g)
@@ -442,9 +445,15 @@ impl DiodeBundle {
     }
 
     /// Returns the Jacobian and companion-current stamps from one evaluation.
-    pub fn nonlinear_stamps(&self, x_vec: &[Numeric]) -> (Triples<Numeric, 4>, Pairs<Numeric, 2>) {
+    ///
+    /// `temp` is the circuit temperature in kelvin.
+    pub fn nonlinear_stamps(
+        &self,
+        x_vec: &[Numeric],
+        temp: Numeric,
+    ) -> (Triples<Numeric, 4>, Pairs<Numeric, 2>) {
         let v_diode = self.junction_voltage(x_vec);
-        let (total_current, total_cond) = self.evaluate(v_diode);
+        let (total_current, total_cond) = self.evaluate(v_diode, temp);
         (
             self.conductance_stamps(total_cond),
             self.current_stamps(v_diode, total_current, total_cond),
@@ -460,7 +469,7 @@ impl DiodeBundle {
             return self.conductance_stamps(params.g);
         }
 
-        self.nonlinear_stamps(x_vec).0
+        self.nonlinear_stamps(x_vec, TEMP).0
     }
 
     /// Returns a reference to the triples representing matrix A.
@@ -477,7 +486,7 @@ impl DiodeBundle {
 
     /// Returns a reference to the pairs representing vector b.
     pub fn pairs(&self, x_vec: &[Numeric]) -> Pairs<Numeric, 2> {
-        self.nonlinear_stamps(x_vec).1
+        self.nonlinear_stamps(x_vec, TEMP).1
     }
 
     pub fn a_idx(&self) -> Option<usize> {
@@ -523,7 +532,6 @@ impl DiodeBundle {
     /// One-shot preparation: called exactly once during simulation setup,
     /// NOT inside `triples()` (performance critical path).
     pub fn resolve_model(&mut self, model_registry: &HashMap<String, ModelParams>) {
-        let mut tnom = TEMP_NOMINAL;
         if let Some(model_name) = &self.model_name
             && let Some(model_params) = model_registry.get(model_name.as_ref())
         {
@@ -576,14 +584,23 @@ impl DiodeBundle {
             }
             // Nominal temperature is a SPICE model parameter given in Celsius.
             if let Some(tnom_celsius) = model_params.extra.get("tnom").copied() {
-                tnom = tnom_celsius + CELSIUS_OFFSET;
+                self.value.tnom = tnom_celsius + CELSIUS_OFFSET;
             }
         }
+    }
 
-        // Temperature scaling from TNOM (model parameter reference) to TEMP.
-        self.value.is *= is_temperature_factor(self.value.n, self.value.eg, self.value.xti, tnom);
+    /// Applies the model-parameter temperature scaling (one-shot).
+    ///
+    /// Scales `is`, `vj` and `cjo` from the model reference temperature
+    /// `self.value.tnom` (27 C by default) to the circuit temperature
+    /// `temp` (kelvin). Called once during simulation setup, after
+    /// [`Self::resolve_model`].
+    pub fn apply_temperature(&mut self, temp: Numeric) {
+        let tnom = self.value.tnom;
+        self.value.is *=
+            is_temperature_factor(temp, self.value.n, self.value.eg, self.value.xti, tnom);
         let (vj, cjo) =
-            junction_temperature_scaling(self.value.vj, self.value.cjo, self.value.m, tnom);
+            junction_temperature_scaling(temp, self.value.vj, self.value.cjo, self.value.m, tnom);
         self.value.vj = vj;
         self.value.cjo = cjo;
     }
@@ -597,17 +614,18 @@ impl DiodeBundle {
 /// IS(T)/IS(Tnom) = exp( (T/Tnom − 1)·EG/(N·Vt(T)) + XTI/N·ln(T/Tnom) )
 /// ```
 ///
-/// with `Vt(T) = k·T/q`. At the default 20 C analysis temperature against
-/// the 27 C nominal temperature this is ~0.334 for the default
-/// `N=1, EG=1.11, XTI=3` - the parameter set is specified at 27 C.
+/// with `Vt(T) = k·T/q`. At the 27 C SPICE default temperature the factor is
+/// exactly 1; below the nominal temperature it shrinks (e.g. ~0.334 at 20 C
+/// for the default `N=1, EG=1.11, XTI=3` - parameters are specified at 27 C).
 pub(crate) fn is_temperature_factor(
+    temp: Numeric,
     n: Numeric,
     eg: Numeric,
     xti: Numeric,
     tnom: Numeric,
 ) -> Numeric {
-    let t_ratio = TEMP / tnom;
-    let vt = KB * TEMP / ELE_CHRG;
+    let t_ratio = temp / tnom;
+    let vt = KB * temp / ELE_CHRG;
     let forward = (t_ratio - Numeric::one()) * eg / (n * vt);
     let generation = xti / n * t_ratio.ln();
     (forward + generation).exp()
@@ -618,15 +636,16 @@ pub(crate) fn is_temperature_factor(
 /// Port of the ngspice `diotemp.c` equations (`tlevc = 0`, the SPICE3
 /// default): the junction potential `VJ` and the zero-bias capacitance
 /// `CJO` are rescaled from the nominal temperature `tnom` to the analysis
-/// temperature, using a temperature-dependent silicon bandgap. Returns the
-/// scaled `(vj, cjo)`.
+/// temperature `temp`, using a temperature-dependent silicon bandgap.
+/// Returns the scaled `(vj, cjo)`.
 pub(crate) fn junction_temperature_scaling(
+    temp: Numeric,
     vj: Numeric,
     cjo: Numeric,
     m: Numeric,
     tnom: Numeric,
 ) -> (Numeric, Numeric) {
-    let t = TEMP;
+    let t = temp;
     // SPICE reference temperature (27 C) the equations are formulated around.
     let reftemp = TEMP_NOMINAL;
     let vt = KB * t / ELE_CHRG;

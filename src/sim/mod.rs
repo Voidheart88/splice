@@ -292,9 +292,10 @@ impl<SO: Solver> Simulator<SO> {
 
     /// Assemble the nonlinear contributions at `x_vec` on top of a base system.
     fn stamp_nonlinear(&self, x_vec: &[Numeric], system: &mut LinearSystem) {
+        let temp = self.settings.temp;
         self.elements
             .iter()
-            .filter_map(|ele| ele.get_nonlinear_stamps(x_vec))
+            .filter_map(|ele| ele.get_nonlinear_stamps(x_vec, temp))
             .for_each(|stamps| Self::stamp_stamps(system, &stamps));
     }
 
@@ -694,8 +695,14 @@ impl<SO: Solver> TryFrom<Simulation> for Simulator<SO> {
             ..
         } = sim;
 
+        let settings: SimulationOptions = options.into();
+
         // Resolve model parameters for devices with models
         resolve_models!(elements, &models, Diode, Bjt0, Jfet0, Mos0, Sw, Csw);
+        // Temperature-dependent model preparation (one-shot, before solving).
+        elements
+            .iter_mut()
+            .for_each(|element| element.apply_temperature(settings.temp));
 
         let backend = SO::new(variables.len())?;
 
@@ -717,7 +724,7 @@ impl<SO: Solver> TryFrom<Simulation> for Simulator<SO> {
         Ok(Self {
             elements,
             commands,
-            settings: options.into(),
+            settings,
             solver,
             vars: variables,
         })
