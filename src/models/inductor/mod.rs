@@ -87,7 +87,7 @@ impl InductorBundle {
 
     /// Updates the previous voltage for trapezoidal integration
     /// This should be called after each time step with the current voltage
-    pub fn set_previous_voltage(&mut self, v: Numeric) {
+    pub const fn set_previous_voltage(&mut self, v: Numeric) {
         self.previous_voltage = v;
     }
 

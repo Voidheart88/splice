@@ -26,7 +26,7 @@ pub enum ChannelType {
 
 impl ChannelType {
     /// Returns the sign for polarity handling
-    pub fn sign(self) -> f64 {
+    pub const fn sign(self) -> f64 {
         match self {
             Self::NChannel => 1.0,
             Self::PChannel => -1.0,
@@ -85,7 +85,7 @@ pub struct Jfet0Bundle {
 }
 
 impl Jfet0Bundle {
-    pub fn new(
+    pub const fn new(
         name: Arc<str>,
         channel: ChannelType,
         options: JfetOptions,
@@ -102,7 +102,7 @@ impl Jfet0Bundle {
         }
     }
 
-    pub fn with_indices(
+    pub const fn with_indices(
         name: Arc<str>,
         drain: Option<Variable>,
         gate: Option<Variable>,

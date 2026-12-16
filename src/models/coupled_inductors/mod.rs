@@ -120,7 +120,7 @@ impl CoupledInductorsBundle {
     }
 
     /// Update the previous terminal voltages for trapezoidal integration.
-    pub fn update_previous_voltages(&mut self, voltage1: Numeric, voltage2: Numeric) {
+    pub const fn update_previous_voltages(&mut self, voltage1: Numeric, voltage2: Numeric) {
         self.previous_voltage1 = voltage1;
         self.previous_voltage2 = voltage2;
     }

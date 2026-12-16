@@ -281,17 +281,17 @@ impl DiodeBundle {
     }
 
     /// Set small-signal AC mode with given conductance and capacitance.
-    pub fn set_ac_mode(&mut self, g: Numeric, c: Numeric) {
+    pub const fn set_ac_mode(&mut self, g: Numeric, c: Numeric) {
         self.ac_mode = Some(DiodeACParams { g, c });
     }
 
     /// Clear AC mode, returning to nonlinear DC mode.
-    pub fn clear_ac_mode(&mut self) {
+    pub const fn clear_ac_mode(&mut self) {
         self.ac_mode = None;
     }
 
     /// Check if diode is in AC small-signal mode.
-    pub fn is_in_ac_mode(&self) -> bool {
+    pub const fn is_in_ac_mode(&self) -> bool {
         self.ac_mode.is_some()
     }
 
@@ -512,7 +512,7 @@ impl DiodeBundle {
     }
 
     /// Returns the model name if a `.model` directive was found
-    pub fn model_name(&self) -> Option<&Arc<str>> {
+    pub const fn model_name(&self) -> Option<&Arc<str>> {
         self.model_name.as_ref()
     }
 

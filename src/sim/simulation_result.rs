@@ -53,12 +53,12 @@ impl VariableTable {
     }
 
     /// Get the number of variables in the table.
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.variables.len()
     }
 
     /// Check if the table is empty.
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.variables.is_empty()
     }
 }

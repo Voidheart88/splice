@@ -51,7 +51,7 @@ pub struct SwBundle {
 }
 
 impl SwBundle {
-    pub fn new(name: Arc<str>, model_name: Option<Arc<str>>, options: SwitchOptions) -> Self {
+    pub const fn new(name: Arc<str>, model_name: Option<Arc<str>>, options: SwitchOptions) -> Self {
         Self {
             name,
             node1: None,
@@ -63,7 +63,7 @@ impl SwBundle {
         }
     }
 
-    pub fn with_indices(
+    pub const fn with_indices(
         name: Arc<str>,
         node1: Option<Variable>,
         node2: Option<Variable>,
@@ -248,7 +248,7 @@ pub struct CswBundle {
 }
 
 impl CswBundle {
-    pub fn new(name: Arc<str>, model_name: Option<Arc<str>>, options: SwitchOptions) -> Self {
+    pub const fn new(name: Arc<str>, model_name: Option<Arc<str>>, options: SwitchOptions) -> Self {
         Self {
             name,
             node1: None,
@@ -260,7 +260,7 @@ impl CswBundle {
         }
     }
 
-    pub fn with_indices(
+    pub const fn with_indices(
         name: Arc<str>,
         node1: Option<Variable>,
         node2: Option<Variable>,
@@ -337,7 +337,7 @@ impl CswBundle {
     }
 
     /// Resolve the controlling voltage source branch to a variable index.
-    pub fn set_control_branch(&mut self, branch_idx: Option<usize>) {
+    pub const fn set_control_branch(&mut self, branch_idx: Option<usize>) {
         self.control_branch_idx = branch_idx;
     }
 

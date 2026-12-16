@@ -52,7 +52,7 @@ impl HtmlBackend {
     ///
     /// A new `HtmlBackend` instance.
     // Cannot be const: takes ownership of String parameters (not const in stable Rust)
-    pub fn new(output_dir: String, title: String) -> Self {
+    pub const fn new(output_dir: String, title: String) -> Self {
         Self { output_dir, title }
     }
 

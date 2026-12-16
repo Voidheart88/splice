@@ -11,7 +11,7 @@ use crate::spot::*;
 
 /// Helper function to set voltage source voltage
 /// Extracted to reduce nesting depth in DC sweep
-fn set_vsource_voltage(element: &mut Element, voltage: Numeric) {
+const fn set_vsource_voltage(element: &mut Element, voltage: Numeric) {
     if let Element::VSource(source) = element {
         source.set_voltage(voltage);
     }
@@ -26,7 +26,7 @@ fn sweep_values(start: Numeric, stop: Numeric, step: Numeric) -> Vec<Numeric> {
 }
 
 /// Applies one sweep point to the circuit's voltage sources.
-fn apply_sweep_point(
+const fn apply_sweep_point(
     elements: &mut [Element],
     first_idx: usize,
     second_idx: Option<usize>,

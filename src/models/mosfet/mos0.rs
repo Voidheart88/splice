@@ -23,7 +23,7 @@ pub enum ChannelType {
 impl ChannelType {
     /// Get the sign multiplier for channel type
     /// NMOS: +1.0, PMOS: -1.0
-    pub fn sign(&self) -> Numeric {
+    pub const fn sign(&self) -> Numeric {
         match self {
             Self::NChannel => 1.0,
             Self::PChannel => -1.0,
@@ -237,7 +237,7 @@ impl Mos0Bundle {
     }
 
     /// Returns the model name if a `.model` directive was found.
-    pub fn model_name(&self) -> Option<&Arc<str>> {
+    pub const fn model_name(&self) -> Option<&Arc<str>> {
         self.model_name.as_ref()
     }
 
@@ -396,17 +396,17 @@ impl Mos0Bundle {
     }
 
     /// Set small-signal AC mode parameters
-    pub fn set_ac_mode(&mut self, params: MOSFETACParams) {
+    pub const fn set_ac_mode(&mut self, params: MOSFETACParams) {
         self.ac_mode = Some(params);
     }
 
     /// Clear AC mode, return to nonlinear mode
-    pub fn clear_ac_mode(&mut self) {
+    pub const fn clear_ac_mode(&mut self) {
         self.ac_mode = None;
     }
 
     /// Check if in AC mode
-    pub fn is_in_ac_mode(&self) -> bool {
+    pub const fn is_in_ac_mode(&self) -> bool {
         self.ac_mode.is_some()
     }
 

@@ -37,7 +37,7 @@ impl<T: Copy + Default, const N: usize> Triples<T, N> {
         self.data
     }
 
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.length
     }
 
@@ -45,7 +45,7 @@ impl<T: Copy + Default, const N: usize> Triples<T, N> {
         &self.data[..self.length]
     }
 
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.length == 0
     }
 }

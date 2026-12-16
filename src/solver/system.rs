@@ -205,7 +205,7 @@ impl LinearSystem {
 
     /// Record the current length of every entry list.
     #[must_use]
-    pub fn mark(&self) -> SystemMark {
+    pub const fn mark(&self) -> SystemMark {
         (
             self.a.len(),
             self.b.len(),

@@ -44,7 +44,7 @@ pub struct ISourcePulseBuilder {
 impl ISourcePulseBundle {
     /// Creates a new ISourcePulseBuilder with required parameters
     // Cannot be const: takes Arc<str> parameter (not const-constructible in stable Rust)
-    pub fn builder(name: Arc<str>) -> ISourcePulseBuilder {
+    pub const fn builder(name: Arc<str>) -> ISourcePulseBuilder {
         ISourcePulseBuilder {
             name,
             node0: None,

@@ -760,7 +760,7 @@ pub(crate) struct SmallSignalParams {
 }
 
 impl SmallSignalParams {
-    pub(crate) fn new() -> Self {
+    pub(crate) const fn new() -> Self {
         Self {
             diode_g: Vec::new(),
             diode_c: Vec::new(),

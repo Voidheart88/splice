@@ -27,7 +27,7 @@ const BDF6: [Numeric; 7] = [147.0 / 60.0, -6.0, 7.5, -20.0 / 3.0, 3.75, -1.2, 1.
 
 /// Returns the BDF coefficients for a Gear order, falling back to first order
 /// for unsupported orders (matching the previous `unwrap_or(First)` behaviour).
-fn bdf_coefficients(order: usize) -> &'static [Numeric] {
+const fn bdf_coefficients(order: usize) -> &'static [Numeric] {
     match order {
         2 => &BDF2,
         3 => &BDF3,

@@ -141,7 +141,7 @@ impl RawBackend {
     ///
     /// A new `RawBackend` instance.
     // Cannot be const: takes ownership of String parameters (not const in stable Rust)
-    pub fn new(output_dir: String, prefix: String) -> Self {
+    pub const fn new(output_dir: String, prefix: String) -> Self {
         Self { output_dir, prefix }
     }
 

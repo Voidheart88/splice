@@ -15,7 +15,7 @@ use num::Zero;
 use rand::rngs::StdRng;
 use rand::{RngExt, SeedableRng};
 
-use crate::solver::tests::matrix_analysis::{MatrixAnalysis, analyze_matrix};
+use crate::solver::tests::matrix_analysis::estimate_condition_number;
 use crate::solver::{FaerSolver, NalgebraSolver, RSparseSolver, Solver};
 use crate::spot::Numeric;
 use num::One;
@@ -76,7 +76,6 @@ impl Default for StabilityConfig {
 
 /// Results from testing a single matrix configuration
 #[derive(Debug, Clone)]
-#[expect(dead_code)]
 struct TestResult {
     seed: u64,
     success: bool,
@@ -85,7 +84,6 @@ struct TestResult {
     solve_time_ms: f64,
     condition_number: Option<Numeric>,
     skipped: bool,
-    skip_reason: Option<String>,
 }
 
 /// Aggregated statistics for a solver
@@ -261,15 +259,15 @@ fn test_solver<S: Solver>(
     expected: &[Numeric],
     abs_tolerance: Numeric,
     rel_tolerance: Numeric,
-    matrix_analysis: Option<&MatrixAnalysis>,
+    condition_number: Option<Numeric>,
 ) -> TestResult {
     let start = std::time::Instant::now();
 
     // Check if matrix should be skipped
-    if let Some(analysis) = matrix_analysis
+    if let Some(condition_number) = condition_number
         && let Ok(threshold_str) = std::env::var("SPLICE_SKIP_ILL_CONDITIONED")
         && let Ok(threshold) = threshold_str.parse::<Numeric>()
-        && analysis.condition_number > threshold
+        && condition_number > threshold
     {
         return TestResult {
             seed: 0,
@@ -277,12 +275,8 @@ fn test_solver<S: Solver>(
             abs_error: 0.0,
             rel_error: 0.0,
             solve_time_ms: 0.0,
-            condition_number: Some(analysis.condition_number),
+            condition_number: Some(condition_number),
             skipped: true,
-            skip_reason: Some(format!(
-                "Ill-conditioned (κ={:.2e} > threshold={:.2e})",
-                analysis.condition_number, threshold
-            )),
         };
     }
 
@@ -304,9 +298,8 @@ fn test_solver<S: Solver>(
                 abs_error: Numeric::INFINITY,
                 rel_error: Numeric::INFINITY,
                 solve_time_ms: start.elapsed().as_secs_f64() * 1000.0,
-                condition_number: matrix_analysis.map(|a| a.condition_number),
+                condition_number,
                 skipped: false,
-                skip_reason: None,
             };
         }
     };
@@ -336,9 +329,8 @@ fn test_solver<S: Solver>(
         abs_error: max_abs_error,
         rel_error: max_rel_error,
         solve_time_ms: start.elapsed().as_secs_f64() * 1000.0,
-        condition_number: matrix_analysis.map(|a| a.condition_number),
+        condition_number,
         skipped: false,
-        skip_reason: None,
     }
 }
 
@@ -368,8 +360,8 @@ fn analyze_solver_stability<S: Solver + 'static>(
         let (a_mat, b_vec, x_true) = generate_test_system(seed, config.matrix_size, config.density);
 
         // Analyze matrix condition number
-        let matrix_analysis = if config.track_condition_numbers {
-            Some(analyze_matrix(&a_mat))
+        let condition_number = if config.track_condition_numbers {
+            Some(estimate_condition_number(&a_mat))
         } else {
             None
         };
@@ -389,7 +381,7 @@ fn analyze_solver_stability<S: Solver + 'static>(
             &x_true,
             config.abs_tolerance,
             config.rel_tolerance,
-            matrix_analysis.as_ref(),
+            condition_number,
         );
         result.seed = seed;
 

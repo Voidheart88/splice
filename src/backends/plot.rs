@@ -62,7 +62,7 @@ impl PlotBackend {
     ///
     /// A new `PlotBackend` instance.
     // Cannot be const: takes ownership of String parameters (not const in stable Rust)
-    pub fn new(output_dir: String, prefix: String) -> Self {
+    pub const fn new(output_dir: String, prefix: String) -> Self {
         Self { output_dir, prefix }
     }
 
@@ -323,7 +323,7 @@ impl PlotBackend {
     }
 
     /// Helper: color cycle for multi-variable plots
-    fn series_color(var_idx: usize) -> RGBColor {
+    const fn series_color(var_idx: usize) -> RGBColor {
         match var_idx % 5 {
             0 => BLUE,
             1 => RED,

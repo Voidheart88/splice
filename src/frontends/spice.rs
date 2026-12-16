@@ -867,7 +867,7 @@ impl SpiceFrontend {
         get_variable(node, Unit::Volt, &mut state.variables, &mut state.var_map)
     }
 
-    fn vsource_element(
+    const fn vsource_element(
         uname: Arc<str>,
         branch: Variable,
         n_pos: Option<Variable>,

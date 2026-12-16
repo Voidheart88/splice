@@ -1,7 +1,5 @@
 use crate::spot::Numeric;
 use num::Zero;
-use rand::rngs::StdRng;
-use rand::{RngExt, SeedableRng};
 
 /// Matrix Analysis Utilities
 ///
@@ -105,98 +103,6 @@ fn power_iteration_max_eigenvalue(matrix: &[Vec<Numeric>], iterations: usize) ->
 pub fn is_ill_conditioned(matrix: &[Vec<Numeric>], threshold: Numeric) -> bool {
     let cond = estimate_condition_number(matrix);
     cond > threshold
-}
-
-/// Analyze matrix and return detailed statistics
-#[expect(dead_code)]
-pub struct MatrixAnalysis {
-    pub condition_number: Numeric,
-    pub is_ill_conditioned: bool,
-    pub min_diagonal: Numeric,
-    pub max_diagonal: Numeric,
-    pub frobenius_norm: Numeric,
-    pub determinant_estimate: Numeric,
-}
-
-pub fn analyze_matrix(matrix: &[Vec<Numeric>]) -> MatrixAnalysis {
-    let n = matrix.len();
-
-    // Compute diagonal statistics
-    let diagonals: Vec<Numeric> = (0..n)
-        .map(|i| {
-            if i < matrix[i].len() {
-                matrix[i][i]
-            } else {
-                0.0
-            }
-        })
-        .collect();
-
-    let min_diag = diagonals
-        .iter()
-        .cloned()
-        .map(|x| x.abs())
-        .fold(Numeric::INFINITY, Numeric::min);
-    let max_diag = diagonals
-        .iter()
-        .cloned()
-        .map(|x| x.abs())
-        .fold(Numeric::zero(), Numeric::max);
-
-    // Compute Frobenius norm
-    let frobenius_norm: Numeric = matrix
-        .iter()
-        .flat_map(|row| row.iter())
-        .map(|&val| val * val)
-        .sum::<Numeric>()
-        .sqrt();
-
-    // Estimate condition number
-    let condition_number = estimate_condition_number(matrix);
-
-    // Determine if ill-conditioned (threshold: 1e10)
-    let is_ill_conditioned = condition_number > 1e10;
-
-    // Rough determinant estimate (product of diagonals for triangular approximation)
-    let determinant_estimate: Numeric = diagonals.iter().product();
-
-    MatrixAnalysis {
-        condition_number,
-        is_ill_conditioned,
-        min_diagonal: min_diag,
-        max_diagonal: max_diag,
-        frobenius_norm,
-        determinant_estimate,
-    }
-}
-
-/// Generate test matrices with known condition numbers
-#[expect(dead_code)]
-pub fn generate_test_matrix_with_condition(
-    seed: u64,
-    n: usize,
-    target_condition: Numeric,
-) -> Vec<Vec<Numeric>> {
-    let mut rng = StdRng::seed_from_u64(seed);
-
-    // Create diagonal matrix with controlled condition number
-    let mut matrix = vec![vec![0.0; n]; n];
-
-    // Diagonal elements from 1 to target_condition
-    (0..n).for_each(|i| {
-        let ratio = (i as Numeric) / ((n - 1) as Numeric).max(1.0);
-        let diag_val = 1.0 * (target_condition / 1.0).powf(ratio);
-        matrix[i][i] = diag_val;
-
-        // Add small off-diagonal elements
-        (0..i).for_each(|j| {
-            let val = rng.random_range(-0.1..0.1);
-            matrix[i][j] = val;
-            matrix[j][i] = val; // Symmetric
-        });
-    });
-
-    matrix
 }
 
 #[cfg(test)]

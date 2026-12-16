@@ -59,7 +59,7 @@ impl PreparedSimulation {
 
     /// The number of MNA variables.
     #[cfg(test)]
-    pub fn num_variables(&self) -> usize {
+    pub const fn num_variables(&self) -> usize {
         self.0.variables.len()
     }
 }

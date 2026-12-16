@@ -19,7 +19,7 @@ pub enum TransistorType {
 impl TransistorType {
     /// Get the sign multiplier for transistor type
     /// NPN: +1.0, PNP: -1.0
-    pub fn sign(&self) -> Numeric {
+    pub const fn sign(&self) -> Numeric {
         match self {
             Self::Npn => 1.0,
             Self::Pnp => -1.0,
@@ -404,22 +404,22 @@ impl Bjt0Bundle {
     }
 
     /// Set small-signal AC mode parameters
-    pub fn set_ac_mode(&mut self, params: BJTACParams) {
+    pub const fn set_ac_mode(&mut self, params: BJTACParams) {
         self.ac_mode = Some(params);
     }
 
     /// Clear AC mode, returning to nonlinear operation
-    pub fn clear_ac_mode(&mut self) {
+    pub const fn clear_ac_mode(&mut self) {
         self.ac_mode = None;
     }
 
     /// Check if the BJT is in AC mode
-    pub fn is_in_ac_mode(&self) -> bool {
+    pub const fn is_in_ac_mode(&self) -> bool {
         self.ac_mode.is_some()
     }
 
     /// Returns the model name if a `.model` directive was found
-    pub fn model_name(&self) -> Option<&Arc<str>> {
+    pub const fn model_name(&self) -> Option<&Arc<str>> {
         self.model_name.as_ref()
     }
 

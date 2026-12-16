@@ -1,5 +1,4 @@
 #![deny(unsafe_code)]
-#![allow(clippy::missing_const_for_fn)]
 #![warn(clippy::use_self)]
 #![warn(clippy::option_if_let_else)]
 #![warn(clippy::suboptimal_flops)]

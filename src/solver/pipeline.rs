@@ -43,13 +43,13 @@ pub struct SolverInput {
 
 impl SolverInput {
     /// Create a new solver input from a prepared simulation
-    pub fn from_prepared(simulation: PreparedSimulation) -> Self {
+    pub const fn from_prepared(simulation: PreparedSimulation) -> Self {
         Self { simulation }
     }
 
     /// Get the number of variables
     #[cfg(test)]
-    pub fn num_variables(&self) -> usize {
+    pub const fn num_variables(&self) -> usize {
         self.simulation.num_variables()
     }
 }
@@ -69,13 +69,13 @@ pub struct SolverOutput {
 
 impl SolverOutput {
     /// Create a new solver output from simulation results
-    pub fn from_results(results: SimulationResults) -> Self {
+    pub const fn from_results(results: SimulationResults) -> Self {
         Self { results }
     }
 
     /// Create a new solver output from a single simulation result
     /// (deprecated: use from_results with SimulationResults)
-    pub fn new(results: SimulationResults) -> Self {
+    pub const fn new(results: SimulationResults) -> Self {
         Self { results }
     }
 

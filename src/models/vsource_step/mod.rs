@@ -34,7 +34,7 @@ pub struct VSourceStepBuilder {
 impl VSourceStepBundle {
     /// Creates a new VSourceStepBuilder with required parameters
     // Cannot be const: takes Arc<str> and Variable parameters (not const-constructible)
-    pub fn builder(name: Arc<str>, branch: Variable) -> VSourceStepBuilder {
+    pub const fn builder(name: Arc<str>, branch: Variable) -> VSourceStepBuilder {
         VSourceStepBuilder {
             name,
             branch,

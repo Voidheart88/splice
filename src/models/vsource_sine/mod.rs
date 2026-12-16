@@ -37,7 +37,7 @@ pub struct VSourceSinBuilder {
 impl VSourceSinBundle {
     /// Creates a new VSourceSinBuilder with required parameters
     // Cannot be const: takes Arc<str> and Variable parameters (not const-constructible)
-    pub fn builder(name: Arc<str>, branch: Variable) -> VSourceSinBuilder {
+    pub const fn builder(name: Arc<str>, branch: Variable) -> VSourceSinBuilder {
         VSourceSinBuilder {
             name,
             branch,

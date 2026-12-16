@@ -49,7 +49,7 @@ pub struct VSourcePulseBuilder {
 impl VSourcePulseBundle {
     /// Creates a new VSourcePulseBuilder with required parameters
     // Cannot be const: takes Arc<str> and Variable parameters (not const-constructible)
-    pub fn builder(name: Arc<str>, branch: Variable) -> VSourcePulseBuilder {
+    pub const fn builder(name: Arc<str>, branch: Variable) -> VSourcePulseBuilder {
         VSourcePulseBuilder {
             name,
             branch,

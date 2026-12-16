@@ -22,6 +22,17 @@ UNDERSCORE_BINDING_PATTERN = re.compile(r"\b_[a-zA-Z][a-zA-Z0-9_]*\b")
 STRING_LITERAL_PATTERN = re.compile(r'"(?:\\.|[^"\\])*"')
 # TODO/FIXME markers are debt hiding places - open work belongs in notes/todo.md.
 MARKER_PATTERN = re.compile(r"\b(?:TODO|FIXME|XXX|HACK)\b")
+# Suppression attributes hide upstream work. `unsafe_code` is the accepted
+# exception (the counting allocator in the tests needs `unsafe impl GlobalAlloc`).
+SUPPRESSION_PATTERN = re.compile(r"#!?\[\s*(?:allow|expect)\(([^)]*)\)\]")
+
+
+def unaccepted_suppressions(code: str) -> Iterator[str]:
+    """Yield suppressions that are not the accepted `unsafe_code` one."""
+    for match in SUPPRESSION_PATTERN.finditer(code):
+        lints = [lint.strip() for lint in match.group(1).split(",")]
+        if any(lint and lint != "unsafe_code" for lint in lints):
+            yield match.group(0)
 
 
 @dataclass(frozen=True)
@@ -60,6 +71,8 @@ def iter_line_findings(path: Path, raw_line: str, line_no: int) -> Iterator[Find
         yield Finding(
             path=path, line_no=line_no, kind="underscore-binding", line=stripped
         )
+    if next(unaccepted_suppressions(code), None) is not None:
+        yield Finding(path=path, line_no=line_no, kind="suppression", line=stripped)
 
 
 def scan_file(path: Path) -> list[Finding]:
@@ -90,7 +103,13 @@ def scan_files(files: Iterable[Path], workers: int) -> list[Finding]:
 
 
 def summarize_findings(findings: Iterable[Finding]) -> dict[str, int]:
-    counts = {"for-loop": 0, "deep-indent": 0, "underscore-binding": 0, "marker": 0}
+    counts = {
+        "for-loop": 0,
+        "deep-indent": 0,
+        "underscore-binding": 0,
+        "marker": 0,
+        "suppression": 0,
+    }
     for finding in findings:
         counts[finding.kind] = counts.get(finding.kind, 0) + 1
     return counts
@@ -124,6 +143,7 @@ def main() -> int:
         f"deep-indent={summary['deep-indent']}, "
         f"underscore-bindings={summary['underscore-binding']}, "
         f"markers={summary['marker']}, "
+        f"suppressions={summary['suppression']}, "
         f"total={len(findings)}"
     )
 

@@ -35,7 +35,7 @@ pub struct ISourceSinBuilder {
 impl ISourceSinBundle {
     /// Creates a new ISourceSinBuilder with required parameters
     // Cannot be const: takes Arc<str> parameter (not const-constructible in stable Rust)
-    pub fn builder(name: Arc<str>) -> ISourceSinBuilder {
+    pub const fn builder(name: Arc<str>) -> ISourceSinBuilder {
         ISourceSinBuilder {
             name,
             node0: None,
