@@ -176,7 +176,6 @@ impl NewtonArmijo {
     /// # Arguments
     /// * `simulator` - The simulator
     /// * `x_initial` - Initial guess
-    /// * `tolerance` - Convergence tolerance
     ///
     /// # Returns
     /// * `Ok(Vec<Numeric>)` - Converged solution
@@ -185,11 +184,10 @@ impl NewtonArmijo {
         &self,
         simulator: &mut Simulator<SO>,
         x: Vec<Numeric>,
-        tolerance: Numeric,
     ) -> Result<Vec<Numeric>, SimulatorError> {
         // Use the standard operating-point assembly strategy
         let mut workspace = NewtonWorkspace::new(simulator.vars.len());
-        self.solve_with_strategy(simulator, x, tolerance, &mut workspace, |sim, x, system| {
+        self.solve_with_strategy(simulator, x, &mut workspace, |sim, x, system| {
             sim.assemble_op_into(x, system);
         })
     }
@@ -199,7 +197,6 @@ impl NewtonArmijo {
     /// # Arguments
     /// * `simulator` - The simulator
     /// * `x_initial` - Initial guess
-    /// * `tolerance` - Convergence tolerance
     /// * `workspace` - Reusable iteration buffers (owned by the caller so
     ///   they survive across timesteps)
     /// * `build_matrices` - Closure to build system matrices at current x
@@ -211,7 +208,6 @@ impl NewtonArmijo {
         &self,
         simulator: &mut Simulator<SO>,
         x: Vec<Numeric>,
-        tolerance: Numeric,
         workspace: &mut NewtonWorkspace,
         build_matrices: F,
     ) -> Result<Vec<Numeric>, SimulatorError>
@@ -253,7 +249,7 @@ impl NewtonArmijo {
 
         Err(SimulatorError::NonConvergentMaxIter {
             max_iter: simulator.settings.maxiter,
-            tol: tolerance,
+            tol: simulator.settings.abstol,
         })
     }
 

@@ -409,7 +409,6 @@ fn test_newton_loop_does_not_allocate() {
     use crate::frontends::create_simulation_from_spice;
     use crate::sim::newton_armijo::{NewtonArmijo, NewtonWorkspace};
     use crate::sim::prepare_simulation;
-    use crate::spot::VECTOL;
 
     // Given: a nonlinear circuit with the mock solver
     let netlist = r#"
@@ -436,14 +435,14 @@ D1 out 0 DMOD
     // The constant mock solution never converges, which exercises every
     // iteration (including the Armijo path after the first iterations).
     let x = simulator.generate_initial_guess();
-    let _ = armijo.solve_with_strategy(&mut simulator, x, VECTOL, &mut workspace, build);
+    let _ = armijo.solve_with_strategy(&mut simulator, x, &mut workspace, build);
 
     // When: solving again with the warmed-up workspace
     let x = simulator.generate_initial_guess();
     let mut exhausted_cap = false;
     let stats = measure_allocations(|| {
         exhausted_cap = armijo
-            .solve_with_strategy(&mut simulator, x, VECTOL, &mut workspace, build)
+            .solve_with_strategy(&mut simulator, x, &mut workspace, build)
             .is_err();
     });
 

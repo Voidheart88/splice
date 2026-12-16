@@ -137,8 +137,8 @@ pub enum SimulatorError {
     #[error("{0}")]
     SolverFailure(SolverError),
 
-    #[error("The Simulation did not converge after {max_iter} steps (VECTOL={tol})")]
-    #[diagnostic(help("Try increasing VECTOL (current: {tol}) or check for unstable elements"))]
+    #[error("The Simulation did not converge after {max_iter} steps (abstol={tol})")]
+    #[diagnostic(help("Try increasing maxiter or abstol (current: {tol}) or check for unstable elements"))]
     NonConvergentMaxIter { max_iter: usize, tol: Numeric },
 
     #[error("Voltage source {0} not found")]
@@ -224,7 +224,7 @@ impl<SO: Solver> Simulator<SO> {
         // Use Newton-Raphson with Armijo step size control for global convergence
         let armijo_solver = NewtonArmijo::new();
         let x = self.generate_initial_guess();
-        let x_current = armijo_solver.solve(&mut *self, x, VECTOL)?;
+        let x_current = armijo_solver.solve(&mut *self, x)?;
 
         // Profiling: report Newton-Raphson statistics when requested
         if std::env::var("SPLICE_PROFILE_NEWTON").is_ok() {

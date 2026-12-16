@@ -117,13 +117,7 @@ impl<SO: Solver> Simulator<SO> {
                 system.truncate(mark);
                 sim.stamp_nonlinear(x, system);
             };
-            armijo_solver.solve_with_strategy(
-                &mut *self,
-                x_prev,
-                VECTOL,
-                &mut workspace.newton,
-                build,
-            )?
+            armijo_solver.solve_with_strategy(&mut *self, x_prev, &mut workspace.newton, build)?
         } else {
             // Linear circuit: a single solve of the base system is exact.
             self.solver.solve(&workspace.base)?.to_vec()
