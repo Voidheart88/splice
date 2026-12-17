@@ -574,7 +574,10 @@ rejects new markers, so open work is tracked here instead.
   (289 µs -> 167 µs, criterion). The remaining 14 are inside faer's
   numeric LU factorization (no public in-place API), so fully eliminating
   them would need patching faer or a different solver backend.
-- [ ] **MOSFET OP does not converge** - `src/tests/e2e/netlists/known_failing/test_dc_mosfet.cir` fails with `The Simulation did not converge` (documented by the ignored e2e test `test_known_failing_netlists` in `src/tests/e2e`). Investigate the Newton behavior of the MOSFET junction/companion terms.
+- [x] **MOSFET OP does not converge** - FIXED (2026-12-17): caused by the
+  V-source ground polarity bug (`V1 0 1 10` stamped +10 instead of -10), not
+  by the MOSFET companion. `test_dc_mosfet.cir` moved back into
+  `src/tests/e2e/netlists/spice/`.
 - [ ] **Newton iteration count** - a 4-node diode OP needs ~84 Newton
   iterations (measured via `SPLICE_PROFILE_NEWTON`). Better convergence
   (line search, initial guess, or limiting) would cut both runtime and
