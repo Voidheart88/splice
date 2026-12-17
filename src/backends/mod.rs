@@ -1,5 +1,6 @@
 mod csv;
 mod html;
+mod interactive;
 pub mod pipeline;
 mod plot;
 mod raw;
@@ -18,6 +19,7 @@ use thiserror::Error;
 use crate::cli::Cli;
 use crate::error::SpliceError;
 use crate::prelude::SimulationResults;
+use crate::spot::Numeric;
 
 /// Error that can occur during output.
 #[derive(Debug, Error, Diagnostic)]
@@ -166,6 +168,18 @@ impl TryFrom<&Cli> for Box<dyn Backend> {
         };
 
         Ok(backend)
+    }
+}
+
+/// Convert a magnitude to decibels for plotting, floored at -100 dB.
+///
+/// Shared by the static SVG plot backend and the interactive HTML plot so
+/// both display the same curve for AC analysis.
+pub fn db_scale(value: Numeric) -> Numeric {
+    if value > 0.0 {
+        20.0 * value.log10()
+    } else {
+        -100.0
     }
 }
 

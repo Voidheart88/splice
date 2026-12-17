@@ -1,4 +1,4 @@
-use super::{Backend, OutputData};
+use super::{Backend, OutputData, db_scale};
 use crate::backends::BackendError;
 use crate::backends::pipeline::Metadata;
 use crate::backends::pipeline::OutputVariable;
@@ -227,7 +227,7 @@ impl PlotBackend {
         let data_db: Vec<Vec<f64>> = data
             .data
             .iter()
-            .map(|row| row.iter().map(|v| Self::db_scale(*v)).collect())
+            .map(|row| row.iter().map(|v| db_scale(*v)).collect())
             .collect();
 
         let db_max = self.get_max_value_for_all_vars(&data_db);
@@ -339,15 +339,6 @@ impl PlotBackend {
             BLUE
         } else {
             RED
-        }
-    }
-
-    /// Helper: convert a magnitude to decibels for plotting
-    fn db_scale(value: f64) -> f64 {
-        if value > 0.0 {
-            20.0 * value.log10()
-        } else {
-            -100.0
         }
     }
 

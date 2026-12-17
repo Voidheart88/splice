@@ -128,7 +128,7 @@ INPUT LAYER (File Formats)
                     ▼                                  ▼                                     ▼
            ┌────────────────┐                ┌────────────────┐                   ┌────────────────┐
            │  CsvBackend    │                │  PlotBackend   │                   │  HtmlBackend   │
-           │  (CSV Export)  │                │  (SVG/PNG)     │                   │  (Report)      │
+           │  (CSV Export)  │                │  (SVG/PNG)     │                   │  (Interactive) │
            └────────────────┘                └────────────────┘                   └────────────────┘
 ```
 
@@ -223,7 +223,7 @@ Each element module (resistor, capacitor, diode, etc.) provides:
 |---------|-----------|---------------|
 | `CsvBackend` | `pub(crate)` | CSV files |
 | `PlotBackend` | `pub(crate)` | SVG/PNG plots |
-| `HtmlBackend` | `pub(crate)` | HTML reports with embedded plots |
+| `HtmlBackend` | `pub(crate)` | Interactive HTML reports (Plotly: zoom, trace markers) |
 | `RawBackend` | `pub(crate)` | Raw binary data |
 
 ### `spot/`

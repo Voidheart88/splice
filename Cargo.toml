@@ -20,6 +20,7 @@ simple_logger = "5.2"
 pest_derive = "2.9"
 pest = "2.9"
 plotters = "0.3"
+plotly = { version = "0.14", features = ["plotly_embed_js"] }
 num = "0.4"
 serde = { version = "1.0", features = ["derive"] }
 serde_yml = "0.0.*"
