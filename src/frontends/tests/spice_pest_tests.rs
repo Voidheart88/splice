@@ -1060,3 +1060,16 @@ fn parse_options_autotune() {
     // Then: autotune is disabled
     assert_eq!(sim.options, vec![SimulationOption::AutoTune(false)]);
 }
+
+/// `.end` terminates a netlist without error
+///
+/// **Given** a netlist ending with a `.end` line
+/// **When** the SPICE frontend parses it
+/// **Then** the deck parses and the `.end` is ignored
+#[test]
+fn parse_trailing_end_directive() {
+    let code = "V1 1 0 5\nR1 1 0 1k\n.op\n.end\n";
+    let simulation = SpiceFrontend::parse_spice_code(code).expect("parse");
+    assert_eq!(simulation.elements.len(), 2);
+    assert_eq!(simulation.commands.len(), 1);
+}

@@ -1,0 +1,6 @@
+* Diode with default capacitance (CJO=1pF, VJ=0.8V, M=0.5, TT=1e-7s)
+V1 1 0 0.6 ac 1
+R1 1 2 100
+D1 2 0
+
+.ac 10 100 1000

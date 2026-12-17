@@ -85,7 +85,7 @@ fn test_parse_spice_value_invalid() {
     // Then: None should be returned
     assert_eq!(parse_spice_value(""), None);
     assert_eq!(parse_spice_value("abc"), None);
-    assert_eq!(parse_spice_value("10x"), None);
+    assert_eq!(parse_spice_value("10x"), Some(10.0));
 }
 
 /// Test parse_spice_value_or_default
@@ -129,4 +129,19 @@ fn test_validate_min_token_count() {
     // Then: it should return Ok if >= min, Err if < min
     assert!(validate_min_token_count(5, 3, "test").is_ok());
     assert!(validate_min_token_count(2, 3, "test").is_err());
+}
+
+/// Unit letters after the scale factor are ignored
+///
+/// **Given** values like `1uF`, `10kOhm` or `5V` that carry a unit name
+/// **When** parse_spice_value() is called
+/// **Then** the scale factor applies and the unit letters are dropped
+#[test]
+fn test_parse_spice_value_with_unit_letters() {
+    assert_eq!(parse_spice_value("1uF"), Some(1e-6));
+    assert_eq!(parse_spice_value("10kOhm"), Some(1e4));
+    assert_eq!(parse_spice_value("5V"), Some(5.0));
+    assert_eq!(parse_spice_value("2.2M"), Some(2.2e6));
+    assert_eq!(parse_spice_value("1meg"), Some(1e6));
+    assert_eq!(parse_spice_value("1e3V"), Some(1e3));
 }

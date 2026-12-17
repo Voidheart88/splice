@@ -48,7 +48,7 @@ DIRECTIVE_NODE_UNITS = {
     ^".node_units" ~ WHITE_SPACE+ ~ NODE_UNIT_ASSIGNMENT ~ (WHITE_SPACE+ ~ NODE_UNIT_ASSIGNMENT)*
 }
 
-VALUE = { ("+" | "-")? ~ ASCII_DIGIT+ ~ ("." ~ ASCII_DIGIT+)? ~ (^"e" ~ ("+" | "-")? ~ ASCII_DIGIT+)? ~ SUFFIX? }
+VALUE = { ("+" | "-")? ~ ASCII_DIGIT+ ~ ("." ~ ASCII_DIGIT+)? ~ (^"e" ~ ("+" | "-")? ~ ASCII_DIGIT+)? ~ SUFFIX? ~ ASCII_ALPHA* }
 SUFFIX = { ^"meg" | ^"mil" | ^"g" | ^"t" | ^"k" | ^"m" | ^"u" | ^"µ" | ^"n" | ^"p" | ^"f" }
 
 // AC option for voltage sources
@@ -291,7 +291,11 @@ COMMAND = {
   | CMD_OUT
   | CMD_OPTIONS
   | CMD_MODEL
+  | CMD_END
 }
+
+// End of the netlist – `.end` (accepted and ignored; `.ends` stays a subcircuit rule)
+CMD_END = { ^".end" ~ !ASCII_ALPHANUMERIC ~ WHITE_SPACE* }
 
 // Open‑loop operating point calculation – `.op`
 // The word boundary keeps `.options` from matching as `.op` + garbage:
@@ -368,12 +372,13 @@ CMD_OPTIONS_AUTOTUNE = { ^"autotune" ~ (WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALU
 
 // Model directive - supports diode and BJT models
 // Syntax: .model <name> D (IS=<val> ...) or .model <name> NPN (IS=<val> BF=<val> ...)
+// The parameter list may be empty: `.model diode D()`
 CMD_MODEL = {
     ^".model" ~ WHITE_SPACE+ 
     ~ ELEMENT_NAME ~ WHITE_SPACE+ 
     ~ MODEL_TYPE ~ WHITE_SPACE* 
     ~ ^"(" ~ WHITE_SPACE* 
-    ~ MODEL_PARAM ~ (WHITE_SPACE* ~ ","? ~ WHITE_SPACE* ~ MODEL_PARAM)* 
+    ~ (MODEL_PARAM ~ (WHITE_SPACE* ~ ","? ~ WHITE_SPACE* ~ MODEL_PARAM)*)? 
     ~ WHITE_SPACE* ~ ^")"
 }
 

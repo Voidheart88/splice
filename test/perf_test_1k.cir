@@ -1,0 +1,15 @@
+* Performance Test: 1k Resistor Ladder
+* For comparing Splice vs ngspice
+V1 1 0 5
+R1 1 2 1k
+R2 2 3 1k
+R3 3 4 1k
+R4 4 5 1k
+R5 5 6 1k
+R6 6 7 1k
+R7 7 8 1k
+R8 8 9 1k
+R9 9 10 1k
+R10 10 0 1k
+.op
+.end

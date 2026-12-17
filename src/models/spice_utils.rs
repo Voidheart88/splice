@@ -27,38 +27,43 @@ pub fn parse_spice_value(value: &str) -> Option<Numeric> {
         return Some(num);
     }
 
-    // Multi-char suffixes (case-insensitive)
-    let lower = value.to_ascii_lowercase();
-    let multi_char_suffixes = [("meg", 1e6), ("mil", 25.4e-6), ("g", 1e9), ("t", 1e12)];
-    if let Some((num_str, multiplier)) =
-        multi_char_suffixes.iter().find_map(|(suffix, multiplier)| {
-            lower
-                .strip_suffix(suffix)
-                .map(|num_str| (num_str, *multiplier))
-        })
-    {
-        let original_num = &value[..num_str.len()];
-        return original_num
-            .parse::<Numeric>()
-            .ok()
-            .map(|num| num * multiplier);
+    // Split into numeric prefix and suffix tail (`1uF`, `10kOhm`, `1e3V`).
+    let tail_start = value
+        .trim_end_matches(|c: char| c.is_ascii_alphabetic() || c == 'µ')
+        .len();
+    let (num_str, tail) = value.split_at(tail_start);
+    let num = num_str.parse::<Numeric>().ok()?;
+
+    // SPICE reads the first suffix of the tail as the scale factor and
+    // ignores the remaining unit letters (`uF` = micro, `megOhm` = mega).
+    Some(num * suffix_multiplier(tail))
+}
+
+/// SPICE scale factor of a suffix tail (`meg`, `mil`, `m`, `u`, ...).
+///
+/// An empty or unknown tail (a plain unit like `V` or `Ohm`) has factor 1.
+/// Case follows SPICE: `m` is milli, `M` is mega.
+fn suffix_multiplier(tail: &str) -> Numeric {
+    let lower = tail.to_ascii_lowercase();
+    if lower.starts_with("meg") {
+        return 1e6;
     }
-
-    // Single-char suffixes
-    let suffix = value.chars().last()?;
-    let num_str = &value[..value.len() - suffix.len_utf8()];
-    let multiplier = match suffix {
-        'f' | 'F' => 1e-15,
-        'p' | 'P' => 1e-12,
-        'n' | 'N' => 1e-9,
-        'u' | 'U' | 'µ' => 1e-6,
-        'm' => 1e-3,
-        'M' => 1e6, // SPICE: M is mega (milli is m)
-        'k' | 'K' => 1e3,
-        _ => return None,
-    };
-
-    num_str.parse::<Numeric>().ok().map(|num| num * multiplier)
+    if lower.starts_with("mil") {
+        return 25.4e-6;
+    }
+    match tail.chars().next() {
+        None => 1.0,
+        Some('t' | 'T') => 1e12,
+        Some('g' | 'G') => 1e9,
+        Some('k' | 'K') => 1e3,
+        Some('m') => 1e-3,
+        Some('M') => 1e6,
+        Some('u' | 'U' | 'µ') => 1e-6,
+        Some('n' | 'N') => 1e-9,
+        Some('p' | 'P') => 1e-12,
+        Some('f' | 'F') => 1e-15,
+        Some(_) => 1.0,
+    }
 }
 
 /// Parse a SPICE value or return default

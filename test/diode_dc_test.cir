@@ -1,0 +1,8 @@
+* Diode DC Test - Verify Model Loading
+.model DMOD D (IS=1e-9 N=1.5)
+
+V1 1 0 0
+R1 1 2 100
+D1 2 0 DMOD
+
+.dc V1 0 0.7 0.1
