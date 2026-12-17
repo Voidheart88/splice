@@ -526,6 +526,23 @@ minimal deck.
 These were inline FIXME/TODO comments in the source; `scripts/ci.py` now
 rejects new markers, so open work is tracked here instead.
 
+- [ ] **DeviceState for iteration memory** - idea: an explicit per-element
+  state owned by the `Simulator` (`Vec<DeviceState>` sized in `try_init`, no
+  hot-loop allocation) holding the previous junction voltages (for SPICE-style
+  `pnjlim` in BJT/JFET/MOS evaluation) and the AC small-signal parameters
+  (replacing the `ac_mode` fields and the extraction pass in `sim/ac.rs`).
+  Models stay functions of `(x, &mut state)`. Only worth it together with an
+  actual `pnjlim` implementation; the signature ripples through every device
+  model and its call sites.
+- [ ] **JFET amp does not converge from a consistent initial guess** -
+  `src/tests/e2e/netlists/known_failing/jfet_amp.cir` only converged from the
+  old (inconsistent) V-source initial guess. Same fragility class as the BJT
+  limit cycle fixed by the Ebers-Moll companion rewrite (2026-12-17);
+  investigate the JFET Jacobian/limiting next.
+- [ ] **Title-line handling** - the SPICE frontend parses line 1 as an element
+  (ngspice always treats it as a title). Decision: leave the SPICE frontend
+  as-is - a title should not be required to run a simulation. Revisit only
+  for the ngspice-dialect frontend.
 - [ ] **Typed per-device model parameters** - `frontends::spice::ModelParams`
   still carries an untyped `params: HashMap<String, Numeric>` bag that each
   device's `resolve_model` interprets by string key. Split it into per-device
