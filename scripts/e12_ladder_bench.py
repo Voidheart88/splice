@@ -67,15 +67,15 @@ def run(cmd, timeout):
 
 
 def run_best(cmd, reps, timeout):
-    """Best (minimum) runtime over `reps` runs (output taken from the last)."""
+    """Best and worst runtime over `reps` runs (output taken from the last)."""
     times = []
     out = None
     for _ in range(reps):
         dt, rc, out, err = run(cmd, timeout)
         if rc != 0:
-            return None, rc, out, err
+            return None, None, rc, out, err
         times.append(dt)
-    return min(times), 0, out, None
+    return min(times), max(times), 0, out, None
 
 
 def node_voltage_splice(stdout, node):
@@ -117,7 +117,7 @@ def benchmark():
         sp_path, ng_path = write_netlists(n)
         try:
             try:
-                t_ng, rc_ng, out_ng, err_ng = run_best(
+                t_ng, t_ng_max, rc_ng, out_ng, err_ng = run_best(
                     [NGSPICE, "-b", str(ng_path)], reps, timeout=3600
                 )
             except subprocess.TimeoutExpired:
@@ -129,7 +129,7 @@ def benchmark():
             v_ng = node_voltage_ngspice(out_ng, "n2")
 
             try:
-                t_sp, rc_sp, out_sp, err_sp = run_best(
+                t_sp, t_sp_max, rc_sp, out_sp, err_sp = run_best(
                     [SPLICE, "--solver", "splice", str(sp_path)], reps, timeout=3600
                 )
             except subprocess.TimeoutExpired:
@@ -146,7 +146,7 @@ def benchmark():
                 else ("match" if abs(v_ng - v_sp) < 1e-4 else f"ng={v_ng:.4f} sp={v_sp:.4f}")
             )
             print(f"{n:>9} | {t_ng:8.3f}s | {t_sp:8.3f}s | {t_ng / t_sp:5.1f}x | {ok}")
-            results.append((n, t_ng, t_sp))
+            results.append((n, t_ng, t_sp, t_ng_max, t_sp_max))
         finally:
             # Free disk: the netlists are regenerable and the E12 size set
             # reaches a million sections (tens of GB if all kept).
@@ -170,13 +170,36 @@ def plot(results):
     ns = [r[0] for r in results]
     t_ngs = [r[1] * 1000 for r in results]
     t_sps = [r[2] * 1000 for r in results]
+    ng_spread = [(r[3] - r[1]) * 1000 for r in results]
+    sp_spread = [(r[4] - r[2]) * 1000 for r in results]
+    zero = [0.0] * len(results)
     ratios = [r[1] / r[2] for r in results]
 
     fig, (ax1, ax2) = plt.subplots(
         2, 1, figsize=(9, 8), sharex=True, gridspec_kw={"height_ratios": [3, 1]}
     )
-    ax1.loglog(ns, t_ngs, "o-", color="#d62728", label="ngspice 45 (SPARSE 1.3)")
-    ax1.loglog(ns, t_sps, "s-", color="#1f77b4", label="Splice (SpliceSolver, sparse LU)")
+    # Range bars: the line is the best of the repetitions, the bar reaches
+    # the worst one (asymmetric: only upwards from the minimum).
+    ax1.errorbar(
+        ns,
+        t_ngs,
+        yerr=[zero, ng_spread],
+        fmt="o-",
+        color="#d62728",
+        label="ngspice 45 (SPARSE 1.3)",
+        capsize=2,
+        elinewidth=1,
+    )
+    ax1.errorbar(
+        ns,
+        t_sps,
+        yerr=[zero, sp_spread],
+        fmt="s-",
+        color="#1f77b4",
+        label="Splice (SpliceSolver, sparse LU)",
+        capsize=2,
+        elinewidth=1,
+    )
     for n, t in zip(ns, t_sps):
         ax1.annotate(
             f"{t:.0f} ms",
