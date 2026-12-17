@@ -15,6 +15,22 @@ axes.forEach(function (axis) {
     var ax = el._fullLayout[axis];
     if (ax && ax.range) home[axis] = ax.range.slice();
 });
+// Swallow wheel zoom-out while an axis is already at its full extent: the
+// clamp below would only snap the view back after the gesture, which feels
+// like rubber-banding.
+el.addEventListener("wheel", function (event) {
+    if (event.deltaY <= 0) return;
+    var locked = axes.some(function (axis) {
+        var ax = el._fullLayout[axis];
+        var bound = home[axis];
+        if (!ax || !ax.range || !bound) return false;
+        var eps = Math.abs(bound[1] - bound[0]) * 1e-9;
+        return ax.range[0] <= bound[0] + eps && ax.range[1] >= bound[1] - eps;
+    });
+    if (!locked) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+}, { capture: true, passive: false });
 el.on("plotly_relayout", function (event) {
     if (busy) return;
     var update = {};
