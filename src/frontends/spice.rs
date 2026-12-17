@@ -638,6 +638,11 @@ impl SpiceFrontend {
 
         if let Some(eq_pos) = param_str.find('=') {
             let param_name = param_str[..eq_pos].trim().to_lowercase();
+            // `CJ0` (digit zero) is the same parameter as `CJO`.
+            let param_name = match param_name.as_str() {
+                "cj0" => String::from("cjo"),
+                _ => param_name,
+            };
             let value_str = param_str[eq_pos + 1..].trim();
             if let Some(value) = parse_spice_value(value_str) {
                 params.insert(param_name, value);
