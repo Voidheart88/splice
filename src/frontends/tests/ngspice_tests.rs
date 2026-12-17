@@ -320,3 +320,26 @@ fn test_ngspice_unsupported_directives_skipped() {
     assert_eq!(simulation.elements.len(), 2);
     assert!(simulation.commands.contains(&SimulationCommand::Op));
 }
+
+/// Test that a MOSFET without a model name is rejected
+///
+/// **Given** an ngspice deck with `M1 1 3 0` (no model name)
+/// **When** the ngspice frontend parses it
+/// **Then** it returns a parse error naming the MOSFET and the missing model
+/// (the plain SPICE frontend stays lenient by decision)
+#[test]
+fn test_ngspice_mosfet_requires_model() {
+    // Given: a MOSFET line without a model name
+    let code = "* title\nM1 1 3 0\n.op\n";
+
+    // When: the deck is parsed
+    let error = match NgspiceFrontend::parse_ngspice_code(code) {
+        Ok(_) => panic!("MOSFET without model must be rejected"),
+        Err(error) => error,
+    };
+
+    // Then: the error names the device and the model
+    let message = error.to_string();
+    assert!(message.contains("M1"), "names the device: {message}");
+    assert!(message.contains("model"), "mentions the model: {message}");
+}

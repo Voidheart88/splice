@@ -217,7 +217,10 @@ impl NgspiceFrontend {
             _ if directive.starts_with('.') && !SPICE_DIRECTIVES.contains(&directive.as_str()) => {
                 warn!("ngspice directive ignored: {substituted}");
             }
-            _ => state.netlist.push(substituted),
+            _ => {
+                validate_element_statement(&substituted)?;
+                state.netlist.push(substituted);
+            }
         }
         Ok(())
     }
@@ -327,6 +330,25 @@ fn strip_inline_comment(line: &str) -> &str {
 /// Removes quotes around paths in `.include` directives.
 fn unquote(statement: &str) -> String {
     statement.replace(['"', '\''], "")
+}
+
+/// Rejects element statements ngspice would not accept.
+///
+/// A MOSFET instance needs at least drain, gate, source and the model name
+/// (`M1 d g s model` or `M1 d g s b model`): a bare `M1 1 3 0` is an error
+/// instead of a device with default parameters. The plain SPICE frontend
+/// stays lenient here.
+fn validate_element_statement(statement: &str) -> Result<(), FrontendError> {
+    let tokens: Vec<&str> = statement.split_whitespace().collect();
+    let Some((instance, rest)) = tokens.split_first() else {
+        return Ok(());
+    };
+    if instance.to_ascii_lowercase().starts_with('m') && rest.len() < 4 {
+        return Err(FrontendError::ParseError(format!(
+            "MOSFET '{instance}' needs at least drain, gate, source and a model name"
+        )));
+    }
+    Ok(())
 }
 
 /// Replaces `{name}` and `${name}` parameters with their defined values.
