@@ -88,7 +88,7 @@ use splice::bench_prelude::*;
 The prelude re-exports commonly used types and utilities:
 - `Numeric` - The numeric type used throughout splice
 - `Solver` - The solver trait
-- `FaerSolver`, `FaerSparseSolver`, `NalgebraSolver`, `RSparseSolver` - Solver implementations
+- `FaerSolver`, `FaerSparseSolver`, `NalgebraSolver`, `RSparseSolver`, `SpliceSolver` - Solver implementations
 - `Unit`, `Variable` - Model types
 - `SerdeCircuit`, `SerdeElement`, `SerdeOption`, `SerdeSimulation` - Frontend types
 - `create_simulation_from_spice()` - Parse SPICE netlists
@@ -289,52 +289,38 @@ If you encounter performance problems:
    - Integration method (Backward Euler, Trapezoidal, BDF)
    - Time step size in transient simulations
 
-## Current Priorities
+## Project Management
 
-### High Priority
-- [~] Add end-to-end pipeline integration tests
-  - ✅ Component-level tests exist for individual stages (solver, sim, frontends, backends)
-  - ❌ Missing: Cross-stage integration tests covering full pipeline:
-    `CLI → Frontend → Simulation → Solver → Results → Backend → Output`
-  - See: `src/models/tests/integration_tests.rs`, `src/solver/tests/`
+Open work, history and status each have exactly one home (see
+[`doc/en/DOCUMENTATION_GUIDE.md`](doc/en/DOCUMENTATION_GUIDE.md), "Keeping
+Documentation Actual"):
 
-- [ ] Improve network mode documentation and examples
-  - ✅ `serve` subcommand runs the MessagePack server loop in `src/network/mod.rs`
-  - ✅ Network serialization tests exist in `src/frontends/tests/network_tests.rs`
-  - ❌ No user-facing documentation or usage examples
+| Question | Answer lives in |
+|---|---|
+| What changed, when, in which version? | [`changelog.md`](changelog.md) |
+| Where is the project now? | [`doc/en/PROJECT_STATUS.md`](doc/en/PROJECT_STATUS.md) |
+| What is next / what is open? | [`notes/todo.md`](notes/todo.md) - the single backlog |
+| Which notes exist and are they current? | [`notes/README.md`](notes/README.md) |
+| How should code look? | [`notes/style-guide.md`](notes/style-guide.md) |
 
-### Medium Priority
-- [~] Add more semiconductor models
-  - ✅ **Implemented:** BJT Ebers-Moll (`bjt0.rs`), MOSFET Level 1 (`mos0.rs`)
-  - ❌ **TODO:** BJT Gummel-Poon (`bjt1.rs` is placeholder), MOSFET Level 2/3
-  - See: `src/models/bjt/`, `src/models/mosfet/`
+### Release process
 
-- [ ] Implement subcircuit support (`.subckt`)
-  - SPICE subcircuit definition and instantiation
-  - Hierarchical circuit simulation
-  - ❌ Not yet implemented (zero matches in codebase)
+1. Run the full gate: `just check`, `python3 scripts/ci.py src`,
+   `cargo doc --no-deps`, and the documentation review (notes index,
+   project status, scripts README).
+2. Bump the version in `Cargo.toml` (`cargo check` updates `Cargo.lock`)
+   and add the `changelog.md` entry.
+3. Commit as `chore(release): bump version to vX.Y.Z`, tag `vX.Y.Z`,
+   push the commit **and** the tag.
 
-- [ ] Add model library support (`.lib`, `.model`)
-  - SPICE model library loading (`.lib` directive)
-  - Model parameter definitions (`.model` directive)
-  - ❌ Not yet implemented (zero matches in codebase)
+### Backlog hygiene
 
-### Low Priority
-- [ ] CUDA/OpenCL backend for GPU acceleration
-  - GPU-accelerated matrix solvers
-  - Parallel transient simulation
-  - ❌ Not yet implemented (zero matches in codebase)
-
-- [x] Enhanced plotting backend
-  - ✅ **Implemented:** SVG plots for all analysis types (OP, DC, AC, TRAN)
-  - ✅ **Location:** `src/backends/plot.rs` (~525 lines, 7 tests)
-  - ✅ **Features:** Bar charts (OP), line plots (DC, TRAN), Bode plots (AC)
-  - 💡 **Future enhancements:** PNG/PDF export, interactive plots, styling options
-
-- [ ] Interactive GUI for schematic capture
-  - Visual circuit editor
-  - Real-time simulation feedback
-  - ❌ Not yet implemented (no GUI framework dependencies)
+- `notes/todo.md` is the backlog: move items to `[x]` with a one-line
+  result instead of deleting them, so completed work stays traceable.
+- Notes whose work landed move to `notes/archive/` (index in
+  `notes/README.md`).
+- Generated artifacts never enter the repository: `reports/` is
+  gitignored, diagrams are committed as SVG.
 
 ## Questions?
 

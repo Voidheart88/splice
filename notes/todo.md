@@ -532,6 +532,12 @@ rejects new markers, so open work is tracked here instead.
   few supernodes) and large gains on circuits with dense fill clusters
   (supply/ground rails). Partial pivoting needs threshold pivoting within
   the panel.
+- [x] **Fused assembly (element -> CSC slot direct writes)** - EVALUATED
+  2026-12-17, deferred: after the base/delta split (f6bbed6) the remaining
+  assembly is ~5-8% of runtime at best; a true one-pass fusion would need
+  the assembly loop inside the solver (Solver trait redesign), and
+  per-element alignment tables cost ~20-60 MB at 1M nodes. Revisit only if
+  the assembly share grows again - Newton convergence is the better lever.
 - [ ] **MOSFET capacitance correctness/perf pass** - `mos0::triples_from`
   computes and stamps junction capacitances on every Newton iteration,
   including DC OP (where capacitors are open), and there are no
