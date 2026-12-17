@@ -103,6 +103,9 @@ impl NgspiceFrontend {
             .collect();
         simulation.commands.extend(new_commands);
         simulation.options.extend(state.options);
+
+        // ngspice counts AC points per decade/octave, Splice over the sweep.
+        simulation.commands.iter_mut().for_each(rescale_ac_sweep);
         Ok(simulation)
     }
 
@@ -455,6 +458,37 @@ fn parse_ac(args: &[&str]) -> Result<SimulationCommand, FrontendError> {
     let fstart = parse_arg(args, 2)?;
     let fstop = parse_arg(args, 3)?;
     Ok(SimulationCommand::Ac(fstart, fstop, npoints, mode))
+}
+
+/// Converts an AC sweep to Splice's whole-sweep step count.
+///
+/// ngspice reads `dec n` as `n` points per decade and `oct n` as `n` points
+/// per octave, while Splice reads `n` as the number of intervals over the
+/// whole sweep. Only the ngspice frontend rescales - native Splice decks keep
+/// their own semantics.
+fn rescale_ac_sweep(command: &mut SimulationCommand) {
+    let SimulationCommand::Ac(fstart, fstop, steps, mode) = command else {
+        return;
+    };
+    let span = match mode {
+        ACMode::Dec => (*fstop / *fstart).log10(),
+        ACMode::Oct => (*fstop / *fstart).log2(),
+        ACMode::Lin => return,
+    };
+    *steps = snap_to_integer(*steps as Numeric * span).floor() as usize;
+}
+
+/// Rounds a count that is within floating-point noise of an integer.
+///
+/// `log10` of an exact decade is not exact in binary floating point, so
+/// `10 * log10(1e5)` can be 49.99999999999999 - the floor would drop a point.
+fn snap_to_integer(value: Numeric) -> Numeric {
+    let rounded = value.round();
+    if (value - rounded).abs() < 1e-9 {
+        rounded
+    } else {
+        value
+    }
 }
 
 /// Parses a control-block `dc` command: `dc <src> <start> <stop> <step>`.
