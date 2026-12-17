@@ -46,12 +46,12 @@ For quick simulations from the command line:
 cargo build --release
 
 # Run a simulation
-./target/release/splice test/simple_ac.cir
+./target/release/splice src/tests/e2e/netlists/spice/simple_ac.cir
 ```
 
 Or run directly without installing:
 ```bash
-cargo run -- test/simple_ac.cir
+cargo run -- src/tests/e2e/netlists/spice/simple_ac.cir
 ```
 
 ## Features

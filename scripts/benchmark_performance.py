@@ -10,7 +10,7 @@ Usage:
     
 Examples:
     python scripts/benchmark_performance.py
-    python scripts/benchmark_performance.py --circuit test/rd-ladder-1k.cir
+    python scripts/benchmark_performance.py --circuit src/tests/e2e/netlists/spice/rd-ladder-1k.cir
     python scripts/benchmark_performance.py --solver FaerSparse
 """
 
@@ -25,13 +25,13 @@ from pathlib import Path
 
 # Test circuits to benchmark
 TEST_CIRCUITS = [
-    "test/rc_transient_test.cir",
-    "test/rd-ladder-1k.cir",
-    "test/rd-ladder-10k.cir",
-    "test/rd-ladder-20k.cir",
-    "test/rd-ladder-50k.cir",
-    "test/test_rlc_transient.cir",
-    "test/simple_ac.cir",
+    "src/tests/e2e/netlists/spice/rc_transient_test.cir",
+    "src/tests/e2e/netlists/spice/rd-ladder-1k.cir",
+    "src/tests/e2e/netlists/size/rd-ladder-10k.cir",
+    "src/tests/e2e/netlists/size/rd-ladder-20k.cir",
+    "src/tests/e2e/netlists/size/rd-ladder-50k.cir",
+    "src/tests/e2e/netlists/spice/test_rlc_transient.cir",
+    "src/tests/e2e/netlists/spice/simple_ac.cir",
 ]
 
 SOLVERS = ["Faer", "FaerSparse", "Nalgebra", "RSparse"]

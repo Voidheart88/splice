@@ -336,7 +336,7 @@ Open work, history and status each have exactly one home (see
 | Path | Purpose |
 |---|---|
 | `src/` | Rust sources (library in `lib.rs`, CLI in `main.rs`) |
-| `test/` | SPICE test circuits |
+| `src/tests/e2e/netlists/` | Netlist corpus: `spice/` (e2e), `ngspice/`, `known_failing/`, `size/` (benchmarks) |
 | `benches/` | Criterion benchmarks |
 | `scripts/` | Development scripts - index and status in `scripts/README.md` |
 | `docs/` | All project documents - index in `docs/README.md` |

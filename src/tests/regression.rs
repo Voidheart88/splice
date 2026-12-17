@@ -1093,9 +1093,11 @@ fn test_yaml_frontend() {
     use crate::frontends::Frontend;
     use crate::frontends::serde::{SerdeFormat, SerdeFrontend};
 
-    let frontend =
-        SerdeFrontend::try_new_from_path("test/simple.yaml".to_string(), SerdeFormat::Yaml)
-            .expect("parse YAML");
+    let frontend = SerdeFrontend::try_new_from_path(
+        "src/tests/e2e/netlists/yaml/simple.yaml".to_string(),
+        SerdeFormat::Yaml,
+    )
+    .expect("parse YAML");
 
     // When: YAML is parsed and simulation is executed
     let sim = frontend.simulation().expect("get simulation");

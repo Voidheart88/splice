@@ -141,7 +141,7 @@ def main():
     if len(sys.argv) > 1:
         circuit = sys.argv[1]
     else:
-        circuit = "test/rd-ladder-1k.cir"
+        circuit = "src/tests/e2e/netlists/spice/rd-ladder-1k.cir"
     
     if not Path(circuit).exists():
         print(f"Error: Circuit file not found: {circuit}")

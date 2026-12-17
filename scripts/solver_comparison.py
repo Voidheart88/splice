@@ -62,8 +62,8 @@ def main():
     
     # Test circuits
     test_cases = [
-        ("test/compare_1k.cir", "Linear (1k resistors)", 1002),
-        ("test/rd-ladder-1k.cir", "Nonlinear (1k diodes)", 1002),
+        ("src/tests/e2e/netlists/spice/compare_1k.cir", "Linear (1k resistors)", 1002),
+        ("src/tests/e2e/netlists/spice/rd-ladder-1k.cir", "Nonlinear (1k diodes)", 1002),
     ]
     
     for circuit, description, nodes in test_cases:

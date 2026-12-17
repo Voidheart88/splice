@@ -19,7 +19,7 @@
                     "kind": "bin"
                 }
             },
-            "args": ["test/test.cir"],
+            "args": ["src/tests/e2e/netlists/spice/test.cir"],
             "cwd": "${workspaceFolder}"
         },
         {

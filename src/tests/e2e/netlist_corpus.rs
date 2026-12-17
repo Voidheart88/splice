@@ -7,29 +7,18 @@ use crate::frontends::ngspice::NgspiceFrontend;
 use crate::frontends::spice::SpiceFrontend;
 use crate::sim::simulation_result::SimulationResults;
 
-/// Netlists above this size run for minutes in a debug build; their timing
-/// is covered by `scripts/e12_ladder_bench.py` instead.
-const MAX_CORPUS_BYTES: u64 = 400_000;
+/// Corpus root: `spice/` (pest parser), `ngspice/` (ngspice dialect),
+/// `known_failing/` (documented bugs) and `size/` (big ladders owned by the
+/// Python benchmark scripts, not run here).
+const NETLISTS: &str = "src/tests/e2e/netlists";
 
-/// Netlists whose simulation is a known failure.
-///
-/// They stay in the corpus to document the bug (run by the ignored test
-/// below); remove an entry once it is fixed.
-const KNOWN_FAILING: &[&str] = &["test_dc_mosfet.cir"];
-
-/// `.cir` corpus files in `test/`, below the size cap.
-///
-/// `-ng.cir` files are written in the ngspice dialect and belong to the
-/// ngspice test below, not to the pest SPICE parser.
-fn corpus() -> Vec<PathBuf> {
-    let mut files: Vec<PathBuf> = std::fs::read_dir("test")
-        .expect("test corpus directory")
+/// Sorted `.cir` files of one corpus folder.
+fn cir_files(folder: &str) -> Vec<PathBuf> {
+    let mut files: Vec<PathBuf> = std::fs::read_dir(Path::new(NETLISTS).join(folder))
+        .expect("corpus folder")
         .filter_map(Result::ok)
         .map(|entry| entry.path())
         .filter(|path| path.extension().is_some_and(|ext| ext == "cir"))
-        .filter(|path| !path.to_string_lossy().ends_with("-ng.cir"))
-        .filter(|path| !KNOWN_FAILING.iter().any(|name| path.ends_with(name)))
-        .filter(|path| std::fs::metadata(path).is_ok_and(|meta| meta.len() <= MAX_CORPUS_BYTES))
         .collect();
     files.sort();
     files
@@ -42,8 +31,7 @@ fn simulate(simulation: Simulation) -> SimulationResults {
 
 /// Corpus End-to-End Test
 ///
-/// **Given** every committed SPICE netlist in `test/` (below the size cap,
-/// known failures excluded)
+/// **Given** every netlist in `netlists/spice/`
 /// **When** each is parsed by the SPICE frontend and simulated
 /// **Then** every netlist produces at least one result without an error
 ///
@@ -51,8 +39,8 @@ fn simulate(simulation: Simulation) -> SimulationResults {
 /// the message.
 #[test]
 fn test_netlist_corpus_end_to_end() {
-    let files = corpus();
-    assert!(!files.is_empty(), "no netlists found in test/");
+    let files = cir_files("spice");
+    assert!(!files.is_empty(), "no netlists found in netlists/spice/");
 
     files.iter().for_each(|path| {
         let code = std::fs::read_to_string(path).expect("read netlist");
@@ -65,40 +53,42 @@ fn test_netlist_corpus_end_to_end() {
             "{} produced no results",
             path.display()
         );
-        assert!(
-            Path::new(path).exists(),
-            "corpus file vanished during the run"
-        );
     });
 }
 
 /// Known-Failing Netlist Test
 ///
-/// **Given** the netlists in [`KNOWN_FAILING`]
-/// **When** they are simulated
-/// **Then** they fail today - this test starts failing once a bug is fixed,
-/// forcing the list to be updated
+/// **Given** every netlist in `netlists/known_failing/`
+/// **When** each is simulated
+/// **Then** it fails today - this test starts failing once a bug is fixed,
+/// forcing the file to be moved back into the corpus
 #[test]
 #[ignore = "known bugs: run with --ignored to see the documented failures"]
 fn test_known_failing_netlists() {
-    KNOWN_FAILING.iter().for_each(|name| {
-        let path = Path::new("test").join(name);
-        let code = std::fs::read_to_string(&path).expect("read netlist");
+    let files = cir_files("known_failing");
+    assert!(
+        !files.is_empty(),
+        "no netlists found in netlists/known_failing/"
+    );
+
+    files.iter().for_each(|path| {
+        let code = std::fs::read_to_string(path).expect("read netlist");
         let simulation = SpiceFrontend::parse_spice_code(&code).expect("known failure parses");
         let result = SimulationResults::try_from(simulation);
         assert!(
             result.is_err(),
-            "{name} simulates now - remove it from KNOWN_FAILING"
+            "{} simulates now - move it back into netlists/spice/",
+            path.display()
         );
         let error = result.expect_err("checked above");
-        println!("{name}: {error}");
+        println!("{}: {error}", path.display());
     });
 }
 
 /// ngspice Frontend End-to-End Test
 ///
 /// **Given** ngspice-format decks (title line, `.model`, `.op`, `.end`):
-/// inline examples and every `test/*-ng.cir` file below the size cap
+/// inline examples and every netlist in `netlists/ngspice/`
 /// **When** they are parsed by the ngspice frontend and simulated
 /// **Then** every deck produces at least one result
 ///
@@ -125,15 +115,7 @@ D1 out 0 DMOD
 ";
 
     let mut decks: Vec<String> = vec![RC_DECK.to_string(), DIODE_DECK.to_string()];
-    let mut files: Vec<PathBuf> = std::fs::read_dir("test")
-        .expect("test corpus directory")
-        .filter_map(Result::ok)
-        .map(|entry| entry.path())
-        .filter(|path| path.to_string_lossy().ends_with("-ng.cir"))
-        .filter(|path| std::fs::metadata(path).is_ok_and(|meta| meta.len() <= MAX_CORPUS_BYTES))
-        .collect();
-    files.sort();
-    files
+    cir_files("ngspice")
         .iter()
         .for_each(|path| decks.push(std::fs::read_to_string(path).expect("read netlist")));
 

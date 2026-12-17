@@ -17,8 +17,8 @@ cycle - the repo, docs and backlog reflect reality.
 
 ## 2. Generated artifacts
 - `reports/` is gitignored: `git ls-files reports/` must be empty.
-- No leftover benchmark netlists in `test/` (only the intentional
-  rd-ladder fixtures) and no session temp files.
+- No unindexed netlists in `src/tests/e2e/netlists/` (folders: `spice/`,
+  `ngspice/`, `known_failing/`, `size/`) and no session temp files.
 - Diagrams are committed as SVG, never PNG.
 
 ## 3. Documentation

@@ -4,7 +4,7 @@
 //! between directives, `Vxxx n+ n- DC value`, pure-AC sources, the
 //! standard `.ac <type> <points> <fstart> <fend>` order, `V(node)`
 //! outputs and diode model resolution). Each form regressed at least
-//! once when the circuits in `test/` were run against the simulator.
+//! once when the circuits of the netlist corpus were run against the simulator.
 
 use crate::frontends::Simulation;
 use crate::frontends::spice::SpiceFrontend;
