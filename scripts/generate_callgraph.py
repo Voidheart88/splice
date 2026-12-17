@@ -119,8 +119,8 @@ def main():
     )
     parser.add_argument(
         '-o', '--output',
-        default='notes/callgraph.dot',
-        help='Output DOT file (default: notes/callgraph.dot)'
+        default='reports/callgraph.dot',
+        help='Output DOT file (default: reports/callgraph.dot)'
     )
     
     args = parser.parse_args()

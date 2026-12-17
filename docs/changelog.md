@@ -11,7 +11,7 @@ All notable changes to Splice will be documented in this file.
 - **Initial-guess setup was O(n^2)**: `generate_initial_guess` allocated a full-size temporary per element; elements now write directly into the pre-allocated accumulator (accumulate semantics preserved). Removed ~2.7 s of hidden cost at 50k elements.
 
 ### Performance
-- 1M-section resistor-diode ladder (non-linear OP, release build): 27.4 s -> 17.8 s after refactorization. Splice is 1.4-2.3x faster than ngspice 45 at every measured size from 10 to 1 000 000 sections (best of 5; comparison harness `scripts/e12_ladder_bench.py`, results in `notes/ngspice-comparison-2026-12-16.md`).
+- 1M-section resistor-diode ladder (non-linear OP, release build): 27.4 s -> 17.8 s after refactorization. Splice is 1.4-2.3x faster than ngspice 45 at every measured size from 10 to 1 000 000 sections (best of 5; comparison harness `scripts/e12_ladder_bench.py`, results in `docs/notes/ngspice-comparison-2026-12-16.md`).
 
 ## [0.6.12] - 2026-12-15
 

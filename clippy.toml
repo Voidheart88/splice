@@ -5,4 +5,4 @@ too-many-arguments-threshold = 7
 too-many-lines-threshold = 50
 
 
-# See: notes/CODING_STYLE.md for detailed guidelines
+# See: docs/docs/notes/style-guide.md for detailed guidelines

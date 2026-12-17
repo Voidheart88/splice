@@ -1,19 +1,18 @@
 # Notes
 
-Thoughts, designs, analyses and records. The project files at the root are
-`README.md`, `CONTRIBUTING.md`, `changelog.md` (history), `todo.md` (the
-backlog) and `status.md` (where we are now); everything else lives here.
-This folder is indexed and pruned - stale notes move to
-[`archive/`](archive/).
+Thoughts, designs, analyses and records. The durable project documents are
+one level up in `docs/`: `changelog.md` (history), `todo.md` (the backlog)
+and `status.md` (where we are now); everything else lives here. This folder
+is indexed and pruned - stale notes move to [`archive/`](archive/).
 
 ## Lifecycle
 
 1. **Every new note gets an index entry** (status `active`) in the table
    below when it is committed.
 2. When the work a note describes has landed (in code *and* in
-   `changelog.md`), move the note to `archive/` and shorten its entry to a
-   one-line result. Open follow-ups go to `todo.md` **first**.
-3. `todo.md` is the single backlog: a note may plan, but open work lives
+   `../changelog.md`), move the note to `archive/` and shorten its entry to
+   a one-line result. Open follow-ups go to `../todo.md` **first**.
+3. `../todo.md` is the single backlog: a note may plan, but open work lives
    there.
 4. **Before every release**, re-check the active notes: still true? still
    needed? update or archive. The release checklist references this file.

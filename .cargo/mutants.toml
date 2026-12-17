@@ -8,7 +8,7 @@
 #
 # Exclusions are intentionally empty at baseline. Before adding an entry,
 # document why the mutant is equivalent or untestable in
-# notes/MUTATION_TESTING.md. Prefer deleting dead code or adding a real test
+# docs/docs/notes/mutants-triage.md. Prefer deleting dead code or adding a real test
 # over excluding a mutant.
 
 test_workspace = false

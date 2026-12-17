@@ -363,8 +363,8 @@ def main():
     )
     parser.add_argument(
         '-o', '--output',
-        default='notes/public_api_report.md',
-        help='Output file path (default: notes/public_api_report.md)'
+        default='reports/public_api_report.md',
+        help='Output file path (default: reports/public_api_report.md)'
     )
     parser.add_argument(
         '-v', '--verbose',

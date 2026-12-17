@@ -73,14 +73,14 @@
 //!
 //! ## See Also
 //!
-//! - [`API_GUIDE.md`](../../notes/API_GUIDE.md) - Public API documentation
+//! - [`API_GUIDE.md`](../../docs/notes/API_GUIDE.md) - Public API documentation
 //! - [`docs/integration.md`](../../docs/integration.md) - Integration method comparison
 //! - [`crate::models`] - Circuit element definitions
 
 pub(crate) mod commands;
 // `pub` (not `pub(crate)`): the external benchmarks build
 // `SimulationOption`/`IntegrationMethodEnum` through this module
-// (documented in notes/architecture.md, Tier 2).
+// (documented in docs/notes/architecture.md, Tier 2).
 pub mod integration;
 pub(crate) mod newton_armijo;
 pub(crate) mod newton_profiling;

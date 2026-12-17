@@ -98,7 +98,7 @@ def generate_markdown_report(data):
 
 def main():
     # Default to most recent results file
-    default_file = "notes/PERFORMANCE_RESULTS.json"
+    default_file = "reports/PERFORMANCE_RESULTS.json"
     
     if len(sys.argv) > 1:
         filepath = sys.argv[1]

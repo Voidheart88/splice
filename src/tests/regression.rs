@@ -1171,7 +1171,7 @@ fn verify_ac_values_finite(
 /// transport conductances), but a derivative inconsistency remains.
 /// Next step: compare every Jacobian stamp against a central-difference
 /// derivative of the stamped currents
-/// (see `notes/refactor-opportunities-plan.md`).
+/// (see `docs/notes/archive/refactor-opportunities-plan.md`).
 #[test]
 #[ignore = "BJT Newton limit cycle: derivative inconsistency not yet isolated"]
 fn test_bjt_operating_point_converges() {

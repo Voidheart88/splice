@@ -34,7 +34,7 @@ impl From<SourceData> for TargetData {
 ## ⚠️ Documentation
 
 - [x] Module descriptions - DONE (`src/sim/mod.rs`, `src/models/mod.rs` included)
-- [x] Integration method comparison guide - DONE (`notes/integration.md`)
+- [x] Integration method comparison guide - DONE (`docs/notes/integration.md`)
 
 ## ⚠️ Refactor
 
@@ -268,7 +268,7 @@ async fn benchmark_solver(&self, circuit: String, solvers: Vec<SolverType>) -> P
 ## 🎯 Model Feature Parity with ngspice
 
 **Status:** Analysis completed 2026-12-09 | **Priority:** Critical | **Effort:** 6-9 weeks  
-**Documentation:** `notes/model-feature-gap.md`
+**Documentation:** `docs/notes/model-feature-gap.md`
 
 ### Background
 Splice currently implements **basic models** with 2-4 parameters each, while ngspice supports **20-40+ parameters** per device type. This gap prevents:
@@ -557,10 +557,10 @@ rejects new markers, so open work is tracked here instead.
   complex, original-row storage with lazy `pinv` re-interpretation). Zero
   allocations per warm solve, O(nnz) memory (no dense work matrix); 21 us on
   tridiagonal 100x100 vs 359 us (nalgebra dense); OP/tran/AC results match
-  FaerSolver within 1e-9. Status and benchmarks in `notes/sparse-lu-design.md`
+  FaerSolver within 1e-9. Status and benchmarks in `docs/notes/sparse-lu-design.md`
   section 9. Heap-queue AMD, numeric refactorization (cached pivot sequence +
   patterns) and cached stamp positions landed 2026-12-16; Splice now beats
-  ngspice on the 10-1M-section rd-ladder (notes/ngspice-comparison-2026-12-16.md).
+  ngspice on the 10-1M-section rd-ladder (docs/notes/ngspice-comparison-2026-12-16.md).
   Possible future work: fused assembly, supernodal blocking.
 
 # In-code notes relocated here (2026-12-15)

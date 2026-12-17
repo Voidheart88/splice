@@ -118,7 +118,7 @@
 //! ## See Also
 //!
 //! - [`crate::sim`] - Simulation engine that processes elements
-//! - [`API_GUIDE.md`](../../notes/API_GUIDE.md) - Public API documentation
+//! - [`crate::api`] - Public API (schematic building and simulation entry points)
 
 pub mod bjt;
 pub mod capacitor;

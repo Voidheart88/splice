@@ -20,8 +20,8 @@ cargo test -- --nocapture
 
 [`cargo-mutants`](https://mutants.rs/) checks whether the tests detect small
 changes to the production code. The project tracks its mutation score and the
-remaining work in [`notes/mutants-triage.md`](notes/mutants-triage.md) and
-[`notes/missed-mutants.md`](notes/missed-mutants.md).
+remaining work in [`docs/notes/mutants-triage.md`](docs/notes/mutants-triage.md) and
+[`docs/notes/missed-mutants.md`](docs/notes/missed-mutants.md).
 
 ```bash
 # Run the mutants for one file while adding kill tests
@@ -36,7 +36,7 @@ python3 scripts/mutants_report.py check-docs
 
 When a test is added to kill mutants, include a `**Mutation coverage**` section
 in its docstring naming the source file and `cargo-mutants` function. See the
-[docstring convention](notes/mutants-triage.md#test-docstring-convention)
+[docstring convention](docs/notes/mutants-triage.md#test-docstring-convention)
 for the exact format. Do not add a test that merely executes the code: the test
 must fail for the mutant it claims to cover.
 
@@ -106,7 +106,7 @@ This reduces boilerplate in benchmark files and ensures consistency across the b
 
 ## Code Style
 
-Please follow the style guide in [`notes/style-guide.md`](notes/style-guide.md). Key points:
+Please follow the style guide in [`docs/notes/style-guide.md`](docs/notes/style-guide.md). Key points:
 
 ### Transformation Pipeline Pattern
 
@@ -178,7 +178,7 @@ ensuring consistent code quality across the project.
 - **Function documentation**: Public functions must document inputs, outputs, and errors
 - **Error handling**: Use contextual error messages
 
-See [`notes/style-guide.md`](notes/style-guide.md) for complete guidelines with examples.
+See [`docs/notes/style-guide.md`](docs/notes/style-guide.md) for complete guidelines with examples.
 
 ## Adding New Models
 
@@ -262,8 +262,8 @@ mod tests {
 - **Examples**: Include `# Example` sections where helpful
 
 The full conventions (docstrings, notes lifecycle, what belongs where) are in
-[`notes/style-guide.md`](notes/style-guide.md) and
-[`notes/README.md`](notes/README.md).
+[`docs/notes/style-guide.md`](docs/notes/style-guide.md) and
+[`docs/notes/README.md`](docs/notes/README.md).
 
 ## Reporting Bugs
 
@@ -287,36 +287,50 @@ If you encounter performance problems:
 ## Project Management
 
 Open work, history and status each have exactly one home (see
-[`notes/README.md`](notes/README.md) for the lifecycle rules):
+[`docs/notes/README.md`](docs/notes/README.md) for the lifecycle rules):
 
 | Question | Answer lives in |
 |---|---|
-| What changed, when, in which version? | [`changelog.md`](changelog.md) |
-| Where is the project now? | [`status.md`](status.md) |
-| What is next / what is open? | [`todo.md`](todo.md) - the single backlog |
-| Which notes exist and are they current? | [`notes/README.md`](notes/README.md) |
-| How should code look? | [`notes/style-guide.md`](notes/style-guide.md) |
+| What changed, when, in which version? | [`docs/changelog.md`](docs/changelog.md) |
+| Where is the project now? | [`docs/status.md`](docs/status.md) |
+| What is next / what is open? | [`docs/todo.md`](docs/todo.md) - the single backlog |
+| Which notes exist and are they current? | [`docs/notes/README.md`](docs/notes/README.md) |
+| How should code look? | [`docs/notes/style-guide.md`](docs/notes/style-guide.md) |
 
-Repository layout: `changelog.md`, `todo.md` and `status.md` at the root;
-every other document in `notes/` - designs, analyses and records never get
-a second copy elsewhere.
+### Repository layout
+
+| Path | Purpose |
+|---|---|
+| `src/` | Rust sources (library in `lib.rs`, CLI in `main.rs`) |
+| `test/` | SPICE test circuits |
+| `benches/` | Criterion benchmarks |
+| `scripts/` | Development scripts - index and status in `scripts/README.md` |
+| `docs/` | All project documents - index in `docs/README.md` |
+| `docs/changelog.md` | Release history |
+| `docs/todo.md` | The single backlog |
+| `docs/status.md` | Current project status |
+| `docs/notes/` | Thoughts: designs, analyses, records, style guide - lifecycle in `docs/notes/README.md` |
+| `docs/notes/archive/` | Superseded documents, kept for history and not maintained |
+| `docs/papers/` | Reference papers and links |
+| `docs/licenses/` | Third-party license inventory |
+| `reports/` | Generated output (gitignored) |
 
 ### Release process
 
 1. Run the full gate: `just check`, `python3 scripts/ci.py src`,
    `cargo doc --no-deps`, and the documentation review (notes index,
-   `status.md`, `scripts/README.md`).
+   `docs/status.md`, `scripts/README.md`).
 2. Bump the version in `Cargo.toml` (`cargo check` updates `Cargo.lock`)
-   and add the `changelog.md` entry.
+   and add the `docs/changelog.md` entry.
 3. Commit as `chore(release): bump version to vX.Y.Z`, tag `vX.Y.Z`,
    push the commit **and** the tag.
 
 ### Backlog hygiene
 
-- `todo.md` is the backlog: move items to `[x]` with a one-line
+- `docs/todo.md` is the backlog: move items to `[x]` with a one-line
   result instead of deleting them, so completed work stays traceable.
-- Notes whose work landed move to `notes/archive/` (index in
-  `notes/README.md`).
+- Notes whose work landed move to `docs/notes/archive/` (index in
+  `docs/notes/README.md`).
 - Generated artifacts never enter the repository: `reports/` is
   gitignored, diagrams are committed as SVG.
 

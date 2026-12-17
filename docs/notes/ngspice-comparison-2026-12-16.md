@@ -116,7 +116,7 @@ History: with the pre-sparse solver the 1k diode ladder took 83.5 s
    allocations of 400 KB and 5 billion operations at 50k, ~2.7 s.
    Elements now write directly into the pre-allocated accumulator
    (accumulate semantics preserved). This is the exact failure mode the
-   memory-allocation policy in `notes/style-guide.md` forbids.
+   memory-allocation policy in `docs/notes/style-guide.md` forbids.
 4. **Numeric refactorization + cached stamp positions** (`1832b29`):
    the pivot sequence and per-column elimination patterns are cached
    after the first full factorization, so later Newton iterations skip

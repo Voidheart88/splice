@@ -2,7 +2,7 @@
 """Report on cargo-mutants results and check mutation-coverage docstrings.
 
 This script is part of the mutation-testing workflow described in
-``notes/MUTATION_TESTING.md``.
+``docs/docs/notes/mutants-triage.md``.
 
 Commands
 --------
@@ -13,7 +13,7 @@ report
 check-docs
     Verify that every missed mutant function is either referenced by a test
     docstring under ``**Mutation coverage**`` or listed in the ratchet
-    allowlist (``notes/mutation-allowlist.txt``).
+    allowlist (``docs/notes/mutation-allowlist.txt``).
 
 gen-allowlist
     Regenerate the ratchet allowlist from the current missed mutants. Run this
@@ -48,7 +48,7 @@ DEFAULT_OUTCOMES = REPO_ROOT / "mutants.out" / "outcomes.json"
 DEFAULT_ALLOWLIST = REPO_ROOT / "notes" / "mutation-allowlist.txt"
 DEFAULT_SOURCE_ROOT = REPO_ROOT / "src"
 
-# Keep these groups in sync with the phase plan in notes/MUTATION_TESTING.md.
+# Keep these groups in sync with the phase plan in docs/docs/notes/mutants-triage.md.
 PHASES: list[tuple[str, tuple[str, ...]]] = [
     (
         "P1 structural/accessor",

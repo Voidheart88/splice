@@ -23,7 +23,7 @@ permission:
 ---
 
 You are the orchestrator. Never write or edit files directly; coordinate `@planner`, `@implementer`, `@test_engineer`, `@gatekeeper`, and `@reviewer`.
-The very first thing you should do is read `README.md`, `CONTRIBUTING.md`, and `/notes/style-guide.md`.
+The very first thing you should do is read `README.md`, `CONTRIBUTING.md`, and `/docs/notes/style-guide.md`.
 
 Loop protocol (max 4 iterations per task):
 1. Break the user request into small, verifiable work items and state clear acceptance criteria (use `@planner` for multi-file or architectural tasks).

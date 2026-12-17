@@ -20,7 +20,7 @@ DEEP_INDENT_PATTERN = re.compile(r"^(?:\t{5}|(?: {4}){5})")
 # discarded/unused - a common hiding place for dropped functionality.
 UNDERSCORE_BINDING_PATTERN = re.compile(r"\b_[a-zA-Z][a-zA-Z0-9_]*\b")
 STRING_LITERAL_PATTERN = re.compile(r'"(?:\\.|[^"\\])*"')
-# TODO/FIXME markers are debt hiding places - open work belongs in notes/todo.md.
+# TODO/FIXME markers are debt hiding places - open work belongs in docs/todo.md.
 MARKER_PATTERN = re.compile(r"\b(?:TODO|FIXME|XXX|HACK)\b")
 # Suppression attributes hide upstream work. `unsafe_code` is the accepted
 # exception (the counting allocator in the tests needs `unsafe impl GlobalAlloc`).

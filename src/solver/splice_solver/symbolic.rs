@@ -27,7 +27,7 @@ pub struct SymbolicAnalysis {
     /// chain. `-1` for roots.
     ///
     /// Test-only for now: the numeric kernel does not exploit it yet (see
-    /// `notes/sparse-lu-design.md`).
+    /// `docs/notes/sparse-lu-design.md`).
     #[cfg(test)]
     pub parent: Vec<isize>,
     /// Number of nonzeros in L (upper bound from symbolic analysis).

@@ -3,7 +3,7 @@
 Splice Performance Benchmarking Script
 
 Runs Splice and ngspice on test circuits, compares performance and accuracy.
-Results are saved to notes/PERFORMANCE_MONITORING.md
+Results are saved to reports/PERFORMANCE_MONITORING.md
 
 Usage:
     python scripts/benchmark_performance.py [--circuit CIRCUIT] [--solver SOLVER]
@@ -328,7 +328,7 @@ def run_benchmarks(selected_circuit=None, selected_solver=None):
     return results
 
 
-def save_results(results, output_file="notes/PERFORMANCE_RESULTS.json"):
+def save_results(results, output_file="reports/PERFORMANCE_RESULTS.json"):
     """Save results to JSON file."""
     data = {
         "date": datetime.now().isoformat(),
@@ -391,7 +391,7 @@ def main():
     parser.add_argument(
         "--output",
         type=str,
-        default="notes/PERFORMANCE_RESULTS.json",
+        default="reports/PERFORMANCE_RESULTS.json",
         help="Output file for results (JSON)"
     )
     

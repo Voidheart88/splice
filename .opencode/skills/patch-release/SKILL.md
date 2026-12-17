@@ -9,8 +9,8 @@ Execute these steps in order before finalizing a patch release on `master`:
 
 ## 1. Pre-Release Quality & CI Gates
 1. Documentation review (see "Keeping Documentation Actual" in
-   `notes/README.md`):
-   - `notes/README.md`: is every active note still true? Archive landed work.
+   `docs/notes/README.md`):
+   - `docs/notes/README.md`: is every active note still true? Archive landed work.
    - `status.md`: version and feature status current?
    - `scripts/README.md`: any script that no longer runs?
 2. Ensure the working tree contains only intended changes and protected files (`scripts/ci.py`, `justfile`) are untouched:
@@ -34,7 +34,7 @@ Execute these steps in order before finalizing a patch release on `master`:
    - No `TODO` or `FIXME` comments remain in production code.
    - No bare `#[ignore]` attributes exist without `FIXME: <reason>`.
    - `Cargo.toml` and `Cargo.lock` reflect the bumped patch version.
-   - Any version references in `README.md`, `status.md` or `notes/` are up to date.
+   - Any version references in `README.md`, `status.md` or `docs/notes/` are up to date.
 2. Stage and commit using the repository's conventional commit format (only after explicit user approval if `git commit` requires confirmation):
    ```text
    chore(release): bump version to vX.Y.Z

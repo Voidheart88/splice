@@ -44,13 +44,13 @@ high-performance simulation of analog and mixed-signal circuits.
 
 Performance: Splice is faster than ngspice 45 on the non-linear
 resistor-diode ladder at every measured size from 10 to 1 000 000 sections
-(1.4-2.3x; 17.8 s vs 33.4 s at 1M) - see `notes/ngspice-comparison-2026-12-16.md`.
+(1.4-2.3x; 17.8 s vs 33.4 s at 1M) - see `docs/notes/ngspice-comparison-2026-12-16.md`.
 
 ## Where to go from here
 
 - **Open work / roadmap:** `todo.md` (the single backlog)
 - **History:** `changelog.md`
-- **Design and analysis documents:** `notes/` (index in `notes/README.md`)
+- **Design and analysis documents:** `docs/notes/` (index in `docs/notes/README.md`)
 - **Contributing:** `CONTRIBUTING.md`
 
 ## License

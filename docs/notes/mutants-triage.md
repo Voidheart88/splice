@@ -85,7 +85,7 @@ exclude_globs = ["src/bench_prelude.rs"]
 
 2. **Cover autotune logging (optional):** Add test asserting log output format, or exclude as "recommendation-only" code.
 
-3. **Document exclusions** in `notes/missed-mutants.md` under "Excluded Code".
+3. **Document exclusions** in `docs/notes/missed-mutants.md` under "Excluded Code".
 
 **Decision:** ✅ Recommended exclusion for profiling/CLI/network. ⚠️ Autotune logging could be tested but low priority.
 
@@ -695,14 +695,14 @@ exclude_globs = [
    - Week 2: Plot backend (B3), Sim core (B13), Solvers (B5)
    - Week 3-4: Device models (B6-B11)
 4. **Update ratchet allowlist**: Remove batches as they reach >90% caught.
-5. **Document progress** in `notes/missed-mutants.md`.
+5. **Document progress** in `docs/notes/missed-mutants.md`.
 
 ---
 
 ## Reference
 
-- Raw data: `notes/missed-mutants.md` (862 entries)
+- Raw data: `docs/notes/missed-mutants.md` (862 entries)
 - Parsed JSON: `%TEMP%\opencode\mutants.json`
-- Policy: `notes/missed-mutants.md`
+- Policy: `docs/notes/missed-mutants.md`
 - Configuration: `.cargo/mutants.toml`
 

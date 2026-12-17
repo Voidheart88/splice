@@ -44,5 +44,5 @@ Code must pass `cargo clippy --all-targets --all-features -- -D warnings -W clip
 
 ## 6. Error Handling, Markers & Docs
 - Return contextual `Result` errors; never use `.unwrap()` in production code.
-- Use `unreachable!("clear logical reason")` for impossible branches; never commit `TODO` or `FIXME` comments in production code (exception: dead code explicitly marked `FIXME:` for removal under `notes/MUTATION_TESTING.md`).
+- Use `unreachable!("clear logical reason")` for impossible branches; never commit `TODO` or `FIXME` comments in production code (exception: dead code explicitly marked `FIXME:` for removal under `docs/docs/notes/mutants-triage.md`).
 - Add `//!` module docs to every module and docstrings (purpose, inputs, outputs, errors, `# Examples`) to all public items.

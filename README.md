@@ -79,19 +79,19 @@ cargo run -- test/simple_ac.cir
 
 ## Documentation
 
-Project documents, one home per purpose:
+Everything lives under [`docs/`](docs/README.md) - one home per purpose:
 
 | Document | Content |
 |---|---|
-| [`status.md`](status.md) | Where the project stands right now |
-| [`todo.md`](todo.md) | The backlog and roadmap |
-| [`changelog.md`](changelog.md) | Release history |
-| [`notes/`](notes/README.md) | Designs, analyses and records (indexed and pruned) |
+| [`docs/status.md`](docs/status.md) | Where the project stands right now |
+| [`docs/todo.md`](docs/todo.md) | The backlog and roadmap |
+| [`docs/changelog.md`](docs/changelog.md) | Release history |
+| [`docs/notes/`](docs/notes/README.md) | Designs, analyses and records (indexed and pruned) |
 | [`CONTRIBUTING.md`](CONTRIBUTING.md) | Development workflow and release process |
 
-Repository layout: `changelog.md`, `todo.md` and `status.md` live at the
-root; every other document (designs, analyses, benchmark records) is in
-`notes/` - never a second copy elsewhere.
+The repository root keeps only this README and CONTRIBUTING; every project
+document (changelog, todo, status, notes, papers, licenses) is under
+`docs/` - never a second copy elsewhere.
 
 ## Architecture
 
@@ -112,7 +112,7 @@ Splice uses a clean, modular architecture:
 
 Network mode runs as a server (`splice serve`) speaking MessagePack over TCP.
 
-For detailed architecture, see [`notes/architecture.md`](notes/architecture.md).
+For detailed architecture, see [`docs/notes/architecture.md`](docs/notes/architecture.md).
 
 ## Testing
 
