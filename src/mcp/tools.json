@@ -1,0 +1,86 @@
+{
+  "tools": [
+    {
+      "name": "load_circuit",
+      "description": "Load an inline SPICE netlist into the simulator. Clears any previous circuit and results.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "netlist": {
+            "type": "string",
+            "description": "The SPICE netlist text (elements and analyses)."
+          }
+        },
+        "required": ["netlist"]
+      }
+    },
+    {
+      "name": "run_simulation",
+      "description": "Run every analysis in the loaded netlist and store the results.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "solver": {
+            "type": "string",
+            "enum": ["rsparse", "nalgebra", "faer", "faer-sparse", "splice"],
+            "description": "Linear solver backend (default: faer-sparse)."
+          }
+        }
+      }
+    },
+    {
+      "name": "get_results",
+      "description": "Slice one result column as CSV rows (index,value). Use get_state for the available analyses and columns.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "analysis": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Analysis index from get_state."
+          },
+          "column": {
+            "type": "string",
+            "description": "Column name from get_state (a variable or the sweep)."
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "First row to return (default 0)."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Maximum number of rows (default all)."
+          }
+        },
+        "required": ["analysis", "column"]
+      }
+    },
+    {
+      "name": "get_plot",
+      "description": "Render one analysis result as a PNG plot for vision models.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "analysis": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Analysis index from get_state."
+          },
+          "columns": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "Output variables to draw (default: all)."
+          }
+        },
+        "required": ["analysis"]
+      }
+    },
+    {
+      "name": "get_state",
+      "description": "Full state of the simulator session: loaded netlist, nodes, solver, analyses with columns and status.",
+      "inputSchema": {"type": "object", "properties": {}}
+    }
+  ]
+}

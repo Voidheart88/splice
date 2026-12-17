@@ -45,6 +45,8 @@ pub struct Cli {
 pub enum Command {
     /// Run the network simulation server (listens on `SPLICE_NETWORK_ADDR`)
     Serve,
+    /// Run the Model Context Protocol server over stdio
+    Mcp,
 }
 
 /// Errors raised while interpreting CLI arguments.
