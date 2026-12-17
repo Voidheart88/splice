@@ -95,6 +95,8 @@ fn test_companion_coeffs_dc() {
     assert!(coeffs.is_dc());
     assert_eq!(coeffs.capacitor_conductance(4.0), 0.0);
     assert_eq!(coeffs.inductor_conductance(1.0), DEFAULT_CONDUCTANCE);
+    // The DC short does not scale with 1/L - huge stamps would cancel in the LU.
+    assert_eq!(coeffs.inductor_conductance(4.0), DEFAULT_CONDUCTANCE);
 
     // Then: no history contribution
     assert_eq!(coeffs.capacitor_history_current(4.0, &[1.0], 1.0), 0.0);

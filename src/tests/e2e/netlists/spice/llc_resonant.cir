@@ -1,0 +1,11 @@
+* Inductor shorts in the operating point must stay numerically conditioned
+* (huge 1/L-scaled conductance stamps cancelled exactly in the LU)
+V1 VIN 0 AC 100
+RCU1 VIN 1 0.1
+L1 1 VCS 100u
+CS VCS 0 200n
+L2 2 0 1.23m
+K1 L1 L2 0.98
+RCU2 2 VOUT 0.1
+R1 VOUT 0 50k
+.ac dec 1000 10 100k
