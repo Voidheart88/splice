@@ -147,11 +147,11 @@ fn test_ngspice_control_ac_dc() {
     // When: the deck is parsed
     let simulation = parse(code);
 
-    // Then: the sweeps are parsed
+    // Then: the sweeps are parsed; dec counts points per decade (6 decades)
     assert!(
         simulation
             .commands
-            .contains(&SimulationCommand::Ac(1.0, 1e6, 10, ACMode::Dec))
+            .contains(&SimulationCommand::Ac(1.0, 1e6, 60, ACMode::Dec))
     );
     match &simulation.commands[1] {
         SimulationCommand::Dc(source, start, stop, step, second) => {
@@ -161,6 +161,30 @@ fn test_ngspice_control_ac_dc() {
         }
         other => panic!("Expected dc command, got {other:?}"),
     }
+}
+
+/// Test the AC sweep follows ngspice's points-per-decade semantics
+///
+/// **Given** ngspice decks with a `dec` sweep over two decades and an `oct`
+/// sweep over three octaves
+/// **When** the ngspice frontend parses them
+/// **Then** the step count covers the whole span (20 and 12 intervals) -
+/// native Splice decks keep counting intervals per sweep instead
+#[test]
+fn test_ngspice_ac_points_per_decade() {
+    // Given: dec over two decades and oct over three octaves
+    let dec = parse("* title\nV1 1 0 1\nR1 1 0 1k\n.ac dec 10 100 10k\n");
+    let oct = parse("* title\nV1 1 0 1\nR1 1 0 1k\n.ac oct 4 1 8\n");
+
+    // When/Then: the step counts cover the whole span
+    assert!(
+        dec.commands
+            .contains(&SimulationCommand::Ac(100.0, 10e3, 20, ACMode::Dec))
+    );
+    assert!(
+        oct.commands
+            .contains(&SimulationCommand::Ac(1.0, 8.0, 12, ACMode::Oct))
+    );
 }
 
 /// Test that control analyses are not duplicated
