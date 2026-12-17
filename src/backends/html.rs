@@ -1,5 +1,6 @@
 use super::{Backend, OutputData, interactive};
 use crate::BackendError;
+use log::info;
 
 /// A backend for generating interactive HTML reports.
 ///
@@ -54,7 +55,7 @@ impl HtmlBackend {
 
     /// Write the report for one analysis result: interactive plot and table.
     ///
-    /// Side effect: writes the report file and prints its path to stdout.
+    /// Side effect: writes the report file and logs its path.
     fn generate_html(&self, data: &OutputData) -> Result<(), BackendError> {
         std::fs::create_dir_all(&self.output_dir)?;
 
@@ -101,7 +102,7 @@ impl HtmlBackend {
 
         let filename = self.report_path(data);
         std::fs::write(&filename, html)?;
-        println!("HTML report written to {filename}");
+        info!("HTML report written to {filename}");
 
         Ok(())
     }
