@@ -15,6 +15,7 @@ use crate::frontends::spice::{ModelParams, ModelType};
 use crate::models::Variable;
 use crate::models::triples::StampIndices;
 use crate::spot::Numeric;
+use jfet0::JFETACParams;
 
 /// JFET channel type for polarity handling
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord)]
@@ -82,6 +83,8 @@ pub struct Jfet0Bundle {
     pub model_name: Option<Arc<str>>,
     pub options: JfetOptions,
     pub channel: ChannelType,
+    /// Small-signal parameters for AC analysis (None = nonlinear mode).
+    pub ac_mode: Option<JFETACParams>,
 }
 
 impl Jfet0Bundle {
@@ -99,6 +102,7 @@ impl Jfet0Bundle {
             model_name,
             options,
             channel,
+            ac_mode: None,
         }
     }
 
@@ -119,6 +123,7 @@ impl Jfet0Bundle {
             model_name,
             options,
             channel,
+            ac_mode: None,
         }
     }
 

@@ -572,7 +572,7 @@ impl Element {
                 // Use triples() which checks ac_mode internally
                 Some(numeric_triples_to_complex(&bjt.triples(&[])))
             }
-            Self::Jfet0(jfet) => Some(numeric_triples_to_complex(&jfet.triples(&[]))),
+            Self::Jfet0(jfet) => Some(jfet.ac_triples()),
             Self::Sw(sw) => Some(numeric_triples_to_complex(&sw.triples(&[]))),
             Self::Csw(csw) => Some(numeric_triples_to_complex(&csw.triples(&[]))),
             Self::Capacitor(cap) => Some(triples_to_16(cap.ac_triples(freq))),

@@ -1,0 +1,9 @@
+* JFET common-source stage
+VDD vdd 0 10
+VIN in 0 AC 1
+RG in g 1meg
+RD vdd d 2.2k
+J1 d g 0 JMOD
+.model JMOD NJF (VTO=-2 BETA=1m)
+.ac dec 10 10 1meg
+.out V(d)

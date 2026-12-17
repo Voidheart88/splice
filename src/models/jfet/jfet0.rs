@@ -11,7 +11,16 @@ use crate::models::pairs::Pairs;
 use crate::models::terminal_utils::match_three_terminal;
 use crate::models::triples::Triples;
 use crate::spot::*;
-use num::Zero;
+use num::{Complex, Zero};
+
+/// Small-signal parameters for JFET AC analysis.
+#[derive(Debug, Clone, PartialEq, PartialOrd, Default)]
+pub struct JFETACParams {
+    pub gm: Numeric,      // Transconductance
+    pub gds: Numeric,     // Output conductance (drain-source)
+    pub g_gate_d: Numeric, // Gate-drain junction conductance
+    pub g_gate_s: Numeric, // Gate-source junction conductance
+}
 
 /// JFET evaluation at one bias point: terminal voltages, channel current and
 /// gate junction diode terms from a single computation.
@@ -38,6 +47,17 @@ impl Jfet0Bundle {
         let d_voltage = self.d_idx().map_or_else(Numeric::zero, |idx| x_vec[idx]);
         let g_voltage = self.g_idx().map_or_else(Numeric::zero, |idx| x_vec[idx]);
         let s_voltage = self.s_idx().map_or_else(Numeric::zero, |idx| x_vec[idx]);
+        self.evaluate_at(d_voltage, g_voltage, s_voltage, vt)
+    }
+
+    /// Evaluates the channel and gate diodes at explicit terminal voltages.
+    fn evaluate_at(
+        &self,
+        d_voltage: Numeric,
+        g_voltage: Numeric,
+        s_voltage: Numeric,
+        vt: Numeric,
+    ) -> JfetEvaluation {
 
         let v_gs = g_voltage - s_voltage;
         let v_ds = d_voltage - s_voltage;
@@ -175,6 +195,93 @@ impl Jfet0Bundle {
             .third_only(move |s| Triples::new(&[(s, s, Numeric::zero())]))
             .none(|| Triples::new(&[]))
             .build()
+    }
+
+    /// Small-signal parameters at the given terminal voltages.
+    pub fn small_signal_params(
+        &self,
+        v_g: Numeric,
+        v_d: Numeric,
+        v_s: Numeric,
+        vt: Numeric,
+    ) -> JFETACParams {
+        let eval = self.evaluate_at(v_d, v_g, v_s, vt);
+        JFETACParams {
+            gm: eval.g_m,
+            gds: eval.g_ds,
+            g_gate_d: eval.g_gate_d,
+            g_gate_s: eval.g_gate_s,
+        }
+    }
+
+    /// Enter AC mode with small-signal parameters from the operating point.
+    pub const fn set_ac_mode(&mut self, params: JFETACParams) {
+        self.ac_mode = Some(params);
+    }
+
+    /// Linearized AC stamps: channel transconductance and gate junctions.
+    ///
+    /// Uses the stored operating-point parameters; without them the element
+    /// is stamped as an unbiased device.
+    pub fn ac_triples(&self) -> Triples<ComplexNumeric, 16> {
+        let params = self.ac_mode.clone().unwrap_or_default();
+        let mut entries = Vec::new();
+        let (d, g, s) = (self.d_idx(), self.g_idx(), self.s_idx());
+        Self::push_admittance(&mut entries, d, s, Complex::new(params.gds, Numeric::zero()));
+        Self::push_transconductance(&mut entries, d, g, s, Complex::new(params.gm, Numeric::zero()));
+        Self::push_admittance(
+            &mut entries,
+            g,
+            d,
+            Complex::new(params.g_gate_d, Numeric::zero()),
+        );
+        Self::push_admittance(
+            &mut entries,
+            g,
+            s,
+            Complex::new(params.g_gate_s, Numeric::zero()),
+        );
+        Triples::new(&entries)
+    }
+
+    /// Appends the four entries of an admittance between two nodes.
+    fn push_admittance(
+        entries: &mut Vec<(usize, usize, ComplexNumeric)>,
+        node_a: Option<usize>,
+        node_b: Option<usize>,
+        value: ComplexNumeric,
+    ) {
+        match (node_a, node_b) {
+            (Some(a), Some(b)) => entries.extend([
+                (a, a, value),
+                (b, b, value),
+                (a, b, -value),
+                (b, a, -value),
+            ]),
+            (Some(a), None) => entries.push((a, a, value)),
+            (None, Some(b)) => entries.push((b, b, value)),
+            (None, None) => {}
+        }
+    }
+
+    /// Appends the four entries of a transconductance source controlled by
+    /// the gate-source voltage and driving the drain-source current.
+    fn push_transconductance(
+        entries: &mut Vec<(usize, usize, ComplexNumeric)>,
+        drain: Option<usize>,
+        gate: Option<usize>,
+        source: Option<usize>,
+        value: ComplexNumeric,
+    ) {
+        [
+            (drain, gate, value),
+            (drain, source, -value),
+            (source, gate, -value),
+            (source, source, value),
+        ]
+        .into_iter()
+        .filter_map(|(row, column, entry)| Some((row?, column?, entry)))
+        .for_each(|entry| entries.push(entry));
     }
 
     /// Check if JFET is in cutoff region

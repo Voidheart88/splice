@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::models::{Unit, Variable};
+use num::Complex;
 use std::sync::Arc;
 
 fn create_test_jfet(channel: ChannelType) -> Jfet0Bundle {
@@ -243,4 +244,43 @@ fn test_pjf_model_resolution() {
 
     assert_eq!(jfet.channel, ChannelType::PChannel);
     assert_eq!(jfet.options.vto, 2.0);
+}
+
+/// [JFET] AC triples use the stored small-signal parameters
+///
+/// **Given** an N-JFET with AC parameters gm=2mS, gds=10uS and a gate-source conductance
+/// **When** `ac_triples()` is called
+/// **Then** the stamp carries the transconductance and the junction conductances
+#[test]
+fn test_jfet0_ac_triples() {
+    // Given: an N-JFET in AC mode (nodes d=0, g=1, s=2)
+    let mut jfet = create_test_jfet(ChannelType::NChannel);
+    jfet.set_ac_mode(JFETACParams {
+        gm: 2e-3,
+        gds: 1e-5,
+        g_gate_d: 0.0,
+        g_gate_s: 4e-5,
+    });
+
+    // When: ac_triples() is called
+    let triples = jfet.ac_triples();
+    let entries = triples.as_slice();
+
+    // Then: the stamp carries the transconductance and the junction conductances
+    assert!(
+        entries.contains(&(0, 1, Complex::new(2e-3, 0.0))),
+        "gm from gate to drain: {entries:?}"
+    );
+    assert!(
+        entries.contains(&(2, 1, Complex::new(-2e-3, 0.0))),
+        "gm into the source: {entries:?}"
+    );
+    assert!(
+        entries.contains(&(1, 1, Complex::new(4e-5, 0.0))),
+        "gate-source diode: {entries:?}"
+    );
+    assert!(
+        entries.contains(&(0, 0, Complex::new(1e-5, 0.0))),
+        "gds on the drain: {entries:?}"
+    );
 }

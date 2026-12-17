@@ -7,8 +7,11 @@ use num::{One, Zero};
 use crate::Simulator;
 use crate::models::bjt::BJTACParams;
 use crate::models::diode::total_capacitance;
+use crate::models::jfet::jfet0::JFETACParams;
 use crate::models::mosfet::MOSFETACParams;
-use crate::models::{Bjt0Bundle, DiodeBundle, Element, Mos0Bundle, Unit, Variable};
+use crate::models::{
+    Bjt0Bundle, DiodeBundle, Element, Jfet0Bundle, Mos0Bundle, Unit, Variable,
+};
 use crate::sim::SimulatorError;
 use crate::sim::SmallSignalParams;
 use crate::sim::commands::ACMode;
@@ -156,6 +159,18 @@ fn extract_mosfet_params(
     mos.small_signal_params(v_gs, v_ds, v_bs, i_d)
 }
 
+/// Extract JFET small-signal parameters at operating point
+fn extract_jfet_params(
+    jfet: &Jfet0Bundle,
+    v_g: Numeric,
+    v_d: Numeric,
+    v_s: Numeric,
+    temp: Numeric,
+) -> JFETACParams {
+    let vt = KB * temp / ELE_CHRG;
+    jfet.small_signal_params(v_g, v_d, v_s, vt)
+}
+
 /// Extract small-signal parameters from all nonlinear devices at their operating point
 fn extract_small_signal_parameters<SO: Solver>(
     simulation: &Simulator<SO>,
@@ -223,6 +238,14 @@ fn process_element_for_small_signal(
             params.mos_params[idx] = ac_params;
         }
 
+        Element::Jfet0(jfet) => {
+            let Some((v_g, v_d, v_s)) = jfet_bias(jfet, op_voltages) else {
+                return;
+            };
+            params.extend_to_capacity(idx);
+            params.jfet_params[idx] = extract_jfet_params(jfet, v_g, v_d, v_s, temp);
+        }
+
         _ => {} // Linear devices don't need linearization
     }
 }
@@ -271,6 +294,24 @@ fn mos_bias(
     Some((v_gate - v_source, v_drain - v_source))
 }
 
+/// Gate, drain and source voltages of a JFET, or `None` when all grounded.
+fn jfet_bias(
+    jfet: &Jfet0Bundle,
+    op_voltages: &HashMap<Arc<str>, Numeric>,
+) -> Option<(Numeric, Numeric, Numeric)> {
+    let gate = jfet.gate.as_ref().map(|v| v.name());
+    let drain = jfet.drain.as_ref().map(|v| v.name());
+    let source = jfet.source.as_ref().map(|v| v.name());
+    if gate.is_none() && drain.is_none() && source.is_none() {
+        return None;
+    }
+    Some((
+        get_node_voltage(op_voltages, gate),
+        get_node_voltage(op_voltages, drain),
+        get_node_voltage(op_voltages, source),
+    ))
+}
+
 /// Error reported when a Bjt1 device is used in AC analysis.
 fn bjt1_ac_error() -> SimulatorError {
     SimulatorError::CircuitError("BJT1 devices not supported in AC analysis".to_string())
@@ -316,6 +357,12 @@ fn linearize_element_for_ac(
         Element::Mos0(mos) => {
             if let Some(p) = params.get_mos_params(idx) {
                 mos.set_ac_mode(p.clone());
+            }
+        }
+
+        Element::Jfet0(jfet) => {
+            if let Some(p) = params.get_jfet_params(idx) {
+                jfet.set_ac_mode(p.clone());
             }
         }
 

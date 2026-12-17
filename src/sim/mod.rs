@@ -109,6 +109,7 @@ use thiserror::Error;
 
 use crate::frontends::FrontendError;
 use crate::models::bjt::BJTACParams;
+use crate::models::jfet::jfet0::JFETACParams;
 use crate::models::mosfet::MOSFETACParams;
 use crate::models::{
     Bjt0Bundle, CapacitorBundle, DiodeBundle, InductorBundle, Pairs, Stamps, Triples, VSourceBundle,
@@ -761,6 +762,7 @@ pub(crate) struct SmallSignalParams {
     pub(crate) diode_c: Vec<Numeric>, // Junction + diffusion capacitance
     pub(crate) bjt_params: Vec<BJTACParams>,
     pub(crate) mos_params: Vec<MOSFETACParams>,
+    pub(crate) jfet_params: Vec<JFETACParams>,
 }
 
 impl SmallSignalParams {
@@ -770,6 +772,7 @@ impl SmallSignalParams {
             diode_c: Vec::new(),
             bjt_params: Vec::new(),
             mos_params: Vec::new(),
+            jfet_params: Vec::new(),
         }
     }
 
@@ -793,6 +796,11 @@ impl SmallSignalParams {
         self.mos_params.get(idx)
     }
 
+    /// Get JFET AC parameters by index
+    pub(crate) fn get_jfet_params(&self, idx: usize) -> Option<&JFETACParams> {
+        self.jfet_params.get(idx)
+    }
+
     /// Extend vectors to accommodate a new element at the given index
     pub(crate) fn extend_to_capacity(&mut self, idx: usize) {
         let diode_g_len = self.diode_g.len();
@@ -810,6 +818,10 @@ impl SmallSignalParams {
         let mos_len = self.mos_params.len();
         if idx >= mos_len {
             self.mos_params.resize(idx + 1, MOSFETACParams::default());
+        }
+        let jfet_len = self.jfet_params.len();
+        if idx >= jfet_len {
+            self.jfet_params.resize(idx + 1, JFETACParams::default());
         }
     }
 }

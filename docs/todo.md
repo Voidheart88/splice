@@ -496,9 +496,11 @@ minimal deck.
   (`X1_node`), the `X` grammar rule is one line, and instances are deferred to
   the end of the deck (a subcircuit may be defined after its first use). The
   old `usize`-only pins silently dropped named pins and their elements.
-- [ ] **JFET panics** - `Jfet0Bundle::evaluate` indexes `x_vec[idx]` with a node
-  index that is not in the MNA vector (`src/models/jfet/jfet0.rs:38`); a
-  common-source stage aborts.
+- [x] **JFET panics** - FIXED (2026-12-17): the AC assembly passed an empty
+  solution vector into the nonlinear JFET evaluation. The JFET now has
+  `JFETACParams` + `ac_mode` like the MOS/BJT: small-signal parameters are
+  extracted at the operating point and stamped by `ac_triples()`. The
+  gate capacitances (CGD/CGS) are still not part of the AC stamp.
 - [ ] **Biased BJT amplifier does not converge** - a divider-biased
   common-emitter stage fails the operating point after 1000 Newton steps (a
   zero-biased stage runs).
