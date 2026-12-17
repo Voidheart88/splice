@@ -553,6 +553,43 @@ fn test_vccs_ac_triples_mutation() {
     );
 }
 
+/// [VCCSBundle] AC triples keep the stamp for grounded terminals
+///
+/// **Given** a VCCS whose negative output and negative control are ground
+/// **When** `ac_triples()` is called
+/// **Then** the positive output is still stamped against the positive control
+/// (the AC stamp must match the DC stamp, which handles partial connections)
+#[test]
+fn test_vccs_ac_triples_grounded_terminals() {
+    use crate::models::Unit;
+    use crate::models::Variable;
+    use crate::models::controlled_sources::VCCSBundle;
+    use crate::models::controlled_sources::vccs::VCCSOptions;
+
+    // Given: out+ = node 0, out- = ground, ctrl+ = node 1, ctrl- = ground
+    let options = VCCSOptions {
+        transconductance: 1e-3,
+    };
+    let vccs = VCCSBundle::new(
+        "G1".into(),
+        Some(Variable::new("out".into(), Unit::Volt, 0)),
+        None,
+        Some(Variable::new("mid".into(), Unit::Volt, 1)),
+        None,
+        Some(options),
+    );
+
+    // When: ac_triples() is called
+    let triples = vccs.ac_triples();
+
+    // Then: the transconductance entry survives
+    let entries = triples.as_slice();
+    assert_eq!(entries.len(), 1, "one entry: {entries:?}");
+    assert_eq!(entries[0].0, 0);
+    assert_eq!(entries[0].1, 1);
+    assert_eq!(entries[0].2.re, 1e-3);
+}
+
 /// [VCCSBundle] Node indices preserve terminal order
 ///
 /// **Given** a VCCS with positive=3, negative=5, ctrl+=7, ctrl-=9

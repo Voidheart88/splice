@@ -504,8 +504,11 @@ minimal deck.
 - [ ] **Biased BJT amplifier does not converge** - a divider-biased
   common-emitter stage fails the operating point after 1000 Newton steps (a
   zero-biased stage runs).
-- [ ] **VCCS (G source) wrong sign** - `G1 out 0 mid 0 1m` with `V(mid)=1 V`
-  and `R1 out 0 1k` gives -1 V where +1 V is expected.
+- [x] **VCCS (G source) AC stamp dropped grounded terminals** - FIXED
+  (2026-12-17): the operating-point sign was correct (matches ngspice), but
+  `ac_triples()` returned an empty stamp whenever any terminal was ground,
+  so `G1 out 0 mid 0 1m` contributed nothing in AC. The AC stamp is now the
+  DC stamp with complex entries.
 
 ## ?? Code Quality Follow-ups (moved from inline markers)
 

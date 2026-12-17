@@ -1,0 +1,8 @@
+* Controlled sources: VCVS gain stage and VCCS transconductance stage
+V1 in 0 AC 1
+E1 mid 0 in 0 10
+G1 out 0 mid 0 1m
+R1 out 0 1k
+R2 mid 0 1meg
+.ac dec 10 10 1meg
+.out V(mid) V(out)
