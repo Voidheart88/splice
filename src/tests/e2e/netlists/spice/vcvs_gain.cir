@@ -1,0 +1,8 @@
+* VCVS (E source) gain stages driving resistive loads
+V1 in 0 AC 1
+E1 amp 0 in 0 10
+R1 amp 0 1k
+E2 out 0 amp 0 0.5
+R2 out 0 10k
+.ac dec 10 10 1meg
+.out V(amp) V(out)
