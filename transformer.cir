@@ -1,9 +1,0 @@
-* Transformer demo: 2:1 step-down with a resistive load
-* Turns ratio n = sqrt(L1/L2) = sqrt(1/0.25) = 2
-V1 1 0 AC 100
-L1 1 0 1
-L2 2 0 0.25
-K1 L1 L2 0.98
-R1 2 0 50
-.ac dec 10 10 100k
-.out V(2)
