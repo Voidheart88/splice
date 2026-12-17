@@ -147,3 +147,32 @@ fn test_parse_spice_value_with_unit_letters() {
     assert_eq!(parse_spice_value("1meg"), Some(1e6));
     assert_eq!(parse_spice_value("1e3V"), Some(1e3));
 }
+
+/// Compare a parsed value with an expected value within a relative tolerance
+fn assert_value(input: &str, expected: f64) {
+    let actual = parse_spice_value(input).expect("value should parse");
+    assert!(
+        (actual - expected).abs() <= expected.abs() * 1e-12,
+        "{input}: parsed {actual}, expected {expected}"
+    );
+}
+
+/// RKM notation puts the scale letter at the decimal point
+///
+/// **Given** values in RKM (BS 1852) notation like `4K7`, `2m5` or `R47`
+/// **When** parse_spice_value() is called
+/// **Then** the scale letter is the multiplier and the digits around it form
+/// the mantissa
+#[test]
+fn test_parse_spice_value_rkm() {
+    assert_value("4K7", 4700.0);
+    assert_value("2m5", 2.5e-3);
+    assert_value("4Meg7", 4.7e6);
+    assert_value("47p3", 47.3e-12);
+    assert_value("1u2", 1.2e-6);
+    assert_value("R47", 0.47);
+    assert_value("2R5", 2.5);
+    assert_value("27R56", 27.56);
+    assert_value("470R", 470.0);
+    assert_value("2200u2nnn", 2200.2e-6);
+}

@@ -10,15 +10,18 @@ use crate::FrontendError;
 
 /// Parse a SPICE value with suffix (k, M, u, n, p, etc.)
 ///
+/// Supports the RKM (BS 1852) notation, where the scale letter acts as the
+/// decimal point: `4K7` is 4.7k, `2m5` is 2.5m, `R47` is 0.47.
+///
 /// # Arguments
-/// * `value` - String value to parse (e.g., "10k", "1u", "100n")
+/// * `value` - String value to parse (e.g., "10k", "1u", "100n", "4K7")
 ///
 /// # Returns
 /// Parsed numeric value, or None if parsing fails
 pub fn parse_spice_value(value: &str) -> Option<Numeric> {
     let value = value.trim();
 
-    if value.is_empty() {
+    if value.is_empty() || !value.chars().any(|c| c.is_ascii_digit()) {
         return None;
     }
 
@@ -27,16 +30,49 @@ pub fn parse_spice_value(value: &str) -> Option<Numeric> {
         return Some(num);
     }
 
-    // Split into numeric prefix and suffix tail (`1uF`, `10kOhm`, `1e3V`).
-    let tail_start = value
-        .trim_end_matches(|c: char| c.is_ascii_alphabetic() || c == 'µ')
-        .len();
-    let (num_str, tail) = value.split_at(tail_start);
-    let num = num_str.parse::<Numeric>().ok()?;
+    // Split into numeric prefix and suffix tail (`1uF`, `10kOhm`, `4K7`).
+    let (num_str, tail) = split_value(value);
+    let num = if num_str.is_empty() {
+        Numeric::default()
+    } else {
+        num_str.parse::<Numeric>().ok()?
+    };
 
-    // SPICE reads the first suffix of the tail as the scale factor and
-    // ignores the remaining unit letters (`uF` = micro, `megOhm` = mega).
-    Some(num * suffix_multiplier(tail))
+    Some(rkm_value(num, tail))
+}
+
+/// Split a value into its numeric prefix and the scale/unit tail.
+///
+/// The prefix is the longest leading slice that parses as a number, so the
+/// exponent stays with the digits (`1e-3wwww` -> `"1e-3"` + `"wwww"`).
+fn split_value(value: &str) -> (&str, &str) {
+    (1..=value.len())
+        .rev()
+        .filter(|end| value.is_char_boundary(*end))
+        .find(|end| value[..*end].parse::<Numeric>().is_ok())
+        .map_or(("", value), |end| value.split_at(end))
+}
+
+/// Value of a numeric prefix with a scale/unit tail in RKM notation.
+///
+/// The leading letters of the tail are the scale factor and the digits that
+/// follow extend the prefix as a fraction (`4K7` -> (4 + 7/10) * 1000).
+fn rkm_value(num: Numeric, tail: &str) -> Numeric {
+    let scale_end = tail
+        .char_indices()
+        .find(|(_, c)| !(c.is_ascii_alphabetic() || *c == 'µ'))
+        .map_or(tail.len(), |(idx, _)| idx);
+    let (scale, rest) = tail.split_at(scale_end);
+    let digits: &str = &rest[..rest
+        .char_indices()
+        .find(|(_, c)| !c.is_ascii_digit())
+        .map_or(rest.len(), |(idx, _)| idx)];
+    if digits.is_empty() {
+        return num * suffix_multiplier(scale);
+    }
+    let divisor = digits.chars().fold(1.0, |acc, _| acc * 10.0);
+    let fraction = digits.parse::<Numeric>().map_or(0.0, |d| d / divisor);
+    (num + fraction) * suffix_multiplier(scale)
 }
 
 /// SPICE scale factor of a suffix tail (`meg`, `mil`, `m`, `u`, ...).

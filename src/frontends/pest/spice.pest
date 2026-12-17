@@ -48,7 +48,10 @@ DIRECTIVE_NODE_UNITS = {
     ^".node_units" ~ WHITE_SPACE+ ~ NODE_UNIT_ASSIGNMENT ~ (WHITE_SPACE+ ~ NODE_UNIT_ASSIGNMENT)*
 }
 
-VALUE = { ("+" | "-")? ~ ASCII_DIGIT+ ~ ("." ~ ASCII_DIGIT+)? ~ (^"e" ~ ("+" | "-")? ~ ASCII_DIGIT+)? ~ SUFFIX? ~ ASCII_ALPHA* }
+// A number with an optional scale factor and unit tail. The tail may mix
+// letters and digits (RKM notation: `4K7`, `2m5`, `R47`); the scale meaning
+// is resolved by `parse_spice_value`.
+VALUE = { ("+" | "-")? ~ ASCII_DIGIT+ ~ ("." ~ ASCII_DIGIT+)? ~ (^"e" ~ ("+" | "-")? ~ ASCII_DIGIT+)? ~ SUFFIX? ~ (ASCII_ALPHA | ASCII_DIGIT)* }
 SUFFIX = { ^"meg" | ^"mil" | ^"g" | ^"t" | ^"k" | ^"m" | ^"u" | ^"µ" | ^"n" | ^"p" | ^"f" }
 
 // AC option for voltage sources
@@ -426,7 +429,7 @@ MODEL_PAR_N = { ^"n" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
 MODEL_PAR_BV = { ^"bv" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
 MODEL_PAR_IBV = { ^"ibv" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
 MODEL_PAR_RS = { ^"rs" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
-MODEL_PAR_CJO = { ^"cjo" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
+MODEL_PAR_CJO = { (^"cjo" | ^"cj0") ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
 MODEL_PAR_VJ = { ^"vj" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
 MODEL_PAR_M = { ^"m" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
 MODEL_PAR_TT = { ^"tt" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
