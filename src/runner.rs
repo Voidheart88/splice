@@ -53,14 +53,11 @@ fn initialize_logging(level: log::Level) -> Result<()> {
 
 #[cfg(test)]
 mod tests {
-    /// Test that initialize_logging actually calls simple_logger::init_with_level
+    /// [Runner] Logging initialization is attempted
     ///
-    /// **Mutation coverage**
-    /// - `src/runner.rs` - `initialize_logging`
-    ///   (kills mutant: `replace initialize_logging -> Result<()> with Ok(())`)
-    ///
-    /// This test verifies that logging initialization is actually attempted.
-    /// The mutant would skip the init_with_level call entirely.
+    /// **Given** a valid log level
+    /// **When** logging is initialized
+    /// **Then** `init_with_level` is actually called (success or already-initialized both count)
     #[test]
     fn test_initialize_logging_calls_init() {
         // Given: a valid log level

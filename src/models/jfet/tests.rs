@@ -32,6 +32,11 @@ fn create_test_jfet(channel: ChannelType) -> Jfet0Bundle {
     )
 }
 
+/// [JFET] N-channel is in cutoff below the threshold
+///
+/// **Given** an N-JFET with Vd=0, Vg=-3 (below Vto) and Vs=0
+/// **When** `pairs()` is evaluated
+/// **Then** the drain current is ~0 (only the gate diode may conduct)
 #[test]
 fn test_njf_cutoff() {
     let jfet = create_test_jfet(ChannelType::NChannel);
@@ -53,6 +58,11 @@ fn test_njf_cutoff() {
     );
 }
 
+/// [JFET] N-channel conducts in the triode region
+///
+/// **Given** an N-JFET with Vd=0.5, Vg=0 and Vs=0
+/// **When** `pairs()` is evaluated
+/// **Then** the drain current is significant
 #[test]
 fn test_njf_triode() {
     let jfet = create_test_jfet(ChannelType::NChannel);
@@ -70,6 +80,11 @@ fn test_njf_triode() {
     assert!(i_d.abs() > 1e-6, "JFET should conduct in triode region");
 }
 
+/// [JFET] N-channel conducts in saturation
+///
+/// **Given** an N-JFET with Vd=5, Vg=0 and Vs=0
+/// **When** `pairs()` is evaluated
+/// **Then** the drain current is significant
 #[test]
 fn test_njf_saturation() {
     let jfet = create_test_jfet(ChannelType::NChannel);
@@ -87,6 +102,11 @@ fn test_njf_saturation() {
     assert!(i_d.abs() > 1e-6, "JFET should conduct in saturation");
 }
 
+/// [JFET] P-channel is in cutoff above the threshold
+///
+/// **Given** a P-JFET with Vto=2, Vd=0, Vg=3 and Vs=0
+/// **When** `pairs()` is evaluated
+/// **Then** the drain current is ~0 (only the gate diode may conduct)
 #[test]
 fn test_pjf_cutoff() {
     let mut jfet = create_test_jfet(ChannelType::PChannel);
@@ -112,6 +132,11 @@ fn test_pjf_cutoff() {
     );
 }
 
+/// [JFET] P-channel conducts in the triode region
+///
+/// **Given** a P-JFET with Vto=2, Vd=-0.5, Vg=0 and Vs=0
+/// **When** `pairs()` is evaluated
+/// **Then** the (negative) drain current is significant
 #[test]
 fn test_pjf_triode() {
     let mut jfet = create_test_jfet(ChannelType::PChannel);
@@ -132,6 +157,11 @@ fn test_pjf_triode() {
     assert!(i_d < 0.0, "PJF drain current should be negative");
 }
 
+/// [JFET] Conductance stamps are present and diagonally positive
+///
+/// **Given** an N-JFET biased at Vd=0.5, Vg=0, Vs=0
+/// **When** `triples()` is evaluated
+/// **Then** the stamp set is non-empty and every diagonal entry is positive
 #[test]
 fn test_jfet_conductances() {
     let jfet = create_test_jfet(ChannelType::NChannel);
@@ -152,6 +182,11 @@ fn test_jfet_conductances() {
         });
 }
 
+/// [JFET] Model parameters resolve from an NJF model card
+///
+/// **Given** a JFET with model name NJF and a registry entry beta=2e-4, vto=-1.5
+/// **When** `resolve_model()` is called
+/// **Then** the bundle carries the model's beta and vto
 #[test]
 fn test_jfet_model_resolution() {
     use crate::frontends::spice::{ModelParams, ModelType};
@@ -179,6 +214,11 @@ fn test_jfet_model_resolution() {
     assert_eq!(jfet.channel, ChannelType::NChannel);
 }
 
+/// [JFET] Model parameters resolve from a PJF model card
+///
+/// **Given** a JFET with model name PJF and a registry entry beta=1e-4, vto=2
+/// **When** `resolve_model()` is called
+/// **Then** the bundle carries the model's beta and vto
 #[test]
 fn test_pjf_model_resolution() {
     use crate::frontends::spice::{ModelParams, ModelType};

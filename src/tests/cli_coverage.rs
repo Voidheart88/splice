@@ -514,14 +514,11 @@ use crate::cli::Command;
 use crate::sim::simulation_result::SimulationResults;
 use clap::Parser;
 
-/// Test Simulation try_from actually runs simulation (not default)
+/// [CLI] Simulation converts into real results
 ///
-/// **Mutation coverage**
-/// - `src/sim/pipeline.rs` - `<impl TryFrom<Simulation> for SimulationResults>::try_from`
-///   (kills mutant: `replace ... with Ok(Default::default())`)
-///
-/// This test verifies that the try_from implementation actually runs the
-/// simulation and returns real results, not default/empty results.
+/// **Given** a simple valid RC netlist parsed from SPICE
+/// **When** it is converted via TryFrom with the Faer backend selected
+/// **Then** the simulation returns real results, not default/empty ones
 #[test]
 fn test_simulation_try_from_returns_real_results() {
     use crate::frontends::create_simulation_from_spice;
@@ -572,14 +569,11 @@ V1 in 0 5
             });
 }
 
-/// Test that main function structure is correct (exercises main logic)
+/// [CLI] Arguments reach the pipeline components
 ///
-/// **Mutation coverage**
-/// - `src/main.rs:89:5` — `main`
-///   (kills mutant: `replace main -> Result<()> with Ok(())`)
-///
-/// This test verifies the main function's transformation pipeline
-/// by testing individual components that would be skipped by the mutant.
+/// **Given** CLI args requesting the SPICE frontend and CSV backend
+/// **When** `Cli::parse_from` runs
+/// **Then** the parsed frontend and backend match the request
 #[test]
 fn test_main_pipeline_components() {
     // Test that Cli parsing works (first step of main)

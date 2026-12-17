@@ -140,7 +140,11 @@ fn test_pairs3() {
     assert_eq!(diode_bundle.pairs(&[0.7, 0.0]).len(), 1);
 }
 
-/// [DiodeBundle] Verify reverse breakdown current modeling
+/// [DiodeBundle] Reverse breakdown produces the breakdown current
+///
+/// **Given** a diode with BV=5 V, IBV=1 mA at Vd=-6 V (past breakdown)
+/// **When** `pairs()` is evaluated
+/// **Then** the companion current magnitude exceeds 0.1 mA and the two terminal stamps are antisymmetric
 #[test]
 fn test_breakdown_current() {
     let options = DiodeOptions {
@@ -176,7 +180,11 @@ fn test_breakdown_current() {
     assert_eq!(pairs[0].1, -pairs[1].1);
 }
 
-/// [DiodeBundle] Verify no breakdown current below BV
+/// [DiodeBundle] Breakdown current stays bounded below BV
+///
+/// **Given** a diode with BV=5 V, IBV=1 mA at Vd=-3 V (below breakdown)
+/// **When** `pairs()` is evaluated
+/// **Then** the exponential breakdown model conducts but stays well under 10 mA
 #[test]
 fn test_no_breakdown_below_threshold() {
     let options = DiodeOptions {
@@ -212,7 +220,11 @@ fn test_no_breakdown_below_threshold() {
     assert!(pairs[0].1.abs() < 1e-2);
 }
 
-/// [DiodeBundle] Verify breakdown conductance in breakdown region
+/// [DiodeBundle] Breakdown conductance is significant past BV
+///
+/// **Given** a diode with BV=5 V, IBV=1 mA at Vd=-7 V
+/// **When** `triples()` is evaluated
+/// **Then** the junction conductance magnitude exceeds 1 uS (the breakdown derivative)
 #[test]
 fn test_breakdown_conductance() {
     let options = DiodeOptions {
@@ -250,7 +262,11 @@ fn test_breakdown_conductance() {
     assert!(conductance.abs() > 1e-6);
 }
 
-/// [DiodeBundle] Verify model parameter resolution with BV and IBV
+/// [DiodeBundle] Model parameters resolve with breakdown values
+///
+/// **Given** a DZENER model card with BV=5.6, IBV=1e-3, IS=1e-9, N=1.5
+/// **When** `resolve_model()` is called
+/// **Then** IS is the model value temperature-scaled, and N, BV and IBV come from the model
 #[test]
 fn test_model_resolution_with_breakdown() {
     let mut diode = DiodeBundle::new(
@@ -332,7 +348,11 @@ fn junction_temperature_scaling_matches_ngspice_reference() {
     assert!((cjo - 1.008_608_6e-12).abs() < 1e-17, "cjo = {cjo}");
 }
 
-/// [DiodeBundle] Verify recombination current modeling
+/// [DiodeBundle] Recombination current conducts at low forward bias
+///
+/// **Given** a diode with ISR=1 nA, NR=2 at Vd=0.5 V
+/// **When** `pairs()` is evaluated
+/// **Then** the companion current exceeds 1 uA
 #[test]
 fn test_recombination_current() {
     let options = DiodeOptions {
@@ -369,7 +389,11 @@ fn test_recombination_current() {
     assert!(pairs[0].1.abs() > 1e-6); // Should conduct > 1 µA
 }
 
-/// [DiodeBundle] Verify recombination conductance
+/// [DiodeBundle] Recombination conductance is significant
+///
+/// **Given** a diode with ISR=1 nA, NR=2 at Vd=0.5 V
+/// **When** `triples()` is evaluated
+/// **Then** the junction conductance exceeds 1 uS
 #[test]
 fn test_recombination_conductance() {
     let options = DiodeOptions {
@@ -407,7 +431,11 @@ fn test_recombination_conductance() {
     assert!(conductance > 1e-6);
 }
 
-/// [DiodeBundle] Verify model parameter resolution with ISR and NR
+/// [DiodeBundle] Model parameters resolve with recombination values
+///
+/// **Given** a DREC model card with ISR=1e-8 and NR=2
+/// **When** `resolve_model()` is called
+/// **Then** the bundle carries isr=1e-8 and nr=2
 #[test]
 fn test_model_resolution_with_recombination() {
     let mut diode = DiodeBundle::new(

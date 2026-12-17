@@ -1174,6 +1174,11 @@ fn test_sim_options_fluent_interface() {
     assert_eq!(options.output_nodes.len(), 1);
 }
 
+/// [API] Schematic errors render their messages
+///
+/// **Given** the SchematicError variants
+/// **When** they are formatted
+/// **Then** each yields its documented message
 #[test]
 fn test_schematic_error_display() {
     let err = SchematicError::DuplicateElement("R1".to_string());

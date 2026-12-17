@@ -29,6 +29,11 @@ fn tr(delta_t: Numeric) -> CompanionCoeffs {
 // Unit Display Implementation Coverage
 // ============================================================================
 
+/// [Unit] Display of the volt unit
+///
+/// **Given** the `Unit::Volt` variant
+/// **When** it is formatted with `Display`
+/// **Then** the output is `"V"`
 #[test]
 fn test_unit_display_volt() {
     let unit = Unit::Volt;
@@ -36,6 +41,11 @@ fn test_unit_display_volt() {
     assert_eq!(display, "V");
 }
 
+/// [Unit] Display of the ampere unit
+///
+/// **Given** the `Unit::Ampere` variant
+/// **When** it is formatted with `Display`
+/// **Then** the output is `"A"`
 #[test]
 fn test_unit_display_ampere() {
     let unit = Unit::Ampere;
@@ -43,6 +53,11 @@ fn test_unit_display_ampere() {
     assert_eq!(display, "A");
 }
 
+/// [Unit] Display of the unitless variant
+///
+/// **Given** the `Unit::None` variant
+/// **When** it is formatted with `Display`
+/// **Then** the output is a single space
 #[test]
 fn test_unit_display_none() {
     let unit = Unit::None;
@@ -54,6 +69,12 @@ fn test_unit_display_none() {
 // get_time_variant_triples_trapezoidal() Coverage
 // ============================================================================
 
+/// [Element] Inductor contributes time-variant triples under trapezoidal integration
+///
+/// **Given** an inductor `L1` bridging nodes `n1` and `n2` with inductance 1e-3
+/// **When** `get_time_variant_triples` is called with trapezoidal companion
+///         coefficients for a 1e-6 s timestep
+/// **Then** it returns `Some` triples
 #[test]
 fn test_get_time_variant_triples_trapezoidal_inductor() {
     let node0 = Variable::new(Arc::from("n1"), Unit::Volt, 1);
@@ -70,6 +91,13 @@ fn test_get_time_variant_triples_trapezoidal_inductor() {
     assert!(triples.is_some());
 }
 
+/// [Element] Coupled inductors contribute time-variant triples under trapezoidal integration
+///
+/// **Given** a coupled-inductor pair `L1`/`L2` (k = 0.9) with node indices
+///         (1, 2, 3, 4) and mutual inductance computed from 1e-3 H each
+/// **When** `get_time_variant_triples` is called with trapezoidal companion
+///         coefficients for a 1e-6 s timestep
+/// **Then** it returns `Some` triples
 #[test]
 fn test_get_time_variant_triples_trapezoidal_coupled_inductors() {
     let mut coupled =
@@ -84,6 +112,13 @@ fn test_get_time_variant_triples_trapezoidal_coupled_inductors() {
     assert!(triples.is_some());
 }
 
+/// [Element] Integrator contributes time-variant triples under trapezoidal integration
+///
+/// **Given** an integrator `INT1` from `vin` to `vout` with gain 1.0 and
+///         initial output 0.0
+/// **When** `get_time_variant_triples` is called with trapezoidal companion
+///         coefficients for a 1e-6 s timestep
+/// **Then** it returns `Some` triples
 #[test]
 fn test_get_time_variant_triples_trapezoidal_integrator() {
     let input = Variable::new(Arc::from("vin"), Unit::Volt, 1);
@@ -105,6 +140,13 @@ fn test_get_time_variant_triples_trapezoidal_integrator() {
 // get_time_variant_pairs() Coverage
 // ============================================================================
 
+/// [Element] Pulsed voltage source contributes pairs under backward Euler
+///
+/// **Given** a pulse voltage source `V1` across `n1`/`n2` (0 V to 5 V,
+///         1e-6 s rise/fall, 5e-6 s width, 10e-6 s period)
+/// **When** `get_time_variant_pairs` is called with a previous value of 0.0
+///         and backward Euler companion coefficients
+/// **Then** it returns `Some` pairs
 #[test]
 fn test_get_time_variant_pairs_vsource_pulse() {
     let node0 = Variable::new(Arc::from("n1"), Unit::Volt, 1);
@@ -128,6 +170,13 @@ fn test_get_time_variant_pairs_vsource_pulse() {
     assert!(pairs.is_some());
 }
 
+/// [Element] Sinusoidal current source contributes pairs under backward Euler
+///
+/// **Given** a sine current source `I1` across `n1`/`n2` (1 A amplitude,
+///         1 kHz, zero offset and phase)
+/// **When** `get_time_variant_pairs` is called with a previous value of 0.0
+///         and backward Euler companion coefficients
+/// **Then** it returns `Some` pairs
 #[test]
 fn test_get_time_variant_pairs_isource_sin() {
     let node0 = Variable::new(Arc::from("n1"), Unit::Volt, 1);
@@ -147,6 +196,13 @@ fn test_get_time_variant_pairs_isource_sin() {
     assert!(pairs.is_some());
 }
 
+/// [Element] Step current source contributes pairs under backward Euler
+///
+/// **Given** a step current source `I1` across `n1`/`n2` (5 A final value,
+///         zero initial value and step time)
+/// **When** `get_time_variant_pairs` is called with a previous value of 0.0
+///         and backward Euler companion coefficients
+/// **Then** it returns `Some` pairs
 #[test]
 fn test_get_time_variant_pairs_isource_step() {
     let node0 = Variable::new(Arc::from("n1"), Unit::Volt, 1);
@@ -165,6 +221,13 @@ fn test_get_time_variant_pairs_isource_step() {
     assert!(pairs.is_some());
 }
 
+/// [Element] Pulsed current source contributes pairs under backward Euler
+///
+/// **Given** a pulse current source `I1` across `n1`/`n2` (0 A to 5 A,
+///         1e-6 s rise/fall, 5e-6 s width, 10e-6 s period)
+/// **When** `get_time_variant_pairs` is called with a previous value of 0.0
+///         and backward Euler companion coefficients
+/// **Then** it returns `Some` pairs
 #[test]
 fn test_get_time_variant_pairs_isource_pulse() {
     let node0 = Variable::new(Arc::from("n1"), Unit::Volt, 1);
@@ -187,6 +250,13 @@ fn test_get_time_variant_pairs_isource_pulse() {
     assert!(pairs.is_some());
 }
 
+/// [Element] Coupled inductors contribute pairs under backward Euler
+///
+/// **Given** a coupled-inductor pair `L1`/`L2` (k = 0.9) with node indices
+///         (1, 2, 3, 4) and mutual inductance computed from 1e-3 H each
+/// **When** `get_time_variant_pairs` is called with no previous value and
+///         backward Euler companion coefficients
+/// **Then** it returns `Some` pairs
 #[test]
 fn test_get_time_variant_pairs_coupled_inductors() {
     let mut coupled =
@@ -201,6 +271,12 @@ fn test_get_time_variant_pairs_coupled_inductors() {
     assert!(pairs.is_some());
 }
 
+/// [Element] VCVS has no time-variant pairs
+///
+/// **Given** a VCVS `E1` with gain 10 and no node connections
+/// **When** `get_time_variant_pairs` is called with backward Euler companion
+///         coefficients
+/// **Then** it returns `None`
 #[test]
 fn test_get_time_variant_pairs_vcvs_returns_none() {
     let branch = Variable::new(Arc::from("Ie1"), Unit::Ampere, 1);
@@ -219,6 +295,12 @@ fn test_get_time_variant_pairs_vcvs_returns_none() {
     assert!(pairs.is_none());
 }
 
+/// [Element] VCCS has no time-variant pairs
+///
+/// **Given** a VCCS `G1` with transconductance 0.5 and no node connections
+/// **When** `get_time_variant_pairs` is called with backward Euler companion
+///         coefficients
+/// **Then** it returns `None`
 #[test]
 fn test_get_time_variant_pairs_vccs_returns_none() {
     let vccs = Element::VCCS(VCCSBundle::new(
@@ -237,6 +319,12 @@ fn test_get_time_variant_pairs_vccs_returns_none() {
     assert!(pairs.is_none());
 }
 
+/// [Element] CCCS has no time-variant pairs
+///
+/// **Given** a CCCS `F1` with gain 3 and no node connections
+/// **When** `get_time_variant_pairs` is called with backward Euler companion
+///         coefficients
+/// **Then** it returns `None`
 #[test]
 fn test_get_time_variant_pairs_cccs_returns_none() {
     let cccs = Element::CCCS(CCCSBundle::new(
@@ -252,6 +340,13 @@ fn test_get_time_variant_pairs_cccs_returns_none() {
     assert!(pairs.is_none());
 }
 
+/// [Element] CCVS has no time-variant pairs
+///
+/// **Given** a CCVS `H1` with gain 100, a branch variable `H1#branch` and no
+///         node connections
+/// **When** `get_time_variant_pairs` is called with backward Euler companion
+///         coefficients
+/// **Then** it returns `None`
 #[test]
 fn test_get_time_variant_pairs_ccvs_returns_none() {
     let ccvs = Element::CCVS(CCVSBundle::new(
@@ -272,6 +367,13 @@ fn test_get_time_variant_pairs_ccvs_returns_none() {
 // get_time_variant_pairs_bdf() Coverage
 // ============================================================================
 
+/// [Element] Sinusoidal voltage source contributes pairs under BDF2
+///
+/// **Given** a sine voltage source `V1` across `n1`/`n2` (5 V amplitude,
+///         1 kHz, zero offset and phase)
+/// **When** `get_time_variant_pairs` is called with a previous value of 0.0
+///         and second-order BDF companion coefficients
+/// **Then** it returns `Some` pairs
 #[test]
 fn test_get_time_variant_pairs_bdf_vsource_sin() {
     let node0 = Variable::new(Arc::from("n1"), Unit::Volt, 1);
@@ -292,6 +394,13 @@ fn test_get_time_variant_pairs_bdf_vsource_sin() {
     assert!(pairs.is_some());
 }
 
+/// [Element] Pulsed voltage source contributes pairs under BDF2
+///
+/// **Given** a pulse voltage source `V1` across `n1`/`n2` (0 V to 5 V,
+///         1e-6 s rise/fall, 5e-6 s width, 10e-6 s period)
+/// **When** `get_time_variant_pairs` is called with a previous value of 0.0
+///         and second-order BDF companion coefficients
+/// **Then** it returns `Some` pairs
 #[test]
 fn test_get_time_variant_pairs_bdf_vsource_pulse() {
     let node0 = Variable::new(Arc::from("n1"), Unit::Volt, 1);
@@ -315,6 +424,13 @@ fn test_get_time_variant_pairs_bdf_vsource_pulse() {
     assert!(pairs.is_some());
 }
 
+/// [Element] Sinusoidal current source contributes pairs under BDF2
+///
+/// **Given** a sine current source `I1` across `n1`/`n2` (1 A amplitude,
+///         1 kHz, zero offset and phase)
+/// **When** `get_time_variant_pairs` is called with a previous value of 0.0
+///         and second-order BDF companion coefficients
+/// **Then** it returns `Some` pairs
 #[test]
 fn test_get_time_variant_pairs_bdf_isource_sin() {
     let node0 = Variable::new(Arc::from("n1"), Unit::Volt, 1);
@@ -334,6 +450,13 @@ fn test_get_time_variant_pairs_bdf_isource_sin() {
     assert!(pairs.is_some());
 }
 
+/// [Element] Step current source contributes pairs under BDF2
+///
+/// **Given** a step current source `I1` across `n1`/`n2` (5 A final value,
+///         zero initial value and step time)
+/// **When** `get_time_variant_pairs` is called with a previous value of 0.0
+///         and second-order BDF companion coefficients
+/// **Then** it returns `Some` pairs
 #[test]
 fn test_get_time_variant_pairs_bdf_isource_step() {
     let node0 = Variable::new(Arc::from("n1"), Unit::Volt, 1);
@@ -352,6 +475,13 @@ fn test_get_time_variant_pairs_bdf_isource_step() {
     assert!(pairs.is_some());
 }
 
+/// [Element] Pulsed current source contributes pairs under BDF2
+///
+/// **Given** a pulse current source `I1` across `n1`/`n2` (0 A to 5 A,
+///         1e-6 s rise/fall, 5e-6 s width, 10e-6 s period)
+/// **When** `get_time_variant_pairs` is called with a previous value of 0.0
+///         and second-order BDF companion coefficients
+/// **Then** it returns `Some` pairs
 #[test]
 fn test_get_time_variant_pairs_bdf_isource_pulse() {
     let node0 = Variable::new(Arc::from("n1"), Unit::Volt, 1);
@@ -374,6 +504,12 @@ fn test_get_time_variant_pairs_bdf_isource_pulse() {
     assert!(pairs.is_some());
 }
 
+/// [Element] Inductor contributes pairs under BDF2
+///
+/// **Given** an inductor `L1` bridging nodes `n1` and `n2` with inductance 1e-3
+/// **When** `get_time_variant_pairs` is called with no previous value and
+///         second-order BDF companion coefficients
+/// **Then** it returns `Some` pairs
 #[test]
 fn test_get_time_variant_pairs_bdf_inductor() {
     let node0 = Variable::new(Arc::from("n1"), Unit::Volt, 1);
@@ -390,6 +526,13 @@ fn test_get_time_variant_pairs_bdf_inductor() {
     assert!(pairs.is_some());
 }
 
+/// [Element] Coupled inductors contribute pairs under BDF2
+///
+/// **Given** a coupled-inductor pair `L1`/`L2` (k = 0.9) with node indices
+///         (1, 2, 3, 4) and mutual inductance computed from 1e-3 H each
+/// **When** `get_time_variant_pairs` is called with no previous value and
+///         second-order BDF companion coefficients
+/// **Then** it returns `Some` pairs
 #[test]
 fn test_get_time_variant_pairs_bdf_coupled_inductors() {
     let mut coupled =
@@ -404,6 +547,12 @@ fn test_get_time_variant_pairs_bdf_coupled_inductors() {
     assert!(pairs.is_some());
 }
 
+/// [Element] VCVS has no time-variant pairs under BDF2
+///
+/// **Given** a VCVS `E1` with gain 10 and no node connections
+/// **When** `get_time_variant_pairs` is called with second-order BDF
+///         companion coefficients
+/// **Then** it returns `None`
 #[test]
 fn test_get_time_variant_pairs_bdf_vcvs_returns_none() {
     let branch = Variable::new(Arc::from("Ie1"), Unit::Ampere, 1);
@@ -422,6 +571,12 @@ fn test_get_time_variant_pairs_bdf_vcvs_returns_none() {
     assert!(pairs.is_none());
 }
 
+/// [Element] VCCS has no time-variant pairs under BDF2
+///
+/// **Given** a VCCS `G1` with transconductance 0.5 and no node connections
+/// **When** `get_time_variant_pairs` is called with second-order BDF
+///         companion coefficients
+/// **Then** it returns `None`
 #[test]
 fn test_get_time_variant_pairs_bdf_vccs_returns_none() {
     let vccs = Element::VCCS(VCCSBundle::new(
@@ -440,6 +595,12 @@ fn test_get_time_variant_pairs_bdf_vccs_returns_none() {
     assert!(pairs.is_none());
 }
 
+/// [Element] CCCS has no time-variant pairs under BDF2
+///
+/// **Given** a CCCS `F1` with gain 3 and no node connections
+/// **When** `get_time_variant_pairs` is called with second-order BDF
+///         companion coefficients
+/// **Then** it returns `None`
 #[test]
 fn test_get_time_variant_pairs_bdf_cccs_returns_none() {
     let cccs = Element::CCCS(CCCSBundle::new(
@@ -455,6 +616,13 @@ fn test_get_time_variant_pairs_bdf_cccs_returns_none() {
     assert!(pairs.is_none());
 }
 
+/// [Element] CCVS has no time-variant pairs under BDF2
+///
+/// **Given** a CCVS `H1` with gain 100, a branch variable `H1#branch` and no
+///         node connections
+/// **When** `get_time_variant_pairs` is called with second-order BDF
+///         companion coefficients
+/// **Then** it returns `None`
 #[test]
 fn test_get_time_variant_pairs_bdf_ccvs_returns_none() {
     let ccvs = Element::CCVS(CCVSBundle::new(
@@ -475,6 +643,12 @@ fn test_get_time_variant_pairs_bdf_ccvs_returns_none() {
 // get_time_variant_pairs_trapezoidal() Coverage
 // ============================================================================
 
+/// [Element] Capacitor contributes pairs under trapezoidal integration
+///
+/// **Given** a capacitor `C1` bridging nodes `n1` and `n2` with capacitance 1e-6
+/// **When** `get_time_variant_pairs` is called with trapezoidal companion
+///         coefficients
+/// **Then** it returns `Some` pairs
 #[test]
 fn test_get_time_variant_pairs_trapezoidal_returns_some() {
     let node0 = Variable::new(Arc::from("n1"), Unit::Volt, 1);
@@ -491,6 +665,13 @@ fn test_get_time_variant_pairs_trapezoidal_returns_some() {
     assert!(pairs.is_some());
 }
 
+/// [Element] Sinusoidal voltage source contributes pairs under trapezoidal integration
+///
+/// **Given** a sine voltage source `V1` across `n1`/`n2` (5 V amplitude,
+///         1 kHz, zero offset and phase)
+/// **When** `get_time_variant_pairs` is called with a previous value of 0.0
+///         and trapezoidal companion coefficients
+/// **Then** it returns `Some` pairs
 #[test]
 fn test_get_time_variant_pairs_trapezoidal_vsource_sin() {
     let node0 = Variable::new(Arc::from("n1"), Unit::Volt, 1);
@@ -511,6 +692,13 @@ fn test_get_time_variant_pairs_trapezoidal_vsource_sin() {
     assert!(pairs.is_some());
 }
 
+/// [Element] Step voltage source contributes pairs under trapezoidal integration
+///
+/// **Given** a step voltage source `V1` across `n1`/`n2` (5 V final value,
+///         zero initial value and step time)
+/// **When** `get_time_variant_pairs` is called with a previous value of 0.0
+///         and trapezoidal companion coefficients
+/// **Then** it returns `Some` pairs
 #[test]
 fn test_get_time_variant_pairs_trapezoidal_vsource_step() {
     let node0 = Variable::new(Arc::from("n1"), Unit::Volt, 1);
@@ -530,6 +718,13 @@ fn test_get_time_variant_pairs_trapezoidal_vsource_step() {
     assert!(pairs.is_some());
 }
 
+/// [Element] Pulsed voltage source contributes pairs under trapezoidal integration
+///
+/// **Given** a pulse voltage source `V1` across `n1`/`n2` (0 V to 5 V,
+///         1e-6 s rise/fall, 5e-6 s width, 10e-6 s period)
+/// **When** `get_time_variant_pairs` is called with a previous value of 0.0
+///         and trapezoidal companion coefficients
+/// **Then** it returns `Some` pairs
 #[test]
 fn test_get_time_variant_pairs_trapezoidal_vsource_pulse() {
     let node0 = Variable::new(Arc::from("n1"), Unit::Volt, 1);
@@ -553,6 +748,13 @@ fn test_get_time_variant_pairs_trapezoidal_vsource_pulse() {
     assert!(pairs.is_some());
 }
 
+/// [Element] Sinusoidal current source contributes pairs under trapezoidal integration
+///
+/// **Given** a sine current source `I1` across `n1`/`n2` (1 A amplitude,
+///         1 kHz, zero offset and phase)
+/// **When** `get_time_variant_pairs` is called with a previous value of 0.0
+///         and trapezoidal companion coefficients
+/// **Then** it returns `Some` pairs
 #[test]
 fn test_get_time_variant_pairs_trapezoidal_isource_sin() {
     let node0 = Variable::new(Arc::from("n1"), Unit::Volt, 1);
@@ -572,6 +774,13 @@ fn test_get_time_variant_pairs_trapezoidal_isource_sin() {
     assert!(pairs.is_some());
 }
 
+/// [Element] Step current source contributes pairs under trapezoidal integration
+///
+/// **Given** a step current source `I1` across `n1`/`n2` (5 A final value,
+///         zero initial value and step time)
+/// **When** `get_time_variant_pairs` is called with a previous value of 0.0
+///         and trapezoidal companion coefficients
+/// **Then** it returns `Some` pairs
 #[test]
 fn test_get_time_variant_pairs_trapezoidal_isource_step() {
     let node0 = Variable::new(Arc::from("n1"), Unit::Volt, 1);
@@ -590,6 +799,13 @@ fn test_get_time_variant_pairs_trapezoidal_isource_step() {
     assert!(pairs.is_some());
 }
 
+/// [Element] Pulsed current source contributes pairs under trapezoidal integration
+///
+/// **Given** a pulse current source `I1` across `n1`/`n2` (0 A to 5 A,
+///         1e-6 s rise/fall, 5e-6 s width, 10e-6 s period)
+/// **When** `get_time_variant_pairs` is called with a previous value of 0.0
+///         and trapezoidal companion coefficients
+/// **Then** it returns `Some` pairs
 #[test]
 fn test_get_time_variant_pairs_trapezoidal_isource_pulse() {
     let node0 = Variable::new(Arc::from("n1"), Unit::Volt, 1);
@@ -612,6 +828,12 @@ fn test_get_time_variant_pairs_trapezoidal_isource_pulse() {
     assert!(pairs.is_some());
 }
 
+/// [Element] Capacitor contributes pairs under trapezoidal integration
+///
+/// **Given** a capacitor `C1` bridging nodes `n1` and `n2` with capacitance 1e-6
+/// **When** `get_time_variant_pairs` is called with trapezoidal companion
+///         coefficients
+/// **Then** it returns `Some` pairs
 #[test]
 fn test_get_time_variant_pairs_trapezoidal_capacitor() {
     let node0 = Variable::new(Arc::from("n1"), Unit::Volt, 1);
@@ -628,6 +850,12 @@ fn test_get_time_variant_pairs_trapezoidal_capacitor() {
     assert!(pairs.is_some());
 }
 
+/// [Element] Inductor contributes pairs under trapezoidal integration
+///
+/// **Given** an inductor `L1` bridging nodes `n1` and `n2` with inductance 1e-3
+/// **When** `get_time_variant_pairs` is called with trapezoidal companion
+///         coefficients
+/// **Then** it returns `Some` pairs
 #[test]
 fn test_get_time_variant_pairs_trapezoidal_inductor() {
     let node0 = Variable::new(Arc::from("n1"), Unit::Volt, 1);
@@ -644,6 +872,13 @@ fn test_get_time_variant_pairs_trapezoidal_inductor() {
     assert!(pairs.is_some());
 }
 
+/// [Element] Coupled inductors contribute pairs under trapezoidal integration
+///
+/// **Given** a coupled-inductor pair `L1`/`L2` (k = 0.9) with node indices
+///         (1, 2, 3, 4) and mutual inductance computed from 1e-3 H each
+/// **When** `get_time_variant_pairs` is called with no previous value and
+///         trapezoidal companion coefficients
+/// **Then** it returns `Some` pairs
 #[test]
 fn test_get_time_variant_pairs_trapezoidal_coupled_inductors() {
     let mut coupled =
@@ -658,6 +893,12 @@ fn test_get_time_variant_pairs_trapezoidal_coupled_inductors() {
     assert!(pairs.is_some());
 }
 
+/// [Element] VCVS has no time-variant pairs under trapezoidal integration
+///
+/// **Given** a VCVS `E1` with gain 10 and no node connections
+/// **When** `get_time_variant_pairs` is called with trapezoidal companion
+///         coefficients
+/// **Then** it returns `None`
 #[test]
 fn test_get_time_variant_pairs_trapezoidal_vcvs_returns_none() {
     let branch = Variable::new(Arc::from("Ie1"), Unit::Ampere, 1);
@@ -676,6 +917,12 @@ fn test_get_time_variant_pairs_trapezoidal_vcvs_returns_none() {
     assert!(pairs.is_none());
 }
 
+/// [Element] VCCS has no time-variant pairs under trapezoidal integration
+///
+/// **Given** a VCCS `G1` with transconductance 0.5 and no node connections
+/// **When** `get_time_variant_pairs` is called with trapezoidal companion
+///         coefficients
+/// **Then** it returns `None`
 #[test]
 fn test_get_time_variant_pairs_trapezoidal_vccs_returns_none() {
     let vccs = Element::VCCS(VCCSBundle::new(
@@ -694,6 +941,12 @@ fn test_get_time_variant_pairs_trapezoidal_vccs_returns_none() {
     assert!(pairs.is_none());
 }
 
+/// [Element] CCCS has no time-variant pairs under trapezoidal integration
+///
+/// **Given** a CCCS `F1` with gain 3 and no node connections
+/// **When** `get_time_variant_pairs` is called with trapezoidal companion
+///         coefficients
+/// **Then** it returns `None`
 #[test]
 fn test_get_time_variant_pairs_trapezoidal_cccs_returns_none() {
     let cccs = Element::CCCS(CCCSBundle::new(
@@ -709,6 +962,13 @@ fn test_get_time_variant_pairs_trapezoidal_cccs_returns_none() {
     assert!(pairs.is_none());
 }
 
+/// [Element] CCVS has no time-variant pairs under trapezoidal integration
+///
+/// **Given** a CCVS `H1` with gain 100, a branch variable `H1#branch` and no
+///         node connections
+/// **When** `get_time_variant_pairs` is called with trapezoidal companion
+///         coefficients
+/// **Then** it returns `None`
 #[test]
 fn test_get_time_variant_pairs_trapezoidal_ccvs_returns_none() {
     let ccvs = Element::CCVS(CCVSBundle::new(
@@ -729,6 +989,12 @@ fn test_get_time_variant_pairs_trapezoidal_ccvs_returns_none() {
 // get_nonlinear_triples() Coverage
 // ============================================================================
 
+/// [Element] Diode contributes nonlinear triples
+///
+/// **Given** a diode `D1` across `n1`/`n2` and a solution vector with 0.7 V
+///         at index 2
+/// **When** `get_nonlinear_triples` is called with the thermal voltage `UT`
+/// **Then** it returns `Some` triples
 #[test]
 fn test_get_nonlinear_triples_diode() {
     let node0 = Variable::new(Arc::from("n1"), Unit::Volt, 1);
@@ -747,6 +1013,13 @@ fn test_get_nonlinear_triples_diode() {
     assert!(triples.is_some());
 }
 
+/// [Element] MOSFET contributes nonlinear triples
+///
+/// **Given** a MOSFET `M1` with drain/gate/source on nodes 1/2/3 and a
+///         solution vector with 5 V on the drain, 3 V on the gate and 0 V on
+///         the source
+/// **When** `get_nonlinear_triples` is called with the thermal voltage `UT`
+/// **Then** it returns `Some` triples
 #[test]
 fn test_get_nonlinear_triples_mos0() {
     let drain = Variable::new(Arc::from("d"), Unit::Volt, 1);
@@ -766,6 +1039,13 @@ fn test_get_nonlinear_triples_mos0() {
     assert!(triples.is_some());
 }
 
+/// [Element] BJT contributes nonlinear triples
+///
+/// **Given** a BJT `Q1` with collector/base/emitter on nodes 1/2/3 and a
+///         solution vector with 5 V on the collector, 0.7 V on the base and
+///         0 V on the emitter
+/// **When** `get_nonlinear_triples` is called with the thermal voltage `UT`
+/// **Then** it returns `Some` triples
 #[test]
 fn test_get_nonlinear_triples_bjt1() {
     let collector = Variable::new(Arc::from("c"), Unit::Volt, 1);
@@ -784,6 +1064,12 @@ fn test_get_nonlinear_triples_bjt1() {
     assert!(triples.is_some());
 }
 
+/// [Element] VCVS has no nonlinear triples
+///
+/// **Given** a VCVS `E1` with gain 10 and no node connections
+/// **When** `get_nonlinear_triples` is called with an empty solution vector
+///         and the thermal voltage `UT`
+/// **Then** it returns `None`
 #[test]
 fn test_get_nonlinear_triples_vcvs_returns_none() {
     let branch = Variable::new(Arc::from("Ie1"), Unit::Ampere, 1);
@@ -802,6 +1088,12 @@ fn test_get_nonlinear_triples_vcvs_returns_none() {
     assert!(triples.is_none());
 }
 
+/// [Element] VCCS has no nonlinear triples
+///
+/// **Given** a VCCS `G1` with transconductance 0.5 and no node connections
+/// **When** `get_nonlinear_triples` is called with an empty solution vector
+///         and the thermal voltage `UT`
+/// **Then** it returns `None`
 #[test]
 fn test_get_nonlinear_triples_vccs_returns_none() {
     let vccs = Element::VCCS(VCCSBundle::new(
@@ -820,6 +1112,12 @@ fn test_get_nonlinear_triples_vccs_returns_none() {
     assert!(triples.is_none());
 }
 
+/// [Element] CCCS has no nonlinear triples
+///
+/// **Given** a CCCS `F1` with gain 3 and no node connections
+/// **When** `get_nonlinear_triples` is called with an empty solution vector
+///         and the thermal voltage `UT`
+/// **Then** it returns `None`
 #[test]
 fn test_get_nonlinear_triples_cccs_returns_none() {
     let cccs = Element::CCCS(CCCSBundle::new(
@@ -835,6 +1133,13 @@ fn test_get_nonlinear_triples_cccs_returns_none() {
     assert!(triples.is_none());
 }
 
+/// [Element] CCVS has no nonlinear triples
+///
+/// **Given** a CCVS `H1` with gain 100, a branch variable `H1#branch` and no
+///         node connections
+/// **When** `get_nonlinear_triples` is called with an empty solution vector
+///         and the thermal voltage `UT`
+/// **Then** it returns `None`
 #[test]
 fn test_get_nonlinear_triples_ccvs_returns_none() {
     let ccvs = Element::CCVS(CCVSBundle::new(
@@ -855,6 +1160,12 @@ fn test_get_nonlinear_triples_ccvs_returns_none() {
 // get_nonlinear_pairs() Coverage
 // ============================================================================
 
+/// [Element] Diode contributes nonlinear pairs
+///
+/// **Given** a diode `D1` across `n1`/`n2` and a solution vector with 0.7 V
+///         at index 2
+/// **When** `get_nonlinear_pairs` is called
+/// **Then** it returns `Some` pairs
 #[test]
 fn test_get_nonlinear_pairs_diode() {
     let node0 = Variable::new(Arc::from("n1"), Unit::Volt, 1);
@@ -873,6 +1184,13 @@ fn test_get_nonlinear_pairs_diode() {
     assert!(pairs.is_some());
 }
 
+/// [Element] MOSFET contributes nonlinear pairs
+///
+/// **Given** a MOSFET `M1` with drain/gate/source on nodes 1/2/3 and a
+///         solution vector with 5 V on the drain, 3 V on the gate and 0 V on
+///         the source
+/// **When** `get_nonlinear_pairs` is called
+/// **Then** it returns `Some` pairs
 #[test]
 fn test_get_nonlinear_pairs_mos0() {
     let drain = Variable::new(Arc::from("d"), Unit::Volt, 1);
@@ -892,6 +1210,13 @@ fn test_get_nonlinear_pairs_mos0() {
     assert!(pairs.is_some());
 }
 
+/// [Element] BJT contributes nonlinear pairs
+///
+/// **Given** a BJT `Q1` with collector/base/emitter on nodes 1/2/3 and a
+///         solution vector with 5 V on the collector, 0.7 V on the base and
+///         0 V on the emitter
+/// **When** `get_nonlinear_pairs` is called
+/// **Then** it returns `Some` pairs
 #[test]
 fn test_get_nonlinear_pairs_bjt1() {
     let collector = Variable::new(Arc::from("c"), Unit::Volt, 1);
@@ -910,6 +1235,11 @@ fn test_get_nonlinear_pairs_bjt1() {
     assert!(pairs.is_some());
 }
 
+/// [Element] VCVS has no nonlinear pairs
+///
+/// **Given** a VCVS `E1` with gain 10 and no node connections
+/// **When** `get_nonlinear_pairs` is called with an empty solution vector
+/// **Then** it returns `None`
 #[test]
 fn test_get_nonlinear_pairs_vcvs_returns_none() {
     let branch = Variable::new(Arc::from("Ie1"), Unit::Ampere, 1);
@@ -928,6 +1258,11 @@ fn test_get_nonlinear_pairs_vcvs_returns_none() {
     assert!(pairs.is_none());
 }
 
+/// [Element] VCCS has no nonlinear pairs
+///
+/// **Given** a VCCS `G1` with transconductance 0.5 and no node connections
+/// **When** `get_nonlinear_pairs` is called with an empty solution vector
+/// **Then** it returns `None`
 #[test]
 fn test_get_nonlinear_pairs_vccs_returns_none() {
     let vccs = Element::VCCS(VCCSBundle::new(
@@ -946,6 +1281,11 @@ fn test_get_nonlinear_pairs_vccs_returns_none() {
     assert!(pairs.is_none());
 }
 
+/// [Element] CCCS has no nonlinear pairs
+///
+/// **Given** a CCCS `F1` with gain 3 and no node connections
+/// **When** `get_nonlinear_pairs` is called with an empty solution vector
+/// **Then** it returns `None`
 #[test]
 fn test_get_nonlinear_pairs_cccs_returns_none() {
     let cccs = Element::CCCS(CCCSBundle::new(
@@ -961,6 +1301,12 @@ fn test_get_nonlinear_pairs_cccs_returns_none() {
     assert!(pairs.is_none());
 }
 
+/// [Element] CCVS has no nonlinear pairs
+///
+/// **Given** a CCVS `H1` with gain 100, a branch variable `H1#branch` and no
+///         node connections
+/// **When** `get_nonlinear_pairs` is called with an empty solution vector
+/// **Then** it returns `None`
 #[test]
 fn test_get_nonlinear_pairs_ccvs_returns_none() {
     let ccvs = Element::CCVS(CCVSBundle::new(
@@ -981,6 +1327,11 @@ fn test_get_nonlinear_pairs_ccvs_returns_none() {
 // is_nonlinear() Coverage
 // ============================================================================
 
+/// [Element] Linear elements are not nonlinear
+///
+/// **Given** a resistor `R1`, a capacitor `C1` and a voltage source `V1`
+/// **When** `is_nonlinear` is called on each element
+/// **Then** all three return `false`
 #[test]
 fn test_is_nonlinear_returns_false_for_linear() {
     let node0 = Variable::new(Arc::from("n1"), Unit::Volt, 1);
@@ -1018,6 +1369,11 @@ fn test_is_nonlinear_returns_false_for_linear() {
 // get_stamp_indices() Coverage
 // ============================================================================
 
+/// [Element] Capacitor declares stamp indices
+///
+/// **Given** a capacitor `C1` bridging nodes `n1` and `n2`
+/// **When** `get_stamp_indices` is called
+/// **Then** it returns `Some` indices
 #[test]
 fn test_get_stamp_indices_returns_some() {
     let node0 = Variable::new(Arc::from("n1"), Unit::Volt, 1);
@@ -1033,6 +1389,11 @@ fn test_get_stamp_indices_returns_some() {
     assert!(indices.is_some());
 }
 
+/// [Element] Resistor stamp indices contain both terminals
+///
+/// **Given** a resistor `R1` bridging nodes `n1` and `n2`
+/// **When** `get_stamp_indices` is called
+/// **Then** it returns `Some` indices with at least two entries
 #[test]
 fn test_get_stamp_indices_to_vec() {
     let node0 = Variable::new(Arc::from("n1"), Unit::Volt, 1);
@@ -1054,6 +1415,11 @@ fn test_get_stamp_indices_to_vec() {
 // get_cplx_stamp_indices() Coverage
 // ============================================================================
 
+/// [Element] Capacitor declares complex stamp indices
+///
+/// **Given** a capacitor `C1` bridging nodes `n1` and `n2`
+/// **When** `get_cplx_stamp_indices` is called
+/// **Then** it returns `Some` indices
 #[test]
 fn test_get_cplx_stamp_indices_returns_some() {
     let node0 = Variable::new(Arc::from("n1"), Unit::Volt, 1);
@@ -1069,6 +1435,11 @@ fn test_get_cplx_stamp_indices_returns_some() {
     assert!(indices.is_some());
 }
 
+/// [Element] Inductor complex stamp indices contain both terminals
+///
+/// **Given** an inductor `L1` bridging nodes `n1` and `n2`
+/// **When** `get_cplx_stamp_indices` is called
+/// **Then** it returns `Some` indices with at least two entries
 #[test]
 fn test_get_cplx_stamp_indices_to_vec() {
     let node0 = Variable::new(Arc::from("n1"), Unit::Volt, 1);
@@ -1090,6 +1461,12 @@ fn test_get_cplx_stamp_indices_to_vec() {
 // Validation Functions Coverage
 // ============================================================================
 
+/// [Element] Coupled inductors reject a coupling factor above one
+///
+/// **Given** two inductors `L1`/`L2` and a coupled-inductor bundle `K1` with
+///         coupling factor 1.5
+/// **When** `setup_coupled_inductors` is called
+/// **Then** the errors contain `"Invalid coupling factor"`
 #[test]
 fn test_validate_coupled_inductor_invalid_coupling() {
     let mut coupled =
@@ -1116,6 +1493,12 @@ fn test_validate_coupled_inductor_invalid_coupling() {
     assert!(errors.iter().any(|e| e.contains("Invalid coupling factor")));
 }
 
+/// [Element] Coupled inductors report an inductor without nodes
+///
+/// **Given** an `L1` inductor with no node connections, a fully connected
+///         `L2` and a coupled-inductor bundle `K1` with k = 0.9
+/// **When** `setup_coupled_inductors` is called
+/// **Then** the errors contain `"has no node connections"`
 #[test]
 fn test_validate_inductor_connections_no_nodes() {
     let coupled =
@@ -1136,6 +1519,12 @@ fn test_validate_inductor_connections_no_nodes() {
     assert!(errors.iter().any(|e| e.contains("has no node connections")));
 }
 
+/// [has_valid_connections] Either node index makes a connection valid
+///
+/// **Given** a connection predicate that accepts a terminal when either
+///         node index is `Some`
+/// **When** it is called with only a first node, only a second node, and both
+/// **Then** every call returns `true`
 #[test]
 fn test_has_valid_connections_with_one_node() {
     fn has_valid_connections(node0_idx: Option<usize>, node1_idx: Option<usize>) -> bool {
@@ -1147,6 +1536,12 @@ fn test_has_valid_connections_with_one_node() {
     assert!(has_valid_connections(Some(1), Some(2)));
 }
 
+/// [has_valid_connections] No node index makes a connection invalid
+///
+/// **Given** a connection predicate that accepts a terminal when either
+///         node index is `Some`
+/// **When** it is called with no node indices
+/// **Then** it returns `false`
 #[test]
 fn test_has_valid_connections_with_no_nodes() {
     fn has_valid_connections(node0_idx: Option<usize>, node1_idx: Option<usize>) -> bool {
@@ -1160,6 +1555,13 @@ fn test_has_valid_connections_with_no_nodes() {
 // Additional Tests for Missed Mutants - Stronger Assertions
 // ============================================================================
 
+/// [Element] Gain stamps a triple from output to input
+///
+/// **Given** a gain element `G1` from `vin` (index 1) to `vout` (index 2)
+///         with gain 2.0
+/// **When** `get_constant_triples` is called
+/// **Then** the result is non-empty and its first triple has row 2 and
+///         column 1
 #[test]
 fn test_get_constant_triples_gain_strong() {
     let input_var = Variable::new(Arc::from("vin"), Unit::Volt, 1);
@@ -1182,6 +1584,12 @@ fn test_get_constant_triples_gain_strong() {
     assert_eq!(data[0].1, 1);
 }
 
+/// [Element] Summer stamps non-empty constant triples
+///
+/// **Given** a summer `SUM1` with inputs `vin1`/`vin2` (indices 1, 2),
+///         output `vout` (index 3) and weights [1.0, 2.0]
+/// **When** `get_constant_triples` is called
+/// **Then** it returns `Some` non-empty triples
 #[test]
 fn test_get_constant_triples_summer_strong() {
     let input1 = Variable::new(Arc::from("vin1"), Unit::Volt, 1);
@@ -1200,6 +1608,12 @@ fn test_get_constant_triples_summer_strong() {
     assert!(!triples.is_empty());
 }
 
+/// [Element] VCCS stamps non-empty constant triples
+///
+/// **Given** a VCCS `G1` with output nodes `out+`/`out-`, control nodes
+///         `ctrl+`/`ctrl-` and transconductance 0.5
+/// **When** `get_constant_triples` is called
+/// **Then** it returns `Some` non-empty triples
 #[test]
 fn test_get_constant_triples_vccs_strong() {
     let pos = Variable::new(Arc::from("out+"), Unit::Ampere, 1);
@@ -1223,6 +1637,12 @@ fn test_get_constant_triples_vccs_strong() {
     assert!(!triples.is_empty());
 }
 
+/// [Element] CCCS stamps non-empty constant triples
+///
+/// **Given** a CCCS `F1` with output nodes `out+`/`out-`, control branch
+///         `Ictrl` and gain 3.0
+/// **When** `get_constant_triples` is called
+/// **Then** it returns `Some` non-empty triples
 #[test]
 fn test_get_constant_triples_cccs_strong() {
     let pos = Variable::new(Arc::from("out+"), Unit::Ampere, 1);
@@ -1242,6 +1662,12 @@ fn test_get_constant_triples_cccs_strong() {
     assert!(!triples.is_empty());
 }
 
+/// [Element] CCVS stamps non-empty constant triples
+///
+/// **Given** a CCVS `H1` with branch `H1#branch`, output nodes `out+`/`out-`,
+///         control branch `Ictrl` and gain 100.0
+/// **When** `get_constant_triples` is called
+/// **Then** it returns `Some` non-empty triples
 #[test]
 fn test_get_constant_triples_ccvs_strong() {
     let pos = Variable::new(Arc::from("out+"), Unit::Volt, 1);
@@ -1263,6 +1689,12 @@ fn test_get_constant_triples_ccvs_strong() {
     assert!(!triples.is_empty());
 }
 
+/// [Element] Current source stamps exact constant pairs
+///
+/// **Given** a DC current source `I1` of 5 A from node `n1` (index 1) to
+///         `n2` (index 2)
+/// **When** `get_constant_pairs` is called
+/// **Then** it returns exactly two pairs: `(1, -5)` and `(2, 5)`
 #[test]
 fn test_get_constant_pairs_isource_strong() {
     let node0 = Variable::new(Arc::from("n1"), Unit::Volt, 1);
@@ -1285,6 +1717,12 @@ fn test_get_constant_pairs_isource_strong() {
     assert!((data[1].1 - 5.0).abs() < 1e-10);
 }
 
+/// [Element] Pulsed current source stamps two constant pairs
+///
+/// **Given** a pulse current source `I1` across `n1`/`n2` (2.5 A to 10 A,
+///         1e-6 s rise/fall, 5e-6 s width, 10e-6 s period)
+/// **When** `get_constant_pairs` is called
+/// **Then** it returns exactly two pairs
 #[test]
 fn test_get_constant_pairs_isource_pulse_strong() {
     let node0 = Variable::new(Arc::from("n1"), Unit::Volt, 1);
@@ -1308,6 +1746,12 @@ fn test_get_constant_pairs_isource_pulse_strong() {
     assert_eq!(pairs.len(), 2);
 }
 
+/// [Element] Inductor stamps four time-variant triples
+///
+/// **Given** an inductor `L1` bridging nodes `n1` and `n2` with inductance 1e-3
+/// **When** `get_time_variant_triples` is called with backward Euler
+///         companion coefficients
+/// **Then** it returns exactly four triples
 #[test]
 fn test_get_time_variant_triples_inductor_strong() {
     let node0 = Variable::new(Arc::from("n1"), Unit::Volt, 1);
@@ -1326,6 +1770,13 @@ fn test_get_time_variant_triples_inductor_strong() {
     assert_eq!(triples.len(), 4);
 }
 
+/// [Element] Coupled inductors stamp sixteen time-variant triples
+///
+/// **Given** a coupled-inductor pair `L1`/`L2` (k = 0.9) with node indices
+///         (1, 2, 3, 4) and mutual inductance computed from 1e-3 H each
+/// **When** `get_time_variant_triples` is called with backward Euler
+///         companion coefficients
+/// **Then** it returns exactly sixteen triples
 #[test]
 fn test_get_time_variant_triples_coupled_inductors_strong() {
     let mut coupled =
@@ -1342,6 +1793,14 @@ fn test_get_time_variant_triples_coupled_inductors_strong() {
     assert_eq!(triples.len(), 16);
 }
 
+/// [Element] Integrator stamps only its two real triples
+///
+/// **Given** an integrator `INT1` from `vin` (index 1) to `vout` (index 2)
+///         with gain 1.0 and initial output 0.0
+/// **When** `get_time_variant_triples` is called with backward Euler
+///         companion coefficients
+/// **Then** it returns exactly two triples (out/out and out/in), with no
+///         phantom `(0, 0)` padding from the fixed triple capacity
 #[test]
 fn test_get_time_variant_triples_integrator_strong() {
     let input = Variable::new(Arc::from("vin"), Unit::Volt, 1);
@@ -1364,6 +1823,12 @@ fn test_get_time_variant_triples_integrator_strong() {
     assert_eq!(triples.len(), 2);
 }
 
+/// [Element] Real triples convert to non-zero complex AC stamps
+///
+/// **Given** a resistor `R1` bridging nodes `n1` and `n2` with resistance 1000
+/// **When** `get_ac_triples` is called at 1000 Hz
+/// **Then** the non-empty result's first stamp has a non-zero real or
+///         imaginary part
 #[test]
 fn test_numeric_triples_to_complex_conversion_strong() {
     // Access the internal function through a test helper
@@ -1386,6 +1851,12 @@ fn test_numeric_triples_to_complex_conversion_strong() {
     assert!(data[0].2.re != 0.0 || data[0].2.im != 0.0);
 }
 
+/// [Element] Diode yields non-empty nonlinear triples
+///
+/// **Given** a diode `D1` across `n1`/`n2` and a solution vector with 0.7 V
+///         at index 2
+/// **When** `get_nonlinear_triples` is called with the thermal voltage `UT`
+/// **Then** it returns `Some` non-empty triples
 #[test]
 fn test_get_nonlinear_triples_diode_strong() {
     let node0 = Variable::new(Arc::from("n1"), Unit::Volt, 1);
@@ -1406,6 +1877,12 @@ fn test_get_nonlinear_triples_diode_strong() {
     assert!(!triples.is_empty());
 }
 
+/// [Element] Diode yields non-empty nonlinear pairs
+///
+/// **Given** a diode `D1` across `n1`/`n2` and a solution vector with 0.7 V
+///         at index 2
+/// **When** `get_nonlinear_pairs` is called
+/// **Then** it returns `Some` non-empty pairs
 #[test]
 fn test_get_nonlinear_pairs_diode_strong() {
     let node0 = Variable::new(Arc::from("n1"), Unit::Volt, 1);
@@ -1426,6 +1903,12 @@ fn test_get_nonlinear_pairs_diode_strong() {
     assert!(!pairs.is_empty());
 }
 
+/// [Element] Coupled inductors reject a negative coupling factor
+///
+/// **Given** two inductors `L1`/`L2` and a coupled-inductor bundle `K1` with
+///         coupling factor -0.5
+/// **When** `setup_coupled_inductors` is called
+/// **Then** the errors contain `"Invalid coupling factor"`
 #[test]
 fn test_validate_coupling_factor_logic() {
     // Test that invalid coupling factor (k <= 0 or k >= 1) is caught
@@ -1464,6 +1947,13 @@ fn test_validate_coupling_factor_logic() {
 // Tests for Integrator and Controlled Sources returning None
 // ============================================================================
 
+/// [Element] Integrator has no time-variant pairs under backward Euler
+///
+/// **Given** an integrator `INT1` from `vin` to `vout` with gain 1.0 and
+///         initial output 0.0
+/// **When** `get_time_variant_pairs` is called with backward Euler companion
+///         coefficients
+/// **Then** it returns `None`
 #[test]
 fn test_get_time_variant_pairs_integrator_returns_none() {
     let input = Variable::new(Arc::from("vin"), Unit::Volt, 1);
@@ -1484,6 +1974,13 @@ fn test_get_time_variant_pairs_integrator_returns_none() {
     );
 }
 
+/// [Element] Integrator has no time-variant pairs under BDF2
+///
+/// **Given** an integrator `INT1` from `vin` to `vout` with gain 1.0 and
+///         initial output 0.0
+/// **When** `get_time_variant_pairs` is called with second-order BDF
+///         companion coefficients
+/// **Then** it returns `None`
 #[test]
 fn test_get_time_variant_pairs_bdf_integrator_returns_none() {
     let input = Variable::new(Arc::from("vin"), Unit::Volt, 1);
@@ -1504,6 +2001,13 @@ fn test_get_time_variant_pairs_bdf_integrator_returns_none() {
     );
 }
 
+/// [Element] Integrator has no time-variant pairs under trapezoidal integration
+///
+/// **Given** an integrator `INT1` from `vin` to `vout` with gain 1.0 and
+///         initial output 0.0
+/// **When** `get_time_variant_pairs` is called with trapezoidal companion
+///         coefficients
+/// **Then** it returns `None`
 #[test]
 fn test_get_time_variant_pairs_trapezoidal_integrator_returns_none() {
     let input = Variable::new(Arc::from("vin"), Unit::Volt, 1);
@@ -1524,6 +2028,13 @@ fn test_get_time_variant_pairs_trapezoidal_integrator_returns_none() {
     );
 }
 
+/// [Element] MOSFET yields non-empty nonlinear triples
+///
+/// **Given** a MOSFET `M1` with drain/gate/source on nodes 1/2/3 and a
+///         solution vector with 5 V on the drain, 3 V on the gate and 0 V on
+///         the source
+/// **When** `get_nonlinear_triples` is called with the thermal voltage `UT`
+/// **Then** it returns `Some` non-empty triples
 #[test]
 fn test_get_nonlinear_triples_mos0_strong() {
     let drain = Variable::new(Arc::from("d"), Unit::Volt, 1);
@@ -1545,6 +2056,13 @@ fn test_get_nonlinear_triples_mos0_strong() {
     assert!(!triples.is_empty());
 }
 
+/// [Element] MOSFET yields non-empty nonlinear pairs
+///
+/// **Given** a MOSFET `M1` with drain/gate/source on nodes 1/2/3 and a
+///         solution vector with 5 V on the drain, 3 V on the gate and 0 V on
+///         the source
+/// **When** `get_nonlinear_pairs` is called
+/// **Then** it returns `Some` non-empty pairs
 #[test]
 fn test_get_nonlinear_pairs_mos0_strong() {
     let drain = Variable::new(Arc::from("d"), Unit::Volt, 1);
@@ -1566,6 +2084,13 @@ fn test_get_nonlinear_pairs_mos0_strong() {
     assert!(!pairs.is_empty());
 }
 
+/// [Element] BJT yields non-empty nonlinear triples
+///
+/// **Given** a BJT `Q1` with collector/base/emitter on nodes 1/2/3 and a
+///         solution vector with 5 V on the collector, 0.7 V on the base and
+///         0 V on the emitter
+/// **When** `get_nonlinear_triples` is called with the thermal voltage `UT`
+/// **Then** it returns `Some` non-empty triples
 #[test]
 fn test_get_nonlinear_triples_bjt1_strong() {
     let collector = Variable::new(Arc::from("c"), Unit::Volt, 1);
@@ -1586,6 +2111,13 @@ fn test_get_nonlinear_triples_bjt1_strong() {
     assert!(!triples.is_empty());
 }
 
+/// [Element] BJT yields non-empty nonlinear pairs
+///
+/// **Given** a BJT `Q1` with collector/base/emitter on nodes 1/2/3 and a
+///         solution vector with 5 V on the collector, 0.7 V on the base and
+///         0 V on the emitter
+/// **When** `get_nonlinear_pairs` is called
+/// **Then** it returns `Some` non-empty pairs
 #[test]
 fn test_get_nonlinear_pairs_bjt1_strong() {
     let collector = Variable::new(Arc::from("c"), Unit::Volt, 1);
@@ -1607,6 +2139,13 @@ fn test_get_nonlinear_pairs_bjt1_strong() {
 }
 
 // Test for && vs || mutant in validate_and_setup_coupled_inductor
+/// [Element] Both disconnected inductors are reported before setup
+///
+/// **Given** a coupled-inductor bundle `K1` whose `L1` and `L2` inductors
+///         both have no node connections
+/// **When** `setup_coupled_inductors` is called
+/// **Then** at least two errors contain `"has no node connections"`, so the
+///         `&&` guard never lets a half-connected pair through setup
 #[test]
 fn test_validate_coupled_inductor_both_invalid_should_not_setup() {
     // When both inductors have invalid connections, the && should prevent setup

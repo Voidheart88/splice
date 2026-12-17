@@ -10,6 +10,11 @@ fn parse_spice(code: &str) -> Result<Simulation, Box<dyn std::error::Error>> {
     Ok(sim)
 }
 
+/// [Subcircuit parsing] The definition is recorded with its external nodes
+///
+/// **Given** a `.subckt MYAMP 1 2 3` definition containing two resistors
+/// **When** the SPICE frontend parses the deck
+/// **Then** one subcircuit named MYAMP with external nodes [1, 2, 3] and two elements is stored
 #[test]
 fn test_subcircuit_definition_parsed() {
     let code = ".subckt MYAMP 1 2 3\nR1 1 2 1k\nR2 2 3 2k\n.ends MYAMP\n";
@@ -24,6 +29,11 @@ fn test_subcircuit_definition_parsed() {
     assert_eq!(subckt.elements.len(), 2, "Should have 2 elements");
 }
 
+/// [Subcircuit parsing] An X instance expands into the inner element
+///
+/// **Given** a subcircuit MYR holding a 1k resistor and an `X1 10 20 MYR` instance
+/// **When** the SPICE frontend parses the deck
+/// **Then** one resistor named X1_R1 with 1k is instantiated
 #[test]
 fn test_x_instance_instantiation_resistor() {
     let code = ".subckt MYR 1 2\nR1 1 2 1k\n.ends MYR\nX1 10 20 MYR\n.op\n";
@@ -42,6 +52,11 @@ fn test_x_instance_instantiation_resistor() {
     }
 }
 
+/// [Subcircuit parsing] Multiple X instances all expand
+///
+/// **Given** three X instances of the same one-resistor subcircuit
+/// **When** the SPICE frontend parses the deck (after a three-plain-resistor control)
+/// **Then** three resistor elements are instantiated
 #[test]
 fn test_multiple_x_instances() {
     // First test with regular resistors to verify multi-element parsing works
@@ -64,6 +79,11 @@ fn test_multiple_x_instances() {
     assert_eq!(resistor_count, 3, "All should be resistors");
 }
 
+/// [Subcircuit parsing] A capacitor expands from an X instance
+///
+/// **Given** a subcircuit MYC holding a 10u capacitor and one instance
+/// **When** the SPICE frontend parses the deck
+/// **Then** one capacitor named X1_C1 with a positive value is instantiated
 #[test]
 fn test_subcircuit_with_capacitor() {
     let code = ".subckt MYC 1 2\nC1 1 2 10u\n.ends MYC\nX1 100 200 MYC\n.op\n";
@@ -81,6 +101,11 @@ fn test_subcircuit_with_capacitor() {
     }
 }
 
+/// [Subcircuit parsing] An inductor expands from an X instance
+///
+/// **Given** a subcircuit MYL holding a 1m inductor and one instance
+/// **When** the SPICE frontend parses the deck
+/// **Then** one inductor named X1_L1 with a positive value is instantiated
 #[test]
 fn test_subcircuit_with_inductor() {
     let code = ".subckt MYL 1 2\nL1 1 2 1m\n.ends MYL\nX1 100 200 MYL\n.op\n";
@@ -98,6 +123,11 @@ fn test_subcircuit_with_inductor() {
     }
 }
 
+/// [Subcircuit parsing] Mixed element types expand with instance prefixes
+///
+/// **Given** a FILTER subcircuit with one resistor, capacitor and inductor and one instance
+/// **When** the SPICE frontend parses the deck
+/// **Then** X1_R1, X1_C1 and X1_L1 all appear as elements
 #[test]
 fn test_subcircuit_mixed_elements() {
     let code = ".subckt FILTER 1 2 3\nR1 1 2 1k\nC1 2 3 10u\nL1 3 0 1m\n.ends FILTER\nX1 10 20 30 FILTER\n.op\n";
@@ -131,6 +161,11 @@ fn test_subcircuit_mixed_elements() {
     );
 }
 
+/// [Subcircuit parsing] Expanded element names are unique per instance
+///
+/// **Given** two X instances of the same one-resistor subcircuit
+/// **When** the SPICE frontend parses the deck
+/// **Then** the two expanded resistors carry distinct names
 #[test]
 fn test_subcircuit_internal_nodes_unique() {
     let code = ".subckt MYR 1 2\nR1 1 2 1k\n.ends MYR\nX1 10 20 MYR\nX2 30 40 MYR\n.op\n";
@@ -150,6 +185,11 @@ fn test_subcircuit_internal_nodes_unique() {
     assert_ne!(names[0], names[1], "Element names should be unique");
 }
 
+/// [Subcircuit parsing] A grounded inner node is accepted
+///
+/// **Given** a subcircuit whose resistor connects external node 1 to ground, and one instance
+/// **When** the SPICE frontend parses the deck
+/// **Then** one resistor named X1_R1 is instantiated
 #[test]
 fn test_subcircuit_ground_connection() {
     let code = ".subckt TOGND 1\nR1 1 0 1k\n.ends TOGND\nX1 10 TOGND\n.op\n";
@@ -166,6 +206,11 @@ fn test_subcircuit_ground_connection() {
     }
 }
 
+/// [Subcircuit parsing] A model name inside a subcircuit is preserved
+///
+/// **Given** a `.subckt MYDIODE` containing `D1 1 2 1N4148` (never instantiated)
+/// **When** the SPICE frontend parses the deck
+/// **Then** the stored subcircuit element keeps type D, name D1 and value 1N4148
 #[test]
 fn test_subcircuit_with_parameters() {
     let code = ".subckt MYDIODE 1 2\nD1 1 2 1N4148\n.ends MYDIODE\n";
@@ -182,6 +227,11 @@ fn test_subcircuit_with_parameters() {
     assert_eq!(elem.value.as_ref(), "1N4148");
 }
 
+/// [Subcircuit parsing] An RC network expands into all four elements
+///
+/// **Given** an RCLOW subcircuit with two resistors and two capacitors, and one instance
+/// **When** the SPICE frontend parses the deck
+/// **Then** two resistors and two capacitors are instantiated
 #[test]
 fn test_subcircuit_complex_rc_network() {
     let code = ".subckt RCLOW 1 2 3\nR1 1 2 1k\nR2 2 3 2k\nC1 2 3 100n\nC2 3 0 1u\n.ends RCLOW\nX1 10 20 30 RCLOW\n.op\n";
@@ -205,6 +255,11 @@ fn test_subcircuit_complex_rc_network() {
     assert_eq!(capacitor_count, 2, "Should have 2 capacitors");
 }
 
+/// [Subcircuit parsing] A defined-but-unused subcircuit does not expand
+///
+/// **Given** an UNUSED subcircuit definition and a plain `R99 10 20 5k`
+/// **When** the SPICE frontend parses the deck
+/// **Then** the subcircuit is recorded but the only element is R99 with 5k
 #[test]
 fn test_subcircuit_no_instantiation() {
     let code = ".subckt UNUSED 1 2\nR1 1 2 1k\n.ends UNUSED\nR99 10 20 5k\n.op\n";

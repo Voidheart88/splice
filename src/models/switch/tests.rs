@@ -23,6 +23,11 @@ fn create_test_switch() -> SwBundle {
     )
 }
 
+/// [Switch] ON state has low resistance
+///
+/// **Given** a voltage-controlled switch with Vctrl=5 V (above vt+vh)
+/// **When** `triples()` is evaluated
+/// **Then** the node conductance is high (> 0.5 S for RON=1 ohm)
 #[test]
 fn test_switch_on_state() {
     let sw = create_test_switch();
@@ -44,6 +49,11 @@ fn test_switch_on_state() {
     );
 }
 
+/// [Switch] OFF state has high resistance
+///
+/// **Given** a voltage-controlled switch with Vctrl=0 V (below vt-vh)
+/// **When** `triples()` is evaluated
+/// **Then** the node conductance is low (< 1e-9 S for ROFF=1e12 ohm)
 #[test]
 fn test_switch_off_state() {
     let sw = create_test_switch();
@@ -65,6 +75,11 @@ fn test_switch_off_state() {
     );
 }
 
+/// [Switch] Conductance stamps are non-negative
+///
+/// **Given** a switch in the ON state
+/// **When** `triples()` is evaluated
+/// **Then** entries exist and every diagonal conductance is non-negative
 #[test]
 fn test_switch_conductances() {
     let sw = create_test_switch();
@@ -85,6 +100,11 @@ fn test_switch_conductances() {
         });
 }
 
+/// [Switch] Model parameters resolve from a SW model card
+///
+/// **Given** a switch with model name SW and a registry entry ron=0.5, roff=1e10, von=2, voff=0.5
+/// **When** `resolve_model()` is called
+/// **Then** the bundle carries the model's ron, roff, von and voff
 #[test]
 fn test_switch_model_resolution() {
     use crate::frontends::spice::{ModelParams, ModelType};
@@ -115,6 +135,11 @@ fn test_switch_model_resolution() {
     assert_eq!(sw.options.vh, 0.5);
 }
 
+/// [Switch] Intermediate control voltage gives intermediate conductance
+///
+/// **Given** a switch with Vctrl=0.75 V inside the [0.5, 1.5] transition band
+/// **When** `triples()` is evaluated
+/// **Then** the conductance lies between goff and gon
 #[test]
 fn test_switch_smooth_transition() {
     let sw = create_test_switch();

@@ -8,11 +8,12 @@ use crate::sim::tests::allocation::measure_allocations;
 use crate::solver::tests::generate_solvable_system;
 use crate::solver::{Solver, SpliceSolver};
 
-/// Tridiagonal system with known solution.
+/// [SpliceSolver] Warm solves of a banded system do not allocate
 ///
-/// A·x = b with A tridiagonal (2 on diagonal, -1 off), b chosen so that
-/// x[i] = 1 for all i. LU of a tridiagonal stays banded, so this probes
-/// the baseline: repeated solves at a larger size must not allocate.
+/// **Given** a 100x100 tridiagonal system (LU stays banded) whose exact
+/// solution is all ones
+/// **When** it is solved repeatedly with the counting allocator
+/// **Then** warm solves allocate zero bytes
 #[test]
 fn splice_solver_no_allocation_on_banded_system() {
     let n = 100;
