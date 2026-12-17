@@ -26,7 +26,7 @@ E12 = [10, 12, 15, 18, 22, 27, 33, 39, 47, 56, 68, 82]
 # Lower/upper caps for smoke runs or partial tables; the defaults cover
 # the full range.
 MIN_SECTIONS = int(os.environ.get("E12_MIN_SECTIONS", "0"))
-MAX_SECTIONS = int(os.environ.get("E12_MAX_SECTIONS", "1000000"))
+MAX_SECTIONS = int(os.environ.get("E12_MAX_SECTIONS", "100_000"))
 # E12 steps per decade, capped at one million sections (deduplicated:
 # 10 x 100 000 is exactly 1 000 000).
 SIZES = [
