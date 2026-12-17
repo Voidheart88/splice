@@ -230,3 +230,22 @@ fn test_plotly_js_is_inline() {
     assert!(js.contains("Plotly"), "plotly library embedded");
     assert!(js.len() > 1_000_000, "full library embedded, not a stub");
 }
+
+/// Test the zoom lock is attached to the figure
+///
+/// **Given** AC output data
+/// **When** plot_html() is called with a div id
+/// **Then** the fragment clamps relayout events for that div
+#[test]
+fn test_zoom_lock_script() {
+    // Given: AC output data
+    // When: plot_html() is called with a div id
+    let html = plot_html(&ac_data(), "plot").unwrap();
+    // Then: the fragment clamps relayout events for that div
+    assert!(
+        html.contains(r#"getElementById("plot")"#),
+        "div id substituted: {html}"
+    );
+    assert!(html.contains("plotly_relayout"), "clamp attached");
+    assert!(!html.contains("__DIV_ID__"), "placeholder replaced");
+}

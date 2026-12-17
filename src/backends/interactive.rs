@@ -21,6 +21,15 @@ use serde_json::{Value, json};
 /// Height of the embedded plot, in pixels.
 const PLOT_HEIGHT: u32 = 600;
 
+/// Client-side zoom limit: keeps every axis inside its initial extent.
+///
+/// The initial view is the maximum zoom-out, so zooming or panning cannot
+/// show empty space beyond the data. Plotly's native `minallowed`/`maxallowed`
+/// constraints cannot do this for the logarithmic AC axis (they mix data and
+/// log coordinates), so the report clamps the event ranges itself; the
+/// snippet lives in `zoom_lock.js` next to this module.
+const ZOOM_LOCK_JS: &str = include_str!("interactive/zoom_lock.js");
+
 /// Inline `<script>` tags with the Plotly.js sources.
 ///
 /// The library is embedded from the crate resources (no CDN), so the report
@@ -199,7 +208,8 @@ fn tran_plot(data: &OutputData) -> Result<Plot, BackendError> {
 /// Serialize `plot` and wrap it into a `<div>` plus draw script.
 ///
 /// The layout gets `hovermode: "x unified"` injected, which renders one
-/// tooltip with a colored marker per trace at the hovered x position.
+/// tooltip with a colored marker per trace at the hovered x position. After
+/// the first draw the zoom limit ([`ZOOM_LOCK_JS`]) is attached.
 fn render_figure(plot: &Plot, div_id: &str) -> Result<String, BackendError> {
     let mut figure = serde_json::to_value(plot).map_err(|error| {
         BackendError::PlotError(format!("Cannot serialize interactive plot: {error}"))
@@ -209,9 +219,14 @@ fn render_figure(plot: &Plot, div_id: &str) -> Result<String, BackendError> {
         .and_then(Value::as_object_mut)
         .ok_or_else(|| BackendError::PlotError("Serialized plot has no layout".into()))?;
     layout.insert("hovermode".into(), json!("x unified"));
+    let zoom_lock = ZOOM_LOCK_JS.replace("__DIV_ID__", div_id);
     Ok(format!(
         r#"<div id="{div_id}" style="width: 100%; height: {}px;"></div>
-    <script>Plotly.newPlot("{div_id}", {figure});</script>"#,
+    <script>
+        Plotly.newPlot("{div_id}", {figure}).then(function () {{
+            {zoom_lock}
+        }});
+    </script>"#,
         PLOT_HEIGHT
     ))
 }

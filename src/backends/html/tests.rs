@@ -110,3 +110,19 @@ fn test_table_rows_formatting() {
         "<tr><td>1.234568</td><td>-0.500000</td><td>0.000000</td></tr>"
     );
 }
+
+/// Test the report path names the file after the analysis type
+///
+/// **Given** an HtmlBackend with the reports directory
+/// **When** report_path() is called for AC data
+/// **Then** it points at reports/ac_report.html
+#[test]
+fn test_report_path() {
+    // Given: an HtmlBackend with the reports directory
+    let backend = HtmlBackend::new("reports".into(), "Test".into());
+    let data = OutputData::new("ac".into(), vec![], vec![], None);
+    // When: report_path() is called for AC data
+    let path = backend.report_path(&data);
+    // Then: it points at reports/ac_report.html
+    assert_eq!(path, "reports/ac_report.html");
+}

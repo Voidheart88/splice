@@ -53,6 +53,8 @@ impl HtmlBackend {
     }
 
     /// Write the report for one analysis result: interactive plot and table.
+    ///
+    /// Side effect: writes the report file and prints its path to stdout.
     fn generate_html(&self, data: &OutputData) -> Result<(), BackendError> {
         std::fs::create_dir_all(&self.output_dir)?;
 
@@ -97,10 +99,16 @@ impl HtmlBackend {
             rows = table_rows(data),
         );
 
-        let filename = format!("{}/{}_report.html", self.output_dir, data.analysis_type);
+        let filename = self.report_path(data);
         std::fs::write(&filename, html)?;
+        println!("HTML report written to {filename}");
 
         Ok(())
+    }
+
+    /// Path of the report file for one analysis result.
+    fn report_path(&self, data: &OutputData) -> String {
+        format!("{}/{}_report.html", self.output_dir, data.analysis_type)
     }
 }
 
