@@ -34,16 +34,18 @@ fn test_parse_spice_value_kilo() {
 
 /// Test parse_spice_value with milli and mega suffixes
 ///
-/// **Given** numeric strings with 'm' (milli) or 'M' (mega) suffix
+/// **Given** numeric strings with an `m`/`M` suffix (milli in SPICE) or the
+/// `meg` suffix (mega)
 /// **When** parse_spice_value() is called
 /// **Then** values should be scaled correctly
 #[test]
 fn test_parse_spice_value_milli_mega() {
-    // Given: numeric strings with 'm' (milli) or 'M' (mega) suffix
+    // Given: numeric strings with 'm'/'M' (milli) or 'meg' (mega) suffix
     // When: parse_spice_value() is called
     // Then: values should be scaled correctly
     assert_eq!(parse_spice_value("10m"), Some(0.01)); // milli
-    assert_eq!(parse_spice_value("1M"), Some(1000000.0)); // mega
+    assert_eq!(parse_spice_value("1M"), Some(1e-3)); // SPICE: M is milli
+    assert_eq!(parse_spice_value("1MEG"), Some(1000000.0)); // mega
 }
 
 /// Test parse_spice_value with micro and nano suffixes
@@ -141,7 +143,7 @@ fn test_parse_spice_value_with_unit_letters() {
     assert_eq!(parse_spice_value("1uF"), Some(1e-6));
     assert_eq!(parse_spice_value("10kOhm"), Some(1e4));
     assert_eq!(parse_spice_value("5V"), Some(5.0));
-    assert_eq!(parse_spice_value("2.2M"), Some(2.2e6));
+    assert_eq!(parse_spice_value("2.2M"), Some(2.2e-3)); // SPICE: M is milli, MEG is mega
     assert_eq!(parse_spice_value("1meg"), Some(1e6));
     assert_eq!(parse_spice_value("1e3V"), Some(1e3));
 }

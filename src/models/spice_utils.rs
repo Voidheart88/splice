@@ -42,7 +42,8 @@ pub fn parse_spice_value(value: &str) -> Option<Numeric> {
 /// SPICE scale factor of a suffix tail (`meg`, `mil`, `m`, `u`, ...).
 ///
 /// An empty or unknown tail (a plain unit like `V` or `Ohm`) has factor 1.
-/// Case follows SPICE: `m` is milli, `M` is mega.
+/// SPICE is case-insensitive and `M` is **milli** - mega must be written
+/// `MEG` (also `MIL` is 25.4e-6, not milli).
 fn suffix_multiplier(tail: &str) -> Numeric {
     let lower = tail.to_ascii_lowercase();
     if lower.starts_with("meg") {
@@ -56,8 +57,7 @@ fn suffix_multiplier(tail: &str) -> Numeric {
         Some('t' | 'T') => 1e12,
         Some('g' | 'G') => 1e9,
         Some('k' | 'K') => 1e3,
-        Some('m') => 1e-3,
-        Some('M') => 1e6,
+        Some('m' | 'M') => 1e-3,
         Some('u' | 'U' | 'µ') => 1e-6,
         Some('n' | 'N') => 1e-9,
         Some('p' | 'P') => 1e-12,
