@@ -72,8 +72,13 @@ pub const JUNCTION_TEMP_COEFF: Numeric = 400e-6;
 pub const NUMERIC_EPSILON: Numeric = 1e-12;
 
 /// The default conductance for inductors in S
+///
+/// At the DC operating point an inductor is a short. The value is large
+/// enough to be negligible against circuit conductances, but bounded: bigger
+/// stamps (e.g. `1/L`-scaled infinities) cancel exactly in the LU
+/// factorization and make the matrix numerically singular.
 #[doc(hidden)]
-pub const DEFAULT_CONDUCTANCE: Numeric = 1e24;
+pub const DEFAULT_CONDUCTANCE: Numeric = 1e8;
 
 /// The default temperature voltage
 pub const UT: Numeric = KB * TEMP / ELE_CHRG;

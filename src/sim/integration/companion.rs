@@ -70,6 +70,7 @@ pub struct CompanionCoeffs {
     /// `a0 / Δt` - multiplies capacitance for the equivalent conductance.
     cap_g_scale: Numeric,
     /// `Δt / a0` - multiplies inverse inductance for the equivalent conductance.
+    /// At the DC operating point it is the short-circuit conductance itself.
     ind_g_scale: Numeric,
     /// `-a_i / Δt` - multiplies capacitor voltage history.
     voltage_scale: [Numeric; COMPANION_MAX_ORDER],
@@ -163,8 +164,16 @@ impl CompanionCoeffs {
     }
 
     /// Equivalent conductance of an inductor: `Δt/(a0·L)`.
+    ///
+    /// At the DC operating point an inductor is a short with the fixed
+    /// [`DEFAULT_CONDUCTANCE`] independent of `L` - scaling it with `1/L`
+    /// produces stamps so large that they cancel exactly in the LU
+    /// factorization, making the matrix numerically singular.
     #[must_use]
     pub fn inductor_conductance(&self, inductance: Numeric) -> Numeric {
+        if self.dc {
+            return self.ind_g_scale;
+        }
         self.ind_g_scale / inductance
     }
 
