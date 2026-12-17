@@ -10,6 +10,73 @@ fn parse_spice(code: &str) -> Result<Simulation, Box<dyn std::error::Error>> {
     Ok(sim)
 }
 
+/// [Subcircuit parsing] Named pins map onto the instance nodes
+///
+/// **Given** a subcircuit with named pins `a b` and an `X1 1 2 DIV` instance
+/// **When** the SPICE frontend parses the deck
+/// **Then** the inner resistor connects nodes 1 and 2 (named pins are not dropped)
+#[test]
+fn test_x_instance_named_pins() {
+    // Given: a subcircuit with named pins and an instance
+    let code = ".subckt DIV a b\nR1 a b 1k\n.ends DIV\nV1 1 0 1\nX1 1 2 DIV\nR2 2 0 1k\n.op\n";
+
+    // When: the deck is parsed
+    let sim = parse_spice(code).expect("Failed to parse");
+
+    // Then: the inner resistor is instantiated and both nodes exist
+    assert_eq!(sim.elements.len(), 3, "V1, X1_R1 and R2");
+    assert!(
+        sim.elements
+            .iter()
+            .any(|e| matches!(e, Element::Resistor(r) if r.name().contains("X1_R1"))),
+        "inner resistor instantiated"
+    );
+    assert!(
+        sim.variables.iter().any(|v| v.name().as_ref() == "2"),
+        "instance node 2 is part of the circuit"
+    );
+}
+
+/// [Subcircuit parsing] A subcircuit may be defined after its use
+///
+/// **Given** an `X1` instance before the `.subckt` definition
+/// **When** the SPICE frontend parses the deck
+/// **Then** the instance is expanded (definitions are collected first)
+#[test]
+fn test_x_instance_before_definition() {
+    // Given: the instance comes first
+    let code = "X1 1 2 MYR\n.subckt MYR a b\nR1 a b 1k\n.ends MYR\nV1 1 0 1\n.op\n";
+
+    // When: the deck is parsed
+    let sim = parse_spice(code).expect("Failed to parse");
+
+    // Then: the instance is expanded
+    assert_eq!(sim.elements.len(), 2, "V1 and X1_R1");
+}
+
+/// [Subcircuit parsing] An X line does not swallow the following line
+///
+/// **Given** an `X1` line directly followed by an `R2` element
+/// **When** the SPICE frontend parses the deck
+/// **Then** both are processed (the X rule ends at the line break)
+#[test]
+fn test_x_instance_line_boundary() {
+    // Given: an X line directly followed by a resistor
+    let code = ".subckt MYR a b\nR1 a b 1k\n.ends MYR\nV1 1 0 1\nX1 1 2 MYR\nR2 2 0 1k\n.op\n";
+
+    // When: the deck is parsed
+    let sim = parse_spice(code).expect("Failed to parse");
+
+    // Then: the resistor after the X line is kept
+    assert_eq!(sim.elements.len(), 3, "V1, X1_R1 and R2");
+    assert!(
+        sim.elements
+            .iter()
+            .any(|e| matches!(e, Element::Resistor(r) if r.name().as_ref() == "R2")),
+        "R2 after the X line survives"
+    );
+}
+
 /// [Subcircuit parsing] The definition is recorded with its external nodes
 ///
 /// **Given** a `.subckt MYAMP 1 2 3` definition containing two resistors
@@ -25,7 +92,8 @@ fn test_subcircuit_definition_parsed() {
 
     let subckt = &sim.subcircuits[0];
     assert_eq!(subckt.name, "MYAMP");
-    assert_eq!(subckt.nodes, vec![1, 2, 3], "Should have 3 external nodes");
+    let pin_names: Vec<&str> = subckt.nodes.iter().map(|node| node.as_ref()).collect();
+    assert_eq!(pin_names, ["1", "2", "3"], "Should have 3 external nodes");
     assert_eq!(subckt.elements.len(), 2, "Should have 2 elements");
 }
 

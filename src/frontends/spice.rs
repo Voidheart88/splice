@@ -49,8 +49,11 @@ pub struct SpiceParser;
 pub struct SubCircuitElement {
     pub elem_type: Arc<str>,
     pub name: Arc<str>,
-    pub node_pos: usize,
-    pub node_neg: usize,
+    /// First node of the element, as written in the subcircuit body: an
+    /// external pin name or an internal node.
+    pub node_pos: Arc<str>,
+    /// Second node of the element, as written in the subcircuit body.
+    pub node_neg: Arc<str>,
     pub value: Arc<str>,
     /// Trailing tokens of the element line (currently parsed but unused).
     pub params: Vec<Arc<str>>,
@@ -60,7 +63,8 @@ pub struct SubCircuitElement {
 #[derive(Debug, Clone)]
 pub struct SubCircuit {
     pub name: String,
-    pub nodes: Vec<usize>,
+    /// External pin names, in declaration order.
+    pub nodes: Vec<Arc<str>>,
     pub elements: Vec<SubCircuitElement>,
 }
 
@@ -121,6 +125,9 @@ struct SpiceState {
     variables: Vec<Variable>,
     var_map: HashMap<Arc<str>, usize>,
     subcircuits: Vec<SubCircuit>,
+    /// X instance lines, instantiated after the whole deck is read so a
+    /// subcircuit may be defined after its first use.
+    pending_x: Vec<String>,
     models: HashMap<String, ModelParams>,
 }
 
@@ -172,6 +179,8 @@ impl SpiceFrontend {
             .into_inner()
             .filter(|pair| pair.as_rule() == Rule::DIRECTIVE)
             .try_for_each(|pair| frontend.process_directive(pair, &mut state))?;
+
+        frontend.instantiate_pending_x(&mut state)?;
 
         // Ensure all element names are unique
         validate_unique_elements(&state.elements)?;
@@ -707,7 +716,7 @@ impl SpiceFrontend {
             .next()
             .ok_or_else(|| FrontendError::ParseError("Missing subcircuit name".into()))?
             .to_string();
-        let nodes: Vec<usize> = header_tokens.filter_map(|t| t.parse().ok()).collect();
+        let nodes: Vec<Arc<str>> = header_tokens.map(Arc::from).collect();
 
         let elements: Vec<SubCircuitElement> = lines
             .filter(|line| {
@@ -744,8 +753,8 @@ impl SpiceFrontend {
         Some(SubCircuitElement {
             elem_type,
             name: Arc::from(*name),
-            node_pos: node_pos.parse().ok()?,
-            node_neg: node_neg.parse().ok()?,
+            node_pos: Arc::from(*node_pos),
+            node_neg: Arc::from(*node_neg),
             value: Arc::from(value),
             params: params.iter().map(|p| Arc::from(*p)).collect(),
         })
@@ -777,17 +786,14 @@ impl SpiceFrontend {
         new_variable
     }
 
-    fn process_x_instance(
-        &self,
-        instance: Pair<Rule>,
-        state: &mut SpiceState,
-    ) -> Result<(), FrontendError> {
-        // The grammar may merge consecutive X lines into one ELEMENT; handle each line.
-        instance
-            .as_str()
-            .lines()
-            .map(str::trim)
-            .filter(|line| !line.is_empty())
+    /// Instantiate the deferred X instances once the whole deck is read.
+    ///
+    /// Subcircuits may therefore be defined after their first use (or in an
+    /// included file).
+    fn instantiate_pending_x(&self, state: &mut SpiceState) -> Result<(), FrontendError> {
+        let pending = std::mem::take(&mut state.pending_x);
+        pending
+            .iter()
             .try_for_each(|line| self.instantiate_x_line(line, state))
     }
 
@@ -815,9 +821,8 @@ impl SpiceFrontend {
                 FrontendError::ParseError(format!("Subcircuit '{subckt_name}' not found"))
             })?;
 
-        let offset = state.variables.len() + state.elements.len() * 100;
-        let map_node = |idx: usize| -> String {
-            Self::map_subckt_node(&pins, conn_nodes, idx, offset, inst_name)
+        let map_node = |node: &str| -> String {
+            Self::map_subckt_node(&pins, conn_nodes, node, inst_name)
         };
 
         let instantiated = elements
@@ -833,13 +838,13 @@ impl SpiceFrontend {
         &self,
         elem: &SubCircuitElement,
         inst_name: &str,
-        map_node: &impl Fn(usize) -> String,
+        map_node: &impl Fn(&str) -> String,
         state: &mut SpiceState,
     ) -> Result<Element, FrontendError> {
         let uname = format!("X{}_{}", inst_name, elem.name);
         let uname_arc: Arc<str> = Arc::from(uname.as_str());
-        let n_pos_var = Self::node_var(state, &map_node(elem.node_pos));
-        let n_neg_var = Self::node_var(state, &map_node(elem.node_neg));
+        let n_pos_var = Self::node_var(state, &map_node(&elem.node_pos));
+        let n_neg_var = Self::node_var(state, &map_node(&elem.node_neg));
         // Parse SPICE value with suffix (k, M, m, u, n, p, etc.)
         let val: Numeric = Self::parse_spice_value(&elem.value);
 
@@ -854,11 +859,11 @@ impl SpiceFrontend {
             "I" => Element::ISource(ISourceBundle::new(uname_arc, n_pos_var, n_neg_var, val)),
             "D" => Self::diode_element(uname_arc, n_pos_var, n_neg_var),
             "Q" => {
-                let emitter_var = Self::node_var(state, &elem.value);
+                let emitter_var = Self::node_var(state, &map_node(&elem.value));
                 Self::bjt0_element(uname_arc, n_pos_var, n_neg_var, emitter_var)
             }
             "M" => {
-                let source_var = Self::node_var(state, &elem.value);
+                let source_var = Self::node_var(state, &map_node(&elem.value));
                 Self::mos0_element(uname_arc, n_pos_var, n_neg_var, source_var)
             }
             // Controlled sources need control nodes/branches; approximate as resistors.
@@ -904,19 +909,25 @@ impl SpiceFrontend {
         Element::Mos0(Mos0Bundle::new(uname, n_pos, n_neg, source, None, None))
     }
 
+    /// Map a node of a subcircuit body onto the instantiated circuit.
+    ///
+    /// External pins resolve to the connected nodes, ground stays ground and
+    /// any other node becomes instance-local (`X1_internal`).
     fn map_subckt_node(
-        pins: &[usize],
+        pins: &[Arc<str>],
         conn_nodes: &[&str],
-        idx: usize,
-        offset: usize,
+        node: &str,
         inst_name: &str,
     ) -> String {
+        if node == "0" {
+            return "0".to_string();
+        }
         pins.iter()
-            .position(|pin| *pin == idx)
+            .position(|pin| pin.as_ref() == node)
             .and_then(|pos| conn_nodes.get(pos))
             .map_or_else(
-                || format!("{}_{}", offset + idx, inst_name),
-                |node| (*node).to_string(),
+                || format!("{inst_name}_{node}"),
+                |conn| (*conn).to_string(),
             )
     }
 
@@ -989,8 +1000,8 @@ impl SpiceFrontend {
                 CCVSBundle::process(element, &mut state.variables, &mut state.var_map)?
             }
             Rule::ELE_XINSTANCE => {
-                // element is already the ELE_XINSTANCE pair with full content
-                self.process_x_instance(element, state)?;
+                // Deferred: the subcircuit may be defined after the instance.
+                state.pending_x.push(element.as_str().to_string());
                 return Ok(());
             }
             _ => return Ok(()),

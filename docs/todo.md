@@ -485,6 +485,26 @@ Splice currently implements **basic models** with 2-4 parameters each, while ngs
 - **Analytical Solutions**: Need parameter extraction for RC/RL/RLC with real components
 ---
 
+## Device Bugs Found by Example Netlists (2026-12-17)
+
+Netlists from the ngspice examples exposed these; each was reproduced with a
+minimal deck.
+
+- [x] **Subcircuit (X) instances produce silently wrong results** - FIXED
+  (2026-12-17): pin and element node references are kept as names, ground `0`
+  inside a `.subckt` stays ground, internal nodes are instance-local
+  (`X1_node`), the `X` grammar rule is one line, and instances are deferred to
+  the end of the deck (a subcircuit may be defined after its first use). The
+  old `usize`-only pins silently dropped named pins and their elements.
+- [ ] **JFET panics** - `Jfet0Bundle::evaluate` indexes `x_vec[idx]` with a node
+  index that is not in the MNA vector (`src/models/jfet/jfet0.rs:38`); a
+  common-source stage aborts.
+- [ ] **Biased BJT amplifier does not converge** - a divider-biased
+  common-emitter stage fails the operating point after 1000 Newton steps (a
+  zero-biased stage runs).
+- [ ] **VCCS (G source) wrong sign** - `G1 out 0 mid 0 1m` with `V(mid)=1 V`
+  and `R1 out 0 1k` gives -1 V where +1 V is expected.
+
 ## ?? Code Quality Follow-ups (moved from inline markers)
 
 These were inline FIXME/TODO comments in the source; `scripts/ci.py` now

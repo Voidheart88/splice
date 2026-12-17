@@ -593,12 +593,9 @@ MODEL_PAR_IOFF = { ^"ioff" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
 // -------------------------------------------------------------------------------------------------
 
 // Subcircuit instance: X<name> <node1> <node2> ... <subckt_name>
-ELE_XINSTANCE = {
-    ^"x" 
-    ~ ELEMENT_NAME ~ WHITE_SPACE+ 
-    ~ NODE ~ (WHITE_SPACE+ ~ NODE)* ~ WHITE_SPACE+ 
-    ~ ELEMENT_NAME
-}
+// X instance: X<name> <node>... <subckt name>. Captured as one line - the
+// frontend tokenizes it - so the rule cannot swallow the following line.
+ELE_XINSTANCE = { ^"x" ~ (!NEWLINE ~ ANY)+ }
 
 // Subcircuit definition: .subckt NAME node1 node2 ... element1 element2 ... .ends
 SUBCKT_DEF = {

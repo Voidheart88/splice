@@ -1,0 +1,11 @@
+* Two-stage RC low-pass built from a subcircuit (X instances)
+.subckt rcstage inp outp
+R1 inp outp 1k
+C1 outp 0 100n
+.ends rcstage
+V1 in 0 AC 1
+X1 in mid rcstage
+X2 mid out rcstage
+Rload out 0 1k
+.ac dec 10 10 100k
+.out V(out)
