@@ -52,6 +52,40 @@ cargo bench --features bench-internals
 cargo bench --bench performance --features bench-internals
 ```
 
+### Comparative Benchmarks (Python, vs ngspice)
+
+`scripts/` holds the comparative suites (full index in `scripts/README.md`).
+They are not part of `cargo test`: they need an external ngspice and a built
+Splice binary, and they answer "how do we compare with ngspice on the same
+circuits?".
+
+Prereqs:
+- `ngspice` on PATH - on Windows the console build `ngspice_con.exe` (the
+  GUI `ngspice.exe` hangs under redirection). Override with `NGSPICE_BIN`.
+- Splice built: `cargo build --release` (override with `SPLICE_BIN`).
+
+Correctness - ngspice as golden reference, node voltages compared:
+```bash
+python scripts/ngspice_correctness.py --list
+python scripts/ngspice_correctness.py
+python scripts/ngspice_correctness.py --case r_divider -v
+```
+
+Performance - homogeneous RD ladder at E12 section counts, 10 to 1M
+sections, best of 5, SVG diagram:
+```bash
+python scripts/e12_ladder_bench.py
+E12_MIN_SECTIONS=100 E12_MAX_SECTIONS=10000 python scripts/e12_ladder_bench.py
+```
+The ladder script generates both netlist formats per point, times Splice
+and ngspice end-to-end, deletes the netlists afterwards and writes
+`reports/e12-rd-ladder-benchmark.svg`. Record results in a dated note
+(`docs/notes/ngspice-comparison-<date>.md`).
+
+Size tests belong to these scripts, not to the cargo test corpus - a
+netlist whose analysis takes minutes is a size test (see
+`src/tests/e2e/mod.rs`).
+
 ### The `bench-internals` Feature
 
 Splice exposes internal modules as `#[doc(hidden)] pub` so external benchmark
