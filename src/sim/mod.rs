@@ -462,10 +462,10 @@ impl<SO: Solver> Simulator<SO> {
     fn guess_vsource(vsource: &VSourceBundle, local_guess: &mut [Numeric]) {
         let value = vsource.value();
         if let Some(node0_idx) = vsource.node0_idx() {
-            local_guess[node0_idx] += -value;
+            local_guess[node0_idx] += value;
         }
         if let Some(node1_idx) = vsource.node1_idx() {
-            local_guess[node1_idx] += value;
+            local_guess[node1_idx] += -value;
         }
     }
 

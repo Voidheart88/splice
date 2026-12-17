@@ -24,8 +24,8 @@ fn init_sim_rsparse() {
     let vsource = Element::VSource(VSourceBundle::new(
         Arc::from("V1"),
         branch_1.clone(),
-        None,
         Some(node_1.clone()),
+        None,
         10.0,
         None,
     ));
@@ -106,8 +106,8 @@ fn init_sim_faer() {
     let vsource = Element::VSource(VSourceBundle::new(
         Arc::from("V1"),
         branch_1.clone(),
-        None,
         Some(node_1.clone()),
+        None,
         10.0,
         None,
     ));
@@ -188,8 +188,8 @@ fn init_sim_nalgebra() {
     let vsource = Element::VSource(VSourceBundle::new(
         Arc::from("V1"),
         branch_1.clone(),
-        None,
         Some(node_1.clone()),
+        None,
         10.0,
         None,
     ));
@@ -361,8 +361,8 @@ fn test_linear_circuit_without_nonlinear_elements() {
     let vsource = Element::VSource(VSourceBundle::new(
         Arc::from("V1"),
         branch_1.clone(),
-        None,
         Some(node_1.clone()),
+        None,
         10.0,
         None,
     ));
@@ -440,8 +440,8 @@ fn test_initial_guess_diode_circuit() {
     let vsource = Element::VSource(VSourceBundle::new(
         Arc::from("V1"),
         branch_1.clone(),
-        None,
         Some(node_1.clone()),
+        None,
         5.0,
         None,
     ));
@@ -516,8 +516,8 @@ fn test_convergence_detection() {
     let vsource = Element::VSource(VSourceBundle::new(
         Arc::from("V1"),
         branch_1.clone(),
-        None,
         Some(node_1.clone()),
+        None,
         10.0,
         None,
     ));
@@ -575,8 +575,8 @@ fn test_find_op_linear_circuit_takes_direct_solve_path() {
     let vsource = Element::VSource(VSourceBundle::new(
         Arc::from("V1"),
         branch_1.clone(),
-        None,
         Some(node_1.clone()),
+        None,
         10.0,
         None,
     ));
@@ -658,8 +658,8 @@ fn test_find_op_nonlinear_circuit_takes_newton_path() {
     let vsource = Element::VSource(VSourceBundle::new(
         Arc::from("V1"),
         branch_1.clone(),
-        None,
         Some(node_1.clone()),
+        None,
         5.0,
         None,
     ));
@@ -736,8 +736,8 @@ fn test_has_nonlinear_elements_detection() {
     let vsource = Element::VSource(VSourceBundle::new(
         Arc::from("V1"),
         branch_1.clone(),
-        None,
         Some(node_1.clone()),
+        None,
         10.0,
         None,
     ));
@@ -775,8 +775,8 @@ fn test_has_nonlinear_elements_detection() {
     let vsource2 = Element::VSource(VSourceBundle::new(
         Arc::from("V2"),
         branch_2.clone(),
-        None,
         Some(node_2.clone()),
+        None,
         5.0,
         None,
     ));
@@ -848,8 +848,8 @@ fn test_has_converged_correctly_detects() {
     let vsource = Element::VSource(VSourceBundle::new(
         Arc::from("V1"),
         branch_1.clone(),
-        None,
         Some(node_1.clone()),
+        None,
         10.0,
         None,
     ));
@@ -955,8 +955,8 @@ fn test_is_vsource_with_name_matching() {
     let vsource = Element::VSource(VSourceBundle::new(
         Arc::from("V1"),
         branch,
-        None,
         Some(node),
+        None,
         10.0,
         None,
     ));
@@ -1005,8 +1005,8 @@ fn test_get_vsource_value_extracts() {
     let mut vsource = Element::VSource(VSourceBundle::new(
         Arc::from("V1"),
         branch,
-        None,
         Some(node),
+        None,
         12.5,
         None,
     ));

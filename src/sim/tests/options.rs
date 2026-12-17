@@ -152,8 +152,8 @@ fn test_gmin_option_affects_simulation() {
     let vsource = Element::VSource(VSourceBundle::new(
         Arc::from("V1"),
         branch_1.clone(),
-        None,
         Some(node_1.clone()),
+        None,
         10.0,
         None,
     ));
@@ -237,8 +237,8 @@ fn test_rshunt_option_affects_simulation() {
     let vsource = Element::VSource(VSourceBundle::new(
         Arc::from("V1"),
         branch_1.clone(),
-        None,
         Some(node_1.clone()),
+        None,
         10.0,
         None,
     ));
@@ -429,8 +429,8 @@ fn test_settings_integration_returns_default_backward_euler() {
     let vsource = Element::VSource(VSourceBundle::new(
         Arc::from("V1"),
         branch_1.clone(),
-        None,
         Some(node_1.clone()),
+        None,
         10.0,
         None,
     ));
@@ -597,8 +597,8 @@ fn test_settings_gmin_returns_default_value() {
     let vsource = Element::VSource(VSourceBundle::new(
         Arc::from("V1"),
         branch_1.clone(),
-        None,
         Some(node_1.clone()),
+        None,
         10.0,
         None,
     ));
@@ -671,8 +671,8 @@ fn test_settings_gmin_returns_explicit_value() {
     let vsource = Element::VSource(VSourceBundle::new(
         Arc::from("V1"),
         branch_1.clone(),
-        None,
         Some(node_1.clone()),
+        None,
         10.0,
         None,
     ));
@@ -749,8 +749,8 @@ fn test_settings_rshunt_returns_default_value() {
     let vsource = Element::VSource(VSourceBundle::new(
         Arc::from("V1"),
         branch_1.clone(),
-        None,
         Some(node_1.clone()),
+        None,
         10.0,
         None,
     ));
@@ -821,8 +821,8 @@ fn test_settings_rshunt_returns_explicit_value() {
     let vsource = Element::VSource(VSourceBundle::new(
         Arc::from("V1"),
         branch_1.clone(),
-        None,
         Some(node_1.clone()),
+        None,
         10.0,
         None,
     ));
@@ -1031,8 +1031,8 @@ fn test_settings_gmin_default_value_affects_simulation() {
     let vsource = Element::VSource(VSourceBundle::new(
         Arc::from("V1"),
         branch_1.clone(),
-        None,
         Some(node_1.clone()),
+        None,
         10.0,
         None,
     ));
@@ -1101,8 +1101,8 @@ fn test_settings_gmin_explicit_value_affects_simulation() {
     let vsource = Element::VSource(VSourceBundle::new(
         Arc::from("V1"),
         branch_1.clone(),
-        None,
         Some(node_1.clone()),
+        None,
         10.0,
         None,
     ));
@@ -1173,8 +1173,8 @@ fn test_settings_rshunt_default_value_affects_simulation() {
     let vsource = Element::VSource(VSourceBundle::new(
         Arc::from("V1"),
         branch_1.clone(),
-        None,
         Some(node_1.clone()),
+        None,
         10.0,
         None,
     ));
@@ -1435,8 +1435,8 @@ fn test_temp_option_changes_diode_solution() {
             Element::VSource(VSourceBundle::new(
                 Arc::from("V1"),
                 branch.clone(),
-                None,
                 Some(source_node.clone()),
+                None,
                 10.0,
                 None,
             )),

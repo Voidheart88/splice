@@ -502,8 +502,19 @@ minimal deck.
   extracted at the operating point and stamped by `ac_triples()`. The
   gate capacitances (CGD/CGS) are still not part of the AC stamp.
 - [ ] **Biased BJT amplifier does not converge** - a divider-biased
-  common-emitter stage fails the operating point after 1000 Newton steps (a
-  zero-biased stage runs).
+  common-emitter stage gets stuck in a limit cycle: the residual falls below
+  1e-5 but the collector step keeps alternating ±0.01 V (contraction ratio
+  ~0.9) for 5000+ iterations, so the step-based convergence test never
+  passes. Junction limiting happens only on the Newton node-voltage step;
+  there is no SPICE-style `pnjlim` inside the model, and the BJT Jacobian does
+  not contract the stiffest mode.
+- [x] **V source polarity for grounded n+** - FIXED (2026-12-17): `V1 0 1 5`
+  stamped `V(1) = +5` (SPICE and ngspice give -5); the branch equation missed
+  the sign flip when n+ is ground, in both the DC and the AC stamp.
+- [x] **Initial guess sign of V sources** - FIXED (2026-12-17): the guess was
+  `-value` on n+ and `+value` on n-, opposite to the stamped equations, so a
+  12 V rail started at -12 V. The JFET amp that only converged from the wrong
+  guess is now a known failing netlist.
 - [x] **VCCS (G source) AC stamp dropped grounded terminals** - FIXED
   (2026-12-17): the operating-point sign was correct (matches ngspice), but
   `ac_triples()` returned an empty stamp whenever any terminal was ground,

@@ -60,14 +60,14 @@ fn test_generate_initial_guess_vsource() {
     // Then: guess vector has correct length and VSource contribution
     assert_eq!(guess.len(), 2, "Guess vector should have 2 elements");
 
-    // VSource sets: node0_idx = -value, node1_idx = +value
-    // node0 is ground (None), so only node1 gets +5V
+    // VSource sets: node0_idx = +value, node1_idx = -value
+    // node0 is ground (None), so only node1 gets -5V
     // branch_1 (index 0) should get 0 (VSource doesn't set branch current guess)
-    // node_1 (index 1) should get +5V (node1_idx)
+    // node_1 (index 1) should get -5V (node1_idx)
     assert_eq!(guess[0], 0.0, "Branch current guess should be 0");
     assert!(
-        (guess[1] - 5.0).abs() < 1e-10,
-        "Node voltage guess should be +5V for node1, got {}",
+        (guess[1] - (-5.0)).abs() < 1e-10,
+        "Node voltage guess should be -5V for node1, got {}",
         guess[1]
     );
 }
@@ -232,16 +232,16 @@ fn test_guess_vsource_value() {
     Simulator::<FaerSolver>::guess_vsource(&vsource, &mut local_guess);
 
     // Then: local_guess has correct values
-    // node0_idx (index 0) = -value = -12V
-    // node1_idx (index 1) = +value = +12V
+    // node0_idx (index 0) = +value = +12V
+    // node1_idx (index 1) = -value = -12V
     assert!(
-        (local_guess[0] - (-12.0)).abs() < 1e-10,
-        "node0 guess should be -12V, got {}",
+        (local_guess[0] - 12.0).abs() < 1e-10,
+        "node0 guess should be +12V, got {}",
         local_guess[0]
     );
     assert!(
-        (local_guess[1] - 12.0).abs() < 1e-10,
-        "node1 guess should be +12V, got {}",
+        (local_guess[1] - (-12.0)).abs() < 1e-10,
+        "node1 guess should be -12V, got {}",
         local_guess[1]
     );
 }

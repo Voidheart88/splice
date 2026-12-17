@@ -772,7 +772,7 @@ V1 in 0 5
 fn test_find_op_value_through_voltage() {
     // Given: circuit with multiple nodes at different voltages
     let netlist = r#"
-V1 0 1 5
+V1 1 0 5
 R1 1 2 500
 R2 2 3 500
 R3 3 0 1000
@@ -892,7 +892,7 @@ V1 in 0 5
 fn test_find_var_value_through_transient() {
     // Given: RC circuit with two nodes for transient analysis
     let netlist = r#"
-V1 0 1 5
+V1 1 0 5
 R1 1 2 1000
 C1 2 0 1u
 .tran 0.1m 5m

@@ -32,7 +32,7 @@ fn test_api_simulate_with_constructed_elements() {
         .add_element(Element::resistor("R1", "in", "out", 1000.0))
         .expect("resistor");
     schematic
-        .add_element(Element::vsource("V1", "0", "in", 5.0))
+        .add_element(Element::vsource("V1", "in", "0", 5.0))
         .expect("vsource");
 
     // When: simulate() is called
@@ -557,7 +557,7 @@ fn test_trapezoidal_consistency() {
 
     // Given: RC circuit with DC voltage source
     let netlist = r#"
-V1 0 1 5.0
+V1 1 0 5.0
 R1 1 2 1000
 C1 2 0 0.000001
 .tran 0.000001 0.01

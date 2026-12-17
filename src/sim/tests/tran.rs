@@ -42,8 +42,8 @@ fn run_sim_tran() {
     let vsource = Element::VSource(VSourceBundle::new(
         Arc::from("V1"),
         branch_1.clone(),
-        None,
         Some(node_1.clone()),
+        None,
         10.0,
         None,
     ));
@@ -407,8 +407,8 @@ fn test_rc_constant_tran() {
     let vsource = Element::VSource(VSourceBundle::new(
         Arc::from("V1"),
         branch_1.clone(),
-        None,
         Some(node_1.clone()),
+        None,
         10.0, // constant voltage
         None,
     ));
@@ -733,8 +733,8 @@ fn test_inductor_current_voltage_calculation() {
     let vsource = Element::VSource(VSourceBundle::new(
         Arc::from("V1"),
         branch_1.clone(),
-        None,
         Some(node_1.clone()),
+        None,
         10.0,
         None,
     ));
@@ -1008,8 +1008,8 @@ fn test_adjust_timestep_increases_on_fast_convergence() {
     let vsource = Element::VSource(VSourceBundle::new(
         Arc::from("V1"),
         branch_1.clone(),
-        None,
         Some(node_1.clone()),
+        None,
         10.0,
         None,
     ));
@@ -1080,8 +1080,8 @@ fn test_adjust_timestep_decreases_on_slow_convergence() {
     let vsource = Element::VSource(VSourceBundle::new(
         Arc::from("V1"),
         branch_1.clone(),
-        None,
         Some(node_1.clone()),
+        None,
         10.0,
         None,
     ));
@@ -1151,8 +1151,8 @@ fn test_adjust_timestep_clamped_to_minimum() {
     let vsource = Element::VSource(VSourceBundle::new(
         Arc::from("V1"),
         branch_1.clone(),
-        None,
         Some(node_1.clone()),
+        None,
         10.0,
         None,
     ));
@@ -1214,8 +1214,8 @@ fn test_adjust_timestep_clamped_to_maximum() {
     let vsource = Element::VSource(VSourceBundle::new(
         Arc::from("V1"),
         branch_1.clone(),
-        None,
         Some(node_1.clone()),
+        None,
         10.0,
         None,
     ));
@@ -1320,8 +1320,8 @@ fn test_update_capacitor_voltages_stores() {
     let vsource = Element::VSource(VSourceBundle::new(
         Arc::from("V1"),
         branch_1.clone(),
-        None,
         Some(node_1.clone()),
+        None,
         5.0,
         None,
     ));
@@ -1392,8 +1392,8 @@ fn test_update_inductor_currents_stores() {
     let vsource = Element::VSource(VSourceBundle::new(
         Arc::from("V1"),
         branch_1.clone(),
-        None,
         Some(node_1.clone()),
+        None,
         10.0,
         None,
     ));
