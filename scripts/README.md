@@ -17,16 +17,13 @@ exercised recently - check before relying on it. Last reviewed 2026-12-16.
 | `plot_comparison.py` | Runtime/accuracy plots vs ngspice, writes SVG to `reports/` | unverified |
 | `benchmark_performance.py` | Runs Splice and ngspice on test circuits, compares performance and accuracy | unverified |
 | `compare_with_ngspice.py` | Direct performance comparison Splice vs ngspice | unverified |
-| `ngspice_comparison_suite.py` | Resistor ladder scaling comparison (10..5000 nodes) | unverified |
-| `compare_circuits.py` | Generates netlists in the exact format used by the comparison suite | unverified |
 | `compare_circuits_extended.py` | Extended comparison suite including BJT (non-linear) circuits | unverified |
-| `solver_comparison.py` | Compares solver backends (Faer, FaerSparse, Nalgebra, RSparse, Splice) on linear vs non-linear circuits | unverified |
+| `solver_comparison.py` | Compares solver backends (Splice, Faer, FaerSparse, Nalgebra, RSparse) on linear vs non-linear circuits | unverified |
 | `performance_report.py` | Generates a performance report from benchmark results | unverified |
 | `analyze_public_api.py` | Lists all public API items of the crate | unverified |
 | `data_flow_analyzer.py` | Tracks the data-transformation flow through the codebase | unverified |
 | `generate_callgraph.py` | Generates a call graph from the Rust sources | unverified |
 | `reproduce_failure.py` | Replays a flaky-solver failure logged in `test-failures/` | unverified |
-| `test_ngspice.ps1` | Smoke test for ngspice batch mode on Windows | unverified |
 
 ## ngspice correctness suite (golden-reference)
 

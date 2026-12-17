@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """
-Compare all 4 solver backends on linear vs nonlinear circuits.
+Compare all 5 solver backends on linear vs nonlinear circuits.
 
-Tests: Faer, FaerSparse, Nalgebra, RSparse
+Tests: Splice, Faer, FaerSparse, Nalgebra, RSparse
 Circuits: Linear (resistors only) vs Nonlinear (with diodes)
 """
 
@@ -18,7 +18,7 @@ if os.name == 'nt':
     startupinfo = subprocess.STARTUPINFO()
     startupinfo.dwFlags |= subprocess.STARTF_USESHOWWINDOW
 
-SOLVERS = ["nalgebra", "faer", "faer-sparse", "rsparse"]
+SOLVERS = ["splice", "nalgebra", "faer", "faer-sparse", "rsparse"]
 SOLVER_NAMES = {
     "nalgebra": "Nalgebra",
     "faer": "Faer (dense)",

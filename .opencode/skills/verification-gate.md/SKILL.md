@@ -17,3 +17,5 @@ Run and verify all checks before reporting `STATUS: PASS` or task completion:
 8. **Commit & Versioning Hygiene:**
    - Conventional commit format: `feat|fix|refactor|polish|docs|test|perf(scope): short description`
    - Remind/check patch version bump before commits targeting `master`.
+9. **End-of-cycle tidy-up:** run the `tidy-up` skill (branches, artifacts,
+   docs index, scripts index, backlog shape) before reporting completion.

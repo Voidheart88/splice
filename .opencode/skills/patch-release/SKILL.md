@@ -9,9 +9,9 @@ Execute these steps in order before finalizing a patch release on `master`:
 
 ## 1. Pre-Release Quality & CI Gates
 1. Documentation review (see "Keeping Documentation Actual" in
-   `docs/notes/README.md`):
+   `docs/notes/README.md`, or run the `tidy-up` skill):
    - `docs/notes/README.md`: is every active note still true? Archive landed work.
-   - `status.md`: version and feature status current?
+   - `docs/status.md`: version and feature status current?
    - `scripts/README.md`: any script that no longer runs?
 2. Ensure the working tree contains only intended changes and protected files (`scripts/ci.py`, `justfile`) are untouched:
    `git status` and `git diff -- scripts/ci.py justfile`
