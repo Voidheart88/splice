@@ -34,7 +34,7 @@ impl From<SourceData> for TargetData {
 ## ⚠️ Documentation
 
 - [x] Module descriptions - DONE (`src/sim/mod.rs`, `src/models/mod.rs` included)
-- [x] Integration method comparison guide - DONE (`doc/en/integration.md`)
+- [x] Integration method comparison guide - DONE (`notes/integration.md`)
 
 ## ⚠️ Refactor
 
@@ -144,7 +144,7 @@ The `cargo clippy --all-targets --all-features -- -D warnings` check fails on te
 - `src/models/diode/mod.rs` - `model_name` field, `resolve_model()` method
 - `src/models/diode/spice.rs` - Parse model name from device line
 - `src/models/diode/serde.rs` - Updated `DiodeBundle::new()` call
-- `notes/todo.md` - Complete task breakdown
+- `todo.md` - Complete task breakdown
 
 ## 📋 Next Steps
 

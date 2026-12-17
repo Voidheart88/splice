@@ -80,7 +80,7 @@
 pub(crate) mod commands;
 // `pub` (not `pub(crate)`): the external benchmarks build
 // `SimulationOption`/`IntegrationMethodEnum` through this module
-// (documented in doc/en/architecture.md, Tier 2).
+// (documented in notes/architecture.md, Tier 2).
 pub mod integration;
 pub(crate) mod newton_armijo;
 pub(crate) mod newton_profiling;

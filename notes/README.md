@@ -1,8 +1,10 @@
 # Notes
 
-Working documents: designs, analyses, roadmaps and records. This folder is
-not a dump - every note is indexed here with a status, and stale notes move
-to [`archive/`](archive/).
+Thoughts, designs, analyses and records. The project files at the root are
+`README.md`, `CONTRIBUTING.md`, `changelog.md` (history), `todo.md` (the
+backlog) and `status.md` (where we are now); everything else lives here.
+This folder is indexed and pruned - stale notes move to
+[`archive/`](archive/).
 
 ## Lifecycle
 
@@ -18,12 +20,13 @@ to [`archive/`](archive/).
 5. Never commit generated artifacts (plots, reports, netlists) here -
    outputs go to `reports/` (gitignored).
 
-## Active notes (last reviewed 2026-12-16)
+## Active notes (last reviewed 2026-12-17)
 
 | Note | Purpose | Status |
 |---|---|---|
-| `todo.md` | The backlog: open work plus completed history | active |
 | `style-guide.md` | Coding standards (all contributors) | active |
+| `architecture.md` | Architecture overview and data flow | active |
+| `integration.md` | Integration-method comparison guide | active |
 | `sparse-lu-design.md` | SpliceSolver design and implementation status | active |
 | `model-feature-gap.md` | Model-parameter parity analysis vs ngspice | active |
 | `ngspice-comparison-2026-12-16.md` | Benchmark record: ngspice vs Splice, 10-1M sections | record |
@@ -41,9 +44,6 @@ maintained** and may describe features that have since changed:
 - `refactor-opportunities-plan.md`, `quick-wins-roadmap.md`,
   `static-dispatch-optimization.md`, `code-quality-analysis.md` - plans and
   analyses whose open items now live in `todo.md`
+- `visibility-audit.md` - public-visibility audit (superseded by the API
+  surface shrink)
 - `*.drawio` (5) - architecture diagrams from 2024
-
-## Current state in one line
-
-Where the project stands right now is in `doc/en/PROJECT_STATUS.md`; what
-changed when is in `changelog.md`; what is next is at the top of `todo.md`.

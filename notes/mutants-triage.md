@@ -109,7 +109,7 @@ exclude_globs = ["src/bench_prelude.rs"]
 **Action:**
 1. Add `FIXME: Dead code — match arm is unreachable for this type` comment.
 2. Consider refactoring to avoid exhaustiveness requirement (e.g., separate trait for time-variant elements).
-3. Document as known dead code in `notes/todo.md`.
+3. Document as known dead code in `todo.md`.
 
 **Decision:** ⚠️ Document as dead code; deletion requires trait refactoring (out of scope).
 

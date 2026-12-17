@@ -2,8 +2,8 @@
 
 Utility scripts for development, CI checks, benchmarks and simulator
 comparisons. Every script is listed here; if a script is not listed or no
-longer runs, fix or remove it (see "Keeping Documentation Actual" in
-`doc/en/DOCUMENTATION_GUIDE.md`).
+longer runs, fix or remove it (see the lifecycle rules in
+`notes/README.md`).
 
 Status: `active` = used recently and known to work, `unverified` = not
 exercised recently - check before relying on it. Last reviewed 2026-12-16.

@@ -79,12 +79,19 @@ cargo run -- test/simple_ac.cir
 
 ## Documentation
 
-```bash
-# Compile full documentation (requires Typst)
-typst compile doc/en/splice.typ
-```
+Project documents, one home per purpose:
 
-See [`doc/en/PROJECT_STATUS.md`](doc/en/PROJECT_STATUS.md) for current status and roadmap.
+| Document | Content |
+|---|---|
+| [`status.md`](status.md) | Where the project stands right now |
+| [`todo.md`](todo.md) | The backlog and roadmap |
+| [`changelog.md`](changelog.md) | Release history |
+| [`notes/`](notes/README.md) | Designs, analyses and records (indexed and pruned) |
+| [`CONTRIBUTING.md`](CONTRIBUTING.md) | Development workflow and release process |
+
+Repository layout: `changelog.md`, `todo.md` and `status.md` live at the
+root; every other document (designs, analyses, benchmark records) is in
+`notes/` - never a second copy elsewhere.
 
 ## Architecture
 
@@ -105,7 +112,7 @@ Splice uses a clean, modular architecture:
 
 Network mode runs as a server (`splice serve`) speaking MessagePack over TCP.
 
-For detailed architecture, see [`doc/en/architecture.md`](doc/en/architecture.md).
+For detailed architecture, see [`notes/architecture.md`](notes/architecture.md).
 
 ## Testing
 

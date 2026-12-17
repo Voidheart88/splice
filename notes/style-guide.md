@@ -45,7 +45,7 @@ Each stage:
 - Transforms it
 - Passes to next stage
 
-See [`doc/en/architecture.md`](../doc/en/architecture.md) for details.
+See [`notes/architecture.md`](architecture.md) for details.
 
 ---
 
@@ -626,7 +626,7 @@ Use `cargo bench` and profiling tools to identify bottlenecks before optimizing.
 **Avoid using TODO/FIXME comments in production code.** Instead:
 
 1. **For bugs**: Fix them immediately or create a GitHub issue
-2. **For improvements**: Track in project backlog (e.g., `notes/todo.md`)
+2. **For improvements**: Track in project backlog (`todo.md`)
 3. **For incomplete features**: Either complete them or remove the comment if the code works as-is
 
 Inline TODOs create technical debt and clutter the codebase. If something needs attention, make it trackable and actionable.

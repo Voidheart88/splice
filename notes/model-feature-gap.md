@@ -444,7 +444,7 @@ impl DiodeBundle {
 
 ## 9. Related TODOs
 
-See `notes/todo.md` section **"🔌 MCP Integration"** for related work on validation infrastructure.
+See `todo.md` section **"🔌 MCP Integration"** for related work on validation infrastructure.
 
 **Dependencies:**
 - `.model` directive parsing (currently diode-only)

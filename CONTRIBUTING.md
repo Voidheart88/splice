@@ -251,15 +251,6 @@ mod tests {
 
 ## Documentation
 
-### Generating Element Documentation
-
-Element reference pages live in `doc/en/chapters/` as Typst sources, compiled
-together with the rest of the manual:
-
-```bash
-typst compile doc/en/splice.typ
-```
-
 ### Writing Documentation
 
 - **Module docs**: Every module must have `//!` documentation
@@ -269,6 +260,10 @@ typst compile doc/en/splice.typ
   - Output guarantees
   - Error conditions
 - **Examples**: Include `# Example` sections where helpful
+
+The full conventions (docstrings, notes lifecycle, what belongs where) are in
+[`notes/style-guide.md`](notes/style-guide.md) and
+[`notes/README.md`](notes/README.md).
 
 ## Reporting Bugs
 
@@ -292,22 +287,25 @@ If you encounter performance problems:
 ## Project Management
 
 Open work, history and status each have exactly one home (see
-[`doc/en/DOCUMENTATION_GUIDE.md`](doc/en/DOCUMENTATION_GUIDE.md), "Keeping
-Documentation Actual"):
+[`notes/README.md`](notes/README.md) for the lifecycle rules):
 
 | Question | Answer lives in |
 |---|---|
 | What changed, when, in which version? | [`changelog.md`](changelog.md) |
-| Where is the project now? | [`doc/en/PROJECT_STATUS.md`](doc/en/PROJECT_STATUS.md) |
-| What is next / what is open? | [`notes/todo.md`](notes/todo.md) - the single backlog |
+| Where is the project now? | [`status.md`](status.md) |
+| What is next / what is open? | [`todo.md`](todo.md) - the single backlog |
 | Which notes exist and are they current? | [`notes/README.md`](notes/README.md) |
 | How should code look? | [`notes/style-guide.md`](notes/style-guide.md) |
+
+Repository layout: `changelog.md`, `todo.md` and `status.md` at the root;
+every other document in `notes/` - designs, analyses and records never get
+a second copy elsewhere.
 
 ### Release process
 
 1. Run the full gate: `just check`, `python3 scripts/ci.py src`,
    `cargo doc --no-deps`, and the documentation review (notes index,
-   project status, scripts README).
+   `status.md`, `scripts/README.md`).
 2. Bump the version in `Cargo.toml` (`cargo check` updates `Cargo.lock`)
    and add the `changelog.md` entry.
 3. Commit as `chore(release): bump version to vX.Y.Z`, tag `vX.Y.Z`,
@@ -315,7 +313,7 @@ Documentation Actual"):
 
 ### Backlog hygiene
 
-- `notes/todo.md` is the backlog: move items to `[x]` with a one-line
+- `todo.md` is the backlog: move items to `[x]` with a one-line
   result instead of deleting them, so completed work stays traceable.
 - Notes whose work landed move to `notes/archive/` (index in
   `notes/README.md`).

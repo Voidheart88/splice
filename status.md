@@ -1,0 +1,58 @@
+# Splice Project Status
+
+**Last Updated:** December 17, 2026
+**Version:** 0.6.13
+
+## Project Overview
+
+Splice is a blazingly fast circuit simulator written in Rust, designed for
+high-performance simulation of analog and mixed-signal circuits.
+
+## What works
+
+### Core simulation engine
+- Modified Nodal Analysis (MNA) with a Newton-Raphson solver and Armijo
+  line search for non-linear circuits
+- DC operating point (`.op`, `.dc`), transient (`.tran`, Backward Euler /
+  Trapezoidal / BDF) and AC small-signal (`.ac`) analysis
+
+### Elements
+- Passive: resistor, capacitor, inductor, coupled inductors
+- Sources: voltage/current sources with DC, step, pulse and sine variants
+- Semiconductors: diode (with breakdown), BJT (Ebers-Moll + Gummel-Poon),
+  MOSFET (LEVEL 1-3), JFET
+- Switches (voltage/current controlled), controlled sources (E/G/F/H),
+  integrator and summer for control blocks
+
+### Inputs and outputs
+- Frontends: SPICE netlist, ngspice, KiCad schematic, YAML/JSON
+- Backends: CSV, SVG plot, HTML, raw binary
+
+### Solvers
+- SpliceSolver (own allocation-free sparse LU, real + complex)
+- Faer (dense), FaerSparse, Nalgebra (dense), RSparse
+
+## Metrics
+
+| Metric | Value |
+|--------|-------|
+| Tests | 844 unit + 1 integration + 20 doc tests passing |
+| Element variants | 26 `Element` variants |
+| Frontends | 4 (SPICE, ngspice, KiCad, YAML/JSON) |
+| Solver backends | 5 (Splice, Faer, FaerSparse, Nalgebra, RSparse) |
+| Backends | 4 (CSV, Plot, HTML, Raw) |
+
+Performance: Splice is faster than ngspice 45 on the non-linear
+resistor-diode ladder at every measured size from 10 to 1 000 000 sections
+(1.4-2.3x; 17.8 s vs 33.4 s at 1M) - see `notes/ngspice-comparison-2026-12-16.md`.
+
+## Where to go from here
+
+- **Open work / roadmap:** `todo.md` (the single backlog)
+- **History:** `changelog.md`
+- **Design and analysis documents:** `notes/` (index in `notes/README.md`)
+- **Contributing:** `CONTRIBUTING.md`
+
+## License
+
+MIT OR Apache-2.0

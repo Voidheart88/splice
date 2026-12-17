@@ -1,4 +1,0 @@
-#outline(
-    title: [Inhalt],
-)
-#pagebreak()
