@@ -501,13 +501,13 @@ minimal deck.
   `JFETACParams` + `ac_mode` like the MOS/BJT: small-signal parameters are
   extracted at the operating point and stamped by `ac_triples()`. The
   gate capacitances (CGD/CGS) are still not part of the AC stamp.
-- [ ] **Biased BJT amplifier does not converge** - a divider-biased
-  common-emitter stage gets stuck in a limit cycle: the residual falls below
-  1e-5 but the collector step keeps alternating ±0.01 V (contraction ratio
-  ~0.9) for 5000+ iterations, so the step-based convergence test never
-  passes. Junction limiting happens only on the Newton node-voltage step;
-  there is no SPICE-style `pnjlim` inside the model, and the BJT Jacobian does
-  not contract the stiffest mode.
+- [x] **Biased BJT amplifier does not converge** - FIXED (2026-12-17): the
+  stamped Jacobian was inconsistent with the residual (a finite-difference
+  probe showed the collector←base entry 63x too small), so the iteration sat
+  in a limit cycle: residual ~1e-5 but a ±0.01 V oscillating step that never
+  passed the convergence test. `BjtCompanion` now derives the Ebers-Moll
+  terminal currents and their exact derivatives; grounded terminals are rows
+  and columns dropped from the same 3x3 matrix.
 - [x] **V source polarity for grounded n+** - FIXED (2026-12-17): `V1 0 1 5`
   stamped `V(1) = +5` (SPICE and ngspice give -5); the branch equation missed
   the sign flip when n+ is ground, in both the DC and the AC stamp.

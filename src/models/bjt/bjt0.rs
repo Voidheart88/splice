@@ -172,86 +172,54 @@ struct BjtEvaluation {
     g_le_bc: Numeric,
 }
 
-/// Conductance derivatives for the Ebers-Moll BJT model.
+/// Linearized Ebers-Moll companion data at one bias point.
+///
+/// Terminal order is base, collector, emitter. `ieq` holds the equivalent
+/// currents `I - G·v` for the right-hand side and `g` is the 3x3 Jacobian of
+/// the terminal currents with respect to the node voltages.
 #[derive(Debug, Clone, Copy)]
-struct BjtConductances {
-    beta: Numeric,
-    br: Numeric,
-    /// Diffusion conductance of the B-E junction.
-    gcc: Numeric,
-    /// Diffusion conductance of the B-C junction.
-    gec: Numeric,
-    /// Leakage conductance of the B-E junction.
-    gle_be: Numeric,
-    /// Leakage conductance of the B-C junction.
-    gle_bc: Numeric,
+struct BjtCompanion {
+    ieq: [Numeric; 3],
+    g: [[Numeric; 3]; 3],
 }
 
-impl BjtConductances {
-    /// Full 3x3 derivative matrix when all terminals are connected.
-    fn all(self, b: usize, c: usize, e: usize) -> Triples<Numeric, 16> {
-        let (d_ib_dvb, d_ib_dvc, d_ib_dve) = self.ib_derivatives();
-        let (d_ic_dvb, d_ic_dvc, d_ic_dve) = self.ic_derivatives();
-        let (d_ie_dvb, d_ie_dvc, d_ie_dve) = self.ie_derivatives();
-        Triples::new(&[
-            (b, b, d_ib_dvb),
-            (b, c, d_ib_dvc),
-            (b, e, d_ib_dve),
-            (c, b, d_ic_dvb),
-            (c, c, d_ic_dvc),
-            (c, e, d_ic_dve),
-            (e, b, d_ie_dvb),
-            (e, c, d_ie_dvc),
-            (e, e, d_ie_dve),
-        ])
-    }
+impl BjtCompanion {
+    /// Builds the companion from one evaluated bias point.
+    fn new(eval: &BjtEvaluation, beta: Numeric, br: Numeric) -> Self {
+        let (v_be, v_bc) = (eval.v_be, eval.v_bc);
+        let one = Numeric::one();
 
-    /// Base/collector derivative block with the emitter grounded.
-    fn first_second(self, b: usize, c: usize) -> Triples<Numeric, 16> {
-        let (d_ib_dvb, d_ib_dvc, _) = self.ib_derivatives();
-        let (d_ic_dvb, d_ic_dvc, _) = self.ic_derivatives();
-        Triples::new(&[
-            (b, b, d_ib_dvb),
-            (b, c, d_ib_dvc),
-            (c, b, d_ic_dvb),
-            (c, c, d_ic_dvc),
-        ])
-    }
+        // Terminal currents into the device, KCL-consistent:
+        // Ib = Icc/beta + Ibc/br + I_le_be + I_le_bc
+        // Ic = Icc - Ibc*(1+1/br) - I_le_bc
+        // Ie = -Icc*(1+1/beta) + Ibc - I_le_be
+        let current = [
+            eval.i_be / beta + eval.i_bc / br + eval.i_le_be + eval.i_le_bc,
+            (one + one / br).mul_add(-eval.i_bc, eval.i_be - eval.i_le_bc),
+            (one + one / beta).mul_add(-eval.i_be, eval.i_bc - eval.i_le_be),
+        ];
 
-    /// Base/emitter derivative block with the collector grounded.
-    fn first_third(self, b: usize, e: usize) -> Triples<Numeric, 16> {
-        let beta = self.beta;
-        let d_ib_dvb = self.gcc + self.gle_be;
-        let d_ib_dve = -self.gcc - self.gle_be;
-        let d_ie_dvb = beta.mul_add(-self.gcc, self.gle_be) - self.gcc;
-        let d_ie_dve = beta.mul_add(self.gcc, self.gcc + self.gle_be);
-        Triples::new(&[
-            (b, b, d_ib_dvb),
-            (b, e, d_ib_dve),
-            (e, b, d_ie_dvb),
-            (e, e, d_ie_dve),
-        ])
-    }
+        // Derivatives with respect to the junction voltages.
+        let d_be = [
+            eval.g_be / beta + eval.g_le_be,
+            eval.g_be,
+            (one + one / beta).mul_add(-eval.g_be, -eval.g_le_be),
+        ];
+        let d_bc = [
+            eval.g_bc / br + eval.g_le_bc,
+            (one + one / br).mul_add(-eval.g_bc, -eval.g_le_bc),
+            eval.g_bc,
+        ];
 
-    fn ib_derivatives(self) -> (Numeric, Numeric, Numeric) {
-        let d_dvb = self.gcc + self.gec + self.gle_be + self.gle_bc;
-        let d_dvc = -self.gec - self.gle_bc;
-        let d_dve = -self.gcc - self.gle_be;
-        (d_dvb, d_dvc, d_dve)
-    }
-
-    fn ic_derivatives(self) -> (Numeric, Numeric, Numeric) {
-        let transport = self.beta * self.gcc;
-        let reverse = (self.br + 1.0).mul_add(self.gec, self.gle_bc);
-        (transport - reverse, reverse, -transport)
-    }
-
-    fn ie_derivatives(self) -> (Numeric, Numeric, Numeric) {
-        let transport = (self.beta + 1.0) * self.gcc;
-        let d_dvb = self.br.mul_add(self.gec, self.gle_be - transport);
-        let d_dvc = -self.br * self.gec;
-        let d_dve = transport + self.gle_be;
-        (d_dvb, d_dvc, d_dve)
+        // Chain rule for the node voltages: v_be = Vb - Ve, v_bc = Vb - Vc.
+        let g: [[Numeric; 3]; 3] = std::array::from_fn(|row| {
+            [d_be[row] + d_bc[row], -d_bc[row], -d_be[row]]
+        });
+        // Ieq = I - G·v, with G·v = d_be·v_be + d_bc·v_bc per row.
+        let ieq = std::array::from_fn(|row| {
+            (-d_bc[row]).mul_add(v_bc, (-d_be[row]).mul_add(v_be, current[row]))
+        });
+        Self { ieq, g }
     }
 }
 
@@ -665,37 +633,13 @@ impl Bjt0Bundle {
 
     /// Jacobian stamps for an evaluated bias point.
     fn triples_from(&self, eval: &BjtEvaluation) -> Triples<Numeric, 16> {
-        use num::Zero;
-
-        // KCL with currents into nodes:
-        // Use standard Ebers-Moll: Icc=Is(exp(Vbe/Vt)-1), Iec=Is(exp(Vbc/Vt)-1)
-        // Ib = Icc/beta + Iec/br + I_le_be + I_le_bc
-        let cond = BjtConductances {
-            beta: self.value.beta,
-            br: self.value.br,
-            gcc: eval.g_be,
-            gec: eval.g_bc,
-            gle_be: eval.g_le_be,
-            gle_bc: eval.g_le_bc,
-        };
-
-        match_three_terminal(self.b_idx(), self.c_idx(), self.e_idx())
-            .all(move |b, c, e| {
-                // Ib = Icc/beta + Iec/br
-                // Ic = Icc - Iec*(1+1/br)
-                // Ie = -Icc*(1+1/beta) + Iec
-                cond.all(b, c, e)
-            })
-            .first_second(move |b, c| cond.first_second(b, c))
-            .first_third(move |b, e| cond.first_third(b, e))
-            .second_third(move |c, e| {
-                Triples::new(&[(c, c, Numeric::zero()), (e, e, Numeric::zero())])
-            })
-            .first_only(move |b| Triples::new(&[(b, b, Numeric::zero())]))
-            .second_only(move |c| Triples::new(&[(c, c, Numeric::zero())]))
-            .third_only(move |e| Triples::new(&[(e, e, Numeric::zero())]))
-            .none(move || Triples::new(&[]))
-            .build()
+        let companion = BjtCompanion::new(eval, self.value.beta, self.value.br);
+        let nodes = [self.b_idx(), self.c_idx(), self.e_idx()];
+        let entries: Vec<(usize, usize, Numeric)> = (0..nodes.len())
+            .flat_map(|row| (0..nodes.len()).map(move |col| (row, col)))
+            .filter_map(|(row, col)| Some((nodes[row]?, nodes[col]?, companion.g[row][col])))
+            .collect();
+        Triples::new(&entries)
     }
 
     /// Returns AC small-signal triples for hybrid-π model.
@@ -738,58 +682,13 @@ impl Bjt0Bundle {
 
     /// Companion-current stamps for an evaluated bias point.
     fn pairs_from(&self, eval: &BjtEvaluation) -> Pairs<Numeric, 3> {
-        let (v_be, v_bc) = (eval.v_be, eval.v_bc);
-        let (i_be, i_bc) = (eval.i_be, eval.i_bc);
-        let (g_be, g_bc) = (eval.g_be, eval.g_bc);
-        let (i_le_be, i_le_bc) = (eval.i_le_be, eval.i_le_bc);
-        let (g_le_be, g_le_bc) = (eval.g_le_be, eval.g_le_bc);
-
-        // Full Ebers-Moll with forward and reverse beta
-        let beta = self.value.beta;
-        let br = self.value.br;
-        let i_ct = beta * i_be; // Forward transport current
-        let i_et = br * i_bc; // Reverse transport current
-        let g_m = beta * g_be;
-        let g_mr = br * g_bc;
-
-        // NR equivalent currents: Ieq = I - G*V (transport + leakage)
-        let ieq_be = Numeric::mul_add(g_be, -v_be, i_be);
-        let ieq_bc = Numeric::mul_add(g_bc, -v_bc, i_bc);
-        let ieq_ct = g_m.mul_add(-v_be, i_ct);
-        let ieq_et = g_mr.mul_add(-v_bc, i_et);
-        // Leakage NR currents
-        let ieq_le_be = Numeric::mul_add(g_le_be, -v_be, i_le_be);
-        let ieq_le_bc = Numeric::mul_add(g_le_bc, -v_bc, i_le_bc);
-
-        // Terminal currents (into device nodes) with reverse beta and leakage:
-        // Ib = Icc/beta + Iec/br + I_le_be + I_le_bc
-        let b_be = -ieq_be;
-        let b_bc = -ieq_bc;
-        let b_ct = -ieq_ct;
-        let b_et = -ieq_et;
-        let b_le_be = -ieq_le_be;
-        let b_le_bc = -ieq_le_bc;
-
-        // Extract terminal currents for cleaner code
-        let i_base = b_be + b_bc + b_le_be + b_le_bc;
-        let i_collector = -b_bc - b_ct - b_et - b_le_bc;
-        let i_emitter = -b_be + b_ct + b_et + b_le_be;
-
-        match_three_terminal(self.b_idx(), self.c_idx(), self.e_idx())
-            .all(move |b, c, e| {
-                // Ebers-Moll KCL with leakage: Ib = Icc/beta + Iec/br + I_le_be + I_le_bc
-                Pairs::new(&[(b, i_base), (c, i_collector), (e, i_emitter)])
-            })
-            .first_second(move |b, c| Pairs::new(&[(b, i_base), (c, i_collector)]))
-            .first_third(move |b, e| Pairs::new(&[(b, b_be + b_le_be), (e, -b_be - b_le_be)]))
-            .second_third(move |c, e| {
-                Pairs::new(&[(c, -b_ct - b_et - b_le_bc), (e, b_ct + b_et + b_le_be)])
-            })
-            .first_only(move |b| Pairs::new(&[(b, Numeric::zero())]))
-            .second_only(move |c| Pairs::new(&[(c, Numeric::zero())]))
-            .third_only(move |e| Pairs::new(&[(e, Numeric::zero())]))
-            .none(move || Pairs::new(&[]))
-            .build()
+        let companion = BjtCompanion::new(eval, self.value.beta, self.value.br);
+        let entries: Vec<(usize, Numeric)> = [self.b_idx(), self.c_idx(), self.e_idx()]
+            .iter()
+            .enumerate()
+            .filter_map(|(terminal, node)| Some(((*node)?, -companion.ieq[terminal])))
+            .collect();
+        Pairs::new(&entries)
     }
 
     pub fn b_idx(&self) -> Option<usize> {

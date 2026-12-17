@@ -425,14 +425,8 @@ fn bjt_all() -> Bjt0Bundle {
 /// **Then** every Jacobian entry equals the Ebers-Moll derivative
 ///
 /// **Mutation coverage**
-/// - `src/models/bjt/bjt0.rs` - `BjtConductances::all`
-///   (kills entry substitutions)
-/// - `src/models/bjt/bjt0.rs` - `BjtConductances::ib_derivatives`
-///   (kills `+`→`-`, `/`→`*` and unary substitutions)
-/// - `src/models/bjt/bjt0.rs` - `BjtConductances::ic_derivatives`
-///   (kills `+`→`-`, `*`→`+`, `/`→`*` and unary substitutions)
-/// - `src/models/bjt/bjt0.rs` - `BjtConductances::ie_derivatives`
-///   (kills `+`→`-`, `*`→`+`, `/`→`*` and unary substitutions)
+/// - `src/models/bjt/bjt0.rs` - `BjtCompanion::new`
+///   (kills entry, sign and factor substitutions in the 3x3 Jacobian)
 #[test]
 fn test_bjt0_triples_exact_all_terminals() {
     // Given: 3-terminal BJT at [0.7, 0.3, 0.2] -> v_be = 0.5, v_bc = 0.4
@@ -457,18 +451,18 @@ fn test_bjt0_triples_exact_all_terminals() {
     let triples = bjt.triples(&[0.7, 0.3, 0.2]);
 
     // Then: every entry matches the derivative formulas
-    // Ib = Icc/beta + Iec/br
-    let ib_dvb = gcc + gec;
-    let ib_dvc = -gec;
-    let ib_dve = -gcc;
-    // Ic = Icc - Iec*(1+1/br)
-    let ic_dvb = beta.mul_add(gcc, -(br + 1.0) * gec);
-    let ic_dvc = (br + 1.0) * gec;
-    let ic_dve = -beta * gcc;
-    // Ie = -Icc*(1+1/beta) + Iec
-    let ie_dvb = br.mul_add(gec, -(beta + 1.0) * gcc);
-    let ie_dvc = -br * gec;
-    let ie_dve = (beta + 1.0) * gcc;
+    // Ib = Icc/beta + Ibc/br
+    let ib_dvb = gcc / beta + gec / br;
+    let ib_dvc = -gec / br;
+    let ib_dve = -gcc / beta;
+    // Ic = Icc - Ibc*(1+1/br)
+    let ic_dvb = (-(br + 1.0) / br).mul_add(gec, gcc);
+    let ic_dvc = (br + 1.0) / br * gec;
+    let ic_dve = -gcc;
+    // Ie = -Icc*(1+1/beta) + Ibc
+    let ie_dvb = (-(beta + 1.0) / beta).mul_add(gcc, gec);
+    let ie_dvc = -gec;
+    let ie_dve = (beta + 1.0) / beta * gcc;
 
     assert_eq!(triples.len(), 9);
     assert!(approx(triple_at(&triples, 0, 0), ib_dvb));
@@ -489,10 +483,8 @@ fn test_bjt0_triples_exact_all_terminals() {
 /// **Then** the reduced Jacobian blocks match the derivatives
 ///
 /// **Mutation coverage**
-/// - `src/models/bjt/bjt0.rs` - `BjtConductances::first_second`
-///   (kills entry substitutions)
-/// - `src/models/bjt/bjt0.rs` - `BjtConductances::first_third`
-///   (kills `+`→`-`, `*`→`+`, `/`→`*` and unary substitutions)
+/// - `src/models/bjt/bjt0.rs` - `BjtCompanion::new`
+///   (kills entry, sign and factor substitutions in the reduced blocks)
 #[test]
 fn test_bjt0_triples_exact_grounded_terminals() {
     // Given: BJT with base+collector (emitter grounded)
@@ -525,13 +517,13 @@ fn test_bjt0_triples_exact_grounded_terminals() {
 
     // Then: base/collector block
     assert_eq!(triples.len(), 4);
-    assert!(approx(triple_at(&triples, 0, 0), gcc + gec));
-    assert!(approx(triple_at(&triples, 0, 1), -gec));
+    assert!(approx(triple_at(&triples, 0, 0), gcc / beta + gec / br));
+    assert!(approx(triple_at(&triples, 0, 1), -gec / br));
     assert!(approx(
         triple_at(&triples, 1, 0),
-        beta.mul_add(gcc, -(br + 1.0) * gec)
+        (-(br + 1.0) / br).mul_add(gec, gcc)
     ));
-    assert!(approx(triple_at(&triples, 1, 1), (br + 1.0) * gec));
+    assert!(approx(triple_at(&triples, 1, 1), (br + 1.0) / br * gec));
 
     // Given: BJT with base+emitter (collector grounded)
     let bjt_be = Bjt0Bundle::new(
@@ -551,19 +543,24 @@ fn test_bjt0_triples_exact_grounded_terminals() {
     let vt = n * UT;
 
     let v_be = 0.5; // Vb - Ve = 0.7 - 0.2
+    let v_bc = 0.7; // Vb - Vc (collector grounded)
 
-    // Compute expected conductance
+    // Compute expected conductances
     let gcc = is * Numeric::exp(v_be / vt) / vt;
+    let gec = is * Numeric::exp(v_bc / vt) / vt;
 
     // When: stamped (emitter index 2, collector grounded -> v_be = 0.5)
     let triples = bjt_be.triples(&[0.7, 0.0, 0.2]);
 
     // Then: base/emitter block
     assert_eq!(triples.len(), 4);
-    assert!(approx(triple_at(&triples, 0, 0), gcc));
-    assert!(approx(triple_at(&triples, 0, 2), -gcc));
-    assert!(approx(triple_at(&triples, 2, 0), -(beta + 1.0) * gcc));
-    assert!(approx(triple_at(&triples, 2, 2), (beta + 1.0) * gcc));
+    assert!(approx(triple_at(&triples, 0, 0), gcc / beta + gec / br));
+    assert!(approx(triple_at(&triples, 0, 2), -gcc / beta));
+    assert!(approx(
+        triple_at(&triples, 2, 0),
+        (-(beta + 1.0) / beta).mul_add(gcc, gec)
+    ));
+    assert!(approx(triple_at(&triples, 2, 2), (beta + 1.0) / beta * gcc));
 }
 
 /// [Bjt0Bundle] Degenerate terminal configurations stamp zeros or nothing
@@ -573,9 +570,22 @@ fn test_bjt0_triples_exact_grounded_terminals() {
 /// **Then** single terminals stamp a zero diagonal and no terminals stamp nothing
 #[test]
 fn test_bjt0_triples_degenerate_terminals() {
-    // Given/When/Then: one terminal -> zero diagonal entry
+    // Given: a BJT with only the base terminal
     let one = Bjt0Bundle::new(Arc::from("Q1"), Some(var("B", 0)), None, None, None, None);
-    assert_eq!(one.triples(&[0.7]).as_slice(), &[(0, 0, 0.0)]);
+    let opts = one.options();
+    let vt = opts.n * UT;
+    // Both junctions sit at Vb - 0 = 0.7 V.
+    let g = opts.is * Numeric::exp(0.7 / vt) / vt;
+
+    // When: triples() is called
+    let triples = one.triples(&[0.7]);
+
+    // Then: one diagonal entry with the summed junction conductances
+    assert_eq!(triples.len(), 1);
+    assert!(approx(
+        triple_at(&triples, 0, 0),
+        g / opts.beta + g / opts.br
+    ));
 
     // Given/When/Then: no terminals -> empty stamp
     let none = Bjt0Bundle::new(Arc::from("Q1"), None, None, None, None, None);
@@ -688,28 +698,24 @@ fn test_bjt0_pairs_exact_all_terminals() {
     let g_be = is * e_be / vt;
     let i_bc = is * (e_bc - 1.0);
     let g_bc = is * e_bc / vt;
-    let i_ct = beta * i_be; // Forward transport current
-    let i_et = br * i_bc; // Reverse transport current
-    let g_m = beta * g_be;
-    let g_mr = br * g_bc;
 
-    // NR companion currents: Ieq = I - G*V, RHS contribution is -Ieq
-    let ieq_be = g_be.mul_add(-v_be, i_be);
-    let ieq_bc = g_bc.mul_add(-v_bc, i_bc);
-    let ieq_ct = g_m.mul_add(-v_be, i_ct);
-    let ieq_et = g_mr.mul_add(-v_bc, i_et);
-    let b_be = -ieq_be;
-    let b_bc = -ieq_bc;
-    let b_ct = -ieq_ct;
-    let b_et = -ieq_et;
+    // Physical terminal currents (KCL-consistent)
+    let i_b = i_be / beta + i_bc / br;
+    let i_c = (-(br + 1.0) / br).mul_add(i_bc, i_be);
+    let i_e = (-(beta + 1.0) / beta).mul_add(i_be, i_bc);
+
+    // NR companion currents: Ieq = I - G·v, RHS contribution is -Ieq
+    let base_pair = (g_be / beta).mul_add(v_be, (g_bc / br).mul_add(v_bc, -i_b));
+    let coll_pair = g_be.mul_add(v_be, (-(br + 1.0) / br * g_bc).mul_add(v_bc, -i_c));
+    let emit_pair = (-(beta + 1.0) / beta * g_be).mul_add(v_be, g_bc.mul_add(v_bc, -i_e));
 
     // When: the RHS is assembled
     let pairs = bjt.pairs(&[0.7, 0.3, 0.2]);
 
-    // Then: terminal currents match (KCL with full Ebers-Moll: Ib = Icc/beta + Iec/br, etc.)
-    assert!(approx(pair_at(&pairs, 0), b_be + b_bc));
-    assert!(approx(pair_at(&pairs, 1), -b_bc - b_ct - b_et));
-    assert!(approx(pair_at(&pairs, 2), -b_be + b_ct + b_et));
+    // Then: terminal currents match the Ebers-Moll companion
+    assert!(approx(pair_at(&pairs, 0), base_pair));
+    assert!(approx(pair_at(&pairs, 1), coll_pair));
+    assert!(approx(pair_at(&pairs, 2), emit_pair));
 
     // Given: BJT with base+emitter only
     let bjt_be = Bjt0Bundle::new(
@@ -728,21 +734,30 @@ fn test_bjt0_pairs_exact_all_terminals() {
     let vt = n * UT;
 
     let v_be = 0.5; // Vb - Ve = 0.7 - 0.2
+    let v_bc = 0.7; // Vb - Vc (collector grounded)
 
     // Compute expected values
     let e_be = Numeric::exp(v_be / vt);
     let i_be = is * (e_be - 1.0);
     let g_be = is * e_be / vt;
+    let e_bc = Numeric::exp(v_bc / vt);
+    let i_bc = is * (e_bc - 1.0);
+    let g_bc = is * e_bc / vt;
 
-    // NR companion currents
-    let b_be = -g_be.mul_add(-v_be, i_be);
+    // Companion currents of the base and emitter terminals
+    let base_pair =
+        (g_be / beta).mul_add(v_be, (g_bc / br).mul_add(v_bc, -(i_be / beta + i_bc / br)));
+    let emit_pair = (-(beta + 1.0) / beta * g_be).mul_add(
+        v_be,
+        g_bc.mul_add(v_bc, -((- (beta + 1.0) / beta).mul_add(i_be, i_bc))),
+    );
 
     // When: the RHS is assembled (emitter index 2, collector grounded)
     let pairs = bjt_be.pairs(&[0.7, 0.0, 0.2]);
 
-    // Then: only the base/emitter companion currents appear
-    assert!(approx(pair_at(&pairs, 0), b_be));
-    assert!(approx(pair_at(&pairs, 2), -b_be));
+    // Then: the base/emitter companion currents include the B-C junction to ground
+    assert!(approx(pair_at(&pairs, 0), base_pair));
+    assert!(approx(pair_at(&pairs, 2), emit_pair));
 
     // Given: BJT with no terminals
     let none = Bjt0Bundle::new(Arc::from("Q1"), None, None, None, None, None);
