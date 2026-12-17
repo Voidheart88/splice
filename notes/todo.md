@@ -537,7 +537,15 @@ rejects new markers, so open work is tracked here instead.
   including DC OP (where capacitors are open), and there are no
   time-variant companion stamps for MOS capacitances. Needs a correctness
   review (DC: no C stamps; transient: C/dt companion; AC: jωC) and
-  gating per analysis type - also removes powf-heavy work from the hot loop.- [x] **Own sparse matrix solver** - DONE (v0.6.12 + Phase 2): `SpliceSolver`
+  gating per analysis type - also removes powf-heavy work from the hot loop.
+- [ ] **Cache/branch-friendly model evaluation** - make `nonlinear_stamps`
+  itself cheaper: branch-light code in the bias regions, data layout that
+  keeps the hot values together, and reorder elements (group by model type
+  and/or by the CSC slots they touch) for instruction-cache and data
+  locality. Composes with fused assembly: fused slot writes become
+  cache-friendly too. If a batch/SIMD evaluation interface replaces the
+  per-element one, the fused writer needs a batch variant consuming
+  `(slot, value)` sequences.- [x] **Own sparse matrix solver** - DONE (v0.6.12 + Phase 2): `SpliceSolver`
   implements the `Solver` trait with AMD ordering, elimination tree and a
   Gilbert-Peierls sparse left-looking LU kernel with partial pivoting (real +
   complex, original-row storage with lazy `pinv` re-interpretation). Zero
