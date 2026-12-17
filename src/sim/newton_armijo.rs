@@ -195,10 +195,17 @@ impl NewtonArmijo {
         simulator: &mut Simulator<SO>,
         x: Vec<Numeric>,
     ) -> Result<Vec<Numeric>, SimulatorError> {
-        // Use the standard operating-point assembly strategy
+        // Base system (constant + DC reactive stamps) assembled once: the
+        // Newton loop only re-stamps the nonlinear delta on top of it.
+        let mut base = LinearSystem::new(simulator.vars.len());
+        simulator.assemble_dc_into(&mut base);
+        let mark = base.mark();
+
         let mut workspace = NewtonWorkspace::new(simulator.vars.len());
         self.solve_with_strategy(simulator, x, &mut workspace, |sim, x, system| {
-            sim.assemble_op_into(x, system);
+            system.copy_from(&base);
+            system.truncate(mark);
+            sim.stamp_nonlinear(x, system);
         })
     }
 

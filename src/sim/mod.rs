@@ -283,6 +283,10 @@ impl<SO: Solver> Simulator<SO> {
     }
 
     /// Assemble the operating-point system at `x_vec` into `system`.
+    ///
+    /// Test-only: the Newton loop assembles the DC base once and stamps only
+    /// the nonlinear delta per iteration (see `NewtonArmijo::solve`).
+    #[cfg(test)]
     pub(crate) fn assemble_op_into(&self, x_vec: &[Numeric], system: &mut LinearSystem) {
         self.assemble_dc_into(system);
         self.stamp_nonlinear(x_vec, system);
