@@ -9,6 +9,7 @@ miette,Apache-2.0
 thiserror,MIT;Apache-2.0
 approx,Apache-2.0
 plotters,MIT
+plotly,MIT
 faer,MIT
 rsparse,MIT
 log,MIT;Apache-2.0

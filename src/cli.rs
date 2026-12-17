@@ -28,9 +28,9 @@ pub struct Cli {
     #[arg(short, long, default_value = "faer-sparse", global = true)]
     pub solver: Solvers,
 
-    /// Log verbosity level
-    #[arg(short, long, default_value = "error", global = true)]
-    pub verbose: log::Level,
+    /// Log verbosity level (default: info on a terminal, error when piped)
+    #[arg(short, long, global = true)]
+    pub verbose: Option<log::Level>,
 
     /// Output format of the results
     #[arg(short, long, default_value = "csv")]

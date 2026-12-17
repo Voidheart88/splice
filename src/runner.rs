@@ -6,6 +6,7 @@
 use clap::Parser;
 use log::info;
 use miette::Result;
+use std::io::IsTerminal;
 
 use crate::backends::Backend;
 use crate::cli::{Cli, Command};
@@ -43,12 +44,26 @@ pub fn run() -> Result<()> {
 
 /// Initialize logging system
 ///
+/// Without an explicit `--verbose` level the default depends on the output:
+/// `info` on an interactive terminal, `error` when stdout is piped (keeps
+/// machine-readable output clean).
+///
 /// Side effect: Initializes global logger
-fn initialize_logging(level: log::Level) -> Result<()> {
+fn initialize_logging(level: Option<log::Level>) -> Result<()> {
+    let level = level.unwrap_or_else(|| default_level(std::io::stdout().is_terminal()));
     simple_logger::init_with_level(level).expect(
         "Failed to initialize logger. This should not happen and indicates a system configuration issue.",
     );
     Ok(())
+}
+
+/// Default log level: `info` on a terminal, `error` when piped.
+const fn default_level(interactive: bool) -> log::Level {
+    if interactive {
+        log::Level::Info
+    } else {
+        log::Level::Error
+    }
 }
 
 #[cfg(test)]
@@ -78,5 +93,19 @@ mod tests {
                 // that would skip the call entirely
             }
         }
+    }
+
+    /// [Runner] Default log level follows the output kind
+    ///
+    /// **Given** an interactive terminal and a piped output
+    /// **When** `default_level` is called for each
+    /// **Then** the terminal gets `info` and the pipe gets `error`
+    #[test]
+    fn test_default_level() {
+        // Given: an interactive terminal and a piped output
+        // When: default_level is called for each
+        // Then: the terminal gets info and the pipe gets error
+        assert_eq!(super::default_level(true), log::Level::Info);
+        assert_eq!(super::default_level(false), log::Level::Error);
     }
 }

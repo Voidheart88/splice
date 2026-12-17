@@ -605,5 +605,5 @@ fn test_main_pipeline_components() {
         Solvers::Faer => {}
         _ => panic!("Expected Solvers::Faer"),
     }
-    assert_eq!(cli.verbose, log::Level::Info);
+    assert_eq!(cli.verbose, Some(log::Level::Info));
 }
