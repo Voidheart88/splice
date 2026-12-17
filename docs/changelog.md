@@ -2,6 +2,30 @@
 
 All notable changes to Splice will be documented in this file.
 
+## [0.6.14] - 2026-12-17
+
+### Added
+- **End-to-end netlist tests** (`src/tests/e2e`): one test runs the whole SPICE corpus through frontend and simulation, one runs ngspice-dialect decks through the ngspice frontend (its own parser), and one documents the known-failing netlists as ignored cases. The corpus lives in `src/tests/e2e/netlists/` (`spice/`, `ngspice/`, `known_failing/`, `size/`, `yaml/`).
+- **Runtime circuit temperature**: `SimulationOption::Temp` (`.options temp=`, API `temp()`) in every frontend and the API. The temperature reaches the device models (real thermal voltage), the Newton junction limiting and the AC small-signal extraction; the diode scales IS/VJ/CJO from TNOM to it.
+- `scripts/spice_common/`: shared helpers for the comparison scripts (binary discovery, timed runs, output parsing).
+
+### Fixed
+- **Diode temperature scaling**: IS, VJ and CJO are scaled from TNOM (per-model parameter, 27 C default) to the circuit temperature with EG/XTI - closes the measured ~4% gap vs ngspice (V(N1) 0.839470 matches ngspice exactly, V(N2) 0.72005 vs 0.7201).
+- **SPICE value parsing**: unit letters after a scale factor are accepted (`1uF`, `10kOhm`, `5V`) with SPICE's case rules (`M` is milli, `MEG` is mega, `MIL` is 25.4e-6).
+- **SPICE grammar**: a trailing `.end` directive and an empty model parameter list (`.model diode D()`) are accepted.
+- **Shared thermal voltage**: the JFET, BJT small-signal parameters and MOSFET junctions no longer hardcode 0.026 V but use `spot::UT`.
+
+### Changed
+- **Default temperature is 27 C** (the SPICE default), was 20 C - model-parameter scaling is the identity at the default operating point.
+- **Documentation consolidated under `docs/`**: the repository root keeps only README and CONTRIBUTING; `docs/` holds changelog, todo, status and the indexed `notes/` (with lifecycle and archive). The pre-0.6.6 changelog history was restored from git. The Typst manuals were removed; `reports/` is generated output (gitignored).
+- **Every test documents Given/When/Then** (851 of 851; 122 were backfilled).
+- `just check` works on Windows again (the justfile sets the PowerShell shell and picks python/python3 per platform).
+- Dead `VECTOL` tolerance plumbing removed; the convergence criteria come from the options.
+
+### Performance
+- **OP Newton base system assembled once**: 300k-section ladder 6.00 s -> 4.14 s; Jacobian build 781 ms -> 362 ms.
+- **CSV output streams** into a buffered writer instead of one allocation per value; the thermal voltage is computed once per assembly.
+
 ## [0.6.13] - 2026-12-16
 
 ### Changed
