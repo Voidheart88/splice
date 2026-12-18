@@ -1,3 +1,10 @@
+//! Transient analysis.
+//!
+//! Steps the circuit through time with the selected integration method
+//! (Backward Euler, Trapezoidal, BDF): the constant stamps form a base
+//! assembled once per run, each timestep appends its time-variant companion
+//! stamps and solves the Newton loop for the new time point.
+
 use log::info;
 use std::iter::successors;
 

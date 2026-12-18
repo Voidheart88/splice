@@ -1,3 +1,7 @@
+//! Operating-point analysis.
+//!
+//! Runs the Newton solve once and wraps the solution as [`Sim::Op`].
+
 use log::info;
 
 use crate::Simulator;

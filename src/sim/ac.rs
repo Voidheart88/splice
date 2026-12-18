@@ -1,3 +1,10 @@
+//! AC small-signal analysis.
+//!
+//! Solves the operating point, linearizes every nonlinear device at that
+//! bias and sweeps the linear circuit over frequency. The
+//! frequency-independent system is assembled once; each sweep point stamps
+//! only its reactive entries on top (`mark`/`truncate`).
+
 use std::collections::HashMap;
 use std::sync::Arc;
 

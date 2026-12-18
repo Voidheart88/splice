@@ -1,3 +1,19 @@
+//! Newton-Raphson with Armijo step-size control.
+//!
+//! Globally convergent Newton iteration for nonlinear circuits: each
+//! iteration solves the linearized system, then a backtracking line search
+//! (Armijo condition) and junction-style voltage limiting decide the
+//! accepted step. The constant base is assembled once per solve; only the
+//! nonlinear deltas are re-stamped.
+//!
+//! # Algorithm
+//!
+//! 1. Compute Newton direction: `J(x_k)` * Δx = -`F(x_k)`
+//! 2. Start with full step α = 1.0
+//! 3. Check Armijo condition: ||`F(x_k` + α*Δx)|| ≤ (1 - β*α) * ||`F(x_k)`||
+//! 4. If condition fails, reduce α (backtracking): α ← ρ * α
+//! 5. Repeat until condition satisfied or α becomes too small
+
 #[cfg(feature = "profiling")]
 use super::newton_profiling::NewtonProfile;
 use super::newton_profiling::Timer;
@@ -5,26 +21,6 @@ use crate::sim::Simulator;
 use crate::sim::SimulatorError;
 use crate::solver::Solver;
 use crate::solver::system::LinearSystem;
-/// Newton-Raphson method with Armijo step size control for global convergence
-///
-/// This module provides a globally convergent Newton-Raphson implementation
-/// using Armijo backtracking line search. The Armijo condition ensures that
-/// each Newton step sufficiently reduces the residual norm, preventing divergence
-/// when the initial guess is far from the solution.
-///
-/// # Algorithm
-///
-/// 1. Compute Newton direction: `J(x_k)` * Δx = -`F(x_k)`
-/// 2. Start with full step α = 1.0
-/// 3. Check Armijo condition: ||`F(x_k` + α*Δx)|| ≤ (1 - β*α) * ||`F(x_k)`||
-/// 4. If condition fails, reduce α (backtracking): α ← ρ * α
-/// 5. Repeat until condition satisfied or α becomes too small
-///
-/// # Parameters
-///
-/// - β (beta): Armijo parameter (typically 0.1 to 0.5), controls sufficient decrease
-/// - ρ (rho): Reduction factor (typically 0.5 to 0.8), controls step size reduction
-/// - `α_min`: Minimum step size before giving up
 use crate::spot::{ELE_CHRG, KB, Numeric};
 
 use num::{One, Zero};

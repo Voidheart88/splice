@@ -1,3 +1,9 @@
+//! Circuit analysis for suggested simulation settings.
+//!
+//! Inspects the elements and commands (RC/RL time constants, frequency
+//! span) and derives defaults when the deck leaves them open: the
+//! integration method, the transient timestep and the AC sweep parameters.
+
 use log::info;
 
 use crate::models::Element;

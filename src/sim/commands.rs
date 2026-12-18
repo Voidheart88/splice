@@ -1,3 +1,8 @@
+//! Analysis commands of a simulation.
+//!
+//! [`SimulationCommand`] is one analysis directive (`.op`, `.dc`, `.ac`,
+//! `.tran`) as emitted by the frontends; [`ACMode`] is the AC sweep spacing.
+
 use std::sync::Arc;
 
 use crate::{frontends::FrontendError, spot::*};

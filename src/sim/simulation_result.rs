@@ -1,3 +1,10 @@
+//! Simulation result types.
+//!
+//! [`Sim`] is one analysis result stored by variable index; the
+//! [`VariableTable`] resolves those indices to their metadata, and
+//! [`SimulationResults`] collects the results of every command for the
+//! backends.
+
 use std::sync::Arc;
 
 use num::Complex;

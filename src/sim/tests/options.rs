@@ -1,3 +1,5 @@
+//! Option parsing, defaults and serialization tests.
+
 use std::sync::Arc;
 
 use super::*;

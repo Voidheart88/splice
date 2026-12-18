@@ -1,3 +1,9 @@
+//! Simulation options and their defaults.
+//!
+//! [`SimulationOptions`] is the typed form of the `.options` directive
+//! (tolerances, iteration cap, temperature, integration method, gmin, ...):
+//! frontends emit [`SimulationOption`] values, which are applied once.
+
 use serde::Serialize;
 use std::sync::Arc;
 

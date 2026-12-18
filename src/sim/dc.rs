@@ -1,3 +1,9 @@
+//! DC sweep analysis.
+//!
+//! Applies one or two nested source sweeps and solves the operating point
+//! for every grid point, warm-starting each point from the previous
+//! solution.
+
 use std::sync::Arc;
 
 use crate::Simulator;
