@@ -42,9 +42,9 @@ pub enum Solvers {
     Rsparse,
     Nalgebra,
     Faer,
-    #[default]
     FaerSparse,
     /// Allocation-free in-house sparse LU solver.
+    #[default]
     Splice,
 }
 
