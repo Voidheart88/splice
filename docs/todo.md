@@ -616,9 +616,12 @@ rejects new markers, so open work is tracked here instead.
   (soft-clamped v_ds, so the Jacobian does not collapse at the boundary),
   which moves the iterate from wild 10 V region flips to a ~1e-3 limit
   cycle around the true solution - still above the convergence tolerance.
-  A numerical-derivative check of the MOS stamp exposed a remaining
-  Jacobian/companion mismatch (dF/dvg differs from the analytic g_m), the
-  next thing to fix - likely the same class as the earlier JFET stamps.
+  The MOS Jacobian is now numerically exact and locked by a test
+  (`c19dc82`: the smoothing sigmoid was inverted, `1/(1+e^u)` instead of
+  `e^u/(1+e^u)`). Remaining: the TRAN step of the strongly-driven MOS
+  diverges again (the gate voltage is dragged far past its source while the
+  limiter caps every step at ~0.15 V) - the Newton direction in that step is
+  still wrong, likely a companion/stamp issue specific to the transient base.
 - [ ] **Cache/branch-friendly model evaluation** - make `nonlinear_stamps`
   itself cheaper: branch-light code in the bias regions, data layout that
   keeps the hot values together, and reorder elements (group by model type
