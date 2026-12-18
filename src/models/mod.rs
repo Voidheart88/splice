@@ -427,7 +427,7 @@ pub(crate) struct Stamps {
 /// Maximum matrix entries one element stamps (MOSFET nonlinear stamps).
 const MAX_STAMP_TRIPLES: usize = 32;
 /// Maximum right-hand-side entries one element stamps.
-const MAX_STAMP_PAIRS: usize = 4;
+const MAX_STAMP_PAIRS: usize = 16;
 
 impl Stamps {
     /// Build stamps from fixed-size model contributions.

@@ -17,7 +17,7 @@ use crate::frontends::spice::{ModelParams, ModelType};
 const MAX_MOS_TRIPLES: usize = 32;
 
 /// Maximum companion-current entries of one MOSFET (drain, source, gate, bulk).
-const MAX_MOS_PAIRS: usize = 4;
+const MAX_MOS_PAIRS: usize = 16;
 
 /// MOSFET channel type
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord)]

@@ -487,9 +487,9 @@ analysis method actually dispatches each stamp.
   receives the analysis companion coefficients and `Mos0` skips the
   capacitances in the DC operating point (the MOSFET OP output is
   unchanged, verified against the previous binary). The AC jωC
-  susceptance is wired too (`MOSFETACParams` carries the capacitances);
-  the transient C/dt companion remains open - see the MOSFET capacitance
-  item below.
+  susceptance is wired too (`MOSFETACParams` carries the capacitances) and
+  the transient C/dt companion is stamped with its history current from the
+  previous solution - see the MOSFET capacitance item below.
 - [x] **Diode junction capacitance TRAN companion** - DONE (2026-12-18):
   the nonlinear stamp path receives the companion coefficients and the
   previous solution; the diode stamps `C/dt` plus its history current in
@@ -593,12 +593,13 @@ rejects new markers, so open work is tracked here instead.
   the assembly loop inside the solver (Solver trait redesign), and
   per-element alignment tables cost ~20-60 MB at 1M nodes. Revisit only if
   the assembly share grows again - Newton convergence is the better lever.
-- [ ] **MOSFET capacitance correctness/perf pass** - DC and AC DONE
-  (2026-12-18): the capacitances are skipped in the operating point
-  (`0b27a9d`), and their jωC susceptances are stamped from the reactive AC
-  path (`MOSFETACParams` carries them, `Mos0` is `NonlinearReactive`).
-  Remaining: the transient C/dt companion, which needs the previous
-  terminal voltages stored per device (see the DeviceState item).
+- [x] **MOSFET capacitance correctness/perf pass** - DONE (2026-12-18):
+  the capacitances are skipped in the operating point (`0b27a9d`), their
+  jωC susceptances come from the reactive AC path (`MOSFETACParams` carries
+  them, `Mos0` is `NonlinearReactive`), and the transient stamps `C/dt`
+  plus the history current of the previous solution (`MAX_STAMP_PAIRS`
+  4 -> 16 for the five history pairs). The bulk-drain capacitance also
+  stopped evaluating `v_bs` in place of `v_bd`; a stamp test locks it.
 - [ ] **Cache/branch-friendly model evaluation** - make `nonlinear_stamps`
   itself cheaper: branch-light code in the bias regions, data layout that
   keeps the hot values together, and reorder elements (group by model type

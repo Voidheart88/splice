@@ -195,15 +195,15 @@ impl Mos0Bundle {
         x_vec: &[Numeric],
         vt: Numeric,
         coeffs: &CompanionCoeffs,
-        _: &[Numeric],
-    ) -> (Triples<Numeric, MAX_MOS_TRIPLES>, Pairs<Numeric, 4>) {
+        previous: &[Numeric],
+    ) -> (Triples<Numeric, MAX_MOS_TRIPLES>, Pairs<Numeric, MAX_MOS_PAIRS>) {
         if let Some(params) = &self.ac_mode {
             return (self.ac_triples_numeric(params), Pairs::new(&[]));
         }
         let eval = self.evaluate(x_vec);
         (
             self.triples_from(&eval, coeffs),
-            self.pairs_from(&eval, vt),
+            self.pairs_from(&eval, vt, coeffs, previous),
         )
     }
 
@@ -229,7 +229,16 @@ impl Mos0Bundle {
                 Numeric::zero(),
             )
         } else {
-            self.capacitances(eval.v_gs, eval.v_gd, eval.v_bs, eval.v_bs)
+            let (cgs, cgd, cgb, cbd, cbs) =
+                self.capacitances(eval.v_gs, eval.v_gd, eval.v_bd, eval.v_bs);
+            let admittance = |c: Numeric| coeffs.capacitor_conductance(c);
+            (
+                admittance(cgs),
+                admittance(cgd),
+                admittance(cgb),
+                admittance(cbd),
+                admittance(cbs),
+            )
         };
 
         // Build triples matrix (fixed capacity: no hot-loop allocation)
@@ -469,14 +478,20 @@ impl Mos0Bundle {
     /// - Channel current (LEVEL=1/2/3)
     /// - Bulk junction diode currents
     /// - Capacitance companion currents
-    pub fn pairs(&self, x_vec: &[Numeric]) -> Pairs<Numeric, 4> {
-        self.pairs_from(&self.evaluate(x_vec), UT)
+    pub fn pairs(&self, x_vec: &[Numeric]) -> Pairs<Numeric, MAX_MOS_PAIRS> {
+        self.pairs_from(&self.evaluate(x_vec), UT, &CompanionCoeffs::dc(), x_vec)
     }
 
     /// Builds the companion-current stamps for an evaluated bias point.
     ///
     /// `vt` is the thermal voltage `k·T/q`.
-    fn pairs_from(&self, eval: &MosEvaluation, vt: Numeric) -> Pairs<Numeric, 4> {
+    fn pairs_from(
+        &self,
+        eval: &MosEvaluation,
+        vt: Numeric,
+        coeffs: &CompanionCoeffs,
+        previous: &[Numeric],
+    ) -> Pairs<Numeric, MAX_MOS_PAIRS> {
         let opts = &self.options;
         let (v_bs, v_bd) = (eval.v_bs, eval.v_bd);
         let (i_ds, g_ds, g_m, g_mb) = (eval.i_ds, eval.g_ds, eval.g_m, eval.g_mb);
@@ -561,6 +576,53 @@ impl Mos0Bundle {
             push(b, i_b);
         }
 
+        // Capacitance history currents outside the DC operating point
+        // (capacitors are open there).
+        if !coeffs.is_dc() {
+            let (cgs, cgd, cgb, cbd, cbs) =
+                self.capacitances(eval.v_gs, eval.v_gd, eval.v_bd, eval.v_bs);
+            let voltage_at = |idx: Option<usize>| idx.map_or_else(Numeric::zero, |i| previous[i]);
+            let history_of = |a: Option<usize>, b: Option<usize>, c: Numeric| {
+                let v_previous = voltage_at(a) - voltage_at(b);
+                coeffs.capacitor_history_current(c, &[v_previous], Numeric::zero())
+            };
+            [
+                (self.g_idx(), self.s_idx(), cgs),
+                (self.g_idx(), self.d_idx(), cgd),
+                (self.g_idx(), self.b_idx(), cgb),
+                (self.b_idx(), self.d_idx(), cbd),
+                (self.b_idx(), self.s_idx(), cbs),
+            ]
+            .into_iter()
+            .filter(|&(_, _, c)| c > Numeric::zero())
+            .for_each(|(a, b, c)| {
+                push_history(&mut entries, &mut n, a, b, history_of(a, b, c));
+            });
+        }
+
         Pairs::new(&entries[..n])
+    }
+}
+
+/// Appends the history current pair(s) of one capacitance to the companion.
+fn push_history(
+    entries: &mut [(usize, Numeric); MAX_MOS_PAIRS],
+    n: &mut usize,
+    a: Option<usize>,
+    b: Option<usize>,
+    i_hist: Numeric,
+) {
+    match (a, b) {
+        (Some(a), Some(b)) => {
+            entries[*n] = (a, i_hist);
+            *n += 1;
+            entries[*n] = (b, -i_hist);
+            *n += 1;
+        }
+        (Some(a), None) | (None, Some(a)) => {
+            entries[*n] = (a, i_hist);
+            *n += 1;
+        }
+        (None, None) => {}
     }
 }

@@ -1,6 +1,9 @@
 // Basic tests for MOSFET model
 use super::mos0::{MOSFETACParams, Mos0Bundle, Mos0Options};
 use crate::models::{Unit, Variable};
+use crate::sim::integration::CompanionCoeffs;
+use crate::sim::options::IntegrationMethodEnum;
+use crate::spot::UT;
 use num::Complex;
 use std::sync::Arc;
 
@@ -647,4 +650,58 @@ fn test_mos0_ac_susceptance_triples() {
     assert!(entries.contains(&(0, 2, -cgs)), "Cgs gate-source: {entries:?}");
     assert!(entries.contains(&(1, 1, cgd)), "Cgd on the drain: {entries:?}");
     assert!(entries.contains(&(0, 1, -cgd)), "Cgd gate-drain: {entries:?}");
+}
+
+/// [Mos0Bundle] The capacitance companion stamps only outside the DC point
+///
+/// **Given** a MOSFET with CBD=2p and backward-Euler coefficients (dt = 1 us)
+/// **When** `nonlinear_stamps` is evaluated in TRAN and in DC
+/// **Then** TRAN adds the C/dt entries and history pairs, DC adds none
+#[test]
+fn test_mos0_capacitance_companion_only_in_transient() {
+    // Given: a four-terminal MOSFET with only CBD set
+    let mos = Mos0Bundle::new(
+        Arc::from("M1"),
+        Some(Variable::new(Arc::from("g"), Unit::Volt, 0)),
+        Some(Variable::new(Arc::from("d"), Unit::Volt, 1)),
+        Some(Variable::new(Arc::from("s"), Unit::Volt, 2)),
+        Some(Variable::new(Arc::from("b"), Unit::Volt, 3)),
+        Some(Mos0Options {
+            cbd: Some(2e-12),
+            cbs: None,
+            cgso: None,
+            cgdo: None,
+            cgbo: None,
+            ..Mos0Options::default()
+        }),
+    );
+    let x = [0.0, 4.0, 0.0, -1.0];
+    let previous = [0.0, 3.0, 0.0, -1.0];
+    let coeffs = CompanionCoeffs::for_method(&IntegrationMethodEnum::BackwardEuler, 1e-6);
+
+    // When: the stamps are built in TRAN and in DC
+    let (tran_triples, tran_pairs) = mos.nonlinear_stamps(&x, UT, &coeffs, &previous);
+    let (dc_triples, dc_pairs) = mos.nonlinear_stamps(&x, UT, &CompanionCoeffs::dc(), &previous);
+
+    // Then: TRAN adds the C/dt companion, DC adds nothing
+    assert_eq!(tran_triples.len(), dc_triples.len() + 4, "C/dt triples");
+    assert_eq!(tran_pairs.len(), dc_pairs.len() + 2, "history pairs");
+
+    let cbd = mos.capacitances(x[0], x[0] - x[1], x[3] - x[1], x[3] - x[2]).3;
+    let g = coeffs.capacitor_conductance(cbd);
+    let entries = tran_triples.as_slice();
+    assert!(
+        entries.contains(&(1, 1, g)) && entries.contains(&(3, 3, g)),
+        "conductance on drain and bulk: {entries:?}"
+    );
+    let i_hist = coeffs.capacitor_history_current(
+        cbd,
+        &[previous[3] - previous[1]],
+        0.0,
+    );
+    let pairs = tran_pairs.as_slice();
+    assert!(
+        pairs.contains(&(3, i_hist)) && pairs.contains(&(1, -i_hist)),
+        "history current: {pairs:?} (i_hist={i_hist})"
+    );
 }
