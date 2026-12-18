@@ -6,6 +6,7 @@
 use super::{DiodeBundle, total_capacitance};
 use crate::models::terminal_utils::match_two_terminal;
 use crate::models::{Pairs, StampIndices, Triples};
+use crate::models::limited_exp;
 use crate::sim::integration::CompanionCoeffs;
 use crate::spot::{Numeric, UT};
 use num::{One, Zero};
@@ -14,25 +15,6 @@ use num::{One, Zero};
 /// Symmetric conductance pattern between two terminals.
 fn conductance_triples(a: usize, c: usize, g: Numeric) -> Triples<Numeric, 4> {
     Triples::new(&[(a, a, g), (c, c, g), (a, c, -g), (c, a, -g)])
-}
-
-/// Maximum exponential argument for the junction law.
-/// exp(40) ≈ 2.4e17 stays finite in f64, so currents and conductances never overflow.
-const EXP_ARG_LIMIT: Numeric = 40.0;
-
-/// Exponential with linear extension beyond `EXP_ARG_LIMIT`.
-///
-/// Prevents `exp` overflow during Newton iterations when a trial voltage is far
-/// from the solution (cf. junction voltage limiting in SPICE). The function is
-/// continuous and monotonically increasing, so Newton still sees a valid
-/// (finite) current/conductance pair.
-pub(super) fn limited_exp(arg: Numeric) -> Numeric {
-    if arg > EXP_ARG_LIMIT {
-        let e = Numeric::exp(EXP_ARG_LIMIT);
-        e.mul_add(arg - EXP_ARG_LIMIT, e)
-    } else {
-        Numeric::exp(arg)
-    }
 }
 
 /// Reverse breakdown current using exponential model.

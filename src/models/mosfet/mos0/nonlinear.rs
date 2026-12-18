@@ -112,7 +112,7 @@ impl Mos0Bundle {
             return self.ac_triples_numeric(params);
         }
 
-        self.triples_from(&self.evaluate(x_vec), &CompanionCoeffs::dc())
+        self.triples_from(&self.evaluate(x_vec), &CompanionCoeffs::dc(), UT)
     }
 
     /// Evaluates channel and junction voltages at the solution `x_vec`.
@@ -183,7 +183,7 @@ impl Mos0Bundle {
         }
         let eval = self.evaluate(x_vec);
         (
-            self.triples_from(&eval, coeffs),
+            self.triples_from(&eval, coeffs, vt),
             self.pairs_from(&eval, vt, coeffs, previous),
         )
     }
@@ -198,6 +198,7 @@ impl Mos0Bundle {
         &self,
         eval: &MosEvaluation,
         coeffs: &CompanionCoeffs,
+        vt: Numeric,
     ) -> Triples<Numeric, MAX_MOS_TRIPLES> {
         let (g_ds, g_m, g_mb) = (eval.g_ds, eval.g_m, eval.g_mb);
 
@@ -256,6 +257,34 @@ impl Mos0Bundle {
             if let Some(b) = self.b_idx() {
                 push(s, b, -g_mb);
             }
+        }
+
+        // Bulk junction diodes: same positions as their companion currents
+        // (`pairs_from` stamps -Ieq on the drain/source and +Ieq on the bulk).
+        let is = self.options.is.unwrap_or(1e-14);
+        let junction_conductance = |v: Numeric| {
+            if is > 0.0 && v > -5.0 * vt {
+                let (_, derivative) = limited_exp_with_derivative(v / vt);
+                (is / vt) * derivative
+            } else {
+                Numeric::zero()
+            }
+        };
+        let (g_bd, g_bs) = (
+            junction_conductance(eval.v_bd),
+            junction_conductance(eval.v_bs),
+        );
+        if let (Some(d), Some(b)) = (self.d_idx(), self.b_idx()) {
+            push(d, d, g_bd);
+            push(b, b, g_bd);
+            push(d, b, -g_bd);
+            push(b, d, -g_bd);
+        }
+        if let (Some(s), Some(b)) = (self.s_idx(), self.b_idx()) {
+            push(s, s, g_bs);
+            push(b, b, g_bs);
+            push(s, b, -g_bs);
+            push(b, s, -g_bs);
         }
 
         // Capacitance stamping (for AC analysis, sC becomes jωC)
@@ -493,17 +522,15 @@ impl Mos0Bundle {
         let is = opts.is.unwrap_or(1e-14);
 
         let (i_bd, g_bd) = if is > 0.0 && v_bd > -5.0 * vt {
-            let i_bd = is * (Numeric::exp((v_bd / vt).min(MAX_JUNCTION_EXPONENT)) - 1.0);
-            let g_bd = (is / vt) * Numeric::exp((v_bd / vt).min(MAX_JUNCTION_EXPONENT));
-            (i_bd, g_bd)
+            let (e, derivative) = limited_exp_with_derivative(v_bd / vt);
+            (is * (e - 1.0), (is / vt) * derivative)
         } else {
             (0.0, 0.0)
         };
 
         let (i_bs, g_bs) = if is > 0.0 && v_bs > -5.0 * vt {
-            let i_bs = is * (Numeric::exp((v_bs / vt).min(MAX_JUNCTION_EXPONENT)) - 1.0);
-            let g_bs = (is / vt) * Numeric::exp((v_bs / vt).min(MAX_JUNCTION_EXPONENT));
-            (i_bs, g_bs)
+            let (e, derivative) = limited_exp_with_derivative(v_bs / vt);
+            (is * (e - 1.0), (is / vt) * derivative)
         } else {
             (0.0, 0.0)
         };

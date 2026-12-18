@@ -1,0 +1,7 @@
+* MOS in the triode region (gate above the supply rail)
+VDD vdd 0 5
+VG g 0 5
+RD vdd d 1k
+M1 d g 0 0 NMOS
+.model NMOS NMOS (LEVEL=1 VTO=1 KP=1m)
+.op

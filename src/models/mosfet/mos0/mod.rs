@@ -14,7 +14,7 @@ use crate::frontends::spice::{ModelParams, ModelType};
 
 /// Maximum Jacobian entries of one MOSFET: 3 channel blocks x 4 plus 5
 /// capacitance blocks x 4.
-const MAX_MOS_TRIPLES: usize = 32;
+const MAX_MOS_TRIPLES: usize = 48;
 
 /// Maximum companion-current entries of one MOSFET (drain, source, gate, bulk).
 const MAX_MOS_PAIRS: usize = 16;
