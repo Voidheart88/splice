@@ -499,8 +499,13 @@ analysis method actually dispatches each stamp.
   sweep point (`Jfet0` is `NonlinearReactive` now). Verified: a
   common-source stage with CGD=2p/CGS=3p rolls off from 4.4 V at 10 Hz to
   0.10 V at 1 MHz.
-- [ ] **BJT junction capacitances** are absent from the AC stamp
-  (`bjt0/reactive.rs` header says so).
+- [x] **BJT junction capacitances** - DONE (2026-12-18): `BJTACParams`
+  carries the base-emitter (CJE + TF·gm) and base-collector (CJC)
+  capacitances and `ac_reactive_triples` stamps their jωC susceptances
+  (`Bjt0` is `NonlinearReactive`); a stamp test locks them.
+- [ ] **Bjt1 AC analysis** - `Bjt1` is rejected in AC (`bjt1_ac_error`): its
+  Gummel-Poon model needs small-signal parameters and a reactive stamp like
+  `Bjt0`.
 - [x] **PULSE voltage source from SPICE was inert**: `V1 1 0 PULSE 3 5 ...`
   parsed but yielded V(1)=0 in the OP and no branch variable - the frontend
   never created the element and its branch row was not dispatched. Fixed:

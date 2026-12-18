@@ -1,8 +1,9 @@
 //! Reactive MNA contributions of the Ebers-Moll BJT: the small-signal AC
 //! model.
 //!
-//! The AC stamp is frequency-independent today (gm, gpi, go); junction
-//! capacitances are tracked in docs/todo.md.
+//! The frequency-independent part (gm, gpi, go) is stamped once per
+//! sweep; the junction capacitances are stamped per frequency as
+//! susceptances ([`Bjt0Bundle::ac_reactive_triples`]).
 
 use super::*;
 
@@ -50,7 +51,12 @@ impl Bjt0Bundle {
             Numeric::from(1e-6) // Default small output conductance
         };
 
-        BJTACParams { gm, gpi, go }
+        BJTACParams {
+            gm,
+            gpi,
+            go,
+            ..BJTACParams::default()
+        }
     }
 
     /// Small-signal AC parameters at the operating point.
@@ -62,7 +68,18 @@ impl Bjt0Bundle {
             * (Numeric::exp((v_be / vte).min(MAX_JUNCTION_EXPONENT)) - Numeric::one());
         let i_c = options.beta * i_be;
         let i_b = i_be / options.beta;
-        self.small_signal_params(v_ce, i_c, i_b, vt)
+        let params = self.small_signal_params(v_ce, i_c, i_b, vt);
+
+        // Depletion capacitances at each junction plus the diffusion
+        // capacitance of the forward transit time.
+        let c_be = junction_capacitance(options.cje, options.vje, options.mje, v_be)
+            + options.tf.map_or_else(Numeric::zero, |tf| tf * params.gm);
+        let c_bc = junction_capacitance(options.cjc, options.vjc, options.mjc, v_be - v_ce);
+        BJTACParams {
+            c_be,
+            c_bc,
+            ..params
+        }
     }
 
     /// Returns AC small-signal triples for hybrid-π model.
@@ -96,4 +113,70 @@ impl Bjt0Bundle {
             .none(move || Triples::new(&[]))
             .build()
     }
+}
+
+impl Bjt0Bundle {
+    /// Reactive AC stamps: the junction susceptances `jωC` at the operating
+    /// point stored in AC mode.
+    pub fn ac_reactive_triples(&self, freq: Numeric) -> Triples<ComplexNumeric, 16> {
+        let params = self.ac_mode.clone().unwrap_or_default();
+        let omega = 2.0 * NUMERIC_PI * freq;
+        let susceptance = |c: Numeric| Complex::new(Numeric::zero(), omega * c);
+
+        let mut entries = Vec::new();
+        Self::push_admittance(
+            &mut entries,
+            self.b_idx(),
+            self.e_idx(),
+            susceptance(params.c_be),
+        );
+        Self::push_admittance(
+            &mut entries,
+            self.b_idx(),
+            self.c_idx(),
+            susceptance(params.c_bc),
+        );
+        Triples::new(&entries)
+    }
+
+    /// Adds an admittance between two nodes, accumulating repeated entries.
+    fn push_admittance(
+        entries: &mut Vec<(usize, usize, ComplexNumeric)>,
+        node_a: Option<usize>,
+        node_b: Option<usize>,
+        value: ComplexNumeric,
+    ) {
+        match (node_a, node_b) {
+            (Some(a), Some(b)) => {
+                accumulate(entries, a, a, value);
+                accumulate(entries, b, b, value);
+                accumulate(entries, a, b, -value);
+                accumulate(entries, b, a, -value);
+            }
+            (Some(a), None) => accumulate(entries, a, a, value),
+            (None, Some(b)) => accumulate(entries, b, b, value),
+            (None, None) => {}
+        }
+    }
+}
+
+/// Adds `value` to the entry at `(row, col)`, appending it when new.
+fn accumulate(
+    entries: &mut Vec<(usize, usize, ComplexNumeric)>,
+    row: usize,
+    col: usize,
+    value: ComplexNumeric,
+) {
+    match entries.iter_mut().find(|(r, c, _)| *r == row && *c == col) {
+        Some(entry) => entry.2 += value,
+        None => entries.push((row, col, value)),
+    }
+}
+
+/// Junction depletion capacitance at `v_junction` (0 without a zero-bias value).
+fn junction_capacitance(cj0: Option<Numeric>, vj: Numeric, m: Numeric, v_junction: Numeric) -> Numeric {
+    cj0.map_or_else(Numeric::zero, |cj0| {
+        let v_limited = v_junction.min(vj * 0.9);
+        cj0 / Numeric::powf(1.0 - v_limited / vj, m)
+    })
 }

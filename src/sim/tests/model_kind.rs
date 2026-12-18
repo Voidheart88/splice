@@ -77,7 +77,7 @@ fn test_model_kind_table() {
     assert_eq!(inductor.model_kind(), ModelKind::LinearReactive);
     assert_eq!(vsource.model_kind(), ModelKind::Linear);
     assert_eq!(diode.model_kind(), ModelKind::NonlinearReactive);
-    assert_eq!(bjt.model_kind(), ModelKind::Nonlinear);
+    assert_eq!(bjt.model_kind(), ModelKind::NonlinearReactive);
 }
 
 /// Test that an incoherent classification is rejected

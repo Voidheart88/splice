@@ -328,12 +328,14 @@ impl Element {
             | Self::ISourceStep(_)
             | Self::ISourcePulse(_) => ModelKind::LinearReactive,
             // Stamps that depend on the solution.
-            | Self::Bjt0(_)
             | Self::Bjt1(_)
             | Self::Sw(_)
             | Self::Csw(_) => ModelKind::Nonlinear,
             // Solution-dependent and frequency-dependent (junction capacitance).
-            Self::Mos0(_) | Self::Jfet0(_) | Self::Diode(_) => ModelKind::NonlinearReactive,
+            Self::Bjt0(_)
+            | Self::Mos0(_)
+            | Self::Jfet0(_)
+            | Self::Diode(_) => ModelKind::NonlinearReactive,
         }
     }
 }
@@ -683,6 +685,7 @@ impl Element {
             Self::Diode(diode) => Some(triples_to_16(diode.ac_susceptance_triples(freq))),
             Self::Jfet0(jfet) => Some(jfet.ac_reactive_triples(freq)),
             Self::Mos0(mos) => Some(mos.ac_reactive_triples(freq)),
+            Self::Bjt0(bjt) => Some(bjt.ac_reactive_triples(freq)),
             _ => None,
         }
     }

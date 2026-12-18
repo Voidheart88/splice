@@ -101,6 +101,7 @@ fn linearize_for_pattern_test(elements: &mut [Element]) {
             gm: 1e-3,
             gpi: 1e-5,
             go: 1e-6,
+            ..BJTACParams::default()
         }),
         Element::Mos0(mos) => mos.set_ac_mode(MOSFETACParams {
             gm: 1e-3,

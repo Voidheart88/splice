@@ -335,6 +335,7 @@ fn test_bjt0_ac_mode_triples() {
         gm: 0.04,   // 40 mS
         gpi: 0.001, // 1 mS
         go: 0.0001, // 0.1 mS
+        ..BJTACParams::default()
     };
     bjt.set_ac_mode(ac_params);
 
@@ -612,7 +613,12 @@ fn test_bjt0_ac_mode_exact_stamps() {
     // Given: AC mode with distinct parameters
     let (gm, gpi, go) = (0.04, 0.001, 0.0001);
     let mut bjt = bjt_all();
-    bjt.set_ac_mode(BJTACParams { gm, gpi, go });
+    bjt.set_ac_mode(BJTACParams {
+            gm,
+            gpi,
+            go,
+            ..BJTACParams::default()
+        });
 
     // When: stamped with all terminals
     let triples = bjt.triples(&[]);
@@ -637,7 +643,12 @@ fn test_bjt0_ac_mode_exact_stamps() {
         None,
         None,
     );
-    bjt_bc.set_ac_mode(BJTACParams { gm, gpi, go });
+    bjt_bc.set_ac_mode(BJTACParams {
+            gm,
+            gpi,
+            go,
+            ..BJTACParams::default()
+        });
 
     // Then: the reduced block
     let triples = bjt_bc.triples(&[]);
@@ -655,7 +666,12 @@ fn test_bjt0_ac_mode_exact_stamps() {
         None,
         None,
     );
-    bjt_be.set_ac_mode(BJTACParams { gm, gpi, go });
+    bjt_be.set_ac_mode(BJTACParams {
+            gm,
+            gpi,
+            go,
+            ..BJTACParams::default()
+        });
 
     // Then: the base/emitter block
     let triples = bjt_be.triples(&[]);
@@ -882,4 +898,44 @@ fn test_bjt0_stamp_indices_all_configurations() {
     // Given/When/Then: no terminals
     let none = Bjt0Bundle::new(Arc::from("Q1"), None, None, None, None, None);
     assert_eq!(none.stamp_indices(), None);
+}
+
+/// [Bjt0Bundle] AC reactive triples carry the junction susceptances
+///
+/// **Given** a BJT in AC mode with Cbe=2p and Cbc=1p
+/// **When** `ac_reactive_triples()` is called at 100 Hz
+/// **Then** the stamp holds jwC between base-emitter and base-collector
+#[test]
+fn test_bjt0_ac_susceptance_triples() {
+    // Given: a BJT in AC mode with junction capacitances (B=0, C=1, E=2)
+    let mut bjt = Bjt0Bundle::new(
+        Arc::from("BJT0".to_string()),
+        Some(var("B", 0)),
+        Some(var("C", 1)),
+        Some(var("E", 2)),
+        None,
+        None,
+    );
+    bjt.set_ac_mode(BJTACParams {
+        c_be: 2e-12,
+        c_bc: 1e-12,
+        ..BJTACParams::default()
+    });
+
+    // When: the reactive AC stamp is built
+    let entries = bjt.ac_reactive_triples(100.0).as_slice().to_vec();
+
+    // Then: each capacitance stamps its susceptance between the terminals
+    // (the base diagonal accumulates both).
+    let omega = 2.0 * crate::spot::NUMERIC_PI * 100.0;
+    let c_be = num::Complex::new(0.0, omega * 2e-12);
+    let c_bc = num::Complex::new(0.0, omega * 1e-12);
+    assert!(
+        entries.contains(&(0, 0, c_be + c_bc)),
+        "base diagonal (Cbe + Cbc): {entries:?}"
+    );
+    assert!(entries.contains(&(2, 2, c_be)), "Cbe on the emitter: {entries:?}");
+    assert!(entries.contains(&(0, 2, -c_be)), "Cbe base-emitter: {entries:?}");
+    assert!(entries.contains(&(1, 1, c_bc)), "Cbc on the collector: {entries:?}");
+    assert!(entries.contains(&(0, 1, -c_bc)), "Cbc base-collector: {entries:?}");
 }
