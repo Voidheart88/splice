@@ -485,10 +485,11 @@ impl Element {
     /// Returns the constant pairs of the element, if applicable.
     pub(crate) fn get_constant_pairs(&self) -> Option<Pairs<Numeric, 2>> {
         match self {
-            Self::VSourceSin(ele) => Some(ele.pairs(None)),
+            // Time-dependent sources provide their DC/initial value through
+            // the time-variant path (`time = None`); stamping it here too
+            // would count it twice in the operating point.
             Self::VSource(ele) => Some(ele.pairs()),
             Self::ISource(ele) => Some(ele.pairs()),
-            Self::ISourcePulse(ele) => Some(ele.pairs()),
             _ => None,
         }
     }

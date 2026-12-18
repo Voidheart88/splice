@@ -1741,9 +1741,9 @@ fn test_get_constant_pairs_isource_pulse_strong() {
     );
 
     let pairs = isource_pulse.get_constant_pairs();
-    assert!(pairs.is_some());
-    let pairs = pairs.expect("element pairs");
-    assert_eq!(pairs.len(), 2);
+    // Time-dependent sources provide their DC/initial value through the
+    // time-variant path (`pairs_at_time(None)`), never as a constant pair.
+    assert!(pairs.is_none());
 }
 
 /// [Element] Inductor stamps four time-variant triples

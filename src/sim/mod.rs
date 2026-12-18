@@ -293,7 +293,7 @@ impl<SO: Solver> Simulator<SO> {
         let dc = CompanionCoeffs::dc();
         self.reactive_elements()
             .filter_map(|ele| ele.get_time_variant_stamps(None, &dc))
-            .for_each(|stamps| system.stamp_a_entries(stamps.triples()));
+            .for_each(|stamps| Self::stamp_stamps(system, &stamps));
     }
 
     /// Elements whose model has frequency/time-dependent stamps.
