@@ -25,6 +25,9 @@ MARKER_PATTERN = re.compile(r"\b(?:TODO|FIXME|XXX|HACK)\b")
 # Suppression attributes hide upstream work. `unsafe_code` is the accepted
 # exception (the counting allocator in the tests needs `unsafe impl GlobalAlloc`).
 SUPPRESSION_PATTERN = re.compile(r"#!?\[\s*(?:allow|expect)\(([^)]*)\)\]")
+# Inline test modules belong in tests.rs or under a tests/ folder, not in
+# production code files (`mod tests;` declaring an external file is fine).
+INLINE_TESTS_PATTERN = re.compile(r"^\s*(?:pub(?:\s*\([^)]*\))?\s+)?mod\s+tests\s*\{")
 
 
 def unaccepted_suppressions(code: str) -> Iterator[str]:
@@ -33,6 +36,11 @@ def unaccepted_suppressions(code: str) -> Iterator[str]:
         lints = [lint.strip() for lint in match.group(1).split(",")]
         if any(lint and lint != "unsafe_code" for lint in lints):
             yield match.group(0)
+
+
+def inline_tests_allowed(path: Path) -> bool:
+    """Inline `mod tests` is allowed in tests.rs and under a tests/ folder."""
+    return path.name == "tests.rs" or "tests" in path.parts
 
 
 @dataclass(frozen=True)
@@ -71,6 +79,8 @@ def iter_line_findings(path: Path, raw_line: str, line_no: int) -> Iterator[Find
         yield Finding(
             path=path, line_no=line_no, kind="underscore-binding", line=stripped
         )
+    if INLINE_TESTS_PATTERN.search(code) and not inline_tests_allowed(path):
+        yield Finding(path=path, line_no=line_no, kind="inline-tests", line=stripped)
     if next(unaccepted_suppressions(code), None) is not None:
         yield Finding(path=path, line_no=line_no, kind="suppression", line=stripped)
 
@@ -108,6 +118,7 @@ def summarize_findings(findings: Iterable[Finding]) -> dict[str, int]:
         "deep-indent": 0,
         "underscore-binding": 0,
         "marker": 0,
+        "inline-tests": 0,
         "suppression": 0,
     }
     for finding in findings:
@@ -143,6 +154,7 @@ def main() -> int:
         f"deep-indent={summary['deep-indent']}, "
         f"underscore-bindings={summary['underscore-binding']}, "
         f"markers={summary['marker']}, "
+        f"inline-tests={summary['inline-tests']}, "
         f"suppressions={summary['suppression']}, "
         f"total={len(findings)}"
     )

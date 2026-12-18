@@ -10,7 +10,7 @@ exercised recently - check before relying on it. Last reviewed 2026-12-16.
 
 | Script | Purpose | Status |
 |---|---|---|
-| `ci.py` | Local CI/quality gates: no for-loops, deep indentation, underscore-prefixed bindings, TODO/FIXME markers | active |
+| `ci.py` | Local CI/quality gates: no for-loops, deep indentation, underscore-prefixed bindings, TODO/FIXME markers, inline `mod tests` outside test files | active |
 | `spice_common/` | Shared helpers for the comparison scripts: binary discovery (splice/ngspice), timed subprocess runs, Splice CSV / ngspice table parsing | active |
 | `e12_ladder_bench.py` | Homogeneous RD ladder benchmark vs ngspice, E12 section counts 10..1M, best of 5, writes the SVG diagram to `reports/` | active |
 | `ngspice_correctness.py` | Correctness suite vs ngspice as golden reference (OP + transient), compares node voltages; aligns ngspice defaults (27 C, rshunt) | active |
