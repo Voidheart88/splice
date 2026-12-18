@@ -208,20 +208,13 @@ async fn benchmark_solver(&self, circuit: String, solvers: Vec<SolverType>) -> P
 
 ### Tasks
 
-#### Phase 1: MCP Client (Week 1-2)
-- [ ] Add `mcp-client` dependency to Splice
-- [ ] Implement connectors for:
-  - [ ] `mcp-ltspice` (ngspice backend)
-  - [ ] `breadboardhub` (HTTP transport)
-- [ ] Create comparison tools:
-  - [ ] `compare_accuracy(circuit, analysis)` → SSE report
-  - [ ] `compare_performance(circuit)` → timing comparison
-- [ ] Test with existing benchmark circuits (ladder_*.cir, rc_transient_test.cir)
+#### Phase 1: MCP Client - SCRAPPED (2026-12-18)
+Splice is a standalone client for the local host; network use is served via
+`splice serve`. Splice does not consume other MCP servers.
 
 #### Phase 2: MCP Server (Week 3-4)
 - [x] MCP server as the `splice mcp` subcommand (stdio JSON-RPC, hand-rolled,
       no async runtime) - `src/mcp/`
-- [ ] HTTP transport
 - [x] Expose the simulation session as tools:
   - [x] `load_circuit(netlist)` - clear state and load an inline netlist
   - [x] `run_simulation(solver?)` - run every analysis of the deck
@@ -246,8 +239,7 @@ async fn benchmark_solver(&self, circuit: String, solvers: Vec<SolverType>) -> P
 - [ ] Publish comparison reports (Splice vs LTspice vs ngspice)
 
 ### Dependencies
-- `mcp-server` crate (Rust MCP SDK)
-- `mcp-client` crate (for consuming other MCP servers)
+- Hand-rolled JSON-RPC over stdio (no MCP SDK, no async runtime)
 - Existing Splice infrastructure:
   - `bench_prelude.rs` (analytical solutions)
   - `benches/error.rs` (SSE computation)
