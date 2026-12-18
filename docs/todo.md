@@ -650,11 +650,11 @@ instead of in the code:
 - [x] **AC small-signal extraction belongs to the model** - DONE
   (2026-12-18): each bundle now owns `ac_params` (`DiodeBundle`/`Bjt0Bundle`/
   `Mos0Bundle`/`Jfet0Bundle`); `src/sim/ac.rs` only dispatches.
-- [ ] **main pipeline into-style** - `src/main.rs`: `frontend.simulation()`
-  could also be a `try_into`; `prepare_simulation` violates the into-style,
-  use types for this.
-- [ ] **Network port configurability** - `src/network/mod.rs`: make the
-  port changeable (environment variables?).
+- [x] **main pipeline into-style** - STALE (2026-12-18): `prepare_simulation`
+  is gone from production code and the runner already converts with
+  `try_into` (`let simulation: Simulation = frontend.try_into()?`).
+- [x] **Network port configurability** - DONE: the address comes from
+  `SPLICE_NETWORK_ADDR` (default `0.0.0.0:8080`).
 - [x] **Qualified use in AC params** - DONE: `src/sim/ac.rs` imports
   `total_capacitance` through a qualified `use` instead of the inline
   `crate::models::diode::` path.
@@ -668,9 +668,9 @@ instead of in the code:
 - [x] **newton_profiling necessity** - RESOLVED (2026-12-18): the module is
   production code, now behind the opt-in `profiling` feature so the default
   binary carries none of it.
-- [ ] **Numeric conversion helpers at the plot boundary** -
-  `src/backends/plot.rs`: wrap the Numeric type or add generic helpers
-  for the f64 conversions the plotters crate forces at this boundary.
+- [x] **Numeric conversion helpers at the plot boundary** - MOOT:
+  `Numeric` is `f64`, so the plotters boundary needs no conversion; the only
+  cast left is the x-axis index (`usize as f64`).
 
 # Working again (fixed 2026-12-15):
 test/diode_ac_simple.cir and test/zener_diode_test.cir now simulate
