@@ -273,7 +273,7 @@ fn test_load_invalid_netlist_is_a_tool_error() {
     // Then: the error result carries the parser message
     assert_eq!(response["result"]["isError"], true);
     assert!(
-        first_text(&response).to_lowercase().contains("no elements"),
+        first_text(&response).to_lowercase().contains("parse"),
         "message: {}",
         first_text(&response)
     );

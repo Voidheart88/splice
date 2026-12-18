@@ -197,11 +197,19 @@ impl LoadedCircuit {
 
 /// Parse an inline netlist: SPICE first, ngspice dialect as fallback.
 fn parse_netlist(netlist: &str) -> Result<Simulation, String> {
-    SpiceFrontend::parse_spice_code_at(netlist, "")
-        .or_else(|spice_error| {
-            NgspiceFrontend::parse_ngspice_code_at(netlist, "").map_err(|_| spice_error)
-        })
-        .map_err(|error| error.to_string())
+    match SpiceFrontend::parse_spice_code_at(netlist, "") {
+        Ok(simulation) => Ok(simulation),
+        Err(spice_error) => {
+            let simulation = NgspiceFrontend::parse_ngspice_code_at(netlist, "")
+                .map_err(|_| spice_error.to_string())?;
+            // The ngspice dialect treats the first line as a title, so junk
+            // often parses as an empty deck: report the SPICE error instead.
+            if simulation.elements.is_empty() {
+                return Err(spice_error.to_string());
+            }
+            Ok(simulation)
+        }
+    }
 }
 
 /// Run the netlist with the chosen solver and prepare the backend output.
