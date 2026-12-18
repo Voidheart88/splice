@@ -299,7 +299,18 @@ impl DiodeBundle {
     ///
     /// Admittance: Y = G + jωC
     /// where G is small-signal conductance and C is junction + diffusion capacitance.
-    pub fn ac_triples(&self, freq: Numeric) -> Triples<ComplexNumeric, 4> {
+    /// Frequency-independent AC conductance stamp (`G`).
+    pub fn ac_conductance_triples(&self) -> Triples<ComplexNumeric, 4> {
+        use num::Complex;
+
+        self.ac_mode.as_ref().map_or_else(
+            || Triples::new(&[]),
+            |params| self.stamp_ac_admittance(Complex::new(params.g, Numeric::zero())),
+        )
+    }
+
+    /// Frequency-dependent AC susceptance stamp (`jωC`).
+    pub fn ac_susceptance_triples(&self, freq: Numeric) -> Triples<ComplexNumeric, 4> {
         use num::Complex;
 
         self.ac_mode.as_ref().map_or_else(
@@ -308,11 +319,7 @@ impl DiodeBundle {
                 let pi: Numeric = FloatConst::PI();
                 let omega = Numeric::from(2.0) * pi * freq;
                 let susceptance = omega * params.c; // B = ωC
-
-                // Complex admittance Y = G + jB
-                let y = Complex::new(params.g, susceptance);
-
-                self.stamp_ac_admittance(y)
+                self.stamp_ac_admittance(Complex::new(Numeric::zero(), susceptance))
             },
         )
     }

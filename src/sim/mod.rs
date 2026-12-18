@@ -382,43 +382,46 @@ impl<SO: Solver> Simulator<SO> {
             .for_each(|stamps| Self::stamp_stamps(system, &stamps));
     }
 
-    /// Assemble the transient base (constant + time-variant) for one timestep
-    /// into `system`.
-    pub(crate) fn assemble_tran_base_into(
-        &self,
-        coeffs: &CompanionCoeffs,
-        time: &Numeric,
-        system: &mut LinearSystem,
-    ) {
-        self.assemble_constant_into(system);
-        self.stamp_time_variant(coeffs, time, system);
-    }
-
-    /// Assemble the AC system at a frequency into `system`
-    /// (elements are linearized).
-    pub(crate) fn assemble_ac_into(&self, freq: Numeric, system: &mut LinearSystem) {
+    /// Assemble the frequency-independent AC system into `system`.
+    ///
+    /// The reactive entries are stamped on top per sweep point with
+    /// [`Self::stamp_ac_reactive`], so the base is assembled once per sweep.
+    pub(crate) fn assemble_ac_into(&self, system: &mut LinearSystem) {
         system.reset(self.vars.len());
         self.stamp_triples(
             system,
-            |ele| ele.get_ac_triples(freq),
+            Element::get_ac_constant_triples,
             |sys, t| {
                 sys.stamp_cplx_a(t);
             },
         );
         self.stamp_pairs(
             system,
-            |ele| ele.get_ac_pairs(freq),
+            Element::get_ac_pairs,
             |sys, p| {
                 sys.stamp_cplx_b(p);
             },
         );
     }
 
+    /// Stamp the reactive AC entries of one frequency on top of the base.
+    pub(crate) fn stamp_ac_reactive(&self, freq: Numeric, system: &mut LinearSystem) {
+        self.reactive_elements()
+            .filter_map(|ele| ele.get_ac_reactive_triples(freq))
+            .for_each(|triples| {
+                triples
+                    .as_slice()
+                    .iter()
+                    .for_each(|&entry| system.stamp_cplx_a(entry));
+            });
+    }
+
     /// Assemble the AC system at a frequency (elements are linearized).
     #[cfg(test)]
     pub(crate) fn assemble_ac(&self, freq: Numeric) -> LinearSystem {
         let mut system = LinearSystem::new(self.vars.len());
-        self.assemble_ac_into(freq, &mut system);
+        self.assemble_ac_into(&mut system);
+        self.stamp_ac_reactive(freq, &mut system);
         system
     }
 

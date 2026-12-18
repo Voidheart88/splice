@@ -79,13 +79,18 @@ impl<SO: Solver> Simulator<SO> {
 
         info!("Run AC analysis on linearized circuit");
 
-        // Reuse one linear system across all frequency points.
+        // Reuse one linear system across all frequency points: the
+        // frequency-independent base is assembled once, only the reactive
+        // entries are stamped per point.
         let mut system = LinearSystem::new(self.vars.len());
+        self.assemble_ac_into(&mut system);
+        let base = system.mark();
         freqs
             .into_iter()
             .map(|freq| {
-                self.assemble_ac_into(freq, &mut system);
+                self.stamp_ac_reactive(freq, &mut system);
                 let x_new = self.solver.solve_cplx(&system)?.to_vec();
+                system.truncate(base);
                 Ok((freq, Self::add_complex_var_name(x_new)))
             })
             .collect()

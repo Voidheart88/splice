@@ -6,6 +6,7 @@ use crate::sim::SimulatorError;
 use crate::sim::integration::CompanionCoeffs;
 use crate::sim::newton_armijo::{ArmijoParameters, NewtonArmijo, NewtonWorkspace};
 use crate::sim::simulation_result::Sim;
+use crate::solver::system::SystemMark;
 use crate::solver::{LinearSystem, Solver};
 use crate::spot::*;
 use num::Zero;
@@ -16,8 +17,10 @@ type TranStepResult = (Vec<Numeric>, Vec<(Numeric, Vec<(usize, Numeric)>)>);
 
 /// Reused buffers across transient timesteps.
 struct TranWorkspace {
-    /// Base linear system (constant + time-variant stamps).
+    /// Base linear system: constant stamps once, time-variant stamps per step.
     base: LinearSystem,
+    /// Mark after the constant stamps, so a step only appends its own.
+    constant_mark: SystemMark,
     /// Newton iteration buffers.
     newton: NewtonWorkspace,
 }
@@ -27,6 +30,7 @@ impl TranWorkspace {
     fn new(vars: usize) -> Self {
         Self {
             base: LinearSystem::new(vars),
+            constant_mark: (0, 0, 0, 0),
             newton: NewtonWorkspace::new(vars),
         }
     }
@@ -64,6 +68,10 @@ impl<SO: Solver> TranSimulation<SO> for Simulator<SO> {
         // Start at the first timestep (t=0 is already stored as the OP initial condition).
         let tstop_val = *tstop;
         let mut workspace = TranWorkspace::new(self.vars.len());
+        // The constant part of the system never changes: assemble it once and
+        // append only time-variant stamps per timestep.
+        self.assemble_constant_into(&mut workspace.base);
+        workspace.constant_mark = workspace.base.mark();
         let final_state = successors(Some(initial_timestep), |&t| {
             let next = t + initial_timestep;
             if next <= tstop_val { Some(next) } else { None }
@@ -103,9 +111,10 @@ impl<SO: Solver> Simulator<SO> {
         // Precompute companion-model coefficients once per timestep
         let coeffs = CompanionCoeffs::for_method(&integration_method, current_timestep);
 
-        // Base system for this timestep: constant + time-variant stamps,
-        // assembled into a buffer reused across timesteps.
-        self.assemble_tran_base_into(&coeffs, &t, &mut workspace.base);
+        // Base system for this timestep: reuse the constant stamps and append
+        // the time-variant ones.
+        workspace.base.truncate(workspace.constant_mark);
+        self.stamp_time_variant(&coeffs, &t, &mut workspace.base);
         let mark = workspace.base.mark();
 
         let x_current = if self.has_nonlinear_elements() {

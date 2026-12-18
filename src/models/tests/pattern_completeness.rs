@@ -220,10 +220,14 @@ fn assert_ac_pattern_covers_stamps(element: &Element, freq: Numeric) {
         .map(|indices| indices.into_iter().collect())
         .unwrap_or_default();
 
-    let Some(triples) = element.get_ac_triples(freq) else {
-        return;
-    };
-    triples.as_slice().iter().for_each(|&(row, col, _)| {
+    let stamps: Vec<(usize, usize)> = element
+        .get_ac_constant_triples()
+        .into_iter()
+        .chain(element.get_ac_reactive_triples(freq))
+        .flat_map(|triples| triples.as_slice().to_vec())
+        .map(|(row, col, _)| (row, col))
+        .collect();
+    stamps.iter().for_each(|&(row, col)| {
         assert!(
             declared.contains(&(row, col)),
             "{}: AC stamp at ({row}, {col}) at {freq} Hz is missing \
@@ -256,15 +260,25 @@ fn test_diode_ac_mode_pattern_covers_stamps() {
         .unwrap_or_default();
 
     [1.0, 1e6].iter().for_each(|&freq| {
-        let triples = element.get_ac_triples(freq).expect("diode AC triples");
-        assert!(!triples.is_empty(), "AC-mode diode must stamp admittance");
-        triples.as_slice().iter().for_each(|&(row, col, _)| {
-            assert!(
-                declared.contains(&(row, col)),
-                "AC-mode diode stamp at ({row}, {col}) at {freq} Hz is missing \
-                 from the complex pattern {declared:?}"
-            );
-        });
+        let parts = [
+            element.get_ac_constant_triples(),
+            element.get_ac_reactive_triples(freq),
+        ];
+        assert!(
+            parts.iter().any(Option::is_some),
+            "AC-mode diode must stamp admittance"
+        );
+        parts
+            .iter()
+            .flatten()
+            .flat_map(|triples| triples.as_slice())
+            .for_each(|&(row, col, _)| {
+                assert!(
+                    declared.contains(&(row, col)),
+                    "AC-mode diode stamp at ({row}, {col}) at {freq} Hz is missing \
+                     from the complex pattern {declared:?}"
+                );
+            });
     });
 }
 
