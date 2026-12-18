@@ -607,21 +607,17 @@ rejects new markers, so open work is tracked here instead.
   plus the history current of the previous solution (`MAX_STAMP_PAIRS`
   4 -> 16 for the five history pairs). The bulk-drain capacitance also
   stopped evaluating `v_bs` in place of `v_bd`; a stamp test locks it.
-- [ ] **MOS switching transient does not converge** - a pulse-driven
-  common-source stage (gate PULSE 0-5 V, 1 ns edges, RD 2.2k, 1 us steps)
-  hits the 1000-iteration cap. The drain-voltage overshoot above the supply
-  was a stamping bug, fixed in `3c3cd85` (the channel terms were dropped
-  when the source was grounded, so the Newton fixed point was not a KCL
-  solution). Remaining: the triode/saturation transition is now smoothed
-  (soft-clamped v_ds, so the Jacobian does not collapse at the boundary),
-  which moves the iterate from wild 10 V region flips to a ~1e-3 limit
-  cycle around the true solution - still above the convergence tolerance.
-  The MOS Jacobian is now numerically exact and locked by a test
-  (`c19dc82`: the smoothing sigmoid was inverted, `1/(1+e^u)` instead of
-  `e^u/(1+e^u)`). Remaining: the TRAN step of the strongly-driven MOS
-  diverges again (the gate voltage is dragged far past its source while the
-  limiter caps every step at ~0.15 V) - the Newton direction in that step is
-  still wrong, likely a companion/stamp issue specific to the transient base.
+- [x] **MOS switching transient does not converge** - FIXED (2026-12-18).
+  Root cause: the intrinsic capacitance was fabricated from the
+  transconductance parameter (`cox_total = kp`, taken as farads), giving
+  ~0.7 mF - the transient companion then dominated every row. With no TOX in
+  the model the intrinsic terms are zero now (real oxide capacitances are
+  tracked in the model-parity backlog). Along the way the MOS
+  grounded-terminal stamps were fixed (`3c3cd85`), the triode/saturation
+  transition was smoothed with an inverted sigmoid corrected (`c19dc82`) and
+  the Jacobian is locked by a numerical-differentiation test. The switching
+  deck now runs: drain 10 V (off) -> 1.18 V (on) -> 10 V (off), and
+  `mosfet_switch.cir` joins the corpus.
 - [ ] **Cache/branch-friendly model evaluation** - make `nonlinear_stamps`
   itself cheaper: branch-light code in the bias regions, data layout that
   keeps the hot values together, and reorder elements (group by model type

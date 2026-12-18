@@ -70,8 +70,8 @@ impl Mos0Bundle {
     /// - Intrinsic capacitances (from channel charge)
     pub fn capacitances(
         &self,
-        v_gs: Numeric,
-        v_gd: Numeric,
+        _: Numeric,
+        _: Numeric,
         v_bd: Numeric,
         v_bs: Numeric,
     ) -> (Numeric, Numeric, Numeric, Numeric, Numeric) {
@@ -90,30 +90,11 @@ impl Mos0Bundle {
             .cbs
             .map_or(0.0, |cj0| junction_capacitance(v_bs, cj0, opts.pb, opts.mj));
 
-        // Intrinsic capacitances (simplified model based on operating region)
-        let v_th = opts.gamma.map_or(opts.vt0, |gamma| {
-            let phi = opts.phi;
-            let sqrt_phi = phi.sqrt();
-            let sqrt_phi_vbs = (phi - v_bs).max(0.01).sqrt();
-            gamma.mul_add(sqrt_phi_vbs - sqrt_phi, opts.vt0)
-        });
-
-        let v_gs_eff = v_gs - v_th;
-        let v_ds = v_gs - v_gd;
-
-        // Intrinsic capacitances depend on operating region
-        let (cgs_intrinsic, cgd_intrinsic) = if v_gs_eff <= 0.0 {
-            // Cutoff: no channel
-            (0.0, 0.0)
-        } else if v_ds < v_gs_eff && v_ds > 0.0 {
-            // Triode: symmetric channel
-            let cox_total = 0.5 * opts.kp; // Simplified oxide capacitance
-            (cox_total, cox_total)
-        } else {
-            // Saturation: channel pinched off at drain
-            let cox_total = opts.kp; // Simplified oxide capacitance
-            (2.0 * cox_total / 3.0, 0.0)
-        };
+        // Intrinsic (channel) capacitances need the oxide thickness and the
+        // mobility; `Mos0Options` has no TOX yet, so they are not modeled
+        // (tracked in docs/todo.md). Using `kp` as a capacitance would give
+        // millifarad-scale values and destroy the transient.
+        let (cgs_intrinsic, cgd_intrinsic): (Numeric, Numeric) = (0.0, 0.0);
 
         // Total capacitances
         let cgs = cgs_overlap + cgs_intrinsic;

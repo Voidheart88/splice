@@ -1,0 +1,8 @@
+* MOSFET common-source switching transient
+VDD vdd 0 10
+VIN in 0 PULSE 0 5 0 1e-9 1e-9 10e-6 20e-6
+RG in g 100
+RD vdd d 2.2k
+M1 d g 0 0 NMOS
+.model NMOS NMOS (VTO=1 KP=1m)
+.tran 1u 40u
