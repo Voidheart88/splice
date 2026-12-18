@@ -83,12 +83,13 @@ impl Mos0Bundle {
         let cgb_overlap = overlap_capacitance(opts.cgbo, 1.0);
 
         // Junction capacitances
+        let sign = opts.channel.sign();
         let cbd = opts
             .cbd
-            .map_or(0.0, |cj0| junction_capacitance(v_bd, cj0, opts.pb, opts.mj));
+            .map_or(0.0, |cj0| junction_capacitance(v_bd * sign, cj0, opts.pb, opts.mj));
         let cbs = opts
             .cbs
-            .map_or(0.0, |cj0| junction_capacitance(v_bs, cj0, opts.pb, opts.mj));
+            .map_or(0.0, |cj0| junction_capacitance(v_bs * sign, cj0, opts.pb, opts.mj));
 
         // Intrinsic channel capacitances (Meyer model): they need the oxide
         // capacitance, known only with a gate oxide thickness.
@@ -294,6 +295,7 @@ impl Mos0Bundle {
         // Bulk junction diodes: same positions as their companion currents
         // (`pairs_from` stamps -Ieq on the drain/source and +Ieq on the bulk).
         let is = self.options.is.unwrap_or(1e-14);
+        let sign = self.options.channel.sign();
         let junction_conductance = |v: Numeric| {
             if is > 0.0 && v > -5.0 * vt {
                 let (_, derivative) = limited_exp_with_derivative(v / vt);
@@ -303,8 +305,8 @@ impl Mos0Bundle {
             }
         };
         let (g_bd, g_bs) = (
-            junction_conductance(eval.v_bd),
-            junction_conductance(eval.v_bs),
+            junction_conductance(eval.v_bd * sign),
+            junction_conductance(eval.v_bs * sign),
         );
         if let (Some(d), Some(b)) = (self.d_idx(), self.b_idx()) {
             push(d, d, g_bd);
@@ -553,26 +555,30 @@ impl Mos0Bundle {
         let (v_bs, v_bd) = (eval.v_bs, eval.v_bd);
         let (i_ds, g_ds, g_m, g_mb) = (eval.i_ds, eval.g_ds, eval.g_m, eval.g_mb);
 
-        // Junction diode currents (bulk-drain and bulk-source)
+        // Junction diode currents (bulk-drain and bulk-source). The junction
+        // orientation follows the channel type: the effective voltage is
+        // positive when the junction conducts.
         let is = opts.is.unwrap_or(1e-14);
+        let sign = self.options.channel.sign();
+        let (v_bd_j, v_bs_j) = (v_bd * sign, v_bs * sign);
 
-        let (i_bd, g_bd) = if is > 0.0 && v_bd > -5.0 * vt {
-            let (e, derivative) = limited_exp_with_derivative(v_bd / vt);
+        let (i_bd, g_bd) = if is > 0.0 && v_bd_j > -5.0 * vt {
+            let (e, derivative) = limited_exp_with_derivative(v_bd_j / vt);
             (is * (e - 1.0), (is / vt) * derivative)
         } else {
             (0.0, 0.0)
         };
 
-        let (i_bs, g_bs) = if is > 0.0 && v_bs > -5.0 * vt {
-            let (e, derivative) = limited_exp_with_derivative(v_bs / vt);
+        let (i_bs, g_bs) = if is > 0.0 && v_bs_j > -5.0 * vt {
+            let (e, derivative) = limited_exp_with_derivative(v_bs_j / vt);
             (is * (e - 1.0), (is / vt) * derivative)
         } else {
             (0.0, 0.0)
         };
 
-        // NR companion currents for junctions: Ieq = I - G×V
-        let ieq_bd = Numeric::mul_add(g_bd, -v_bd, i_bd);
-        let ieq_bs = Numeric::mul_add(g_bs, -v_bs, i_bs);
+        // NR companion currents for junctions: Ieq = sign*(I - G*V_j)
+        let ieq_bd = sign * Numeric::mul_add(g_bd, -v_bd_j, i_bd);
+        let ieq_bs = sign * Numeric::mul_add(g_bs, -v_bs_j, i_bs);
 
         // Capacitance companion currents are handled in transient analysis
         // For DC operating point, capacitances are open circuits (no current)
