@@ -287,11 +287,16 @@ Goal: the MOS results match ngspice per node with
 CI cannot depend on it.
 
 ### Phase 0 - repeatable harness
-- [ ] `scripts/mos_ngspice_compare.py`: run a deck through both simulators,
-  parse the node results and compare them per analysis with the tolerance
-  above (TRAN: interpolate ngspice onto Splice's time grid).
-- [ ] An ignored test that drives the script when ngspice is installed.
-- [ ] Baseline over the MOS corpus decks; record the failing nodes.
+- [x] `scripts/mos_ngspice_compare.py`: runs a deck through both simulators,
+  splits it per analysis, compares node results with the tolerance above
+  (OP/DC/AC tables, TRAN interpolated onto Splice's time grid).
+- [x] Ignored test `tests::ngspice_compare::test_mos_corpus_matches_ngspice`
+  drives the script (skips when ngspice is missing).
+- [x] Baseline (2026-12-18, debug binary): both MOS corpus decks pass -
+  `mosfet_switch.cir` TRAN worst V(d) abs_err 1.27e-7,
+  `test_dc_mosfet.cir` DC worst V(3) abs_err 1e-7. `test_dc_mosfet.cir` was
+  made explicit (title, model name, bulk node, VTO/KP matching Splice's
+  defaults) so ngspice can read it.
 
 ### Phase 1 - LEVEL 1 accuracy
 - [ ] Match ngspice's LEVEL 1 equations exactly: body effect, `LAMBDA`,
