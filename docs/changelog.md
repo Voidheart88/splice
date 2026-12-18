@@ -2,6 +2,24 @@
 
 All notable changes to Splice will be documented in this file.
 
+## [0.7.1] - 2026-12-18
+
+### Added
+- **Bjt1 AC small-signal support**: hybrid-π parameters from the Gummel-Poon derivatives; the stamp is shared with Bjt0 at family level.
+- **Junction capacitances in AC**: BJT (`CJE` + `TF·gm`, `CJC`), JFET gate capacitances and MOS capacitances stamp their `jωC` susceptances per sweep point.
+- **Transient capacitance companions** for diode and MOS: `C/dt` plus the history current of the previous solution.
+- **`profiling` Cargo feature**: the Newton profiler is compiled in only on demand.
+- Module-level documentation for every `sim` module; ci.py rejects inline `mod tests` outside test files.
+
+### Fixed
+- **DC companion category dropped its pairs**: a STEP source had 0 V in the operating point instead of its initial value; `VSourceSin`/`ISourcePulse` no longer provide their DC value twice.
+- **Waveform voltage sources in AC** were singular; the PULSE voltage source is now wired from SPICE.
+- **Transient time base**: no point beyond `tstop`, the requested `tstep` is the initial step, and the companion coefficients match the actual step (the adaptive controller now sees a real error estimate).
+- **JFET channel stamps**: the Jacobian is the exact derivative of the terminal currents; `jfet_amp.cir` converges again and moved back into the corpus.
+- **MOS channel stamps** for grounded terminals (the OP was not a KCL solution), the triode/saturation smoothing sigmoid, and the intrinsic capacitance (no longer fabricated from `kp` - it produced ~0.7 mF and broke transients).
+- **MOS bulk-drain capacitance** evaluated `v_bs` instead of `v_bd`.
+- **DC sweep**: each point warm-starts from the previous solution (diode_simple_test, 151 points: 2138 -> 606 Newton iterations).
+
 ## [0.7.0] - 2026-12-18
 
 ### Added
