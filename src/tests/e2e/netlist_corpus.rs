@@ -12,9 +12,13 @@ use crate::sim::simulation_result::SimulationResults;
 /// Python benchmark scripts, not run here).
 const NETLISTS: &str = "src/tests/e2e/netlists";
 
-/// Sorted `.cir` files of one corpus folder.
+/// Sorted `.cir` files of one corpus folder (empty when the folder is gone).
 fn cir_files(folder: &str) -> Vec<PathBuf> {
-    let mut files: Vec<PathBuf> = std::fs::read_dir(Path::new(NETLISTS).join(folder))
+    let dir = Path::new(NETLISTS).join(folder);
+    if !dir.exists() {
+        return Vec::new();
+    }
+    let mut files: Vec<PathBuf> = std::fs::read_dir(dir)
         .expect("corpus folder")
         .filter_map(Result::ok)
         .map(|entry| entry.path())
@@ -61,15 +65,15 @@ fn test_netlist_corpus_end_to_end() {
 /// **Given** every netlist in `netlists/known_failing/`
 /// **When** each is simulated
 /// **Then** it fails today - this test starts failing once a bug is fixed,
-/// forcing the file to be moved back into the corpus
+/// forcing the file to be moved back into the corpus. An empty folder means
+/// every documented failure was fixed.
 #[test]
 #[ignore = "known bugs: run with --ignored to see the documented failures"]
 fn test_known_failing_netlists() {
     let files = cir_files("known_failing");
-    assert!(
-        !files.is_empty(),
-        "no netlists found in netlists/known_failing/"
-    );
+    if files.is_empty() {
+        return;
+    }
 
     files.iter().for_each(|path| {
         let code = std::fs::read_to_string(path).expect("read netlist");

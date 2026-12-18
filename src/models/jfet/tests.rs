@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::models::{Unit, Variable};
+use crate::spot::UT;
 use num::Complex;
 use std::sync::Arc;
 
@@ -105,16 +106,17 @@ fn test_njf_saturation() {
 
 /// [JFET] P-channel is in cutoff above the threshold
 ///
-/// **Given** a P-JFET with Vto=2, Vd=0, Vg=3 and Vs=0
+/// **Given** a P-JFET with Vto=2, Vd=3, Vg=3 and Vs=0 (gate-drain junction at 0 V)
 /// **When** `pairs()` is evaluated
-/// **Then** the drain current is ~0 (only the gate diode may conduct)
+/// **Then** the drain current is ~0 - the channel is cut off and only the
+/// gate-source diode conducts (on the gate row)
 #[test]
 fn test_pjf_cutoff() {
     let mut jfet = create_test_jfet(ChannelType::PChannel);
     // PJF has opposite polarity
     jfet.options.vto = 2.0;
 
-    let x_vec = vec![0.0, 3.0, 0.0]; // Vd=0, Vg=3 (above Vto for PJF), Vs=0
+    let x_vec = vec![3.0, 3.0, 0.0]; // Vd=3, Vg=3 (above Vto for PJF), Vs=0
 
     let pairs = jfet.pairs(&x_vec);
     let pairs_slice = pairs.as_slice();
@@ -127,7 +129,7 @@ fn test_pjf_cutoff() {
         .map(|(_, i)| *i)
         .unwrap_or(0.0);
     assert!(
-        i_d.abs() < 1e-12,
+        i_d.abs() < 1e-11,
         "PJF channel should be in cutoff (i_d={})",
         i_d
     );
@@ -282,5 +284,77 @@ fn test_jfet0_ac_triples() {
     assert!(
         entries.contains(&(0, 0, Complex::new(1e-5, 0.0))),
         "gds on the drain: {entries:?}"
+    );
+}
+
+/// [Jfet0Bundle] Jacobian matches numerical differentiation
+///
+/// **Given** an N-JFET at a triode bias point
+/// **When** the analytic Jacobian is compared with central differences of
+/// the Newton residual `F(x) = A(x)*x - b(x)`
+/// **Then** every entry agrees within tolerance - the Jacobian is the exact
+/// derivative of the residual the Newton loop minimises
+#[test]
+fn test_jfet_jacobian_matches_numeric_derivative() {
+    // Given: an N-JFET at a triode bias point (Vd, Vg, Vs)
+    let jfet = create_test_jfet(ChannelType::NChannel);
+    let x = [0.8, 0.1, 0.0];
+
+    let residual = |point: &[Numeric; 3]| -> [Numeric; 3] {
+        let (triples, pairs) = jfet.nonlinear_stamps(point, UT);
+        let mut f = [0.0; 3];
+        pairs
+            .as_slice()
+            .iter()
+            .for_each(|&(row, value)| f[row] -= value);
+        triples
+            .as_slice()
+            .iter()
+            .for_each(|&(row, col, value)| f[row] = value.mul_add(point[col], f[row]));
+        f
+    };
+
+    // When: central differences are computed for every entry
+    let h = 1e-6;
+    let numeric: [[Numeric; 3]; 3] = std::array::from_fn(|row| {
+        std::array::from_fn(|col| {
+            let mut plus = x;
+            let mut minus = x;
+            plus[col] += h;
+            minus[col] -= h;
+            (residual(&plus)[row] - residual(&minus)[row]) / (2.0 * h)
+        })
+    });
+
+    let (triples, _) = jfet.nonlinear_stamps(&x, UT);
+    let mut analytic = [[0.0; 3]; 3];
+    triples
+        .as_slice()
+        .iter()
+        .for_each(|&(row, col, value)| analytic[row][col] += value);
+
+    // Then: every analytic entry agrees with the numeric one
+    analytic
+        .iter()
+        .zip(numeric.iter())
+        .enumerate()
+        .flat_map(|(row, (analytic_row, numeric_row))| {
+            analytic_row
+                .iter()
+                .zip(numeric_row.iter())
+                .enumerate()
+                .map(move |(col, (&analytic, &numeric_value))| (row, col, analytic, numeric_value))
+        })
+        .for_each(|(row, col, analytic, numeric_value)| {
+            assert_entry(row, col, analytic, numeric_value);
+        });
+}
+
+/// Assert one Jacobian entry against its numerical derivative.
+fn assert_entry(row: usize, col: usize, analytic: Numeric, numeric_value: Numeric) {
+    let tolerance = 1e-4 * (1.0 + numeric_value.abs());
+    assert!(
+        (analytic - numeric_value).abs() <= tolerance,
+        "entry ({row},{col}): analytic {analytic} vs numeric {numeric_value}"
     );
 }

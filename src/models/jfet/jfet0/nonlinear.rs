@@ -65,8 +65,7 @@ impl Jfet0Bundle {
         let (i_ds, g_ds, g_m) = if self.is_cutoff(v_gs_eff, vto_eff) {
             (Numeric::zero(), 1e-12, Numeric::zero())
         } else {
-            let (i, g) = self.channel_current(v_gs_eff, v_ds_eff, beta, lambda, vto_eff);
-            let (_, _, gm, _) =
+            let (i, g, gm) =
                 self.channel_current_with_conductances(v_gs_eff, v_ds_eff, beta, lambda, vto_eff);
             (i * sign, g, gm) // Flip current direction for PJF
         };
@@ -110,31 +109,42 @@ impl Jfet0Bundle {
     }
 
     /// Companion-current stamps for an evaluated bias point.
+    ///
+    /// Stamps hold `-Ieq` per row (the BJT convention), so the Newton
+    /// residual `A*x - b` equals the terminal current at the bias point:
+    /// `Ieq = I(v) - J*v` per contribution.
     fn pairs_from(&self, eval: &JfetEvaluation) -> Pairs<Numeric, 4> {
-        let (v_gs, v_ds) = (eval.v_gs, eval.v_ds);
-        let (i_ds, g_ds) = (eval.i_ds, eval.g_ds);
+        let (v_gs, v_ds, v_gd) = (eval.v_gs, eval.v_ds, eval.v_gd);
 
-        // NR companion currents: Ieq = I - G*V
-        let ieq_gate_d = eval.g_gate_d.mul_add(-eval.v_gd, eval.i_gate_d);
+        // Channel: Ieq = i_ds - g_ds*v_ds - g_m*v_gs.
+        let ieq_channel = eval
+            .g_m
+            .mul_add(-v_gs, eval.g_ds.mul_add(-v_ds, eval.i_ds));
+        // Gate diodes: Ieq = i_gate - g_gate*v_junction.
+        let ieq_gate_d = eval.g_gate_d.mul_add(-v_gd, eval.i_gate_d);
         let ieq_gate_s = eval.g_gate_s.mul_add(-v_gs, eval.i_gate_s);
-        // Channel current NR: Ieq = I_ds - G_ds*V_ds
-        let ieq_ds = g_ds.mul_add(-v_ds, i_ds);
+
+        let drain = ieq_gate_d - ieq_channel;
+        let gate = -ieq_gate_d - ieq_gate_s;
+        let source = ieq_channel + ieq_gate_s;
 
         match_three_terminal(self.d_idx(), self.g_idx(), self.s_idx())
-            .all(move |d, g, s| {
-                Pairs::new(&[(d, ieq_ds), (g, -ieq_gate_d - ieq_gate_s), (s, -ieq_ds)])
-            })
-            .first_second(move |d, g| Pairs::new(&[(d, ieq_ds), (g, -ieq_gate_d)]))
-            .first_third(move |d, s| Pairs::new(&[(d, ieq_ds), (s, -ieq_ds)]))
-            .second_third(move |g, s| Pairs::new(&[(g, -ieq_gate_s), (s, Numeric::zero())]))
-            .first_only(move |d| Pairs::new(&[(d, ieq_ds)]))
-            .second_only(move |g| Pairs::new(&[(g, -ieq_gate_d - ieq_gate_s)]))
-            .third_only(move |s| Pairs::new(&[(s, -ieq_ds)]))
+            .all(move |d, g, s| Pairs::new(&[(d, drain), (g, gate), (s, source)]))
+            .first_second(move |d, g| Pairs::new(&[(d, drain), (g, gate)]))
+            .first_third(move |d, s| Pairs::new(&[(d, drain), (s, source)]))
+            .second_third(move |g, s| Pairs::new(&[(g, gate), (s, source)]))
+            .first_only(move |d| Pairs::new(&[(d, drain)]))
+            .second_only(move |g| Pairs::new(&[(g, gate)]))
+            .third_only(move |s| Pairs::new(&[(s, source)]))
             .none(|| Pairs::new(&[]))
             .build()
     }
 
     /// Full three-terminal conductance stamp for the JFET.
+    ///
+    /// The entries are the exact Jacobian of the terminal currents
+    /// `I_d = i_ds - i_gd`, `I_g = i_gd + i_gs`, `I_s = -i_ds - i_gs`
+    /// (every column sums to zero).
     fn full_conductance_stamp(
         d: usize,
         g: usize,
@@ -145,15 +155,66 @@ impl Jfet0Bundle {
         g_gs: Numeric,
     ) -> Triples<Numeric, 16> {
         Triples::new(&[
-            (d, d, g_ds),
-            (d, g, -g_m),
-            (d, s, -g_ds + g_m),
+            (d, d, g_ds + g_gd),
+            (d, g, g_m - g_gd),
+            (d, s, -g_ds - g_m),
             (g, d, -g_gd),
             (g, g, g_gd + g_gs),
             (g, s, -g_gs),
             (s, d, -g_ds),
-            (s, g, g_m),
-            (s, s, g_ds - g_m),
+            (s, g, -g_m - g_gs),
+            (s, s, g_ds + g_m + g_gs),
+        ])
+    }
+
+    /// Jacobian entries with the source grounded (drain/gate rows).
+    fn drain_gate_stamp(
+        d: usize,
+        g: usize,
+        g_ds: Numeric,
+        g_m: Numeric,
+        g_gd: Numeric,
+        g_gs: Numeric,
+    ) -> Triples<Numeric, 16> {
+        Triples::new(&[
+            (d, d, g_ds + g_gd),
+            (d, g, g_m - g_gd),
+            (g, d, -g_gd),
+            (g, g, g_gd + g_gs),
+        ])
+    }
+
+    /// Jacobian entries with the gate grounded (drain/source rows).
+    fn drain_source_stamp(
+        d: usize,
+        s: usize,
+        g_ds: Numeric,
+        g_m: Numeric,
+        g_gd: Numeric,
+        g_gs: Numeric,
+    ) -> Triples<Numeric, 16> {
+        Triples::new(&[
+            (d, d, g_ds + g_gd),
+            (d, s, -g_ds - g_m),
+            (s, d, -g_ds),
+            (s, s, g_ds + g_m + g_gs),
+        ])
+    }
+
+    /// Jacobian entries with the drain grounded (gate/source rows).
+    fn gate_source_stamp(
+        g: usize,
+        s: usize,
+        g_ds: Numeric,
+        g_m: Numeric,
+        g_gd: Numeric,
+        g_gs: Numeric,
+    ) -> Triples<Numeric, 16> {
+        Triples::new(&[
+            (g, g, g_gd + g_gs),
+            (g, s, -g_gs),
+            (s, g, -g_m - g_gs),
+            (s, s, g_ds + g_m + g_gs),
         ])
     }
 
@@ -169,18 +230,12 @@ impl Jfet0Bundle {
 
         match_three_terminal(self.d_idx(), self.g_idx(), self.s_idx())
             .all(move |d, g, s| Self::full_conductance_stamp(d, g, s, g_ds, g_m, g_gd, g_gs))
-            .first_second(move |d, g| {
-                Triples::new(&[(d, d, g_ds), (d, g, -g_m), (g, d, -g_gd), (g, g, g_gd)])
-            })
-            .first_third(move |d, s| {
-                Triples::new(&[(d, d, g_ds), (d, s, -g_ds), (s, d, -g_ds), (s, s, g_ds)])
-            })
-            .second_third(move |g, s| {
-                Triples::new(&[(g, g, g_gs), (g, s, -g_gs), (s, g, -g_gs), (s, s, g_gs)])
-            })
-            .first_only(move |d| Triples::new(&[(d, d, g_ds)]))
+            .first_second(move |d, g| Self::drain_gate_stamp(d, g, g_ds, g_m, g_gd, g_gs))
+            .first_third(move |d, s| Self::drain_source_stamp(d, s, g_ds, g_m, g_gd, g_gs))
+            .second_third(move |g, s| Self::gate_source_stamp(g, s, g_ds, g_m, g_gd, g_gs))
+            .first_only(move |d| Triples::new(&[(d, d, g_ds + g_gd)]))
             .second_only(move |g| Triples::new(&[(g, g, g_gd + g_gs)]))
-            .third_only(move |s| Triples::new(&[(s, s, Numeric::zero())]))
+            .third_only(move |s| Triples::new(&[(s, s, g_ds + g_m + g_gs)]))
             .none(|| Triples::new(&[]))
             .build()
     }
@@ -209,36 +264,10 @@ impl Jfet0Bundle {
         v_gs_eff <= vto_eff
     }
 
-    /// Compute channel current using Shichman-Hodges model
-    /// Returns (i_ds, g_ds) - current and output conductance
-    fn channel_current(
-        &self,
-        v_gs_eff: Numeric,
-        v_ds_eff: Numeric,
-        beta: Numeric,
-        lambda: Numeric,
-        vto_eff: Numeric,
-    ) -> (Numeric, Numeric) {
-        let v_gs_overdrive = v_gs_eff - vto_eff;
-        let v_ds_sat = v_gs_overdrive; // Saturation voltage
-
-        let (i_ds, g_ds) = if v_ds_eff < v_ds_sat && v_ds_eff > 0.0 {
-            // Triode region
-            let i_ds = beta * v_gs_overdrive.mul_add(v_ds_eff, -(v_ds_eff * v_ds_eff / 2.0));
-            let g_ds = beta * (v_gs_overdrive - v_ds_eff);
-            (i_ds, g_ds.max(1e-12))
-        } else {
-            // Saturation region
-            let i_ds = beta / 2.0 * v_gs_overdrive * v_gs_overdrive;
-            let i_ds_with_clm = i_ds * lambda.mul_add(v_ds_eff, 1.0);
-            let g_ds = lambda * i_ds;
-            (i_ds_with_clm, g_ds.max(1e-12))
-        };
-
-        (i_ds, g_ds)
-    }
-
-    /// Compute channel current and all conductances
+    /// Shichman-Hodges channel current with its conductances.
+    ///
+    /// Returns `(i_ds, g_ds, g_m)`, all including channel-length
+    /// modulation, so the Jacobian is the exact derivative of the current.
     fn channel_current_with_conductances(
         &self,
         v_gs_eff: Numeric,
@@ -246,27 +275,32 @@ impl Jfet0Bundle {
         beta: Numeric,
         lambda: Numeric,
         vto_eff: Numeric,
-    ) -> (Numeric, Numeric, Numeric, Numeric) {
+    ) -> (Numeric, Numeric, Numeric) {
         let v_gs_overdrive = v_gs_eff - vto_eff;
-        let v_ds_sat = v_gs_overdrive;
+        let v_ds_sat = v_gs_overdrive; // Saturation voltage
 
-        if v_ds_eff < v_ds_sat && v_ds_eff > 0.0 {
+        let (i_base, g_ds_base, g_m_base) = if v_ds_eff < v_ds_sat && v_ds_eff > 0.0 {
             // Triode region
-            let i_ds = beta * v_gs_overdrive.mul_add(v_ds_eff, -(v_ds_eff * v_ds_eff / 2.0));
-            let i_ds_with_clm = i_ds * lambda.mul_add(v_ds_eff, 1.0);
-            let g_ds = beta * (v_gs_overdrive - v_ds_eff);
-            let g_m = beta * v_ds_eff;
-            let g_mb = 0.0; // No bulk terminal in JFET
-            (i_ds_with_clm, g_ds.max(1e-12), g_m, g_mb)
+            let i_base = beta * v_gs_overdrive.mul_add(v_ds_eff, -(v_ds_eff * v_ds_eff / 2.0));
+            (
+                i_base,
+                beta * (v_gs_overdrive - v_ds_eff),
+                beta * v_ds_eff,
+            )
         } else {
             // Saturation region
-            let i_ds = beta / 2.0 * v_gs_overdrive * v_gs_overdrive;
-            let i_ds_with_clm = i_ds * lambda.mul_add(v_ds_eff, 1.0);
-            let g_m = beta * v_gs_overdrive;
-            let g_ds = lambda * i_ds;
-            let g_mb = 0.0;
-            (i_ds_with_clm, g_ds.max(1e-12), g_m, g_mb)
-        }
+            let i_base = beta / 2.0 * v_gs_overdrive * v_gs_overdrive;
+            (i_base, Numeric::zero(), beta * v_gs_overdrive)
+        };
+
+        // Channel-length modulation applied to the current and to both
+        // conductances consistently.
+        let clm = lambda.mul_add(v_ds_eff, 1.0);
+        (
+            i_base * clm,
+            i_base.mul_add(lambda, g_ds_base * clm).max(1e-12),
+            g_m_base * clm,
+        )
     }
 
     /// Gate junction diode current

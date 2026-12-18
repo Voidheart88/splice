@@ -488,11 +488,12 @@ rejects new markers, so open work is tracked here instead.
   Models stay functions of `(x, &mut state)`. Only worth it together with an
   actual `pnjlim` implementation; the signature ripples through every device
   model and its call sites.
-- [ ] **JFET amp does not converge from a consistent initial guess** -
-  `src/tests/e2e/netlists/known_failing/jfet_amp.cir` only converged from the
-  old (inconsistent) V-source initial guess. Same fragility class as the BJT
-  limit cycle fixed by the Ebers-Moll companion rewrite (2026-12-17);
-  investigate the JFET Jacobian/limiting next.
+- [x] **JFET amp does not converge from a consistent initial guess** - FIXED
+  (2026-12-18): the JFET channel stamps were inconsistent with their own
+  residual (g_m off-diagonal sign, companion missing g_m*v_gs, gate-drain
+  diode absent from the drain row), so the line search had no descent
+  direction. The Jacobian is now the exact derivative of the terminal
+  currents; jfet_amp.cir moved back into the SPICE corpus.
 - [ ] **Title-line handling** - the SPICE frontend parses line 1 as an element
   (ngspice always treats it as a title). Decision: leave the SPICE frontend
   as-is - a title should not be required to run a simulation. Revisit only
@@ -584,6 +585,15 @@ rejects new markers, so open work is tracked here instead.
 ci.py rejects TODO/FIXME markers in src, so open work is tracked here
 instead of in the code:
 
+- [ ] **AC command dispatch** - `src/sim/mod.rs`: the `SimulationCommand::Ac`
+  arm forwards to `run_ac` with the same argument list; can the dispatch be
+  written more directly?
+- [ ] **pipeline tests placement** - `src/sim/pipeline.rs`: the inline
+  `#[cfg(test)] mod tests` belongs in the module's `tests/` folder.
+- [ ] **AC small-signal extraction belongs to the model** - `src/sim/ac.rs`:
+  the per-device extraction helpers (e.g. `extract_bjt_params`) should be
+  redundant now that each model owns its small-signal parameters; move them
+  into the model modules.
 - [ ] **main pipeline into-style** - `src/main.rs`: `frontend.simulation()`
   could also be a `try_into`; `prepare_simulation` violates the into-style,
   use types for this.
