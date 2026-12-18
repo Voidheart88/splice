@@ -3,6 +3,7 @@ use super::mos0::{MOSFETACParams, Mos0Bundle, Mos0Options};
 use crate::models::{Unit, Variable};
 use crate::sim::integration::CompanionCoeffs;
 use crate::sim::options::IntegrationMethodEnum;
+use crate::spot::Numeric;
 use crate::spot::UT;
 use num::Complex;
 use std::sync::Arc;
@@ -704,4 +705,83 @@ fn test_mos0_capacitance_companion_only_in_transient() {
         pairs.contains(&(3, i_hist)) && pairs.contains(&(1, -i_hist)),
         "history current: {pairs:?} (i_hist={i_hist})"
     );
+}
+
+/// [Mos0Bundle] Jacobian matches numerical differentiation
+///
+/// **Given** an N-MOSFET at a triode and a near-boundary bias point
+/// **When** the analytic Jacobian is compared with central differences of
+/// the Newton residual `F(x) = A(x)*x - b(x)`
+/// **Then** every entry agrees within tolerance
+#[test]
+fn test_mos0_jacobian_matches_numeric_derivative() {
+    // Given: an N-MOSFET with all four terminals on distinct nodes
+    let mos = Mos0Bundle::new(
+        Arc::from("M1"),
+        Some(Variable::new(Arc::from("g"), Unit::Volt, 0)),
+        Some(Variable::new(Arc::from("d"), Unit::Volt, 1)),
+        Some(Variable::new(Arc::from("s"), Unit::Volt, 2)),
+        Some(Variable::new(Arc::from("b"), Unit::Volt, 3)),
+        None,
+    );
+
+    // When/Then: the Jacobian is the exact derivative of the residual at a
+    // deep-triode point and around the triode/saturation transition.
+    [[2.5, 0.8, 0.0, -1.0], [2.5, 2.0, 0.0, -1.0]]
+        .into_iter()
+        .for_each(|x| check_mos_jacobian(&mos, x));
+}
+
+/// Asserts the analytic MOS Jacobian against central differences at `x`.
+fn check_mos_jacobian(mos: &Mos0Bundle, x: [Numeric; 4]) {
+    let residual = |point: &[Numeric; 4]| -> [Numeric; 4] {
+        let (triples, pairs) = mos.nonlinear_stamps(point, UT, &CompanionCoeffs::dc(), point);
+        let mut f = [0.0; 4];
+        pairs
+            .as_slice()
+            .iter()
+            .for_each(|&(row, value)| f[row] -= value);
+        triples
+            .as_slice()
+            .iter()
+            .for_each(|&(row, col, value)| f[row] = value.mul_add(point[col], f[row]));
+        f
+    };
+
+    let h = 1e-6;
+    let numeric: [[Numeric; 4]; 4] = std::array::from_fn(|row| {
+        std::array::from_fn(|col| {
+            let mut plus = x;
+            let mut minus = x;
+            plus[col] += h;
+            minus[col] -= h;
+            (residual(&plus)[row] - residual(&minus)[row]) / (2.0 * h)
+        })
+    });
+
+    let (triples, _) = mos.nonlinear_stamps(&x, UT, &CompanionCoeffs::dc(), &x);
+    let mut analytic = [[0.0; 4]; 4];
+    triples
+        .as_slice()
+        .iter()
+        .for_each(|&(row, col, value)| analytic[row][col] += value);
+
+    analytic
+        .iter()
+        .zip(numeric.iter())
+        .enumerate()
+        .flat_map(|(row, (analytic_row, numeric_row))| {
+            analytic_row
+                .iter()
+                .zip(numeric_row.iter())
+                .enumerate()
+                .map(move |(col, (&analytic, &numeric_value))| (row, col, analytic, numeric_value))
+        })
+        .for_each(|(row, col, analytic, numeric_value)| {
+            let tolerance = 1e-4 * (1.0 + numeric_value.abs());
+            assert!(
+                (analytic - numeric_value).abs() <= tolerance,
+                "entry ({row},{col}) at x {x:?}: analytic {analytic} vs numeric {numeric_value}"
+            );
+        });
 }

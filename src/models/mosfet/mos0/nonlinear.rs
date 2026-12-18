@@ -355,7 +355,7 @@ impl Mos0Bundle {
             (1.0, u)
         } else {
             let exp = Numeric::exp(u);
-            (1.0 / (1.0 + exp), exp.ln_1p())
+            (exp / (1.0 + exp), exp.ln_1p())
         };
         let v_ds_eff = delta.mul_add(-softplus, v_ov);
         let clm = lambda.mul_add(v_ds, 1.0);
