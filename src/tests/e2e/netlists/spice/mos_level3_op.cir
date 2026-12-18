@@ -1,0 +1,7 @@
+* MOS LEVEL 3 with mobility degradation
+VDD vdd 0 5
+VG g 0 3
+RD vdd d 1k
+M1 d g 0 0 NMOS
+.model NMOS NMOS (LEVEL=3 VTO=0.7 KP=35u THETA=0.1)
+.op

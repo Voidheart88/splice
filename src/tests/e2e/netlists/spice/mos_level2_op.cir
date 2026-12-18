@@ -1,0 +1,8 @@
+* MOS LEVEL 2 with body effect
+VDD vdd 0 5
+VG g 0 2
+VB b 0 -1
+RD vdd d 1k
+M1 d g 0 b NMOS
+.model NMOS NMOS (LEVEL=2 VTO=0.8 KP=40u GAMMA=0.5 PHI=0.6)
+.op

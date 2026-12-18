@@ -1451,3 +1451,104 @@ fn test_update_inductor_currents_stores() {
             );
         });
 }
+
+/// TOX Capacitance Transient Test
+///
+/// **Given** a MOSFET in cutoff with TOX=100 nm driven through RG=1 MΩ
+/// **When** a 0->1 V step runs with fixed 2 us steps (Backward Euler)
+/// **Then** the measured RC time constant matches `RG * Cox * W * L`
+///
+/// The gate capacitance is the only capacitance on the gate node, so each
+/// step follows the exact Backward-Euler recurrence
+/// `1 - v[n+1] = (1 - v[n]) / (1 + h/tau)`.
+#[test]
+fn test_tox_gate_capacitance_sets_the_transient_time_constant() {
+    use crate::models::Mos0Bundle;
+use crate::models::mosfet::Mos0Options;
+
+    // Given: a gate-oxide MOSFET in cutoff, driven through RG
+    let commands = vec![SimulationCommand::Tran(2e-6, 20e-6)];
+    let options = vec![];
+    let node_in = Variable::new(Arc::from("in"), Unit::Volt, 0);
+    let node_g = Variable::new(Arc::from("g"), Unit::Volt, 1);
+    let node_d = Variable::new(Arc::from("d"), Unit::Volt, 2);
+    let branch = Variable::new(Arc::from("V1#branch"), Unit::Ampere, 3);
+
+    let vsource = Element::VSourceStep(
+        VSourceStepBundle::builder(Arc::from("V1"), branch.clone())
+            .nodes(Some(node_in.clone()), None)
+            .initial_value(0.0)
+            .final_value(1.0)
+            .step_time(0.0)
+            .build(),
+    );
+    let resistor = Element::Resistor(ResistorBundle::new(
+        Arc::from("RG"),
+        Some(node_in.clone()),
+        Some(node_g.clone()),
+        1e6,
+    ));
+    let mos = Element::Mos0(Mos0Bundle::new(
+        Arc::from("M1"),
+        Some(node_g.clone()),
+        Some(node_d.clone()),
+        None,
+        None,
+        Some(Mos0Options {
+            tox: Some(1e-7),
+            width: 100e-6,
+            length: 100e-6,
+            vt0: 5.0,
+            kp: 1e-3,
+            ..Mos0Options::default()
+        }),
+    ));
+
+    let sim = Simulation {
+        subcircuits: vec![],
+        commands,
+        options,
+        elements: vec![vsource, resistor, mos],
+        variables: vec![node_in, node_g, node_d, branch],
+        models: HashMap::new(),
+    };
+    let mut simulator: Simulator<NalgebraSolver> =
+        Simulator::try_from(PreparedSimulation::try_from(sim).expect("prepare"))
+            .expect("conversion");
+
+    // When: the transient runs
+    let result = simulator.run().expect("run");
+    let Sim::Tran(points) = &result.results[0] else {
+        panic!("Expected transient results");
+    };
+
+    // Then: consecutive samples follow the Backward-Euler recurrence of
+    // tau = RG * Cox * W * L (the input is 1 V after the first step)
+    let tau = 1e6 * (crate::spot::EPS_OX / 1e-7 * 100e-6 * 100e-6);
+    let gate = |values: &[(usize, Numeric)]| -> Numeric {
+        result
+            .variables
+            .resolve(values)
+            .iter()
+            .find(|(var, _)| var.name() == Arc::from("g"))
+            .map(|(_, val)| *val)
+            .unwrap_or_default()
+    };
+    let measured: Vec<Numeric> = points
+        .windows(2)
+        .filter_map(|pair| {
+            let h = pair[1].0 - pair[0].0;
+            let remaining = 1.0 - gate(&pair[0].1);
+            let q = (1.0 - gate(&pair[1].1)) / remaining;
+            // Only where the signal is well above the Newton tolerance
+            // (abstol = 1e-6 V on the step): late windows are dominated by it.
+            (h > 0.0 && q > 0.0 && q < 1.0 && remaining > 0.1).then(|| h * q / (1.0 - q))
+        })
+        .collect();
+    assert!(!measured.is_empty(), "no measurable points");
+    let mean = measured.iter().sum::<Numeric>() / measured.len() as Numeric;
+    assert!(
+        (mean - tau).abs() < 0.02 * tau,
+        "measured tau {mean} vs analytic {tau}"
+    );
+}

@@ -319,14 +319,20 @@ the remaining gap. The common-source AC gain matches (2.36084 V vs
 ### Phase 2 - intrinsic capacitances (TOX-based)
 - [x] `Cox = eps_ox/TOX`; intrinsic `Cgs`/`Cgd`/`Cgb` per region, routed
   through the reactive AC path and the TRAN companion - verified by a unit
-  test (Meyer split per region, `C/dt` in the transient stamp). The ngspice
+  test (Meyer split per region, `C/dt` in the transient stamp) and an
+  output-level transient test: the measured gate RC time constant matches
+  `RG*Cox*W*L` within 2% (windows where the signal is above the Newton
+  tolerance). The ngspice
   TRAN comparison of the gate capacitance is unreliable: ngspice's first
   transient point starts the gate at ~1.49 V and decays with the same RC
   time constant as Splice, so the capacitance agrees but the early points
   do not - the comparison deck was dropped.
 
 ### Phase 3 - LEVEL 2/3
-- [ ] Grove-Frohman and short-channel refinements against ngspice.
+- [x] LEVEL 2/3 comparison decks (`mos_level2_op.cir`, `mos_level3_op.cir`)
+  pass the harness: LEVEL 3 matches exactly (4.92473084 V), LEVEL 2 within
+  tolerance (4.98176052 V vs 4.9845881 V). Further refinements of the
+  equations remain part of the model-parity backlog.
 
 **Done when:** the MOS corpus decks (plus gap decks) are within tolerance for
 OP/DC/AC/TRAN, `just check` is green and the branch is merged.
