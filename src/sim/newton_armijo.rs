@@ -204,7 +204,7 @@ impl NewtonArmijo {
         self.solve_with_strategy(simulator, x, &mut workspace, |sim, x, system| {
             system.copy_from(&base);
             system.truncate(mark);
-            sim.stamp_nonlinear(x, system, &CompanionCoeffs::dc());
+            sim.stamp_nonlinear(x, system, &CompanionCoeffs::dc(), x);
         })
     }
 

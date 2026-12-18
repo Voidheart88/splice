@@ -195,6 +195,7 @@ impl Mos0Bundle {
         x_vec: &[Numeric],
         vt: Numeric,
         coeffs: &CompanionCoeffs,
+        _: &[Numeric],
     ) -> (Triples<Numeric, MAX_MOS_TRIPLES>, Pairs<Numeric, 4>) {
         if let Some(params) = &self.ac_mode {
             return (self.ac_triples_numeric(params), Pairs::new(&[]));

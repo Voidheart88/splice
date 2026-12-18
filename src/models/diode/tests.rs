@@ -1,5 +1,7 @@
 use super::*;
 use crate::frontends::spice::ModelType;
+use crate::sim::integration::CompanionCoeffs;
+use crate::sim::options::IntegrationMethodEnum;
 use crate::spot::TEMP_NOMINAL;
 
 /// [DiodeBundle] Create a new diode bundle and verify its properties mutation coverage
@@ -464,4 +466,57 @@ fn test_model_resolution_with_recombination() {
 
     assert_eq!(diode.value.isr, Some(1e-8));
     assert_eq!(diode.value.nr, 2.0);
+}
+
+/// [DiodeBundle] The junction capacitance stamps only outside the DC point
+///
+/// **Given** a diode with CJO and backward-Euler coefficients (dt = 1 us)
+/// **When** `nonlinear_stamps` is evaluated in TRAN and in DC
+/// **Then** TRAN adds the C/dt companion (4 triples, 2 history pairs) and
+/// DC adds none
+#[test]
+fn test_capacitance_companion_only_in_transient() {
+    // Given: a two-node diode with a known CJO
+    let cjo = 2e-12;
+    let diode = DiodeBundle::new(
+        Arc::from("D1"),
+        Some(Variable::new(Arc::from("a"), Unit::Volt, 0)),
+        Some(Variable::new(Arc::from("c"), Unit::Volt, 1)),
+        Some(DiodeOptions {
+            cjo,
+            ..DiodeOptions::default()
+        }),
+        None,
+    );
+    let x = [0.2, 0.0];
+    let previous = [0.1, 0.0];
+    let coeffs = CompanionCoeffs::for_method(&IntegrationMethodEnum::BackwardEuler, 1e-6);
+
+    // When: the stamps are built in TRAN and in DC
+    let (tran_triples, tran_pairs) = diode.nonlinear_stamps(&x, UT, &coeffs, &previous);
+    let (dc_triples, dc_pairs) =
+        diode.nonlinear_stamps(&x, UT, &CompanionCoeffs::dc(), &previous);
+
+    // Then: TRAN adds the C/dt companion, DC adds nothing
+    assert_eq!(tran_triples.len(), dc_triples.len() + 4, "C/dt triples");
+    assert_eq!(tran_pairs.len(), dc_pairs.len() + 2, "history pairs");
+
+    let capacitance = total_capacitance(x[0] - x[1], diode.options(), UT);
+    let g = coeffs.capacitor_conductance(capacitance);
+    let i_hist =
+        coeffs.capacitor_history_current(capacitance, &[previous[0] - previous[1]], 0.0);
+    let entries = tran_triples.as_slice();
+    assert!(
+        entries.contains(&(0, 0, g)) && entries.contains(&(1, 1, g)),
+        "conductance on both nodes: {entries:?}"
+    );
+    assert!(
+        entries.contains(&(0, 1, -g)) && entries.contains(&(1, 0, -g)),
+        "off-diagonal conductance: {entries:?}"
+    );
+    let pairs = tran_pairs.as_slice();
+    assert!(
+        pairs.contains(&(0, i_hist)) && pairs.contains(&(1, -i_hist)),
+        "history current: {pairs:?} (i_hist={i_hist})"
+    );
 }

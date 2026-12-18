@@ -63,6 +63,7 @@ impl Bjt0Bundle {
         x_vec: &[Numeric],
         vt: Numeric,
         _: &CompanionCoeffs,
+        _: &[Numeric],
     ) -> (Triples<Numeric, 16>, Pairs<Numeric, 3>) {
         if let Some(params) = &self.ac_mode {
             return (self.ac_triples(params), Pairs::new(&[]));

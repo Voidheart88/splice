@@ -559,15 +559,26 @@ impl Element {
         x_vec: &[Numeric],
         vt: Numeric,
         coeffs: &CompanionCoeffs,
+        previous: &[Numeric],
     ) -> Option<Stamps> {
         match self {
-            Self::Diode(ele) => Some(Stamps::new(ele.nonlinear_stamps(x_vec, vt, coeffs))),
-            Self::Mos0(ele) => Some(Stamps::new(ele.nonlinear_stamps(x_vec, vt, coeffs))),
-            Self::Bjt0(ele) => Some(Stamps::new(ele.nonlinear_stamps(x_vec, vt, coeffs))),
-            Self::Bjt1(ele) => Some(Stamps::new(ele.nonlinear_stamps(x_vec, vt, coeffs))),
-            Self::Jfet0(ele) => Some(Stamps::new(ele.nonlinear_stamps(x_vec, vt, coeffs))),
-            Self::Sw(ele) => Some(Stamps::new(ele.nonlinear_stamps(x_vec, coeffs))),
-            Self::Csw(ele) => Some(Stamps::new(ele.nonlinear_stamps(x_vec, coeffs))),
+            Self::Diode(ele) => {
+                Some(Stamps::new(ele.nonlinear_stamps(x_vec, vt, coeffs, previous)))
+            }
+            Self::Mos0(ele) => {
+                Some(Stamps::new(ele.nonlinear_stamps(x_vec, vt, coeffs, previous)))
+            }
+            Self::Bjt0(ele) => {
+                Some(Stamps::new(ele.nonlinear_stamps(x_vec, vt, coeffs, previous)))
+            }
+            Self::Bjt1(ele) => {
+                Some(Stamps::new(ele.nonlinear_stamps(x_vec, vt, coeffs, previous)))
+            }
+            Self::Jfet0(ele) => {
+                Some(Stamps::new(ele.nonlinear_stamps(x_vec, vt, coeffs, previous)))
+            }
+            Self::Sw(ele) => Some(Stamps::new(ele.nonlinear_stamps(x_vec, coeffs, previous))),
+            Self::Csw(ele) => Some(Stamps::new(ele.nonlinear_stamps(x_vec, coeffs, previous))),
             _ => None,
         }
     }
@@ -579,14 +590,14 @@ impl Element {
         x_vec: &[Numeric],
         vt: Numeric,
     ) -> Option<Vec<(usize, usize, Numeric)>> {
-        self.get_nonlinear_stamps(x_vec, vt, &CompanionCoeffs::dc())
+        self.get_nonlinear_stamps(x_vec, vt, &CompanionCoeffs::dc(), x_vec)
             .map(|stamps| stamps.triples().to_vec())
     }
 
     /// Returns the nonlinear pairs of the element, if applicable.
     #[cfg(test)]
     pub(crate) fn get_nonlinear_pairs(&self, x_vec: &[Numeric]) -> Option<Vec<(usize, Numeric)>> {
-        self.get_nonlinear_stamps(x_vec, UT, &CompanionCoeffs::dc())
+        self.get_nonlinear_stamps(x_vec, UT, &CompanionCoeffs::dc(), x_vec)
             .map(|stamps| stamps.pairs().to_vec())
     }
 

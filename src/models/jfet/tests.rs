@@ -324,7 +324,7 @@ fn test_jfet_jacobian_matches_numeric_derivative() {
     let x = [0.8, 0.1, 0.0];
 
     let residual = |point: &[Numeric; 3]| -> [Numeric; 3] {
-        let (triples, pairs) = jfet.nonlinear_stamps(point, UT, &CompanionCoeffs::dc());
+        let (triples, pairs) = jfet.nonlinear_stamps(point, UT, &CompanionCoeffs::dc(), point);
         let mut f = [0.0; 3];
         pairs
             .as_slice()
@@ -349,7 +349,7 @@ fn test_jfet_jacobian_matches_numeric_derivative() {
         })
     });
 
-    let (triples, _) = jfet.nonlinear_stamps(&x, UT, &CompanionCoeffs::dc());
+    let (triples, _) = jfet.nonlinear_stamps(&x, UT, &CompanionCoeffs::dc(), &x);
     let mut analytic = [[0.0; 3]; 3];
     triples
         .as_slice()

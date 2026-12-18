@@ -3,12 +3,13 @@
 //! The junction current and conductance depend on the solution, so they are
 //! evaluated per Newton iteration.
 
-use super::DiodeBundle;
+use super::{DiodeBundle, total_capacitance};
 use crate::models::terminal_utils::match_two_terminal;
 use crate::models::{Pairs, StampIndices, Triples};
 use crate::sim::integration::CompanionCoeffs;
 use crate::spot::{Numeric, UT};
 use num::{One, Zero};
+
 
 /// Symmetric conductance pattern between two terminals.
 fn conductance_triples(a: usize, c: usize, g: Numeric) -> Triples<Numeric, 4> {
@@ -97,6 +98,87 @@ fn conductance_idx(a: usize, c: usize) -> StampIndices<4> {
     StampIndices::new(&[(a, a), (c, c), (a, c), (c, a)])
 }
 
+/// Fixed-size stamp accumulator for the Newton hot loop.
+///
+/// Capacity covers the diode's worst case: four conduction entries plus four
+/// capacitance entries, and two companion currents plus two history currents.
+#[derive(Default)]
+struct StampAccumulator {
+    triples: [(usize, usize, Numeric); 8],
+    triple_len: usize,
+    pairs: [(usize, Numeric); 4],
+    pair_len: usize,
+}
+
+impl StampAccumulator {
+    /// Appends one matrix entry.
+    const fn push_triple(&mut self, entry: (usize, usize, Numeric)) {
+        self.triples[self.triple_len] = entry;
+        self.triple_len += 1;
+    }
+
+    /// Appends one right-hand-side entry.
+    const fn push_pair(&mut self, entry: (usize, Numeric)) {
+        self.pairs[self.pair_len] = entry;
+        self.pair_len += 1;
+    }
+
+    /// Appends the junction-capacitance companion: `C/dt` between the
+    /// terminals and the history current of the previous solution.
+    fn push_capacitance(
+        &mut self,
+        a_idx: Option<usize>,
+        c_idx: Option<usize>,
+        capacitance: Numeric,
+        coeffs: &CompanionCoeffs,
+        previous: &[Numeric],
+    ) {
+        let voltage_at = |idx: Option<usize>| idx.map_or_else(Numeric::zero, |i| previous[i]);
+        let history = |v_previous: Numeric| {
+            coeffs.capacitor_history_current(capacitance, &[v_previous], Numeric::zero())
+        };
+        let g = coeffs.capacitor_conductance(capacitance);
+        match (a_idx, c_idx) {
+            (Some(a_idx), Some(c_idx)) => {
+                let i_hist = history(voltage_at(Some(a_idx)) - voltage_at(Some(c_idx)));
+                self.push_two_terminal(a_idx, c_idx, g, i_hist);
+            }
+            (Some(a_idx), None) => {
+                self.push_triple((a_idx, a_idx, g));
+                self.push_pair((a_idx, history(voltage_at(Some(a_idx)))));
+            }
+            (None, Some(c_idx)) => {
+                self.push_triple((c_idx, c_idx, g));
+                self.push_pair((c_idx, history(voltage_at(Some(c_idx)))));
+            }
+            (None, None) => {}
+        }
+    }
+
+    /// Appends the conductance between two terminals and its history pair.
+    fn push_two_terminal(&mut self, a_idx: usize, c_idx: usize, g: Numeric, i_hist: Numeric) {
+        [
+            (a_idx, a_idx, g),
+            (c_idx, c_idx, g),
+            (a_idx, c_idx, -g),
+            (c_idx, a_idx, -g),
+        ]
+        .into_iter()
+        .for_each(|entry| self.push_triple(entry));
+        [(a_idx, i_hist), (c_idx, -i_hist)]
+            .into_iter()
+            .for_each(|entry| self.push_pair(entry));
+    }
+
+    /// The finished stamps.
+    fn into_stamps(self) -> (Triples<Numeric, 8>, Pairs<Numeric, 4>) {
+        (
+            Triples::new(&self.triples[..self.triple_len]),
+            Pairs::new(&self.pairs[..self.pair_len]),
+        )
+    }
+}
+
 impl DiodeBundle {
     /// Diode terminal voltage `v_a - v_c` (missing node = ground).
     fn junction_voltage(&self, x_vec: &[Numeric]) -> Numeric {
@@ -183,26 +265,42 @@ impl DiodeBundle {
         &self,
         x_vec: &[Numeric],
         vt: Numeric,
-        _: &CompanionCoeffs,
-    ) -> (Triples<Numeric, 4>, Pairs<Numeric, 2>) {
+        coeffs: &CompanionCoeffs,
+        previous: &[Numeric],
+    ) -> (Triples<Numeric, 8>, Pairs<Numeric, 4>) {
         let v_diode = self.junction_voltage(x_vec);
         let (total_current, total_cond) = self.evaluate(v_diode, vt);
-        (
-            self.conductance_stamps(total_cond),
-            self.current_stamps(v_diode, total_current, total_cond),
-        )
+
+        let mut accumulator = StampAccumulator::default();
+        self.conductance_stamps(total_cond)
+            .as_slice()
+            .iter()
+            .for_each(|&entry| accumulator.push_triple(entry));
+        self.current_stamps(v_diode, total_current, total_cond)
+            .as_slice()
+            .iter()
+            .for_each(|&entry| accumulator.push_pair(entry));
+
+        // Outside the DC operating point the junction capacitance stamps its
+        // companion C/dt plus the history current of the previous solution.
+        if !coeffs.is_dc() {
+            let capacitance = total_capacitance(v_diode, self.options(), vt);
+            accumulator.push_capacitance(self.a_idx(), self.c_idx(), capacitance, coeffs, previous);
+        }
+
+        accumulator.into_stamps()
     }
 
     /// Returns a reference to the triples representing matrix A.
-    pub fn triples(&self, x_vec: &[Numeric]) -> Triples<Numeric, 4> {
+    pub fn triples(&self, x_vec: &[Numeric]) -> Triples<Numeric, 8> {
         // Check AC mode first
         if let Some(params) = &self.ac_mode {
             // AC mode: conductance only (capacitance handled in complex domain)
             // Note: Capacitive susceptance jωC is added in the AC assembly
-            return self.conductance_stamps(params.g);
+            return Triples::new(self.conductance_stamps(params.g).as_slice());
         }
 
-        self.nonlinear_stamps(x_vec, UT, &CompanionCoeffs::dc()).0
+        self.nonlinear_stamps(x_vec, UT, &CompanionCoeffs::dc(), x_vec).0
     }
 
     /// Returns the (row, col) positions the diode stamps.
@@ -218,8 +316,8 @@ impl DiodeBundle {
     }
 
     /// Returns a reference to the pairs representing vector b.
-    pub fn pairs(&self, x_vec: &[Numeric]) -> Pairs<Numeric, 2> {
-        self.nonlinear_stamps(x_vec, UT, &CompanionCoeffs::dc()).1
+    pub fn pairs(&self, x_vec: &[Numeric]) -> Pairs<Numeric, 4> {
+        self.nonlinear_stamps(x_vec, UT, &CompanionCoeffs::dc(), x_vec).1
     }
 
     /// Compute small-signal conductance at operating point.

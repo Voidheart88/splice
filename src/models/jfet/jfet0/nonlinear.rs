@@ -99,6 +99,7 @@ impl Jfet0Bundle {
         x_vec: &[Numeric],
         vt: Numeric,
         _: &CompanionCoeffs,
+        _: &[Numeric],
     ) -> (Triples<Numeric, 16>, Pairs<Numeric, 4>) {
         let eval = self.evaluate(x_vec, vt);
         (self.triples_from(&eval), self.pairs_from(&eval))

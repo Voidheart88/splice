@@ -127,7 +127,7 @@ impl<SO: Solver> Simulator<SO> {
             let build = |sim: &Self, x: &[Numeric], system: &mut LinearSystem| {
                 system.copy_from(base);
                 system.truncate(mark);
-                sim.stamp_nonlinear(x, system, &coeffs);
+                sim.stamp_nonlinear(x, system, &coeffs, x_prev);
             };
             armijo_solver.solve_with_strategy(
                 &mut *self,

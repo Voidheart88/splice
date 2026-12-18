@@ -111,6 +111,7 @@ impl SwBundle {
         &self,
         x_vec: &[Numeric],
         _: &CompanionCoeffs,
+        _: &[Numeric],
     ) -> (Triples<Numeric, 4>, Pairs<Numeric, 2>) {
         (self.triples(x_vec), self.pairs())
     }
@@ -204,6 +205,7 @@ impl CswBundle {
         &self,
         x_vec: &[Numeric],
         _: &CompanionCoeffs,
+        _: &[Numeric],
     ) -> (Triples<Numeric, 4>, Pairs<Numeric, 2>) {
         (self.triples(x_vec), self.pairs())
     }

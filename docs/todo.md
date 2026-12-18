@@ -490,8 +490,10 @@ analysis method actually dispatches each stamp.
   susceptance is wired too (`MOSFETACParams` carries the capacitances);
   the transient C/dt companion remains open - see the MOSFET capacitance
   item below.
-- [ ] **Diode junction capacitance has no TRAN companion**: stamped in AC
-  (jωC) but it contributes nothing to the transient C/dt companion.
+- [x] **Diode junction capacitance TRAN companion** - DONE (2026-12-18):
+  the nonlinear stamp path receives the companion coefficients and the
+  previous solution; the diode stamps `C/dt` plus its history current in
+  TRAN and nothing in DC, locked by a stamp test.
 - [x] **JFET gate capacitances**: `JFETACParams` carries them from the
   operating point and `ac_reactive_triples` stamps the jωC susceptances per
   sweep point (`Jfet0` is `NonlinearReactive` now). Verified: a
