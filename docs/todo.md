@@ -609,9 +609,13 @@ rejects new markers, so open work is tracked here instead.
   stopped evaluating `v_bs` in place of `v_bd`; a stamp test locks it.
 - [ ] **MOS switching transient does not converge** - a pulse-driven
   common-source stage (gate PULSE 0-5 V, 1 ns edges, RD 2.2k, 1 us steps)
-  hits the 1000-iteration cap, and with a coarser grid produced drain
-  voltages far above the supply. Investigate the MOS transient
-  companion/limiting and the adaptive step growth.
+  hits the 1000-iteration cap. The drain-voltage overshoot above the supply
+  was a stamping bug, fixed in `3c3cd85` (the channel terms were dropped
+  when the source was grounded, so the Newton fixed point was not a KCL
+  solution). Remaining: at the triode/saturation boundary the iterate
+  2-cycles between two states because `g_ds` collapses there; a `g_ds`
+  floor does not break it (tried). Needs model-level vds limiting or region
+  smoothing - see the DeviceState item.
 - [ ] **Cache/branch-friendly model evaluation** - make `nonlinear_stamps`
   itself cheaper: branch-light code in the bias regions, data layout that
   keeps the hot values together, and reorder elements (group by model type
