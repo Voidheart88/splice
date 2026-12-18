@@ -249,28 +249,32 @@ impl Mos0Bundle {
             n += 1;
         };
 
-        // Drain-source conductance (g_ds)
-        if let (Some(d), Some(s)) = (self.d_idx(), self.s_idx()) {
+        // Channel conductances: the drain row always keeps its terms (the
+        // companion current includes them even when the source is grounded);
+        // the source row exists only when the source has an index.
+        if let Some(d) = self.d_idx() {
             push(d, d, g_ds);
-            push(s, s, g_ds);
-            push(d, s, -g_ds);
-            push(s, d, -g_ds);
+            if let Some(g) = self.g_idx() {
+                push(d, g, g_m);
+            }
+            if let Some(b) = self.b_idx() {
+                push(d, b, g_mb);
+            }
+            if let Some(s) = self.s_idx() {
+                push(d, s, -g_m - g_mb);
+            }
         }
-
-        // VCCS: gm × V_gs (gate to drain-source)
-        if let (Some(d), Some(s), Some(g)) = (self.d_idx(), self.s_idx(), self.g_idx()) {
-            push(d, g, g_m);
-            push(d, s, -g_m);
-            push(s, g, -g_m);
-            push(s, s, g_m);
-        }
-
-        // Body transconductance: gmb × V_bs (bulk to drain-source)
-        if let (Some(d), Some(s), Some(b)) = (self.d_idx(), self.s_idx(), self.b_idx()) {
-            push(d, b, g_mb);
-            push(d, s, -g_mb);
-            push(s, b, -g_mb);
-            push(s, s, g_mb);
+        if let Some(s) = self.s_idx() {
+            if let Some(d) = self.d_idx() {
+                push(s, d, -g_ds);
+            }
+            push(s, s, g_ds + g_m + g_mb);
+            if let Some(g) = self.g_idx() {
+                push(s, g, -g_m);
+            }
+            if let Some(b) = self.b_idx() {
+                push(s, b, -g_mb);
+            }
         }
 
         // Capacitance stamping (for AC analysis, sC becomes jωC)
