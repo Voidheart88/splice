@@ -1,11 +1,12 @@
 //! Reactive MNA contributions of the MOSFET: the small-signal AC model.
 //!
-//! The AC stamp is frequency-independent today (gm, gds, gmb) - the junction
-//! capacitances are still stamped as part of the nonlinear contribution; a
-//! proper `jωC` AC model is tracked in `docs/todo.md`.
+//! The frequency-independent part (gm, gds, gmb) is stamped once per
+//! sweep; the terminal capacitances are stamped per frequency as
+//! susceptances ([`Mos0Bundle::ac_reactive_triples`]).
 
 use super::{MAX_MOS_TRIPLES, MOSFETACParams, Mos0Bundle};
 use crate::models::*;
+use crate::spot::NUMERIC_PI;
 use num::Complex;
 
 impl Mos0Bundle {
@@ -65,7 +66,18 @@ impl Mos0Bundle {
             gm * gamma / (2.0 * sqrt_phi_vbs)
         });
 
-        MOSFETACParams { gm, gds, gmb }
+        let (c_gs, c_gd, c_gb, c_bd, c_bs) =
+            self.capacitances(v_gs, v_gs - v_ds, v_bs - v_ds, v_bs);
+        MOSFETACParams {
+            gm,
+            gds,
+            gmb,
+            c_gs,
+            c_gd,
+            c_gb,
+            c_bd,
+            c_bs,
+        }
     }
 
     /// Small-signal AC parameters at the operating point.
@@ -130,11 +142,13 @@ impl Mos0Bundle {
     /// up to 4 more when all of drain, source and gate are connected.
     pub fn ac_triples(&self) -> Triples<ComplexNumeric, 8> {
         // Use stored AC parameters if available, otherwise compute from default operating point
-        let params = self.ac_mode.as_ref().unwrap_or(&MOSFETACParams {
+        let fallback = MOSFETACParams {
             gm: 1e-6,
             gds: 1e-6,
             gmb: 1e-6,
-        });
+            ..MOSFETACParams::default()
+        };
+        let params = self.ac_mode.as_ref().unwrap_or(&fallback);
 
         let gm_complex = Complex::new(params.gm, 0.0);
         let gds_complex = Complex::new(params.gds, 0.0);
@@ -173,5 +187,64 @@ impl Mos0Bundle {
         }
 
         Triples::new(&triples)
+    }
+
+    /// Reactive AC stamps: the terminal susceptances `jωC` at the operating
+    /// point stored in AC mode.
+    pub fn ac_reactive_triples(&self, freq: Numeric) -> Triples<ComplexNumeric, 16> {
+        let params = self.ac_mode.clone().unwrap_or_default();
+        let omega = 2.0 * NUMERIC_PI * freq;
+        let susceptance = |c: Numeric| Complex::new(Numeric::zero(), omega * c);
+        let (b, d, g, s) = (self.b_idx(), self.d_idx(), self.g_idx(), self.s_idx());
+
+        let mut entries = Vec::new();
+        Self::push_admittance(&mut entries, g, s, susceptance(params.c_gs));
+        Self::push_admittance(&mut entries, g, d, susceptance(params.c_gd));
+        Self::push_admittance(&mut entries, g, b, susceptance(params.c_gb));
+        Self::push_admittance(&mut entries, b, d, susceptance(params.c_bd));
+        Self::push_admittance(&mut entries, b, s, susceptance(params.c_bs));
+        Triples::new(&entries)
+    }
+
+    /// Adds an admittance between two nodes, accumulating repeated entries
+    /// (the five capacitances share terminal pairs; the capacity is 16).
+    fn push_admittance(
+        entries: &mut Vec<(usize, usize, ComplexNumeric)>,
+        node_a: Option<usize>,
+        node_b: Option<usize>,
+        value: ComplexNumeric,
+    ) {
+        match (node_a, node_b) {
+            (Some(a), Some(b)) => Self::accumulate_entries(
+                entries,
+                &[(a, a, value), (b, b, value), (a, b, -value), (b, a, -value)],
+            ),
+            (Some(a), None) => Self::accumulate(entries, a, a, value),
+            (None, Some(b)) => Self::accumulate(entries, b, b, value),
+            (None, None) => {}
+        }
+    }
+
+    /// Adds each entry of one admittance, accumulating repeated positions.
+    fn accumulate_entries(
+        entries: &mut Vec<(usize, usize, ComplexNumeric)>,
+        pairs: &[(usize, usize, ComplexNumeric)],
+    ) {
+        pairs
+            .iter()
+            .for_each(|&(row, col, entry)| Self::accumulate(entries, row, col, entry));
+    }
+
+    /// Adds `value` to the entry at `(row, col)`, appending it when new.
+    fn accumulate(
+        entries: &mut Vec<(usize, usize, ComplexNumeric)>,
+        row: usize,
+        col: usize,
+        value: ComplexNumeric,
+    ) {
+        match entries.iter_mut().find(|(r, c, _)| *r == row && *c == col) {
+            Some(entry) => entry.2 += value,
+            None => entries.push((row, col, value)),
+        }
     }
 }

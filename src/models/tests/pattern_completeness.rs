@@ -106,6 +106,7 @@ fn linearize_for_pattern_test(elements: &mut [Element]) {
             gm: 1e-3,
             gds: 1e-6,
             gmb: 1e-5,
+            ..MOSFETACParams::default()
         }),
         _ => {}
     });

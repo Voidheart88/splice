@@ -41,9 +41,14 @@ impl ChannelType {
 /// Small-signal parameters for MOSFET AC analysis
 #[derive(Debug, Clone, PartialEq, PartialOrd, Default)]
 pub struct MOSFETACParams {
-    pub gm: Numeric,  // Transconductance
-    pub gds: Numeric, // Output conductance (drain-source)
-    pub gmb: Numeric, // Body transconductance (back-gate effect)
+    pub gm: Numeric,   // Transconductance
+    pub gds: Numeric,  // Output conductance (drain-source)
+    pub gmb: Numeric,  // Body transconductance (back-gate effect)
+    pub c_gs: Numeric, // Gate-source capacitance
+    pub c_gd: Numeric, // Gate-drain capacitance
+    pub c_gb: Numeric, // Gate-bulk capacitance
+    pub c_bd: Numeric, // Bulk-drain junction capacitance
+    pub c_bs: Numeric, // Bulk-source junction capacitance
 }
 
 /// A structure representing a Mos0 Mosfet.

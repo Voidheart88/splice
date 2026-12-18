@@ -1,6 +1,7 @@
 // Basic tests for MOSFET model
-use super::mos0::{Mos0Bundle, Mos0Options};
+use super::mos0::{MOSFETACParams, Mos0Bundle, Mos0Options};
 use crate::models::{Unit, Variable};
+use num::Complex;
 use std::sync::Arc;
 
 /// [Mos0Bundle] Create a MOSFET and verify terminal indices mutation coverage
@@ -602,4 +603,48 @@ fn test_mosfet_symmetry() {
         "KCL should hold for swapped configuration, difference: {}",
         current_diff2
     );
+}
+
+/// [Mos0Bundle] AC reactive triples carry the terminal susceptances
+///
+/// **Given** a MOSFET in AC mode with Cgs=2p and Cgd=1p (rest zero)
+/// **When** `ac_reactive_triples()` is called at 100 Hz
+/// **Then** the stamp holds jwC between each capacitance's terminal pair
+#[test]
+fn test_mos0_ac_susceptance_triples() {
+    // Given: a MOSFET with all four terminals on distinct nodes
+    let gate = Variable::new(Arc::from("gate"), Unit::Volt, 0);
+    let drain = Variable::new(Arc::from("drain"), Unit::Volt, 1);
+    let source = Variable::new(Arc::from("source"), Unit::Volt, 2);
+    let bulk = Variable::new(Arc::from("bulk"), Unit::Volt, 3);
+    let mut mosfet = Mos0Bundle::new(
+        Arc::from("M1"),
+        Some(gate),
+        Some(drain),
+        Some(source),
+        Some(bulk),
+        None,
+    );
+    mosfet.set_ac_mode(MOSFETACParams {
+        c_gs: 2e-12,
+        c_gd: 1e-12,
+        ..MOSFETACParams::default()
+    });
+
+    // When: the reactive stamp is built at 100 Hz
+    let entries = mosfet.ac_reactive_triples(100.0).as_slice().to_vec();
+
+    // Then: each capacitance stamps its admittance between the terminal pair
+    // (the gate diagonal accumulates both capacitances)
+    let omega = 2.0 * crate::spot::NUMERIC_PI * 100.0;
+    let cgs = Complex::new(0.0, omega * 2e-12);
+    let cgd = Complex::new(0.0, omega * 1e-12);
+    assert!(
+        entries.contains(&(0, 0, cgs + cgd)),
+        "gate diagonal (Cgs + Cgd): {entries:?}"
+    );
+    assert!(entries.contains(&(2, 2, cgs)), "Cgs on the source: {entries:?}");
+    assert!(entries.contains(&(0, 2, -cgs)), "Cgs gate-source: {entries:?}");
+    assert!(entries.contains(&(1, 1, cgd)), "Cgd on the drain: {entries:?}");
+    assert!(entries.contains(&(0, 1, -cgd)), "Cgd gate-drain: {entries:?}");
 }
