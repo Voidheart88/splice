@@ -1,5 +1,5 @@
 // Basic tests for MOSFET model
-use super::mos0::{MOSFETACParams, Mos0Bundle, Mos0Options};
+use super::mos0::{ChannelType, MOSFETACParams, Mos0Bundle, Mos0Options};
 use crate::models::{Unit, Variable};
 use crate::sim::integration::CompanionCoeffs;
 use crate::sim::options::IntegrationMethodEnum;
@@ -730,6 +730,22 @@ fn test_mos0_jacobian_matches_numeric_derivative() {
     [[2.5, 0.8, 0.0, -1.0], [2.5, 2.0, 0.0, -1.0]]
         .into_iter()
         .for_each(|x| check_mos_jacobian(&mos, x));
+
+    // And: a PMOS at the operating point of the parked PMOS deck.
+    let pmos = Mos0Bundle::new(
+        Arc::from("M2"),
+        Some(Variable::new(Arc::from("g"), Unit::Volt, 0)),
+        Some(Variable::new(Arc::from("d"), Unit::Volt, 1)),
+        Some(Variable::new(Arc::from("s"), Unit::Volt, 2)),
+        Some(Variable::new(Arc::from("b"), Unit::Volt, 3)),
+        Some(Mos0Options {
+            channel: ChannelType::PChannel,
+            vt0: -1.0,
+            kp: 25e-6,
+            ..Mos0Options::default()
+        }),
+    );
+    check_mos_jacobian(&pmos, [3.0, 4.05, 4.59, 4.59]);
 }
 
 /// Asserts the analytic MOS Jacobian against central differences at `x`.

@@ -453,16 +453,17 @@ impl NewtonArmijo {
         let accepted = alpha_sequence.into_iter().find_map(|alpha| {
             Self::compute_step(alpha, x, workspace, simulator.settings.temp);
 
-            // Check if converged
-            if simulator.has_converged(x, &workspace.trial) {
-                return Some(());
-            }
-
             // Assemble the system at the trial point and compute its residual
             build_matrices(simulator, &workspace.trial, &mut workspace.system);
             let new_residual_norm = workspace
                 .system
                 .residual_norm_with_scratch(&workspace.trial, &mut workspace.residual);
+
+            // A step within the step tolerance is only accepted when its
+            // residual also qualifies - otherwise the iterate ping-pongs
+            // between two points that are close but not a solution.
+            let step_converged = simulator.has_converged(x, &workspace.trial)
+                && new_residual_norm <= simulator.settings.abstol;
 
             // Armijo condition: ||F(x_new)|| ≤ (1 - β*α) * ||F(x)||
             // Accept any decrease as well: with strongly nonlinear devices the
@@ -470,7 +471,10 @@ impl NewtonArmijo {
             let armijo_threshold =
                 beta.mul_add(-alpha, Numeric::one()).max(Numeric::zero()) * residual_norm;
 
-            if new_residual_norm < residual_norm || new_residual_norm <= armijo_threshold {
+            if step_converged
+                || new_residual_norm < residual_norm
+                || new_residual_norm <= armijo_threshold
+            {
                 Some(())
             } else {
                 backtracks.set(backtracks.get() + 1);

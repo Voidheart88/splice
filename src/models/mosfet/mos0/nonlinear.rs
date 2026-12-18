@@ -602,20 +602,22 @@ impl Mos0Bundle {
             n += 1;
         };
 
-        // Drain current: -I_ds_eq - I_bd_eq
+        // Junction companions carry `-Ieq` of the current leaving the node
+        // (the drain/source entries and the bulk entry sum to zero).
+        // Drain current: -I_ds_eq + I_bd_eq
         if let Some(d) = self.d_idx() {
             let mut i_d = -i_ds_eq;
             if self.b_idx().is_some() {
-                i_d -= ieq_bd;
+                i_d += ieq_bd;
             }
             push(d, i_d);
         }
 
-        // Source current: +I_ds_eq - I_bs_eq
+        // Source current: +I_ds_eq + I_bs_eq
         if let Some(s) = self.s_idx() {
             let mut i_s = i_ds_eq;
             if self.b_idx().is_some() {
-                i_s -= ieq_bs;
+                i_s += ieq_bs;
             }
             push(s, i_s);
         }
@@ -625,9 +627,9 @@ impl Mos0Bundle {
             push(g, Numeric::zero());
         }
 
-        // Bulk current: only junction diode companion currents
+        // Bulk current: the junction companions with the opposite sign.
         if let Some(b) = self.b_idx() {
-            let i_b = ieq_bd + ieq_bs;
+            let i_b = -(ieq_bd + ieq_bs);
             push(b, i_b);
         }
 
