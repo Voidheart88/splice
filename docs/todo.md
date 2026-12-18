@@ -1,7 +1,7 @@
 # ToDos
 
-**Last Updated:** 2026-12-14
-**Status:** ngspice grammar + input module implemented; expression evaluation pending
+**Last Updated:** 2026-12-18
+**Status:** v0.7.0 released (MCP server + model typestate); the open backlog is below
 
 ## ✅ Code Organisation: DONE (2026-12-03)
 
@@ -40,6 +40,7 @@ impl From<SourceData> for TargetData {
 
 - [x] Check if every f64 in the codebase is of `Numeric` type - DONE (no stray f64 literals in `src/`)
 - [x] Refactor the codebase to a data-transformation pattern - DONE (`From`/`TryFrom` pipeline in place)
+- [x] Model capability typestate - DONE (v0.7.0): `ModelKind` resolved per circuit, assembly routed per analysis; design and benchmarks in `docs/notes/archive/model-typestate.md`
 
 ## 🔭 Future: Multiple Domains
 
@@ -101,67 +102,26 @@ provided at evaluation time (the current threading through
 
 ## 📋 clippy Check Status
 
-### `cargo check` ✅ PASSING
-- No errors
-- No warnings
-
-### `cargo clippy --all-targets --all-features -- -D warnings` ⚠️ NEEDS TEST FILE UPDATES
-- **Library code:** Compiles with no warnings
-- **Test files:** Need `subcircuits` field added to `Simulation` pattern matches and constructions
-- **Benchmark files:** Need `DiodeBundle::new()` 5th argument added
-- **This is expected** when adding a new field to a struct used across 100+ test files
-
-### Key fixes needed for clippy check:
-1. **`src/frontends/tests/spice_pest_tests.rs`** ✅ Already fixed (19 Simulation pattern matches updated)
-2. **`src/sim/tests/`** - Add `subcircuits: _` to all `Simulation {}` pattern matches and constructions
-3. **`src/frontends/tests/`** - Add `subcircuits: _` to Simulation constructions
-4. **`benches/models.rs`** - Add 5th argument `None` to `DiodeBundle::new()`
-5. **`src\sim\tests\*.rs`** - Add `subcircuits: _` to Simulation constructions
+- [x] Clippy clean across all targets - DONE: `just check` runs
+  `cargo clippy --all-targets --all-features -- -D warnings -D clippy::nursery`
+  green; the old test-file and benchmark updates are completed.
 
 ## ✅ Completion Summary
 
-### Library Build Status
-- **`cargo check`:** ✅ Passing with NO warnings
-- **Library tests:** ✅ 770 unit + 5 integration + 32 doc tests passing (verified earlier)
-
-### What Works
-| Feature | Status |
-|---------|--------|
-| `.subckt` command | ✅ Complete (manual text parsing) |
-| `.model` command | ✅ Complete (manual text parsing) |
-| Default RSHUNT/GMIN | ✅ Complete |
-| Core analyses (.op, .dc, .ac, .tran) | ✅ Complete |
-| All library functionality | ✅ Working |
-
-### What Needs Test File Updates
-The `cargo clippy --all-targets --all-features -- -D warnings` check fails on test files and benchmarks that need the `subcircuits` field added. This is **expected** when adding a new field to the `Simulation` struct - the library code itself compiles and works correctly.
-
-### Files Modified (17 files total - library code)
-- `src/frontends/spice.rs` - Core structs and parsing logic
-- `src/frontends/mod.rs` - `Simulation.subcircuits` field
-- `src/api.rs`, `src/frontends/serde.rs`, `src/frontends/kicad.rs`, `src/frontends/network.rs`, `src/frontends/frontend_utils.rs` - Propagate field
-- `src/sim/mod.rs`, `src/network/mod.rs` - Updated pattern matches
-- `src/models/diode/mod.rs` - `model_name` field, `resolve_model()` method
-- `src/models/diode/spice.rs` - Parse model name from device line
-- `src/models/diode/serde.rs` - Updated `DiodeBundle::new()` call
-- `todo.md` - Complete task breakdown
+- [x] `.subckt` / `.model` directives, ngspice-compatible RSHUNT/GMIN defaults
+  and the core analyses - DONE; details in `changelog.md`.
 
 ## 📋 Next Steps
 
-1. **Fix test files** for `cargo clippy --all-targets --all-features` check (requires adding `subcircuits: _` to ~100+ Simulation constructions across test files)
-2. **OR** accept that library compilation is the primary quality metric (library compiles with NO warnings)
-3. **Add BJT/MOSFET model support** to existing `.model` infrastructure
-4. **Parameter sweeps (`.step`)** - commonly used ngspice feature
-5. **`.tran` UIC (Use Initial Conditions)** - support `uic` on `.tran` to skip the DC OP solve and start from explicit initial conditions (`.ic` / element `ic=` values); unspecified states default to 0. Default (no `uic`) should keep OP-start behavior (now initialized from OP in `src/sim/tran.rs`).
-6. **ngspice expression evaluation** - evaluate `{...}` expressions in `.param` and element values instead of only substituting simple parameters. The ngspice input module (`src/frontends/ngspice.rs`) currently substitutes `{name}`/`${name}` and rejects everything else (e.g. `{1/sqrt(2)}`, `{rv*2}`). Scope: arithmetic operators, parentheses, common math functions (`sqrt`, `sin`, `exp`, `log`, ...), parameter references and SI suffixes; ngspice also supports vectors in control blocks (`.let`, `$&` history references) - decide whether that is in scope. Requires a small expression evaluator (or a dependency) plus tests for precedence, functions and error cases.
-
-The library code is complete and compiles correctly. The test file updates are a separate, large-scale refactoring task.
+1. **Parameter sweeps (`.step`)** - commonly used ngspice feature
+2. **`.tran` UIC (Use Initial Conditions)** - support `uic` on `.tran` to skip the DC OP solve and start from explicit initial conditions (`.ic` / element `ic=` values); unspecified states default to 0. Default (no `uic`) should keep OP-start behavior (now initialized from OP in `src/sim/tran.rs`).
+3. **ngspice expression evaluation** - evaluate `{...}` expressions in `.param` and element values instead of only substituting simple parameters. The ngspice input module (`src/frontends/ngspice.rs`) currently substitutes `{name}`/`${name}` and rejects everything else (e.g. `{1/sqrt(2)}`, `{rv*2}`). Scope: arithmetic operators, parentheses, common math functions (`sqrt`, `sin`, `exp`, `log`, ...), parameter references and SI suffixes; ngspice also supports vectors in control blocks (`.let`, `$&` history references) - decide whether that is in scope. Requires a small expression evaluator (or a dependency) plus tests for precedence, functions and error cases.
 
 ---
 
 ## 🔌 MCP (Model Context Protocol) Integration
 
-**Status:** Research completed 2026-12-09 | **Priority:** High | **Effort:** 2-3 weeks
+**Status:** `splice mcp` server landed in v0.7.0 (stdio JSON-RPC, `src/mcp/`); distribution and integration examples open | **Priority:** High
 
 ### Background
 MCP servers for circuit simulation already exist and are production-ready:

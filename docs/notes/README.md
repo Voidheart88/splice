@@ -19,13 +19,12 @@ is indexed and pruned - stale notes move to [`archive/`](archive/).
 5. Never commit generated artifacts (plots, reports, netlists) here -
    outputs go to `reports/` (gitignored).
 
-## Active notes (last reviewed 2026-12-17)
+## Active notes (last reviewed 2026-12-18)
 
 | Note | Purpose | Status |
 |---|---|---|
 | `style-guide.md` | Coding standards (all contributors) | active |
 | `architecture.md` | Architecture overview and data flow | active |
-| `model-typestate.md` | Model capability kinds, resolution and assembly routing (AC benchmark 1.56x) | active |
 | `integration.md` | Integration-method comparison guide | active |
 | `sparse-lu-design.md` | SpliceSolver design and implementation status | active |
 | `model-feature-gap.md` | Model-parameter parity analysis vs ngspice | active |
@@ -39,6 +38,7 @@ is indexed and pruned - stale notes move to [`archive/`](archive/).
 `archive/` keeps superseded documents for history only - they are **not
 maintained** and may describe features that have since changed:
 
+- `model-typestate.md` - model capability kinds and assembly routing (landed in v0.7.0; AC 1.56x, TRAN 1.22x)
 - `diode-*.md` (5) - diode model implementation summaries (landed)
 - `data-transformation-pipeline-refactor.md` - the pipeline refactor (landed)
 - `refactor-opportunities-plan.md`, `quick-wins-roadmap.md`,
