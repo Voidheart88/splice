@@ -234,6 +234,15 @@ impl<SO: Solver> Simulator<SO> {
     }
 
     fn find_op(&mut self) -> Result<Vec<(usize, Numeric)>, SimulatorError> {
+        self.find_op_with_guess(None)
+    }
+
+    /// Operating point from an optional warm start (e.g. the previous sweep
+    /// point), falling back to the generated initial guess.
+    fn find_op_with_guess(
+        &mut self,
+        guess: Option<Vec<Numeric>>,
+    ) -> Result<Vec<(usize, Numeric)>, SimulatorError> {
         if !self.has_nonlinear_elements() {
             let system = self.assemble_dc();
             let x_vec = self.solver.solve(&system)?.to_vec();
@@ -242,7 +251,7 @@ impl<SO: Solver> Simulator<SO> {
 
         // Use Newton-Raphson with Armijo step size control for global convergence
         let armijo_solver = NewtonArmijo::new();
-        let x = self.generate_initial_guess();
+        let x = guess.unwrap_or_else(|| self.generate_initial_guess());
         let x_current = armijo_solver.solve(&mut *self, x)?;
 
         // Profiling: report Newton-Raphson statistics when requested

@@ -85,11 +85,14 @@ impl<SO: Solver> Simulator<SO> {
         second_idx: Option<usize>,
         points: &[(Numeric, Option<Numeric>)],
     ) -> Result<Vec<Vec<(usize, Numeric)>>, SimulatorError> {
+        let mut warm: Option<Vec<Numeric>> = None;
         points
             .iter()
             .map(|&(value1, value2)| {
                 apply_sweep_point(&mut self.elements, first_idx, second_idx, (value1, value2));
-                self.find_op()
+                let solution = self.find_op_with_guess(warm.take())?;
+                warm = Some(solution.iter().map(|&(_, value)| value).collect());
+                Ok(solution)
             })
             .collect()
     }

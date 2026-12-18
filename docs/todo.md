@@ -538,10 +538,11 @@ rejects new markers, so open work is tracked here instead.
   V-source ground polarity bug (`V1 0 1 10` stamped +10 instead of -10), not
   by the MOSFET companion. `test_dc_mosfet.cir` moved back into
   `src/tests/e2e/netlists/spice/`.
-- [ ] **Newton iteration count** - a 4-node diode OP needs ~84 Newton
-  iterations (measured via `SPLICE_PROFILE_NEWTON`). Better convergence
-  (line search, initial guess, or limiting) would cut both runtime and
-  allocations proportionally.
+- [x] **Newton iteration count** - DONE for the sweep case (2026-12-18): DC
+  sweep points now warm-start from the previous solution instead of the cold
+  guess; diode_simple_test.cir (151 points) went 2138 -> 606 iterations
+  (max per point 50 -> 6). A cold 4-node diode OP measures 5-6 iterations
+  via `SPLICE_PROFILE_NEWTON`.
 - [ ] **Supernodal LU (KLU-style) for SpliceSolver** - group columns into
   dense supernodes and use BLAS-2/3 panels instead of the column-by-column
   GP kernel. Could land as a separate solver variant so both stay
