@@ -605,6 +605,11 @@ rejects new markers, so open work is tracked here instead.
   plus the history current of the previous solution (`MAX_STAMP_PAIRS`
   4 -> 16 for the five history pairs). The bulk-drain capacitance also
   stopped evaluating `v_bs` in place of `v_bd`; a stamp test locks it.
+- [ ] **MOS switching transient does not converge** - a pulse-driven
+  common-source stage (gate PULSE 0-5 V, 1 ns edges, RD 2.2k, 1 us steps)
+  hits the 1000-iteration cap, and with a coarser grid produced drain
+  voltages far above the supply. Investigate the MOS transient
+  companion/limiting and the adaptive step growth.
 - [ ] **Cache/branch-friendly model evaluation** - make `nonlinear_stamps`
   itself cheaper: branch-light code in the bias regions, data layout that
   keeps the hot values together, and reorder elements (group by model type
