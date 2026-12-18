@@ -565,8 +565,10 @@ rejects new markers, so open work is tracked here instead.
   numerical differentiation).
 - [ ] **GMIN only for floating nodes** - `src/sim/mod.rs`: since GMIN exists
   to prevent singular matrices, it could be added only to floating nodes.
-- [ ] **Solver zeroing cost** - `src/solver/faer.rs`: clearing the dense
-  matrices every solve is expensive; investigate cheaper reuse strategies.
+- [x] **Solver zeroing cost** - DONE (2026-12-18): the dense solver records
+  the stamped positions and clears only those (O(nnz) instead of O(n^2) per
+  solve). Measured on the rd-ladder-1k OP with `-s faer`: 15.51 s -> 15.16 s
+  (1.02x; the dense LU dominates at that size).
 - [x] **Ignored OP tests** - DONE (2026-12-18):
   `test_initial_guess_diode_circuit` and
   `test_find_op_nonlinear_circuit_takes_newton_path` pass again (the V-source

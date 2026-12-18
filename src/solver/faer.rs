@@ -51,6 +51,18 @@ pub struct FaerSolver {
     /// The Solution vector `x` for complex numbers.
     /// This vector stores the solution to the system of equations `Ax = b` for complex numbers.
     cplx_x_vec: Vec<ComplexNumeric>,
+
+    /// Positions written into `a_mat` since the last clear.
+    a_touched: Vec<(usize, usize)>,
+
+    /// Rows written into `b_vec` since the last clear.
+    b_touched: Vec<usize>,
+
+    /// Positions written into `cplx_a_mat` since the last clear.
+    cplx_a_touched: Vec<(usize, usize)>,
+
+    /// Rows written into `cplx_b_vec` since the last clear.
+    cplx_b_touched: Vec<usize>,
 }
 
 impl Solver for FaerSolver {
@@ -74,6 +86,10 @@ impl Solver for FaerSolver {
             cplx_a_mat: Mat::zeros(vars, vars),
             cplx_b_vec: Mat::full(vars, 1, c64 { re: 0.0, im: 0.0 }),
             cplx_x_vec: vec![num::Complex { re: 0.0, im: 0.0 }; vars],
+            a_touched: Vec::new(),
+            b_touched: Vec::new(),
+            cplx_a_touched: Vec::new(),
+            cplx_b_touched: Vec::new(),
         })
     }
 
@@ -84,6 +100,7 @@ impl Solver for FaerSolver {
         //
         // * `a_mat` - A tuple containing the row index, column index, and value to insert.
         let (row, col, val) = *a_mat;
+        self.a_touched.push((row, col));
         self.a_mat[(row, col)] += val;
     }
 
@@ -94,6 +111,7 @@ impl Solver for FaerSolver {
         //
         // * `b_vec` - A tuple containing the row index and value to insert.
         let (row, val) = *b_vec;
+        self.b_touched.push(row);
         let value = self.b_vec.get_mut(row, 0);
         *value += val;
     }
@@ -105,6 +123,7 @@ impl Solver for FaerSolver {
         //
         // * `a_mat` - A tuple containing the row index, column index, and complex value to insert.
         let (row, col, val) = *a_mat;
+        self.cplx_a_touched.push((row, col));
         self.cplx_a_mat[(row, col)] += val;
     }
 
@@ -115,6 +134,7 @@ impl Solver for FaerSolver {
         //
         // * `b_vec` - A tuple containing the row index and complex value to insert.
         let (row, val) = *b_vec;
+        self.cplx_b_touched.push(row);
         let value = self.cplx_b_vec.get_mut(row, 0);
         *value += val;
     }
@@ -141,29 +161,13 @@ impl Solver for FaerSolver {
 
         self.x_vec.copy_from_slice(res.col_as_slice(0));
 
-        // Set every Value to zero
-        // Or if the Compiler compiles this away: Find a way to express this better.
-        self.a_mat
-            .row_iter_mut()
-            .flat_map(|row| row.iter_mut())
-            .for_each(|val| *val = Numeric::zero());
-        self.b_vec
-            .row_iter_mut()
-            .flat_map(|row| row.iter_mut())
-            .for_each(|val| *val = Numeric::zero());
+        self.clear_real();
 
         Ok(&self.x_vec)
     }
 
     fn clear_values(&mut self) {
-        self.a_mat
-            .row_iter_mut()
-            .flat_map(|row| row.iter_mut())
-            .for_each(|val| *val = Numeric::zero());
-        self.b_vec
-            .row_iter_mut()
-            .flat_map(|row| row.iter_mut())
-            .for_each(|val| *val = Numeric::zero());
+        self.clear_real();
     }
 
     fn solve_cplx(&mut self) -> Result<&[ComplexNumeric], SolverError> {
@@ -188,16 +192,7 @@ impl Solver for FaerSolver {
 
         self.cplx_x_vec.copy_from_slice(res.col_as_slice(0));
 
-        // Set every Value to zero
-        // Or if the Compiler compiles this away: Find a way to express this better.
-        self.cplx_a_mat
-            .row_iter_mut()
-            .flat_map(|row| row.iter_mut())
-            .for_each(|val| *val = ComplexNumeric::zero());
-        self.cplx_b_vec
-            .row_iter_mut()
-            .flat_map(|row| row.iter_mut())
-            .for_each(|val| *val = ComplexNumeric::zero());
+        self.clear_cplx();
 
         Ok(&self.cplx_x_vec)
     }
@@ -211,28 +206,38 @@ impl Solver for FaerSolver {
     }
 
     fn reset(&mut self) {
-        // Resets the solver to a clean state by zeroing all matrices and vectors.
+        // Resets the solver to a clean state by zeroing all touched entries.
         //
         // This method is called between simulations to ensure that no old values
         // affect the new calculations. It is particularly important for transient
         // simulations where the matrices and vectors are rebuilt in each time step.
-        // Or if the Compiler compiles this away: Find a way to express this better.
-        self.a_mat
-            .row_iter_mut()
-            .flat_map(|row| row.iter_mut())
-            .for_each(|val| *val = Numeric::zero());
-        self.b_vec
-            .row_iter_mut()
-            .flat_map(|row| row.iter_mut())
-            .for_each(|val| *val = Numeric::zero());
-        self.cplx_a_mat
-            .row_iter_mut()
-            .flat_map(|row| row.iter_mut())
-            .for_each(|val| *val = ComplexNumeric::zero());
-        self.cplx_b_vec
-            .row_iter_mut()
-            .flat_map(|row| row.iter_mut())
-            .for_each(|val| *val = ComplexNumeric::zero());
+        self.clear_real();
+        self.clear_cplx();
+    }
+}
+
+impl FaerSolver {
+    /// Zero the entries written since the last clear (real system).
+    ///
+    /// The dense matrices are only ever written at stamped positions, so
+    /// clearing those is O(nnz) instead of the O(n^2) full-matrix sweep.
+    fn clear_real(&mut self) {
+        self.a_touched
+            .drain(..)
+            .for_each(|(row, col)| self.a_mat[(row, col)] = Numeric::zero());
+        self.b_touched
+            .drain(..)
+            .for_each(|row| self.b_vec[(row, 0)] = Numeric::zero());
+    }
+
+    /// Zero the entries written since the last clear (complex system).
+    fn clear_cplx(&mut self) {
+        self.cplx_a_touched
+            .drain(..)
+            .for_each(|(row, col)| self.cplx_a_mat[(row, col)] = ComplexNumeric::zero());
+        self.cplx_b_touched
+            .drain(..)
+            .for_each(|row| self.cplx_b_vec[(row, 0)] = ComplexNumeric::zero());
     }
 }
 
