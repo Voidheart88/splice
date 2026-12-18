@@ -320,3 +320,30 @@ fn test_slice_unknown_column_lists_columns() {
     assert!(message.contains("V(99)"), "names the request: {message}");
     assert!(message.contains("V(2)"), "lists columns: {message}");
 }
+
+/// Test the whole-table slice
+///
+/// **Given** a loaded and run circuit
+/// **When** `get_results` is called with column `"*"`
+/// **Then** the CSV carries the sweep and every variable column, sliced
+#[test]
+fn test_slice_whole_table() {
+    // Given: a loaded and run circuit
+    let mut server = McpServer::new();
+    loaded_and_run(&mut server);
+
+    // When: the whole table is requested with a limit
+    let response = call_tool(
+        &mut server,
+        "get_results",
+        json!({"analysis": 0, "column": "*", "limit": 2}),
+    );
+
+    // Then: the CSV has the sweep column, all variables and two rows
+    let csv = first_text(&response);
+    assert!(
+        csv.starts_with("frequency,A(V1#branch),V(1),V(2)\n"),
+        "{csv}"
+    );
+    assert_eq!(csv.lines().count(), 3, "header + 2 rows: {csv}");
+}

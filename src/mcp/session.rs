@@ -4,6 +4,7 @@
 //! previous circuit and its results. A run stores one [`OutputData`] per
 //! analysis command, addressed by index; columns are sliced one at a time.
 
+use crate::backends::CsvBackend;
 use crate::backends::PlotBackend;
 use crate::backends::pipeline::{Metadata, OutputData, prepare_output};
 use crate::frontends::Simulation;
@@ -91,6 +92,9 @@ impl McpSession {
 
     /// Slice one result column as CSV rows (`index,value`).
     ///
+    /// `column` may be `"*"` for the whole table (all sweep and variable
+    /// columns, formatted by the CSV backend).
+    ///
     /// # Errors
     ///
     /// Returns an error when no results exist yet, the analysis index is out
@@ -103,6 +107,9 @@ impl McpSession {
         limit: Option<usize>,
     ) -> Result<String, String> {
         let data = self.output(analysis)?;
+        if column == "*" {
+            return table_slice(data, offset, limit);
+        }
         let values = column_values(data, column)?;
         let rows: String = values
             .iter()
@@ -242,6 +249,28 @@ const fn status(circuit: &LoadedCircuit) -> &'static str {
 fn run_summary(outputs: &[OutputData]) -> String {
     let points: usize = outputs.iter().map(OutputData::num_points).sum();
     format!("Ran {} analyses, {points} points total", outputs.len())
+}
+
+/// Slice a whole result table: the CSV rows `offset..offset+limit`.
+///
+/// The table is formatted by the CSV backend so the MCP output matches the
+/// CLI exactly.
+fn table_slice(data: &OutputData, offset: usize, limit: Option<usize>) -> Result<String, String> {
+    let mut table = Vec::new();
+    CsvBackend::write_table(data, &mut table).map_err(|error| error.to_string())?;
+    let text = String::from_utf8(table).map_err(|error| error.to_string())?;
+    let mut lines = text.lines();
+    let header = lines.next().unwrap_or_default();
+    let rows: Vec<&str> = lines
+        .skip(offset)
+        .take(limit.unwrap_or(usize::MAX))
+        .collect();
+    let mut sliced = format!("{header}\n");
+    rows.iter().for_each(|row| {
+        sliced.push_str(row);
+        sliced.push('\n');
+    });
+    Ok(sliced)
 }
 
 /// Per-analysis state entries.

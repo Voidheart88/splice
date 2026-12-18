@@ -41,7 +41,7 @@
           },
           "column": {
             "type": "string",
-            "description": "Column name from get_state (a variable or the sweep)."
+            "description": "Column name from get_state (a variable or the sweep), or \"*\" for the whole table."
           },
           "offset": {
             "type": "integer",
