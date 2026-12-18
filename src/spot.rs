@@ -46,6 +46,10 @@ pub const ELE_CHRG: Numeric = 1.602_176_634e-19;
 /// vacuum permittivity.
 pub const EPS_OX: Numeric = 3.9 * 8.854_187_812_8e-12;
 
+/// Silicon permittivity F/m: Si relative permittivity (11.7) times the
+/// vacuum permittivity.
+pub const EPS_SI: Numeric = 11.7 * 8.854_187_812_8e-12;
+
 /// Room temperature in K (SPICE default, 27 °C)
 pub const TEMP: Numeric = 300.15;
 

@@ -105,7 +105,10 @@ pub struct Mos0Options {
 impl Mos0Options {
     /// Effective transconductance parameter `KP·W/L`.
     pub fn effective_kp(&self) -> Numeric {
-        self.kp * self.width / self.length
+        // LD shrinks the channel from both sides.
+        let ld = self.ld.unwrap_or_default();
+        let length = (2.0 as Numeric).mul_add(-ld, self.length).max(1e-9);
+        self.kp * self.width / length
     }
 
     /// Create new MOSFET options with custom parameters
@@ -303,6 +306,18 @@ impl Mos0Bundle {
         }
         if let Some(is) = params.get("is").copied() {
             self.options.is = Some(is);
+        }
+
+        // Derived process parameters, as ngspice does when the card gives
+        // the process (TOX with UO/NSUB) but not the extracted value.
+        let cox = self.options.tox.map(|tox| EPS_OX / tox);
+        if let (Some(uo), Some(cox), None) = (self.options.uo, cox, params.get("kp")) {
+            // UO is cm^2/(V*s) in SPICE.
+            self.options.kp = uo * 1e-4 * cox;
+        }
+        if let (Some(nsub), Some(cox), None) = (self.options.nsub, cox, params.get("gamma")) {
+            // NSUB is cm^-3 in SPICE.
+            self.options.gamma = Some((2.0 * ELE_CHRG * EPS_SI * nsub * 1e6).sqrt() / cox);
         }
     }
 

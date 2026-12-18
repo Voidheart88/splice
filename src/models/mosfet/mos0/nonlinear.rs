@@ -184,6 +184,15 @@ impl Mos0Bundle {
             _ => self.level1_current(v_gs_eff, v_ds, kp, lambda),
         };
 
+        // Series drain/source resistance divides the channel conductances.
+        let (i_ds, g_ds, g_m) = opts
+            .rds
+            .filter(|&rds| rds > Numeric::zero())
+            .map_or((i_ds, g_ds, g_m), |rds| {
+                let factor = 1.0 / rds.mul_add(g_ds, 1.0);
+                (i_ds * factor, g_ds * factor, g_m * factor)
+            });
+
         MosEvaluation {
             g_voltage,
             s_voltage,
@@ -321,58 +330,13 @@ impl Mos0Bundle {
             push(b, s, -g_bs);
         }
 
-        // Capacitance stamping (for AC analysis, sC becomes jωC)
-        // Gate capacitances
-        if let (Some(g), Some(s)) = (self.g_idx(), self.s_idx()) {
-            // Cgs between gate and source
-            if cgs > 1e-18 {
-                push(g, g, cgs);
-                push(s, s, cgs);
-                push(g, s, -cgs);
-                push(s, g, -cgs);
-            }
-        }
-
-        if let (Some(g), Some(d)) = (self.g_idx(), self.d_idx()) {
-            // Cgd between gate and drain
-            if cgd > 1e-18 {
-                push(g, g, cgd);
-                push(d, d, cgd);
-                push(g, d, -cgd);
-                push(d, g, -cgd);
-            }
-        }
-
-        if let (Some(g), Some(b)) = (self.g_idx(), self.b_idx()) {
-            // Cgb between gate and bulk
-            if cgb > 1e-18 {
-                push(g, g, cgb);
-                push(b, b, cgb);
-                push(g, b, -cgb);
-                push(b, g, -cgb);
-            }
-        }
-
-        // Junction capacitances
-        if let (Some(b), Some(d)) = (self.b_idx(), self.d_idx()) {
-            // Cbd between bulk and drain
-            if cbd > 1e-18 {
-                push(b, b, cbd);
-                push(d, d, cbd);
-                push(b, d, -cbd);
-                push(d, b, -cbd);
-            }
-        }
-
-        if let (Some(b), Some(s)) = (self.b_idx(), self.s_idx()) {
-            // Cbs between bulk and source
-            if cbs > 1e-18 {
-                push(b, b, cbs);
-                push(s, s, cbs);
-                push(b, s, -cbs);
-                push(s, b, -cbs);
-            }
-        }
+        // Capacitance stamping: each capacitance is an admittance between
+        // its terminals; a grounded terminal keeps the diagonal entry.
+        push_capacitance(&mut push, self.g_idx(), self.s_idx(), cgs);
+        push_capacitance(&mut push, self.g_idx(), self.d_idx(), cgd);
+        push_capacitance(&mut push, self.g_idx(), self.b_idx(), cgb);
+        push_capacitance(&mut push, self.b_idx(), self.d_idx(), cbd);
+        push_capacitance(&mut push, self.b_idx(), self.s_idx(), cbs);
 
         Triples::new(&entries[..n])
     }
@@ -686,6 +650,32 @@ fn push_history(
             entries[*n] = (a, i_hist);
             *n += 1;
         }
+        (None, None) => {}
+    }
+}
+
+/// Stamps one capacitance as an admittance between its terminals.
+///
+/// A grounded terminal (`None`) keeps the diagonal entry of the connected
+/// node - dropping the whole stamp would leave the companion current
+/// without its matrix counterpart.
+fn push_capacitance(
+    push: &mut impl FnMut(usize, usize, Numeric),
+    node_a: Option<usize>,
+    node_b: Option<usize>,
+    capacitance: Numeric,
+) {
+    if capacitance <= 1e-18 {
+        return;
+    }
+    match (node_a, node_b) {
+        (Some(a), Some(b)) => {
+            push(a, a, capacitance);
+            push(b, b, capacitance);
+            push(a, b, -capacitance);
+            push(b, a, -capacitance);
+        }
+        (Some(a), None) | (None, Some(a)) => push(a, a, capacitance),
         (None, None) => {}
     }
 }
