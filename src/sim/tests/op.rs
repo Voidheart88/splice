@@ -430,7 +430,6 @@ fn test_linear_circuit_without_nonlinear_elements() {
 /// refactoring (IS changed from Option<Numeric> to 1e-14); its circuit was
 /// designed for the original IS=None behavior.
 #[test]
-#[ignore = "DiodeOptions refactoring: IS changed from Option<Numeric> to 1e-14; test circuits designed for IS=None behavior"]
 fn test_initial_guess_diode_circuit() {
     // Given: circuit with diode and series resistor
     let node_1 = Variable::new(Arc::from("1"), Unit::Volt, 1);
@@ -648,7 +647,6 @@ fn test_find_op_linear_circuit_takes_direct_solve_path() {
 /// refactoring (IS changed from Option<Numeric> to 1e-14); its circuit was
 /// designed for the original IS=None behavior.
 #[test]
-#[ignore = "DiodeOptions refactoring: IS changed from Option<Numeric> to 1e-14; test circuits designed for IS=None behavior"]
 fn test_find_op_nonlinear_circuit_takes_newton_path() {
     // Given: nonlinear circuit with diode
     let node_1 = Variable::new(Arc::from("1"), Unit::Volt, 1);
