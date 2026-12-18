@@ -310,8 +310,9 @@ Progress 2026-12-18: the junction exponential is shared with its derivative
 (no more flat clamp), the MOS bulk junction conductances are stamped in the
 Jacobian, and the AC `g_m` uses the square-law's `KP/2` with the body-effect
 threshold. Open: the PMOS operating point does not converge at the tight tolerance
-(`known_failing/mos_pmos_op.cir`), and the common-source AC gain is still
-~8% off ngspice (2.17 V vs 2.36 V at 10 Hz). PMOS lead: the line search
+(`known_failing/mos_pmos_op.cir`). The common-source AC gain now matches
+ngspice (2.36084 V vs 2.36073 V at 10 Hz - the missing CLM factor in
+`ac_params`). PMOS lead: the line search
 accepts alpha~0.047 with the residual halving (8.5e-5 -> 4.15e-5), but the
 next iterate is the old x plus a ~5e-7 drift - the accepted trial is not
 what gets committed. Trace that before touching the model again.

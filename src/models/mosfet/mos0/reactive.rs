@@ -89,8 +89,13 @@ impl Mos0Bundle {
             gamma.mul_add((phi - v_bs).max(0.01).sqrt() - phi.sqrt(), options.vt0)
         });
         let v_overdrive = (v_gs - vth).max(0.0);
-        // Saturation square law: I_D = KP/2 * (V_GS - V_th)^2.
-        let i_d = options.kp / 2.0 * v_overdrive * v_overdrive;
+        // Saturation square law including channel-length modulation:
+        // I_D = KP/2 * (V_GS - V_th)^2 * (1 + LAMBDA*V_DS).
+        let clm = self
+            .options
+            .lambda
+            .map_or(1.0, |lambda| lambda.mul_add(v_ds, 1.0));
+        let i_d = options.kp / 2.0 * v_overdrive * v_overdrive * clm;
         self.small_signal_params(v_gs, v_ds, v_bs, i_d)
     }
 
