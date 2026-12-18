@@ -26,6 +26,7 @@ mod model_kind;
 mod newton_armijo;
 mod op;
 mod options;
+mod pipeline;
 mod preparation;
 mod simulation_result;
 mod solver_parity;
