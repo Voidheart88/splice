@@ -2,6 +2,24 @@
 
 All notable changes to Splice will be documented in this file.
 
+## [Unreleased]
+
+### Added
+- **MOS process parameters**: TOX-based Meyer intrinsic capacitances (AC route and transient companion), LD in the effective channel length, RDS as series resistance, and NSUB/UO deriving GAMMA/KP when the model card gives only the process parameters.
+- **BJT1 AC small-signal support**: hybrid-π parameters from the Gummel-Poon derivatives, stamped by the shared family model.
+- **Junction capacitances in AC** for the BJT (`CJE` + `TF·gm`, `CJC`) and JFET, plus transient `C/dt` companions for diode and MOS.
+- **`profiling` Cargo feature**: the Newton profiler is compiled in only on demand.
+- Module-level documentation for every `sim` module; ci.py rejects inline `mod tests` outside test files.
+- MOS accuracy harness (`scripts/mos_ngspice_compare.py`) with an ignored test.
+
+### Fixed
+- **MOS**: bulk junction polarity for PMOS (the drain was pinned near the source), bulk-junction Jacobian entries, grounded-terminal channel stamps, grounded capacitance diagonals, the triode/saturation smoothing sigmoid, and the intrinsic capacitance (no longer fabricated from `kp` - it produced ~0.7 mF and broke transients).
+- **Junction exponential** keeps its gradient under hard forward bias (shared `limited_exp`).
+- **Newton convergence** is judged on the accepted iterate; a step-converged Armijo trial must also satisfy the residual.
+- **Defaults**: reltol 1e-3, abstol 1e-6; the default solver is SpliceSolver.
+- **DC sweep** warm-starts each point; **transient time base** stays within `tstop` and adapts from the real error estimate.
+- **Waveform voltage sources** in AC no longer make the matrix singular; the PULSE voltage source is wired from the SPICE frontend.
+
 ## [0.7.1] - 2026-12-18
 
 ### Added

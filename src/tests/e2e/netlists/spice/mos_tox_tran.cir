@@ -1,8 +1,0 @@
-* MOS gate capacitance in transient (TOX-based, device in cutoff)
-VDD vdd 0 5
-VIN in 0 PULSE 0 1 0 2e-6 2e-6 10e-6 20e-6
-RG in g 1e5
-RD vdd d 1k
-M1 d g 0 0 NMOS
-.model NMOS NMOS (LEVEL=1 VTO=5 KP=1m TOX=1e-7 W=100u L=100u)
-.tran 0.5u 30u

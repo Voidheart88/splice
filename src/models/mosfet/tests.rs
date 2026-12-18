@@ -801,3 +801,58 @@ fn check_mos_jacobian(mos: &Mos0Bundle, x: [Numeric; 4]) {
             );
         });
 }
+
+/// [Mos0Bundle] TOX-based intrinsic capacitances by region
+///
+/// **Given** a MOSFET with TOX=100 nm and a 100 um square gate
+/// **When** `capacitances` is evaluated in cutoff, triode and saturation
+/// **Then** the Meyer split of `Cox*W*L` is returned, and a TRAN stamp
+/// carries it as a `C/dt` companion
+#[test]
+fn test_mos0_tox_intrinsic_capacitances() {
+    // Given: an N-MOSFET with a gate oxide
+    let mos = Mos0Bundle::new(
+        Arc::from("M1"),
+        Some(Variable::new(Arc::from("g"), Unit::Volt, 0)),
+        Some(Variable::new(Arc::from("d"), Unit::Volt, 1)),
+        Some(Variable::new(Arc::from("s"), Unit::Volt, 2)),
+        Some(Variable::new(Arc::from("b"), Unit::Volt, 3)),
+        Some(Mos0Options {
+            tox: Some(1e-7),
+            width: 100e-6,
+            length: 100e-6,
+            vt0: 1.0,
+            kp: 1e-3,
+            ..Mos0Options::default()
+        }),
+    );
+    let c_gate = crate::spot::EPS_OX / 1e-7 * 100e-6 * 100e-6;
+
+    // When/Then: cutoff - the gate sees the bulk
+    let (cgs, cgd, cgb, _, _) = mos.capacitances(0.0, 0.0, 0.0, 0.0);
+    assert!(cgs == 0.0 && cgd == 0.0, "cutoff: cgs={cgs} cgd={cgd}");
+    assert!((cgb - c_gate).abs() < 1e-18, "cutoff: cgb={cgb}");
+
+    // Triode (vgs=3, vds=0.5 < overdrive) - symmetric channel
+    let (cgs, cgd, cgb, _, _) = mos.capacitances(3.0, 2.5, 0.0, 0.0);
+    assert!((cgs - c_gate / 2.0).abs() < 1e-18, "triode: cgs={cgs}");
+    assert!((cgd - c_gate / 2.0).abs() < 1e-18, "triode: cgd={cgd}");
+    assert!(cgb == 0.0, "triode: cgb={cgb}");
+
+    // Saturation (vgs=3, vds=2.5 > overdrive) - pinched off at the drain
+    let (cgs, cgd, cgb, _, _) = mos.capacitances(3.0, 0.5, 0.0, 0.0);
+    assert!((cgs - 2.0 * c_gate / 3.0).abs() < 1e-18, "saturation: cgs={cgs}");
+    assert!(cgd == 0.0 && cgb == 0.0, "saturation: cgd={cgd} cgb={cgb}");
+
+    // And: the transient stamp carries the capacitance as C/dt
+    let x = [1.0, 2.0, 0.0, -1.0];
+    let coeffs = CompanionCoeffs::for_method(&IntegrationMethodEnum::BackwardEuler, 1e-6);
+    let (tran_triples, _) = mos.nonlinear_stamps(&x, UT, &coeffs, &x);
+    let (dc_triples, _) = mos.nonlinear_stamps(&x, UT, &CompanionCoeffs::dc(), &x);
+    assert!(
+        tran_triples.len() > dc_triples.len(),
+        "TRAN should stamp the capacitance: {} vs {}",
+        tran_triples.len(),
+        dc_triples.len()
+    );
+}
