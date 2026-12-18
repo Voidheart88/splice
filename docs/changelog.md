@@ -2,6 +2,32 @@
 
 All notable changes to Splice will be documented in this file.
 
+## [0.7.0] - 2026-12-18
+
+### Added
+- **MCP server** (`splice mcp`): the simulation session as agent tools over hand-rolled JSON-RPC on stdio (no async runtime) - `load_circuit`, `run_simulation`, `get_results` (one column or `*` for the whole CSV table), `get_plot` (PNG) and `get_state`. One netlist language: the SPICE frontend. An integration test spawns the real binary and speaks the protocol; the README documents the subcommand and a client configuration.
+- **Model typestate** (`ModelKind`): every element declares its capability - `Linear`, `LinearReactive`, `Nonlinear`, `NonlinearReactive` - resolved once per circuit from the final model data into a Simulator-side vector. Resolution returns `Result` and rejects an element that stamps a companion contribution while declared non-reactive, before any simulation runs. No dynamic dispatch: routing is a match over the `Element` enum.
+- **Interactive HTML reports**: the HTML backend embeds a self-contained Plotly figure (zoom, legend toggling, unified hover, log/dB AC axis) instead of a static SVG; the static plot stays available as its own backend.
+- **BS 1852 (RKM) values** (`4K7`, `2m5`, `R47`) and the `CJ0` spelling of `CJO` in `.model` cards.
+
+### Changed
+- **Per-contribution device layout**: each model folder keeps its stamps in `constant.rs` / `reactive.rs` / `nonlinear.rs` next to `mod.rs` (bundle, options, accessors, model resolution); multi-model families split into per-model folders (`bjt/bjt0/`, `bjt/bjt1/`, `mosfet/mos0/`, `jfet/jfet0/`).
+- **ngspice AC sweeps** count points per `dec`/`oct` like ngspice (rescaled to the whole sweep), while native Splice decks keep interval semantics.
+- CLI default log level follows the output kind; the report path is logged instead of printed.
+
+### Fixed
+- **Subcircuit (X) instantiation**: named pins and ground stay correct, internal nodes are instance-local, and instances are deferred so a subcircuit may be defined after its first use.
+- **BJT Newton companion** rewritten to the exact Ebers-Moll terminal currents and derivatives - the old Jacobian/residual mismatch caused a limit cycle.
+- **V source polarity** for grounded n+ and the **initial guess sign** (a 12 V rail started at -12 V).
+- **JFET AC analysis** no longer passes an empty solution vector into the nonlinear evaluation.
+- **VCCS AC stamps** for grounded terminals.
+- **Inductor short in the operating point**: the DC conductance is capped instead of scaling with 1/L, so two inductor shorts no longer cancel to a false singular matrix (LLC tank).
+- **MOSFET without a model name** rejected in the ngspice parser; the MCP server reports the SPICE parse error for junk netlists.
+
+### Performance
+- **AC sweep**: the frequency-independent system is assembled once per sweep and each point stamps only reactive elements (mark/truncate). rd-ladder-1k, interleaved runs of both binaries: 1.05x at 1002 points (`.ac dec 1000 10 1meg`) and **1.28x at 10002 points** (`.ac dec 10000 10 1meg`) - the gain grows with the sweep length.
+- **TRAN**: constant stamps assembled once per run: 1.05x (`.tran 1u 0.1m`). OP neutral (1.0-1.1x across interleaved batches, within run-to-run noise).
+
 ## [0.6.14] - 2026-12-17
 
 ### Added

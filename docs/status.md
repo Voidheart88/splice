@@ -1,7 +1,7 @@
 # Splice Project Status
 
-**Last Updated:** December 17, 2026
-**Version:** 0.6.14
+**Last Updated:** December 18, 2026
+**Version:** 0.7.0
 
 ## Project Overview
 
@@ -15,6 +15,9 @@ high-performance simulation of analog and mixed-signal circuits.
   line search for non-linear circuits
 - DC operating point (`.op`, `.dc`), transient (`.tran`, Backward Euler /
   Trapezoidal / BDF) and AC small-signal (`.ac`) analysis
+- Model capability typestate (`ModelKind`) routes assembly per analysis:
+  constant base once, reactive stamps per frequency/timestep, nonlinear
+  deltas per Newton iteration
 
 ### Elements
 - Passive: resistor, capacitor, inductor, coupled inductors
@@ -26,7 +29,8 @@ high-performance simulation of analog and mixed-signal circuits.
 
 ### Inputs and outputs
 - Frontends: SPICE netlist, ngspice, KiCad schematic, YAML/JSON
-- Backends: CSV, SVG plot, HTML, raw binary
+- Backends: CSV, SVG plot, HTML (interactive Plotly), raw binary
+- MCP server: `splice mcp` (stdio JSON-RPC) exposing the session as agent tools
 
 ### Solvers
 - SpliceSolver (own allocation-free sparse LU, real + complex)
@@ -36,7 +40,7 @@ high-performance simulation of analog and mixed-signal circuits.
 
 | Metric | Value |
 |--------|-------|
-| Tests | 848 unit + 11 doc tests passing (8 ignored known failures/perf) |
+| Tests | 887 unit + 1 integration + 11 doc tests passing (8 ignored known failures/perf) |
 | Element variants | 26 `Element` variants |
 | Frontends | 4 (SPICE, ngspice, KiCad, YAML/JSON) |
 | Solver backends | 5 (Splice, Faer, FaerSparse, Nalgebra, RSparse) |
