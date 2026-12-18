@@ -205,203 +205,48 @@ configuration.
 
 ## 🎯 Model Feature Parity with ngspice
 
-**Status:** Analysis completed 2026-12-09 | **Priority:** Critical | **Effort:** 6-9 weeks  
-**Documentation:** `docs/notes/model-feature-gap.md`
+**Status:** Re-triaged 2026-12-18 | **Priority:** Critical
+**Documentation:** `docs/notes/model-feature-gap.md` (the 2026-12-09 analysis)
 
-### Background
-Splice currently implements **basic models** with 2-4 parameters each, while ngspice supports **20-40+ parameters** per device type. This gap prevents:
-- Accurate simulation of real-world components
-- Compatibility with vendor model libraries (1N4148, BC546, 2N7000, etc.)
-- Meaningful comparison with ngspice results
+The original analysis listed many parameters as missing; most structures and
+parameters now exist. The state below was verified against the code on
+2026-12-18 (a parameter counts as *applied* only when an equation reads it -
+accessors, defaults and serde do not count).
 
-**Current Coverage:**
-- **Diode:** 3/15 parameters (20%) - IS, N, RS (optional)
-- **BJT:** 4/30 parameters (13%) - IS, N, BF, VAF
-- **MOSFET:** 2/40 parameters (5%) - VTO, KP
+### Landed since the analysis
+- **Diode**: `BV`/`IBV` breakdown, `CJO`/`VJ`/`M`/`TT`, `ISR`/`NR`,
+  `EG`/`XTI` temperature scaling (with `VJ`/`CJO`), `TNOM`.
+- **BJT0**: `BR`, `ISE`/`ISC`, `NE`/`NC`, `CJE`/`CJC`/`VJE`/`VJC`/`MJE`/`MJC`
+  (stamped in AC), `TF` (diffusion cap), `EG`/`XTI`.
+- **MOS0**: `GAMMA`/`PHI`, `LEVEL` 1-3, `CBD`/`CBS`, `PB`/`MJ`,
+  `CGSO`/`CGDO`/`CGBO`, `THETA`/`DELTA`, `LAMBDA`.
+- **Infrastructure**: `.model` cards parse and resolve for BJT/MOSFET; model
+  names come from the device lines.
 
-### Vendor Model Compatibility Examples
+### Open: parameters stored but not applied
+- [ ] **Diode**: `RS` (series resistance), `IKF`; `KF`/`AF` wait for a noise
+  analysis.
+- [ ] **BJT0**: `NR`, `IKF`, `IKR`, `RB`/`RE`/`RC`, `TR`, `XTF`/`VTF`/`ITF`/`PTF`,
+  `KF`/`AF`, `CJS`/`MJS`/`VJS`.
+- [ ] **MOS0**: `TOX`, `NSUB`, `UO`, `LD`, `RDS`.
+- [ ] **JFET0**: `IKF`, `BR`, `NRS`/`NRD`.
 
-| Model | Type | ngspice Params | Splice Params | Coverage |
-|-------|------|----------------|---------------|----------|
-| 1N4148 | Diode | 9 | 3 | 33% |
-| BC546 | NPN BJT | 18 | 4 | 22% |
-| 2N7000 | NMOS | 8 | 2 | 25% |
+### Open: missing features
+- [ ] **MOS intrinsic capacitances** - overlap and junction caps stamp; the
+  intrinsic channel caps need `TOX` and a mobility.
+- [ ] **BJT1 junction capacitances** - `Bjt1Options` has 14 fields vs
+  `Bjt0Options`' 37.
+- [ ] **Temperature coefficients** `TRS1`/`TRS2`, `TBV1`, `TTT1`/`TTT2`, and
+  BJT/MOS temperature scaling.
+- [ ] **Noise analysis** - without it `KF`/`AF` mean nothing.
+- [ ] **Full Gummel-Poon integral charge control**; MOS LEVEL=2/3 refinements.
+- [ ] **Accuracy vs ngspice**: diode reverse recovery, BJT switching
+  transient, MOS capacitance (<10% goals).
 
-**Blocked:** Cannot load vendor `.lib` files without full parameter support
-
----
-
-### Implementation Phases
-
-#### Phase 1: Critical DC Parameters (Weeks 1-3)
-**Goal:** Support basic vendor models with DC accuracy
-
-**Diode:**
-- [ ] Add `BV` (breakdown voltage) and `IBV` (breakdown current)
-- [ ] Implement reverse breakdown equation: `I_rev = IBV * exp(V/BV)`
-- [ ] Test with Zener diode circuits
-
-**BJT:**
-- [ ] Rename `beta` → `bf` for ngspice compatibility
-- [ ] Add `BR` (reverse beta) - essential for symmetric operation
-- [ ] Add `RB`, `RE`, `RC` (ohmic resistances) - critical for power circuits
-- [ ] Add `IKF`, `IKR` (beta high-current roll-off)
-- [ ] Implement Gummel-Poon transport model with roll-off
-
-**MOSFET:**
-- [ ] Rename `vt0` → `vto` for ngspice compatibility
-- [ ] Add `LAMBDA` (channel-length modulation) - essential for output resistance
-- [ ] Implement saturation region with channel modulation
-
-**Infrastructure:**
-- [ ] Refactor `ModelParams` to enum-based type safety
-  ```rust
-  pub enum ModelType {
-      Diode(DiodeModelParams),
-      NPN(BjtModelParams),
-      PNP(BjtModelParams),
-      NMOS(MosfetModelParams),
-      PMOS(MosfetModelParams),
-  }
-  ```
-- [ ] Implement `.model` directive parser for BJT/MOSFET types
-- [ ] Update `resolve_model()` in `Bjt0Bundle` and `Mos0Bundle`
-- [ ] Parse model name from BJT element line (`Q1 c b e model`)
-- [ ] Parse model name from MOSFET element line (`M1 d g s b model`)
-
-**Acceptance Criteria:**
-- [ ] Simulate 1N4148 diode DC sweep with <5% error vs ngspice
-- [ ] Simulate BC546 common-emitter amplifier with <5% error vs ngspice
-- [ ] Simulate 2N7000 switch with <5% error vs ngspice
-
----
-
-#### Phase 2: Essential Dynamic Parameters (Weeks 4-6)
-**Goal:** Support capacitance and switching behavior
-
-**Diode:**
-- [ ] Add `CJO` (zero-bias junction capacitance)
-- [ ] Add `VJ` (junction potential) and `M` (grading coefficient)
-- [ ] Implement depletion capacitance: `C_j = CJO / (1 - V/VJ)^M`
-- [ ] Add `TT` (transit time) for diffusion capacitance
-- [ ] Implement charge storage: `Q_diff = TT * I_D`
-
-**BJT:**
-- [ ] Add `ISE`, `ISC` (leakage saturation currents)
-- [ ] Add `NE`, `NC` (leakage emission coefficients)
-- [ ] Add `CJE`, `CJC` (depletion capacitances)
-- [ ] Add `VJE`, `VJC`, `MJE`, `MJC` (junction parameters)
-- [ ] Add `TF`, `TR` (forward/reverse transit times)
-- [ ] Implement charge storage for switching transients
-- [ ] Add `RBM`, `IRB` (base resistance modeling)
-
-**MOSFET:**
-- [ ] Add `GAMMA` (bulk threshold parameter)
-- [ ] Add `PHI` (surface inversion potential)
-- [ ] Implement body effect: `V_th = VTO + GAMMA * (sqrt(2*PHI + V_sb) - sqrt(2*PHI))`
-- [ ] Add `CGSO`, `CGDO`, `CGBO` (overlap capacitances)
-- [ ] Add `CBD`, `CBS` (bulk junction capacitances)
-- [ ] Add `PB`, `MJ` (bulk junction parameters)
-- [ ] Support LEVEL parameter (1, 2, 3)
-- [ ] Implement LEVEL=2 (Grove-Frohman) equations
-
-**Acceptance Criteria:**
-- [ ] Simulate diode reverse recovery with <10% error vs ngspice
-- [ ] Simulate BJT switching transient with <10% error vs ngspice
-- [ ] Simulate MOSFET capacitance with <10% error vs ngspice
-
----
-
-#### Phase 3: Advanced Features (Weeks 7-9)
-**Goal:** Temperature, noise, and high-fidelity modeling
-
-**All Devices:**
-- [x] Add `EG` (activation energy) - parsed, applied to the diode IS scaling
-- [x] Add `XTI` (IS temperature exponent) - parsed, applied to the diode IS scaling
-- [x] Implement temperature scaling for the diode IS:
-  `IS(T) = IS·exp((T/Tnom−1)·EG/(N·Vt) + XTI/N·ln(T/Tnom))` (2026-12-16).
-  Closes the measured ~4% gap vs ngspice on the rd-ladder: V(N2)
-  0.6924 -> 0.72005 (ngspice: 0.7201).
-- [x] Temperature scaling for VJ/CJO (junction potential + capacitance,
-  per-model TNOM in Celsius) - 2026-12-16, constants in `spot.rs`
-- [ ] Temperature coefficients TRS1/TRS2, TBV1, TTT1/TTT2 (RS/BV/TT) and
-  temperature scaling for the BJT/MOSFET models
-
-**Diode:**
-- [ ] Add `IKF` (high-injection knee current)
-- [ ] Add `ISR`, `NR` (recombination current)
-- [ ] Add `KF`, `AF` (flicker noise)
-
-**BJT:**
-- [ ] Add `XTB` (beta temperature exponent)
-- [ ] Add `XTF`, `VTF`, `ITF` (bias-dependent transit time)
-- [ ] Add `CJS` (substrate junction capacitance)
-- [ ] Implement full Gummel-Poon integral charge control
-
-**MOSFET:**
-- [ ] Add `THETA` (mobility modulation)
-- [ ] Add `DELTA` (depletion width factor)
-- [ ] Add `RDS` (drain/source resistance)
-- [ ] Add `TOX`, `NSUB`, `UO` (process parameters)
-- [ ] Implement short-channel effects (LEVEL=3)
-
-**Acceptance Criteria:**
-- [ ] Simulate temperature sweep (-40°C to 125°C) with <10% error vs ngspice
-- [ ] Load and simulate vendor model files without modification
-- [ ] Pass all ngspice comparison benchmarks
-
----
-
-### Testing Strategy
-
-**Unit Tests:**
-- [ ] Test each parameter individually against ngspice equations
-- [ ] Verify default values match ngspice defaults
-- [ ] Test parameter boundary conditions (min/max values)
-
-**Integration Tests:**
-- [ ] Load vendor model files (1N4148, BC546, 2N7000)
-- [ ] Compare DC sweeps with ngspice (`.dc` analysis)
-- [ ] Compare transient response with ngspice (`.tran` analysis)
-- [ ] Compare AC response with ngspice (`.ac` analysis)
-
-**Regression Tests:**
-- [ ] Create test suite of circuits using vendor models
-- [ ] Store reference results from ngspice
-- [ ] Run automated comparison on CI
-
----
-
-### Dependencies
-
-**Infrastructure:**
-- `.model` directive parsing (currently diode-only, needs BJT/MOSFET)
-- Temperature analysis support: .options temp= is wired end-to-end (2026-12-16); the `.temp` directive and temperature sweeps are still open
-- AC analysis for capacitance validation
-- Noise analysis for noise parameters (future)
-
-**External:**
-- ngspice installation for comparison testing
-- Vendor model library files
-- Test circuit netlists
-
----
-
-### Success Metrics
-
-**Quantitative:**
-- [ ] Diode: 12/15 parameters implemented (80%)
-- [ ] BJT: 24/30 parameters implemented (80%)
-- [ ] MOSFET: 32/40 parameters implemented (80%)
-- [ ] Vendor model compatibility: ≥10 models tested
-- [ ] Accuracy: <5% error for DC, <10% error for transient
-
-**Qualitative:**
-- [ ] Can load and simulate standard vendor `.lib` files
-- [ ] Documentation includes parameter reference
-- [ ] Test coverage includes all major parameter combinations
-
----
+### Open: validation
+- [ ] Load vendor model files (1N4148, BC546, 2N7000).
+- [ ] Compare DC/TRAN/AC results against ngspice references in CI.
+- [ ] Verify defaults against ngspice and test parameter boundaries.
 
 ### References
 
@@ -414,15 +259,25 @@ Splice currently implements **basic models** with 2-4 parameters each, while ngs
   - Infineon: https://www.infineon.com/cms/en/tools/solution-finder/product-finder/simulation-model/
   - Analog Devices: https://www.analog.com/en/design-center/simulation-models/spice-models.html
 
----
+## Per-model open work (2026-12-18)
 
-### Related Work
+Only the open items; landed behaviour is in `changelog.md`.
 
-- **MCP Integration**: Model parameters needed for `simulate_spice()` tool accuracy
-- **ngspice Comparison**: Model parity required for meaningful benchmarks
-- **Analytical Solutions**: Need parameter extraction for RC/RL/RLC with real components
----
-
+- **Resistor**: none.
+- **Capacitor / Inductor / CoupledInductors / Integrator**: none - reactive
+  companions complete.
+- **Voltage/current sources**: SI suffixes are rejected inside the STEP/PULSE
+  time fields (`1u`), while other values accept them; `ISource` STEP/PULSE
+  are not in the SPICE grammar (only serde builds them).
+- **Diode**: `RS`, `IKF` unapplied; `TT` only in the AC susceptance (no
+  transient diffusion companion); `KF`/`AF` wait for noise.
+- **BJT0**: the stored-only parameters above; `TR`; `CJS`.
+- **BJT1**: no junction capacitances; its reactive AC part is empty.
+- **MOS0**: `TOX`/`NSUB`/`UO`/`LD`/`RDS` unapplied; intrinsic caps need `TOX`;
+  LEVEL 2/3 refinements.
+- **JFET0**: `IKF`/`BR`/`NRS`/`NRD` unapplied.
+- **Switch (Sw/Csw)**: the AC stamp evaluates the switch at an empty solution
+  vector (`triples(&[])`), so the operating-point state is lost in AC.
 ## Device Bugs Found by Example Netlists (2026-12-17)
 
 Netlists from the ngspice examples exposed these; each was reproduced with a
