@@ -629,6 +629,9 @@ impl Element {
             Self::Csw(csw) => Some(numeric_triples_to_complex(&csw.triples(&[]))),
             Self::Resistor(res) => Some(triples_to_16(res.ac_triples())),
             Self::VSource(vsource) => Some(triples_to_16(vsource.ac_triples())),
+            Self::VSourceSin(ele) => Some(triples_to_16(ele.ac_triples())),
+            Self::VSourceStep(ele) => Some(numeric_triples_to_complex(&ele.triples())),
+            Self::VSourcePulse(ele) => Some(triples_to_16(ele.ac_triples())),
             Self::Gain(gain) => Some(triples_to_16(gain.ac_triples())),
             Self::Summer(ele) => Some(triples_to_16(ele.ac_triples())),
             Self::VCVS(vcvs) => Some(triples_to_16(vcvs.ac_triples())),
@@ -640,9 +643,6 @@ impl Element {
             | Self::Inductor(_)
             | Self::CoupledInductors(_)
             | Self::Integrator(_)
-            | Self::VSourceStep(_)
-            | Self::VSourcePulse(_)
-            | Self::VSourceSin(_)
             | Self::ISource(_)
             | Self::ISourcePulse(_)
             | Self::ISourceSin(_)
@@ -670,7 +670,10 @@ impl Element {
     pub(crate) fn get_ac_pairs(&self) -> Option<Pairs<ComplexNumeric, 2>> {
         match self {
             Self::VSource(ele) => Some(ele.ac_pairs()),
+            Self::VSourceSin(ele) => Some(ele.ac_pairs()),
             Self::VSourceStep(ele) => Some(ele.ac_pairs()),
+            Self::VSourcePulse(ele) => Some(ele.ac_pairs()),
+            Self::ISourceSin(ele) => Some(ele.ac_pairs()),
             _ => None,
         }
     }
