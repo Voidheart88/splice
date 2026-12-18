@@ -172,7 +172,7 @@ async fn benchmark_solver(&self, circuit: String, solvers: Vec<SolverType>) -> P
 Splice is a standalone client for the local host; network use is served via
 `splice serve`. Splice does not consume other MCP servers.
 
-#### Phase 2: MCP Server (Week 3-4)
+#### Phase 2: MCP Server - DONE (v0.7.0)
 - [x] MCP server as the `splice mcp` subcommand (stdio JSON-RPC, hand-rolled,
       no async runtime) - `src/mcp/`
 - [x] Expose the simulation session as tools:
@@ -181,22 +181,12 @@ Splice is a standalone client for the local host; network use is served via
   - [x] `get_results(analysis, column, offset?, limit?)` - CSV slice of one column
   - [x] `get_plot(analysis, columns?)` - PNG image block for vision models
   - [x] `get_state()` - full session state
-- [ ] Add to MCP registry (registry.modelcontextprotocol.io)
-- [ ] Create Claude Code integration example
 
-#### Phase 3: Integration & Documentation (Week 5-6)
-- [ ] Create demo workflow:
-  ```
-  "Design 5th-order Butterworth LPF at 1GHz,
-   compare Splice vs LTspice accuracy,
-   report component tolerance sensitivity"
-  ```
-- [ ] Write integration guide (`docs/mcp-integration.md`)
-- [ ] Add MCP server configuration examples:
-  - [ ] Claude Code (`.claude/mcp.json`)
-  - [ ] Cursor (`~/.cursor/mcp.json`)
-  - [ ] VS Code (`.vscode/mcp.json`)
-- [ ] Publish comparison reports (Splice vs LTspice vs ngspice)
+#### Phase 3: Distribution - SCRAPPED (2026-12-18)
+MCP is a feature of the tool (`splice mcp`), not a distribution path. No
+registry listing, demo workflow, integration guide or client configuration
+examples are planned; the README documents the subcommand and a client
+configuration.
 
 ### Dependencies
 - Hand-rolled JSON-RPC over stdio (no MCP SDK, no async runtime)
@@ -204,12 +194,6 @@ Splice is a standalone client for the local host; network use is served via
   - `bench_prelude.rs` (analytical solutions)
   - `benches/error.rs` (SSE computation)
   - `src/tests/e2e/netlists/` (benchmark circuits)
-
-### Success Criteria
-- [ ] Claude/Cursor can simulate circuits via Splice MCP server
-- [ ] Automated accuracy comparison reports generated
-- [ ] At least 3 AI-assisted design workflows documented
-- [ ] Listed in MCP registry with ≥50 installs in first month
 
 ### References
 - **mcp-ltspice-qucs**: `github.com/RFingAdam/mcp-ltspice-qucs`
@@ -494,10 +478,9 @@ rejects new markers, so open work is tracked here instead.
   diode absent from the drain row), so the line search had no descent
   direction. The Jacobian is now the exact derivative of the terminal
   currents; jfet_amp.cir moved back into the SPICE corpus.
-- [ ] **Title-line handling** - the SPICE frontend parses line 1 as an element
-  (ngspice always treats it as a title). Decision: leave the SPICE frontend
-  as-is - a title should not be required to run a simulation. Revisit only
-  for the ngspice-dialect frontend.
+- [x] **Title-line handling** - DECIDED (2026-12-18): leave the SPICE
+  frontend as-is - a title should not be required to run a simulation.
+  Revisit only for the ngspice-dialect frontend.
 - [ ] **BJT family-level spice/serde/tests** - bjt/spice.rs, bjt/serde.rs and 
   bjt/tests.rs stay shared above bjt0/ and bjt1/ because the SPICE parsing of the 
   two models is one token stream; each model folder owns its stamps 
@@ -524,9 +507,10 @@ rejects new markers, so open work is tracked here instead.
   to prevent singular matrices, it could be added only to floating nodes.
 - [ ] **Solver zeroing cost** - `src/solver/faer.rs`: clearing the dense
   matrices every solve is expensive; investigate cheaper reuse strategies.
-- [ ] **Ignored OP tests** - `src/sim/tests/op.rs`: two tests do not converge
-  after the DiodeOptions refactoring (IS: Option -> 1e-14); circuits were
-  designed for the old IS=None behavior.
+- [x] **Ignored OP tests** - DONE (2026-12-18):
+  `test_initial_guess_diode_circuit` and
+  `test_find_op_nonlinear_circuit_takes_newton_path` pass again (the V-source
+  initial-guess fix); the `#[ignore]` attributes are removed.
 - [x] **Solver allocation reuse** - DONE for `faer_sparse`: the matrix
   pattern and symbolic LU are cached at init and values are refreshed in
   place; the solve writes in place. Per-solve allocations went 26 -> 14
@@ -562,6 +546,9 @@ rejects new markers, so open work is tracked here instead.
   time-variant companion stamps for MOS capacitances. Needs a correctness
   review (DC: no C stamps; transient: C/dt companion; AC: jωC) and
   gating per analysis type - also removes powf-heavy work from the hot loop.
+  The typestate routing (`ModelKind`) now provides the per-analysis gate;
+  the remaining work is moving the MOS capacitance stamps into the reactive
+  contribution with their proper DC/TRAN/AC companions.
 - [ ] **Cache/branch-friendly model evaluation** - make `nonlinear_stamps`
   itself cheaper: branch-light code in the bias regions, data layout that
   keeps the hot values together, and reorder elements (group by model type
@@ -609,9 +596,9 @@ instead of in the code:
 - [ ] **Silent integration-method fallback** -
   `src/sim/integration/companion.rs`: the `_ => &BACKWARD_EULER` arm is
   silent - it should at least warn the user.
-- [ ] **newton_profiling necessity** - `src/sim/mod.rs`: ANSWERED -
-  `newton_armijo` calls `set_profile`, so the module is production code
-  (not test-only) and stays `pub(crate)`.
+- [x] **newton_profiling necessity** - RESOLVED (2026-12-18): the module is
+  production code, now behind the opt-in `profiling` feature so the default
+  binary carries none of it.
 - [ ] **Numeric conversion helpers at the plot boundary** -
   `src/backends/plot.rs`: wrap the Numeric type or add generic helpers
   for the f64 conversions the plotters crate forces at this boundary.
