@@ -36,7 +36,6 @@ from ngspice_correctness import (  # shared helpers
     find_ngspice,
     normalize_node,
     parse_splice_csv,
-    parse_spice_op_voltages,
     run_ngspice,
     run_splice,
     spice_title,
@@ -101,6 +100,29 @@ def parse_ngspice_value(token: str) -> float | complex:
     return float(token)
 
 
+def parse_ngspice_op(text: str) -> dict[str, float]:
+    """Node voltages of an ngspice OP: `v(2) = ...` or `d = ...` lines.
+
+    Branch currents (`... #branch`) are skipped.
+    """
+    out: dict[str, float] = {}
+    for line in text.splitlines():
+        match = re.match(
+            r"^\s*([A-Za-z_][\w()#-]*)\s*=\s*([+-]?\d+(?:\.\d+)?(?:e[+-]?\d+)?)\s*$",
+            line,
+            re.IGNORECASE,
+        )
+        if not match:
+            continue
+        name, value = match.group(1), float(match.group(2))
+        if name.lower().endswith("#branch"):
+            continue
+        out[normalize_node(name) or name] = value
+    if not out:
+        raise RuntimeError("could not parse ngspice OP voltages")
+    return out
+
+
 def parse_ngspice_table(text: str) -> list[dict[str, float | complex]]:
     """Parse a `print all` table (DC/AC): Index plus one column per vector."""
     rows: list[dict[str, float | complex]] = []
@@ -111,6 +133,9 @@ def parse_ngspice_table(text: str) -> list[dict[str, float | complex]]:
             header = stripped.split()
             continue
         if header and re.match(r"^\d+\s", stripped):
+            # Complex columns print as `re, im` - possibly split by
+            # whitespace; join them before splitting the row.
+            stripped = re.sub(r",\s+", ",", stripped)
             parts = stripped.split()
             if len(parts) != len(header):
                 continue
@@ -254,10 +279,7 @@ def compare_deck(
                 continue
 
             if analysis == "op":
-                ng_values = {
-                    normalize_node(key) or key: value
-                    for key, value in parse_spice_op_voltages(ng_out).items()
-                }
+                ng_values = parse_ngspice_op(ng_out)
                 failures = 0
                 worst = 0.0
                 detail = ""
@@ -302,7 +324,12 @@ def compare_deck(
                 ng_x = next(iter(ng_rows[0]))
                 ng_series = {}
                 for node in nodes:
-                    key = f"v({node})"
+                    # ngspice names numbered nodes v(2) and named ones d.
+                    key = next(
+                        (k for k in (f"v({node})", node) if k in ng_rows[0]), None
+                    )
+                    if key is None:
+                        continue
                     ng_series[node] = sorted(
                         (row[ng_x], row[key]) for row in ng_rows if key in row
                     )
