@@ -1,7 +1,12 @@
 /// The Isource Module. As every module this module encapsulates everything regarding this bundle
 /// This includes parsing from various formats as well as the conductance-behaviour.
+///
+/// The stamps are grouped by contribution in [`constant`] - a current source
+/// has no reactive or nonlinear part.
 pub(crate) mod serde;
 pub(crate) mod spice;
+
+mod constant;
 
 use std::sync::Arc;
 
@@ -46,18 +51,6 @@ impl ISourceBundle {
     /// Returns the name of the current source bundle.
     pub fn name(&self) -> Arc<str> {
         self.name.clone()
-    }
-
-    /// Returns the pair representing the current source contributions to the vector b.
-    pub fn pairs(&self) -> Pairs<Numeric, 2> {
-        match (&self.node0, &self.node1) {
-            (None, None) => Pairs::new(&[]),
-            (Some(node0), None) => Pairs::new(&[(node0.idx(), -self.value)]),
-            (None, Some(node1)) => Pairs::new(&[(node1.idx(), self.value)]),
-            (Some(node0), Some(node1)) => {
-                Pairs::new(&[(node0.idx(), -self.value), (node1.idx(), self.value)])
-            }
-        }
     }
 }
 

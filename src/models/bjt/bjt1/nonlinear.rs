@@ -1,0 +1,199 @@
+//! Nonlinear MNA contributions of the Gummel-Poon BJT.
+//!
+//! The transport current and its Jacobian depend on the solution, so they
+//! are evaluated per Newton iteration. Gummel-Poon has no reactive AC model
+//! yet (AC analysis reports an error), so there is no `reactive.rs`.
+
+use super::*;
+
+impl Bjt1Bundle {
+    /// Evaluate the Gummel-Poon equations for NPN-normalized junction
+    /// voltages. `vt` is the thermal voltage `k·T/q`.
+    pub(super) fn evaluate(&self, v_be: Numeric, v_bc: Numeric, vt: Numeric) -> GpEvaluation {
+        let o = &self.value;
+        let vt_f = o.n * vt;
+        let vt_r = o.nr * vt;
+
+        // Junction exponentials (arguments clamped like Bjt0).
+        let e_be = Numeric::exp((v_be / vt_f).min(MAX_JUNCTION_EXPONENT));
+        let e_bc = Numeric::exp((v_bc / vt_r).min(MAX_JUNCTION_EXPONENT));
+
+        // Normalized base charge qb = q1/2 * (1 + sqrt(1 + 4*q2)).
+        let q1 =
+            Numeric::one() / (Numeric::one() - v_bc / o.va - v_be / o.var).max(NUMERIC_EPSILON);
+        let ikf = o.ikf.unwrap_or(Numeric::INFINITY);
+        let ikr = o.ikr.unwrap_or(Numeric::INFINITY);
+        let q2 = (o.is / ikr).mul_add(e_bc - Numeric::one(), o.is / ikf * (e_be - Numeric::one()));
+        let sqrt_term = q2.mul_add(4.0, Numeric::one()).max(Numeric::one()).sqrt();
+        let qb = q1 * (sqrt_term + Numeric::one()) * 0.5;
+
+        // Derivatives of qb with respect to the junction voltages.
+        let dq1_dvbe = q1 * q1 / o.var;
+        let dq1_dvbc = q1 * q1 / o.va;
+        let dq2_dvbe = o.is / ikf * e_be / vt_f;
+        let dq2_dvbc = o.is / ikr * e_bc / vt_r;
+        let dqb_dvbe =
+            (q1 / sqrt_term).mul_add(dq2_dvbe, (sqrt_term + Numeric::one()) * 0.5 * dq1_dvbe);
+        let dqb_dvbc =
+            (q1 / sqrt_term).mul_add(dq2_dvbc, (sqrt_term + Numeric::one()) * 0.5 * dq1_dvbc);
+
+        // Transport current Icc = IS/qb * (e_be - e_bc).
+        let e_diff = e_be - e_bc;
+        let i_cc = o.is / qb * e_diff;
+        let d_icc_dvbe = o.is * (e_diff / (qb * qb)).mul_add(-dqb_dvbe, e_be / vt_f / qb);
+        let d_icc_dvbc = o.is * (e_diff / (qb * qb)).mul_add(-dqb_dvbc, -e_bc / vt_r / qb);
+
+        // Base currents: transport (1/BF, 1/BR) plus leakage diodes.
+        let i_be = o.is / o.beta * (e_be - Numeric::one());
+        let i_bc = o.is / o.br * (e_bc - Numeric::one());
+        let g_be = o.is / o.beta * e_be / vt_f;
+        let g_bc = o.is / o.br * e_bc / vt_r;
+        let (i_le_be, g_le_be) = leakage(v_be, o.ise, o.ne, vt);
+        let (i_le_bc, g_le_bc) = leakage(v_bc, o.isc, o.nc, vt);
+
+        GpEvaluation {
+            i_b: i_be + i_bc + i_le_be + i_le_bc,
+            i_c: i_cc - i_bc - i_le_bc,
+            d_ib_dvbe: g_be + g_le_be,
+            d_ib_dvbc: g_bc + g_le_bc,
+            d_ic_dvbe: d_icc_dvbe,
+            d_ic_dvbc: d_icc_dvbc - g_bc - g_le_bc,
+        }
+    }
+
+    /// Stamps the sub-matrix of `jac` for the connected terminals.
+    ///
+    /// `terminals` maps matrix slots (0 = base, 1 = collector, 2 = emitter)
+    /// to node indices.
+    fn stamp_block(jac: &[[Numeric; 3]; 3], terminals: &[(usize, usize)]) -> Triples<Numeric, 16> {
+        let n = terminals.len();
+        let entries: [(usize, usize, Numeric); 9] =
+            std::array::from_fn(|i| Self::block_entry(jac, terminals, i));
+        Triples::new(&entries[..n * n])
+    }
+
+    /// Entry of the terminal sub-matrix at flat position `i`.
+    fn block_entry(
+        jac: &[[Numeric; 3]; 3],
+        terminals: &[(usize, usize)],
+        i: usize,
+    ) -> (usize, usize, Numeric) {
+        let n = terminals.len();
+        let pair = (terminals.get(i / n), terminals.get(i % n));
+        match pair {
+            (Some(&(row_slot, row_node)), Some(&(col_slot, col_node))) => {
+                (row_node, col_node, jac[row_slot][col_slot])
+            }
+            _ => (0, 0, Numeric::zero()),
+        }
+    }
+
+    /// Stamps the Newton companion currents for the connected terminals.
+    ///
+    /// `ieq[slot] = I(slot) - Σ_j J(slot, j)·v_j`; the MNA right-hand side
+    /// receives `-ieq`.
+    fn stamp_rhs(ieq: &[Numeric; 3], terminals: &[(usize, usize)]) -> Pairs<Numeric, 3> {
+        let entries: [(usize, Numeric); 3] = std::array::from_fn(|i| {
+            terminals
+                .get(i)
+                .map_or_else(|| (0, Numeric::zero()), |&(slot, node)| (node, -ieq[slot]))
+        });
+        Pairs::new(&entries[..terminals.len()])
+    }
+
+    /// Builds the Jacobian stamps from the terminal Jacobian.
+    fn build_triples(
+        jac: &[[Numeric; 3]; 3],
+        b: Option<usize>,
+        c: Option<usize>,
+        e: Option<usize>,
+    ) -> Triples<Numeric, 16> {
+        let jac = *jac;
+        match_three_terminal(b, c, e)
+            .all(move |b, c, e| Self::stamp_block(&jac, &[(0, b), (1, c), (2, e)]))
+            .first_second(move |b, c| Self::stamp_block(&jac, &[(0, b), (1, c)]))
+            .first_third(move |b, e| Self::stamp_block(&jac, &[(0, b), (2, e)]))
+            .second_third(move |c, e| Self::stamp_block(&jac, &[(1, c), (2, e)]))
+            .first_only(move |b| Self::stamp_block(&jac, &[(0, b)]))
+            .second_only(move |c| Self::stamp_block(&jac, &[(1, c)]))
+            .third_only(move |e| Self::stamp_block(&jac, &[(2, e)]))
+            .none(|| Triples::new(&[]))
+            .build()
+    }
+
+    /// Builds the RHS companion-current stamps from `ieq`.
+    fn build_pairs(
+        ieq: &[Numeric; 3],
+        b: Option<usize>,
+        c: Option<usize>,
+        e: Option<usize>,
+    ) -> Pairs<Numeric, 3> {
+        let ieq = *ieq;
+        match_three_terminal(b, c, e)
+            .all(move |b, c, e| Self::stamp_rhs(&ieq, &[(0, b), (1, c), (2, e)]))
+            .first_second(move |b, c| Self::stamp_rhs(&ieq, &[(0, b), (1, c)]))
+            .first_third(move |b, e| Self::stamp_rhs(&ieq, &[(0, b), (2, e)]))
+            .second_third(move |c, e| Self::stamp_rhs(&ieq, &[(1, c), (2, e)]))
+            .first_only(move |b| Self::stamp_rhs(&ieq, &[(0, b)]))
+            .second_only(move |c| Self::stamp_rhs(&ieq, &[(1, c)]))
+            .third_only(move |e| Self::stamp_rhs(&ieq, &[(2, e)]))
+            .none(|| Pairs::new(&[]))
+            .build()
+    }
+
+    /// Returns the Jacobian and companion-current stamps from one evaluation.
+    ///
+    /// This is the Newton hot path: the Gummel-Poon equations are evaluated
+    /// once for both the matrix and the right-hand side. `vt` is the thermal
+    /// voltage `k·T/q`.
+    pub fn nonlinear_stamps(
+        &self,
+        x_vec: &[Numeric],
+        vt: Numeric,
+    ) -> (Triples<Numeric, 16>, Pairs<Numeric, 3>) {
+        let (currents, jac, v) = self.terminal_model(x_vec, vt);
+        let ieq = std::array::from_fn(|row| {
+            currents[row] - (0..3).map(|col| jac[row][col] * v[col]).sum::<Numeric>()
+        });
+        let (b, c, e) = (self.b_idx(), self.c_idx(), self.e_idx());
+        (
+            Self::build_triples(&jac, b, c, e),
+            Self::build_pairs(&ieq, b, c, e),
+        )
+    }
+
+    /// Returns the Newton-Raphson Jacobian stamps (Gummel-Poon).
+    pub fn triples(&self, x_vec: &[Numeric]) -> Triples<Numeric, 16> {
+        self.nonlinear_stamps(x_vec, UT).0
+    }
+
+    /// Returns the Newton-Raphson RHS companion currents (Gummel-Poon).
+    pub fn pairs(&self, x_vec: &[Numeric]) -> Pairs<Numeric, 3> {
+        self.nonlinear_stamps(x_vec, UT).1
+    }
+
+    /// Returns the indices for the triples representing matrix A.
+    /// Used for building the Jacobian matrix.
+    pub fn stamp_indices(&self) -> Option<StampIndices<16>> {
+        match (self.b_idx(), self.c_idx(), self.e_idx()) {
+            (Some(b), Some(c), Some(e)) => Some(StampIndices::new(&[
+                (b, b),
+                (b, c),
+                (b, e),
+                (c, b),
+                (c, c),
+                (c, e),
+                (e, b),
+                (e, c),
+                (e, e),
+            ])),
+            (Some(b), Some(c), None) => Some(StampIndices::new(&[(b, b), (b, c), (c, b), (c, c)])),
+            (Some(b), None, Some(e)) => Some(StampIndices::new(&[(b, b), (b, e), (e, b), (e, e)])),
+            (None, Some(c), Some(e)) => Some(StampIndices::new(&[(c, c), (c, e), (e, c), (e, e)])),
+            (Some(b), None, None) => Some(StampIndices::new(&[(b, b)])),
+            (None, Some(c), None) => Some(StampIndices::new(&[(c, c)])),
+            (None, None, Some(e)) => Some(StampIndices::new(&[(e, e)])),
+            (None, None, None) => None,
+        }
+    }
+}

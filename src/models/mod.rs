@@ -133,6 +133,7 @@ pub mod isource_pulse;
 pub mod isource_sine;
 pub mod isource_step;
 pub mod jfet;
+pub mod model_kind;
 pub mod mosfet;
 pub mod pairs;
 pub mod resistor;
@@ -154,7 +155,6 @@ use std::sync::Arc;
 use num::{Complex, One, Zero};
 
 use crate::sim::integration::CompanionCoeffs;
-use crate::spot::UT;
 use crate::spot::*;
 use serde::Serialize;
 
@@ -172,6 +172,7 @@ pub use self::isource_sine::ISourceSinBundle;
 pub use self::isource_step::ISourceStepBundle;
 pub use self::mosfet::Mos0Bundle;
 pub use self::pairs::Pairs;
+pub use self::model_kind::ModelKind;
 pub use self::resistor::ResistorBundle;
 pub use self::summer::SummerBundle;
 pub use self::triples::{StampIndices, Triples};
@@ -291,6 +292,52 @@ pub enum Element {
     VCCS(VCCSBundle),
     CCCS(CCCSBundle),
     CCVS(CCVSBundle),
+}
+
+impl Element {
+    /// Capability kind of the element's resolved model.
+    ///
+    /// The kind is a property of the model data, not of the analysis: a
+    /// capacitor is reactive whether or not the current run is an operating
+    /// point - the OP just never asks for its reactive stamp. Each assembly
+    /// loop asks only for the capabilities it needs.
+    ///
+    /// The match is exhaustive on purpose: a new device must state its
+    /// capabilities here.
+    pub const fn model_kind(&self) -> ModelKind {
+        match self {
+            // Constant stamps only.
+            Self::Resistor(_)
+            | Self::VSource(_)
+            | Self::ISource(_)
+            | Self::Gain(_)
+            | Self::Summer(_)
+            | Self::VCVS(_)
+            | Self::VCCS(_)
+            | Self::CCCS(_)
+            | Self::CCVS(_) => ModelKind::Linear,
+            // Stamps that change with frequency or time step.
+            Self::Capacitor(_)
+            | Self::Inductor(_)
+            | Self::CoupledInductors(_)
+            | Self::Integrator(_)
+            | Self::VSourceSin(_)
+            | Self::VSourceStep(_)
+            | Self::VSourcePulse(_)
+            | Self::ISourceSin(_)
+            | Self::ISourceStep(_)
+            | Self::ISourcePulse(_) => ModelKind::LinearReactive,
+            // Stamps that depend on the solution.
+            Self::Mos0(_)
+            | Self::Bjt0(_)
+            | Self::Bjt1(_)
+            | Self::Jfet0(_)
+            | Self::Sw(_)
+            | Self::Csw(_) => ModelKind::Nonlinear,
+            // Solution-dependent and frequency-dependent (junction capacitance).
+            Self::Diode(_) => ModelKind::NonlinearReactive,
+        }
+    }
 }
 
 fn triples_to_16<T: Copy + Default, const N: usize>(t: Triples<T, N>) -> Triples<T, 16> {
@@ -558,13 +605,17 @@ impl Element {
         )
     }
 
-    /// Returns the AC triples. AC Triples are dependent on frequency f.
-    pub(crate) fn get_ac_triples(&self, freq: Numeric) -> Option<Triples<ComplexNumeric, 16>> {
+    /// Returns the frequency-independent AC triples.
+    ///
+    /// These are assembled once per sweep; only reactive elements
+    /// ([`ModelKind::is_reactive`]) contribute frequency-dependent stamps on
+    /// top of them.
+    pub(crate) fn get_ac_constant_triples(&self) -> Option<Triples<ComplexNumeric, 16>> {
         match self {
             Self::Diode(diode) => {
                 // Diode should be linearized before AC analysis
-                // Use ac_triples() which includes both conductance and capacitive susceptance
-                Some(triples_to_16(diode.ac_triples(freq)))
+                // Use the conductance part; the susceptance is frequency-dependent
+                Some(triples_to_16(diode.ac_conductance_triples()))
             }
             Self::Mos0(mos) => Some(triples_to_16(mos.ac_triples())),
             Self::Bjt0(bjt) => {
@@ -575,12 +626,20 @@ impl Element {
             Self::Jfet0(jfet) => Some(jfet.ac_triples()),
             Self::Sw(sw) => Some(numeric_triples_to_complex(&sw.triples(&[]))),
             Self::Csw(csw) => Some(numeric_triples_to_complex(&csw.triples(&[]))),
-            Self::Capacitor(cap) => Some(triples_to_16(cap.ac_triples(freq))),
-            Self::Inductor(ind) => Some(triples_to_16(ind.ac_triples(freq))),
-            Self::CoupledInductors(coupled) => Some(coupled.get_ac_triples(freq)),
             Self::Resistor(res) => Some(triples_to_16(res.ac_triples())),
             Self::VSource(vsource) => Some(triples_to_16(vsource.ac_triples())),
-            Self::VSourceStep(_)
+            Self::Gain(gain) => Some(triples_to_16(gain.ac_triples())),
+            Self::Summer(ele) => Some(triples_to_16(ele.ac_triples())),
+            Self::VCVS(vcvs) => Some(triples_to_16(vcvs.ac_triples())),
+            Self::VCCS(vccs) => Some(triples_to_16(vccs.ac_triples())),
+            Self::CCCS(cccs) => Some(triples_to_16(cccs.ac_triples())),
+            Self::CCVS(ccvs) => Some(triples_to_16(ccvs.ac_triples())),
+            // Reactive elements have no frequency-independent AC stamp.
+            Self::Capacitor(_)
+            | Self::Inductor(_)
+            | Self::CoupledInductors(_)
+            | Self::Integrator(_)
+            | Self::VSourceStep(_)
             | Self::VSourcePulse(_)
             | Self::VSourceSin(_)
             | Self::ISource(_)
@@ -588,18 +647,26 @@ impl Element {
             | Self::ISourceSin(_)
             | Self::ISourceStep(_)
             | Self::Bjt1(_) => None,
-            Self::Gain(gain) => Some(triples_to_16(gain.ac_triples())),
+        }
+    }
+
+    /// Returns the frequency-dependent AC triples of one sweep point.
+    pub(crate) fn get_ac_reactive_triples(
+        &self,
+        freq: Numeric,
+    ) -> Option<Triples<ComplexNumeric, 16>> {
+        match self {
+            Self::Capacitor(cap) => Some(triples_to_16(cap.ac_triples(freq))),
+            Self::Inductor(ind) => Some(triples_to_16(ind.ac_triples(freq))),
+            Self::CoupledInductors(coupled) => Some(coupled.get_ac_triples(freq)),
             Self::Integrator(ele) => Some(triples_to_16(ele.ac_triples(freq))),
-            Self::Summer(ele) => Some(triples_to_16(ele.ac_triples())),
-            Self::VCVS(vcvs) => Some(triples_to_16(vcvs.ac_triples())),
-            Self::VCCS(vccs) => Some(triples_to_16(vccs.ac_triples())),
-            Self::CCCS(cccs) => Some(triples_to_16(cccs.ac_triples())),
-            Self::CCVS(ccvs) => Some(triples_to_16(ccvs.ac_triples())),
+            Self::Diode(diode) => Some(triples_to_16(diode.ac_susceptance_triples(freq))),
+            _ => None,
         }
     }
 
     /// Returns the AC pairs of the element, if applicable.
-    pub(crate) fn get_ac_pairs(&self, _: Numeric) -> Option<Pairs<ComplexNumeric, 2>> {
+    pub(crate) fn get_ac_pairs(&self) -> Option<Pairs<ComplexNumeric, 2>> {
         match self {
             Self::VSource(ele) => Some(ele.ac_pairs()),
             Self::VSourceStep(ele) => Some(ele.ac_pairs()),

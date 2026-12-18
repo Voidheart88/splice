@@ -1,34 +1,30 @@
-use std::sync::Arc;
+//! Nonlinear MNA contributions of the MOSFET.
+//!
+//! The channel current and conductances, the body transconductance and the
+//! junction capacitances depend on the solution, so they are evaluated per
+//! Newton iteration.
 
-use num::{Complex, Zero};
+use super::{Mos0Bundle, Mos0Options, MAX_MOS_PAIRS, MAX_MOS_TRIPLES};
+use crate::models::*;
+use crate::spot::*;
+use num::Zero;
 
-use super::super::*;
-use crate::frontends::spice::{ModelParams, ModelType};
-
-/// Maximum Jacobian entries of one MOSFET: 3 channel blocks x 4 plus 5
-/// capacitance blocks x 4.
-const MAX_MOS_TRIPLES: usize = 32;
-
-/// Maximum companion-current entries of one MOSFET (drain, source, gate, bulk).
-const MAX_MOS_PAIRS: usize = 4;
-
-/// MOSFET channel type
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord)]
-pub enum ChannelType {
-    #[default]
-    NChannel, // NMOS
-    PChannel, // PMOS
-}
-
-impl ChannelType {
-    /// Get the sign multiplier for channel type
-    /// NMOS: +1.0, PMOS: -1.0
-    pub const fn sign(&self) -> Numeric {
-        match self {
-            Self::NChannel => 1.0,
-            Self::PChannel => -1.0,
-        }
-    }
+/// MOSFET evaluation at one bias point: terminal voltages and channel
+/// current/conductances from a single LEVEL-dependent computation.
+#[derive(Debug, Clone, Copy)]
+struct MosEvaluation {
+    g_voltage: Numeric,
+    s_voltage: Numeric,
+    d_voltage: Numeric,
+    b_voltage: Numeric,
+    v_gs: Numeric,
+    v_bs: Numeric,
+    v_gd: Numeric,
+    v_bd: Numeric,
+    i_ds: Numeric,
+    g_ds: Numeric,
+    g_m: Numeric,
+    g_mb: Numeric,
 }
 
 /// MOSFET junction capacitance with depletion model.
@@ -64,276 +60,7 @@ fn overlap_capacitance(cg_per_meter: Option<Numeric>, width: Numeric) -> Numeric
     cg_per_meter.map_or(0.0, |cg| cg * width)
 }
 
-/// Small-signal parameters for MOSFET AC analysis
-#[derive(Debug, Clone, PartialEq, PartialOrd, Default)]
-pub struct MOSFETACParams {
-    pub gm: Numeric,  // Transconductance
-    pub gds: Numeric, // Output conductance (drain-source)
-    pub gmb: Numeric, // Body transconductance (back-gate effect)
-}
-
-/// A structure representing a Mos0 Mosfet.
-#[derive(Debug, Clone, PartialEq, PartialOrd)]
-pub struct Mos0Bundle {
-    name: Arc<str>,
-    gate: Option<Variable>,
-    drain: Option<Variable>,
-    source: Option<Variable>,
-    bulk: Option<Variable>, // Bulk/substrate terminal (optional)
-    options: Mos0Options,
-    ac_mode: Option<MOSFETACParams>, // Small-signal parameters (None = nonlinear mode)
-    model_name: Option<Arc<str>>,    // Name from a .model directive
-}
-
-/// MOSFET model parameters (P0-P2: DC + capacitance + advanced effects)
-#[derive(Debug, Clone, PartialEq, PartialOrd)]
-pub struct Mos0Options {
-    // Channel type
-    pub channel: ChannelType, // N-channel or P-channel
-    // P0: Core DC parameters (LEVEL=1 Shichman-Hodges)
-    pub vt0: Numeric, // VTO - Threshold voltage (sign adjusted for channel type)
-    pub kp: Numeric,  // KP - Transconductance parameter
-    pub lambda: Option<Numeric>, // LAMBDA - Channel-length modulation (1/V)
-    pub level: Numeric, // LEVEL - Model level (1, 2, or 3)
-    pub length: Numeric, // L - Channel length (m)
-    pub width: Numeric, // W - Channel width (m)
-    // P1: Body effect and capacitances (LEVEL=2)
-    pub gamma: Option<Numeric>, // GAMMA - Bulk threshold parameter (V^½)
-    pub phi: Numeric,           // PHI - Surface inversion potential (V)
-    pub tox: Option<Numeric>,   // TOX - Gate oxide thickness (m)
-    pub cgso: Option<Numeric>,  // CGSO - Gate-source overlap cap/m (F/m)
-    pub cgdo: Option<Numeric>,  // CGDO - Gate-drain overlap cap/m (F/m)
-    pub cgbo: Option<Numeric>,  // CGBO - Gate-bulk overlap cap/m (F/m)
-    pub cbd: Option<Numeric>,   // CBD - Bulk-drain zero-bias depletion cap (F)
-    pub cbs: Option<Numeric>,   // CBS - Bulk-source zero-bias depletion cap (F)
-    pub pb: Numeric,            // PB - Bulk junction potential (V)
-    pub mj: Numeric,            // MJ - Bulk junction grading coefficient
-    pub is: Option<Numeric>,    // IS - Bulk junction saturation current (A)
-    // P1: Process parameters (LEVEL=2)
-    pub nsub: Option<Numeric>, // NSUB - Substrate doping (1/cm³)
-    pub uo: Option<Numeric>,   // UO - Surface mobility (cm²/V·s)
-    pub ld: Option<Numeric>,   // LD - Lateral diffusion length (m)
-    // P2: Short-channel effects (LEVEL=3)
-    pub theta: Option<Numeric>, // THETA - Mobility modulation (1/V)
-    pub delta: Option<Numeric>, // DELTA - Depletion width factor
-    pub rds: Option<Numeric>,   // RDS - Drain/source resistance (Ω)
-    // P2: Temperature modeling
-    pub xti: Numeric,  // XTI - IS temperature exponent
-    pub eg: Numeric,   // EG - Bandgap voltage (eV)
-    pub tnom: Numeric, // TNOM - Nominal temperature (K)
-}
-
-impl Mos0Options {
-    /// Effective transconductance parameter `KP·W/L`.
-    pub fn effective_kp(&self) -> Numeric {
-        self.kp * self.width / self.length
-    }
-
-    /// Create new MOSFET options with custom parameters
-    pub fn new(kp: Numeric, vt0: Numeric) -> Self {
-        Self {
-            kp,
-            vt0,
-            ..Default::default()
-        }
-    }
-
-    /// Create new MOSFET options with full parameter control
-    pub fn new_full(
-        vt0: Numeric,
-        kp: Numeric,
-        lambda: Option<Numeric>,
-        level: Numeric,
-        gamma: Option<Numeric>,
-        phi: Numeric,
-    ) -> Self {
-        Self {
-            vt0,
-            kp,
-            lambda,
-            level,
-            gamma,
-            phi,
-            ..Default::default()
-        }
-    }
-}
-
-impl Default for Mos0Options {
-    fn default() -> Self {
-        Self {
-            channel: ChannelType::default(), // Default N-channel
-            vt0: 0.43,                       // Default VTO (threshold voltage)
-            kp: 118e-6,                      // Default KP (transconductance)
-            lambda: None,                    // No channel-length modulation by default
-            level: 1.0,                      // Default LEVEL=1 (Shichman-Hodges)
-            length: 100e-6,                  // Default L = 100 µm
-            width: 100e-6,                   // Default W = 100 µm
-            // P1 defaults: Body effect and capacitances
-            gamma: None, // No body effect by default
-            phi: 0.7,    // Default PHI (surface potential)
-            tox: None,   // No oxide thickness by default
-            cgso: None,  // No overlap capacitance by default
-            cgdo: None,  // No overlap capacitance by default
-            cgbo: None,  // No overlap capacitance by default
-            cbd: None,   // No junction capacitance by default
-            cbs: None,   // No junction capacitance by default
-            pb: 0.8,     // Default PB (junction potential)
-            mj: 0.5,     // Default MJ (grading coefficient)
-            is: None,    // No junction saturation current by default
-            // P1: Process parameters
-            nsub: None, // No substrate doping by default
-            uo: None,   // No surface mobility by default
-            ld: None,   // No lateral diffusion by default
-            // P2: Short-channel effects
-            theta: None, // No mobility modulation by default
-            delta: None, // No depletion width factor by default
-            rds: None,   // No drain/source resistance by default
-            // P2: Temperature
-            xti: 3.0,     // Default XTI (IS temp exponent)
-            eg: 1.11,     // Default EG (Si bandgap)
-            tnom: 300.15, // Default TNOM (27°C in Kelvin)
-        }
-    }
-}
-
-/// MOSFET evaluation at one bias point: terminal voltages and channel
-/// current/conductances from a single LEVEL-dependent computation.
-#[derive(Debug, Clone, Copy)]
-struct MosEvaluation {
-    g_voltage: Numeric,
-    s_voltage: Numeric,
-    d_voltage: Numeric,
-    b_voltage: Numeric,
-    v_gs: Numeric,
-    v_bs: Numeric,
-    v_gd: Numeric,
-    v_bd: Numeric,
-    i_ds: Numeric,
-    g_ds: Numeric,
-    g_m: Numeric,
-    g_mb: Numeric,
-}
-
 impl Mos0Bundle {
-    pub fn new(
-        name: Arc<str>,
-        gate: Option<Variable>,
-        drain: Option<Variable>,
-        source: Option<Variable>,
-        bulk: Option<Variable>,
-        options: Option<Mos0Options>,
-    ) -> Self {
-        Self {
-            name,
-            gate,
-            drain,
-            source,
-            bulk,
-            options: options.unwrap_or_default(),
-            ac_mode: None,
-            model_name: None,
-        }
-    }
-
-    /// Returns the model name if a `.model` directive was found.
-    pub const fn model_name(&self) -> Option<&Arc<str>> {
-        self.model_name.as_ref()
-    }
-
-    /// Sets the model name resolved from the element line.
-    pub fn set_model_name(&mut self, model_name: Option<Arc<str>>) {
-        self.model_name = model_name;
-    }
-
-    /// Resolve model parameters from the model registry.
-    ///
-    /// If a model name is set and found in the registry, overrides MOSFET
-    /// parameters and channel polarity. Called once during simulation setup,
-    /// NOT inside `triples()` (performance critical path).
-    pub fn resolve_model(&mut self, model_registry: &HashMap<String, ModelParams>) {
-        let Some(model_name) = &self.model_name else {
-            return;
-        };
-        let Some(model_params) = model_registry.get(model_name.as_ref()) else {
-            return;
-        };
-
-        // Polarity from the model type
-        self.options.channel = if model_params.model_type == ModelType::Pmos {
-            ChannelType::PChannel
-        } else {
-            ChannelType::NChannel
-        };
-
-        // Core DC parameters
-        let params = &model_params.params;
-        if let Some(vto) = params.get("vto").copied() {
-            self.options.vt0 = vto;
-        }
-        if let Some(kp) = params.get("kp").copied() {
-            self.options.kp = kp;
-        }
-        if let Some(lambda) = params.get("lambda").copied() {
-            self.options.lambda = Some(lambda);
-        }
-        if let Some(level) = params.get("level").copied() {
-            self.options.level = level;
-        }
-
-        // Geometry
-        if let Some(length) = params.get("l").copied() {
-            self.options.length = length;
-        }
-        if let Some(width) = params.get("w").copied() {
-            self.options.width = width;
-        }
-
-        // Body effect and capacitances
-        if let Some(gamma) = params.get("gamma").copied() {
-            self.options.gamma = Some(gamma);
-        }
-        if let Some(phi) = params.get("phi").copied() {
-            self.options.phi = phi;
-        }
-        if let Some(theta) = params.get("theta").copied() {
-            self.options.theta = Some(theta);
-        }
-        if let Some(delta) = params.get("delta").copied() {
-            self.options.delta = Some(delta);
-        }
-    }
-
-    /// Returns the name of the MOSFET bundle.
-    pub fn name(&self) -> Arc<str> {
-        self.name.clone()
-    }
-
-    /// Returns the gate terminal
-    pub const fn gate(&self) -> Option<&Variable> {
-        self.gate.as_ref()
-    }
-
-    /// Returns the drain terminal
-    pub const fn drain(&self) -> Option<&Variable> {
-        self.drain.as_ref()
-    }
-
-    /// Returns the source terminal
-    pub const fn source(&self) -> Option<&Variable> {
-        self.source.as_ref()
-    }
-
-    /// Returns the bulk terminal
-    pub const fn bulk(&self) -> Option<&Variable> {
-        self.bulk.as_ref()
-    }
-
-    /// Returns the options
-    pub const fn options(&self) -> &Mos0Options {
-        &self.options
-    }
-
     /// Compute MOSFET terminal capacitances at operating point.
     ///
     /// Returns (Cgs, Cgd, Cgb, Cbd, Cbs) including:
@@ -393,65 +120,6 @@ impl Mos0Bundle {
         let cgb = cgb_overlap;
 
         (cgs, cgd, cgb, cbd, cbs)
-    }
-
-    /// Set small-signal AC mode parameters
-    pub const fn set_ac_mode(&mut self, params: MOSFETACParams) {
-        self.ac_mode = Some(params);
-    }
-
-    /// Clear AC mode, return to nonlinear mode
-    pub const fn clear_ac_mode(&mut self) {
-        self.ac_mode = None;
-    }
-
-    /// Check if in AC mode
-    pub const fn is_in_ac_mode(&self) -> bool {
-        self.ac_mode.is_some()
-    }
-
-    /// Compute small-signal parameters at operating point.
-    ///
-    /// The body-source voltage is part of the call signature but the
-    /// simplified model uses a constant body transconductance.
-    pub fn small_signal_params(
-        &self,
-        v_gs: Numeric,
-        v_ds: Numeric,
-        v_bs: Numeric,
-        i_d: Numeric,
-    ) -> MOSFETACParams {
-        // Body effect: Vth = VTO + GAMMA * (sqrt(PHI - V_BS) - sqrt(PHI))
-        let vth = self.options.gamma.map_or(self.options.vt0, |gamma| {
-            let phi = self.options.phi;
-            let sqrt_phi = phi.sqrt();
-            let sqrt_phi_vbs = (phi - v_bs).max(0.01).sqrt();
-            gamma.mul_add(sqrt_phi_vbs - sqrt_phi, self.options.vt0)
-        });
-
-        let v_overdrive_eff = v_gs - vth;
-
-        // In saturation: g_m = 2*I_D / (V_GS - V_th)
-        let gm = if v_overdrive_eff > 0.01 {
-            2.0 * i_d / v_overdrive_eff
-        } else {
-            1e-6 // Cutoff or weak inversion
-        };
-
-        // Output conductance (channel length modulation): gds = LAMBDA * I_D
-        let gds = self.options.lambda.map_or_else(
-            || if v_ds > 0.0 { gm / 100.0 } else { 1e-6 },
-            |lambda| if v_ds > 0.0 { lambda * i_d } else { 1e-6 },
-        );
-
-        // Body transconductance: gmb = gm * GAMMA / (2 * sqrt(PHI - V_BS))
-        let gmb = self.options.gamma.map_or(1e-6, |gamma| {
-            let phi = self.options.phi;
-            let sqrt_phi_vbs = (phi - v_bs).max(0.01).sqrt();
-            gm * gamma / (2.0 * sqrt_phi_vbs)
-        });
-
-        MOSFETACParams { gm, gds, gmb }
     }
 
     /// Returns a reference to the triples representing matrix A.
@@ -751,102 +419,6 @@ impl Mos0Bundle {
         (i_ds * sign, g_ds.max(1e-12), g_m.max(1e-12), g_mb)
     }
 
-    /// Returns AC triples for small-signal analysis (Numeric version).
-    /// Models the MOSFET as:
-    /// - Drain-source conductance gds
-    /// - VCCS from gate-source to drain-source with transconductance gm
-    fn ac_triples_numeric(&self, params: &MOSFETACParams) -> Triples<Numeric, MAX_MOS_TRIPLES> {
-        let gds = params.gds;
-        let gm = params.gm;
-
-        let (d_idx, s_idx, g_idx) = (self.d_idx(), self.s_idx(), self.g_idx());
-
-        let mut triples = Vec::new();
-
-        // Drain-source conductance (gds)
-        if let (Some(d), Some(s)) = (d_idx, s_idx) {
-            triples.push((d, d, gds));
-            triples.push((s, s, gds));
-            triples.push((d, s, -gds));
-            triples.push((s, d, -gds));
-        } else if let Some(d) = d_idx {
-            triples.push((d, d, gds));
-        } else if let Some(s) = s_idx {
-            triples.push((s, s, gds));
-        }
-
-        // VCCS from gate-source to drain-source (gm)
-        // I_ds = gm * (V_g - V_s)
-        // Contributes: +gm to (d,g), -gm to (d,s), -gm to (s,g), +gm to (s,s)
-        if let (Some(d), Some(s), Some(g)) = (d_idx, s_idx, g_idx) {
-            triples.push((d, g, gm));
-            triples.push((d, s, -gm));
-            triples.push((s, g, -gm));
-            triples.push((s, s, gm));
-        } else if let (Some(d), Some(g)) = (d_idx, g_idx) {
-            if let Some(s) = s_idx {
-                triples.push((d, s, -gm));
-            }
-            triples.push((d, g, gm));
-        }
-
-        Triples::new(&triples)
-    }
-
-    /// Returns AC triples for small-signal analysis.
-    /// Models the MOSFET as:
-    /// - Drain-source conductance gds
-    /// - VCCS from gate-source to drain-source with transconductance gm
-    ///
-    /// Capacity 8: the gds block stamps up to 4 entries and the gm block
-    /// up to 4 more when all of drain, source and gate are connected.
-    pub fn ac_triples(&self) -> Triples<ComplexNumeric, 8> {
-        // Use stored AC parameters if available, otherwise compute from default operating point
-        let params = self.ac_mode.as_ref().unwrap_or(&MOSFETACParams {
-            gm: 1e-6,
-            gds: 1e-6,
-            gmb: 1e-6,
-        });
-
-        let gm_complex = Complex::new(params.gm, 0.0);
-        let gds_complex = Complex::new(params.gds, 0.0);
-
-        // Collect indices
-        let (d_idx, s_idx, g_idx) = (self.d_idx(), self.s_idx(), self.g_idx());
-
-        let mut triples = Vec::new();
-
-        // Drain-source conductance (gds)
-        if let (Some(d), Some(s)) = (d_idx, s_idx) {
-            triples.push((d, d, gds_complex));
-            triples.push((s, s, gds_complex));
-            triples.push((d, s, -gds_complex));
-            triples.push((s, d, -gds_complex));
-        } else if let Some(d) = d_idx {
-            triples.push((d, d, gds_complex));
-        } else if let Some(s) = s_idx {
-            triples.push((s, s, gds_complex));
-        }
-
-        // VCCS from gate-source to drain-source (gm)
-        // I_ds = gm * (V_g - V_s)
-        // Contributes: +gm to (d,g), -gm to (d,s), -gm to (s,g), +gm to (s,s)
-        if let (Some(d), Some(s), Some(g)) = (d_idx, s_idx, g_idx) {
-            triples.push((d, g, gm_complex));
-            triples.push((d, s, -gm_complex));
-            triples.push((s, g, -gm_complex));
-            triples.push((s, s, gm_complex));
-        } else if let (Some(d), Some(g)) = (d_idx, g_idx) {
-            // Source grounded or not connected
-            if let Some(s) = s_idx {
-                triples.push((d, s, -gm_complex));
-            }
-            triples.push((d, g, gm_complex));
-        }
-
-        Triples::new(&triples)
-    }
-
     /// Returns a reference to the triples representing matrix A.
     ///
     /// The stamps (channel conductances, transconductances and the
@@ -967,21 +539,5 @@ impl Mos0Bundle {
         }
 
         Pairs::new(&entries[..n])
-    }
-
-    pub fn g_idx(&self) -> Option<usize> {
-        self.gate.as_ref().map(|v| v.idx())
-    }
-
-    pub fn d_idx(&self) -> Option<usize> {
-        self.drain.as_ref().map(|v| v.idx())
-    }
-
-    pub fn s_idx(&self) -> Option<usize> {
-        self.source.as_ref().map(|v| v.idx())
-    }
-
-    pub fn b_idx(&self) -> Option<usize> {
-        self.bulk.as_ref().map(|v| v.idx())
     }
 }

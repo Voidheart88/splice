@@ -1842,7 +1842,7 @@ fn test_numeric_triples_to_complex_conversion_strong() {
         1000.0,
     ));
 
-    let ac_triples = resistor.get_ac_triples(1000.0);
+    let ac_triples = resistor.get_ac_constant_triples();
     assert!(ac_triples.is_some());
     let ac_triples = ac_triples.expect("AC triples");
     assert!(!ac_triples.is_empty());

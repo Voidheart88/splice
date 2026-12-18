@@ -1,10 +1,14 @@
 /// The `ISourceSin` Module. This module encapsulates everything regarding a sinusoidal current source bundle.
+///
+/// The stamps are grouped by contribution: [`constant`] holds the DC pair
+/// and the AC excitation, [`reactive`] the time-dependent source value.
 pub(crate) mod serde;
 pub(crate) mod spice;
 
+mod constant;
+mod reactive;
+
 use super::*;
-use crate::spot::NUMERIC_PI;
-use num::Complex;
 use std::sync::Arc;
 
 /// A structure representing a sinusoidal current source.
@@ -53,61 +57,8 @@ impl ISourceSinBundle {
         self.name.clone()
     }
 
-    /// Returns the pairs representing the current source contributions to the vector b.
-    /// For DC/OP analysis, uses the DC offset value.
-    pub fn pairs(&self) -> Pairs<Numeric, 2> {
-        match (&self.node0, &self.node1) {
-            (None, None) => Pairs::new(&[]),
-            (Some(node0), None) => Pairs::new(&[(node0.idx(), -self.dc_offset)]),
-            (None, Some(node1)) => Pairs::new(&[(node1.idx(), self.dc_offset)]),
-            (Some(node0), Some(node1)) => Pairs::new(&[
-                (node0.idx(), -self.dc_offset),
-                (node1.idx(), self.dc_offset),
-            ]),
-        }
-    }
 
-    /// Returns the AC pairs for AC analysis.
-    /// Uses the AC value if provided, otherwise uses amplitude with phase.
-    pub fn ac_pairs(&self) -> Pairs<ComplexNumeric, 2> {
-        let ac_current = self.ac_value.map_or_else(
-            || {
-                // Convert amplitude and phase to complex phasor
-                let phase_rad = self.phase.to_radians();
-                Complex::from_polar(self.amplitude, phase_rad)
-            },
-            |ac| Complex::new(ac, 0.0),
-        );
 
-        match (&self.node0, &self.node1) {
-            (None, None) => Pairs::new(&[]),
-            (Some(node0), None) => Pairs::new(&[(node0.idx(), -ac_current)]),
-            (None, Some(node1)) => Pairs::new(&[(node1.idx(), ac_current)]),
-            (Some(node0), Some(node1)) => {
-                Pairs::new(&[(node0.idx(), -ac_current), (node1.idx(), ac_current)])
-            }
-        }
-    }
-
-    /// Returns the pairs representing the current source contributions to the vector b.
-    /// For transient analysis, uses the sinusoidal current at the given time.
-    pub fn pairs_at_time(&self, time: Option<&Numeric>) -> Pairs<Numeric, 2> {
-        let value = time.map_or(self.dc_offset, |t| {
-            // Calculate sinusoidal current: dc_offset + amplitude * sin(2*pi*frequency*t + phase)
-            let angular_freq = Numeric::from(2.0) * NUMERIC_PI * self.frequency;
-            let phase_rad = self.phase.to_radians();
-            self.amplitude
-                .mul_add(angular_freq.mul_add(*t, phase_rad).sin(), self.dc_offset)
-        });
-        match (&self.node0, &self.node1) {
-            (None, None) => Pairs::new(&[]),
-            (Some(node0), None) => Pairs::new(&[(node0.idx(), -value)]),
-            (None, Some(node1)) => Pairs::new(&[(node1.idx(), value)]),
-            (Some(node0), Some(node1)) => {
-                Pairs::new(&[(node0.idx(), -value), (node1.idx(), value)])
-            }
-        }
-    }
 }
 
 impl ISourceSinBuilder {

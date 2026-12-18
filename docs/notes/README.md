@@ -25,6 +25,7 @@ is indexed and pruned - stale notes move to [`archive/`](archive/).
 |---|---|---|
 | `style-guide.md` | Coding standards (all contributors) | active |
 | `architecture.md` | Architecture overview and data flow | active |
+| `model-typestate.md` | Model capability kinds, resolution and assembly routing (AC benchmark 1.56x) | active |
 | `integration.md` | Integration-method comparison guide | active |
 | `sparse-lu-design.md` | SpliceSolver design and implementation status | active |
 | `model-feature-gap.md` | Model-parameter parity analysis vs ngspice | active |

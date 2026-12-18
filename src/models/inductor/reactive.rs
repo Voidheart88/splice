@@ -1,0 +1,119 @@
+//! Reactive MNA contributions of an inductor.
+//!
+//! An inductor is [`ModelKind::LinearReactive`](crate::models::ModelKind):
+//! its stamps depend on the timestep (companion model) or the frequency
+//! (admittance), never on the solution.
+
+use super::InductorBundle;
+use crate::models::{Pairs, StampIndices, Triples};
+use crate::sim::integration::CompanionCoeffs;
+use crate::spot::{ComplexNumeric, Numeric};
+use num::traits::FloatConst;
+use num::{Complex, One, Zero};
+
+impl InductorBundle {
+    /// Returns the triples representing the inductor's contribution to matrix A.
+    ///
+    /// The inductor becomes a conductance `g = Δt/(a0·L)` between its nodes
+    /// (or to ground if one node is missing).
+    pub fn triples(&self, coeffs: &CompanionCoeffs) -> Triples<Numeric, 4> {
+        if self.coupled {
+            return Triples::new(&[]);
+        }
+        let equivalent_conductance = coeffs.inductor_conductance(self.value);
+
+        match (self.node0_idx(), self.node1_idx()) {
+            (Some(node0_idx), Some(node1_idx)) => Triples::new(&[
+                (node0_idx, node0_idx, equivalent_conductance),
+                (node1_idx, node1_idx, equivalent_conductance),
+                (node0_idx, node1_idx, -equivalent_conductance),
+                (node1_idx, node0_idx, -equivalent_conductance),
+            ]),
+            (Some(node0_idx), None) => {
+                Triples::new(&[(node0_idx, node0_idx, equivalent_conductance)])
+            }
+            (None, Some(node1_idx)) => {
+                Triples::new(&[(node1_idx, node1_idx, equivalent_conductance)])
+            }
+            (None, None) => Triples::new(&[]),
+        }
+    }
+
+    /// Returns the triples indices.
+    pub fn stamp_indices(&self) -> Option<StampIndices<4>> {
+        match (self.node0_idx(), self.node1_idx()) {
+            (None, None) => None,
+            (None, Some(idx_1)) => Some(StampIndices::new(&[(idx_1, idx_1)])),
+            (Some(idx_0), None) => Some(StampIndices::new(&[(idx_0, idx_0)])),
+            (Some(idx_0), Some(idx_1)) => Some(StampIndices::new(&[
+                (idx_0, idx_0),
+                (idx_1, idx_1),
+                (idx_0, idx_1),
+                (idx_1, idx_0),
+            ])),
+        }
+    }
+
+    /// Returns the pairs representing the right-hand side (RHS) for the
+    /// given companion coefficients.
+    ///
+    /// The history current source is stamped with opposite signs on the two
+    /// nodes (single-node inductors to ground use one entry). Coupled
+    /// inductors are stamped by their owning [`crate::models::CoupledInductorsBundle`].
+    pub fn pairs(&self, coeffs: &CompanionCoeffs) -> Pairs<Numeric, 2> {
+        if self.coupled {
+            return Pairs::new(&[]);
+        }
+        let i_hist = coeffs.inductor_history_current(
+            self.value,
+            &self.current_history,
+            self.previous_voltage,
+        );
+
+        match (self.node0_idx(), self.node1_idx()) {
+            (Some(node0_idx), Some(node1_idx)) => {
+                Pairs::new(&[(node0_idx, -i_hist), (node1_idx, i_hist)])
+            }
+            (Some(node0_idx), None) => Pairs::new(&[(node0_idx, -i_hist)]),
+            (None, Some(node1_idx)) => Pairs::new(&[(node1_idx, i_hist)]),
+            (None, None) => Pairs::new(&[]),
+        }
+    }
+
+    /// Returns the triples representing the inductor's contribution to matrix A.
+    pub fn ac_triples(&self, freq: Numeric) -> Triples<ComplexNumeric, 4> {
+        if self.coupled {
+            return Triples::new(&[]);
+        }
+        let admittance = Complex {
+            re: Numeric::zero(),
+            im: -Numeric::one()
+                / ((Numeric::one() + Numeric::one()) * Numeric::PI() * freq * self.value),
+        };
+
+        let node0_idx = if let Some(node) = &self.node0 {
+            node.idx()
+        } else {
+            // If node0 doesn't exist, inductor is connected to ground through node1
+            let node1_idx = self
+                .node1
+                .as_ref()
+                .expect("Inductor must have at least one node connected")
+                .idx();
+            return Triples::new(&[(node1_idx, node1_idx, admittance)]);
+        };
+
+        let node1_idx = if let Some(node) = &self.node1 {
+            node.idx()
+        } else {
+            return Triples::new(&[(node0_idx, node0_idx, admittance)]);
+        };
+
+        Triples::new(&[
+            (node0_idx, node0_idx, admittance),
+            (node1_idx, node1_idx, admittance),
+            (node0_idx, node1_idx, -admittance),
+            (node1_idx, node0_idx, -admittance),
+        ])
+    }
+}
