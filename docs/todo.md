@@ -589,12 +589,11 @@ instead of in the code:
 - [ ] **AC command dispatch** - `src/sim/mod.rs`: the `SimulationCommand::Ac`
   arm forwards to `run_ac` with the same argument list; can the dispatch be
   written more directly?
-- [ ] **pipeline tests placement** - `src/sim/pipeline.rs`: the inline
-  `#[cfg(test)] mod tests` belongs in the module's `tests/` folder.
-- [ ] **AC small-signal extraction belongs to the model** - `src/sim/ac.rs`:
-  the per-device extraction helpers (e.g. `extract_bjt_params`) should be
-  redundant now that each model owns its small-signal parameters; move them
-  into the model modules.
+- [x] **pipeline tests placement** - DONE (2026-12-18): the tests moved to
+  `src/sim/tests/pipeline.rs`; `extract_solver` is `pub(super)`.
+- [x] **AC small-signal extraction belongs to the model** - DONE
+  (2026-12-18): each bundle now owns `ac_params` (`DiodeBundle`/`Bjt0Bundle`/
+  `Mos0Bundle`/`Jfet0Bundle`); `src/sim/ac.rs` only dispatches.
 - [ ] **main pipeline into-style** - `src/main.rs`: `frontend.simulation()`
   could also be a `try_into`; `prepare_simulation` violates the into-style,
   use types for this.

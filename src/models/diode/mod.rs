@@ -318,5 +318,17 @@ fn silicon_bandgap(t: Numeric) -> Numeric {
     SILICON_BANDGAP_ZERO - SILICON_BANDGAP_ALPHA * t * t / (t + SILICON_BANDGAP_BETA)
 }
 
+impl DiodeBundle {
+    /// Small-signal conductance and capacitance at the operating point `v_d`.
+    pub fn ac_params(&self, v_d: Numeric, temp: Numeric) -> (Numeric, Numeric) {
+        let options = self.options();
+        let vt = KB * temp / ELE_CHRG;
+        let i_d = options.is * (Numeric::exp(v_d / (options.n * vt)) - Numeric::one());
+        let g_d = self.small_signal_conductance(v_d, i_d, vt);
+        let c_d = total_capacitance(v_d, options, vt);
+        (g_d, c_d)
+    }
+}
+
 #[cfg(test)]
 mod tests;

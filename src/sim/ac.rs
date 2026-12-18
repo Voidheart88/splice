@@ -2,13 +2,9 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use log::info;
-use num::{One, Zero};
+use num::Zero;
 
 use crate::Simulator;
-use crate::models::bjt::BJTACParams;
-use crate::models::diode::total_capacitance;
-use crate::models::jfet::jfet0::JFETACParams;
-use crate::models::mosfet::MOSFETACParams;
 use crate::models::{
     Bjt0Bundle, DiodeBundle, Element, Jfet0Bundle, Mos0Bundle, Unit, Variable,
 };
@@ -117,65 +113,6 @@ fn get_node_voltage(op_voltages: &HashMap<Arc<str>, Numeric>, node: Option<Arc<s
         .unwrap_or(0.0)
 }
 
-/// Extract small-signal conductance and capacitance from diode at operating point
-fn extract_diode_params(diode: &DiodeBundle, v_d: Numeric, temp: Numeric) -> (Numeric, Numeric) {
-    let options = diode.options();
-    let vt = KB * temp / ELE_CHRG;
-
-    // Calculate diode current
-    let i_d = options.is * (Numeric::exp(v_d / (options.n * vt)) - Numeric::one());
-
-    // Extract conductance
-    let g_d = diode.small_signal_conductance(v_d, i_d, vt);
-
-    // Extract capacitance (depletion + diffusion)
-    let c_d = total_capacitance(v_d, options, vt);
-
-    (g_d, c_d)
-}
-
-/// Extract BJT small-signal parameters at operating point
-fn extract_bjt_params(
-    bjt: &Bjt0Bundle,
-    v_be: Numeric,
-    v_ce: Numeric,
-    temp: Numeric,
-) -> BJTACParams {
-    let options = bjt.options();
-    let vt = KB * temp / ELE_CHRG;
-    let vte = options.n * vt;
-    let i_be =
-        options.is * (Numeric::exp((v_be / vte).min(MAX_JUNCTION_EXPONENT)) - Numeric::one());
-    let i_c = options.beta * i_be;
-    let i_b = i_be / options.beta;
-    bjt.small_signal_params(v_ce, i_c, i_b, vt)
-}
-
-/// Extract MOSFET small-signal parameters at operating point
-fn extract_mosfet_params(
-    mos: &Mos0Bundle,
-    v_gs: Numeric,
-    v_ds: Numeric,
-    v_bs: Numeric,
-) -> MOSFETACParams {
-    let options = mos.options();
-    let v_overdrive = (v_gs - options.vt0).max(Numeric::zero());
-    let i_d = options.kp * v_overdrive * v_overdrive;
-    mos.small_signal_params(v_gs, v_ds, v_bs, i_d)
-}
-
-/// Extract JFET small-signal parameters at operating point
-fn extract_jfet_params(
-    jfet: &Jfet0Bundle,
-    v_g: Numeric,
-    v_d: Numeric,
-    v_s: Numeric,
-    temp: Numeric,
-) -> JFETACParams {
-    let vt = KB * temp / ELE_CHRG;
-    jfet.small_signal_params(v_g, v_d, v_s, vt)
-}
-
 /// Extract small-signal parameters from all nonlinear devices at their operating point
 fn extract_small_signal_parameters<SO: Solver>(
     simulation: &Simulator<SO>,
@@ -213,7 +150,7 @@ fn process_element_for_small_signal(
             let Some(v_d) = diode_voltage(diode, op_voltages) else {
                 return;
             };
-            let (g_d, c_d) = extract_diode_params(diode, v_d, temp);
+            let (g_d, c_d) = diode.ac_params(v_d, temp);
             params.extend_to_capacity(idx);
             params.diode_g[idx] = g_d;
             params.diode_c[idx] = c_d;
@@ -223,7 +160,7 @@ fn process_element_for_small_signal(
             let Some((v_be, v_ce)) = bjt_bias(bjt, op_voltages) else {
                 return;
             };
-            let ac_params = extract_bjt_params(bjt, v_be, v_ce, temp);
+            let ac_params = bjt.ac_params(v_be, v_ce, temp);
             params.extend_to_capacity(idx);
             params.bjt_params[idx] = ac_params;
         }
@@ -238,7 +175,7 @@ fn process_element_for_small_signal(
                 return;
             };
             let v_bs = Numeric::zero(); // Assume body connected to source
-            let ac_params = extract_mosfet_params(mos, v_gs, v_ds, v_bs);
+            let ac_params = mos.ac_params(v_gs, v_ds, v_bs);
             params.extend_to_capacity(idx);
             params.mos_params[idx] = ac_params;
         }
@@ -248,7 +185,7 @@ fn process_element_for_small_signal(
                 return;
             };
             params.extend_to_capacity(idx);
-            params.jfet_params[idx] = extract_jfet_params(jfet, v_g, v_d, v_s, temp);
+            params.jfet_params[idx] = jfet.ac_params(v_g, v_d, v_s, temp);
         }
 
         _ => {} // Linear devices don't need linearization

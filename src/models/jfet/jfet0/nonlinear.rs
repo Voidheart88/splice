@@ -257,6 +257,18 @@ impl Jfet0Bundle {
         }
     }
 
+    /// Small-signal AC parameters at the operating point.
+    pub fn ac_params(
+        &self,
+        v_g: Numeric,
+        v_d: Numeric,
+        v_s: Numeric,
+        temp: Numeric,
+    ) -> super::JFETACParams {
+        let vt = KB * temp / ELE_CHRG;
+        self.small_signal_params(v_g, v_d, v_s, vt)
+    }
+
     /// Check if JFET is in cutoff region
     fn is_cutoff(&self, v_gs_eff: Numeric, vto_eff: Numeric) -> bool {
         // NJF: cutoff when V_GS < V_TO (both negative)

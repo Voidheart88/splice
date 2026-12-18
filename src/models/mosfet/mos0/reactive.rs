@@ -68,6 +68,14 @@ impl Mos0Bundle {
         MOSFETACParams { gm, gds, gmb }
     }
 
+    /// Small-signal AC parameters at the operating point.
+    pub fn ac_params(&self, v_gs: Numeric, v_ds: Numeric, v_bs: Numeric) -> MOSFETACParams {
+        let options = self.options();
+        let v_overdrive = (v_gs - options.vt0).max(0.0);
+        let i_d = options.kp * v_overdrive * v_overdrive;
+        self.small_signal_params(v_gs, v_ds, v_bs, i_d)
+    }
+
     /// Returns AC triples for small-signal analysis (Numeric version).
     /// Models the MOSFET as:
     /// - Drain-source conductance gds

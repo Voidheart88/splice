@@ -53,6 +53,18 @@ impl Bjt0Bundle {
         BJTACParams { gm, gpi, go }
     }
 
+    /// Small-signal AC parameters at the operating point.
+    pub fn ac_params(&self, v_be: Numeric, v_ce: Numeric, temp: Numeric) -> BJTACParams {
+        let options = self.options();
+        let vt = KB * temp / ELE_CHRG;
+        let vte = options.n * vt;
+        let i_be = options.is
+            * (Numeric::exp((v_be / vte).min(MAX_JUNCTION_EXPONENT)) - Numeric::one());
+        let i_c = options.beta * i_be;
+        let i_b = i_be / options.beta;
+        self.small_signal_params(v_ce, i_c, i_b, vt)
+    }
+
     /// Returns AC small-signal triples for hybrid-π model.
     ///
     /// The hybrid-π model consists of:
