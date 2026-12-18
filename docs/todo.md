@@ -459,6 +459,44 @@ minimal deck.
   so `G1 out 0 mid 0 1m` contributed nothing in AC. The AC stamp is now the
   DC stamp with complex entries.
 
+## Contribution-category audit (2026-12-18)
+
+Every model was checked against the three contribution categories
+(constant / reactive / nonlinear) across DC, TRAN and AC, including which
+analysis method actually dispatches each stamp.
+
+**Fixed:**
+
+- [x] `assemble_dc_into` stamped only the triples of the DC companion - its
+  pairs were silently dropped (a STEP voltage source had 0 V in the OP
+  instead of its initial value). It now stamps both parts (`ed824d1`).
+- [x] `VSourceSin` and `ISourcePulse` provided their DC/initial value as a
+  constant pair *and* through the time-variant path - double in the OP, and
+  the pulse current source was counted twice in the transient base.
+  `VSourceSin::pairs(time)` now carries the DC offset like `ISourceSin`
+  (`ed824d1`; the transient output was verified byte-identical).
+- [x] Waveform voltage sources (SIN/STEP/PULSE) were missing from the AC
+  dispatch entirely - any AC deck containing one was singular (verified:
+  "conductance matrix is not invertible"). Their branch triples and
+  `ac_pairs` are now dispatched (`1633351`).
+
+**Open:**
+
+- [ ] **MOS junction capacitance** is stamped from the nonlinear category on
+  every Newton iteration, including DC (see the MOSFET capacitance item
+  below - the typestate routing now provides the per-analysis gate).
+- [ ] **Diode junction capacitance has no TRAN companion**: stamped in AC
+  (jωC) but it contributes nothing to the transient C/dt companion.
+- [ ] **JFET gate capacitances** are computed in `jfet0/reactive.rs` but are
+  not part of the AC stamp.
+- [ ] **BJT junction capacitances** are absent from the AC stamp
+  (`bjt0/reactive.rs` header says so).
+- [ ] **PULSE voltage source from SPICE is inert**: `V1 1 0 PULSE 3 5 ...`
+  parses but yields V(1)=0 in the OP and no branch variable - the
+  `VSourcePulse` bundle is only constructed by the serde frontend.
+- [ ] **Transient time base on sub-microsecond scales**: `.tran 1n 6n` emits
+  its second point at 1 us (beyond tstop) even for a plain DC source.
+
 ## ?? Code Quality Follow-ups (moved from inline markers)
 
 These were inline FIXME/TODO comments in the source; `scripts/ci.py` now
