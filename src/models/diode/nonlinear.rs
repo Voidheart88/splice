@@ -6,6 +6,7 @@
 use super::DiodeBundle;
 use crate::models::terminal_utils::match_two_terminal;
 use crate::models::{Pairs, StampIndices, Triples};
+use crate::sim::integration::CompanionCoeffs;
 use crate::spot::{Numeric, UT};
 use num::{One, Zero};
 
@@ -182,6 +183,7 @@ impl DiodeBundle {
         &self,
         x_vec: &[Numeric],
         vt: Numeric,
+        _: &CompanionCoeffs,
     ) -> (Triples<Numeric, 4>, Pairs<Numeric, 2>) {
         let v_diode = self.junction_voltage(x_vec);
         let (total_current, total_cond) = self.evaluate(v_diode, vt);
@@ -200,7 +202,7 @@ impl DiodeBundle {
             return self.conductance_stamps(params.g);
         }
 
-        self.nonlinear_stamps(x_vec, UT).0
+        self.nonlinear_stamps(x_vec, UT, &CompanionCoeffs::dc()).0
     }
 
     /// Returns the (row, col) positions the diode stamps.
@@ -217,7 +219,7 @@ impl DiodeBundle {
 
     /// Returns a reference to the pairs representing vector b.
     pub fn pairs(&self, x_vec: &[Numeric]) -> Pairs<Numeric, 2> {
-        self.nonlinear_stamps(x_vec, UT).1
+        self.nonlinear_stamps(x_vec, UT, &CompanionCoeffs::dc()).1
     }
 
     /// Compute small-signal conductance at operating point.

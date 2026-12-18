@@ -482,9 +482,13 @@ analysis method actually dispatches each stamp.
 
 **Open:**
 
-- [ ] **MOS junction capacitance** is stamped from the nonlinear category on
-  every Newton iteration, including DC (see the MOSFET capacitance item
-  below - the typestate routing now provides the per-analysis gate).
+- [x] **MOS junction capacitance** was stamped from the nonlinear category
+  on every Newton iteration, including DC. The nonlinear stamp path now
+  receives the analysis companion coefficients and `Mos0` skips the
+  capacitances in the DC operating point (the MOSFET OP output is
+  unchanged, verified against the previous binary). The transient C/dt
+  companion and the AC jωC susceptance remain open - see the MOSFET
+  capacitance item below.
 - [ ] **Diode junction capacitance has no TRAN companion**: stamped in AC
   (jωC) but it contributes nothing to the transient C/dt companion.
 - [ ] **JFET gate capacitances** are computed in `jfet0/reactive.rs` but are

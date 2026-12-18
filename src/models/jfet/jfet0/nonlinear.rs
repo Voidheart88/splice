@@ -8,6 +8,7 @@ use super::super::Jfet0Bundle;
 use crate::models::pairs::Pairs;
 use crate::models::terminal_utils::match_three_terminal;
 use crate::models::triples::Triples;
+use crate::sim::integration::CompanionCoeffs;
 use crate::spot::*;
 use num::Zero;
 
@@ -97,6 +98,7 @@ impl Jfet0Bundle {
         &self,
         x_vec: &[Numeric],
         vt: Numeric,
+        _: &CompanionCoeffs,
     ) -> (Triples<Numeric, 16>, Pairs<Numeric, 4>) {
         let eval = self.evaluate(x_vec, vt);
         (self.triples_from(&eval), self.pairs_from(&eval))

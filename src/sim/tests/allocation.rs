@@ -12,6 +12,7 @@ use std::cell::Cell;
 
 use crate::models::mosfet::Mos0Bundle;
 use crate::sim::Simulator;
+use crate::sim::integration::CompanionCoeffs;
 use crate::solver::SolverError;
 use crate::solver::{LinearSystem, Solver};
 use crate::spot::ComplexNumeric;
@@ -132,12 +133,12 @@ fn test_element_stamping_does_not_allocate() {
     let x = [0.5, 2.0, 0.0, 0.0];
 
     // Warm-up: any internal capacity grows once.
-    element.get_nonlinear_stamps(&x, UT);
+    element.get_nonlinear_stamps(&x, UT, &CompanionCoeffs::dc());
 
     // When: stamping repeatedly
     let stats = measure_allocations(|| {
         (0..REPEATS).for_each(|_| {
-            element.get_nonlinear_stamps(&x, UT);
+            element.get_nonlinear_stamps(&x, UT, &CompanionCoeffs::dc());
         })
     });
 

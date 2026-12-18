@@ -20,6 +20,7 @@ use super::newton_profiling::Timer;
 use crate::sim::Simulator;
 use crate::sim::SimulatorError;
 use crate::solver::Solver;
+use crate::sim::integration::CompanionCoeffs;
 use crate::solver::system::LinearSystem;
 use crate::spot::{ELE_CHRG, KB, Numeric};
 
@@ -203,7 +204,7 @@ impl NewtonArmijo {
         self.solve_with_strategy(simulator, x, &mut workspace, |sim, x, system| {
             system.copy_from(&base);
             system.truncate(mark);
-            sim.stamp_nonlinear(x, system);
+            sim.stamp_nonlinear(x, system, &CompanionCoeffs::dc());
         })
     }
 

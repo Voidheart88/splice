@@ -8,6 +8,7 @@ use crate::models::terminal_utils::match_two_terminal;
 use crate::models::triples::Triples;
 use crate::models::pairs::Pairs;
 use crate::models::triples::StampIndices;
+use crate::sim::integration::CompanionCoeffs;
 use crate::spot::*;
 use num::Zero;
 
@@ -106,7 +107,11 @@ impl SwBundle {
     ///
     /// The companion currents of the switch are zero (pure conductance), so
     /// only the conductance needs the solution.
-    pub fn nonlinear_stamps(&self, x_vec: &[Numeric]) -> (Triples<Numeric, 4>, Pairs<Numeric, 2>) {
+    pub fn nonlinear_stamps(
+        &self,
+        x_vec: &[Numeric],
+        _: &CompanionCoeffs,
+    ) -> (Triples<Numeric, 4>, Pairs<Numeric, 2>) {
         (self.triples(x_vec), self.pairs())
     }
 }
@@ -195,7 +200,11 @@ impl CswBundle {
     ///
     /// The companion currents of the switch are zero (pure conductance), so
     /// only the conductance needs the solution.
-    pub fn nonlinear_stamps(&self, x_vec: &[Numeric]) -> (Triples<Numeric, 4>, Pairs<Numeric, 2>) {
+    pub fn nonlinear_stamps(
+        &self,
+        x_vec: &[Numeric],
+        _: &CompanionCoeffs,
+    ) -> (Triples<Numeric, 4>, Pairs<Numeric, 2>) {
         (self.triples(x_vec), self.pairs())
     }
 }

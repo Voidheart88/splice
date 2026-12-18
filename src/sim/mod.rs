@@ -356,7 +356,7 @@ impl<SO: Solver> Simulator<SO> {
     #[cfg(test)]
     pub(crate) fn assemble_op_into(&self, x_vec: &[Numeric], system: &mut LinearSystem) {
         self.assemble_dc_into(system);
-        self.stamp_nonlinear(x_vec, system);
+        self.stamp_nonlinear(x_vec, system, &CompanionCoeffs::dc());
     }
 
     /// Assemble the operating-point system at `x_vec`.
@@ -368,10 +368,15 @@ impl<SO: Solver> Simulator<SO> {
     }
 
     /// Assemble the nonlinear contributions at `x_vec` on top of a base system.
-    fn stamp_nonlinear(&self, x_vec: &[Numeric], system: &mut LinearSystem) {
+    fn stamp_nonlinear(
+        &self,
+        x_vec: &[Numeric],
+        system: &mut LinearSystem,
+        coeffs: &CompanionCoeffs,
+    ) {
         let vt = KB * self.settings.temp / ELE_CHRG;
         self.nonlinear_elements()
-            .filter_map(|ele| ele.get_nonlinear_stamps(x_vec, vt))
+            .filter_map(|ele| ele.get_nonlinear_stamps(x_vec, vt, coeffs))
             .for_each(|stamps| Self::stamp_stamps(system, &stamps));
     }
 

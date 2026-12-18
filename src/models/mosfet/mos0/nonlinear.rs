@@ -6,6 +6,7 @@
 
 use super::{Mos0Bundle, Mos0Options, MAX_MOS_PAIRS, MAX_MOS_TRIPLES};
 use crate::models::*;
+use crate::sim::integration::CompanionCoeffs;
 use crate::spot::*;
 use num::Zero;
 
@@ -130,7 +131,7 @@ impl Mos0Bundle {
             return self.ac_triples_numeric(params);
         }
 
-        self.triples_from(&self.evaluate(x_vec))
+        self.triples_from(&self.evaluate(x_vec), &CompanionCoeffs::dc())
     }
 
     /// Evaluates channel and junction voltages at the solution `x_vec`.
@@ -193,21 +194,42 @@ impl Mos0Bundle {
         &self,
         x_vec: &[Numeric],
         vt: Numeric,
+        coeffs: &CompanionCoeffs,
     ) -> (Triples<Numeric, MAX_MOS_TRIPLES>, Pairs<Numeric, 4>) {
         if let Some(params) = &self.ac_mode {
             return (self.ac_triples_numeric(params), Pairs::new(&[]));
         }
         let eval = self.evaluate(x_vec);
-        (self.triples_from(&eval), self.pairs_from(&eval, vt))
+        (
+            self.triples_from(&eval, coeffs),
+            self.pairs_from(&eval, vt),
+        )
     }
 
     /// Builds the Jacobian stamps for an evaluated bias point.
-    fn triples_from(&self, eval: &MosEvaluation) -> Triples<Numeric, MAX_MOS_TRIPLES> {
+    ///
+    /// The junction and overlap capacitances belong to the reactive
+    /// contribution: in the DC operating point they are open, so they are
+    /// skipped there. The transient C/dt companion and the AC susceptance
+    /// are tracked in `docs/todo.md`.
+    fn triples_from(
+        &self,
+        eval: &MosEvaluation,
+        coeffs: &CompanionCoeffs,
+    ) -> Triples<Numeric, MAX_MOS_TRIPLES> {
         let (g_ds, g_m, g_mb) = (eval.g_ds, eval.g_m, eval.g_mb);
 
-        // Compute capacitances for AC/transient analysis
-        let (cgs, cgd, cgb, cbd, cbs) =
-            self.capacitances(eval.v_gs, eval.v_gd, eval.v_bs, eval.v_bs);
+        let (cgs, cgd, cgb, cbd, cbs) = if coeffs.is_dc() {
+            (
+                Numeric::zero(),
+                Numeric::zero(),
+                Numeric::zero(),
+                Numeric::zero(),
+                Numeric::zero(),
+            )
+        } else {
+            self.capacitances(eval.v_gs, eval.v_gd, eval.v_bs, eval.v_bs)
+        };
 
         // Build triples matrix (fixed capacity: no hot-loop allocation)
         let mut entries = [(0usize, 0usize, Numeric::zero()); MAX_MOS_TRIPLES];

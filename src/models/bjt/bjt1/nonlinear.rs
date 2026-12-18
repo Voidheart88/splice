@@ -150,6 +150,7 @@ impl Bjt1Bundle {
         &self,
         x_vec: &[Numeric],
         vt: Numeric,
+        _: &CompanionCoeffs,
     ) -> (Triples<Numeric, 16>, Pairs<Numeric, 3>) {
         let (currents, jac, v) = self.terminal_model(x_vec, vt);
         let ieq = std::array::from_fn(|row| {
@@ -164,12 +165,12 @@ impl Bjt1Bundle {
 
     /// Returns the Newton-Raphson Jacobian stamps (Gummel-Poon).
     pub fn triples(&self, x_vec: &[Numeric]) -> Triples<Numeric, 16> {
-        self.nonlinear_stamps(x_vec, UT).0
+        self.nonlinear_stamps(x_vec, UT, &CompanionCoeffs::dc()).0
     }
 
     /// Returns the Newton-Raphson RHS companion currents (Gummel-Poon).
     pub fn pairs(&self, x_vec: &[Numeric]) -> Pairs<Numeric, 3> {
-        self.nonlinear_stamps(x_vec, UT).1
+        self.nonlinear_stamps(x_vec, UT, &CompanionCoeffs::dc()).1
     }
 
     /// Returns the indices for the triples representing matrix A.
