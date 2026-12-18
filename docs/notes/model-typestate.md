@@ -74,7 +74,10 @@ same 102 rows, so the adaptive stepping is identical).
 - TRAN: the constant stamps are assembled once per run instead of once per
   timestep; every step still stamps its companions and Newton deltas.
 - OP: neutral by design - the kind vector only replaces equivalent
-  per-element matches; 0.97x is within run-to-run noise.
+  per-element matches. Re-measured with interleaved runs of both binaries:
+  the median ratio flips between 0.98x and 1.01x across two batches
+  (n=12 and n=20) - no measurable difference, and the outputs are
+  bit-identical.
 
 ## Per-model contribution layout
 
