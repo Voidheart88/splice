@@ -1,0 +1,202 @@
+//! Reactive MNA contributions of coupled inductors.
+//!
+//! Coupled inductors are [`ModelKind::LinearReactive`](crate::models::ModelKind):
+//! their stamps depend on the timestep (companion model) or the frequency
+//! (admittance), never on the solution.
+
+use super::CoupledInductorsBundle;
+use crate::models::{Pairs, StampIndices, Triples};
+use crate::sim::integration::CompanionCoeffs;
+use crate::spot::{ComplexNumeric, Numeric};
+use num::traits::FloatConst;
+use num::{Complex, One, Zero};
+
+impl CoupledInductorsBundle {
+    /// Determinant K = L1*L2 - M^2.
+    fn determinant(&self) -> Numeric {
+        self.l1
+            .mul_add(self.l2, -(self.mutual_inductance * self.mutual_inductance))
+    }
+
+    /// Conductance matrix G = (dt/a0) / K * [[L2, -M], [-M, L1]].
+    /// Returns (g11, g22, g12) where g12 is the mutual (off-diagonal magnitude, negative).
+    fn conductance_matrix(&self, coeffs: &CompanionCoeffs) -> Option<(Numeric, Numeric, Numeric)> {
+        let k = self.determinant();
+        if k <= Numeric::zero() || !k.is_finite() {
+            return None;
+        }
+        // dt/a0 factor: equals inductor_conductance(1.0)
+        let scale = coeffs.inductor_conductance(1.0) / k;
+        let g11 = scale * self.l2;
+        let g22 = scale * self.l1;
+        let g12 = -(scale * self.mutual_inductance);
+        Some((g11, g22, g12))
+    }
+
+    fn history_currents(&self, coeffs: &CompanionCoeffs) -> (Numeric, Numeric) {
+        let k = self.determinant();
+        if k <= Numeric::zero() || !k.is_finite() {
+            return (Numeric::zero(), Numeric::zero());
+        }
+        // bdf history: -(1/a0)*sum(a_i*i[n-i])
+        let h1 = coeffs.bdf_history_current(&self.current_history1);
+        let h2 = coeffs.bdf_history_current(&self.current_history2);
+        // trapezoidal previous-voltage contribution: weight * g * v[n-1]
+        // For coupled system: g*v gives [g11*v1+g12*v2, g12*v1+g22*v2]
+        let (g11, g22, g12) = match self.conductance_matrix(coeffs) {
+            Some(v) => v,
+            None => return (h1, h2),
+        };
+        let w = coeffs.trapezoidal_weight();
+        let v1 = g11.mul_add(self.previous_voltage1, g12 * self.previous_voltage2);
+        let v2 = g12.mul_add(self.previous_voltage1, g22 * self.previous_voltage2);
+        (w.mul_add(v1, h1), w.mul_add(v2, h2))
+    }
+
+    fn stamp_conductance_block(
+        out: &mut Vec<(usize, usize, Numeric)>,
+        n0: Option<usize>,
+        n1: Option<usize>,
+        m0: Option<usize>,
+        m1: Option<usize>,
+        g: Numeric,
+    ) {
+        if let (Some(a), Some(b)) = (n0, m0) {
+            out.push((a, b, g));
+        }
+        if let (Some(a), Some(b)) = (n0, m1) {
+            out.push((a, b, -g));
+        }
+        if let (Some(a), Some(b)) = (n1, m0) {
+            out.push((a, b, -g));
+        }
+        if let (Some(a), Some(b)) = (n1, m1) {
+            out.push((a, b, g));
+        }
+    }
+
+    /// Get the triple indices for MNA matrix contributions.
+    pub fn get_stamp_indices(&self) -> Option<StampIndices<16>> {
+        let triples = self.stamp_triples_entries(&CompanionCoeffs::dc());
+        if triples.is_empty() {
+            return None;
+        }
+        let mut idx = [(0usize, 0usize); 16];
+        let len = triples.len().min(16);
+        triples
+            .into_iter()
+            .take(16)
+            .enumerate()
+            .for_each(|(slot, (r, c, _))| idx[slot] = (r, c));
+        Some(StampIndices::new(&idx[..len]))
+    }
+
+    fn stamp_triples_entries(&self, coeffs: &CompanionCoeffs) -> Vec<(usize, usize, Numeric)> {
+        let Some((g11, g22, g12)) = self.conductance_matrix(coeffs) else {
+            return Vec::new();
+        };
+        let (n00, n01) = (self.node0_idx1, self.node1_idx1);
+        let (n10, n11) = (self.node0_idx2, self.node1_idx2);
+        let mut out = Vec::with_capacity(16);
+        // self blocks
+        Self::stamp_conductance_block(&mut out, n00, n01, n00, n01, g11);
+        Self::stamp_conductance_block(&mut out, n10, n11, n10, n11, g22);
+        // mutual blocks
+        Self::stamp_conductance_block(&mut out, n00, n01, n10, n11, g12);
+        Self::stamp_conductance_block(&mut out, n10, n11, n00, n01, g12);
+        out
+    }
+
+    /// Get time-variant triples for transient/DC companion stamping.
+    pub fn get_time_variant_triples(&self, coeffs: &CompanionCoeffs) -> Triples<Numeric, 16> {
+        let entries = self.stamp_triples_entries(coeffs);
+        Triples::new(&entries)
+    }
+
+    /// Get RHS current-source contributions (history terms).
+    pub fn get_pairs(&self, coeffs: &CompanionCoeffs) -> Pairs<Numeric, 4> {
+        let (i1, i2) = self.history_currents(coeffs);
+        let mut out: Vec<(usize, Numeric)> = Vec::with_capacity(4);
+        match (self.node0_idx1, self.node1_idx1) {
+            (Some(n0), Some(n1)) => {
+                out.push((n0, -i1));
+                out.push((n1, i1));
+            }
+            (Some(n0), None) => out.push((n0, -i1)),
+            (None, Some(n1)) => out.push((n1, i1)),
+            (None, None) => {}
+        }
+        match (self.node0_idx2, self.node1_idx2) {
+            (Some(n0), Some(n1)) => {
+                out.push((n0, -i2));
+                out.push((n1, i2));
+            }
+            (Some(n0), None) => out.push((n0, -i2)),
+            (None, Some(n1)) => out.push((n1, i2)),
+            (None, None) => {}
+        }
+        Pairs::new(&out)
+    }
+
+    /// Get AC triples for AC analysis.
+    pub fn get_ac_triples(&self, freq: Numeric) -> Triples<ComplexNumeric, 16> {
+        let k = self.determinant();
+        if k <= Numeric::zero() || !k.is_finite() || freq < Numeric::zero() {
+            return Triples::new(&[]);
+        }
+        let omega = (Numeric::one() + Numeric::one()) * Numeric::PI() * freq;
+        if omega == 0.0 {
+            return Triples::new(&[]);
+        }
+        // Y = -j/(omega*K) * [[L2, -M], [-M, L1]]
+        let scale = -Numeric::one() / (omega * k);
+        let y11 = Complex {
+            re: Numeric::zero(),
+            im: scale * self.l2,
+        };
+        let y22 = Complex {
+            re: Numeric::zero(),
+            im: scale * self.l1,
+        };
+        let y12 = Complex {
+            re: Numeric::zero(),
+            im: -(scale * self.mutual_inductance),
+        };
+
+        fn stamp_c(
+            out: &mut Vec<(usize, usize, ComplexNumeric)>,
+            n0: Option<usize>,
+            n1: Option<usize>,
+            m0: Option<usize>,
+            m1: Option<usize>,
+            g: ComplexNumeric,
+        ) {
+            if let (Some(a), Some(b)) = (n0, m0) {
+                out.push((a, b, g));
+            }
+            if let (Some(a), Some(b)) = (n0, m1) {
+                out.push((a, b, -g));
+            }
+            if let (Some(a), Some(b)) = (n1, m0) {
+                out.push((a, b, -g));
+            }
+            if let (Some(a), Some(b)) = (n1, m1) {
+                out.push((a, b, g));
+            }
+        }
+
+        let (n00, n01) = (self.node0_idx1, self.node1_idx1);
+        let (n10, n11) = (self.node0_idx2, self.node1_idx2);
+        let mut out = Vec::with_capacity(16);
+        stamp_c(&mut out, n00, n01, n00, n01, y11);
+        stamp_c(&mut out, n10, n11, n10, n11, y22);
+        stamp_c(&mut out, n00, n01, n10, n11, y12);
+        stamp_c(&mut out, n10, n11, n00, n01, y12);
+        Triples::new(&out)
+    }
+
+    /// Get complex triple indices for AC analysis.
+    pub fn get_cplx_stamp_indices(&self) -> Option<StampIndices<16>> {
+        self.get_stamp_indices()
+    }
+}
