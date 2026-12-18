@@ -278,6 +278,40 @@ Only the open items; landed behaviour is in `changelog.md`.
 - **JFET0**: `IKF`/`BR`/`NRS`/`NRD` unapplied.
 - **Switch (Sw/Csw)**: the AC stamp evaluates the switch at an empty solution
   vector (`triples(&[])`), so the operating-point state is lost in AC.
+
+## MOS0 accuracy track (planned 2026-12-18)
+
+Branch `feat/mos-ngspice-accuracy` (one branch, merged when the plan is done).
+Goal: the MOS results match ngspice per node with
+`|a-b| <= 1e-3*max(|a|,|b|) + 1e-6`. ngspice_con.exe is available locally;
+CI cannot depend on it.
+
+### Phase 0 - repeatable harness
+- [ ] `scripts/mos_ngspice_compare.py`: run a deck through both simulators,
+  parse the node results and compare them per analysis with the tolerance
+  above (TRAN: interpolate ngspice onto Splice's time grid).
+- [ ] An ignored test that drives the script when ngspice is installed.
+- [ ] Baseline over the MOS corpus decks; record the failing nodes.
+
+### Phase 1 - LEVEL 1 accuracy
+- [ ] Match ngspice's LEVEL 1 equations exactly: body effect, `LAMBDA`,
+  region handling (off/triode/saturation) and reverse mode.
+- [ ] Apply every stored MOS parameter ngspice reads (`TOX`, `NSUB`, `UO`,
+  `LD`, `RDS`, ...).
+- [ ] Fix the Jacobian/companion inconsistencies the comparisons expose.
+- [ ] Fix convergence problems on circuits ngspice solves (including the
+  switching transient).
+
+### Phase 2 - intrinsic capacitances (TOX-based)
+- [ ] `Cox = eps_ox/TOX`; intrinsic `Cgs`/`Cgd`/`Cgb` per region; route them
+  through the reactive AC path and the TRAN companion.
+
+### Phase 3 - LEVEL 2/3
+- [ ] Grove-Frohman and short-channel refinements against ngspice.
+
+**Done when:** the MOS corpus decks (plus gap decks) are within tolerance for
+OP/DC/AC/TRAN, `just check` is green and the branch is merged.
+
 ## Device Bugs Found by Example Netlists (2026-12-17)
 
 Netlists from the ngspice examples exposed these; each was reproduced with a
