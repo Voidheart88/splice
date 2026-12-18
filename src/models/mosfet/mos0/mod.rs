@@ -263,6 +263,47 @@ impl Mos0Bundle {
         if let Some(delta) = params.get("delta").copied() {
             self.options.delta = Some(delta);
         }
+
+        // Oxide, process and capacitance parameters
+        if let Some(tox) = params.get("tox").copied() {
+            self.options.tox = Some(tox);
+        }
+        if let Some(nsub) = params.get("nsub").copied() {
+            self.options.nsub = Some(nsub);
+        }
+        if let Some(uo) = params.get("uo").copied() {
+            self.options.uo = Some(uo);
+        }
+        if let Some(ld) = params.get("ld").copied() {
+            self.options.ld = Some(ld);
+        }
+        if let Some(rds) = params.get("rds").copied() {
+            self.options.rds = Some(rds);
+        }
+        if let Some(cgso) = params.get("cgso").copied() {
+            self.options.cgso = Some(cgso);
+        }
+        if let Some(cgdo) = params.get("cgdo").copied() {
+            self.options.cgdo = Some(cgdo);
+        }
+        if let Some(cgbo) = params.get("cgbo").copied() {
+            self.options.cgbo = Some(cgbo);
+        }
+        if let Some(cbd) = params.get("cbd").copied() {
+            self.options.cbd = Some(cbd);
+        }
+        if let Some(cbs) = params.get("cbs").copied() {
+            self.options.cbs = Some(cbs);
+        }
+        if let Some(pb) = params.get("pb").copied() {
+            self.options.pb = pb;
+        }
+        if let Some(mj) = params.get("mj").copied() {
+            self.options.mj = mj;
+        }
+        if let Some(is) = params.get("is").copied() {
+            self.options.is = Some(is);
+        }
     }
 
     /// Returns the name of the MOSFET bundle.

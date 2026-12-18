@@ -42,6 +42,10 @@ pub const KB: Numeric = 1.380_649e-23;
 /// Elementary Charge
 pub const ELE_CHRG: Numeric = 1.602_176_634e-19;
 
+/// Oxide permittivity F/m: SiO2 relative permittivity (3.9) times the
+/// vacuum permittivity.
+pub const EPS_OX: Numeric = 3.9 * 8.854_187_812_8e-12;
+
 /// Room temperature in K (SPICE default, 27 °C)
 pub const TEMP: Numeric = 300.15;
 

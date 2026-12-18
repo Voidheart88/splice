@@ -70,8 +70,8 @@ impl Mos0Bundle {
     /// - Intrinsic capacitances (from channel charge)
     pub fn capacitances(
         &self,
-        _: Numeric,
-        _: Numeric,
+        v_gs: Numeric,
+        v_gd: Numeric,
         v_bd: Numeric,
         v_bs: Numeric,
     ) -> (Numeric, Numeric, Numeric, Numeric, Numeric) {
@@ -90,18 +90,50 @@ impl Mos0Bundle {
             .cbs
             .map_or(0.0, |cj0| junction_capacitance(v_bs, cj0, opts.pb, opts.mj));
 
-        // Intrinsic (channel) capacitances need the oxide thickness and the
-        // mobility; `Mos0Options` has no TOX yet, so they are not modeled
-        // (tracked in docs/todo.md). Using `kp` as a capacitance would give
-        // millifarad-scale values and destroy the transient.
-        let (cgs_intrinsic, cgd_intrinsic): (Numeric, Numeric) = (0.0, 0.0);
+        // Intrinsic channel capacitances (Meyer model): they need the oxide
+        // capacitance, known only with a gate oxide thickness.
+        let (cgs_intrinsic, cgd_intrinsic, cgb_intrinsic) =
+            self.intrinsic_capacitances(v_gs, v_gd, v_bs);
 
         // Total capacitances
         let cgs = cgs_overlap + cgs_intrinsic;
         let cgd = cgd_overlap + cgd_intrinsic;
-        let cgb = cgb_overlap;
+        let cgb = cgb_overlap + cgb_intrinsic;
 
         (cgs, cgd, cgb, cbd, cbs)
+    }
+
+    /// Intrinsic channel capacitances (Meyer model) at the given bias.
+    ///
+    /// Zero without a gate oxide thickness; the regions follow the square law.
+    fn intrinsic_capacitances(
+        &self,
+        v_gs: Numeric,
+        v_gd: Numeric,
+        v_bs: Numeric,
+    ) -> (Numeric, Numeric, Numeric) {
+        let opts = &self.options;
+        let Some(tox) = opts.tox else {
+            return (Numeric::zero(), Numeric::zero(), Numeric::zero());
+        };
+        let c_gate = EPS_OX / tox * opts.width * opts.length;
+        let sign = opts.channel.sign();
+        let v_th = opts.gamma.map_or(opts.vt0, |gamma| {
+            let phi = opts.phi;
+            gamma.mul_add((phi - v_bs).max(0.01).sqrt() - phi.sqrt(), opts.vt0)
+        });
+        let v_ov = (v_gs - v_th) * sign;
+        let v_ds = (v_gs - v_gd) * sign;
+        if v_ov <= 0.0 {
+            // Cutoff: the channel is gone, the gate sees the bulk.
+            (Numeric::zero(), Numeric::zero(), c_gate)
+        } else if v_ds > 0.0 && v_ds < v_ov {
+            // Triode: symmetric channel.
+            (c_gate / 2.0, c_gate / 2.0, Numeric::zero())
+        } else {
+            // Saturation: the channel is pinched off at the drain.
+            (2.0 * c_gate / 3.0, Numeric::zero(), Numeric::zero())
+        }
     }
 
     /// Returns a reference to the triples representing matrix A.
@@ -359,6 +391,7 @@ impl Mos0Bundle {
         lambda: Numeric,
     ) -> (Numeric, Numeric, Numeric) {
         let delta = (0.05 * v_ov).max(1e-3);
+        let delta_prime: Numeric = if 0.05 * v_ov > 1e-3 { 0.05 } else { 0.0 };
         let u = (v_ov - v_ds) / delta;
         // Sigmoid and softplus of u, overflow-safe.
         let (sigma, softplus) = if u > 30.0 {
@@ -373,7 +406,9 @@ impl Mos0Bundle {
 
         let i_ds = base * clm;
         let g_ds = (kp * (v_ov - v_ds_eff) * sigma).mul_add(clm, base * lambda);
-        let g_m = kp * ((v_ov - v_ds_eff).mul_add(1.0 - sigma, v_ds_eff)) * clm;
+        // d(v_ds_eff)/d(v_ov) includes the smoothing width's own dependence.
+        let d_vdse_d_ov = delta_prime.mul_add(sigma.mul_add(u, -softplus), 1.0 - sigma);
+        let g_m = kp * ((v_ov - v_ds_eff).mul_add(d_vdse_d_ov, v_ds_eff)) * clm;
         (i_ds, g_ds, g_m)
     }
 
