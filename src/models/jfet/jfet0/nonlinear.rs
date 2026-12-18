@@ -251,11 +251,14 @@ impl Jfet0Bundle {
         vt: Numeric,
     ) -> super::JFETACParams {
         let eval = self.evaluate_at(v_d, v_g, v_s, vt);
+        let (c_gate_d, c_gate_s) = self.capacitances(v_g - v_d, v_g - v_s);
         super::JFETACParams {
             gm: eval.g_m,
             gds: eval.g_ds,
             g_gate_d: eval.g_gate_d,
             g_gate_s: eval.g_gate_s,
+            c_gate_d,
+            c_gate_s,
         }
     }
 

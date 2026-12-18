@@ -263,6 +263,8 @@ fn test_jfet0_ac_triples() {
         gds: 1e-5,
         g_gate_d: 0.0,
         g_gate_s: 4e-5,
+        c_gate_d: 1e-12,
+        c_gate_s: 2e-12,
     });
 
     // When: ac_triples() is called
@@ -285,6 +287,26 @@ fn test_jfet0_ac_triples() {
     assert!(
         entries.contains(&(0, 0, Complex::new(1e-5, 0.0))),
         "gds on the drain: {entries:?}"
+    );
+
+    // Then: the reactive stamp carries the gate susceptances jwC
+    let omega = 2.0 * crate::spot::NUMERIC_PI * 100.0;
+    let reactive = jfet.ac_reactive_triples(100.0).as_slice().to_vec();
+    assert!(
+        reactive.contains(&(1, 1, Complex::new(0.0, omega * 1e-12))),
+        "gate-drain susceptance on the gate: {reactive:?}"
+    );
+    assert!(
+        reactive.contains(&(1, 1, Complex::new(0.0, omega * 2e-12))),
+        "gate-source susceptance on the gate: {reactive:?}"
+    );
+    assert!(
+        reactive.contains(&(0, 0, Complex::new(0.0, omega * 1e-12))),
+        "gate-drain susceptance on the drain: {reactive:?}"
+    );
+    assert!(
+        reactive.contains(&(2, 2, Complex::new(0.0, omega * 2e-12))),
+        "gate-source susceptance on the source: {reactive:?}"
     );
 }
 

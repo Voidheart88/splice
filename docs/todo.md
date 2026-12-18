@@ -491,8 +491,11 @@ analysis method actually dispatches each stamp.
   capacitance item below.
 - [ ] **Diode junction capacitance has no TRAN companion**: stamped in AC
   (jωC) but it contributes nothing to the transient C/dt companion.
-- [ ] **JFET gate capacitances** are computed in `jfet0/reactive.rs` but are
-  not part of the AC stamp.
+- [x] **JFET gate capacitances**: `JFETACParams` carries them from the
+  operating point and `ac_reactive_triples` stamps the jωC susceptances per
+  sweep point (`Jfet0` is `NonlinearReactive` now). Verified: a
+  common-source stage with CGD=2p/CGS=3p rolls off from 4.4 V at 10 Hz to
+  0.10 V at 1 MHz.
 - [ ] **BJT junction capacitances** are absent from the AC stamp
   (`bjt0/reactive.rs` header says so).
 - [x] **PULSE voltage source from SPICE was inert**: `V1 1 0 PULSE 3 5 ...`

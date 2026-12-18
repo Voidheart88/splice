@@ -331,11 +331,10 @@ impl Element {
             Self::Mos0(_)
             | Self::Bjt0(_)
             | Self::Bjt1(_)
-            | Self::Jfet0(_)
             | Self::Sw(_)
             | Self::Csw(_) => ModelKind::Nonlinear,
             // Solution-dependent and frequency-dependent (junction capacitance).
-            Self::Diode(_) => ModelKind::NonlinearReactive,
+            Self::Jfet0(_) | Self::Diode(_) => ModelKind::NonlinearReactive,
         }
     }
 }
@@ -672,6 +671,7 @@ impl Element {
             Self::CoupledInductors(coupled) => Some(coupled.get_ac_triples(freq)),
             Self::Integrator(ele) => Some(triples_to_16(ele.ac_triples(freq))),
             Self::Diode(diode) => Some(triples_to_16(diode.ac_susceptance_triples(freq))),
+            Self::Jfet0(jfet) => Some(jfet.ac_reactive_triples(freq)),
             _ => None,
         }
     }
