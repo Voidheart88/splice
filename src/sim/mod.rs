@@ -127,6 +127,7 @@ pub use options::{IntegrationMethodEnum, SimulationOption};
 pub use preparation::PreparedSimulation;
 // Note: NewtonArmijo and ArmijoParameters are now pub(crate) - internal only
 
+#[cfg(feature = "profiling")]
 use crate::sim::newton_profiling::get_profile;
 use crate::solver::{PatternReady, SolverState};
 use crate::spot::*;
@@ -255,6 +256,7 @@ impl<SO: Solver> Simulator<SO> {
         let x_current = armijo_solver.solve(&mut *self, x)?;
 
         // Profiling: report Newton-Raphson statistics when requested
+        #[cfg(feature = "profiling")]
         if std::env::var("SPLICE_PROFILE_NEWTON").is_ok() {
             let profile = get_profile();
             if profile.iterations > 0 {

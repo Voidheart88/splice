@@ -1,11 +1,19 @@
-//! Profiling instrumentation for Newton-Raphson solver
+//! Profiling instrumentation for the Newton-Raphson solver.
 //!
-//! This module adds detailed timing and iteration counting to track
-//! where time is spent in nonlinear simulation.
+//! Detailed timing and iteration counting to track where time is spent in
+//! nonlinear simulation.
+//!
+//! Compiled only with the `profiling` feature (`cargo build --features
+//! profiling`): without it every helper is a zero-cost no-op, so no timing
+//! code runs in the hot loop and none is kept in the binary. With the
+//! feature enabled, set `SPLICE_PROFILE_NEWTON` to print a Newton report for
+//! every operating-point solve.
 
+#[cfg(feature = "profiling")]
 use std::time::Instant;
 
 /// Profiling statistics for Newton-Raphson solver
+#[cfg(feature = "profiling")]
 #[derive(Debug, Clone, Default)]
 pub struct NewtonProfile {
     /// Total Newton iterations
@@ -26,16 +34,26 @@ pub struct NewtonProfile {
     pub converged: bool,
 }
 
+#[cfg(feature = "profiling")]
 impl NewtonProfile {
-    pub fn new() -> Self {
-        Self::default()
+    pub const fn new() -> Self {
+        Self {
+            iterations: 0,
+            armijo_steps: 0,
+            jacobian_time_ms: 0.0,
+            solve_time_ms: 0.0,
+            residual_time_ms: 0.0,
+            total_time_ms: 0.0,
+            final_residual: 0.0,
+            converged: false,
+        }
     }
 
     /// Print profiling results to stderr
     pub fn print_report(&self, circuit_name: &str) {
         eprintln!("\n{}", "=".repeat(80));
         eprintln!("NEWTON-RAPHSON PROFILING REPORT");
-        eprintln!("Circuit: {}", circuit_name);
+        eprintln!("Circuit: {circuit_name}");
         eprintln!("{}=", "=".repeat(80));
         eprintln!("Newton iterations:      {}", self.iterations);
         eprintln!("Armijo backtracks:      {}", self.armijo_steps);
@@ -91,23 +109,32 @@ impl NewtonProfile {
 }
 
 // Thread-local storage for current profiling data
+#[cfg(feature = "profiling")]
 thread_local! {
-    static CURRENT_PROFILE: std::cell::RefCell<NewtonProfile> = std::cell::RefCell::new(NewtonProfile::new());
+    static CURRENT_PROFILE: std::cell::RefCell<NewtonProfile> =
+        const { std::cell::RefCell::new(NewtonProfile::new()) };
 }
 
 /// Start profiling a Newton-Raphson solve
+#[cfg(feature = "profiling")]
 pub fn start_profile() {
     CURRENT_PROFILE.with(|p| {
         *p.borrow_mut() = NewtonProfile::new();
     });
 }
 
+/// No-op without the `profiling` feature.
+#[cfg(not(feature = "profiling"))]
+pub const fn start_profile() {}
+
 /// Get current profile (for reading, not modification)
+#[cfg(feature = "profiling")]
 pub fn get_profile() -> NewtonProfile {
     CURRENT_PROFILE.with(|p| p.borrow().clone())
 }
 
 /// Overwrite the current profile with the collected iteration data.
+#[cfg(feature = "profiling")]
 pub fn set_profile(profile: NewtonProfile) {
     CURRENT_PROFILE.with(|p| {
         *p.borrow_mut() = profile;
@@ -115,10 +142,12 @@ pub fn set_profile(profile: NewtonProfile) {
 }
 
 /// Timing helper for measuring code blocks
+#[cfg(feature = "profiling")]
 pub struct Timer {
     start: Instant,
 }
 
+#[cfg(feature = "profiling")]
 impl Timer {
     pub fn start() -> Self {
         Self {
@@ -128,5 +157,22 @@ impl Timer {
 
     pub fn elapsed_ms(&self) -> f64 {
         self.start.elapsed().as_secs_f64() * 1000.0
+    }
+}
+
+/// Zero-cost timing placeholder without the `profiling` feature.
+#[cfg(not(feature = "profiling"))]
+pub struct Timer;
+
+#[cfg(not(feature = "profiling"))]
+impl Timer {
+    /// No-op: no clock is read.
+    pub const fn start() -> Self {
+        Self
+    }
+
+    /// No-op: always zero.
+    pub const fn elapsed_ms(&self) -> f64 {
+        0.0
     }
 }

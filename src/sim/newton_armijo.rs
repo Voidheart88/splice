@@ -1,4 +1,6 @@
-use super::newton_profiling::{NewtonProfile, Timer};
+#[cfg(feature = "profiling")]
+use super::newton_profiling::NewtonProfile;
+use super::newton_profiling::Timer;
 use crate::sim::Simulator;
 use crate::sim::SimulatorError;
 use crate::solver::Solver;
@@ -355,6 +357,7 @@ impl NewtonArmijo {
     }
 
     /// Send the accumulated Newton statistics to the profiling counters.
+    #[cfg(feature = "profiling")]
     fn update_profile(
         stats: &NewtonStats,
         total_time: f64,
@@ -372,6 +375,10 @@ impl NewtonArmijo {
             converged,
         });
     }
+
+    /// No-op without the `profiling` feature.
+    #[cfg(not(feature = "profiling"))]
+    const fn update_profile(_: &NewtonStats, _: f64, _: Numeric, _: bool) {}
 
     /// Compute the next iterate, applying Armijo backtracking if the step was difficult.
     /// Returns the number of rejected trial steps.
