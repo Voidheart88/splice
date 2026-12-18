@@ -88,17 +88,20 @@ pub const DIO_GUESS: Numeric = 0.4;
 
 /// Define tolerance and maximum number of iterations
 #[doc(hidden)]
-pub const VECTOL: Numeric = 1e-3;
+pub const VECTOL: Numeric = 1e-6;
 #[doc(hidden)]
 pub const MAXITER: usize = 1000;
 
-/// Default relative tolerance for Newton convergence.
+/// Default relative tolerance for Newton convergence (SPICE `RELTOL`).
 ///
-/// Zero by default so the historical absolute check (`abstol`) governs;
-/// set `SimulationOption::RelTol` to add a relative term.
-pub const DEFAULT_RELTOL: Numeric = 0.0;
+/// The step test is `|Δx| <= reltol*max(|old|,|new|) + abstol`; the relative
+/// term keeps small node voltages from being dominated by the absolute one.
+pub const DEFAULT_RELTOL: Numeric = 1e-3;
 
 /// Default absolute tolerance for Newton convergence.
+///
+/// Also the residual (KCL) bound: an absolute current tolerance that is too
+/// loose lets high-impedance nodes settle far from the solution.
 pub const DEFAULT_ABSTOL: Numeric = VECTOL;
 
 /// Default maximum number of Newton iterations.

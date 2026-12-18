@@ -243,7 +243,7 @@ impl Mos0Bundle {
                 push(d, b, g_mb);
             }
             if let Some(s) = self.s_idx() {
-                push(d, s, -g_m - g_mb);
+                push(d, s, -g_ds - g_m - g_mb);
             }
         }
         if let Some(s) = self.s_idx() {

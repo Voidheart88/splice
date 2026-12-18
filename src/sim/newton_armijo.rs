@@ -312,23 +312,6 @@ impl NewtonArmijo {
         }
         stats.solve_time += solve_start.elapsed_ms();
 
-        // Check convergence: step size AND residual must both be small.
-        // The step-size test alone accepts stalled iterations, so require
-        // the residual to be within the absolute tolerance as well.
-        build_matrices(simulator, &workspace.x_new, &mut workspace.system);
-        let final_residual = workspace
-            .system
-            .residual_norm_with_scratch(&workspace.x_new, &mut workspace.residual);
-        if simulator.has_converged(x, &workspace.x_new)
-            && final_residual <= simulator.settings.abstol
-        {
-            let total_time = params.total_start.elapsed().as_secs_f64() * 1000.0;
-            Self::update_profile(stats, total_time, final_residual, true);
-            // Swap so the workspace keeps a buffer for the next solve.
-            std::mem::swap(x, &mut workspace.x_new);
-            return ControlFlow::Break(Ok(std::mem::take(x)));
-        }
-
         // Compute Newton direction: d = x_new - x
         workspace.delta.clear();
         workspace.delta.extend(
@@ -350,6 +333,24 @@ impl NewtonArmijo {
             workspace,
         );
         stats.armijo_steps += backtracks;
+
+        // Check convergence on the accepted iterate: the raw Newton step may
+        // keep oscillating while the limited iterate already sits at the
+        // solution. The residual must be small as well - the step-size test
+        // alone accepts stalled iterations.
+        build_matrices(simulator, &workspace.x_next, &mut workspace.system);
+        let accepted_residual = workspace
+            .system
+            .residual_norm_with_scratch(&workspace.x_next, &mut workspace.residual);
+        if simulator.has_converged(x, &workspace.x_next)
+            && accepted_residual <= simulator.settings.abstol
+        {
+            let total_time = params.total_start.elapsed().as_secs_f64() * 1000.0;
+            Self::update_profile(stats, total_time, accepted_residual, true);
+            std::mem::swap(x, &mut workspace.x_next);
+            return ControlFlow::Break(Ok(std::mem::take(x)));
+        }
+        std::mem::swap(x, &mut workspace.x_next);
         ControlFlow::Continue(())
     }
 
@@ -382,7 +383,7 @@ impl NewtonArmijo {
     fn next_iterate<SO: Solver, F>(
         &self,
         simulator: &Simulator<SO>,
-        x: &mut Vec<Numeric>,
+        x: &[Numeric],
         use_backtrack: bool,
         residual_norm: Numeric,
         build_matrices: &F,
@@ -391,7 +392,7 @@ impl NewtonArmijo {
     where
         F: Fn(&Simulator<SO>, &[Numeric], &mut LinearSystem),
     {
-        let backtracks = if use_backtrack {
+        if use_backtrack {
             self.armijo_backtrack(simulator, x, residual_norm, build_matrices, workspace)
         } else {
             // Apply junction limiting to the full step as well
@@ -403,9 +404,7 @@ impl NewtonArmijo {
                 &mut workspace.x_next,
             );
             0
-        };
-        std::mem::swap(x, &mut workspace.x_next);
-        backtracks
+        }
     }
 
     /// Perform Armijo backtracking line search
