@@ -50,6 +50,7 @@ pub(crate) mod error;
 // Internal modules - not reachable from outside the crate.
 pub(crate) mod backends;
 pub(crate) mod cli;
+pub(crate) mod mcp;
 pub(crate) mod network;
 
 // Crate-private common vocabulary

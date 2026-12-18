@@ -31,6 +31,12 @@ pub fn run() -> Result<()> {
         return Ok(());
     }
 
+    // The MCP server reads JSON-RPC from stdin until the client closes it.
+    if cli.command == Some(Command::Mcp) {
+        crate::mcp::mcp_loop()?;
+        return Ok(());
+    }
+
     info!("Splice - a blazingly fast circuit simulator");
     let frontend: Box<dyn Frontend> = (&cli).try_into()?;
     let simulation: Simulation = frontend.try_into()?;

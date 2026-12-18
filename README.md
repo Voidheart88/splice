@@ -54,6 +54,25 @@ Or run directly without installing:
 cargo run -- src/tests/e2e/netlists/spice/simple_ac.cir
 ```
 
+## MCP Server (AI agents)
+
+`splice mcp` runs a Model Context Protocol server over stdio, so AI agents
+can drive a simulation session directly:
+
+| Tool | Purpose |
+|------|---------|
+| `load_circuit` | Load an inline SPICE netlist (clears the previous session) |
+| `run_simulation` | Run every analysis of the netlist (optional solver backend) |
+| `get_results` | Slice one result column - or `*` for the whole table - as CSV |
+| `get_plot` | Render one analysis as a PNG image |
+| `get_state` | Netlist, nodes, solver, analyses, columns and status |
+
+Point an MCP client at the binary:
+
+```json
+{"mcpServers": {"splice": {"command": "splice", "args": ["mcp"]}}}
+```
+
 ## Features
 
 ### Simulation Types

@@ -22,16 +22,11 @@ pub struct CsvBackend {}
 impl Backend for CsvBackend {
     /// Output prepared data in CSV format
     fn output_data(&self, data: OutputData) -> Result<(), BackendError> {
-        match data.analysis_type.as_str() {
-            "op" => Self::output_op_data(&data),
-            "dc" => Self::output_dc_data(&data),
-            "ac" => Self::output_ac_data(&data),
-            "tran" => Self::output_tran_data(&data),
-            other => Err(BackendError::ValidationError(format!(
-                "Unknown analysis type: {}",
-                other
-            ))),
-        }
+        let stdout = std::io::stdout();
+        let mut out = std::io::BufWriter::new(stdout.lock());
+        Self::write_table(&data, &mut out)?;
+        out.flush()?;
+        Ok(())
     }
 }
 
@@ -66,35 +61,52 @@ impl CsvBackend {
         Self {}
     }
 
-    /// Output operating point data in CSV format
-    fn output_op_data(data: &OutputData) -> Result<(), BackendError> {
+    /// Write one analysis result as CSV rows into `out`.
+    ///
+    /// This is the shared formatting of the CLI output and the MCP table
+    /// slices - the backend itself only binds it to stdout.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`BackendError::ValidationError`] for an unknown analysis type
+    /// or missing metadata and [`BackendError::IoError`] on write failures.
+    pub fn write_table(data: &OutputData, out: &mut impl Write) -> Result<(), BackendError> {
+        match data.analysis_type.as_str() {
+            "op" => Self::write_op_data(data, out),
+            "dc" => Self::write_dc_data(data, out),
+            "ac" => Self::write_ac_data(data, out),
+            "tran" => Self::write_tran_data(data, out),
+            other => Err(BackendError::ValidationError(format!(
+                "Unknown analysis type: {}",
+                other
+            ))),
+        }
+    }
+
+    /// Write operating point data in CSV format
+    fn write_op_data(data: &OutputData, out: &mut impl Write) -> Result<(), BackendError> {
         if data.data.is_empty() {
             return Ok(());
         }
-        let stdout = std::io::stdout();
-        let mut out = std::io::BufWriter::new(stdout.lock());
 
         // Header
         let mut first = true;
         data.variables
             .iter()
-            .try_for_each(|v| write_value(&mut out, &v.name, &mut first))?;
-        end_row(&mut out)?;
+            .try_for_each(|v| write_value(out, &v.name, &mut first))?;
+        end_row(out)?;
 
         // Data rows
         data.data.iter().try_for_each(|row| {
             let mut first = true;
             row.iter()
-                .try_for_each(|v| write_value(&mut out, v, &mut first))?;
-            end_row(&mut out)
-        })?;
-
-        out.flush()?;
-        Ok(())
+                .try_for_each(|v| write_value(out, v, &mut first))?;
+            end_row(out)
+        })
     }
 
-    /// Output DC sweep data in CSV format
-    fn output_dc_data(data: &OutputData) -> Result<(), BackendError> {
+    /// Write DC sweep data in CSV format
+    fn write_dc_data(data: &OutputData, out: &mut impl Write) -> Result<(), BackendError> {
         if data.data.is_empty() {
             return Ok(());
         }
@@ -115,19 +127,16 @@ impl CsvBackend {
             None => return Err(missing_metadata("DC sweep parameter missing")),
         };
 
-        let stdout = std::io::stdout();
-        let mut out = std::io::BufWriter::new(stdout.lock());
-
         // Header with sweep parameter(s)
         let mut first = true;
-        write_value(&mut out, &parameter, &mut first)?;
+        write_value(out, &parameter, &mut first)?;
         if let Some((second_parameter, _)) = second {
-            write_value(&mut out, &second_parameter, &mut first)?;
+            write_value(out, &second_parameter, &mut first)?;
         }
         data.variables
             .iter()
-            .try_for_each(|v| write_value(&mut out, &v.name, &mut first))?;
-        end_row(&mut out)?;
+            .try_for_each(|v| write_value(out, &v.name, &mut first))?;
+        end_row(out)?;
 
         // Data with sweep values; points are outer-major, so the outer
         // value repeats once per inner value.
@@ -135,25 +144,22 @@ impl CsvBackend {
         data.data.iter().enumerate().try_for_each(|(i, row)| {
             let mut first = true;
             write_value(
-                &mut out,
+                out,
                 sweep_values.get(i / inner_len).unwrap_or(&0.0),
                 &mut first,
             )?;
             if let Some((_, inner_values)) = second {
                 let inner = inner_values.get(i % inner_len).unwrap_or(&0.0);
-                write_value(&mut out, inner, &mut first)?;
+                write_value(out, inner, &mut first)?;
             }
             row.iter()
-                .try_for_each(|v| write_value(&mut out, v, &mut first))?;
-            end_row(&mut out)
-        })?;
-
-        out.flush()?;
-        Ok(())
+                .try_for_each(|v| write_value(out, v, &mut first))?;
+            end_row(out)
+        })
     }
 
-    /// Output AC analysis data in CSV format
-    fn output_ac_data(data: &OutputData) -> Result<(), BackendError> {
+    /// Write AC analysis data in CSV format
+    fn write_ac_data(data: &OutputData, out: &mut impl Write) -> Result<(), BackendError> {
         if data.data.is_empty() {
             return Ok(());
         }
@@ -165,32 +171,26 @@ impl CsvBackend {
             None => return Err(missing_metadata("AC frequencies missing")),
         };
 
-        let stdout = std::io::stdout();
-        let mut out = std::io::BufWriter::new(stdout.lock());
-
         // Header
         let mut first = true;
-        write_value(&mut out, &"frequency", &mut first)?;
+        write_value(out, &"frequency", &mut first)?;
         data.variables
             .iter()
-            .try_for_each(|v| write_value(&mut out, &v.name, &mut first))?;
-        end_row(&mut out)?;
+            .try_for_each(|v| write_value(out, &v.name, &mut first))?;
+        end_row(out)?;
 
         // Data rows (frequency first)
         data.data.iter().enumerate().try_for_each(|(i, row)| {
             let mut first = true;
-            write_value(&mut out, &frequencies[i], &mut first)?;
+            write_value(out, &frequencies[i], &mut first)?;
             row.iter()
-                .try_for_each(|v| write_value(&mut out, v, &mut first))?;
-            end_row(&mut out)
-        })?;
-
-        out.flush()?;
-        Ok(())
+                .try_for_each(|v| write_value(out, v, &mut first))?;
+            end_row(out)
+        })
     }
 
-    /// Output transient analysis data in CSV format
-    fn output_tran_data(data: &OutputData) -> Result<(), BackendError> {
+    /// Write transient analysis data in CSV format
+    fn write_tran_data(data: &OutputData, out: &mut impl Write) -> Result<(), BackendError> {
         if data.data.is_empty() {
             return Ok(());
         }
@@ -202,27 +202,21 @@ impl CsvBackend {
             None => return Err(missing_metadata("TRAN time points missing")),
         };
 
-        let stdout = std::io::stdout();
-        let mut out = std::io::BufWriter::new(stdout.lock());
-
         // Header
         let mut first = true;
-        write_value(&mut out, &"time", &mut first)?;
+        write_value(out, &"time", &mut first)?;
         data.variables
             .iter()
-            .try_for_each(|v| write_value(&mut out, &v.name, &mut first))?;
-        end_row(&mut out)?;
+            .try_for_each(|v| write_value(out, &v.name, &mut first))?;
+        end_row(out)?;
 
         // Data rows (time first)
         data.data.iter().enumerate().try_for_each(|(i, row)| {
             let mut first = true;
-            write_value(&mut out, &time_points[i], &mut first)?;
+            write_value(out, &time_points[i], &mut first)?;
             row.iter()
-                .try_for_each(|v| write_value(&mut out, v, &mut first))?;
-            end_row(&mut out)
-        })?;
-
-        out.flush()?;
-        Ok(())
+                .try_for_each(|v| write_value(out, v, &mut first))?;
+            end_row(out)
+        })
     }
 }

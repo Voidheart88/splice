@@ -83,7 +83,7 @@ impl NgspiceFrontend {
     }
 
     /// Parse ngspice code, resolving relative `.include` paths against `pth`.
-    fn parse_ngspice_code_at(code: &str, pth: &str) -> Result<Simulation, FrontendError> {
+    pub(crate) fn parse_ngspice_code_at(code: &str, pth: &str) -> Result<Simulation, FrontendError> {
         let parsed = NgspiceParser::parse(Rule::NGSPICE, code)
             .map_err(|e| FrontendError::ParseError(e.to_string()))?
             .next()

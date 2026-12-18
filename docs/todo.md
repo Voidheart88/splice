@@ -219,13 +219,15 @@ async fn benchmark_solver(&self, circuit: String, solvers: Vec<SolverType>) -> P
 - [ ] Test with existing benchmark circuits (ladder_*.cir, rc_transient_test.cir)
 
 #### Phase 2: MCP Server (Week 3-4)
-- [ ] Create `splice-mcp` crate
-- [ ] Implement MCP server protocol (stdio + HTTP transport)
-- [ ] Expose Splice tools:
-  - [ ] `simulate_spice(netlist, analysis)` → JSON results
-  - [ ] `benchmark_accuracy(circuit_topology)` → analytical comparison
-  - [ ] `solver_comparison(circuit)` → multi-solver benchmark
-  - [ ] `integration_method_study(circuit)` → BE/FE/Trapezoidal/BDF comparison
+- [x] MCP server as the `splice mcp` subcommand (stdio JSON-RPC, hand-rolled,
+      no async runtime) - `src/mcp/`
+- [ ] HTTP transport
+- [x] Expose the simulation session as tools:
+  - [x] `load_circuit(netlist)` - clear state and load an inline netlist
+  - [x] `run_simulation(solver?)` - run every analysis of the deck
+  - [x] `get_results(analysis, column, offset?, limit?)` - CSV slice of one column
+  - [x] `get_plot(analysis, columns?)` - PNG image block for vision models
+  - [x] `get_state()` - full session state
 - [ ] Add to MCP registry (registry.modelcontextprotocol.io)
 - [ ] Create Claude Code integration example
 
