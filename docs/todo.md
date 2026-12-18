@@ -612,10 +612,13 @@ rejects new markers, so open work is tracked here instead.
   hits the 1000-iteration cap. The drain-voltage overshoot above the supply
   was a stamping bug, fixed in `3c3cd85` (the channel terms were dropped
   when the source was grounded, so the Newton fixed point was not a KCL
-  solution). Remaining: at the triode/saturation boundary the iterate
-  2-cycles between two states because `g_ds` collapses there; a `g_ds`
-  floor does not break it (tried). Needs model-level vds limiting or region
-  smoothing - see the DeviceState item.
+  solution). Remaining: the triode/saturation transition is now smoothed
+  (soft-clamped v_ds, so the Jacobian does not collapse at the boundary),
+  which moves the iterate from wild 10 V region flips to a ~1e-3 limit
+  cycle around the true solution - still above the convergence tolerance.
+  A numerical-derivative check of the MOS stamp exposed a remaining
+  Jacobian/companion mismatch (dF/dvg differs from the analytic g_m), the
+  next thing to fix - likely the same class as the earlier JFET stamps.
 - [ ] **Cache/branch-friendly model evaluation** - make `nonlinear_stamps`
   itself cheaper: branch-light code in the bias regions, data layout that
   keeps the hot values together, and reorder elements (group by model type

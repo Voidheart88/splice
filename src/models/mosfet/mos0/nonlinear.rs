@@ -335,9 +335,11 @@ impl Mos0Bundle {
 
     /// Smooth Shichman-Hodges channel current and conductances.
     ///
-    /// Clamps the drain-source voltage to the overdrive voltage
-    /// (`min(v_ds, v_ov)`), so the triode/saturation transition is continuous
-    /// in both current and conductance - important for Newton convergence.
+    /// The drain-source voltage is soft-clamped to the overdrive voltage
+    /// (`min(v_ds, v_ov)` spread over a small window), so the
+    /// triode/saturation transition is smooth in the current *and* its
+    /// derivatives - the Jacobian cannot suddenly collapse at the boundary
+    /// and Newton does not flip regions every iteration.
     ///
     /// Returns `(i_ds, g_ds, g_m)` for normalized (positive) voltages.
     fn channel_equation(
@@ -346,16 +348,22 @@ impl Mos0Bundle {
         kp: Numeric,
         lambda: Numeric,
     ) -> (Numeric, Numeric, Numeric) {
-        let v_ds_clamped = v_ds.min(v_ov);
+        let delta = (0.05 * v_ov).max(1e-3);
+        let u = (v_ov - v_ds) / delta;
+        // Sigmoid and softplus of u, overflow-safe.
+        let (sigma, softplus) = if u > 30.0 {
+            (1.0, u)
+        } else {
+            let exp = Numeric::exp(u);
+            (1.0 / (1.0 + exp), exp.ln_1p())
+        };
+        let v_ds_eff = delta.mul_add(-softplus, v_ov);
         let clm = lambda.mul_add(v_ds, 1.0);
-        let channel = v_ov.mul_add(v_ds_clamped, -(v_ds_clamped * v_ds_clamped / 2.0));
+        let base = kp * v_ov.mul_add(v_ds_eff, -(v_ds_eff * v_ds_eff / 2.0));
 
-        let i_ds = kp * channel * clm;
-        let g_ds = kp
-            * ((v_ov - v_ds_clamped)
-                .max(0.0)
-                .mul_add(clm, channel * lambda));
-        let g_m = kp * v_ds_clamped * clm;
+        let i_ds = base * clm;
+        let g_ds = (kp * (v_ov - v_ds_eff) * sigma).mul_add(clm, base * lambda);
+        let g_m = kp * ((v_ov - v_ds_eff).mul_add(1.0 - sigma, v_ds_eff)) * clm;
         (i_ds, g_ds, g_m)
     }
 
