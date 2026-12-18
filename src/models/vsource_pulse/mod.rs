@@ -1,9 +1,14 @@
 /// The `VSourcePulse` Module. This module encapsulates everything regarding a pulse voltage source bundle.
+///
+/// The stamps are grouped by contribution: [`constant`] holds the MNA
+/// structure and the AC excitation, [`reactive`] the pulse waveform.
 pub(crate) mod serde;
 pub(crate) mod spice;
 
+mod constant;
+mod reactive;
+
 use super::*;
-use num::Zero;
 use std::sync::Arc;
 
 /// A structure representing a pulse voltage source.
@@ -86,168 +91,16 @@ impl VSourcePulseBundle {
         self.node1.as_ref().map(|v| v.idx())
     }
 
-    /// Returns the voltage value at a given time for transient analysis.
-    ///
-    /// The pulse waveform:
-    /// - t < `delay_time`: `initial_value`
-    /// - `delay_time` <= t < `delay_time` + `rise_time`: linear rise to `pulsed_value`
-    /// - `delay_time` + `rise_time` <= t < `delay_time` + `rise_time` + `pulse_width`: `pulsed_value`
-    /// - `delay_time` + `rise_time` + `pulse_width` <= t < `delay_time` + `rise_time` + `pulse_width` + `fall_time`: linear fall to `initial_value`
-    /// - t >= `delay_time` + `rise_time` + `pulse_width` + `fall_time`: `initial_value` (or repeats if period > 0)
-    pub fn voltage_at_time(&self, time: Numeric) -> Numeric {
-        // Handle periodic pulses
-        let effective_time = if self.period > Numeric::zero() {
-            // For periodic pulses, find the time within the current period
-            let time_since_delay = time - self.delay_time;
-            if time_since_delay < Numeric::zero() {
-                return self.initial_value;
-            }
-            time_since_delay % self.period
-        } else {
-            // Single pulse - use absolute time
-            if time < self.delay_time {
-                return self.initial_value;
-            }
-            time - self.delay_time
-        };
-
-        let rise_end = self.rise_time;
-        let pulse_end = rise_end + self.pulse_width;
-        let fall_end = pulse_end + self.fall_time;
-
-        if effective_time < rise_end {
-            // effective_time is non-negative, so rise_time > 0 here.
-            let slope = effective_time / self.rise_time;
-            (self.pulsed_value - self.initial_value).mul_add(slope, self.initial_value)
-        } else if effective_time < pulse_end {
-            // At pulsed value
-            self.pulsed_value
-        } else if effective_time < fall_end {
-            // Falling edge - linear interpolation
-            // effective_time >= pulse_end, so fall_time > 0 here.
-            let fall_progress = (effective_time - pulse_end) / self.fall_time;
-            (self.pulsed_value - self.initial_value).mul_add(-fall_progress, self.pulsed_value)
-        } else {
-            // After pulse - back to initial value
-            self.initial_value
-        }
-    }
 
     /// Returns the AC value for small-signal analysis.
     pub const fn ac_value(&self) -> Option<Numeric> {
         self.ac_value
     }
 
-    /// Returns the triples representing matrix A.
-    pub fn triples(&self) -> Triples<Numeric, 4> {
-        let branch_idx = self.branch.idx();
-        let node0_idx = self.node0.as_ref().map(|v| v.idx());
-        let node1_idx = self.node1.as_ref().map(|v| v.idx());
 
-        // Handle different connection cases using early returns
-        if let (None, Some(node1_idx)) = (node0_idx, node1_idx) {
-            // SPICE: V(n+,n-) = V(node1,0) = V(node1) = value
-            return Triples::new(&[
-                (branch_idx, node1_idx, Numeric::one()),
-                (node1_idx, branch_idx, Numeric::one()),
-            ]);
-        }
-        if let (Some(node0_idx), None) = (node0_idx, node1_idx) {
-            // SPICE: V(n+,n-) = V(node0,0) = V(node0) = value
-            return Triples::new(&[
-                (branch_idx, node0_idx, Numeric::one()),
-                (node0_idx, branch_idx, Numeric::one()),
-            ]);
-        }
-        if let (Some(node0_idx), Some(node1_idx)) = (node0_idx, node1_idx) {
-            // Voltage source connected between two nodes
-            return Triples::new(&[
-                (branch_idx, node0_idx, Numeric::one()),
-                (node0_idx, branch_idx, Numeric::one()),
-                (branch_idx, node1_idx, -Numeric::one()),
-                (node1_idx, branch_idx, -Numeric::one()),
-            ]);
-        }
-        // This should not happen as voltage sources must have at least one connection
-        Triples::new(&[])
-    }
 
-    /// Returns the triples indices.
-    ///
-    /// Must mirror the positions stamped by [`Self::triples`]: the MNA
-    /// voltage-source stamps are off-diagonal `(branch, node)` and
-    /// `(node, branch)` pairs, not diagonal entries.
-    pub fn stamp_indices(&self) -> Option<StampIndices<4>> {
-        let branch_idx = self.branch.idx();
-        match (
-            self.node0.as_ref().map(|v| v.idx()),
-            self.node1.as_ref().map(|v| v.idx()),
-        ) {
-            (None, None) => None,
-            (None, Some(idx_1)) => Some(StampIndices::new(&[
-                (branch_idx, idx_1),
-                (idx_1, branch_idx),
-            ])),
-            (Some(idx_0), None) => Some(StampIndices::new(&[
-                (branch_idx, idx_0),
-                (idx_0, branch_idx),
-            ])),
-            (Some(idx_0), Some(idx_1)) => Some(StampIndices::new(&[
-                (branch_idx, idx_0),
-                (idx_0, branch_idx),
-                (branch_idx, idx_1),
-                (idx_1, branch_idx),
-            ])),
-        }
-    }
 
-    /// Returns the pairs representing vector b.
-    pub fn pairs(&self, time: Option<&Numeric>) -> Pairs<Numeric, 2> {
-        let value = time.map_or(self.initial_value, |t| self.voltage_at_time(*t));
-        Pairs::new(&[(self.branch.idx(), value)])
-    }
 
-    /// Returns the AC triples.
-    pub fn ac_triples(&self) -> Triples<ComplexNumeric, 4> {
-        let branch_idx = self.branch.idx();
-        let node0_idx = self.node0.as_ref().map(|v| v.idx());
-        let node1_idx = self.node1.as_ref().map(|v| v.idx());
-
-        if let (Some(node0_idx), Some(node1_idx)) = (node0_idx, node1_idx) {
-            Triples::new(&[
-                (branch_idx, node0_idx, ComplexNumeric::one()),
-                (node0_idx, branch_idx, ComplexNumeric::one()),
-                (branch_idx, node1_idx, -ComplexNumeric::one()),
-                (node1_idx, branch_idx, -ComplexNumeric::one()),
-            ])
-        } else if let (Some(node0_idx), None) = (node0_idx, node1_idx) {
-            Triples::new(&[
-                (branch_idx, node0_idx, ComplexNumeric::one()),
-                (node0_idx, branch_idx, ComplexNumeric::one()),
-            ])
-        } else if let (None, Some(node1_idx)) = (node0_idx, node1_idx) {
-            Triples::new(&[
-                (branch_idx, node1_idx, ComplexNumeric::one()),
-                (node1_idx, branch_idx, ComplexNumeric::one()),
-            ])
-        } else {
-            Triples::new(&[])
-        }
-    }
-
-    /// Returns the AC pairs.
-    pub fn ac_pairs(&self) -> Pairs<ComplexNumeric, 2> {
-        let Some(ac_val) = self.ac_value else {
-            return Pairs::new(&[]);
-        };
-        Pairs::new(&[(
-            self.branch.idx(),
-            ComplexNumeric {
-                re: ac_val,
-                im: Numeric::zero(),
-            },
-        )])
-    }
 }
 
 impl VSourcePulseBuilder {
