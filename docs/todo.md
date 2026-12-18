@@ -491,9 +491,11 @@ analysis method actually dispatches each stamp.
   not part of the AC stamp.
 - [ ] **BJT junction capacitances** are absent from the AC stamp
   (`bjt0/reactive.rs` header says so).
-- [ ] **PULSE voltage source from SPICE is inert**: `V1 1 0 PULSE 3 5 ...`
-  parses but yields V(1)=0 in the OP and no branch variable - the
-  `VSourcePulse` bundle is only constructed by the serde frontend.
+- [x] **PULSE voltage source from SPICE was inert**: `V1 1 0 PULSE 3 5 ...`
+  parsed but yielded V(1)=0 in the OP and no branch variable - the frontend
+  never created the element and its branch row was not dispatched. Fixed:
+  it builds `VSourcePulseBundle`, the branch row is a constant triple, and
+  `vsource_pulse.cir` joins the corpus (OP 3 V, TRAN the waveform).
 - [ ] **Transient time base on sub-microsecond scales**: `.tran 1n 6n` emits
   its second point at 1 us (beyond tstop) even for a plain DC source.
 

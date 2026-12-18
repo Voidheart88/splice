@@ -282,16 +282,17 @@ fn ac_node_magnitude(values: &[(usize, ComplexNumeric)], idx: usize) -> f64 {
 }
 
 // ============================================================================
-// CRITICAL: VSourcePulse Not Wired
+// VSourcePulse wiring (fixed 2026-12-18)
 // ============================================================================
 
-/// [Documentation] VSourcePulse not wired through Element
+/// [Regression] VSourcePulse is wired through Element
 ///
 /// **Given** a configured VSourcePulse element
-/// **When** get_constant_triples/time_variant_triples are called
-/// **Then** they return None (not wired through Element dispatch)
+/// **When** get_constant_triples and the time-variant pairs are called
+/// **Then** the branch row is stamped and the source value comes from the
+/// time-variant path (`None` time = DC/initial value)
 #[test]
-fn test_vsource_pulse_get_triples_returns_none() {
+fn test_vsource_pulse_is_wired_through_element() {
     use crate::models::Variable;
     use crate::models::vsource_pulse::VSourcePulseBundle;
     use std::sync::Arc;
@@ -316,16 +317,20 @@ fn test_vsource_pulse_get_triples_returns_none() {
 
     let elem = Element::VSourcePulse(pulse);
 
-    // Then: Element dispatch returns None (not wired)
+    // Then: the branch row is part of the constant triples ...
+    let triples = elem
+        .get_constant_triples()
+        .expect("VSourcePulse stamps its branch row");
     assert!(
-        elem.get_constant_triples().is_none(),
-        "VSourcePulse currently has no constant triples through Element"
+        !triples.as_slice().is_empty(),
+        "branch row triples: {triples:?}"
     );
-    assert!(
-        elem.get_time_variant_triples(&CompanionCoeffs::dc())
-            .is_none(),
-        "VSourcePulse currently has no time-variant triples through Element"
-    );
+
+    // ... and the source value lives in the time-variant path.
+    let pairs = elem
+        .get_time_variant_pairs(None, &CompanionCoeffs::dc())
+        .expect("VSourcePulse provides its value at the given time");
+    assert!(!pairs.as_slice().is_empty(), "pairs: {pairs:?}");
 }
 
 // ============================================================================

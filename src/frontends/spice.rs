@@ -35,6 +35,7 @@ use super::{Frontend, FrontendError, Simulation, validate_unique_elements};
 use crate::models::VSourceBundle;
 use crate::models::spice_utils::parse_spice_value;
 use crate::models::vsource_sine::VSourceSinBundle;
+use crate::models::vsource_pulse::VSourcePulseBundle;
 use crate::models::vsource_step::VSourceStepBundle;
 use crate::sim::commands::{ACMode, SimulationCommand};
 use crate::sim::options::SimulationOption;
@@ -947,6 +948,9 @@ impl SpiceFrontend {
             }
             Rule::ELE_VSOURCE_STEP => {
                 VSourceStepBundle::process(element, &mut state.variables, &mut state.var_map)?
+            }
+            Rule::ELE_VSOURCE_PULSE => {
+                VSourcePulseBundle::process(element, &mut state.variables, &mut state.var_map)?
             }
             Rule::ELE_VSOURCE => {
                 VSourceBundle::process(element, &mut state.variables, &mut state.var_map)?

@@ -471,6 +471,7 @@ impl Element {
             Self::VSourceSin(ele) => Some(triples_to_16(ele.triples())),
             Self::VSource(ele) => Some(triples_to_16(ele.triples())),
             Self::VSourceStep(ele) => Some(triples_to_16(ele.triples())),
+            Self::VSourcePulse(ele) => Some(triples_to_16(ele.triples())),
             Self::Resistor(ele) => Some(triples_to_16(ele.triples())),
             Self::Gain(ele) => Some(triples_to_16(ele.triples())), // Gain ist linear und konstant
             Self::Summer(ele) => Some(triples_to_16(ele.triples())), // Summer ist linear und konstant

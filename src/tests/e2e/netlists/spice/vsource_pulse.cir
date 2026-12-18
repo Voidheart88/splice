@@ -1,0 +1,5 @@
+* PULSE voltage source: initial value in the OP, waveform in TRAN
+V1 1 0 PULSE 3 5 0 1e-9 1e-9 1e-9 2e-9
+R1 1 0 1k
+.op
+.tran 1u 3u
