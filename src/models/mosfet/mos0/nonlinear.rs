@@ -70,8 +70,8 @@ impl Mos0Bundle {
     /// - Intrinsic capacitances (from channel charge)
     pub fn capacitances(
         &self,
-        _: Numeric,
-        _: Numeric,
+        v_gs: Numeric,
+        v_gd: Numeric,
         v_bd: Numeric,
         v_bs: Numeric,
     ) -> (Numeric, Numeric, Numeric, Numeric, Numeric) {
@@ -83,25 +83,58 @@ impl Mos0Bundle {
         let cgb_overlap = overlap_capacitance(opts.cgbo, 1.0);
 
         // Junction capacitances
+        let sign = opts.channel.sign();
         let cbd = opts
             .cbd
-            .map_or(0.0, |cj0| junction_capacitance(v_bd, cj0, opts.pb, opts.mj));
+            .map_or(0.0, |cj0| junction_capacitance(v_bd * sign, cj0, opts.pb, opts.mj));
         let cbs = opts
             .cbs
-            .map_or(0.0, |cj0| junction_capacitance(v_bs, cj0, opts.pb, opts.mj));
+            .map_or(0.0, |cj0| junction_capacitance(v_bs * sign, cj0, opts.pb, opts.mj));
 
-        // Intrinsic (channel) capacitances need the oxide thickness and the
-        // mobility; `Mos0Options` has no TOX yet, so they are not modeled
-        // (tracked in docs/todo.md). Using `kp` as a capacitance would give
-        // millifarad-scale values and destroy the transient.
-        let (cgs_intrinsic, cgd_intrinsic): (Numeric, Numeric) = (0.0, 0.0);
+        // Intrinsic channel capacitances (Meyer model): they need the oxide
+        // capacitance, known only with a gate oxide thickness.
+        let (cgs_intrinsic, cgd_intrinsic, cgb_intrinsic) =
+            self.intrinsic_capacitances(v_gs, v_gd, v_bs);
 
         // Total capacitances
         let cgs = cgs_overlap + cgs_intrinsic;
         let cgd = cgd_overlap + cgd_intrinsic;
-        let cgb = cgb_overlap;
+        let cgb = cgb_overlap + cgb_intrinsic;
 
         (cgs, cgd, cgb, cbd, cbs)
+    }
+
+    /// Intrinsic channel capacitances (Meyer model) at the given bias.
+    ///
+    /// Zero without a gate oxide thickness; the regions follow the square law.
+    fn intrinsic_capacitances(
+        &self,
+        v_gs: Numeric,
+        v_gd: Numeric,
+        v_bs: Numeric,
+    ) -> (Numeric, Numeric, Numeric) {
+        let opts = &self.options;
+        let Some(tox) = opts.tox else {
+            return (Numeric::zero(), Numeric::zero(), Numeric::zero());
+        };
+        let c_gate = EPS_OX / tox * opts.width * opts.length;
+        let sign = opts.channel.sign();
+        let v_th = opts.gamma.map_or(opts.vt0, |gamma| {
+            let phi = opts.phi;
+            gamma.mul_add((phi - v_bs).max(0.01).sqrt() - phi.sqrt(), opts.vt0)
+        });
+        let v_ov = (v_gs - v_th) * sign;
+        let v_ds = (v_gs - v_gd) * sign;
+        if v_ov <= 0.0 {
+            // Cutoff: the channel is gone, the gate sees the bulk.
+            (Numeric::zero(), Numeric::zero(), c_gate)
+        } else if v_ds > 0.0 && v_ds < v_ov {
+            // Triode: symmetric channel.
+            (c_gate / 2.0, c_gate / 2.0, Numeric::zero())
+        } else {
+            // Saturation: the channel is pinched off at the drain.
+            (2.0 * c_gate / 3.0, Numeric::zero(), Numeric::zero())
+        }
     }
 
     /// Returns a reference to the triples representing matrix A.
@@ -112,7 +145,7 @@ impl Mos0Bundle {
             return self.ac_triples_numeric(params);
         }
 
-        self.triples_from(&self.evaluate(x_vec), &CompanionCoeffs::dc())
+        self.triples_from(&self.evaluate(x_vec), &CompanionCoeffs::dc(), UT)
     }
 
     /// Evaluates channel and junction voltages at the solution `x_vec`.
@@ -151,6 +184,15 @@ impl Mos0Bundle {
             _ => self.level1_current(v_gs_eff, v_ds, kp, lambda),
         };
 
+        // Series drain/source resistance divides the channel conductances.
+        let (i_ds, g_ds, g_m) = opts
+            .rds
+            .filter(|&rds| rds > Numeric::zero())
+            .map_or((i_ds, g_ds, g_m), |rds| {
+                let factor = 1.0 / rds.mul_add(g_ds, 1.0);
+                (i_ds * factor, g_ds * factor, g_m * factor)
+            });
+
         MosEvaluation {
             g_voltage,
             s_voltage,
@@ -183,7 +225,7 @@ impl Mos0Bundle {
         }
         let eval = self.evaluate(x_vec);
         (
-            self.triples_from(&eval, coeffs),
+            self.triples_from(&eval, coeffs, vt),
             self.pairs_from(&eval, vt, coeffs, previous),
         )
     }
@@ -198,6 +240,7 @@ impl Mos0Bundle {
         &self,
         eval: &MosEvaluation,
         coeffs: &CompanionCoeffs,
+        vt: Numeric,
     ) -> Triples<Numeric, MAX_MOS_TRIPLES> {
         let (g_ds, g_m, g_mb) = (eval.g_ds, eval.g_m, eval.g_mb);
 
@@ -242,7 +285,7 @@ impl Mos0Bundle {
                 push(d, b, g_mb);
             }
             if let Some(s) = self.s_idx() {
-                push(d, s, -g_m - g_mb);
+                push(d, s, -g_ds - g_m - g_mb);
             }
         }
         if let Some(s) = self.s_idx() {
@@ -258,58 +301,42 @@ impl Mos0Bundle {
             }
         }
 
-        // Capacitance stamping (for AC analysis, sC becomes jωC)
-        // Gate capacitances
-        if let (Some(g), Some(s)) = (self.g_idx(), self.s_idx()) {
-            // Cgs between gate and source
-            if cgs > 1e-18 {
-                push(g, g, cgs);
-                push(s, s, cgs);
-                push(g, s, -cgs);
-                push(s, g, -cgs);
+        // Bulk junction diodes: same positions as their companion currents
+        // (`pairs_from` stamps -Ieq on the drain/source and +Ieq on the bulk).
+        let is = self.options.is.unwrap_or(1e-14);
+        let sign = self.options.channel.sign();
+        let junction_conductance = |v: Numeric| {
+            if is > 0.0 && v > -5.0 * vt {
+                let (_, derivative) = limited_exp_with_derivative(v / vt);
+                (is / vt) * derivative
+            } else {
+                Numeric::zero()
             }
+        };
+        let (g_bd, g_bs) = (
+            junction_conductance(eval.v_bd * sign),
+            junction_conductance(eval.v_bs * sign),
+        );
+        if let (Some(d), Some(b)) = (self.d_idx(), self.b_idx()) {
+            push(d, d, g_bd);
+            push(b, b, g_bd);
+            push(d, b, -g_bd);
+            push(b, d, -g_bd);
+        }
+        if let (Some(s), Some(b)) = (self.s_idx(), self.b_idx()) {
+            push(s, s, g_bs);
+            push(b, b, g_bs);
+            push(s, b, -g_bs);
+            push(b, s, -g_bs);
         }
 
-        if let (Some(g), Some(d)) = (self.g_idx(), self.d_idx()) {
-            // Cgd between gate and drain
-            if cgd > 1e-18 {
-                push(g, g, cgd);
-                push(d, d, cgd);
-                push(g, d, -cgd);
-                push(d, g, -cgd);
-            }
-        }
-
-        if let (Some(g), Some(b)) = (self.g_idx(), self.b_idx()) {
-            // Cgb between gate and bulk
-            if cgb > 1e-18 {
-                push(g, g, cgb);
-                push(b, b, cgb);
-                push(g, b, -cgb);
-                push(b, g, -cgb);
-            }
-        }
-
-        // Junction capacitances
-        if let (Some(b), Some(d)) = (self.b_idx(), self.d_idx()) {
-            // Cbd between bulk and drain
-            if cbd > 1e-18 {
-                push(b, b, cbd);
-                push(d, d, cbd);
-                push(b, d, -cbd);
-                push(d, b, -cbd);
-            }
-        }
-
-        if let (Some(b), Some(s)) = (self.b_idx(), self.s_idx()) {
-            // Cbs between bulk and source
-            if cbs > 1e-18 {
-                push(b, b, cbs);
-                push(s, s, cbs);
-                push(b, s, -cbs);
-                push(s, b, -cbs);
-            }
-        }
+        // Capacitance stamping: each capacitance is an admittance between
+        // its terminals; a grounded terminal keeps the diagonal entry.
+        push_capacitance(&mut push, self.g_idx(), self.s_idx(), cgs);
+        push_capacitance(&mut push, self.g_idx(), self.d_idx(), cgd);
+        push_capacitance(&mut push, self.g_idx(), self.b_idx(), cgb);
+        push_capacitance(&mut push, self.b_idx(), self.d_idx(), cbd);
+        push_capacitance(&mut push, self.b_idx(), self.s_idx(), cbs);
 
         Triples::new(&entries[..n])
     }
@@ -330,6 +357,7 @@ impl Mos0Bundle {
         lambda: Numeric,
     ) -> (Numeric, Numeric, Numeric) {
         let delta = (0.05 * v_ov).max(1e-3);
+        let delta_prime: Numeric = if 0.05 * v_ov > 1e-3 { 0.05 } else { 0.0 };
         let u = (v_ov - v_ds) / delta;
         // Sigmoid and softplus of u, overflow-safe.
         let (sigma, softplus) = if u > 30.0 {
@@ -344,7 +372,9 @@ impl Mos0Bundle {
 
         let i_ds = base * clm;
         let g_ds = (kp * (v_ov - v_ds_eff) * sigma).mul_add(clm, base * lambda);
-        let g_m = kp * ((v_ov - v_ds_eff).mul_add(1.0 - sigma, v_ds_eff)) * clm;
+        // d(v_ds_eff)/d(v_ov) includes the smoothing width's own dependence.
+        let d_vdse_d_ov = delta_prime.mul_add(sigma.mul_add(u, -softplus), 1.0 - sigma);
+        let g_m = kp * ((v_ov - v_ds_eff).mul_add(d_vdse_d_ov, v_ds_eff)) * clm;
         (i_ds, g_ds, g_m)
     }
 
@@ -489,28 +519,30 @@ impl Mos0Bundle {
         let (v_bs, v_bd) = (eval.v_bs, eval.v_bd);
         let (i_ds, g_ds, g_m, g_mb) = (eval.i_ds, eval.g_ds, eval.g_m, eval.g_mb);
 
-        // Junction diode currents (bulk-drain and bulk-source)
+        // Junction diode currents (bulk-drain and bulk-source). The junction
+        // orientation follows the channel type: the effective voltage is
+        // positive when the junction conducts.
         let is = opts.is.unwrap_or(1e-14);
+        let sign = self.options.channel.sign();
+        let (v_bd_j, v_bs_j) = (v_bd * sign, v_bs * sign);
 
-        let (i_bd, g_bd) = if is > 0.0 && v_bd > -5.0 * vt {
-            let i_bd = is * (Numeric::exp((v_bd / vt).min(MAX_JUNCTION_EXPONENT)) - 1.0);
-            let g_bd = (is / vt) * Numeric::exp((v_bd / vt).min(MAX_JUNCTION_EXPONENT));
-            (i_bd, g_bd)
+        let (i_bd, g_bd) = if is > 0.0 && v_bd_j > -5.0 * vt {
+            let (e, derivative) = limited_exp_with_derivative(v_bd_j / vt);
+            (is * (e - 1.0), (is / vt) * derivative)
         } else {
             (0.0, 0.0)
         };
 
-        let (i_bs, g_bs) = if is > 0.0 && v_bs > -5.0 * vt {
-            let i_bs = is * (Numeric::exp((v_bs / vt).min(MAX_JUNCTION_EXPONENT)) - 1.0);
-            let g_bs = (is / vt) * Numeric::exp((v_bs / vt).min(MAX_JUNCTION_EXPONENT));
-            (i_bs, g_bs)
+        let (i_bs, g_bs) = if is > 0.0 && v_bs_j > -5.0 * vt {
+            let (e, derivative) = limited_exp_with_derivative(v_bs_j / vt);
+            (is * (e - 1.0), (is / vt) * derivative)
         } else {
             (0.0, 0.0)
         };
 
-        // NR companion currents for junctions: Ieq = I - G×V
-        let ieq_bd = Numeric::mul_add(g_bd, -v_bd, i_bd);
-        let ieq_bs = Numeric::mul_add(g_bs, -v_bs, i_bs);
+        // NR companion currents for junctions: Ieq = sign*(I - G*V_j)
+        let ieq_bd = sign * Numeric::mul_add(g_bd, -v_bd_j, i_bd);
+        let ieq_bs = sign * Numeric::mul_add(g_bs, -v_bs_j, i_bs);
 
         // Capacitance companion currents are handled in transient analysis
         // For DC operating point, capacitances are open circuits (no current)
@@ -540,20 +572,22 @@ impl Mos0Bundle {
             n += 1;
         };
 
-        // Drain current: -I_ds_eq - I_bd_eq
+        // Junction companions carry `-Ieq` of the current leaving the node
+        // (the drain/source entries and the bulk entry sum to zero).
+        // Drain current: -I_ds_eq + I_bd_eq
         if let Some(d) = self.d_idx() {
             let mut i_d = -i_ds_eq;
             if self.b_idx().is_some() {
-                i_d -= ieq_bd;
+                i_d += ieq_bd;
             }
             push(d, i_d);
         }
 
-        // Source current: +I_ds_eq - I_bs_eq
+        // Source current: +I_ds_eq + I_bs_eq
         if let Some(s) = self.s_idx() {
             let mut i_s = i_ds_eq;
             if self.b_idx().is_some() {
-                i_s -= ieq_bs;
+                i_s += ieq_bs;
             }
             push(s, i_s);
         }
@@ -563,9 +597,9 @@ impl Mos0Bundle {
             push(g, Numeric::zero());
         }
 
-        // Bulk current: only junction diode companion currents
+        // Bulk current: the junction companions with the opposite sign.
         if let Some(b) = self.b_idx() {
-            let i_b = ieq_bd + ieq_bs;
+            let i_b = -(ieq_bd + ieq_bs);
             push(b, i_b);
         }
 
@@ -616,6 +650,32 @@ fn push_history(
             entries[*n] = (a, i_hist);
             *n += 1;
         }
+        (None, None) => {}
+    }
+}
+
+/// Stamps one capacitance as an admittance between its terminals.
+///
+/// A grounded terminal (`None`) keeps the diagonal entry of the connected
+/// node - dropping the whole stamp would leave the companion current
+/// without its matrix counterpart.
+fn push_capacitance(
+    push: &mut impl FnMut(usize, usize, Numeric),
+    node_a: Option<usize>,
+    node_b: Option<usize>,
+    capacitance: Numeric,
+) {
+    if capacitance <= 1e-18 {
+        return;
+    }
+    match (node_a, node_b) {
+        (Some(a), Some(b)) => {
+            push(a, a, capacitance);
+            push(b, b, capacitance);
+            push(a, b, -capacitance);
+            push(b, a, -capacitance);
+        }
+        (Some(a), None) | (None, Some(a)) => push(a, a, capacitance),
         (None, None) => {}
     }
 }

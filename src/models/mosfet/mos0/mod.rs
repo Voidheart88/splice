@@ -14,7 +14,7 @@ use crate::frontends::spice::{ModelParams, ModelType};
 
 /// Maximum Jacobian entries of one MOSFET: 3 channel blocks x 4 plus 5
 /// capacitance blocks x 4.
-const MAX_MOS_TRIPLES: usize = 32;
+const MAX_MOS_TRIPLES: usize = 48;
 
 /// Maximum companion-current entries of one MOSFET (drain, source, gate, bulk).
 const MAX_MOS_PAIRS: usize = 16;
@@ -105,7 +105,10 @@ pub struct Mos0Options {
 impl Mos0Options {
     /// Effective transconductance parameter `KP·W/L`.
     pub fn effective_kp(&self) -> Numeric {
-        self.kp * self.width / self.length
+        // LD shrinks the channel from both sides.
+        let ld = self.ld.unwrap_or_default();
+        let length = (2.0 as Numeric).mul_add(-ld, self.length).max(1e-9);
+        self.kp * self.width / length
     }
 
     /// Create new MOSFET options with custom parameters
@@ -262,6 +265,59 @@ impl Mos0Bundle {
         }
         if let Some(delta) = params.get("delta").copied() {
             self.options.delta = Some(delta);
+        }
+
+        // Oxide, process and capacitance parameters
+        if let Some(tox) = params.get("tox").copied() {
+            self.options.tox = Some(tox);
+        }
+        if let Some(nsub) = params.get("nsub").copied() {
+            self.options.nsub = Some(nsub);
+        }
+        if let Some(uo) = params.get("uo").copied() {
+            self.options.uo = Some(uo);
+        }
+        if let Some(ld) = params.get("ld").copied() {
+            self.options.ld = Some(ld);
+        }
+        if let Some(rds) = params.get("rds").copied() {
+            self.options.rds = Some(rds);
+        }
+        if let Some(cgso) = params.get("cgso").copied() {
+            self.options.cgso = Some(cgso);
+        }
+        if let Some(cgdo) = params.get("cgdo").copied() {
+            self.options.cgdo = Some(cgdo);
+        }
+        if let Some(cgbo) = params.get("cgbo").copied() {
+            self.options.cgbo = Some(cgbo);
+        }
+        if let Some(cbd) = params.get("cbd").copied() {
+            self.options.cbd = Some(cbd);
+        }
+        if let Some(cbs) = params.get("cbs").copied() {
+            self.options.cbs = Some(cbs);
+        }
+        if let Some(pb) = params.get("pb").copied() {
+            self.options.pb = pb;
+        }
+        if let Some(mj) = params.get("mj").copied() {
+            self.options.mj = mj;
+        }
+        if let Some(is) = params.get("is").copied() {
+            self.options.is = Some(is);
+        }
+
+        // Derived process parameters, as ngspice does when the card gives
+        // the process (TOX with UO/NSUB) but not the extracted value.
+        let cox = self.options.tox.map(|tox| EPS_OX / tox);
+        if let (Some(uo), Some(cox), None) = (self.options.uo, cox, params.get("kp")) {
+            // UO is cm^2/(V*s) in SPICE.
+            self.options.kp = uo * 1e-4 * cox;
+        }
+        if let (Some(nsub), Some(cox), None) = (self.options.nsub, cox, params.get("gamma")) {
+            // NSUB is cm^-3 in SPICE.
+            self.options.gamma = Some((2.0 * ELE_CHRG * EPS_SI * nsub * 1e6).sqrt() / cox);
         }
     }
 

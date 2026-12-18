@@ -340,6 +340,30 @@ impl Element {
     }
 }
 
+/// Argument limit of the junction exponential (cf. SPICE `vcrit`).
+const EXP_ARG_LIMIT: Numeric = 40.0;
+
+/// Junction exponential with linear extension beyond [`EXP_ARG_LIMIT`],
+/// plus its derivative.
+///
+/// A flat clamp would remove the gradient exactly when a junction is driven
+/// hard forward, stalling Newton; the linear extension stays continuous and
+/// monotonic with a finite derivative.
+pub(crate) fn limited_exp_with_derivative(arg: Numeric) -> (Numeric, Numeric) {
+    if arg > EXP_ARG_LIMIT {
+        let e = Numeric::exp(EXP_ARG_LIMIT);
+        (e.mul_add(arg - EXP_ARG_LIMIT, e), e)
+    } else {
+        let e = Numeric::exp(arg);
+        (e, e)
+    }
+}
+
+/// Junction exponential with linear extension beyond [`EXP_ARG_LIMIT`].
+pub(crate) fn limited_exp(arg: Numeric) -> Numeric {
+    limited_exp_with_derivative(arg).0
+}
+
 fn triples_to_16<T: Copy + Default, const N: usize>(t: Triples<T, N>) -> Triples<T, 16> {
     // Only convert the valid entries: `data()` exposes the full fixed
     // capacity, whose unfilled slots default to (0, 0, T::default()) and
@@ -427,7 +451,7 @@ pub(crate) struct Stamps {
 }
 
 /// Maximum matrix entries one element stamps (MOSFET nonlinear stamps).
-const MAX_STAMP_TRIPLES: usize = 32;
+const MAX_STAMP_TRIPLES: usize = 48;
 /// Maximum right-hand-side entries one element stamps.
 const MAX_STAMP_PAIRS: usize = 16;
 

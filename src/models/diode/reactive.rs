@@ -5,7 +5,7 @@
 //! the small-signal model is linearized at the operating point and evaluated
 //! per sweep point.
 
-use super::nonlinear::limited_exp;
+use crate::models::limited_exp;
 use super::{DiodeBundle, DiodeOptions};
 use crate::models::Triples;
 use crate::spot::{ComplexNumeric, Numeric};

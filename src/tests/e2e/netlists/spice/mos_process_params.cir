@@ -1,0 +1,7 @@
+* MOS with process parameters (TOX/UO/NSUB/LD)
+VDD vdd 0 5
+VG g 0 3
+RD vdd d 1k
+M1 d g 0 0 NMOS
+.model NMOS NMOS (LEVEL=1 VTO=1 TOX=1e-7 UO=600 NSUB=1e17 LD=0.1u W=10u L=2u)
+.op

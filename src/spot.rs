@@ -42,6 +42,14 @@ pub const KB: Numeric = 1.380_649e-23;
 /// Elementary Charge
 pub const ELE_CHRG: Numeric = 1.602_176_634e-19;
 
+/// Oxide permittivity F/m: SiO2 relative permittivity (3.9) times the
+/// vacuum permittivity.
+pub const EPS_OX: Numeric = 3.9 * 8.854_187_812_8e-12;
+
+/// Silicon permittivity F/m: Si relative permittivity (11.7) times the
+/// vacuum permittivity.
+pub const EPS_SI: Numeric = 11.7 * 8.854_187_812_8e-12;
+
 /// Room temperature in K (SPICE default, 27 °C)
 pub const TEMP: Numeric = 300.15;
 
@@ -88,17 +96,20 @@ pub const DIO_GUESS: Numeric = 0.4;
 
 /// Define tolerance and maximum number of iterations
 #[doc(hidden)]
-pub const VECTOL: Numeric = 1e-3;
+pub const VECTOL: Numeric = 1e-6;
 #[doc(hidden)]
 pub const MAXITER: usize = 1000;
 
-/// Default relative tolerance for Newton convergence.
+/// Default relative tolerance for Newton convergence (SPICE `RELTOL`).
 ///
-/// Zero by default so the historical absolute check (`abstol`) governs;
-/// set `SimulationOption::RelTol` to add a relative term.
-pub const DEFAULT_RELTOL: Numeric = 0.0;
+/// The step test is `|Δx| <= reltol*max(|old|,|new|) + abstol`; the relative
+/// term keeps small node voltages from being dominated by the absolute one.
+pub const DEFAULT_RELTOL: Numeric = 1e-3;
 
 /// Default absolute tolerance for Newton convergence.
+///
+/// Also the residual (KCL) bound: an absolute current tolerance that is too
+/// loose lets high-impedance nodes settle far from the solution.
 pub const DEFAULT_ABSTOL: Numeric = VECTOL;
 
 /// Default maximum number of Newton iterations.

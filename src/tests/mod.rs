@@ -5,5 +5,6 @@ pub mod cli_coverage;
 pub mod e2e;
 pub mod frontends_coverage;
 pub mod lib_coverage;
+pub mod ngspice_compare;
 pub mod regression;
 pub mod runner;

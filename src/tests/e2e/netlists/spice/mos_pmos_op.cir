@@ -1,0 +1,8 @@
+* PMOS at the operating point
+VDD vdd 0 5
+VG g 0 3
+RS vdd s 1k
+RD d 0 10k
+M1 d g s s PMOS
+.model PMOS PMOS (LEVEL=1 VTO=-1 KP=25u)
+.op

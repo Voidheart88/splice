@@ -14,6 +14,7 @@ exercised recently - check before relying on it. Last reviewed 2026-12-16.
 | `spice_common/` | Shared helpers for the comparison scripts: binary discovery (splice/ngspice), timed subprocess runs, Splice CSV / ngspice table parsing | active |
 | `e12_ladder_bench.py` | Homogeneous RD ladder benchmark vs ngspice, E12 section counts 10..1M, best of 5, writes the SVG diagram to `reports/` | active |
 | `ngspice_correctness.py` | Correctness suite vs ngspice as golden reference (OP + transient), compares node voltages; aligns ngspice defaults (27 C, rshunt) | active |
+| `mos_ngspice_compare.py` | MOS accuracy vs ngspice per corpus deck and analysis (OP/DC/AC/TRAN), tolerance 1e-3 relative + 1e-6 absolute; needs a built binary and ngspice | active |
 | `mutants_report.py` | Reports on cargo-mutants results and checks mutation-coverage docstrings (`check-docs`) | active |
 | `plot_comparison.py` | Runtime/accuracy plots vs ngspice, writes SVG to `reports/` | unverified |
 | `benchmark_performance.py` | Runs Splice and ngspice on test circuits, compares performance and accuracy | unverified |
