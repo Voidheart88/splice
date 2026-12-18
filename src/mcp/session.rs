@@ -8,7 +8,6 @@ use crate::backends::CsvBackend;
 use crate::backends::PlotBackend;
 use crate::backends::pipeline::{Metadata, OutputData, prepare_output};
 use crate::frontends::Simulation;
-use crate::frontends::ngspice::NgspiceFrontend;
 use crate::frontends::spice::SpiceFrontend;
 use crate::prelude::SimulationResults;
 use crate::sim::commands::SimulationCommand;
@@ -195,21 +194,13 @@ impl LoadedCircuit {
     }
 }
 
-/// Parse an inline netlist: SPICE first, ngspice dialect as fallback.
+/// Parse an inline SPICE netlist.
+///
+/// The MCP server speaks exactly one netlist language - the SPICE frontend -
+/// so clients have one contract to target. ngspice-dialect extensions are not
+/// silently reinterpreted.
 fn parse_netlist(netlist: &str) -> Result<Simulation, String> {
-    match SpiceFrontend::parse_spice_code_at(netlist, "") {
-        Ok(simulation) => Ok(simulation),
-        Err(spice_error) => {
-            let simulation = NgspiceFrontend::parse_ngspice_code_at(netlist, "")
-                .map_err(|_| spice_error.to_string())?;
-            // The ngspice dialect treats the first line as a title, so junk
-            // often parses as an empty deck: report the SPICE error instead.
-            if simulation.elements.is_empty() {
-                return Err(spice_error.to_string());
-            }
-            Ok(simulation)
-        }
-    }
+    SpiceFrontend::parse_spice_code_at(netlist, "").map_err(|error| error.to_string())
 }
 
 /// Run the netlist with the chosen solver and prepare the backend output.
