@@ -55,19 +55,26 @@ runs; the hot loops then run unchecked.
 
 ## Benchmark
 
-`rd-ladder-1k.cir` (1001 elements) run as `.ac dec 1000 10 1meg` (5000
-frequency points), dev profile (`opt-level 1`, dependencies 3), measured
-2026-12-17 on the same machine:
+`rd-ladder-1k.cir` (1001 elements), dev profile (`opt-level 1`,
+dependencies 3), same machine, `main` vs `feat/model-typestate`:
 
-| Build | Time |
-|-------|------|
-| Before the AC split (full re-stamp per frequency) | 716 ms |
-| After the AC split (base once, reactive stamps per point) | 460 ms |
-| Speedup | **1.56x** |
+| Analysis | Deck | main | typestate | Speedup |
+|----------|------|------|-----------|---------|
+| AC | `.ac dec 1000 10 1meg` (5000 points) | 716 ms | 460 ms | **1.56x** |
+| TRAN | `.tran 1u 0.1m` | 223 ms | 182 ms | **1.22x** |
+| OP | `.op` | 117 ms | 121 ms | 0.97x (noise) |
 
-The gain grows with the number of frequency points and the share of
-non-reactive elements - the sweep does one solve per point either way, but
-only stamps what changes.
+AC and OP were measured 2026-12-17, TRAN best-of-3 on 2026-12-18 (single
+shot 2026-12-17: 216 ms -> 281 ms, not reproducible - both builds emit the
+same 102 rows, so the adaptive stepping is identical).
+
+- AC: the gain grows with the number of frequency points and the share of
+  non-reactive elements - the sweep does one solve per point either way, but
+  only stamps what changes.
+- TRAN: the constant stamps are assembled once per run instead of once per
+  timestep; every step still stamps its companions and Newton deltas.
+- OP: neutral by design - the kind vector only replaces equivalent
+  per-element matches; 0.97x is within run-to-run noise.
 
 ## Per-model contribution layout
 
