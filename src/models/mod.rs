@@ -133,6 +133,7 @@ pub mod isource_pulse;
 pub mod isource_sine;
 pub mod isource_step;
 pub mod jfet;
+pub mod model_kind;
 pub mod mosfet;
 pub mod pairs;
 pub mod resistor;
@@ -172,6 +173,7 @@ pub use self::isource_sine::ISourceSinBundle;
 pub use self::isource_step::ISourceStepBundle;
 pub use self::mosfet::Mos0Bundle;
 pub use self::pairs::Pairs;
+pub use self::model_kind::ModelKind;
 pub use self::resistor::ResistorBundle;
 pub use self::summer::SummerBundle;
 pub use self::triples::{StampIndices, Triples};
@@ -291,6 +293,52 @@ pub enum Element {
     VCCS(VCCSBundle),
     CCCS(CCCSBundle),
     CCVS(CCVSBundle),
+}
+
+impl Element {
+    /// Capability kind of the element's resolved model.
+    ///
+    /// The kind is a property of the model data, not of the analysis: a
+    /// capacitor is reactive whether or not the current run is an operating
+    /// point - the OP just never asks for its reactive stamp. Each assembly
+    /// loop asks only for the capabilities it needs.
+    ///
+    /// The match is exhaustive on purpose: a new device must state its
+    /// capabilities here.
+    pub const fn model_kind(&self) -> ModelKind {
+        match self {
+            // Constant stamps only.
+            Self::Resistor(_)
+            | Self::VSource(_)
+            | Self::ISource(_)
+            | Self::Gain(_)
+            | Self::Summer(_)
+            | Self::VCVS(_)
+            | Self::VCCS(_)
+            | Self::CCCS(_)
+            | Self::CCVS(_) => ModelKind::Linear,
+            // Stamps that change with frequency or time step.
+            Self::Capacitor(_)
+            | Self::Inductor(_)
+            | Self::CoupledInductors(_)
+            | Self::Integrator(_)
+            | Self::VSourceSin(_)
+            | Self::VSourceStep(_)
+            | Self::VSourcePulse(_)
+            | Self::ISourceSin(_)
+            | Self::ISourceStep(_)
+            | Self::ISourcePulse(_) => ModelKind::LinearReactive,
+            // Stamps that depend on the solution.
+            Self::Mos0(_)
+            | Self::Bjt0(_)
+            | Self::Bjt1(_)
+            | Self::Jfet0(_)
+            | Self::Sw(_)
+            | Self::Csw(_) => ModelKind::Nonlinear,
+            // Solution-dependent and frequency-dependent (junction capacitance).
+            Self::Diode(_) => ModelKind::NonlinearReactive,
+        }
+    }
 }
 
 fn triples_to_16<T: Copy + Default, const N: usize>(t: Triples<T, N>) -> Triples<T, 16> {

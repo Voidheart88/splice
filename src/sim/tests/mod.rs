@@ -22,6 +22,7 @@ mod assembly;
 mod dc;
 mod initial_guess;
 mod integration;
+mod model_kind;
 mod newton_armijo;
 mod op;
 mod options;

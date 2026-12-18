@@ -110,6 +110,7 @@ use thiserror::Error;
 use crate::frontends::FrontendError;
 use crate::models::bjt::BJTACParams;
 use crate::models::jfet::jfet0::JFETACParams;
+use crate::models::model_kind::ModelKind;
 use crate::models::mosfet::MOSFETACParams;
 use crate::models::{
     Bjt0Bundle, CapacitorBundle, DiodeBundle, InductorBundle, Pairs, Stamps, Triples, VSourceBundle,
@@ -153,6 +154,13 @@ pub enum SimulatorError {
     #[diagnostic(help("Check your circuit for coupling errors"))]
     CircuitError(String),
 
+    /// An element's stamps contradict its declared capability kind.
+    #[error("Inconsistent model classification: {0}")]
+    #[diagnostic(help(
+        "A model stamps a contribution its ModelKind does not declare - this is a classification bug"
+    ))]
+    ModelKindMismatch(String),
+
     /// Error raised while preparing the parsed simulation.
     #[error(transparent)]
     #[diagnostic(transparent)]
@@ -168,6 +176,8 @@ impl From<SolverError> for SimulatorError {
 pub struct Simulator<SO: Solver> {
     /// The elements in the circuit.
     elements: Vec<Element>,
+    /// Capability kind per element, resolved once at initialization.
+    model_kinds: Vec<ModelKind>,
     /// The simulation commands to be executed.
     commands: Vec<SimulationCommand>,
     /// The typed simulation settings for the backend.
@@ -270,10 +280,55 @@ impl<SO: Solver> Simulator<SO> {
         self.assemble_constant_into(system);
         // Capacitor/inductor DC behavior (open/short) and coupled-inductor DC stamps.
         let dc = CompanionCoeffs::dc();
-        self.elements
-            .iter()
+        self.reactive_elements()
             .filter_map(|ele| ele.get_time_variant_stamps(None, &dc))
             .for_each(|stamps| system.stamp_a_entries(stamps.triples()));
+    }
+
+    /// Elements whose model has frequency/time-dependent stamps.
+    fn reactive_elements(&self) -> impl Iterator<Item = &Element> + '_ {
+        self.elements
+            .iter()
+            .zip(self.model_kinds.iter())
+            .filter(|(_, kind)| kind.is_reactive())
+            .map(|(element, _)| element)
+    }
+
+    /// Elements whose model has solution-dependent stamps.
+    fn nonlinear_elements(&self) -> impl Iterator<Item = &Element> + '_ {
+        self.elements
+            .iter()
+            .zip(self.model_kinds.iter())
+            .filter(|(_, kind)| kind.is_nonlinear())
+            .map(|(element, _)| element)
+    }
+
+    /// Classify every element and reject incoherent classifications.
+    ///
+    /// An element whose model stamps a companion (frequency/time-dependent)
+    /// contribution must be classified reactive, otherwise an assembly loop
+    /// would silently drop it.
+    fn resolve_model_kinds(elements: &[Element]) -> Result<Vec<ModelKind>, SimulatorError> {
+        elements
+            .iter()
+            .map(|element| {
+                let kind = element.model_kind();
+                Self::validate_model_kind(element, kind)?;
+                Ok(kind)
+            })
+            .collect()
+    }
+
+    /// Reject a kind that cannot produce the element's companion stamps.
+    fn validate_model_kind(element: &Element, kind: ModelKind) -> Result<(), SimulatorError> {
+        let dc = CompanionCoeffs::dc();
+        if element.get_time_variant_stamps(None, &dc).is_some() && !kind.is_reactive() {
+            return Err(SimulatorError::ModelKindMismatch(format!(
+                "{} is classified {kind:?} but stamps a companion contribution",
+                element.name()
+            )));
+        }
+        Ok(())
     }
 
     /// Assemble the DC operating-point system (constant + DC reactive stamps).
@@ -304,8 +359,7 @@ impl<SO: Solver> Simulator<SO> {
     /// Assemble the nonlinear contributions at `x_vec` on top of a base system.
     fn stamp_nonlinear(&self, x_vec: &[Numeric], system: &mut LinearSystem) {
         let vt = KB * self.settings.temp / ELE_CHRG;
-        self.elements
-            .iter()
+        self.nonlinear_elements()
             .filter_map(|ele| ele.get_nonlinear_stamps(x_vec, vt))
             .for_each(|stamps| Self::stamp_stamps(system, &stamps));
     }
@@ -323,8 +377,7 @@ impl<SO: Solver> Simulator<SO> {
         time: &Numeric,
         system: &mut LinearSystem,
     ) {
-        self.elements
-            .iter()
+        self.reactive_elements()
             .filter_map(|ele| ele.get_time_variant_stamps(Some(time), coeffs))
             .for_each(|stamps| Self::stamp_stamps(system, &stamps));
     }
@@ -711,6 +764,11 @@ impl<SO: Solver> TryFrom<PreparedSimulation> for Simulator<SO> {
             .iter_mut()
             .for_each(|element| element.apply_temperature(settings.temp));
 
+        // Resolve the capability kind of every model once, after parameters
+        // and temperature are final. Incoherent classifications are rejected
+        // here, before any simulation runs.
+        let model_kinds = Self::resolve_model_kinds(&elements)?;
+
         let backend = SO::new(variables.len())?;
 
         // Collect the sparsity pattern once from the element topology and
@@ -730,6 +788,7 @@ impl<SO: Solver> TryFrom<PreparedSimulation> for Simulator<SO> {
 
         Ok(Self {
             elements,
+            model_kinds,
             commands,
             settings,
             solver,
