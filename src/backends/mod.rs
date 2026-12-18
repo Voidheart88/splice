@@ -5,6 +5,8 @@ pub mod pipeline;
 mod plot;
 mod raw;
 
+use num::ToPrimitive;
+
 pub use csv::CsvBackend;
 pub use html::HtmlBackend;
 pub use pipeline::{OutputData, prepare_output};
@@ -181,6 +183,17 @@ pub fn db_scale(value: Numeric) -> Numeric {
     } else {
         -100.0
     }
+}
+
+/// Converts a [`Numeric`] into the `f64` the plotting crates require.
+///
+/// `Numeric` is an alias today, but it may become any numeric type: the
+/// conversion is explicit and goes through [`num::ToPrimitive`] instead of
+/// assuming the alias.
+pub fn to_plot_f64(value: Numeric) -> f64 {
+    value
+        .to_f64()
+        .expect("Numeric converts to f64 for plotting")
 }
 
 #[cfg(test)]

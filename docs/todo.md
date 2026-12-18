@@ -668,9 +668,11 @@ instead of in the code:
 - [x] **newton_profiling necessity** - RESOLVED (2026-12-18): the module is
   production code, now behind the opt-in `profiling` feature so the default
   binary carries none of it.
-- [x] **Numeric conversion helpers at the plot boundary** - MOOT:
-  `Numeric` is `f64`, so the plotters boundary needs no conversion; the only
-  cast left is the x-axis index (`usize as f64`).
+- [x] **Numeric conversion helpers at the plot boundary** - DONE
+  (2026-12-18): `Numeric` is an alias today but must not be assumed to be
+  `f64`; the plot backend now converts explicitly with `to_plot_f64`
+  (`num::ToPrimitive`) wherever Numeric data reaches plotters, and the
+  helpers take `Numeric` slices.
 
 # Working again (fixed 2026-12-15):
 test/diode_ac_simple.cir and test/zener_diode_test.cir now simulate

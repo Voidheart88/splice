@@ -1,15 +1,15 @@
-use super::{Backend, OutputData, db_scale};
+use super::{Backend, OutputData, db_scale, to_plot_f64};
 use crate::backends::BackendError;
 use crate::backends::pipeline::Metadata;
 use crate::backends::pipeline::OutputVariable;
+use crate::spot::Numeric;
 use plotters::coord::Shift;
 use plotters::prelude::*;
 use std::path::Path;
 
-// Note: This file uses f64 for plotters crate compatibility.
-// The plotters crate requires f64 for all coordinate and data types,
-// so conversions happen at this backend boundary. Numeric type from
-// crate::spot is used internally and converted to f64 for plotting.
+// Note: plotters requires f64 for all coordinate and data types.
+// The Numeric data is converted at this boundary with `to_plot_f64`
+// (a generic conversion, not an assumption that Numeric is f64).
 
 /// Width and height of the generated plots in pixels.
 const PLOT_SIZE: (u32, u32) = (800, 600);
@@ -170,11 +170,11 @@ impl PlotBackend {
             .try_for_each(|(i, (var, value))| -> Result<(), BackendError> {
                 let color = op_color(var);
                 // Draw a vertical line from 0 to value
-                let points = vec![(i, 0.0), (i, *value)];
+                let points = vec![(i, 0.0), (i, to_plot_f64(*value))];
                 let line = LineSeries::new(points, color.stroke_width(3));
                 chart.draw_series(line).map_err(draw_error)?;
                 // Draw a point at the top
-                let top = Circle::new((i, *value), 5, color.filled());
+                let top = Circle::new((i, to_plot_f64(*value)), 5, color.filled());
                 let marker = std::iter::once(top);
                 chart.draw_series(marker).map_err(draw_error)?;
                 Ok(())
@@ -214,7 +214,10 @@ impl PlotBackend {
                 format!("DC Sweep (nested): {parameter} x {second}"),
                 (0..data.data.len()).map(|i| i as f64).collect(),
             ),
-            _ => (format!("DC Sweep: {parameter}"), values.clone()),
+            _ => (
+                format!("DC Sweep: {parameter}"),
+                values.iter().copied().map(to_plot_f64).collect(),
+            ),
         };
 
         root.fill(&WHITE).map_err(draw_error)?;
@@ -276,17 +279,13 @@ impl PlotBackend {
 
         // Convert to log scale for x-axis
         // Plotters uses f64 internally - these are crate boundary conversions
-        let freq_min = frequencies.iter().cloned().fold(f64::INFINITY, f64::min);
-        let freq_max = frequencies
-            .iter()
-            .cloned()
-            .fold(f64::NEG_INFINITY, f64::max);
+        let (freq_min, freq_max) = find_min_max(frequencies);
 
         // Convert magnitude to dB - plotters data format requires f64
         let data_db: Vec<Vec<f64>> = data
             .data
             .iter()
-            .map(|row| row.iter().map(|v| db_scale(*v)).collect())
+            .map(|row| row.iter().map(|v| to_plot_f64(db_scale(*v))).collect())
             .collect();
 
         let db_max = max_value_for_all_vars(&data_db);
@@ -436,55 +435,64 @@ fn op_color(var: &OutputVariable) -> RGBColor {
 }
 
 /// Build DC sweep points for one variable
-fn dc_points(sweep_values: &[f64], data: &[Vec<f64>], var_idx: usize) -> Vec<(f64, f64)> {
+fn dc_points(sweep_values: &[f64], data: &[Vec<Numeric>], var_idx: usize) -> Vec<(f64, f64)> {
     sweep_values
         .iter()
         .enumerate()
-        .map(|(i, x)| (*x, data[i][var_idx]))
+        .map(|(i, x)| (*x, to_plot_f64(data[i][var_idx])))
         .collect()
 }
 
 /// Build AC points (log-frequency, dB) for one variable
-fn ac_points(frequencies: &[f64], data_db: &[Vec<f64>], var_idx: usize) -> Vec<(f64, f64)> {
+fn ac_points(frequencies: &[Numeric], data_db: &[Vec<f64>], var_idx: usize) -> Vec<(f64, f64)> {
     frequencies
         .iter()
         .enumerate()
-        .map(|(i, freq)| (freq.log10(), data_db[i][var_idx]))
+        .map(|(i, freq)| (to_plot_f64(*freq).log10(), data_db[i][var_idx]))
         .collect()
 }
 
 /// Build transient points for one variable
-fn tran_points(time_points: &[f64], data: &[Vec<f64>], var_idx: usize) -> Vec<(f64, f64)> {
+fn tran_points(time_points: &[Numeric], data: &[Vec<Numeric>], var_idx: usize) -> Vec<(f64, f64)> {
     time_points
         .iter()
         .enumerate()
-        .map(|(i, time)| (*time, data[i][var_idx]))
+        .map(|(i, time)| (to_plot_f64(*time), to_plot_f64(data[i][var_idx])))
         .collect()
 }
 
 /// Find min and max values in a slice
-fn find_min_max(values: &[f64]) -> (f64, f64) {
-    let min = values.iter().cloned().fold(f64::INFINITY, f64::min);
-    let max = values.iter().cloned().fold(f64::NEG_INFINITY, f64::max);
-    (min, max)
+fn find_min_max(values: &[Numeric]) -> (f64, f64) {
+    let min = values
+        .iter()
+        .copied()
+        .reduce(|m, v| if v < m { v } else { m })
+        .unwrap_or_default();
+    let max = values
+        .iter()
+        .copied()
+        .reduce(|m, v| if v > m { v } else { m })
+        .unwrap_or_default();
+    (to_plot_f64(min), to_plot_f64(max))
 }
 
 /// Get maximum value from a data row
-fn max_value(values: &[f64]) -> f64 {
-    values
+fn max_value(values: &[Numeric]) -> f64 {
+    let max = values
         .iter()
-        .cloned()
-        .fold(f64::NEG_INFINITY, f64::max)
-        .max(1.0)
+        .copied()
+        .reduce(|m, v| if v > m { v } else { m })
+        .unwrap_or_default();
+    to_plot_f64(max).max(1.0)
 }
 
 /// Get maximum value across all variables and data points
-fn max_value_for_all_vars(data: &[Vec<f64>]) -> f64 {
+fn max_value_for_all_vars<T: Copy + PartialOrd + Default>(data: &[Vec<T>]) -> T {
     data.iter()
         .flat_map(|row| row.iter())
-        .cloned()
-        .fold(f64::NEG_INFINITY, f64::max)
-        .max(1.0)
+        .copied()
+        .reduce(|m, v| if v > m { v } else { m })
+        .unwrap_or_default()
 }
 
 #[cfg(test)]
