@@ -642,9 +642,10 @@ rejects new markers, so open work is tracked here instead.
 ci.py rejects TODO/FIXME markers in src, so open work is tracked here
 instead of in the code:
 
-- [ ] **AC command dispatch** - `src/sim/mod.rs`: the `SimulationCommand::Ac`
-  arm forwards to `run_ac` with the same argument list; can the dispatch be
-  written more directly?
+- [x] **AC command dispatch** - DONE (2026-12-18): the four AC fields are one
+  payload now (`AcSweep` in `src/sim/commands.rs`), carried through the
+  dispatch, `run_ac`, `sweep_ac` and `generate_frequencies` as a single
+  argument.
 - [x] **pipeline tests placement** - DONE (2026-12-18): the tests moved to
   `src/sim/tests/pipeline.rs`; `extract_solver` is `pub(super)`.
 - [x] **AC small-signal extraction belongs to the model** - DONE

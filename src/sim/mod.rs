@@ -210,9 +210,7 @@ impl<SO: Solver> Simulator<SO> {
         let res = match comm {
             SimulationCommand::Op => self.run_op()?,
             SimulationCommand::Tran(tstep, tstop) => self.run_tran(tstep, tstop)?,
-            SimulationCommand::Ac(fstart, fend, steps, options) => {
-                self.run_ac(fstart, fend, steps, options)?
-            }
+            SimulationCommand::Ac(sweep) => self.run_ac(sweep)?,
             SimulationCommand::Dc(vs, vstart, vstop, vstep, optional) => {
                 self.run_dc(vs, vstart, vstop, vstep, optional)?
             }

@@ -212,8 +212,12 @@ impl SimOptions {
     /// * `fstop` - Stop frequency
     /// * `steps` - Number of frequency points
     pub fn ac(&mut self, fstart: Numeric, fstop: Numeric, steps: usize) -> &mut Self {
-        self.commands
-            .push(SimulationCommand::Ac(fstart, fstop, steps, ACMode::Dec));
+        self.commands.push(SimulationCommand::Ac(AcSweep::new(
+            fstart,
+            fstop,
+            steps,
+            ACMode::Dec,
+        )));
         self
     }
 

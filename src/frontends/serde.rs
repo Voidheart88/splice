@@ -48,7 +48,7 @@ use crate::models::vsource_pulse::serde::SerdeVSourcePulse;
 use crate::models::vsource_sine::serde::SerdeVSourceSin;
 use crate::models::vsource_step::serde::SerdeVSourceStep;
 use crate::sim::commands::ACMode;
-use crate::sim::commands::SimulationCommand;
+use crate::sim::commands::{AcSweep, SimulationCommand};
 use crate::sim::options::{IntegrationMethodEnum, SimulationOption};
 use crate::spot::*;
 use serde::{Deserialize, Serialize};
@@ -325,9 +325,12 @@ impl From<SerdeSimulation> for SimulationCommand {
                 serdedc.vstep,
                 None,
             ),
-            SerdeSimulation::AC(serdeac) => {
-                Self::Ac(serdeac.fstart, serdeac.fstop, serdeac.fstep, ACMode::Dec)
-            }
+            SerdeSimulation::AC(serdeac) => Self::Ac(AcSweep::new(
+                serdeac.fstart,
+                serdeac.fstop,
+                serdeac.fstep,
+                ACMode::Dec,
+            )),
             SerdeSimulation::Tran(serdetran) => Self::Tran(serdetran.tstep, serdetran.tend),
         }
     }

@@ -62,7 +62,7 @@ fn test_run_sim_for_benchmark_with_bjt1_ac() {
     use crate::frontends::Simulation;
     use crate::models::bjt::Bjt1Bundle;
     use crate::models::{Element, Unit, Variable};
-    use crate::sim::commands::{ACMode, SimulationCommand};
+    use crate::sim::commands::{ACMode, AcSweep, SimulationCommand};
     use std::sync::Arc;
 
     // Given: a BJT1 element
@@ -76,7 +76,12 @@ fn test_run_sim_for_benchmark_with_bjt1_ac() {
 
     let sim = Simulation {
         subcircuits: vec![],
-        commands: vec![SimulationCommand::Ac(100.0, 10000.0, 10, ACMode::Dec)],
+        commands: vec![SimulationCommand::Ac(AcSweep::new(
+            100.0,
+            10000.0,
+            10,
+            ACMode::Dec,
+        ))],
         options: vec![],
         elements: vec![Element::Bjt1(bjt1)],
         variables: vec![
@@ -195,7 +200,7 @@ fn test_run_sim_with_results_with_bjt1_ac() {
     use crate::frontends::Simulation;
     use crate::models::bjt::Bjt1Bundle;
     use crate::models::{Element, Unit, Variable};
-    use crate::sim::commands::{ACMode, SimulationCommand};
+    use crate::sim::commands::{ACMode, AcSweep, SimulationCommand};
     use std::sync::Arc;
 
     // Given: a BJT1 element
@@ -209,7 +214,12 @@ fn test_run_sim_with_results_with_bjt1_ac() {
 
     let sim = Simulation {
         subcircuits: vec![],
-        commands: vec![SimulationCommand::Ac(100.0, 10000.0, 10, ACMode::Dec)],
+        commands: vec![SimulationCommand::Ac(AcSweep::new(
+            100.0,
+            10000.0,
+            10,
+            ACMode::Dec,
+        ))],
         options: vec![],
         elements: vec![Element::Bjt1(bjt1)],
         variables: vec![

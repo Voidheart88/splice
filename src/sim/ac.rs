@@ -17,7 +17,7 @@ use crate::models::{
 };
 use crate::sim::SimulatorError;
 use crate::sim::SmallSignalParams;
-use crate::sim::commands::ACMode;
+use crate::sim::commands::{ACMode, AcSweep};
 use crate::sim::simulation_result::Sim;
 use crate::solver::{LinearSystem, Solver};
 use crate::spot::*;
@@ -26,23 +26,11 @@ use crate::spot::*;
 type AcSweepResult = Vec<(Numeric, Vec<(usize, ComplexNumeric)>)>;
 
 pub(super) trait AcSimulation<SO: Solver> {
-    fn run_ac(
-        &mut self,
-        fstart: &Numeric,
-        fend: &Numeric,
-        steps: &usize,
-        ac_option: &ACMode,
-    ) -> Result<Sim, SimulatorError>;
+    fn run_ac(&mut self, sweep: &AcSweep) -> Result<Sim, SimulatorError>;
 }
 
 impl<SO: Solver> AcSimulation<SO> for Simulator<SO> {
-    fn run_ac(
-        &mut self,
-        fstart: &Numeric,
-        fend: &Numeric,
-        steps: &usize,
-        ac_option: &ACMode,
-    ) -> Result<Sim, SimulatorError> {
+    fn run_ac(&mut self, sweep: &AcSweep) -> Result<Sim, SimulatorError> {
         info!("Run ac analysis");
         info!("Find operating point");
 
@@ -59,7 +47,7 @@ impl<SO: Solver> AcSimulation<SO> for Simulator<SO> {
         // elements afterwards - even on error - so later analyses in the same
         // run still see the nonlinear devices.
         let original_elements = self.elements.clone();
-        let ac_result = self.sweep_ac(&params, *fstart, *fend, *steps, ac_option);
+        let ac_result = self.sweep_ac(&params, sweep);
         self.elements = original_elements;
         ac_result.map(Sim::Ac)
     }
@@ -70,15 +58,12 @@ impl<SO: Solver> Simulator<SO> {
     fn sweep_ac(
         &mut self,
         params: &SmallSignalParams,
-        fstart: Numeric,
-        fend: Numeric,
-        steps: usize,
-        ac_option: &ACMode,
+        sweep: &AcSweep,
     ) -> Result<AcSweepResult, SimulatorError> {
         // Linearize the circuit by replacing nonlinear devices with small-signal models
         linearize_circuit_for_ac(self, params);
 
-        let freqs = generate_frequencies(fstart, fend, steps, ac_option);
+        let freqs = generate_frequencies(sweep);
 
         info!("Run AC analysis on linearized circuit");
 
@@ -331,12 +316,8 @@ fn linearize_element_for_ac(element: &mut Element, params: &SmallSignalParams, i
     }
 }
 
-fn generate_frequencies(
-    fstart: Numeric,
-    fend: Numeric,
-    steps: usize,
-    ac_option: &ACMode,
-) -> Vec<Numeric> {
+fn generate_frequencies(sweep: &AcSweep) -> Vec<Numeric> {
+    let (fstart, fend, steps, ac_option) = (sweep.fstart, sweep.fend, sweep.steps, &sweep.mode);
     match ac_option {
         ACMode::Lin => {
             let step_size = (fend - fstart) / (steps as Numeric);

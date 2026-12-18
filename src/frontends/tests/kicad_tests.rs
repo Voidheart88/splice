@@ -1168,11 +1168,11 @@ fn test_kicad_parse_spice_directives() {
     }
 
     match &simulation.commands[1] {
-        SimulationCommand::Ac(fstart, fstop, npoints, mode) => {
-            assert_eq!(*fstart, 1.0);
-            assert_eq!(*fstop, 1e6);
-            assert_eq!(*npoints, 10);
-            assert_eq!(*mode, ACMode::Dec);
+        SimulationCommand::Ac(sweep) => {
+            assert_eq!(sweep.fstart, 1.0);
+            assert_eq!(sweep.fend, 1e6);
+            assert_eq!(sweep.steps, 10);
+            assert_eq!(sweep.mode, ACMode::Dec);
         }
         other => panic!("Expected Ac command, got {other:?}"),
     }

@@ -7,7 +7,7 @@ use crate::models::{
     VSourceStepBundle, Variable,
 };
 use crate::sim::Simulator;
-use crate::sim::commands::{ACMode, SimulationCommand};
+use crate::sim::commands::{ACMode, AcSweep, SimulationCommand};
 use crate::sim::get_vsource_value;
 use crate::sim::is_vsource_with_name;
 use crate::sim::options::{IntegrationMethodEnum, SimulationOption};

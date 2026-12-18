@@ -37,7 +37,7 @@ use crate::models::spice_utils::parse_spice_value;
 use crate::models::vsource_sine::VSourceSinBundle;
 use crate::models::vsource_pulse::VSourcePulseBundle;
 use crate::models::vsource_step::VSourceStepBundle;
-use crate::sim::commands::{ACMode, SimulationCommand};
+use crate::sim::commands::{ACMode, AcSweep, SimulationCommand};
 use crate::sim::options::SimulationOption;
 use crate::spot::Numeric;
 
@@ -422,7 +422,7 @@ impl SpiceFrontend {
             Self::ac_legacy_values(&mut values, fstart)?
         };
 
-        commands.push(SimulationCommand::Ac(fstart, fend, step, mode));
+        commands.push(SimulationCommand::Ac(AcSweep::new(fstart, fend, step, mode)));
         Ok(())
     }
 

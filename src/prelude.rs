@@ -12,7 +12,7 @@
 
 pub use crate::frontends::Simulation;
 pub use crate::models::{Element, Unit, Variable};
-pub use crate::sim::commands::SimulationCommand;
+pub use crate::sim::commands::{AcSweep, SimulationCommand};
 pub use crate::sim::options::{IntegrationMethodEnum, SimulationOption};
 pub use crate::sim::preparation::PreparedSimulation;
 pub use crate::sim::simulation_result::{Sim, SimulationResults, VariableTable};

@@ -1092,7 +1092,7 @@ fn test_sim_options_ac() {
     assert_eq!(options.commands.len(), 1);
     assert!(matches!(
         options.commands[0],
-        sim::commands::SimulationCommand::Ac(_, _, _, _)
+        sim::commands::SimulationCommand::Ac(_)
     ));
 }
 

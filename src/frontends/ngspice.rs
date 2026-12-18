@@ -34,7 +34,7 @@ use pest_derive::Parser;
 use super::spice::SpiceFrontend;
 use super::{Frontend, FrontendError, Simulation};
 use crate::models::spice_utils::parse_spice_value;
-use crate::sim::commands::{ACMode, SimulationCommand};
+use crate::sim::commands::{ACMode, AcSweep, SimulationCommand};
 use crate::sim::options::{IntegrationMethodEnum, SimulationOption};
 use crate::spot::Numeric;
 
@@ -479,7 +479,7 @@ fn parse_ac(args: &[&str]) -> Result<SimulationCommand, FrontendError> {
     let npoints = parse_arg(args, 1)? as usize;
     let fstart = parse_arg(args, 2)?;
     let fstop = parse_arg(args, 3)?;
-    Ok(SimulationCommand::Ac(fstart, fstop, npoints, mode))
+    Ok(SimulationCommand::Ac(AcSweep::new(fstart, fstop, npoints, mode)))
 }
 
 /// Converts an AC sweep to Splice's whole-sweep step count.
@@ -489,15 +489,15 @@ fn parse_ac(args: &[&str]) -> Result<SimulationCommand, FrontendError> {
 /// whole sweep. Only the ngspice frontend rescales - native Splice decks keep
 /// their own semantics.
 fn rescale_ac_sweep(command: &mut SimulationCommand) {
-    let SimulationCommand::Ac(fstart, fstop, steps, mode) = command else {
+    let SimulationCommand::Ac(sweep) = command else {
         return;
     };
-    let span = match mode {
-        ACMode::Dec => (*fstop / *fstart).log10(),
-        ACMode::Oct => (*fstop / *fstart).log2(),
+    let span = match sweep.mode {
+        ACMode::Dec => (sweep.fend / sweep.fstart).log10(),
+        ACMode::Oct => (sweep.fend / sweep.fstart).log2(),
         ACMode::Lin => return,
     };
-    *steps = snap_to_integer(*steps as Numeric * span).floor() as usize;
+    sweep.steps = snap_to_integer(sweep.steps as Numeric * span).floor() as usize;
 }
 
 /// Rounds a count that is within floating-point noise of an integer.

@@ -15,7 +15,7 @@ pub enum SimulationCommand {
     /// Represents a transient analysis command.
     Tran(Numeric, Numeric), //Transient (Timestep, Stop Time)
     /// Represents an AC analysis command.
-    Ac(Numeric, Numeric, usize, ACMode),
+    Ac(AcSweep),
     /// Represents a DC analysis command.
     Dc(
         Arc<str>,                                      // DC Source Name
@@ -44,6 +44,31 @@ impl TryFrom<&str> for ACMode {
             "lin" => Ok(Self::Lin),
             "oct" => Ok(Self::Oct),
             _ => Err(FrontendError::ParseError(value.into())),
+        }
+    }
+}
+
+/// One AC sweep: start/stop frequency, point count and spacing.
+#[derive(Debug, Clone, PartialEq, PartialOrd)]
+pub struct AcSweep {
+    /// Start frequency (Hz).
+    pub fstart: Numeric,
+    /// Stop frequency (Hz).
+    pub fend: Numeric,
+    /// Point count (interpretation depends on `mode`).
+    pub steps: usize,
+    /// Sweep spacing.
+    pub mode: ACMode,
+}
+
+impl AcSweep {
+    /// Creates a sweep from its parts.
+    pub const fn new(fstart: Numeric, fend: Numeric, steps: usize, mode: ACMode) -> Self {
+        Self {
+            fstart,
+            fend,
+            steps,
+            mode,
         }
     }
 }

@@ -10,7 +10,7 @@ use crate::frontends::Simulation;
 use crate::frontends::spice::SpiceFrontend;
 use crate::models::Element;
 use crate::models::diode::is_temperature_factor;
-use crate::sim::commands::{ACMode, SimulationCommand};
+use crate::sim::commands::{ACMode, AcSweep, SimulationCommand};
 use crate::sim::options::SimulationOption;
 use crate::spot::TEMP;
 use crate::spot::TEMP_NOMINAL;
@@ -106,7 +106,7 @@ fn ngspice_ac_standard_order() {
 
     assert_eq!(
         sim.commands[0],
-        SimulationCommand::Ac(1000.0, 1.0e8, 10, ACMode::Dec),
+        SimulationCommand::Ac(AcSweep::new(1000.0, 1.0e8, 10, ACMode::Dec)),
         "standard .ac order: type points fstart fend"
     );
 }

@@ -1,7 +1,7 @@
 use crate::frontends::Element;
 use crate::frontends::NgspiceFrontend;
 use crate::frontends::Simulation;
-use crate::sim::commands::{ACMode, SimulationCommand};
+use crate::sim::commands::{ACMode, AcSweep, SimulationCommand};
 use crate::sim::options::{IntegrationMethodEnum, SimulationOption};
 
 /// Parse an ngspice deck and return the resulting simulation.
@@ -151,7 +151,7 @@ fn test_ngspice_control_ac_dc() {
     assert!(
         simulation
             .commands
-            .contains(&SimulationCommand::Ac(1.0, 1e6, 60, ACMode::Dec))
+            .contains(&SimulationCommand::Ac(AcSweep::new(1.0, 1e6, 60, ACMode::Dec)))
     );
     match &simulation.commands[1] {
         SimulationCommand::Dc(source, start, stop, step, second) => {
@@ -179,11 +179,11 @@ fn test_ngspice_ac_points_per_decade() {
     // When/Then: the step counts cover the whole span
     assert!(
         dec.commands
-            .contains(&SimulationCommand::Ac(100.0, 10e3, 20, ACMode::Dec))
+            .contains(&SimulationCommand::Ac(AcSweep::new(100.0, 10e3, 20, ACMode::Dec)))
     );
     assert!(
         oct.commands
-            .contains(&SimulationCommand::Ac(1.0, 8.0, 12, ACMode::Oct))
+            .contains(&SimulationCommand::Ac(AcSweep::new(1.0, 8.0, 12, ACMode::Oct)))
     );
 }
 

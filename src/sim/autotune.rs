@@ -54,7 +54,7 @@ pub fn analyze_circuit_and_suggest_settings(
         .any(|cmd| matches!(cmd, SimulationCommand::Tran(_, _)));
     let has_ac = commands
         .iter()
-        .any(|cmd| matches!(cmd, SimulationCommand::Ac(_, _, _, _)));
+        .any(|cmd| matches!(cmd, SimulationCommand::Ac(_)));
     let has_dc = commands
         .iter()
         .any(|cmd| matches!(cmd, SimulationCommand::Dc(_, _, _, _, _)));

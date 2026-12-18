@@ -4,7 +4,7 @@ use crate::{
     Simulation,
     frontends::{DiodeBundle, Frontend, ResistorBundle, VSourceBundle},
     models::{Element, ISourceBundle, Unit, Variable},
-    sim::commands::{ACMode, SimulationCommand},
+    sim::commands::{ACMode, AcSweep, SimulationCommand},
     sim::options::SimulationOption,
 };
 
@@ -584,7 +584,7 @@ fn parse_ac() {
 
     assert_eq!(
         commands[0],
-        SimulationCommand::Ac(1.0, 1000.0, 10, ACMode::Lin)
+        SimulationCommand::Ac(AcSweep::new(1.0, 1000.0, 10, ACMode::Lin))
     )
 }
 
@@ -624,7 +624,7 @@ fn parse_ac_lin() {
 
     assert_eq!(
         commands[0],
-        SimulationCommand::Ac(1.0, 1000.0, 10, ACMode::Lin)
+        SimulationCommand::Ac(AcSweep::new(1.0, 1000.0, 10, ACMode::Lin))
     )
 }
 
@@ -664,7 +664,7 @@ fn parse_ac_dec() {
 
     assert_eq!(
         commands[0],
-        SimulationCommand::Ac(1.0, 1000.0, 10, ACMode::Dec)
+        SimulationCommand::Ac(AcSweep::new(1.0, 1000.0, 10, ACMode::Dec))
     )
 }
 
@@ -704,7 +704,7 @@ fn parse_ac_oct() {
 
     assert_eq!(
         commands[0],
-        SimulationCommand::Ac(1.0, 1000.0, 10, ACMode::Oct)
+        SimulationCommand::Ac(AcSweep::new(1.0, 1000.0, 10, ACMode::Oct))
     )
 }
 
@@ -754,7 +754,7 @@ fn parse_vsource_ac_option() {
     assert_eq!(ele, exp);
     assert_eq!(
         commands[0],
-        SimulationCommand::Ac(1.0, 1000.0, 10, ACMode::Lin)
+        SimulationCommand::Ac(AcSweep::new(1.0, 1000.0, 10, ACMode::Lin))
     )
 }
 

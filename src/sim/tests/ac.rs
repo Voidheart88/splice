@@ -14,7 +14,7 @@ use std::sync::Arc;
 #[test]
 fn test_ac_rc_cutoff_frequency() {
     // Given: RC low-pass filter with R=1kΩ, C=1µF, AC sweep command
-    let commands = vec![SimulationCommand::Ac(10.0, 1000.0, 100, ACMode::Lin)];
+    let commands = vec![SimulationCommand::Ac(AcSweep::new(10.0, 1000.0, 100, ACMode::Lin))];
     let options = vec![];
 
     let node_1 = Variable::new(Arc::from("1"), Unit::Volt, 1);
