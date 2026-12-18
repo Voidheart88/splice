@@ -166,6 +166,9 @@ impl Bjt1Bundle {
 
     /// Returns the Newton-Raphson Jacobian stamps (Gummel-Poon).
     pub fn triples(&self, x_vec: &[Numeric]) -> Triples<Numeric, 16> {
+        if let Some(params) = &self.ac_mode {
+            return self.ac_triples(params);
+        }
         self.nonlinear_stamps(x_vec, UT, &CompanionCoeffs::dc(), x_vec).0
     }
 

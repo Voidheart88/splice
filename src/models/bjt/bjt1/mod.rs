@@ -13,7 +13,9 @@
 //! ```
 
 mod nonlinear;
+mod reactive;
 use super::super::*;
+use super::BJTACParams;
 use crate::models::spice_utils::limited_exp;
 use crate::models::terminal_utils::match_three_terminal;
 use crate::spot::*;
@@ -103,6 +105,7 @@ pub struct Bjt1Bundle {
     collector: Option<Variable>,
     emitter: Option<Variable>,
     value: Bjt1Options,
+    ac_mode: Option<BJTACParams>,
 }
 
 impl Bjt1Bundle {
@@ -120,6 +123,7 @@ impl Bjt1Bundle {
             collector,
             emitter,
             value: value.unwrap_or_default(),
+            ac_mode: None,
         }
     }
 
@@ -131,6 +135,21 @@ impl Bjt1Bundle {
     /// The model options.
     pub const fn options(&self) -> &Bjt1Options {
         &self.value
+    }
+
+    /// The base terminal, if connected.
+    pub const fn base(&self) -> Option<&Variable> {
+        self.base.as_ref()
+    }
+
+    /// The collector terminal, if connected.
+    pub const fn collector(&self) -> Option<&Variable> {
+        self.collector.as_ref()
+    }
+
+    /// The emitter terminal, if connected.
+    pub const fn emitter(&self) -> Option<&Variable> {
+        self.emitter.as_ref()
     }
 
     /// Base node index.

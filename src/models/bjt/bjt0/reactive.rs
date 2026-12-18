@@ -89,29 +89,7 @@ impl Bjt0Bundle {
     /// - Output conductance `go` between collector and emitter
     /// - Voltage-controlled current source `gm * v_be` from collector to emitter
     pub(super) fn ac_triples(&self, params: &BJTACParams) -> Triples<Numeric, 16> {
-        // Copy parameters to avoid lifetime issues with closures
-        let ac = AcConductances {
-            gpi: params.gpi,
-            go: params.go,
-            gm: params.gm,
-        };
-
-        match_three_terminal(self.b_idx(), self.c_idx(), self.e_idx())
-            .all(move |b, c, e| {
-                // Base-emitter, output, and VCCS conductances
-                ac.all(b, c, e)
-            })
-            .first_second(move |b, c| ac.first_second(b, c))
-            .first_third(move |b, e| ac.first_third(b, e))
-            .second_third(move |c, e| {
-                // Collector and emitter connected, base grounded
-                Triples::new(&[(c, c, ac.go), (e, e, ac.go), (c, e, -ac.go), (e, c, -ac.go)])
-            })
-            .first_only(move |b| Triples::new(&[(b, b, ac.gpi)]))
-            .second_only(move |c| Triples::new(&[(c, c, ac.go)]))
-            .third_only(move |e| Triples::new(&[(e, e, ac.gpi + ac.go)]))
-            .none(move || Triples::new(&[]))
-            .build()
+        crate::models::bjt::hybrid_pi_triples(self.b_idx(), self.c_idx(), self.e_idx(), params)
     }
 }
 

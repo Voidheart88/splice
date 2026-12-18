@@ -13,7 +13,7 @@ use num::Zero;
 
 use crate::Simulator;
 use crate::models::{
-    Bjt0Bundle, DiodeBundle, Element, Jfet0Bundle, Mos0Bundle, Unit, Variable,
+    Bjt0Bundle, Bjt1Bundle, DiodeBundle, Element, Jfet0Bundle, Mos0Bundle, Unit, Variable,
 };
 use crate::sim::SimulatorError;
 use crate::sim::SmallSignalParams;
@@ -76,7 +76,7 @@ impl<SO: Solver> Simulator<SO> {
         ac_option: &ACMode,
     ) -> Result<AcSweepResult, SimulatorError> {
         // Linearize the circuit by replacing nonlinear devices with small-signal models
-        linearize_circuit_for_ac(self, params)?;
+        linearize_circuit_for_ac(self, params);
 
         let freqs = generate_frequencies(fstart, fend, steps, ac_option);
 
@@ -172,9 +172,13 @@ fn process_element_for_small_signal(
             params.bjt_params[idx] = ac_params;
         }
 
-        Element::Bjt1(_) => {
-            // BJT1 AC analysis not yet supported - skip for now
-            // Error handling moved to linearize_circuit_for_ac
+        Element::Bjt1(bjt) => {
+            let Some((v_be, v_bc)) = bjt1_bias(bjt, op_voltages) else {
+                return;
+            };
+            let vt = KB * temp / ELE_CHRG;
+            params.extend_to_capacity(idx);
+            params.bjt_params[idx] = bjt.ac_params(v_be, v_bc, vt);
         }
 
         Element::Mos0(mos) => {
@@ -226,6 +230,23 @@ fn bjt_bias(
     Some((v_base - v_emitter, v_collector - v_emitter))
 }
 
+/// Base-emitter and base-collector bias of a BJT1, or `None` when grounded.
+fn bjt1_bias(
+    bjt: &Bjt1Bundle,
+    op_voltages: &HashMap<Arc<str>, Numeric>,
+) -> Option<(Numeric, Numeric)> {
+    let base = bjt.base().map(|v| v.name());
+    let collector = bjt.collector().map(|v| v.name());
+    let emitter = bjt.emitter().map(|v| v.name());
+    if base.is_none() && collector.is_none() && emitter.is_none() {
+        return None;
+    }
+    let v_base = get_node_voltage(op_voltages, base);
+    let v_collector = get_node_voltage(op_voltages, collector);
+    let v_emitter = get_node_voltage(op_voltages, emitter);
+    Some((v_base - v_emitter, v_base - v_collector))
+}
+
 /// Gate-source and drain-source bias of a MOSFET, or `None` when grounded.
 fn mos_bias(
     mos: &Mos0Bundle,
@@ -261,31 +282,20 @@ fn jfet_bias(
     ))
 }
 
-/// Error reported when a Bjt1 device is used in AC analysis.
-fn bjt1_ac_error() -> SimulatorError {
-    SimulatorError::CircuitError("BJT1 devices not supported in AC analysis".to_string())
-}
-
 /// Linearize circuit for AC analysis
 fn linearize_circuit_for_ac<SO: Solver>(
     simulation: &mut Simulator<SO>,
     params: &SmallSignalParams,
-) -> Result<(), SimulatorError> {
+) {
     simulation
         .elements
         .iter_mut()
         .enumerate()
-        .try_for_each(|(idx, element)| linearize_element_for_ac(element, params, idx))?;
-
-    Ok(())
+        .for_each(|(idx, element)| linearize_element_for_ac(element, params, idx));
 }
 
 /// Linearize a single element for AC analysis
-fn linearize_element_for_ac(
-    element: &mut Element,
-    params: &SmallSignalParams,
-    idx: usize,
-) -> Result<(), SimulatorError> {
+fn linearize_element_for_ac(element: &mut Element, params: &SmallSignalParams, idx: usize) {
     match element {
         Element::Diode(diode) => {
             let g = params.get_diode_g(idx);
@@ -299,8 +309,10 @@ fn linearize_element_for_ac(
             }
         }
 
-        Element::Bjt1(_) => {
-            return Err(bjt1_ac_error());
+        Element::Bjt1(bjt) => {
+            if let Some(p) = params.get_bjt_params(idx) {
+                bjt.set_ac_mode(p.clone());
+            }
         }
 
         Element::Mos0(mos) => {
@@ -317,8 +329,6 @@ fn linearize_element_for_ac(
 
         _ => {} // Linear devices unchanged
     }
-
-    Ok(())
 }
 
 fn generate_frequencies(

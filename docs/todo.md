@@ -503,9 +503,11 @@ analysis method actually dispatches each stamp.
   carries the base-emitter (CJE + TF·gm) and base-collector (CJC)
   capacitances and `ac_reactive_triples` stamps their jωC susceptances
   (`Bjt0` is `NonlinearReactive`); a stamp test locks them.
-- [ ] **Bjt1 AC analysis** - `Bjt1` is rejected in AC (`bjt1_ac_error`): its
-  Gummel-Poon model needs small-signal parameters and a reactive stamp like
-  `Bjt0`.
+- [x] **Bjt1 AC analysis** - DONE (2026-12-18): `Bjt1Bundle` has an AC mode
+  whose hybrid-π parameters come from the Gummel-Poon derivatives, and the
+  hybrid-π stamp is shared at the family level (`bjt::hybrid_pi_triples`).
+  `Bjt1Options` has no junction capacitances yet, so its reactive part is
+  empty.
 - [x] **PULSE voltage source from SPICE was inert**: `V1 1 0 PULSE 3 5 ...`
   parsed but yielded V(1)=0 in the OP and no branch variable - the frontend
   never created the element and its branch row was not dispatched. Fixed:

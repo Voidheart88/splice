@@ -6,7 +6,6 @@ use std::sync::Arc;
 use super::super::*;
 use crate::frontends::spice::{ModelParams, ModelType};
 use crate::models::spice_utils::limited_exp;
-use crate::models::terminal_utils::match_three_terminal;
 use crate::spot::BJT_MIN_JUNCTION_VOLTAGE;
 use crate::spot::*;
 
@@ -284,54 +283,6 @@ fn bc_leakage(v_bc: Numeric, isc: Option<Numeric>, nc: Numeric, vt: Numeric) -> 
             )
         },
     )
-}
-
-/// Small-signal conductances for the hybrid-π AC model.
-#[derive(Debug, Clone, Copy)]
-struct AcConductances {
-    gpi: Numeric,
-    go: Numeric,
-    gm: Numeric,
-}
-
-impl AcConductances {
-    /// Full small-signal matrix when all terminals are connected.
-    fn all(self, b: usize, c: usize, e: usize) -> Triples<Numeric, 16> {
-        let (gpi, go, gm) = (self.gpi, self.go, self.gm);
-        Triples::new(&[
-            // Base-emitter conductance
-            (b, b, gpi),
-            (e, e, gpi),
-            (b, e, -gpi),
-            (e, b, -gpi),
-            // Collector-emitter output conductance
-            (c, c, go),
-            (e, e, go),
-            (c, e, -go),
-            (e, c, -go),
-            // VCCS: gm * v_be from collector to emitter
-            (c, b, gm),
-            (c, e, -gm),
-            (e, b, -gm),
-            (e, e, gm),
-        ])
-    }
-
-    /// Base/emitter block with the collector grounded.
-    fn first_third(self, b: usize, e: usize) -> Triples<Numeric, 16> {
-        Triples::new(&[
-            (b, b, self.gpi),
-            (e, e, self.gpi),
-            (b, e, -self.gpi),
-            (e, b, -self.gpi),
-        ])
-    }
-
-    /// Base/collector block with the emitter grounded.
-    fn first_second(self, b: usize, c: usize) -> Triples<Numeric, 16> {
-        // VCCS with emitter at ground
-        Triples::new(&[(b, b, self.gpi), (c, c, self.go), (c, b, self.gm)])
-    }
 }
 
 impl Bjt0Bundle {

@@ -48,24 +48,24 @@ V1 in 0 5
     );
 }
 
-/// Test `run_sim_for_benchmark()` returns `Err` for BJT1 with AC analysis
+/// Test `run_sim_for_benchmark()` runs a BJT1 AC analysis
 ///
-/// **Given** a circuit with BJT1 element (not supported in AC analysis)
+/// **Given** a circuit with a BJT1 element
 /// **When** `run_sim_for_benchmark::<FaerSolver>()` is called with AC analysis
-/// **Then** it returns `Err` with appropriate message
+/// **Then** it returns `Ok`
 ///
 /// **Mutation coverage**
 /// - `src/lib.rs` — `run_sim_for_benchmark`
 ///   (kills mutant: `replace run_sim_for_benchmark -> Result<(), String> with Ok(())`)
 #[test]
-fn test_run_sim_for_benchmark_with_invalid_circuit() {
+fn test_run_sim_for_benchmark_with_bjt1_ac() {
     use crate::frontends::Simulation;
     use crate::models::bjt::Bjt1Bundle;
     use crate::models::{Element, Unit, Variable};
     use crate::sim::commands::{ACMode, SimulationCommand};
     use std::sync::Arc;
 
-    // Given: BJT1 element (not supported in AC analysis)
+    // Given: a BJT1 element
     let bjt1 = Bjt1Bundle::new(
         Arc::from("Q1"),
         Some(Variable::new(Arc::from("C"), Unit::Volt, 0)),
@@ -90,10 +90,10 @@ fn test_run_sim_for_benchmark_with_invalid_circuit() {
     // When: run_sim_for_benchmark is called with BJT1 + AC analysis
     let result = run_sim_for_benchmark::<FaerSolver>(sim);
 
-    // Then: it returns Err (BJT1 not supported in AC analysis)
+    // Then: it returns Ok
     assert!(
-        result.is_err(),
-        "run_sim_for_benchmark should fail for BJT1 with AC analysis, got: {:?}",
+        result.is_ok(),
+        "run_sim_for_benchmark should accept BJT1 with AC analysis, got: {:?}",
         result
     );
 }
@@ -181,24 +181,24 @@ V1 in 0 5
     );
 }
 
-/// Test `run_sim_with_results()` returns `Err` for BJT1 with AC analysis
+/// Test `run_sim_with_results()` runs a BJT1 AC analysis
 ///
-/// **Given** a circuit with BJT1 element (not supported in AC analysis)
+/// **Given** a circuit with a BJT1 element
 /// **When** `run_sim_with_results::<FaerSolver>()` is called with AC analysis
-/// **Then** it returns `Err` with appropriate message
+/// **Then** it returns `Ok`
 ///
 /// **Mutation coverage**
 /// - `src/lib.rs` — `run_sim_with_results`
 ///   (kills mutant: `replace run_sim_with_results -> Result<SimulationResults, String> with Ok(Default::default())`)
 #[test]
-fn test_run_sim_with_results_with_invalid_circuit() {
+fn test_run_sim_with_results_with_bjt1_ac() {
     use crate::frontends::Simulation;
     use crate::models::bjt::Bjt1Bundle;
     use crate::models::{Element, Unit, Variable};
     use crate::sim::commands::{ACMode, SimulationCommand};
     use std::sync::Arc;
 
-    // Given: BJT1 element (not supported in AC analysis)
+    // Given: a BJT1 element
     let bjt1 = Bjt1Bundle::new(
         Arc::from("Q1"),
         Some(Variable::new(Arc::from("C"), Unit::Volt, 0)),
@@ -223,10 +223,10 @@ fn test_run_sim_with_results_with_invalid_circuit() {
     // When: run_sim_with_results is called with BJT1 + AC analysis
     let result = run_sim_with_results::<FaerSolver>(sim);
 
-    // Then: it returns Err (BJT1 not supported in AC analysis)
+    // Then: it returns Ok
     assert!(
-        result.is_err(),
-        "run_sim_with_results should fail for BJT1 with AC analysis, got: {:?}",
+        result.is_ok(),
+        "run_sim_with_results should accept BJT1 with AC analysis, got: {:?}",
         result
     );
 }
