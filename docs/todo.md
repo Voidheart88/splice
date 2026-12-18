@@ -537,6 +537,11 @@ rejects new markers, so open work is tracked here instead.
   (ngspice always treats it as a title). Decision: leave the SPICE frontend
   as-is - a title should not be required to run a simulation. Revisit only
   for the ngspice-dialect frontend.
+- [ ] **BJT family-level spice/serde/tests** - bjt/spice.rs, bjt/serde.rs and 
+  bjt/tests.rs stay shared above bjt0/ and bjt1/ because the SPICE parsing of the 
+  two models is one token stream; each model folder owns its stamps 
+  (bjt0/{nonlinear,reactive}.rs, bjt1/nonlinear.rs). Split them only if the parsers 
+  actually diverge.
 - [ ] **Typed per-device model parameters** - `frontends::spice::ModelParams`
   still carries an untyped `params: HashMap<String, Numeric>` bag that each
   device's `resolve_model` interprets by string key. Split it into per-device
