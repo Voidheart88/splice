@@ -486,9 +486,10 @@ analysis method actually dispatches each stamp.
   on every Newton iteration, including DC. The nonlinear stamp path now
   receives the analysis companion coefficients and `Mos0` skips the
   capacitances in the DC operating point (the MOSFET OP output is
-  unchanged, verified against the previous binary). The transient C/dt
-  companion and the AC jωC susceptance remain open - see the MOSFET
-  capacitance item below.
+  unchanged, verified against the previous binary). The AC jωC
+  susceptance is wired too (`MOSFETACParams` carries the capacitances);
+  the transient C/dt companion remains open - see the MOSFET capacitance
+  item below.
 - [ ] **Diode junction capacitance has no TRAN companion**: stamped in AC
   (jωC) but it contributes nothing to the transient C/dt companion.
 - [x] **JFET gate capacitances**: `JFETACParams` carries them from the
@@ -590,15 +591,12 @@ rejects new markers, so open work is tracked here instead.
   the assembly loop inside the solver (Solver trait redesign), and
   per-element alignment tables cost ~20-60 MB at 1M nodes. Revisit only if
   the assembly share grows again - Newton convergence is the better lever.
-- [ ] **MOSFET capacitance correctness/perf pass** - `mos0::triples_from`
-  computes and stamps junction capacitances on every Newton iteration,
-  including DC OP (where capacitors are open), and there are no
-  time-variant companion stamps for MOS capacitances. Needs a correctness
-  review (DC: no C stamps; transient: C/dt companion; AC: jωC) and
-  gating per analysis type - also removes powf-heavy work from the hot loop.
-  The typestate routing (`ModelKind`) now provides the per-analysis gate;
-  the remaining work is moving the MOS capacitance stamps into the reactive
-  contribution with their proper DC/TRAN/AC companions.
+- [ ] **MOSFET capacitance correctness/perf pass** - DC and AC DONE
+  (2026-12-18): the capacitances are skipped in the operating point
+  (`0b27a9d`), and their jωC susceptances are stamped from the reactive AC
+  path (`MOSFETACParams` carries them, `Mos0` is `NonlinearReactive`).
+  Remaining: the transient C/dt companion, which needs the previous
+  terminal voltages stored per device (see the DeviceState item).
 - [ ] **Cache/branch-friendly model evaluation** - make `nonlinear_stamps`
   itself cheaper: branch-light code in the bias regions, data layout that
   keeps the hot values together, and reorder elements (group by model type
