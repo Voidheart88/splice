@@ -496,8 +496,11 @@ analysis method actually dispatches each stamp.
   never created the element and its branch row was not dispatched. Fixed:
   it builds `VSourcePulseBundle`, the branch row is a constant triple, and
   `vsource_pulse.cir` joins the corpus (OP 3 V, TRAN the waveform).
-- [ ] **Transient time base on sub-microsecond scales**: `.tran 1n 6n` emits
-  its second point at 1 us (beyond tstop) even for a plain DC source.
+- [x] **Transient time base on sub-microsecond scales**: `.tran 1n 6n`
+  emitted its second point at 1 us (beyond tstop). Fixed: the requested
+  `tstep` is the initial step, the adaptive controller gets the real error
+  estimate between consecutive solutions, and the loop never steps past
+  `tstop` (points at 1/3/6 ns now).
 
 ## ?? Code Quality Follow-ups (moved from inline markers)
 

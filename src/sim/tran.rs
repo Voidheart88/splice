@@ -6,7 +6,6 @@
 //! stamps and solves the Newton loop for the new time point.
 
 use log::info;
-use std::iter::successors;
 
 use crate::Simulator;
 use crate::sim::SimulatorError;
@@ -17,10 +16,6 @@ use crate::solver::system::SystemMark;
 use crate::solver::{LinearSystem, Solver};
 use crate::spot::*;
 use num::Zero;
-
-/// Result of advancing the transient solver by one time step:
-/// the new solution vector plus the recorded history.
-type TranStepResult = (Vec<Numeric>, Vec<(Numeric, Vec<(usize, Numeric)>)>);
 
 /// Reused buffers across transient timesteps.
 struct TranWorkspace {
@@ -54,69 +49,70 @@ impl<SO: Solver> TranSimulation<SO> for Simulator<SO> {
         // Get initial operating point
         let x_op: Vec<Numeric> = self.find_op()?.iter().map(|op| op.1).collect();
 
-        // Use adaptive timestep if the provided tstep is very small (indication for adaptive mode)
+        // The requested timestep is the initial step. A very small tstep
+        // signals adaptive mode: the step may then grow (or shrink) from the
+        // error estimate between consecutive solutions, up to the adaptive
+        // limit. Without adaptive mode the requested step is kept.
         let use_adaptive = *tstep <= ADAPTIVE_INITIAL_TIMESTEP;
-        let initial_timestep = if use_adaptive {
-            ADAPTIVE_INITIAL_TIMESTEP
-        } else {
-            *tstep
-        };
+        let tstop_val = *tstop;
+        let mut timestep = (*tstep).min(tstop_val).max(ADAPTIVE_MIN_TIMESTEP);
 
         // Initialize capacitor voltages and inductor currents from the OP solution.
         // This preserves DC operating-point initial conditions (ngspice default behavior).
-        let init_coeffs = CompanionCoeffs::for_method(&self.settings.integration, initial_timestep);
+        let init_coeffs = CompanionCoeffs::for_method(&self.settings.integration, timestep);
         self.update_capacitor_voltages(&x_op, &CompanionCoeffs::dc());
         self.update_inductor_currents(&x_op, &init_coeffs);
 
-        // Store the initial condition (t=0)
-        let initial_result = (Numeric::zero(), Self::add_var_name(x_op.clone()));
+        // Store the initial condition (t=0).
+        let mut x_prev = x_op;
+        let mut results = vec![(
+            Numeric::zero(),
+            Self::add_var_name(x_prev.clone()),
+        )];
 
-        // Process each time point using try_fold for error handling.
-        // Start at the first timestep (t=0 is already stored as the OP initial condition).
-        let tstop_val = *tstop;
         let mut workspace = TranWorkspace::new(self.vars.len());
         // The constant part of the system never changes: assemble it once and
         // append only time-variant stamps per timestep.
         self.assemble_constant_into(&mut workspace.base);
         workspace.constant_mark = workspace.base.mark();
-        let final_state = successors(Some(initial_timestep), |&t| {
-            let next = t + initial_timestep;
-            if next <= tstop_val { Some(next) } else { None }
-        })
-        .try_fold((x_op, vec![initial_result]), |(x_prev, results), t| {
-            self.tran_step(
-                x_prev,
-                results,
-                t,
-                use_adaptive,
-                initial_timestep,
-                &mut workspace,
-            )
-        })?;
 
-        let tran_results = final_state.1;
+        let mut time = Numeric::zero();
+        loop {
+            if time >= tstop_val {
+                break;
+            }
+            // Never step past the stop time.
+            let step = timestep.min(tstop_val - time);
+            time += step;
 
-        Ok(Sim::Tran(tran_results))
+            let x_current = self.tran_step(&x_prev, time, step, &mut workspace)?;
+            results.push((time, Self::add_var_name(x_current.clone())));
+
+            if use_adaptive {
+                timestep = self.adjust_timestep(&x_prev, &x_current, step);
+            }
+            x_prev = x_current;
+        }
+
+        Ok(Sim::Tran(results))
     }
 }
 
 impl<SO: Solver> Simulator<SO> {
-    /// Advance the transient simulation by one timestep.
+    /// Advance the transient simulation by one timestep of length `timestep`
+    /// ending at time `t`.
     fn tran_step(
         &mut self,
-        x_prev: Vec<Numeric>,
-        mut results: Vec<(Numeric, Vec<(usize, Numeric)>)>,
+        x_prev: &[Numeric],
         t: Numeric,
-        use_adaptive: bool,
-        initial_timestep: Numeric,
+        timestep: Numeric,
         workspace: &mut TranWorkspace,
-    ) -> Result<TranStepResult, SimulatorError> {
+    ) -> Result<Vec<Numeric>, SimulatorError> {
         // Get integration method once per timestep
         let integration_method = self.settings.integration.clone();
-        // Determine current timestep (adaptive or fixed)
-        let current_timestep = self.timestep_for(&x_prev, use_adaptive, initial_timestep);
-        // Precompute companion-model coefficients once per timestep
-        let coeffs = CompanionCoeffs::for_method(&integration_method, current_timestep);
+        // Precompute companion-model coefficients once per timestep; they
+        // must match the actual time advance.
+        let coeffs = CompanionCoeffs::for_method(&integration_method, timestep);
 
         // Base system for this timestep: reuse the constant stamps and append
         // the time-variant ones.
@@ -133,28 +129,21 @@ impl<SO: Solver> Simulator<SO> {
                 system.truncate(mark);
                 sim.stamp_nonlinear(x, system);
             };
-            armijo_solver.solve_with_strategy(&mut *self, x_prev, &mut workspace.newton, build)?
+            armijo_solver.solve_with_strategy(
+                &mut *self,
+                x_prev.to_vec(),
+                &mut workspace.newton,
+                build,
+            )?
         } else {
             // Linear circuit: a single solve of the base system is exact.
             self.solver.solve(&workspace.base)?.to_vec()
         };
 
-        // Store results
-        results.push((t, Self::add_var_name(x_current.clone())));
-
         // Update capacitor voltages and inductor currents for next time step
         self.update_capacitor_voltages(&x_current, &coeffs);
         self.update_inductor_currents(&x_current, &coeffs);
 
-        Ok((x_current, results))
-    }
-
-    /// Pick the current timestep, honouring adaptive mode.
-    fn timestep_for(&self, x_prev: &[Numeric], use_adaptive: bool, initial: Numeric) -> Numeric {
-        if use_adaptive {
-            self.adjust_timestep(x_prev, x_prev, initial)
-        } else {
-            initial
-        }
+        Ok(x_current)
     }
 }
