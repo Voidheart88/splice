@@ -409,10 +409,8 @@ impl<SO: Solver> Simulator<SO> {
         self.reactive_elements()
             .filter_map(|ele| ele.get_ac_reactive_triples(freq))
             .for_each(|triples| {
-                triples
-                    .as_slice()
-                    .iter()
-                    .for_each(|&entry| system.stamp_cplx_a(entry));
+                let entries = triples.as_slice();
+                entries.iter().for_each(|&entry| system.stamp_cplx_a(entry));
             });
     }
 

@@ -268,17 +268,19 @@ fn test_diode_ac_mode_pattern_covers_stamps() {
             parts.iter().any(Option::is_some),
             "AC-mode diode must stamp admittance"
         );
-        parts
+        let positions: Vec<(usize, usize)> = parts
             .iter()
             .flatten()
             .flat_map(|triples| triples.as_slice())
-            .for_each(|&(row, col, _)| {
-                assert!(
-                    declared.contains(&(row, col)),
-                    "AC-mode diode stamp at ({row}, {col}) at {freq} Hz is missing \
-                     from the complex pattern {declared:?}"
-                );
-            });
+            .map(|&(row, col, _)| (row, col))
+            .collect();
+        positions.iter().for_each(|&(row, col)| {
+            assert!(
+                declared.contains(&(row, col)),
+                "AC-mode diode stamp at ({row}, {col}) at {freq} Hz is missing \
+                 from the complex pattern {declared:?}"
+            );
+        });
     });
 }
 
