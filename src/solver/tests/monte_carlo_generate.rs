@@ -27,6 +27,16 @@ use super::monte_carlo_common::{
 #[ignore = "manual batch generation - run with --release --ignored --nocapture"]
 fn monte_carlo_generate() {
     let samples = env_param("SPLICE_MC_SAMPLES", 9usize);
+    // Exact batch size across all classes (takes precedence over SAMPLES).
+    let total = env_param("SPLICE_MC_TOTAL", 0usize);
+    let counts: Vec<usize> = if total == 0 {
+        vec![samples; Class::ALL.len()]
+    } else {
+        // Spread the total over the classes; the remainder goes first.
+        (0..Class::ALL.len())
+            .map(|index| total / Class::ALL.len() + usize::from(index < total % Class::ALL.len()))
+            .collect()
+    };
     let nodes_min = env_param("SPLICE_MC_NODES_MIN", 20usize);
     let nodes_max = env_param("SPLICE_MC_NODES_MAX", 400usize);
     let density_min = env_param("SPLICE_MC_DENSITY_MIN", 1.0f64);
@@ -38,8 +48,8 @@ fn monte_carlo_generate() {
 
     println!("run seed: {run_seed} (set SPLICE_MC_RUN_SEED to reproduce)");
     let mut rng = StdRng::seed_from_u64(run_seed);
-    Class::ALL.iter().for_each(|&class| {
-        (0..samples).for_each(|sample| {
+    Class::ALL.iter().zip(counts).for_each(|(&class, count)| {
+        (0..count).for_each(|sample| {
             let config = random_config(
                 &mut rng,
                 nodes_min,
