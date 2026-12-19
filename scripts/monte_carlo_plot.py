@@ -2,24 +2,23 @@
 """Plot a Monte Carlo benchmark run.
 
 Reads the runs CSV written by the `monte_carlo_bench` test
-(`SPLICE_MC_REPORT_DIR=reports/monte-carlo` produces `runs.csv`) and renders
-small multiples: one row per circuit class, one column per density (e/n),
-x = circuit size, y = solve time (log), one series per solver - every recorded
-run as a dot, plus a line through the per-size mean.
+(`SPLICE_MC_REPORT_DIR=reports/monte-carlo` appends to `runs.csv`) and renders
+one panel per circuit class: x = circuit size (log), y = solve time (log),
+marker color = density (e/n), marker shape = solver. Every recorded run is one
+point, so the whole distribution of the Monte Carlo sampling is visible.
 
 Usage:
     python3 scripts/monte_carlo_plot.py [runs.csv] [-o benchmark.html]
 """
 import argparse
 import csv
-from collections import defaultdict
 from pathlib import Path
 
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 
 CLASS_ORDER = ["linear", "nonlinear", "reactive"]
-SOLVER_COLORS = {"splice": "#1f77b4", "splice-klu": "#ff7f0e"}
+SOLVER_SYMBOLS = {"splice": "circle", "splice-klu": "square"}
 
 
 def parse_args():
@@ -44,45 +43,6 @@ def load(path):
     return rows
 
 
-def add_panel(fig, points, cls, density, solver, row, col):
-    """Add one solver's runs and its mean line to one panel."""
-    color = SOLVER_COLORS[solver]
-    fig.add_trace(
-        go.Scatter(
-            x=[p["nodes"] for p in points],
-            y=[p["time_ms"] for p in points],
-            mode="markers",
-            name=solver,
-            legendgroup=solver,
-            marker={"color": color, "size": 6, "opacity": 0.45},
-            hovertemplate=(
-                f"{cls} e/n={density:g}<br>n=%{{x}}<br>{solver} %{{y:.3f}} ms<extra></extra>"
-            ),
-        ),
-        row=row,
-        col=col,
-    )
-    by_size = defaultdict(list)
-    for point in points:
-        by_size[point["nodes"]].append(point["time_ms"])
-    sizes = sorted(by_size)
-    fig.add_trace(
-        go.Scatter(
-            x=sizes,
-            y=[sum(by_size[n]) / len(by_size[n]) for n in sizes],
-            mode="lines+markers",
-            name=solver,
-            legendgroup=solver,
-            showlegend=False,
-            line={"color": color},
-            marker={"size": 7},
-            hoverinfo="skip",
-        ),
-        row=row,
-        col=col,
-    )
-
-
 def main():
     args = parse_args()
     rows = load(args.csv)
@@ -91,44 +51,57 @@ def main():
     output = args.output or args.csv.with_name("benchmark.html")
 
     classes = [c for c in CLASS_ORDER if any(r["class"] == c for r in rows)]
-    densities = sorted({r["e_per_n"] for r in rows})
-    solvers = [s for s in SOLVER_COLORS if any(r["solver"] == s for r in rows)]
+    solvers = [s for s in SOLVER_SYMBOLS if any(r["solver"] == s for r in rows)]
 
     fig = make_subplots(
         rows=len(classes),
-        cols=len(densities),
+        cols=1,
         shared_xaxes=True,
         shared_yaxes=True,
-        subplot_titles=[f"{c} - e/n={d:g}" for c in classes for d in densities],
-        vertical_spacing=0.06,
-        horizontal_spacing=0.04,
+        subplot_titles=classes,
+        vertical_spacing=0.08,
     )
 
     for row, cls in enumerate(classes, start=1):
-        for col, density in enumerate(densities, start=1):
-            for solver in solvers:
-                points = [
-                    r
-                    for r in rows
-                    if r["class"] == cls
-                    and r["e_per_n"] == density
-                    and r["solver"] == solver
-                ]
-                if points:
-                    add_panel(fig, points, cls, density, solver, row, col)
-            if row == 1:
-                fig.update_xaxes(title_text=f"e/n = {density:g}", row=row, col=col)
+        for solver in solvers:
+            points = [r for r in rows if r["class"] == cls and r["solver"] == solver]
+            if not points:
+                continue
+            fig.add_trace(
+                go.Scatter(
+                    x=[p["nodes"] for p in points],
+                    y=[p["time_ms"] for p in points],
+                    mode="markers",
+                    name=solver,
+                    legendgroup=solver,
+                    showlegend=row == 1,
+                    marker={
+                        "symbol": SOLVER_SYMBOLS[solver],
+                        "size": 8,
+                        "opacity": 0.75,
+                        "coloraxis": "coloraxis",
+                        "color": [p["e_per_n"] for p in points],
+                    },
+                    hovertemplate=(
+                        f"{cls} {solver}<br>n=%{{x}}<br>e/n=%{{marker.color:.2f}}"
+                        "<br>time %{y:.3f} ms<extra></extra>"
+                    ),
+                ),
+                row=row,
+                col=1,
+            )
 
-    fig.update_xaxes(title_text="n (nodes)", row=len(classes))
-    fig.update_yaxes(type="log", title_text="solve time [ms] (log)", col=1)
+    fig.update_xaxes(type="log", title_text="n (nodes)", row=len(classes))
+    fig.update_yaxes(type="log", title_text="solve time [ms] (log)")
     fig.update_layout(
         title=(
-            "Monte Carlo benchmark - every recorded solve time<br>"
-            "<sup>dots = individual runs, lines = mean per circuit size; "
-            "lower is faster</sup>"
+            "Monte Carlo benchmark - every recorded run<br>"
+            "<sup>size and density drawn at random per circuit; "
+            "color = density e/n, shape = solver</sup>"
         ),
-        height=270 * len(classes) + 140,
-        legend={"orientation": "h", "y": 1.04},
+        height=300 * len(classes) + 140,
+        coloraxis={"colorscale": "Viridis", "colorbar": {"title": "e/n"}},
+        legend={"orientation": "h", "y": 1.03},
     )
 
     output.parent.mkdir(parents=True, exist_ok=True)

@@ -1,14 +1,18 @@
 //! Monte Carlo benchmark over random circuits.
 //!
-//! Generates random linear, nonlinear and reactive circuits at several
-//! sizes and sparsities, runs each through the full simulation pipeline
-//! with several solvers and reports the timings. Run with
+//! Draws random circuits - random size, density, topology and element
+//! values - for the linear, nonlinear and reactive classes, runs each
+//! through the full simulation pipeline with both in-house solvers and
+//! reports the timings. Run with
 //! `cargo test --release --lib monte_carlo_bench -- --ignored --nocapture`.
 //!
 //! `SPLICE_MC_REPORT_DIR` saves the inputs (netlists) and outputs
 //! (`runs.csv`, one row per timed run) under that directory.
-//! `SPLICE_MC_NODES`, `SPLICE_MC_EDGES_PER_10` and `SPLICE_MC_SEEDS`
-//! override the swept grid for quick runs.
+//! `SPLICE_MC_SAMPLES` circuits are drawn per class (default 9) with
+//! log-uniform `n` between `SPLICE_MC_NODES_MIN`/`SPLICE_MC_NODES_MAX`
+//! (default 20/400) and uniform density `e/n` between
+//! `SPLICE_MC_DENSITY_MIN`/`SPLICE_MC_DENSITY_MAX` (default 1.0/6.0).
+//! `SPLICE_MC_RUN_SEED` reproduces a run (the seed is printed otherwise).
 
 use std::collections::BTreeMap;
 use std::time::Instant;
@@ -103,16 +107,46 @@ impl Run {
     }
 }
 
-/// Parse a comma-separated environment override (default list otherwise).
-fn env_list<T: std::str::FromStr + Clone>(name: &str, default: &[T]) -> Vec<T> {
-    std::env::var(name).map_or_else(
-        |_| default.to_vec(),
-        |raw| {
-            raw.split(',')
-                .filter_map(|item| item.trim().parse().ok())
-                .collect()
-        },
-    )
+/// One sampled circuit configuration.
+struct Config {
+    nodes: usize,
+    edges: usize,
+}
+
+impl Config {
+    /// Average elements per node.
+    fn density(&self) -> f64 {
+        self.edges as f64 / self.nodes as f64
+    }
+}
+
+/// Single-value environment override.
+fn env_param<T: std::str::FromStr>(name: &str, default: T) -> T {
+    std::env::var(name)
+        .ok()
+        .and_then(|raw| raw.trim().parse().ok())
+        .unwrap_or(default)
+}
+
+/// Draw a random configuration: log-uniform size, uniform density.
+///
+/// Log-uniform size spreads the samples evenly over the decades, so most
+/// circuits stay small and cheap while the large ones still appear.
+fn random_config(
+    rng: &mut StdRng,
+    nodes_min: usize,
+    nodes_max: usize,
+    density_min: f64,
+    density_max: f64,
+) -> Config {
+    let span = nodes_max as f64 / nodes_min as f64;
+    let scale: f64 = rng.random_range(0.0..=1.0);
+    let nodes = (nodes_min as f64 * span.powf(scale)).round() as usize;
+    let density: f64 = rng.random_range(density_min..=density_max);
+    Config {
+        nodes,
+        edges: (nodes as f64 * density).round() as usize,
+    }
 }
 
 /// Runs the netlist `repeats` times with one solver, returning every time.
@@ -157,54 +191,50 @@ fn save_netlist(class: Class, nodes: usize, edges: usize, seed: u64, netlist: &s
     std::fs::write(&path, netlist).expect("write netlist");
 }
 
-/// Measures both solvers on one configuration over several seeds.
+/// Measures both solvers on one sampled circuit.
 ///
-/// Every timed run is appended to `runs`; the returned means come from each
-/// run's best time.
-fn measure_config(
-    class: Class,
-    nodes: usize,
-    edges_per_10: usize,
-    seeds: &[u64],
-    runs: &mut Vec<Run>,
-) -> (f64, f64) {
-    let edges = nodes * edges_per_10 / 10;
+/// Every timed run is appended to `runs`; the returned values are the mean
+/// time per solver.
+fn measure_config(class: Class, config: &Config, seed: u64, runs: &mut Vec<Run>) -> (f64, f64) {
+    let netlist = random_netlist(seed, class, config.nodes, config.edges);
+    save_netlist(class, config.nodes, config.edges, seed, &netlist);
     let mut splice = Vec::new();
     let mut klu = Vec::new();
-    seeds.iter().for_each(|&seed| {
-        let netlist = random_netlist(seed, class, nodes, edges);
-        save_netlist(class, nodes, edges, seed, &netlist);
-        [(Solvers::Splice, &mut splice), (Solvers::SpliceKlu, &mut klu)]
-            .into_iter()
-            .for_each(|(solver, samples)| {
-                let times = time_solver(&netlist, solver, 2);
-                runs.extend(times.iter().map(|&time_ms| Run {
-                    class,
-                    nodes,
-                    edges,
-                    seed,
-                    solver,
-                    time_ms,
-                }));
-                samples.extend(times.iter().copied().reduce(f64::min));
-            });
-    });
+    [(Solvers::Splice, &mut splice), (Solvers::SpliceKlu, &mut klu)]
+        .into_iter()
+        .for_each(|(solver, samples)| {
+            let times = time_solver(&netlist, solver, 2);
+            runs.extend(times.iter().map(|&time_ms| Run {
+                class,
+                nodes: config.nodes,
+                edges: config.edges,
+                seed,
+                solver,
+                time_ms,
+            }));
+            samples.extend(times);
+        });
     (mean(&splice), mean(&klu))
 }
 
 /// [Bench] Monte Carlo comparison of the solvers over random circuits
 ///
-/// **Given** random linear, nonlinear and reactive circuits at several
-/// sizes and sparsities (3 seeds each)
+/// **Given** random linear, nonlinear and reactive circuits with random
+/// sizes, densities, topologies and element values
 /// **When** every circuit runs through the full pipeline with each solver
-/// **Then** the mean times and the winner per configuration are printed
+/// **Then** the times and the winner per sampled circuit are printed
 #[test]
 #[ignore = "manual benchmark - run with --release --ignored --nocapture"]
 fn monte_carlo_bench() {
-    let nodes_list = env_list("SPLICE_MC_NODES", &[50usize, 150, 400]);
-    let edges_list = env_list("SPLICE_MC_EDGES_PER_10", &[15usize, 30, 60]);
-    let seeds = env_list("SPLICE_MC_SEEDS", &[0u64, 1, 2]);
+    let samples = env_param("SPLICE_MC_SAMPLES", 9usize);
+    let nodes_min = env_param("SPLICE_MC_NODES_MIN", 20usize);
+    let nodes_max = env_param("SPLICE_MC_NODES_MAX", 400usize);
+    let density_min = env_param("SPLICE_MC_DENSITY_MIN", 1.0f64);
+    let density_max = env_param("SPLICE_MC_DENSITY_MAX", 6.0f64);
+    let run_seed = env_param("SPLICE_MC_RUN_SEED", rand::rng().random::<u64>());
 
+    println!("run seed: {run_seed} (set SPLICE_MC_RUN_SEED to reproduce)");
+    let mut rng = StdRng::seed_from_u64(run_seed);
     let mut runs: Vec<Run> = Vec::new();
     let mut wins: BTreeMap<&'static str, usize> = BTreeMap::new();
     println!(
@@ -212,48 +242,63 @@ fn monte_carlo_bench() {
         "class", "n", "e/n", "splice ms", "splice-klu ms", "ratio"
     );
     Class::ALL.iter().for_each(|&class| {
-        nodes_list.iter().for_each(|&nodes| {
-            edges_list.iter().for_each(|&edges_per_10| {
-                let winner = report_config(class, nodes, edges_per_10, &seeds, &mut runs);
-                *wins.entry(winner).or_insert(0) += 1;
-            });
+        (0..samples).for_each(|sample| {
+            let config = random_config(
+                &mut rng,
+                nodes_min,
+                nodes_max,
+                density_min,
+                density_max,
+            );
+            // Unique topology seed per (run, class, sample).
+            let seed = run_seed ^ ((sample as u64) << 8) ^ (class as u64);
+            let winner = report_config(class, &config, seed, &mut runs);
+            *wins.entry(winner).or_insert(0) += 1;
         });
     });
     println!("wins: {wins:?}");
     write_runs(&runs);
 }
 
-/// Measures one configuration, prints it and returns the winning solver.
-fn report_config(
-    class: Class,
-    nodes: usize,
-    edges_per_10: usize,
-    seeds: &[u64],
-    runs: &mut Vec<Run>,
-) -> &'static str {
-    let (splice, klu) = measure_config(class, nodes, edges_per_10, seeds, runs);
+/// Measures one sampled circuit, prints it and returns the winning solver.
+fn report_config(class: Class, config: &Config, seed: u64, runs: &mut Vec<Run>) -> &'static str {
+    let (splice, klu) = measure_config(class, config, seed, runs);
     let winner = if splice <= klu { "splice" } else { "splice-klu" };
     println!(
-        "{:<10} {:>4} {:>6.1} {splice:>12.3} {klu:>12.3} {:>7.2}",
+        "{:<10} {:>4} {:>6.2} {splice:>12.3} {klu:>12.3} {:>7.2}",
         class.name(),
-        nodes,
-        edges_per_10 as f64 / 10.0,
+        config.nodes,
+        config.density(),
         splice / klu
     );
     winner
 }
 
-/// Write every timed run as CSV when `SPLICE_MC_REPORT_DIR` is set.
+/// Append every timed run to `runs.csv` when `SPLICE_MC_REPORT_DIR` is set.
+///
+/// The header is written only for a new (or empty) file, so repeated runs
+/// accumulate into one dataset.
 fn write_runs(runs: &[Run]) {
+    use std::io::Write;
+
     let Some(dir) = std::env::var_os("SPLICE_MC_REPORT_DIR") else {
         return;
     };
     let path = std::path::Path::new(&dir).join("runs.csv");
-    let mut csv = String::from("class,nodes,edges,e_per_n,seed,solver,time_ms\n");
+    let fresh = std::fs::metadata(&path).map_or(true, |meta| meta.len() == 0);
+    let mut csv = String::new();
+    if fresh {
+        csv.push_str("class,nodes,edges,e_per_n,seed,solver,time_ms\n");
+    }
     runs.iter().for_each(|run| {
         csv.push_str(&run.csv_row());
         csv.push('\n');
     });
-    std::fs::write(&path, csv).expect("write runs csv");
-    println!("runs written: {}", path.display());
+    let mut file = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(&path)
+        .expect("open runs csv");
+    file.write_all(csv.as_bytes()).expect("append runs csv");
+    println!("runs appended: {}", path.display());
 }

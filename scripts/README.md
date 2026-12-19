@@ -13,7 +13,7 @@ exercised recently - check before relying on it. Last reviewed 2026-12-16.
 | `ci.py` | Local CI/quality gates: no for-loops, deep indentation, underscore-prefixed bindings, TODO/FIXME markers, inline `mod tests` outside test files | active |
 | `spice_common/` | Shared helpers for the comparison scripts: binary discovery (splice/ngspice), timed subprocess runs, Splice CSV / ngspice table parsing | active |
 | `e12_ladder_bench.py` | Homogeneous RD ladder benchmark vs ngspice, E12 section counts 10..1M, best of 5, writes the SVG diagram to `reports/` | active |
-| `monte_carlo_plot.py` | Renders the Monte Carlo solver benchmark (`runs.csv` from `SPLICE_MC_REPORT_DIR`) as small multiples: class × density, every run as a dot, HTML to `reports/` | active |
+| `monte_carlo_plot.py` | Renders the Monte Carlo solver benchmark (`runs.csv` from `SPLICE_MC_REPORT_DIR`): one panel per circuit class, time vs size (log), color = density, shape = solver; HTML to `reports/` | active |
 | `ngspice_correctness.py` | Correctness suite vs ngspice as golden reference (OP + transient), compares node voltages; aligns ngspice defaults (27 C, rshunt) | active |
 | `mos_ngspice_compare.py` | MOS accuracy vs ngspice per corpus deck and analysis (OP/DC/AC/TRAN), tolerance 1e-3 relative + 1e-6 absolute; needs a built binary and ngspice | active |
 | `mutants_report.py` | Reports on cargo-mutants results and checks mutation-coverage docstrings (`check-docs`) | active |
