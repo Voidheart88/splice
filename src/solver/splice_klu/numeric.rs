@@ -42,9 +42,10 @@ impl Scalar for crate::spot::ComplexNumeric {
 /// Numeric LU factorization in supernodal form.
 #[derive(Debug, Clone)]
 pub struct NumericLu<T> {
-    /// Dense panel values, row-major (`width * rows` each), aligned with the
-    /// symbolic supernodes.
-    pub panels: Vec<Vec<T>>,
+    /// Dense panel values in one array, row-major per supernode.
+    pub values: Vec<T>,
+    /// Start offset of every supernode in `values` (plus the end).
+    pub offsets: Vec<usize>,
     /// Row permutation of the pivoting: row `i` of the factored matrix is
     /// row `pinv[i]` of the permuted matrix.
     pub pinv: Vec<usize>,
@@ -57,11 +58,8 @@ impl<T: Scalar> NumericLu<T> {
     #[must_use]
     pub fn with_capacity(symbolic: &Symbolic) -> Self {
         Self {
-            panels: symbolic
-                .supernodes
-                .iter()
-                .map(|sn| Vec::with_capacity(sn.entries()))
-                .collect(),
+            values: Vec::with_capacity(symbolic.nnz()),
+            offsets: Vec::with_capacity(symbolic.supernodes.len() + 1),
             pinv: Vec::with_capacity(symbolic.parent.len()),
             pivots: symbolic
                 .supernodes
@@ -82,8 +80,8 @@ impl<T: Scalar> NumericLu<T> {
             .permuted
             .extend(self.pinv.iter().map(|&row| b[row]));
         b.copy_from_slice(&workspace.permuted);
-        forward_substitution(symbolic, &self.panels, b);
-        backward_substitution(symbolic, &self.panels, b);
+        forward_substitution(symbolic, &self.values, &self.offsets, b);
+        backward_substitution(symbolic, &self.values, &self.offsets, b);
     }
 }
 
@@ -174,6 +172,9 @@ pub fn factorize_into<T: Scalar>(
     let n = symbolic.parent.len();
     out.pinv.clear();
     out.pinv.extend(0..n);
+    out.values.clear();
+    out.offsets.clear();
+    out.offsets.push(0);
     workspace.row_panels.iter_mut().for_each(Vec::clear);
     workspace.mark.fill(usize::MAX);
 
@@ -211,7 +212,7 @@ pub fn factorize_into<T: Scalar>(
             let mut index = 0;
             while index < workspace.updates.len() {
                 let k = workspace.updates[index];
-                apply_update(symbolic, &out.panels, k, j, workspace, width);
+                apply_update(symbolic, &out.values, &out.offsets, k, j, workspace, width);
                 index += 1;
             }
 
@@ -229,9 +230,8 @@ pub fn factorize_into<T: Scalar>(
                 return false;
             }
 
-            let stored = &mut out.panels[j];
-            stored.clear();
-            stored.extend_from_slice(&workspace.panel);
+            out.values.extend_from_slice(&workspace.panel);
+            out.offsets.push(out.values.len());
             let pivots = &mut out.pivots[j];
             pivots.clear();
             pivots.extend_from_slice(&workspace.chosen);
@@ -265,7 +265,8 @@ fn scatter_block<T: Scalar>(
 /// dense product `L_k * U` over the rows below `k`'s factored block.
 fn apply_update<T: Scalar>(
     symbolic: &Symbolic,
-    panels: &[Vec<T>],
+    values: &[T],
+    offsets: &[usize],
     k: usize,
     j: usize,
     workspace: &mut Workspace<T>,
@@ -275,7 +276,7 @@ fn apply_update<T: Scalar>(
     let (k_start, k_end) = sn_k.columns;
     let rows_k = &sn_k.rows;
     let width_k = k_end - k_start;
-    let panel_k = &panels[k];
+    let panel_k = &values[offsets[k]..offsets[k + 1]];
     let rows_j = &symbolic.supernodes[j].rows;
 
     rows_k
@@ -413,12 +414,18 @@ fn swap_rows<T: Scalar>(panel: &mut [T], width: usize, a: usize, b: usize) {
 }
 
 /// Forward substitution with the unit lower factor.
-fn forward_substitution<T: Scalar>(symbolic: &Symbolic, panels: &[Vec<T>], b: &mut [T]) {
+fn forward_substitution<T: Scalar>(
+    symbolic: &Symbolic,
+    values: &[T],
+    offsets: &[usize],
+    b: &mut [T],
+) {
     symbolic
         .supernodes
         .iter()
-        .zip(panels)
-        .for_each(|(sn, panel)| {
+        .enumerate()
+        .for_each(|(j, sn)| {
+            let panel = &values[offsets[j]..offsets[j + 1]];
             let (start, end) = sn.columns;
             let rows = &sn.rows;
             let width = end - start;
@@ -472,13 +479,19 @@ fn row_dot<T: Scalar>(panel: &[T], width: usize, row: usize, b: &[T], start: usi
 }
 
 /// Backward substitution with the upper factor.
-fn backward_substitution<T: Scalar>(symbolic: &Symbolic, panels: &[Vec<T>], b: &mut [T]) {
+fn backward_substitution<T: Scalar>(
+    symbolic: &Symbolic,
+    values: &[T],
+    offsets: &[usize],
+    b: &mut [T],
+) {
     symbolic
         .supernodes
         .iter()
-        .zip(panels)
+        .enumerate()
         .rev()
-        .for_each(|(sn, panel)| {
+        .for_each(|(j, sn)| {
+            let panel = &values[offsets[j]..offsets[j + 1]];
             let (start, end) = sn.columns;
             let rows = &sn.rows;
             let width = end - start;
