@@ -363,6 +363,14 @@ all in place. Design and benchmarks: `notes/splice-klu-design.md`.
   and the kernel is exact on a 1000-node chain (residual < 1e-9) and on
   disconnected blocks, so the lead is the rd-ladder's MNA/diode assembly
   interacting with the solver. This is the blocker for the merge.
+- [ ] **Monte Carlo non-convergence** (2026-12-19): with
+  `SPLICE_MC_RUN_SEED=16398103458263137754`, splice-klu fails to converge
+  ("did not converge after 1000 steps", abstol 1e-6) on the nonlinear
+  circuits n=358 e/n=1.38 (seed 16398103458263137499) and n=229 e/n=2.98
+  (seed 16398103458263136475), where SpliceSolver converges. Reproduce with
+  `SPLICE_MC_RUN_SEED=16398103458263137754 SPLICE_MC_REPORT_DIR=reports/monte-carlo
+  cargo test --release --lib monte_carlo_bench -- --ignored --nocapture`;
+  the logged rows land in `reports/monte-carlo/failures.csv`.
 
 ## Device Bugs Found by Example Netlists (2026-12-17)
 
