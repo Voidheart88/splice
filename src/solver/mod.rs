@@ -8,6 +8,7 @@ pub mod nalgebra;
 pub mod pipeline;
 pub mod rsparse;
 pub mod selector;
+pub mod splice_klu;
 pub mod splice_solver;
 pub mod system;
 
@@ -20,6 +21,7 @@ pub use faer_sparse::FaerSparseSolver;
 pub use nalgebra::NalgebraSolver;
 pub use rsparse::RSparseSolver;
 pub use selector::SolverSelector;
+pub use splice_klu::SpliceKluSolver;
 pub use splice_solver::SpliceSolver;
 pub use system::{LinearSystem, PatternReady, SolverState};
 
@@ -46,6 +48,8 @@ pub enum Solvers {
     /// Allocation-free in-house sparse LU solver.
     #[default]
     Splice,
+    /// Supernodal KLU-style sparse LU solver.
+    SpliceKlu,
 }
 
 impl Solvers {
@@ -57,6 +61,7 @@ impl Solvers {
             Self::Faer => "faer",
             Self::FaerSparse => "faer-sparse",
             Self::Splice => "splice",
+            Self::SpliceKlu => "splice-klu",
         }
     }
 }

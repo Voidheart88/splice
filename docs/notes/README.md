@@ -27,6 +27,7 @@ is indexed and pruned - stale notes move to [`archive/`](archive/).
 | `architecture.md` | Architecture overview and data flow | active |
 | `integration.md` | Integration-method comparison guide | active |
 | `sparse-lu-design.md` | SpliceSolver design and implementation status | active |
+| `splice-klu-design.md` | KLU-style supernodal solver: pipeline, numerics, zero-allocation contract, benchmarks | active |
 | `model-feature-gap.md` | Model-parameter parity analysis vs ngspice | active |
 | `ngspice-comparison-2026-12-16.md` | Benchmark record: ngspice vs Splice, 10-1M sections | record |
 | `mutants-triage.md` | Mutation-testing campaign triage | active |

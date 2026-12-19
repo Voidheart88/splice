@@ -337,6 +337,25 @@ the remaining gap. The common-source AC gain matches (2.36084 V vs
 **Done when:** the MOS corpus decks (plus gap decks) are within tolerance for
 OP/DC/AC/TRAN, `just check` is green and the branch is merged.
 
+## splice-klu status (2026-12-19)
+
+The KLU-style solver is complete except for the merge: BTF, per-block
+minimum-degree ordering, exact supernodal symbolic, real/complex numeric
+panels with threshold pivoting and pivot replay, zero-allocation warm solve,
+CLI wiring and pipeline parity (OP/TRAN/AC within 1e-9 of `FaerSolver`) are
+all in place. Design and benchmarks: `notes/splice-klu-design.md`.
+
+- Benchmark deviation: the fill-heavy mesh is 5-6x faster than
+  `SpliceSolver`, the sparse ladder ~26% slower after flat panel storage
+  (the target was within 10%). The merge waits for either an accepted
+  deviation or further ladder optimization.
+- [ ] **rd-ladder-1k OP does not converge with splice-klu** (2026-12-19):
+  the Newton residual decays monotonically but stalls at ~0.46. The
+  structure is healthy (3 BTF blocks, 999 supernodes, 3012 stored entries)
+  and the kernel is exact on a 1000-node chain (residual < 1e-9) and on
+  disconnected blocks, so the lead is the rd-ladder's MNA/diode assembly
+  interacting with the solver. This is the blocker for the merge.
+
 ## Device Bugs Found by Example Netlists (2026-12-17)
 
 Netlists from the ngspice examples exposed these; each was reproduced with a
