@@ -14,6 +14,7 @@
 
 pub mod amd;
 pub mod btf;
+pub mod symbolic;
 
 use super::{Solver, SolverError};
 use crate::spot::{ComplexNumeric, Numeric};
@@ -46,10 +47,12 @@ impl Solver for SpliceKluSolver {
             .for_each(|&(row, col)| columns[col].push(row));
         let btf = btf::block_triangular_form(self.vars, &columns);
         let orderings = amd::block_orderings(&btf, &columns);
+        let symbolic = symbolic::analyze(self.vars, &columns, &btf, &orderings);
         log::debug!(
-            "splice-klu: {} block(s), ordering sizes {:?}",
+            "splice-klu: {} block(s), {} supernode(s), {} stored entries",
             btf.block_count(),
-            orderings.iter().map(Vec::len).collect::<Vec<_>>()
+            symbolic.supernodes.len(),
+            symbolic.nnz()
         );
         Ok(())
     }
