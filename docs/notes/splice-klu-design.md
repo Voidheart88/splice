@@ -50,12 +50,13 @@ identical assemble-and-solve performs zero heap allocations.
 | Circuit | `SpliceSolver` | `splice-klu` | Ratio |
 |---|---|---|---|
 | 30x30 mesh (900 nodes, fill-heavy) | 7-13 ms | ~1.4 ms | **5-6x faster** |
-| Tridiagonal ladder (1000 nodes) | ~0.06 ms | ~0.12 ms | ~2x slower |
+| Tridiagonal ladder (1000 nodes) | ~0.055 ms | ~0.069 ms | ~0.79x (26% slower) |
 
 The mesh gains come from BLAS-3-style dense panels; the ladder consists of
 thousands of width-1 panels where the per-panel bookkeeping of the
 supernodal kernel outweighs the tiny dense blocks - the accepted deviation
-(relaxed amalgamation was measured and did not help). Reproduce with
+(relaxed amalgamation was measured and did not help; flat panel storage did,
+from ~2x slower to 0.79x). Reproduce with
 `cargo test --release --lib splice_klu_bench -- --ignored --nocapture`.
 
 ## Accuracy
