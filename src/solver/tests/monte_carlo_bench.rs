@@ -6,8 +6,9 @@
 //! reports the timings. Run with
 //! `cargo test --release --lib monte_carlo_bench -- --ignored --nocapture`.
 //!
-//! `SPLICE_MC_REPORT_DIR` saves the inputs (netlists) and outputs
-//! (`runs.csv`, one row per timed run) under that directory.
+//! `SPLICE_MC_REPORT_DIR` saves the inputs (netlists) and outputs under that
+//! directory: `runs.csv` gets one row per successful timed run and
+//! `failures.csv` one row per failed run with its error.
 //! `SPLICE_MC_SAMPLES` circuits are drawn per class (default 9) with
 //! log-uniform `n` between `SPLICE_MC_NODES_MIN`/`SPLICE_MC_NODES_MAX`
 //! (default 20/400) and uniform density `e/n` between
@@ -107,6 +108,44 @@ impl Run {
     }
 }
 
+/// One solver run that failed (parse or solve error).
+struct Failure {
+    class: Class,
+    nodes: usize,
+    edges: usize,
+    seed: u64,
+    solver: Solvers,
+    error: String,
+}
+
+impl Failure {
+    /// Record one failed run.
+    fn new(class: Class, config: &Config, seed: u64, solver: Solvers, error: String) -> Self {
+        Self {
+            class,
+            nodes: config.nodes,
+            edges: config.edges,
+            seed,
+            solver,
+            error,
+        }
+    }
+
+    /// CSV row: `class,nodes,edges,e_per_n,seed,solver,error`.
+    fn csv_row(&self) -> String {
+        let e_per_n = self.edges as f64 / self.nodes as f64;
+        format!(
+            "{},{},{},{e_per_n:.3},{},{},\"{}\"",
+            self.class.name(),
+            self.nodes,
+            self.edges,
+            self.seed,
+            self.solver.name(),
+            self.error.replace('"', "'").replace('\n', " ")
+        )
+    }
+}
+
 /// One sampled circuit configuration.
 struct Config {
     nodes: usize,
@@ -150,17 +189,38 @@ fn random_config(
 }
 
 /// Runs the netlist `repeats` times with one solver, returning every time.
-fn time_solver(netlist: &str, solver: Solvers, repeats: usize) -> Vec<f64> {
-    (0..repeats)
-        .filter_map(|_| {
-            let mut simulation = create_simulation_from_spice(netlist).ok()?;
-            simulation.options.push(SimulationOption::Solver(solver));
-            let start = Instant::now();
-            let results = crate::SimulationResults::try_from(simulation).ok()?;
-            let _ = results.results.len();
-            Some(start.elapsed().as_secs_f64() * 1e3)
-        })
-        .collect()
+///
+/// Failed runs are pushed to `failures` with their error message instead of
+/// being silently dropped.
+fn time_solver(
+    netlist: &str,
+    class: Class,
+    config: &Config,
+    seed: u64,
+    solver: Solvers,
+    repeats: usize,
+    failures: &mut Vec<Failure>,
+) -> Vec<f64> {
+    let outcomes: Vec<Result<f64, String>> = (0..repeats)
+        .map(|_| time_once(netlist, solver))
+        .collect();
+    outcomes
+        .iter()
+        .filter_map(|outcome| outcome.as_ref().err())
+        .for_each(|error| failures.push(Failure::new(class, config, seed, solver, error.clone())));
+    outcomes.into_iter().filter_map(Result::ok).collect()
+}
+
+/// One timed run; returns the elapsed milliseconds or the error message.
+fn time_once(netlist: &str, solver: Solvers) -> Result<f64, String> {
+    let mut simulation =
+        create_simulation_from_spice(netlist).map_err(|error| format!("parse: {error}"))?;
+    simulation.options.push(SimulationOption::Solver(solver));
+    let start = Instant::now();
+    let results =
+        crate::SimulationResults::try_from(simulation).map_err(|error| error.to_string())?;
+    let _ = results.results.len();
+    Ok(start.elapsed().as_secs_f64() * 1e3)
 }
 
 /// Mean of the samples (NaN when empty).
@@ -193,9 +253,15 @@ fn save_netlist(class: Class, nodes: usize, edges: usize, seed: u64, netlist: &s
 
 /// Measures both solvers on one sampled circuit.
 ///
-/// Every timed run is appended to `runs`; the returned values are the mean
-/// time per solver.
-fn measure_config(class: Class, config: &Config, seed: u64, runs: &mut Vec<Run>) -> (f64, f64) {
+/// Every timed run is appended to `runs` and every failed one to
+/// `failures`; the returned values are the mean time per solver.
+fn measure_config(
+    class: Class,
+    config: &Config,
+    seed: u64,
+    runs: &mut Vec<Run>,
+    failures: &mut Vec<Failure>,
+) -> (f64, f64) {
     let netlist = random_netlist(seed, class, config.nodes, config.edges);
     save_netlist(class, config.nodes, config.edges, seed, &netlist);
     let mut splice = Vec::new();
@@ -203,7 +269,7 @@ fn measure_config(class: Class, config: &Config, seed: u64, runs: &mut Vec<Run>)
     [(Solvers::Splice, &mut splice), (Solvers::SpliceKlu, &mut klu)]
         .into_iter()
         .for_each(|(solver, samples)| {
-            let times = time_solver(&netlist, solver, 2);
+            let times = time_solver(&netlist, class, config, seed, solver, 2, failures);
             runs.extend(times.iter().map(|&time_ms| Run {
                 class,
                 nodes: config.nodes,
@@ -236,6 +302,7 @@ fn monte_carlo_bench() {
     println!("run seed: {run_seed} (set SPLICE_MC_RUN_SEED to reproduce)");
     let mut rng = StdRng::seed_from_u64(run_seed);
     let mut runs: Vec<Run> = Vec::new();
+    let mut failures: Vec<Failure> = Vec::new();
     let mut wins: BTreeMap<&'static str, usize> = BTreeMap::new();
     println!(
         "{:<10} {:>4} {:>6} {:>12} {:>12} {:>7}",
@@ -252,17 +319,35 @@ fn monte_carlo_bench() {
             );
             // Unique topology seed per (run, class, sample).
             let seed = run_seed ^ ((sample as u64) << 8) ^ (class as u64);
-            let winner = report_config(class, &config, seed, &mut runs);
+            let winner = report_config(class, &config, seed, &mut runs, &mut failures);
             *wins.entry(winner).or_insert(0) += 1;
         });
     });
     println!("wins: {wins:?}");
+    println!("failures: {}", failures.len());
+    failures.iter().for_each(|failure| {
+        println!(
+            "  {:<10} n={:<4} e/n={:<5.2} {:<10} {}",
+            failure.class.name(),
+            failure.nodes,
+            failure.edges as f64 / failure.nodes as f64,
+            failure.solver.name(),
+            failure.error
+        );
+    });
     write_runs(&runs);
+    write_failures(&failures);
 }
 
 /// Measures one sampled circuit, prints it and returns the winning solver.
-fn report_config(class: Class, config: &Config, seed: u64, runs: &mut Vec<Run>) -> &'static str {
-    let (splice, klu) = measure_config(class, config, seed, runs);
+fn report_config(
+    class: Class,
+    config: &Config,
+    seed: u64,
+    runs: &mut Vec<Run>,
+    failures: &mut Vec<Failure>,
+) -> &'static str {
+    let (splice, klu) = measure_config(class, config, seed, runs, failures);
     let winner = if splice <= klu { "splice" } else { "splice-klu" };
     println!(
         "{:<10} {:>4} {:>6.2} {splice:>12.3} {klu:>12.3} {:>7.2}",
@@ -301,4 +386,33 @@ fn write_runs(runs: &[Run]) {
         .expect("open runs csv");
     file.write_all(csv.as_bytes()).expect("append runs csv");
     println!("runs appended: {}", path.display());
+}
+
+/// Append every failed run to `failures.csv` when `SPLICE_MC_REPORT_DIR` is set.
+fn write_failures(failures: &[Failure]) {
+    use std::io::Write;
+
+    let Some(dir) = std::env::var_os("SPLICE_MC_REPORT_DIR") else {
+        return;
+    };
+    if failures.is_empty() {
+        return;
+    }
+    let path = std::path::Path::new(&dir).join("failures.csv");
+    let fresh = std::fs::metadata(&path).map_or(true, |meta| meta.len() == 0);
+    let mut csv = String::new();
+    if fresh {
+        csv.push_str("class,nodes,edges,e_per_n,seed,solver,error\n");
+    }
+    failures.iter().for_each(|failure| {
+        csv.push_str(&failure.csv_row());
+        csv.push('\n');
+    });
+    let mut file = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(&path)
+        .expect("open failures csv");
+    file.write_all(csv.as_bytes()).expect("append failures csv");
+    println!("failures appended: {}", path.display());
 }
