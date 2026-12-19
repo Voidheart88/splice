@@ -201,6 +201,26 @@ impl Solver for SpliceKluSolver {
             .enumerate()
             .for_each(|(new, &old)| self.x[old] = self.real_rhs[new]);
 
+        // One step of iterative refinement: circuit MNA systems are
+        // ill-conditioned enough that the raw solve can be a few digits off.
+        self.real_rhs
+            .iter_mut()
+            .for_each(|value| *value = Numeric::default());
+        self.real_b
+            .iter()
+            .for_each(|&(row, value)| self.real_rhs[row] += value);
+        self.real_a.iter().for_each(|&(row, col, value)| {
+            self.real_rhs[row] = value.mul_add(-self.x[col], self.real_rhs[row]);
+        });
+        self.real_workspace
+            .permute(&mut self.real_rhs, &symbolic.row_perm);
+        factor.solve(symbolic, &mut self.real_rhs, &mut self.real_workspace);
+        symbolic
+            .col_perm
+            .iter()
+            .enumerate()
+            .for_each(|(new, &old)| self.x[old] += self.real_rhs[new]);
+
         self.clear_values();
         Ok(&self.x)
     }
