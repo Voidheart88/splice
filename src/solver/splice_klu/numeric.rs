@@ -5,37 +5,61 @@
 //! diagonal block is LU-factored with threshold partial pivoting and the
 //! panel is stored.
 //!
-//! The update of one panel by another is a unit-lower-triangular solve
-//! (BLAS-2) followed by a dense matrix product (BLAS-3); both are scalar
-//! loops here. All buffers are reused across supernodes.
+//! The panel update is a unit-lower-triangular solve (BLAS-2) followed by a
+//! dense matrix product (BLAS-3); both are scalar loops here. All buffers are
+//! reused across supernodes. The scalar is generic ([`Scalar`]), so the same
+//! kernel factors the real system and the complex (AC) one.
 
 use super::symbolic::Symbolic;
-use crate::spot::Numeric;
+
+/// Scalar of the numeric kernel: a field with a magnitude for pivoting.
+pub trait Scalar:
+    Copy
+    + Default
+    + PartialEq
+    + std::ops::Add<Output = Self>
+    + std::ops::Sub<Output = Self>
+    + std::ops::Mul<Output = Self>
+    + std::ops::Div<Output = Self>
+{
+    /// Magnitude used by the pivot search.
+    fn magnitude(self) -> f64;
+}
+
+impl Scalar for crate::spot::Numeric {
+    fn magnitude(self) -> f64 {
+        self.abs()
+    }
+}
+
+impl Scalar for crate::spot::ComplexNumeric {
+    fn magnitude(self) -> f64 {
+        self.norm()
+    }
+}
 
 /// Numeric LU factorization in supernodal form.
-#[derive(Debug, Clone, PartialEq)]
-pub struct NumericLu {
+#[derive(Debug, Clone)]
+pub struct NumericLu<T> {
     /// Dense panel values, row-major (`width * rows` each), aligned with the
     /// symbolic supernodes.
-    pub panels: Vec<Vec<Numeric>>,
+    pub panels: Vec<Vec<T>>,
     /// Row permutation of the pivoting: row `i` of the factored matrix is
     /// row `pinv[i]` of the permuted matrix.
     pub pinv: Vec<usize>,
-    /// Pivot row (panel-local) of every column, for refactorization replay.
-    pub pivots: Vec<Vec<usize>>,
 }
 
 /// Reusable buffers of the numeric factorization.
 #[derive(Debug, Default)]
-struct Workspace {
+struct Workspace<T> {
     /// Dense panel being processed (`rows * width`, row-major).
-    panel: Vec<Numeric>,
+    panel: Vec<T>,
     /// Row -> local position in the current panel (guarded by the row value).
     position: Vec<usize>,
     /// Row -> local position in the updating panel.
     position_k: Vec<usize>,
     /// Solved U block of an updating panel (`columns_k * width`).
-    u_block: Vec<Numeric>,
+    u_block: Vec<T>,
 }
 
 /// Numeric factorization of the permuted matrix.
@@ -44,20 +68,19 @@ struct Workspace {
 /// row. Returns `None` when a pivot is exactly zero (structurally or
 /// numerically singular).
 #[must_use]
-pub fn factorize(
+pub fn factorize<T: Scalar>(
     symbolic: &Symbolic,
-    columns: &[Vec<(usize, Numeric)>],
-    tau: Numeric,
-) -> Option<NumericLu> {
+    columns: &[Vec<(usize, T)>],
+    tau: f64,
+) -> Option<NumericLu<T>> {
     let n = symbolic.parent.len();
-    let mut workspace = Workspace {
+    let mut workspace: Workspace<T> = Workspace {
         position: vec![usize::MAX; n],
         position_k: vec![usize::MAX; n],
         ..Workspace::default()
     };
-    let mut panels: Vec<Vec<Numeric>> = Vec::with_capacity(symbolic.supernodes.len());
+    let mut panels: Vec<Vec<T>> = Vec::with_capacity(symbolic.supernodes.len());
     let mut pinv: Vec<usize> = (0..n).collect();
-    let mut pivots: Vec<Vec<usize>> = Vec::with_capacity(symbolic.supernodes.len());
 
     let mut singular = false;
     symbolic
@@ -75,7 +98,7 @@ pub fn factorize(
 
             // Scatter the matrix column block.
             workspace.panel.clear();
-            workspace.panel.resize(m * width, Numeric::default());
+            workspace.panel.resize(m * width, T::default());
             scatter_block(
                 &mut workspace.panel,
                 width,
@@ -97,31 +120,27 @@ pub fn factorize(
             if panel_pivots.is_empty() && width > 0 {
                 singular = true;
             }
-            pivots.push(panel_pivots);
             panels.push(workspace.panel.clone());
         });
 
     if singular {
         return None;
     }
-    Some(NumericLu {
-        panels,
-        pinv,
-        pivots,
-    })
+    Some(NumericLu { panels, pinv })
 }
 
 /// Adds the matrix column block `[start, end)` into the dense panel.
-fn scatter_block(
-    panel: &mut [Numeric],
+fn scatter_block<T: Scalar>(
+    panel: &mut [T],
     width: usize,
     position: &[usize],
-    columns: &[Vec<(usize, Numeric)>],
+    columns: &[Vec<(usize, T)>],
     range: (usize, usize),
 ) {
     (range.0..range.1).for_each(|col| {
         columns[col].iter().for_each(|&(row, value)| {
-            panel[position[row] * width + (col - range.0)] += value;
+            panel[position[row] * width + (col - range.0)] =
+                panel[position[row] * width + (col - range.0)] + value;
         });
     });
 }
@@ -137,12 +156,12 @@ fn diagonal_positions(rows: &[usize], start: usize, end: usize) -> Vec<usize> {
 ///
 /// Unit-lower solve of `k`'s diagonal block against the panel rows, then the
 /// dense product `L_k * U` spread over the intersection of the row patterns.
-fn apply_update(
+fn apply_update<T: Scalar>(
     symbolic: &Symbolic,
-    panels: &[Vec<Numeric>],
+    panels: &[Vec<T>],
     k: usize,
     j: usize,
-    workspace: &mut Workspace,
+    workspace: &mut Workspace<T>,
     width: usize,
 ) {
     let sn_k = &symbolic.supernodes[k];
@@ -172,7 +191,7 @@ fn apply_update(
 
     // Unit-lower solve: U = L_kk^-1 * X_k.
     workspace.u_block.clear();
-    workspace.u_block.resize(width_k * width, Numeric::default());
+    workspace.u_block.resize(width_k * width, T::default());
     (0..width_k).for_each(|column| {
         (0..width).for_each(|jj| {
             let row = k_start + column;
@@ -180,11 +199,11 @@ fn apply_update(
             let mut value = if i_j < rows_j.len() && rows_j[i_j] == row {
                 workspace.panel[i_j * width + jj]
             } else {
-                Numeric::default()
+                T::default()
             };
             (0..column).for_each(|d| {
                 let l_entry = panel_k[workspace.position_k[row] * width_k + d];
-                value = l_entry.mul_add(-workspace.u_block[d * width + jj], value);
+                value = value - l_entry * workspace.u_block[d * width + jj];
             });
             workspace.u_block[column * width + jj] = value;
         });
@@ -193,27 +212,22 @@ fn apply_update(
     // Dense product: X -= L_k * U over the shared rows.
     intersection.iter().for_each(|&(i_k, i_j)| {
         (0..width).for_each(|jj| {
-            let update = (0..width_k).fold(Numeric::default(), |sum, kk| {
-                panel_k[i_k * width_k + kk].mul_add(workspace.u_block[kk * width + jj], sum)
+            let update = (0..width_k).fold(T::default(), |sum, kk| {
+                sum + panel_k[i_k * width_k + kk] * workspace.u_block[kk * width + jj]
             });
-            workspace.panel[i_j * width + jj] -= update;
+            workspace.panel[i_j * width + jj] = workspace.panel[i_j * width + jj] - update;
         });
     });
 }
 
-/// Magnitude of one panel entry.
-const fn magnitude(panel: &[Numeric], width: usize, row: usize, col: usize) -> Numeric {
-    panel[row * width + col].abs()
-}
-
 /// LU-factors the diagonal block of the panel with threshold partial
 /// pivoting, recording the chosen pivot row per column.
-fn pivot_and_eliminate(
-    panel: &mut [Numeric],
+fn pivot_and_eliminate<T: Scalar>(
+    panel: &mut [T],
     width: usize,
     diagonal: &[usize],
     pinv: &mut [usize],
-    tau: Numeric,
+    tau: f64,
 ) -> Vec<usize> {
     let mut chosen = Vec::with_capacity(width);
     let mut k = 0;
@@ -227,13 +241,13 @@ fn pivot_and_eliminate(
 }
 
 /// Pivots and eliminates one column of the panel; `false` on a zero pivot.
-fn factor_column(
-    panel: &mut [Numeric],
+fn factor_column<T: Scalar>(
+    panel: &mut [T],
     width: usize,
     start: usize,
     k: usize,
     pinv: &mut [usize],
-    tau: Numeric,
+    tau: f64,
     chosen: &mut Vec<usize>,
 ) -> bool {
     let m = panel.len() / width.max(1);
@@ -250,7 +264,7 @@ fn factor_column(
     chosen.push(best);
 
     let pivot = panel[start * width + k];
-    if pivot == Numeric::default() {
+    if pivot == T::default() {
         return false;
     }
     (start + 1..m).for_each(|row| {
@@ -258,28 +272,33 @@ fn factor_column(
         panel[row * width + k] = factor;
         (k + 1..width).for_each(|col| {
             panel[row * width + col] =
-                factor.mul_add(-panel[start * width + col], panel[row * width + col]);
+                panel[row * width + col] - factor * panel[start * width + col];
         });
     });
     true
 }
 
+/// Magnitude of one panel entry.
+fn magnitude<T: Scalar>(panel: &[T], width: usize, row: usize, col: usize) -> f64 {
+    panel[row * width + col].magnitude()
+}
+
 /// Swaps two rows of the dense panel.
-fn swap_rows(panel: &mut [Numeric], width: usize, a: usize, b: usize) {
+fn swap_rows<T: Scalar>(panel: &mut [T], width: usize, a: usize, b: usize) {
     if a == b {
         return;
     }
     (0..width).for_each(|col| panel.swap(a * width + col, b * width + col));
 }
 
-impl NumericLu {
+impl<T: Scalar> NumericLu<T> {
     /// Solves `A x = b` in place: `b` becomes the solution.
     ///
     /// Applies the row permutation, the supernodal forward substitution
     /// (unit `L`) and the backward substitution (`U`).
-    pub fn solve(&self, symbolic: &Symbolic, b: &mut [Numeric]) {
+    pub fn solve(&self, symbolic: &Symbolic, b: &mut [T]) {
         // Row permutation: b[i] = b[pinv[i]].
-        let permuted: Vec<Numeric> = self.pinv.iter().map(|&row| b[row]).collect();
+        let permuted: Vec<T> = self.pinv.iter().map(|&row| b[row]).collect();
         b.copy_from_slice(&permuted);
         forward_substitution(symbolic, &self.panels, b);
         backward_substitution(symbolic, &self.panels, b);
@@ -287,7 +306,7 @@ impl NumericLu {
 }
 
 /// Forward substitution with the unit lower factor.
-fn forward_substitution(symbolic: &Symbolic, panels: &[Vec<Numeric>], b: &mut [Numeric]) {
+fn forward_substitution<T: Scalar>(symbolic: &Symbolic, panels: &[Vec<T>], b: &mut [T]) {
     symbolic
         .supernodes
         .iter()
@@ -305,46 +324,46 @@ fn forward_substitution(symbolic: &Symbolic, panels: &[Vec<Numeric>], b: &mut [N
 }
 
 /// Applies one column of `L` below its pivot to the right-hand side.
-fn apply_l_column(
-    panel: &[Numeric],
-    b: &mut [Numeric],
+fn apply_l_column<T: Scalar>(
+    panel: &[T],
+    b: &mut [T],
     width: usize,
     rows: &[usize],
     pivot: usize,
     k: usize,
-    value: Numeric,
+    value: T,
 ) {
     (pivot + 1..rows.len()).for_each(|i| {
-        b[rows[i]] = panel[i * width + k].mul_add(-value, b[rows[i]]);
+        b[rows[i]] = b[rows[i]] - panel[i * width + k] * value;
     });
 }
 
 /// Solves the dense upper-triangular diagonal block in place.
-fn solve_upper_block(
-    panel: &[Numeric],
+fn solve_upper_block<T: Scalar>(
+    panel: &[T],
     width: usize,
     diagonal: &[usize],
-    b: &mut [Numeric],
+    b: &mut [T],
     start: usize,
 ) {
     (0..width).rev().for_each(|k| {
         let value = b[start + k] / panel[diagonal[k] * width + k];
         b[start + k] = value;
         (0..k).for_each(|d| {
-            b[start + d] = panel[diagonal[d] * width + k].mul_add(-value, b[start + d]);
+            b[start + d] = b[start + d] - panel[diagonal[d] * width + k] * value;
         });
     });
 }
 
 /// Dot product of one panel row with the solved columns.
-fn row_dot(panel: &[Numeric], width: usize, row: usize, b: &[Numeric], start: usize) -> Numeric {
-    (0..width).fold(Numeric::default(), |sum, k| {
-        panel[row * width + k].mul_add(b[start + k], sum)
+fn row_dot<T: Scalar>(panel: &[T], width: usize, row: usize, b: &[T], start: usize) -> T {
+    (0..width).fold(T::default(), |sum, k| {
+        sum + panel[row * width + k] * b[start + k]
     })
 }
 
 /// Backward substitution with the upper factor.
-fn backward_substitution(symbolic: &Symbolic, panels: &[Vec<Numeric>], b: &mut [Numeric]) {
+fn backward_substitution<T: Scalar>(symbolic: &Symbolic, panels: &[Vec<T>], b: &mut [T]) {
     symbolic
         .supernodes
         .iter()
@@ -364,7 +383,7 @@ fn backward_substitution(symbolic: &Symbolic, panels: &[Vec<Numeric>], b: &mut [
             // Propagate to the U rows above the block - they belong to
             // earlier panels, solved later, so the update is deferred.
             (0..diagonal[0]).for_each(|i| {
-                b[rows[i]] -= row_dot(panel, width, i, b, start);
+                b[rows[i]] = b[rows[i]] - row_dot(panel, width, i, b, start);
             });
         });
 }

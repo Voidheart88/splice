@@ -8,9 +8,9 @@
 //! The solver is selectable as `splice-klu` through [`Solvers`](super::Solvers);
 //! `SpliceSolver` stays the reference and default.
 //!
-//! Milestone state: the real-valued factorization and solve are in place;
-//! the complex (AC) kernel and the zero-allocation refactorization are the
-//! next milestones of this branch.
+//! Milestone state: real and complex factorizations/solves are in place;
+//! pivot-replay refactorization, the zero-allocation path and the tau sweep
+//! are the next milestones of this branch.
 
 pub mod amd;
 pub mod btf;
@@ -30,7 +30,7 @@ const PIVOT_THRESHOLD: Numeric = 1e-3;
 pub struct SpliceKluSolver {
     /// Number of unknowns.
     vars: usize,
-    /// Supernodal symbolic analysis of the real pattern.
+    /// Supernodal symbolic analysis of the pattern.
     symbolic: Option<Symbolic>,
     /// Assembled real matrix entries (row, column, value).
     real_a: Vec<(usize, usize, Numeric)>,
@@ -41,9 +41,33 @@ pub struct SpliceKluSolver {
     /// Assembled complex right-hand side.
     cplx_b: Vec<(usize, ComplexNumeric)>,
     /// Last real factorization.
-    factorization: Option<NumericLu>,
+    factorization: Option<NumericLu<Numeric>>,
+    /// Last complex factorization.
+    cplx_factorization: Option<NumericLu<ComplexNumeric>>,
     /// Solution of the last real solve.
     x: Vec<Numeric>,
+    /// Solution of the last complex solve.
+    cplx_x: Vec<ComplexNumeric>,
+}
+
+impl SpliceKluSolver {
+    /// Inverse permutations `(column position, row position)` of the
+    /// symbolic ordering.
+    fn positions(&self, symbolic: &Symbolic) -> (Vec<usize>, Vec<usize>) {
+        let mut col_pos = vec![0; self.vars];
+        symbolic
+            .col_perm
+            .iter()
+            .enumerate()
+            .for_each(|(new, &old)| col_pos[old] = new);
+        let mut row_pos = vec![0; self.vars];
+        symbolic
+            .row_perm
+            .iter()
+            .enumerate()
+            .for_each(|(new, &old)| row_pos[old] = new);
+        (col_pos, row_pos)
+    }
 }
 
 impl Solver for SpliceKluSolver {
@@ -51,6 +75,7 @@ impl Solver for SpliceKluSolver {
         Ok(Self {
             vars,
             x: vec![Numeric::default(); vars],
+            cplx_x: vec![ComplexNumeric::default(); vars],
             ..Self::default()
         })
     }
@@ -98,20 +123,9 @@ impl Solver for SpliceKluSolver {
         let Some(symbolic) = &self.symbolic else {
             return Err(SolverError::MatrixNonInvertible);
         };
+        let (col_pos, row_pos) = self.positions(symbolic);
 
         // Permute the pattern into the solver's ordering.
-        let mut col_pos = vec![0; self.vars];
-        symbolic
-            .col_perm
-            .iter()
-            .enumerate()
-            .for_each(|(new, &old)| col_pos[old] = new);
-        let mut row_pos = vec![0; self.vars];
-        symbolic
-            .row_perm
-            .iter()
-            .enumerate()
-            .for_each(|(new, &old)| row_pos[old] = new);
         let mut columns: Vec<Vec<(usize, Numeric)>> = vec![Vec::new(); self.vars];
         self.real_a.iter().for_each(|&(row, col, value)| {
             columns[col_pos[col]].push((row_pos[row], value));
@@ -145,9 +159,41 @@ impl Solver for SpliceKluSolver {
         Ok(&self.x)
     }
 
-    /// The complex (AC) kernel is a later milestone of this branch.
     fn solve_cplx(&mut self) -> Result<&[ComplexNumeric], SolverError> {
-        Err(SolverError::MatrixNonInvertible)
+        let Some(symbolic) = &self.symbolic else {
+            return Err(SolverError::MatrixNonInvertible);
+        };
+        let (col_pos, row_pos) = self.positions(symbolic);
+
+        let mut columns: Vec<Vec<(usize, ComplexNumeric)>> = vec![Vec::new(); self.vars];
+        self.cplx_a.iter().for_each(|&(row, col, value)| {
+            columns[col_pos[col]].push((row_pos[row], value));
+        });
+        columns
+            .iter_mut()
+            .for_each(|entries| entries.sort_unstable_by_key(|&(row, _)| row));
+
+        let Some(factorization) = numeric::factorize(symbolic, &columns, PIVOT_THRESHOLD) else {
+            self.clear_values();
+            return Err(SolverError::MatrixNonInvertible);
+        };
+
+        let mut rhs = vec![ComplexNumeric::default(); self.vars];
+        self.cplx_b
+            .iter()
+            .for_each(|&(row, value)| rhs[row] += value);
+        let mut z: Vec<ComplexNumeric> = symbolic.row_perm.iter().map(|&row| rhs[row]).collect();
+        factorization.solve(symbolic, &mut z);
+
+        symbolic
+            .col_perm
+            .iter()
+            .enumerate()
+            .for_each(|(new, &old)| self.cplx_x[old] = z[new]);
+
+        self.cplx_factorization = Some(factorization);
+        self.clear_values();
+        Ok(&self.cplx_x)
     }
 
     fn clear_values(&mut self) {
@@ -160,5 +206,6 @@ impl Solver for SpliceKluSolver {
     fn reset(&mut self) {
         self.clear_values();
         self.factorization = None;
+        self.cplx_factorization = None;
     }
 }

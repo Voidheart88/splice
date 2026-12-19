@@ -92,3 +92,36 @@ fn test_klu_matches_faer_on_tridiagonal() {
         .zip(&faer)
         .for_each(|(a, b)| assert!((a - b).abs() < 1e-9, "klu={klu:?} faer={faer:?}"));
 }
+
+/// [KLU] Solves a complex system exactly
+#[test]
+fn test_klu_solves_complex_system() {
+    use crate::spot::ComplexNumeric;
+
+    // Given: A = [[1+i, 2], [-1, 1-i]] with x = [1, i], so b = [1+3i, i]
+    let entries = [
+        (0usize, 0usize, ComplexNumeric::new(1.0, 1.0)),
+        (0, 1, ComplexNumeric::new(2.0, 0.0)),
+        (1, 0, ComplexNumeric::new(-1.0, 0.0)),
+        (1, 1, ComplexNumeric::new(1.0, -1.0)),
+    ];
+    let mut solver = SpliceKluSolver::new(2).expect("solver");
+    let pattern: Vec<(usize, usize)> = entries.iter().map(|&(row, col, _)| (row, col)).collect();
+    solver.try_init(pattern, Vec::new()).expect("symbolic");
+    entries.iter().for_each(|&entry| solver.insert_cplx_a(&entry));
+    solver.insert_cplx_b(&(0, ComplexNumeric::new(1.0, 3.0)));
+    solver.insert_cplx_b(&(1, ComplexNumeric::new(0.0, 1.0)));
+
+    // When: the complex system is solved
+    let x = solver.solve_cplx().expect("solve").to_vec();
+
+    // Then: the known solution comes back
+    assert!(
+        (x[0] - ComplexNumeric::new(1.0, 0.0)).norm() < 1e-12,
+        "x={x:?}"
+    );
+    assert!(
+        (x[1] - ComplexNumeric::new(0.0, 1.0)).norm() < 1e-12,
+        "x={x:?}"
+    );
+}
