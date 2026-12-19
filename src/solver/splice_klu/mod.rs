@@ -134,10 +134,13 @@ impl Solver for SpliceKluSolver {
             .iter_mut()
             .for_each(|entries| entries.sort_unstable_by_key(|&(row, _)| row));
 
-        let Some(factorization) = numeric::factorize(symbolic, &columns, PIVOT_THRESHOLD) else {
-            self.clear_values();
-            return Err(SolverError::MatrixNonInvertible);
-        };
+        let factorization = self.factorization.as_ref().map_or_else(
+            || numeric::factorize(symbolic, &columns, PIVOT_THRESHOLD),
+            |previous| numeric::refactorize(symbolic, &columns, previous, PIVOT_THRESHOLD),
+        );
+        // A failed factorization leaves its entries to the caller, which
+        // resets before the next assembly (`Solver::solve_system`).
+        let factorization = factorization.ok_or(SolverError::MatrixNonInvertible)?;
 
         // Right-hand side in the permuted row order, then solve.
         let mut rhs = vec![Numeric::default(); self.vars];
@@ -173,10 +176,13 @@ impl Solver for SpliceKluSolver {
             .iter_mut()
             .for_each(|entries| entries.sort_unstable_by_key(|&(row, _)| row));
 
-        let Some(factorization) = numeric::factorize(symbolic, &columns, PIVOT_THRESHOLD) else {
-            self.clear_values();
-            return Err(SolverError::MatrixNonInvertible);
-        };
+        let factorization = self.cplx_factorization.as_ref().map_or_else(
+            || numeric::factorize(symbolic, &columns, PIVOT_THRESHOLD),
+            |previous| numeric::refactorize(symbolic, &columns, previous, PIVOT_THRESHOLD),
+        );
+        // A failed factorization leaves its entries to the caller, which
+        // resets before the next assembly (`Solver::solve_system`).
+        let factorization = factorization.ok_or(SolverError::MatrixNonInvertible)?;
 
         let mut rhs = vec![ComplexNumeric::default(); self.vars];
         self.cplx_b

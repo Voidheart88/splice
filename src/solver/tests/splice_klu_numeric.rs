@@ -125,3 +125,106 @@ fn test_klu_solves_complex_system() {
         "x={x:?}"
     );
 }
+
+/// Symbolic analysis, permuted columns and right-hand side.
+type Setup = (
+    crate::solver::splice_klu::symbolic::Symbolic,
+    Vec<Vec<(usize, crate::spot::Numeric)>>,
+    Vec<crate::spot::Numeric>,
+);
+
+/// Symbolic analysis, permuted columns and right-hand side of a diagonally
+/// dominant tridiagonal system whose exact solution is `x = [1, .., 1]`.
+fn tridiagonal_setup(n: usize) -> Setup {
+    use crate::solver::splice_klu::amd::block_orderings;
+    use crate::solver::splice_klu::btf::block_triangular_form;
+    use crate::solver::splice_klu::symbolic::analyze;
+
+    let mut pattern: Vec<Vec<usize>> = vec![Vec::new(); n];
+    (0..n).for_each(|i| {
+        pattern[i].push(i);
+        if i > 0 {
+            pattern[i].push(i - 1);
+            pattern[i - 1].push(i);
+        }
+    });
+    let btf = block_triangular_form(n, &pattern);
+    let orderings = block_orderings(&btf, &pattern);
+    let symbolic = analyze(n, &pattern, &btf, &orderings);
+
+    let mut col_pos = vec![0; n];
+    symbolic
+        .col_perm
+        .iter()
+        .enumerate()
+        .for_each(|(new, &old)| col_pos[old] = new);
+    let mut row_pos = vec![0; n];
+    symbolic
+        .row_perm
+        .iter()
+        .enumerate()
+        .for_each(|(new, &old)| row_pos[old] = new);
+
+    let mut columns: Vec<Vec<(usize, crate::spot::Numeric)>> = vec![Vec::new(); n];
+    pattern.iter().enumerate().for_each(|(col, rows)| {
+        rows.iter().for_each(|&row| {
+            let value = if row == col { 4.0 } else { -1.0 };
+            columns[col_pos[col]].push((row_pos[row], value));
+        });
+    });
+    columns
+        .iter_mut()
+        .for_each(|entries| entries.sort_unstable_by_key(|&(row, _)| row));
+
+    // b = A x with x = [1, .., 1], permuted to the solver's row order.
+    let mut b: Vec<crate::spot::Numeric> = vec![0.0; n];
+    pattern.iter().enumerate().for_each(|(col, rows)| {
+        rows.iter().for_each(|&row| {
+            b[row] += if row == col { 4.0 } else { -1.0 };
+        });
+    });
+    let b_perm: Vec<crate::spot::Numeric> =
+        symbolic.row_perm.iter().map(|&row| b[row]).collect();
+    (symbolic, columns, b_perm)
+}
+
+/// [KLU] Every pivot threshold solves the same system
+#[test]
+fn test_tau_sweep_solutions_agree() {
+    use crate::solver::splice_klu::numeric::factorize;
+
+    // Given: a diagonally dominant tridiagonal system with x = [1, .., 1]
+    let (symbolic, columns, rhs) = tridiagonal_setup(6);
+
+    // When/Then: every threshold in the sweep factors and solves it
+    [0.0, 1e-3, 1e-2, 0.1, 1.0].iter().for_each(|&tau| {
+        let factorization =
+            factorize(&symbolic, &columns, tau).unwrap_or_else(|| panic!("tau {tau} failed"));
+        let mut x = rhs.clone();
+        factorization.solve(&symbolic, &mut x);
+        x.iter()
+            .for_each(|value| assert!((value - 1.0).abs() < 1e-9, "tau {tau}: x={x:?}"));
+    });
+}
+
+/// [KLU] Refactorization replays the pivots and keeps the solution
+#[test]
+fn test_refactorization_replays_the_pivots() {
+    use crate::solver::splice_klu::numeric::{factorize, refactorize};
+
+    // Given: the same system, factorized once
+    let (symbolic, columns, rhs) = tridiagonal_setup(6);
+    let first = factorize(&symbolic, &columns, 1e-3).expect("factorize");
+
+    // When: it is refactorized with the cached pivot sequence
+    let second = refactorize(&symbolic, &columns, &first, 1e-3).expect("refactorize");
+
+    // Then: both produce the same solution
+    let mut a = rhs.clone();
+    let mut b = rhs;
+    first.solve(&symbolic, &mut a);
+    second.solve(&symbolic, &mut b);
+    a.iter()
+        .zip(&b)
+        .for_each(|(x, y)| assert!((x - y).abs() < 1e-12, "a={a:?} b={b:?}"));
+}

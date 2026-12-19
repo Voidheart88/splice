@@ -47,6 +47,8 @@ pub struct NumericLu<T> {
     /// Row permutation of the pivoting: row `i` of the factored matrix is
     /// row `pinv[i]` of the permuted matrix.
     pub pinv: Vec<usize>,
+    /// Pivot row (panel-local) of every column, for refactorization replay.
+    pub pivots: Vec<Vec<usize>>,
 }
 
 /// Reusable buffers of the numeric factorization.
@@ -73,6 +75,31 @@ pub fn factorize<T: Scalar>(
     columns: &[Vec<(usize, T)>],
     tau: f64,
 ) -> Option<NumericLu<T>> {
+    factor_with_pivots(symbolic, columns, tau, None)
+}
+
+/// Refactorization with a cached pivot sequence.
+///
+/// Replays the pivot choices of `previous` and falls back to the threshold
+/// pivot search whenever a replayed pivot is smaller than
+/// `tau * max|column|`.
+#[must_use]
+pub fn refactorize<T: Scalar>(
+    symbolic: &Symbolic,
+    columns: &[Vec<(usize, T)>],
+    previous: &NumericLu<T>,
+    tau: f64,
+) -> Option<NumericLu<T>> {
+    factor_with_pivots(symbolic, columns, tau, Some(&previous.pivots))
+}
+
+/// Shared factorization with an optional pivot replay.
+fn factor_with_pivots<T: Scalar>(
+    symbolic: &Symbolic,
+    columns: &[Vec<(usize, T)>],
+    tau: f64,
+    replay: Option<&[Vec<usize>]>,
+) -> Option<NumericLu<T>> {
     let n = symbolic.parent.len();
     let mut workspace: Workspace<T> = Workspace {
         position: vec![usize::MAX; n],
@@ -81,6 +108,7 @@ pub fn factorize<T: Scalar>(
     };
     let mut panels: Vec<Vec<T>> = Vec::with_capacity(symbolic.supernodes.len());
     let mut pinv: Vec<usize> = (0..n).collect();
+    let mut pivots: Vec<Vec<usize>> = Vec::with_capacity(symbolic.supernodes.len());
 
     let mut singular = false;
     symbolic
@@ -115,18 +143,30 @@ pub fn factorize<T: Scalar>(
 
             // Diagonal block LU with threshold partial pivoting.
             let diagonal = diagonal_positions(rows, start, end);
-            let panel_pivots =
-                pivot_and_eliminate(&mut workspace.panel, width, &diagonal, &mut pinv, tau);
+            let preferred = replay.and_then(|pivots| pivots.get(j)).map(Vec::as_slice);
+            let panel_pivots = pivot_and_eliminate(
+                &mut workspace.panel,
+                width,
+                &diagonal,
+                &mut pinv,
+                tau,
+                preferred,
+            );
             if panel_pivots.is_empty() && width > 0 {
                 singular = true;
             }
+            pivots.push(panel_pivots);
             panels.push(workspace.panel.clone());
         });
 
     if singular {
         return None;
     }
-    Some(NumericLu { panels, pinv })
+    Some(NumericLu {
+        panels,
+        pinv,
+        pivots,
+    })
 }
 
 /// Adds the matrix column block `[start, end)` into the dense panel.
@@ -228,12 +268,15 @@ fn pivot_and_eliminate<T: Scalar>(
     diagonal: &[usize],
     pinv: &mut [usize],
     tau: f64,
+    preferred: Option<&[usize]>,
 ) -> Vec<usize> {
     let mut chosen = Vec::with_capacity(width);
     let mut k = 0;
     while k < width {
-        if !factor_column(panel, width, diagonal[k], k, pinv, tau, &mut chosen) {
-            return Vec::new();
+        let replayed = preferred.and_then(|pivots| pivots.get(k)).copied();
+        match factor_column(panel, width, diagonal[k], k, pinv, tau, replayed) {
+            Some(best) => chosen.push(best),
+            None => return Vec::new(),
         }
         k += 1;
     }
@@ -248,24 +291,31 @@ fn factor_column<T: Scalar>(
     k: usize,
     pinv: &mut [usize],
     tau: f64,
-    chosen: &mut Vec<usize>,
-) -> bool {
+    preferred: Option<usize>,
+) -> Option<usize> {
     let m = panel.len() / width.max(1);
-    let best = (start..m)
+    let max_row = (start..m)
         .max_by(|&a, &b| {
             magnitude(panel, width, a, k).total_cmp(&magnitude(panel, width, b, k))
         })
         .unwrap_or(start);
-    // Threshold pivoting: keep the diagonal when it is large enough.
-    if magnitude(panel, width, start, k) < tau * magnitude(panel, width, best, k) {
+    let max = magnitude(panel, width, max_row, k);
+    // Replay a cached pivot when it is still stable, else take the maximum.
+    let best = preferred.map_or(max_row, |row| {
+        if row >= start && magnitude(panel, width, row, k) >= tau * max {
+            row
+        } else {
+            max_row
+        }
+    });
+    if best != start {
         swap_rows(panel, width, start, best);
         pinv.swap(start, best);
     }
-    chosen.push(best);
 
     let pivot = panel[start * width + k];
     if pivot == T::default() {
-        return false;
+        return None;
     }
     (start + 1..m).for_each(|row| {
         let factor = panel[row * width + k] / pivot;
@@ -275,7 +325,7 @@ fn factor_column<T: Scalar>(
                 panel[row * width + col] - factor * panel[start * width + col];
         });
     });
-    true
+    Some(best)
 }
 
 /// Magnitude of one panel entry.
