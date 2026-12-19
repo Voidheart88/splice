@@ -2,7 +2,7 @@
 
 All notable changes to Splice will be documented in this file.
 
-## [Unreleased]
+## [0.8.0] - 2026-12-19
 
 ### Added
 - **MOS process parameters**: TOX-based Meyer intrinsic capacitances (AC route and transient companion), LD in the effective channel length, RDS as series resistance, and NSUB/UO deriving GAMMA/KP when the model card gives only the process parameters.
