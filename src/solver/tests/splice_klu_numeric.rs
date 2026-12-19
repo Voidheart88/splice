@@ -228,3 +228,48 @@ fn test_refactorization_replays_the_pivots() {
         .zip(&b)
         .for_each(|(x, y)| assert!((x - y).abs() < 1e-12, "a={a:?} b={b:?}"));
 }
+
+/// [KLU] Stays exact with a stiff conductance spread
+#[test]
+fn test_klu_stiff_conductance() {
+    use crate::spot::Numeric;
+
+    // Given: a diode-like MNA system - a voltage source, a 1 kOhm resistor
+    // and a junction with a very large conductance g_d.
+    // vars: [branch, in, out]
+    let g_d: Numeric = 1e3;
+    let entries = [
+        (0usize, 1usize, 1.0),
+        (1, 0, 1.0),
+        (1, 1, 1e-3),
+        (1, 2, -1e-3),
+        (2, 1, -1e-3),
+        (2, 2, 1e-3 + g_d),
+    ];
+    let mut solver = SpliceKluSolver::new(3).expect("solver");
+    let pattern: Vec<(usize, usize)> = entries.iter().map(|&(row, col, _)| (row, col)).collect();
+    solver.try_init(pattern, Vec::new()).expect("symbolic");
+    entries.iter().for_each(|&entry| solver.insert_a(&entry));
+    // b: the source value and the junction current at out.
+    solver.insert_b(&(0, 5.0));
+    solver.insert_b(&(2, -0.5));
+
+    // When: the system is solved
+    let x = solver.solve().expect("solve").to_vec();
+
+    // Then: the residual A x - b is tiny on every row
+    let residual: Vec<Numeric> = [0usize, 1, 2]
+        .iter()
+        .map(|&row| {
+            entries
+                .iter()
+                .filter(|&&(r, _, _)| r == row)
+                .map(|&(_, col, value)| value * x[col])
+                .sum::<Numeric>()
+                - if row == 0 { 5.0 } else if row == 2 { -0.5 } else { 0.0 }
+        })
+        .collect();
+    residual
+        .iter()
+        .for_each(|r| assert!(r.abs() < 1e-9, "residual {residual:?} x={x:?}"));
+}

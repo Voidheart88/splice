@@ -216,11 +216,16 @@ fn apply_update<T: Scalar>(
         .enumerate()
         .for_each(|(i, &row)| workspace.position_k[row] = i);
 
-    // The rows of k that also belong to j (local positions in both).
+    // The rows of k strictly below its factored block that also belong to j
+    // (local positions in both). The diagonal block is already factored, so
+    // it takes no trailing update.
     let intersection: Vec<(usize, usize)> = rows_k
         .iter()
         .enumerate()
         .filter_map(|(i_k, &row)| {
+            if row < k_end {
+                return None;
+            }
             let i_j = workspace.position[row];
             (i_j < rows_j.len() && rows_j[i_j] == row).then_some((i_k, i_j))
         })

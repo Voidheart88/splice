@@ -12,7 +12,7 @@ use crate::frontends::create_simulation_from_spice;
 use crate::models::Unit;
 use crate::sim::simulation_result::Sim;
 use crate::sim::{PreparedSimulation, Simulator};
-use crate::solver::{FaerSolver, Solver, SpliceSolver};
+use crate::solver::{FaerSolver, Solver, SpliceKluSolver, SpliceSolver};
 use crate::spot::{ComplexNumeric, Numeric};
 
 /// Run a netlist to completion on one backend and return the results.
@@ -266,4 +266,65 @@ fn test_backend_full_circuit_runtime() {
         run_timed("faer");
         run_timed("splice");
     });
+}
+
+/// KLU-style solver OP analysis matches the reference backend
+///
+/// **Given** a nonlinear diode circuit solved with both backends
+/// **When** the OP analysis completes on each
+/// **Then** every node voltage agrees within 1e-9, proving the supernodal
+///         LU reproduces the reference results through the Newton loop
+#[test]
+fn test_klu_solver_op_matches_faer() {
+    let reference = run::<FaerSolver>(DIODE_NETLIST);
+    let klu = run::<SpliceKluSolver>(DIODE_NETLIST);
+
+    let reference_op = op_voltages(&reference);
+    let klu_op = op_voltages(&klu);
+    assert!(!reference_op.is_empty(), "OP must produce node voltages");
+
+    assert_parity(&reference_op, &klu_op, "KLU OP");
+}
+
+/// KLU-style solver transient analysis matches the reference backend
+///
+/// **Given** an RC circuit solved with both backends
+/// **When** the transient analysis completes on each
+/// **Then** the final node voltages agree within 1e-9
+#[test]
+fn test_klu_solver_tran_matches_faer() {
+    let reference = run::<FaerSolver>(RC_TRAN_NETLIST);
+    let klu = run::<SpliceKluSolver>(RC_TRAN_NETLIST);
+
+    let reference_final = tran_final_voltages(&reference);
+    let klu_final = tran_final_voltages(&klu);
+    assert!(
+        !reference_final.is_empty(),
+        "transient must produce node voltages"
+    );
+
+    assert_parity(&reference_final, &klu_final, "KLU tran");
+}
+
+/// KLU-style solver AC analysis matches the reference backend
+///
+/// **Given** an RC low-pass filter solved with both backends
+/// **When** the AC sweep completes on each
+/// **Then** the complex node values agree within 1e-9 per component
+#[test]
+fn test_klu_solver_ac_matches_faer() {
+    let reference = run::<FaerSolver>(RC_AC_NETLIST);
+    let klu = run::<SpliceKluSolver>(RC_AC_NETLIST);
+
+    let reference_ac = ac_sweep(&reference);
+    let klu_ac = ac_sweep(&klu);
+    assert!(!reference_ac.is_empty(), "AC sweep must produce points");
+    assert_eq!(reference_ac.len(), klu_ac.len(), "AC point count differs");
+
+    reference_ac
+        .iter()
+        .zip(klu_ac.iter())
+        .for_each(|((freq_r, values_r), (_, values_s))| {
+            assert_ac_point_parity(*freq_r, values_r, values_s);
+        });
 }

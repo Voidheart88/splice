@@ -94,7 +94,7 @@ pub fn analyze(n: usize, columns: &[Vec<usize>], btf: &Btf, orderings: &[Vec<usi
     // Column counts of L: the reach of each column in the etree.
     let mut mark = vec![usize::MAX; n];
     let column_counts: Vec<usize> = (0..n)
-        .map(|k| reach(k, &parent, &permuted, &mut mark).len())
+        .map(|k| l_reach(k, &parent, &permuted, &mut mark).len())
         .collect();
 
     // Fundamental supernodes: merge k and k+1 when the etree links them and
@@ -109,14 +109,16 @@ pub fn analyze(n: usize, columns: &[Vec<usize>], btf: &Btf, orderings: &[Vec<usi
         {
             end += 1;
         }
-        let last = end - 1;
-        let mut rows = reach(last, &parent, &permuted, &mut mark);
-        (start..last).for_each(|col| {
-            if !rows.contains(&col) {
-                rows.push(col);
-            }
+        // Row pattern of the panel: the L reach and the full A pattern of
+        // every column (the U rows above the panel included), plus the panel's
+        // own columns.
+        let mut rows = Vec::new();
+        (start..end).for_each(|col| {
+            rows.extend(l_reach(col, &parent, &permuted, &mut mark));
+            rows.extend_from_slice(&permuted[col]);
         });
         rows.sort_unstable();
+        rows.dedup();
         supernodes.push(Supernode {
             columns: (start, end),
             rows,
@@ -159,7 +161,7 @@ fn column_etree(n: usize, columns: &[Vec<usize>]) -> Vec<usize> {
 
 /// Rows of `L` in column `k`: `k` plus the etree path of every row below the
 /// diagonal, sorted.
-fn reach(k: usize, parent: &[usize], columns: &[Vec<usize>], mark: &mut [usize]) -> Vec<usize> {
+fn l_reach(k: usize, parent: &[usize], columns: &[Vec<usize>], mark: &mut [usize]) -> Vec<usize> {
     mark[k] = k;
     let mut rows = vec![k];
     columns[k]

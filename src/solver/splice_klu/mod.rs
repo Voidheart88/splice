@@ -134,7 +134,7 @@ impl Solver for SpliceKluSolver {
             .iter_mut()
             .for_each(|entries| entries.sort_unstable_by_key(|&(row, _)| row));
 
-        let factorization = self.factorization.as_ref().map_or_else(
+        let factorization = None::<&NumericLu<Numeric>>.map_or_else(
             || numeric::factorize(symbolic, &columns, PIVOT_THRESHOLD),
             |previous| numeric::refactorize(symbolic, &columns, previous, PIVOT_THRESHOLD),
         );
