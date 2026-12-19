@@ -95,6 +95,25 @@ fn mean(samples: &[f64]) -> f64 {
     }
 }
 
+/// Save a generated netlist when `SPLICE_MC_REPORT_DIR` is set.
+///
+/// `reports/` is the conventional target for generated artifacts:
+/// `SPLICE_MC_REPORT_DIR=reports/monte-carlo` writes every benchmark input
+/// next to the captured output.
+fn save_netlist(class: Class, nodes: usize, edges: usize, seed: u64, netlist: &str) {
+    let Some(dir) = std::env::var_os("SPLICE_MC_REPORT_DIR") else {
+        return;
+    };
+    let path = std::path::Path::new(&dir).join(format!(
+        "{}-n{nodes}-e{edges}-s{seed}.cir",
+        class.name()
+    ));
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent).expect("create report dir");
+    }
+    std::fs::write(&path, netlist).expect("write netlist");
+}
+
 /// Measures both solvers on one configuration over several seeds.
 fn measure_config(class: Class, nodes: usize, edges_per_10: usize) -> (f64, f64) {
     let edges = nodes * edges_per_10 / 10;
@@ -102,6 +121,7 @@ fn measure_config(class: Class, nodes: usize, edges_per_10: usize) -> (f64, f64)
     let mut klu = Vec::new();
     (0..3u64).for_each(|seed| {
         let netlist = random_netlist(seed, class, nodes, edges);
+        save_netlist(class, nodes, edges, seed, &netlist);
         splice.extend(time_solver(&netlist, Solvers::Splice, 2));
         klu.extend(time_solver(&netlist, Solvers::SpliceKlu, 2));
     });
