@@ -5,6 +5,8 @@ mod faer_sparse;
 mod flaky_test_logger;
 mod matrix_analysis;
 mod monte_carlo_bench;
+mod monte_carlo_common;
+mod monte_carlo_generate;
 mod nalgebra;
 mod pipeline;
 mod reproduced_failures;
