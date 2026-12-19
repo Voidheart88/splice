@@ -8,6 +8,9 @@
 
 use super::btf::Btf;
 
+/// BTF blocks up to this size are factored as one dense panel.
+const DENSE_BLOCK_THRESHOLD: usize = 4;
+
 /// One fundamental supernode: a dense column panel.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Supernode {
@@ -98,13 +101,25 @@ pub fn analyze(n: usize, columns: &[Vec<usize>], btf: &Btf, orderings: &[Vec<usi
     let column_counts: Vec<usize> = lower.iter().map(|rows| rows.len() + 1).collect();
 
     // Fundamental supernodes: merge k and k+1 when the L pattern of k is
-    // exactly the one of k+1 plus the first row k+1.
+    // exactly the one of k+1 plus the first row k+1. Tiny BTF blocks are
+    // always one dense panel (their dense LU is cheapest as a block).
+    let mut block_end = vec![n; n];
+    btf.blocks
+        .iter()
+        .for_each(|&(start, end)| block_end[start..end].iter_mut().for_each(|value| *value = end));
     let mut supernodes = Vec::new();
     let mut start = 0;
     while start < n {
         let mut end = start + 1;
-        while end < n && is_dense_pair(&lower[end - 1], &lower[end], end - 1) {
+        while end < n
+            && end < block_end[start]
+            && (block_end[start] - start > DENSE_BLOCK_THRESHOLD
+                && is_dense_pair(&lower[end - 1], &lower[end], end - 1))
+        {
             end += 1;
+        }
+        if block_end[start] - start <= DENSE_BLOCK_THRESHOLD {
+            end = block_end[start];
         }
         // Row pattern of the panel: the exact L and U patterns of its
         // columns plus the panel's own columns.
