@@ -12,6 +12,7 @@ mod selector;
 mod solver_stability_analysis;
 mod splice_klu_alloc;
 mod splice_klu_amd;
+mod splice_klu_bench;
 mod splice_klu_btf;
 mod splice_klu_numeric;
 mod splice_klu_symbolic;

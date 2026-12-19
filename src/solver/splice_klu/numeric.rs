@@ -106,6 +106,12 @@ pub struct Workspace<T> {
     diagonal: Vec<usize>,
     /// Pivot rows chosen for the panel being factored.
     chosen: Vec<usize>,
+    /// Panels containing each row, in processing order.
+    row_panels: Vec<Vec<usize>>,
+    /// Panel marker for the update de-duplication.
+    mark: Vec<usize>,
+    /// Panels updating the current one.
+    updates: Vec<usize>,
 }
 
 impl<T> Workspace<T> {
@@ -121,6 +127,9 @@ impl<T> Workspace<T> {
             permuted: Vec::new(),
             diagonal: Vec::new(),
             chosen: Vec::new(),
+            row_panels: vec![Vec::new(); n],
+            mark: vec![usize::MAX; n],
+            updates: Vec::new(),
         }
     }
 
@@ -132,6 +141,20 @@ impl<T> Workspace<T> {
         self.permuted.clear();
         self.permuted.extend(perm.iter().map(|&index| values[index]));
         values.copy_from_slice(&self.permuted);
+    }
+
+    /// Appends the panels containing `row` to the update list (each once).
+    fn collect_updates(&mut self, row: usize, panel: usize) {
+        let mut index = 0;
+        while index < self.row_panels[row].len() {
+            let k = self.row_panels[row][index];
+            index += 1;
+            if self.mark[k] == panel {
+                continue;
+            }
+            self.mark[k] = panel;
+            self.updates.push(k);
+        }
     }
 }
 
@@ -151,6 +174,8 @@ pub fn factorize_into<T: Scalar>(
     let n = symbolic.parent.len();
     out.pinv.clear();
     out.pinv.extend(0..n);
+    workspace.row_panels.iter_mut().for_each(Vec::clear);
+    workspace.mark.fill(usize::MAX);
 
     symbolic
         .supernodes
@@ -176,11 +201,19 @@ pub fn factorize_into<T: Scalar>(
                 (start, end),
             );
 
-            // Updates of every earlier panel, in increasing order (the
-            // order guarantees the triangular solve sees finished columns).
-            (0..j).for_each(|k| {
+            // Updates of the earlier panels sharing a row with this one, in
+            // increasing order (the order guarantees the triangular solve
+            // sees finished columns).
+            workspace.updates.clear();
+            rows.iter()
+                .for_each(|&row| workspace.collect_updates(row, j));
+            workspace.updates.sort_unstable();
+            let mut index = 0;
+            while index < workspace.updates.len() {
+                let k = workspace.updates[index];
                 apply_update(symbolic, &out.panels, k, j, workspace, width);
-            });
+                index += 1;
+            }
 
             // Diagonal block LU with threshold partial pivoting.
             workspace.diagonal.clear();
@@ -202,6 +235,9 @@ pub fn factorize_into<T: Scalar>(
             let pivots = &mut out.pivots[j];
             pivots.clear();
             pivots.extend_from_slice(&workspace.chosen);
+            // Register the panel for the updates of later supernodes.
+            rows.iter()
+                .for_each(|&row| workspace.row_panels[row].push(j));
             true
         })
 }
