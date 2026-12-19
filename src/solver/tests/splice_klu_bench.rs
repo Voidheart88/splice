@@ -1,7 +1,7 @@
 //! Manual benchmark: `splice-klu` against the reference `SpliceSolver`.
 //!
-//! Both solvers factor the same circuit-like systems through the `Solver`
-//! trait; the numbers are the warm assemble-and-solve time.
+//! The two solvers are interleaved round by round and the per-solver minimum
+//! is reported, so machine drift and load spikes do not bias the ratio.
 //!
 //! Run with `cargo test --release --lib splice_klu_bench -- --ignored --nocapture`.
 
@@ -10,31 +10,21 @@ use std::time::Instant;
 use crate::solver::{Solver, SpliceKluSolver, SpliceSolver};
 use crate::spot::Numeric;
 
-/// Times `repeats` warm assemble-and-solve rounds of one system.
-fn time_solver<S: Solver>(
-    n: usize,
-    pattern: &[(usize, usize)],
+/// One warm assemble-and-solve round, timed in milliseconds.
+fn time_one<S: Solver>(
+    solver: &mut S,
     entries: &[(usize, usize, Numeric)],
     rhs: &[(usize, Numeric)],
-    repeats: usize,
 ) -> f64 {
-    let mut solver = S::new(n).expect("solver");
-    solver
-        .try_init(pattern.to_vec(), Vec::new())
-        .expect("symbolic");
-    let round = |solver: &mut S| {
-        entries.iter().for_each(|&entry| solver.insert_a(&entry));
-        rhs.iter().for_each(|&entry| solver.insert_b(&entry));
-        solver.solve().expect("solve");
-    };
-    round(&mut solver); // warm-up
     let start = Instant::now();
-    (0..repeats).for_each(|_| round(&mut solver));
-    start.elapsed().as_secs_f64() * 1e3 / repeats as Numeric
+    entries.iter().for_each(|&entry| solver.insert_a(&entry));
+    rhs.iter().for_each(|&entry| solver.insert_b(&entry));
+    solver.solve().expect("solve");
+    start.elapsed().as_secs_f64() * 1e3
 }
 
-/// Compares both solvers on one system and prints the timings.
-fn compare(label: &str, n: usize, edges: &[(usize, usize)], repeats: usize) {
+/// Compares both solvers on one system and prints the interleaved minimum.
+fn compare(label: &str, n: usize, edges: &[(usize, usize)], rounds: usize) {
     // Symmetric MNA-style pattern with a diagonally dominant value set.
     let mut pattern: Vec<(usize, usize)> = Vec::new();
     let mut degree = vec![0usize; n];
@@ -61,19 +51,37 @@ fn compare(label: &str, n: usize, edges: &[(usize, usize)], repeats: usize) {
         .collect();
     let rhs: Vec<(usize, Numeric)> = (0..n).map(|i| (i, 1.0)).collect();
 
-    let splice = time_solver::<SpliceSolver>(n, &pattern, &entries, &rhs, repeats);
-    let klu = time_solver::<SpliceKluSolver>(n, &pattern, &entries, &rhs, repeats);
+    let mut splice = SpliceSolver::new(n).expect("solver");
+    splice
+        .try_init(pattern.clone(), Vec::new())
+        .expect("symbolic");
+    let mut klu = SpliceKluSolver::new(n).expect("solver");
+    klu.try_init(pattern, Vec::new()).expect("symbolic");
+
+    // Warm both, then interleave.
+    time_one(&mut splice, &entries, &rhs);
+    time_one(&mut klu, &entries, &rhs);
+    let (mut splice_best, mut klu_best) = (f64::INFINITY, f64::INFINITY);
+    (0..rounds).for_each(|round| {
+        if round % 2 == 0 {
+            splice_best = splice_best.min(time_one(&mut splice, &entries, &rhs));
+            klu_best = klu_best.min(time_one(&mut klu, &entries, &rhs));
+        } else {
+            klu_best = klu_best.min(time_one(&mut klu, &entries, &rhs));
+            splice_best = splice_best.min(time_one(&mut splice, &entries, &rhs));
+        }
+    });
     println!(
-        "{label:<18} n={n:<5} splice {splice:8.3} ms   splice-klu {klu:8.3} ms   ratio {:.2}x",
-        splice / klu
+        "{label:<18} n={n:<5} splice {splice_best:8.4} ms   splice-klu {klu_best:8.4} ms   ratio {:.2}x",
+        splice_best / klu_best
     );
 }
 
 /// [Bench] SpliceSolver vs splice-klu on ladder and mesh systems
 ///
 /// **Given** a sparse ladder and a fill-heavy 2D mesh
-/// **When** both solvers run warm repeated solves
-/// **Then** the timings are printed (no assertion - run manually)
+/// **When** both solvers run interleaved warm solves
+/// **Then** the per-solver minima are printed (no assertion - manual)
 #[test]
 #[ignore = "manual benchmark - run with --release --ignored --nocapture"]
 fn splice_klu_bench() {
@@ -95,5 +103,5 @@ fn splice_klu_bench() {
             }
         });
     });
-    compare("mesh", side * side, &mesh, 10);
+    compare("mesh", side * side, &mesh, 20);
 }
