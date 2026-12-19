@@ -1,41 +1,61 @@
 //! KLU-style supernodal sparse LU solver.
 //!
 //! A fully independent second solver: circuit matrices are permuted to
-//! block triangular form ([`btf`]), each block is ordered, and the
-//! factorization is supernodal with threshold partial pivoting.
+//! block triangular form ([`btf`]), each block is ordered ([`amd`]), the
+//! supernodal structure is analyzed ([`symbolic`]) and factored
+//! ([`numeric`]) with threshold partial pivoting.
 //!
-//! The solver is selectable as `splice-klu` once wired through
-//! [`Solvers`](super::Solvers); `SpliceSolver` stays the reference and
-//! default.
+//! The solver is selectable as `splice-klu` through [`Solvers`](super::Solvers);
+//! `SpliceSolver` stays the reference and default.
 //!
-//! Milestone state: the symbolic block triangular form runs in
-//! [`Solver::try_init`]; the per-block ordering and the supernodal numeric
-//! kernel are the next milestones.
+//! Milestone state: the real-valued factorization and solve are in place;
+//! the complex (AC) kernel and the zero-allocation refactorization are the
+//! next milestones of this branch.
 
 pub mod amd;
 pub mod btf;
+pub mod numeric;
 pub mod symbolic;
 
 use super::{Solver, SolverError};
 use crate::spot::{ComplexNumeric, Numeric};
+use numeric::NumericLu;
+use symbolic::Symbolic;
+
+/// Threshold of the partial pivoting (relative to the column maximum).
+const PIVOT_THRESHOLD: Numeric = 1e-3;
 
 /// A KLU-style supernodal sparse LU solver.
 #[derive(Debug, Default)]
 pub struct SpliceKluSolver {
     /// Number of unknowns.
     vars: usize,
+    /// Supernodal symbolic analysis of the real pattern.
+    symbolic: Option<Symbolic>,
+    /// Assembled real matrix entries (row, column, value).
+    real_a: Vec<(usize, usize, Numeric)>,
+    /// Assembled real right-hand side.
+    real_b: Vec<(usize, Numeric)>,
+    /// Assembled complex matrix entries.
+    cplx_a: Vec<(usize, usize, ComplexNumeric)>,
+    /// Assembled complex right-hand side.
+    cplx_b: Vec<(usize, ComplexNumeric)>,
+    /// Last real factorization.
+    factorization: Option<NumericLu>,
+    /// Solution of the last real solve.
+    x: Vec<Numeric>,
 }
 
 impl Solver for SpliceKluSolver {
     fn new(vars: usize) -> Result<Self, SolverError> {
-        Ok(Self { vars })
+        Ok(Self {
+            vars,
+            x: vec![Numeric::default(); vars],
+            ..Self::default()
+        })
     }
 
-    /// Symbolic analysis of the pattern.
-    ///
-    /// Computes the block triangular form of the real pattern. The
-    /// per-block ordering and the supernode partition build on it in the
-    /// next milestones.
+    /// Symbolic analysis of the pattern: BTF, per-block ordering, supernodes.
     fn try_init(
         &mut self,
         a_matrix: Vec<(usize, usize)>,
@@ -54,30 +74,91 @@ impl Solver for SpliceKluSolver {
             symbolic.supernodes.len(),
             symbolic.nnz()
         );
+        self.symbolic = Some(symbolic);
         Ok(())
     }
 
-    fn insert_a(&mut self, _: &(usize, usize, Numeric)) {}
-
-    fn insert_b(&mut self, _: &(usize, Numeric)) {}
-
-    fn insert_cplx_a(&mut self, _: &(usize, usize, ComplexNumeric)) {}
-
-    fn insert_cplx_b(&mut self, _: &(usize, ComplexNumeric)) {}
-
-    /// The supernodal numeric factorization is the next milestone: until it
-    /// lands the solver reports the system as not invertible instead of
-    /// returning a wrong solution.
-    fn solve(&mut self) -> Result<&[Numeric], SolverError> {
-        Err(SolverError::MatrixNonInvertible)
+    fn insert_a(&mut self, entry: &(usize, usize, Numeric)) {
+        self.real_a.push(*entry);
     }
 
-    /// See [`Solver::solve`] - the complex kernel is the same milestone.
+    fn insert_b(&mut self, entry: &(usize, Numeric)) {
+        self.real_b.push(*entry);
+    }
+
+    fn insert_cplx_a(&mut self, entry: &(usize, usize, ComplexNumeric)) {
+        self.cplx_a.push(*entry);
+    }
+
+    fn insert_cplx_b(&mut self, entry: &(usize, ComplexNumeric)) {
+        self.cplx_b.push(*entry);
+    }
+
+    fn solve(&mut self) -> Result<&[Numeric], SolverError> {
+        let Some(symbolic) = &self.symbolic else {
+            return Err(SolverError::MatrixNonInvertible);
+        };
+
+        // Permute the pattern into the solver's ordering.
+        let mut col_pos = vec![0; self.vars];
+        symbolic
+            .col_perm
+            .iter()
+            .enumerate()
+            .for_each(|(new, &old)| col_pos[old] = new);
+        let mut row_pos = vec![0; self.vars];
+        symbolic
+            .row_perm
+            .iter()
+            .enumerate()
+            .for_each(|(new, &old)| row_pos[old] = new);
+        let mut columns: Vec<Vec<(usize, Numeric)>> = vec![Vec::new(); self.vars];
+        self.real_a.iter().for_each(|&(row, col, value)| {
+            columns[col_pos[col]].push((row_pos[row], value));
+        });
+        columns
+            .iter_mut()
+            .for_each(|entries| entries.sort_unstable_by_key(|&(row, _)| row));
+
+        let Some(factorization) = numeric::factorize(symbolic, &columns, PIVOT_THRESHOLD) else {
+            self.clear_values();
+            return Err(SolverError::MatrixNonInvertible);
+        };
+
+        // Right-hand side in the permuted row order, then solve.
+        let mut rhs = vec![Numeric::default(); self.vars];
+        self.real_b
+            .iter()
+            .for_each(|&(row, value)| rhs[row] += value);
+        let mut z: Vec<Numeric> = symbolic.row_perm.iter().map(|&row| rhs[row]).collect();
+        factorization.solve(symbolic, &mut z);
+
+        // Back to the original column order.
+        symbolic
+            .col_perm
+            .iter()
+            .enumerate()
+            .for_each(|(new, &old)| self.x[old] = z[new]);
+
+        self.factorization = Some(factorization);
+        self.clear_values();
+        Ok(&self.x)
+    }
+
+    /// The complex (AC) kernel is a later milestone of this branch.
     fn solve_cplx(&mut self) -> Result<&[ComplexNumeric], SolverError> {
         Err(SolverError::MatrixNonInvertible)
     }
 
-    fn clear_values(&mut self) {}
+    fn clear_values(&mut self) {
+        self.real_a.clear();
+        self.real_b.clear();
+        self.cplx_a.clear();
+        self.cplx_b.clear();
+    }
 
-    fn reset(&mut self) {}
+    fn reset(&mut self) {
+        self.clear_values();
+        self.factorization = None;
+    }
 }
