@@ -345,10 +345,18 @@ panels with threshold pivoting and pivot replay, zero-allocation warm solve,
 CLI wiring and pipeline parity (OP/TRAN/AC within 1e-9 of `FaerSolver`) are
 all in place. Design and benchmarks: `notes/splice-klu-design.md`.
 
-- Benchmark deviation: the fill-heavy mesh is 5-6x faster than
-  `SpliceSolver`, the sparse ladder ~26% slower after flat panel storage
-  (the target was within 10%). The merge waits for either an accepted
-  deviation or further ladder optimization.
+- Benchmark deviation: the fill-heavy mesh is 5-7x faster than
+  `SpliceSolver` and the rd-ladder circuit 1.11x, but a pure tridiagonal
+  chain is ~3x slower (the target was within 10%). The sparsity sweep shows
+  the ratio follows the panel structure: 997 width-1 panels lose (0.38x),
+  a slightly densified ladder wins 3.6x, the mesh peaks at 10x.
+- [ ] **Hybrid width-1 path**: classify chain-like panels from
+  `Supernode::width` in the symbolic stage and run a scalar column kernel
+  for them in `numeric.rs` (direct scatter, one scalar update, pivot,
+  store - no update-list or panel workspace). Then re-run
+  `cargo test --release --lib splice_klu_bench -- --ignored --nocapture`.
+  Either the ladder reaches the 10% bound or the documented deviation is
+  accepted.
 - [ ] **rd-ladder-1k OP does not converge with splice-klu** (2026-12-19):
   the Newton residual decays monotonically but stalls at ~0.46. The
   structure is healthy (3 BTF blocks, 999 supernodes, 3012 stored entries)
