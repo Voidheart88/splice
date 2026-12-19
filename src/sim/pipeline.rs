@@ -13,7 +13,8 @@
 use crate::prelude::*;
 use crate::solver::pipeline::{SolverInput, SolverOutput};
 use crate::solver::{
-    FaerSolver, FaerSparseSolver, NalgebraSolver, RSparseSolver, SpliceKluSolver, SpliceSolver,
+    FaerSolver, FaerSparseSolver, NalgebraSolver, RSparseSolver, SolverSelector, SpliceKluSolver,
+    SpliceSolver,
 };
 
 impl TryFrom<Simulation> for SimulationResults {
@@ -35,6 +36,10 @@ impl TryFrom<Simulation> for SimulationResults {
         }
 
         let solver_type = extract_solver(&mut simulation.options);
+        let solver_type = match solver_type {
+            Solvers::Auto => SolverSelector::for_simulation(&simulation),
+            chosen => chosen,
+        };
         let prepared = PreparedSimulation::try_from(simulation)?;
         let input = SolverInput::from_prepared(prepared);
         let outputs = match solver_type {
@@ -44,6 +49,8 @@ impl TryFrom<Simulation> for SimulationResults {
             Solvers::FaerSparse => run_sim_pipeline::<FaerSparseSolver>(input),
             Solvers::Splice => run_sim_pipeline::<SpliceSolver>(input),
             Solvers::SpliceKlu => run_sim_pipeline::<SpliceKluSolver>(input),
+            // `Auto` was resolved above; the arm keeps the match total.
+            Solvers::Auto => run_sim_pipeline::<SpliceSolver>(input),
         }?;
 
         Ok(outputs.into())

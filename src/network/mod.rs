@@ -13,7 +13,8 @@ use crate::frontends::FrontendError;
 use crate::frontends::serde::{ProcessSerdeElement, SerdeCircuit};
 use crate::prelude::*;
 use crate::solver::{
-    FaerSolver, FaerSparseSolver, NalgebraSolver, RSparseSolver, SpliceKluSolver, SpliceSolver,
+    FaerSolver, FaerSparseSolver, NalgebraSolver, RSparseSolver, SolverSelector, SpliceKluSolver,
+    SpliceSolver,
 };
 
 /// Run a simulation with a specific solver
@@ -92,6 +93,10 @@ fn handle_network_connection(
         Solvers::FaerSparse => run_sim::<FaerSparseSolver>(simulation),
         Solvers::Splice => run_sim::<SpliceSolver>(simulation),
         Solvers::SpliceKlu => run_sim::<SpliceKluSolver>(simulation),
+        Solvers::Auto => match SolverSelector::for_simulation(&simulation) {
+            Solvers::SpliceKlu => run_sim::<SpliceKluSolver>(simulation),
+            _ => run_sim::<SpliceSolver>(simulation),
+        },
     };
 
     let results = match results {

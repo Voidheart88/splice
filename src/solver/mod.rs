@@ -50,6 +50,8 @@ pub enum Solvers {
     Splice,
     /// Supernodal KLU-style sparse LU solver.
     SpliceKlu,
+    /// Picks the solver from the circuit's sparsity pattern.
+    Auto,
 }
 
 impl Solvers {
@@ -62,6 +64,7 @@ impl Solvers {
             Self::FaerSparse => "faer-sparse",
             Self::Splice => "splice",
             Self::SpliceKlu => "splice-klu",
+            Self::Auto => "auto",
         }
     }
 }

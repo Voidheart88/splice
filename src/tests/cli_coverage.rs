@@ -410,6 +410,7 @@ fn test_all_solver_variants() {
         Solvers::FaerSparse,
         Solvers::Splice,
         Solvers::SpliceKlu,
+        Solvers::Auto,
     ];
 
     solvers.iter().for_each(|solver| match solver {
@@ -430,6 +431,9 @@ fn test_all_solver_variants() {
         }
         Solvers::SpliceKlu => {
             // Supernodal KLU arm
+        }
+        Solvers::Auto => {
+            // Automatic selection arm
         }
     });
 }
