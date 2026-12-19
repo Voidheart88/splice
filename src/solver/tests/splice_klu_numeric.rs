@@ -191,17 +191,21 @@ fn tridiagonal_setup(n: usize) -> Setup {
 /// [KLU] Every pivot threshold solves the same system
 #[test]
 fn test_tau_sweep_solutions_agree() {
-    use crate::solver::splice_klu::numeric::factorize;
+    use crate::solver::splice_klu::numeric::{NumericLu, Workspace, factorize_into};
 
     // Given: a diagonally dominant tridiagonal system with x = [1, .., 1]
     let (symbolic, columns, rhs) = tridiagonal_setup(6);
 
     // When/Then: every threshold in the sweep factors and solves it
     [0.0, 1e-3, 1e-2, 0.1, 1.0].iter().for_each(|&tau| {
-        let factorization =
-            factorize(&symbolic, &columns, tau).unwrap_or_else(|| panic!("tau {tau} failed"));
+        let mut out = NumericLu::with_capacity(&symbolic);
+        let mut workspace = Workspace::new(6);
+        assert!(
+            factorize_into(&symbolic, &columns, tau, &mut out, &mut workspace),
+            "tau {tau} failed"
+        );
         let mut x = rhs.clone();
-        factorization.solve(&symbolic, &mut x);
+        out.solve(&symbolic, &mut x, &mut workspace);
         x.iter()
             .for_each(|value| assert!((value - 1.0).abs() < 1e-9, "tau {tau}: x={x:?}"));
     });
@@ -210,23 +214,26 @@ fn test_tau_sweep_solutions_agree() {
 /// [KLU] Refactorization replays the pivots and keeps the solution
 #[test]
 fn test_refactorization_replays_the_pivots() {
-    use crate::solver::splice_klu::numeric::{factorize, refactorize};
+    use crate::solver::splice_klu::numeric::{NumericLu, Workspace, factorize_into};
 
     // Given: the same system, factorized once
     let (symbolic, columns, rhs) = tridiagonal_setup(6);
-    let first = factorize(&symbolic, &columns, 1e-3).expect("factorize");
+    let mut out = NumericLu::with_capacity(&symbolic);
+    let mut workspace = Workspace::new(6);
+    assert!(factorize_into(&symbolic, &columns, 1e-3, &mut out, &mut workspace));
+    let mut first = rhs.clone();
+    out.solve(&symbolic, &mut first, &mut workspace);
 
-    // When: it is refactorized with the cached pivot sequence
-    let second = refactorize(&symbolic, &columns, &first, 1e-3).expect("refactorize");
+    // When: it is refactorized into the same storage (pivot replay)
+    assert!(factorize_into(&symbolic, &columns, 1e-3, &mut out, &mut workspace));
+    let mut second = rhs;
+    out.solve(&symbolic, &mut second, &mut workspace);
 
     // Then: both produce the same solution
-    let mut a = rhs.clone();
-    let mut b = rhs;
-    first.solve(&symbolic, &mut a);
-    second.solve(&symbolic, &mut b);
-    a.iter()
-        .zip(&b)
-        .for_each(|(x, y)| assert!((x - y).abs() < 1e-12, "a={a:?} b={b:?}"));
+    first
+        .iter()
+        .zip(&second)
+        .for_each(|(x, y)| assert!((x - y).abs() < 1e-12, "a={first:?} b={second:?}"));
 }
 
 /// [KLU] Stays exact with a stiff conductance spread

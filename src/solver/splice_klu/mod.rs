@@ -8,9 +8,9 @@
 //! The solver is selectable as `splice-klu` through [`Solvers`](super::Solvers);
 //! `SpliceSolver` stays the reference and default.
 //!
-//! Milestone state: real and complex factorizations/solves are in place;
-//! pivot-replay refactorization, the zero-allocation path and the tau sweep
-//! are the next milestones of this branch.
+//! Every per-solve buffer (columns, permutations, panels, workspace,
+//! right-hand sides) is owned by the solver and reused, so a warm solve
+//! performs no heap allocation.
 
 pub mod amd;
 pub mod btf;
@@ -19,7 +19,7 @@ pub mod symbolic;
 
 use super::{Solver, SolverError};
 use crate::spot::{ComplexNumeric, Numeric};
-use numeric::NumericLu;
+use numeric::{NumericLu, Workspace};
 use symbolic::Symbolic;
 
 /// Threshold of the partial pivoting (relative to the column maximum).
@@ -32,6 +32,10 @@ pub struct SpliceKluSolver {
     vars: usize,
     /// Supernodal symbolic analysis of the pattern.
     symbolic: Option<Symbolic>,
+    /// Original -> permuted column position.
+    col_pos: Vec<usize>,
+    /// Original -> permuted row position.
+    row_pos: Vec<usize>,
     /// Assembled real matrix entries (row, column, value).
     real_a: Vec<(usize, usize, Numeric)>,
     /// Assembled real right-hand side.
@@ -40,10 +44,22 @@ pub struct SpliceKluSolver {
     cplx_a: Vec<(usize, usize, ComplexNumeric)>,
     /// Assembled complex right-hand side.
     cplx_b: Vec<(usize, ComplexNumeric)>,
-    /// Last real factorization.
-    factorization: Option<NumericLu<Numeric>>,
-    /// Last complex factorization.
-    cplx_factorization: Option<NumericLu<ComplexNumeric>>,
+    /// Real matrix in the permuted ordering, column by column.
+    real_columns: Vec<Vec<(usize, Numeric)>>,
+    /// Complex matrix in the permuted ordering.
+    cplx_columns: Vec<Vec<(usize, ComplexNumeric)>>,
+    /// Real LU factors (kept across solves for pivot replay).
+    real_factor: Option<NumericLu<Numeric>>,
+    /// Complex LU factors.
+    cplx_factor: Option<NumericLu<ComplexNumeric>>,
+    /// Real factorization buffers.
+    real_workspace: Workspace<Numeric>,
+    /// Complex factorization buffers.
+    cplx_workspace: Workspace<ComplexNumeric>,
+    /// Real right-hand side in the permuted row order.
+    real_rhs: Vec<Numeric>,
+    /// Complex right-hand side in the permuted row order.
+    cplx_rhs: Vec<ComplexNumeric>,
     /// Solution of the last real solve.
     x: Vec<Numeric>,
     /// Solution of the last complex solve.
@@ -51,22 +67,28 @@ pub struct SpliceKluSolver {
 }
 
 impl SpliceKluSolver {
-    /// Inverse permutations `(column position, row position)` of the
-    /// symbolic ordering.
-    fn positions(&self, symbolic: &Symbolic) -> (Vec<usize>, Vec<usize>) {
-        let mut col_pos = vec![0; self.vars];
-        symbolic
-            .col_perm
-            .iter()
-            .enumerate()
-            .for_each(|(new, &old)| col_pos[old] = new);
-        let mut row_pos = vec![0; self.vars];
-        symbolic
-            .row_perm
-            .iter()
-            .enumerate()
-            .for_each(|(new, &old)| row_pos[old] = new);
-        (col_pos, row_pos)
+    /// Moves the assembled real entries into the permuted column structure.
+    fn assemble_real(&mut self) {
+        let (col_pos, row_pos) = (&self.col_pos, &self.row_pos);
+        self.real_columns.iter_mut().for_each(Vec::clear);
+        self.real_a.iter().for_each(|&(row, col, value)| {
+            self.real_columns[col_pos[col]].push((row_pos[row], value));
+        });
+        self.real_columns
+            .iter_mut()
+            .for_each(|entries| entries.sort_unstable_by_key(|&(row, _)| row));
+    }
+
+    /// Moves the assembled complex entries into the permuted column structure.
+    fn assemble_cplx(&mut self) {
+        let (col_pos, row_pos) = (&self.col_pos, &self.row_pos);
+        self.cplx_columns.iter_mut().for_each(Vec::clear);
+        self.cplx_a.iter().for_each(|&(row, col, value)| {
+            self.cplx_columns[col_pos[col]].push((row_pos[row], value));
+        });
+        self.cplx_columns
+            .iter_mut()
+            .for_each(|entries| entries.sort_unstable_by_key(|&(row, _)| row));
     }
 }
 
@@ -74,6 +96,12 @@ impl Solver for SpliceKluSolver {
     fn new(vars: usize) -> Result<Self, SolverError> {
         Ok(Self {
             vars,
+            col_pos: vec![0; vars],
+            row_pos: vec![0; vars],
+            real_workspace: Workspace::new(vars),
+            cplx_workspace: Workspace::new(vars),
+            real_rhs: vec![Numeric::default(); vars],
+            cplx_rhs: vec![ComplexNumeric::default(); vars],
             x: vec![Numeric::default(); vars],
             cplx_x: vec![ComplexNumeric::default(); vars],
             ..Self::default()
@@ -99,6 +127,21 @@ impl Solver for SpliceKluSolver {
             symbolic.supernodes.len(),
             symbolic.nnz()
         );
+
+        symbolic
+            .col_perm
+            .iter()
+            .enumerate()
+            .for_each(|(new, &old)| self.col_pos[old] = new);
+        symbolic
+            .row_perm
+            .iter()
+            .enumerate()
+            .for_each(|(new, &old)| self.row_pos[old] = new);
+        self.real_columns = vec![Vec::new(); self.vars];
+        self.cplx_columns = vec![Vec::new(); self.vars];
+        self.real_factor = Some(NumericLu::with_capacity(&symbolic));
+        self.cplx_factor = Some(NumericLu::with_capacity(&symbolic));
         self.symbolic = Some(symbolic);
         Ok(())
     }
@@ -120,84 +163,85 @@ impl Solver for SpliceKluSolver {
     }
 
     fn solve(&mut self) -> Result<&[Numeric], SolverError> {
-        let Some(symbolic) = &self.symbolic else {
+        if self.symbolic.is_none() {
             return Err(SolverError::MatrixNonInvertible);
-        };
-        let (col_pos, row_pos) = self.positions(symbolic);
-
-        // Permute the pattern into the solver's ordering.
-        let mut columns: Vec<Vec<(usize, Numeric)>> = vec![Vec::new(); self.vars];
-        self.real_a.iter().for_each(|&(row, col, value)| {
-            columns[col_pos[col]].push((row_pos[row], value));
-        });
-        columns
-            .iter_mut()
-            .for_each(|entries| entries.sort_unstable_by_key(|&(row, _)| row));
-
-        let factorization = None::<&NumericLu<Numeric>>.map_or_else(
-            || numeric::factorize(symbolic, &columns, PIVOT_THRESHOLD),
-            |previous| numeric::refactorize(symbolic, &columns, previous, PIVOT_THRESHOLD),
+        }
+        self.assemble_real();
+        let symbolic = self.symbolic.as_ref().ok_or(SolverError::MatrixNonInvertible)?;
+        let factor = self
+            .real_factor
+            .as_mut()
+            .ok_or(SolverError::MatrixNonInvertible)?;
+        let factored = numeric::factorize_into(
+            symbolic,
+            &self.real_columns,
+            PIVOT_THRESHOLD,
+            factor,
+            &mut self.real_workspace,
         );
-        // A failed factorization leaves its entries to the caller, which
-        // resets before the next assembly (`Solver::solve_system`).
-        let factorization = factorization.ok_or(SolverError::MatrixNonInvertible)?;
+        if !factored {
+            return Err(SolverError::MatrixNonInvertible);
+        }
 
         // Right-hand side in the permuted row order, then solve.
-        let mut rhs = vec![Numeric::default(); self.vars];
+        self.real_rhs
+            .iter_mut()
+            .for_each(|value| *value = Numeric::default());
         self.real_b
             .iter()
-            .for_each(|&(row, value)| rhs[row] += value);
-        let mut z: Vec<Numeric> = symbolic.row_perm.iter().map(|&row| rhs[row]).collect();
-        factorization.solve(symbolic, &mut z);
+            .for_each(|&(row, value)| self.real_rhs[row] += value);
+        self.real_workspace
+            .permute(&mut self.real_rhs, &symbolic.row_perm);
+        factor.solve(symbolic, &mut self.real_rhs, &mut self.real_workspace);
 
         // Back to the original column order.
         symbolic
             .col_perm
             .iter()
             .enumerate()
-            .for_each(|(new, &old)| self.x[old] = z[new]);
+            .for_each(|(new, &old)| self.x[old] = self.real_rhs[new]);
 
-        self.factorization = Some(factorization);
         self.clear_values();
         Ok(&self.x)
     }
 
     fn solve_cplx(&mut self) -> Result<&[ComplexNumeric], SolverError> {
-        let Some(symbolic) = &self.symbolic else {
+        if self.symbolic.is_none() {
             return Err(SolverError::MatrixNonInvertible);
-        };
-        let (col_pos, row_pos) = self.positions(symbolic);
-
-        let mut columns: Vec<Vec<(usize, ComplexNumeric)>> = vec![Vec::new(); self.vars];
-        self.cplx_a.iter().for_each(|&(row, col, value)| {
-            columns[col_pos[col]].push((row_pos[row], value));
-        });
-        columns
-            .iter_mut()
-            .for_each(|entries| entries.sort_unstable_by_key(|&(row, _)| row));
-
-        let factorization = self.cplx_factorization.as_ref().map_or_else(
-            || numeric::factorize(symbolic, &columns, PIVOT_THRESHOLD),
-            |previous| numeric::refactorize(symbolic, &columns, previous, PIVOT_THRESHOLD),
+        }
+        self.assemble_cplx();
+        let symbolic = self.symbolic.as_ref().ok_or(SolverError::MatrixNonInvertible)?;
+        let factor = self
+            .cplx_factor
+            .as_mut()
+            .ok_or(SolverError::MatrixNonInvertible)?;
+        let factored = numeric::factorize_into(
+            symbolic,
+            &self.cplx_columns,
+            PIVOT_THRESHOLD,
+            factor,
+            &mut self.cplx_workspace,
         );
-        // A failed factorization leaves its entries to the caller, which
-        // resets before the next assembly (`Solver::solve_system`).
-        let factorization = factorization.ok_or(SolverError::MatrixNonInvertible)?;
+        if !factored {
+            return Err(SolverError::MatrixNonInvertible);
+        }
 
-        let mut rhs = vec![ComplexNumeric::default(); self.vars];
+        self.cplx_rhs
+            .iter_mut()
+            .for_each(|value| *value = ComplexNumeric::default());
         self.cplx_b
             .iter()
-            .for_each(|&(row, value)| rhs[row] += value);
-        let mut z: Vec<ComplexNumeric> = symbolic.row_perm.iter().map(|&row| rhs[row]).collect();
-        factorization.solve(symbolic, &mut z);
+            .for_each(|&(row, value)| self.cplx_rhs[row] += value);
+        self.cplx_workspace
+            .permute(&mut self.cplx_rhs, &symbolic.row_perm);
+        factor.solve(symbolic, &mut self.cplx_rhs, &mut self.cplx_workspace);
 
         symbolic
             .col_perm
             .iter()
             .enumerate()
-            .for_each(|(new, &old)| self.cplx_x[old] = z[new]);
+            .for_each(|(new, &old)| self.cplx_x[old] = self.cplx_rhs[new]);
 
-        self.cplx_factorization = Some(factorization);
         self.clear_values();
         Ok(&self.cplx_x)
     }
@@ -210,8 +254,7 @@ impl Solver for SpliceKluSolver {
     }
 
     fn reset(&mut self) {
+        // The factorization stays: its pivot sequence is replayed.
         self.clear_values();
-        self.factorization = None;
-        self.cplx_factorization = None;
     }
 }
