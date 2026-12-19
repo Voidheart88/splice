@@ -57,7 +57,9 @@ The mesh and rd-ladder gains come from BLAS-3-style dense panels; the pure chain
 supernodal kernel outweighs the tiny dense blocks - the documented deviation
 (relaxed amalgamation was measured twice - before and after flat panel
 storage - and was worse both times; flat panel storage itself improved the
-ladder substantially). The benchmark interleaves both solvers round by
+ladder substantially). A scalar chain kernel (global-row work array, no
+position map, direct store) brought the ladder to ~0.46x and the mesh to
+~8x. The benchmark interleaves both solvers round by
 round and reports the per-solver minimum, so load spikes do not bias the
 ratio. Reproduce with
 `cargo test --release --lib splice_klu_bench -- --ignored --nocapture`.

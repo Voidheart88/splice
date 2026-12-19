@@ -110,12 +110,17 @@ pub struct Workspace<T> {
     mark: Vec<usize>,
     /// Panels updating the current one.
     updates: Vec<usize>,
+    /// Global-row work array of the chain kernel.
+    chain: Vec<T>,
 }
 
 impl<T> Workspace<T> {
     /// Buffers for `n` unknowns.
     #[must_use]
-    pub fn new(n: usize) -> Self {
+    pub fn new(n: usize) -> Self
+    where
+        T: Default,
+    {
         Self {
             panel: Vec::new(),
             position: vec![usize::MAX; n],
@@ -128,6 +133,7 @@ impl<T> Workspace<T> {
             row_panels: vec![Vec::new(); n],
             mark: vec![usize::MAX; n],
             updates: Vec::new(),
+            chain: std::iter::repeat_with(T::default).take(n).collect(),
         }
     }
 
@@ -187,6 +193,19 @@ pub fn factorize_into<T: Scalar>(
             let width = end - start;
             let rows = &sn.rows;
             let m = rows.len();
+
+            // Updates of the earlier panels sharing a row (collected once).
+            workspace.updates.clear();
+            rows.iter()
+                .for_each(|&row| workspace.collect_updates(row, j));
+            workspace.updates.sort_unstable();
+
+            // Chain-like columns (one column, updated only by one-column
+            // panels) take the scalar kernel.
+            if width == 1 && workspace.updates.iter().all(|&k| is_one_column(symbolic, k)) {
+                return factor_chain_column(j, symbolic, columns, out, workspace, tau);
+            }
+
             rows.iter()
                 .enumerate()
                 .for_each(|(i, &row)| workspace.position[row] = i);
@@ -205,10 +224,6 @@ pub fn factorize_into<T: Scalar>(
             // Updates of the earlier panels sharing a row with this one, in
             // increasing order (the order guarantees the triangular solve
             // sees finished columns).
-            workspace.updates.clear();
-            rows.iter()
-                .for_each(|&row| workspace.collect_updates(row, j));
-            workspace.updates.sort_unstable();
             let mut index = 0;
             while index < workspace.updates.len() {
                 let k = workspace.updates[index];
@@ -605,4 +620,90 @@ fn backward_substitution<T: Scalar>(
                 b[rows[i]] = b[rows[i]] - row_dot(panel, width, i, b, start);
             });
         });
+}
+
+/// True when supernode `k` has a single column.
+fn is_one_column(symbolic: &Symbolic, k: usize) -> bool {
+    let (start, end) = symbolic.supernodes[k].columns;
+    end - start == 1
+}
+
+/// Factors a one-column panel with the scalar chain kernel.
+///
+/// A dedicated work array indexed by global row: the pattern is zeroed and
+/// read directly, updates need no membership test on their target rows (rows
+/// outside the pattern are never read before their next clear), and the
+/// pivoted column is written straight into the flat storage.
+fn factor_chain_column<T: Scalar>(
+    j: usize,
+    symbolic: &Symbolic,
+    columns: &[Vec<(usize, T)>],
+    out: &mut NumericLu<T>,
+    workspace: &mut Workspace<T>,
+    tau: f64,
+) -> bool {
+    let sn = &symbolic.supernodes[j];
+    let (start, _) = sn.columns;
+    let rows = &sn.rows;
+    let m = rows.len();
+    let chain = &mut workspace.chain;
+
+    // Zero the pattern and scatter the column.
+    rows.iter().for_each(|&row| chain[row] = T::default());
+    columns[start].iter().for_each(|&(row, value)| {
+        chain[row] = chain[row] + value;
+    });
+
+    // Updates: U(d, k) is the work value at d once d is reached (increasing
+    // order); d's L column is then spread over its rows.
+    workspace.updates.iter().for_each(|&d| {
+        if rows.binary_search(&d).is_err() {
+            return;
+        }
+        let u = chain[d];
+        let offset = out.offsets[d];
+        symbolic.supernodes[d]
+            .rows
+            .iter()
+            .enumerate()
+            .filter(|&(_, &row)| row > d)
+            .for_each(|(i, &row)| {
+                chain[row] = chain[row] - out.values[offset + i] * u;
+            });
+    });
+
+    // Pivot among the rows from the diagonal down.
+    let diag = rows.partition_point(|&row| row < start);
+    let best = (diag..m)
+        .max_by(|&a, &b| chain[rows[a]].magnitude().total_cmp(&chain[rows[b]].magnitude()))
+        .unwrap_or(diag);
+    let max = chain[rows[best]].magnitude();
+    let pivot_row = if chain[rows[diag]].magnitude() < tau * max {
+        best
+    } else {
+        diag
+    };
+    if pivot_row != diag {
+        // `pinv` is indexed by global row, so the swap exchanges the rows.
+        let (pivot, old) = (rows[pivot_row], rows[diag]);
+        chain.swap(pivot, old);
+        out.pinv.swap(pivot, old);
+    }
+    let pivot = chain[rows[diag]];
+    if pivot == T::default() {
+        return false;
+    }
+    rows[diag + 1..]
+        .iter()
+        .for_each(|&row| chain[row] = chain[row] / pivot);
+
+    // Store the column.
+    rows.iter().for_each(|&row| out.values.push(chain[row]));
+    out.offsets.push(out.values.len());
+    let pivots = &mut out.pivots[j];
+    pivots.clear();
+    pivots.push(pivot_row);
+    rows.iter()
+        .for_each(|&row| workspace.row_panels[row].push(j));
+    true
 }
