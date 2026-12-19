@@ -4,6 +4,11 @@
 //! sizes and sparsities, runs each through the full simulation pipeline
 //! with several solvers and reports the timings. Run with
 //! `cargo test --release --lib monte_carlo_bench -- --ignored --nocapture`.
+//!
+//! `SPLICE_MC_REPORT_DIR` saves the inputs (netlists) and outputs
+//! (`runs.csv`, one row per timed run) under that directory.
+//! `SPLICE_MC_NODES`, `SPLICE_MC_EDGES_PER_10` and `SPLICE_MC_SEEDS`
+//! override the swept grid for quick runs.
 
 use std::collections::BTreeMap;
 use std::time::Instant;
@@ -72,8 +77,46 @@ fn random_netlist(seed: u64, class: Class, nodes: usize, edges: usize) -> String
     lines.join("\n") + "\n"
 }
 
-/// Runs the netlist `repeats` times with one solver, returning the best time.
-fn time_solver(netlist: &str, solver: Solvers, repeats: usize) -> Option<f64> {
+/// One timed solver run.
+struct Run {
+    class: Class,
+    nodes: usize,
+    edges: usize,
+    seed: u64,
+    solver: Solvers,
+    time_ms: f64,
+}
+
+impl Run {
+    /// CSV row: `class,nodes,edges,e_per_n,seed,solver,time_ms`.
+    fn csv_row(&self) -> String {
+        let e_per_n = self.edges as f64 / self.nodes as f64;
+        format!(
+            "{},{},{},{e_per_n:.3},{},{},{:.6}",
+            self.class.name(),
+            self.nodes,
+            self.edges,
+            self.seed,
+            self.solver.name(),
+            self.time_ms
+        )
+    }
+}
+
+/// Parse a comma-separated environment override (default list otherwise).
+fn env_list<T: std::str::FromStr + Clone>(name: &str, default: &[T]) -> Vec<T> {
+    std::env::var(name).map_or_else(
+        |_| default.to_vec(),
+        |raw| {
+            raw.split(',')
+                .filter_map(|item| item.trim().parse().ok())
+                .collect()
+        },
+    )
+}
+
+/// Runs the netlist `repeats` times with one solver, returning every time.
+fn time_solver(netlist: &str, solver: Solvers, repeats: usize) -> Vec<f64> {
     (0..repeats)
         .filter_map(|_| {
             let mut simulation = create_simulation_from_spice(netlist).ok()?;
@@ -83,7 +126,7 @@ fn time_solver(netlist: &str, solver: Solvers, repeats: usize) -> Option<f64> {
             let _ = results.results.len();
             Some(start.elapsed().as_secs_f64() * 1e3)
         })
-        .min_by(|a, b| a.total_cmp(b))
+        .collect()
 }
 
 /// Mean of the samples (NaN when empty).
@@ -115,15 +158,36 @@ fn save_netlist(class: Class, nodes: usize, edges: usize, seed: u64, netlist: &s
 }
 
 /// Measures both solvers on one configuration over several seeds.
-fn measure_config(class: Class, nodes: usize, edges_per_10: usize) -> (f64, f64) {
+///
+/// Every timed run is appended to `runs`; the returned means come from each
+/// run's best time.
+fn measure_config(
+    class: Class,
+    nodes: usize,
+    edges_per_10: usize,
+    seeds: &[u64],
+    runs: &mut Vec<Run>,
+) -> (f64, f64) {
     let edges = nodes * edges_per_10 / 10;
     let mut splice = Vec::new();
     let mut klu = Vec::new();
-    (0..3u64).for_each(|seed| {
+    seeds.iter().for_each(|&seed| {
         let netlist = random_netlist(seed, class, nodes, edges);
         save_netlist(class, nodes, edges, seed, &netlist);
-        splice.extend(time_solver(&netlist, Solvers::Splice, 2));
-        klu.extend(time_solver(&netlist, Solvers::SpliceKlu, 2));
+        [(Solvers::Splice, &mut splice), (Solvers::SpliceKlu, &mut klu)]
+            .into_iter()
+            .for_each(|(solver, samples)| {
+                let times = time_solver(&netlist, solver, 2);
+                runs.extend(times.iter().map(|&time_ms| Run {
+                    class,
+                    nodes,
+                    edges,
+                    seed,
+                    solver,
+                    time_ms,
+                }));
+                samples.extend(times.iter().copied().reduce(f64::min));
+            });
     });
     (mean(&splice), mean(&klu))
 }
@@ -137,25 +201,37 @@ fn measure_config(class: Class, nodes: usize, edges_per_10: usize) -> (f64, f64)
 #[test]
 #[ignore = "manual benchmark - run with --release --ignored --nocapture"]
 fn monte_carlo_bench() {
+    let nodes_list = env_list("SPLICE_MC_NODES", &[50usize, 150, 400]);
+    let edges_list = env_list("SPLICE_MC_EDGES_PER_10", &[15usize, 30, 60]);
+    let seeds = env_list("SPLICE_MC_SEEDS", &[0u64, 1, 2]);
+
+    let mut runs: Vec<Run> = Vec::new();
     let mut wins: BTreeMap<&'static str, usize> = BTreeMap::new();
     println!(
         "{:<10} {:>4} {:>6} {:>12} {:>12} {:>7}",
         "class", "n", "e/n", "splice ms", "splice-klu ms", "ratio"
     );
     Class::ALL.iter().for_each(|&class| {
-        [50usize, 150, 400].iter().for_each(|&nodes| {
-            [15usize, 30, 60].iter().for_each(|&edges_per_10| {
-                let winner = report_config(class, nodes, edges_per_10);
+        nodes_list.iter().for_each(|&nodes| {
+            edges_list.iter().for_each(|&edges_per_10| {
+                let winner = report_config(class, nodes, edges_per_10, &seeds, &mut runs);
                 *wins.entry(winner).or_insert(0) += 1;
             });
         });
     });
     println!("wins: {wins:?}");
+    write_runs(&runs);
 }
 
 /// Measures one configuration, prints it and returns the winning solver.
-fn report_config(class: Class, nodes: usize, edges_per_10: usize) -> &'static str {
-    let (splice, klu) = measure_config(class, nodes, edges_per_10);
+fn report_config(
+    class: Class,
+    nodes: usize,
+    edges_per_10: usize,
+    seeds: &[u64],
+    runs: &mut Vec<Run>,
+) -> &'static str {
+    let (splice, klu) = measure_config(class, nodes, edges_per_10, seeds, runs);
     let winner = if splice <= klu { "splice" } else { "splice-klu" };
     println!(
         "{:<10} {:>4} {:>6.1} {splice:>12.3} {klu:>12.3} {:>7.2}",
@@ -165,4 +241,19 @@ fn report_config(class: Class, nodes: usize, edges_per_10: usize) -> &'static st
         splice / klu
     );
     winner
+}
+
+/// Write every timed run as CSV when `SPLICE_MC_REPORT_DIR` is set.
+fn write_runs(runs: &[Run]) {
+    let Some(dir) = std::env::var_os("SPLICE_MC_REPORT_DIR") else {
+        return;
+    };
+    let path = std::path::Path::new(&dir).join("runs.csv");
+    let mut csv = String::from("class,nodes,edges,e_per_n,seed,solver,time_ms\n");
+    runs.iter().for_each(|run| {
+        csv.push_str(&run.csv_row());
+        csv.push('\n');
+    });
+    std::fs::write(&path, csv).expect("write runs csv");
+    println!("runs written: {}", path.display());
 }
