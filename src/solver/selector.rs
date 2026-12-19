@@ -46,21 +46,32 @@ impl SolverSelector {
     /// The supernodal solver wins when the analysis produces panels wider
     /// than a chain or dense columns; the column kernel wins on near-pure
     /// width-1 chains. The thresholds come from the measured sparsity sweep
-    /// (`splice_klu_bench`) and are heuristic.
+    /// (`splice_klu_bench`) and are heuristic. The choice is logged at info
+    /// level.
     #[must_use]
     pub fn choose(n: usize, columns: &[Vec<usize>]) -> Solvers {
-        if n == 0 {
-            return Solvers::Splice;
-        }
-        let btf = btf::block_triangular_form(n, columns);
-        let orderings = amd::block_orderings(&btf, columns);
-        let analysis = symbolic::analyze(n, columns, &btf, &orderings);
-        let mean_width = n as Numeric / analysis.supernodes.len().max(1) as Numeric;
-        let nnz_per_column = analysis.nnz() as Numeric / n as Numeric;
-        if nnz_per_column > 5.0 || mean_width >= 1.4 {
-            Solvers::SpliceKlu
-        } else {
+        let choice = if n == 0 {
             Solvers::Splice
-        }
+        } else {
+            let btf = btf::block_triangular_form(n, columns);
+            let orderings = amd::block_orderings(&btf, columns);
+            let analysis = symbolic::analyze(n, columns, &btf, &orderings);
+            let mean_width = n as Numeric / analysis.supernodes.len().max(1) as Numeric;
+            let nnz_per_column = analysis.nnz() as Numeric / n as Numeric;
+            log::info!(
+                "auto solver: {} variables, {} supernode(s), {} stored entries \
+                 (mean width {mean_width:.2}, {nnz_per_column:.2} nnz/column)",
+                n,
+                analysis.supernodes.len(),
+                analysis.nnz()
+            );
+            if nnz_per_column > 5.0 || mean_width >= 1.4 {
+                Solvers::SpliceKlu
+            } else {
+                Solvers::Splice
+            }
+        };
+        log::info!("auto solver: selected {}", choice.name());
+        choice
     }
 }

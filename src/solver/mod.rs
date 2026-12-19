@@ -46,11 +46,11 @@ pub enum Solvers {
     Faer,
     FaerSparse,
     /// Allocation-free in-house sparse LU solver.
-    #[default]
     Splice,
     /// Supernodal KLU-style sparse LU solver.
     SpliceKlu,
     /// Picks the solver from the circuit's sparsity pattern.
+    #[default]
     Auto,
 }
 

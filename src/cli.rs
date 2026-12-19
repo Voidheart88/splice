@@ -25,7 +25,7 @@ pub struct Cli {
     pub frontend: Frontends,
 
     /// Linear solver backend
-    #[arg(short, long, default_value = "splice", global = true)]
+    #[arg(short, long, default_value = "auto", global = true)]
     pub solver: Solvers,
 
     /// Log verbosity level (default: info on a terminal, error when piped)
