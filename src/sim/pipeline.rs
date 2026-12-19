@@ -12,7 +12,9 @@
 
 use crate::prelude::*;
 use crate::solver::pipeline::{SolverInput, SolverOutput};
-use crate::solver::{FaerSolver, FaerSparseSolver, NalgebraSolver, RSparseSolver, SpliceSolver};
+use crate::solver::{
+    FaerSolver, FaerSparseSolver, NalgebraSolver, RSparseSolver, SpliceKluSolver, SpliceSolver,
+};
 
 impl TryFrom<Simulation> for SimulationResults {
     type Error = SimulatorError;
@@ -41,6 +43,7 @@ impl TryFrom<Simulation> for SimulationResults {
             Solvers::Faer => run_sim_pipeline::<FaerSolver>(input),
             Solvers::FaerSparse => run_sim_pipeline::<FaerSparseSolver>(input),
             Solvers::Splice => run_sim_pipeline::<SpliceSolver>(input),
+            Solvers::SpliceKlu => run_sim_pipeline::<SpliceKluSolver>(input),
         }?;
 
         Ok(outputs.into())

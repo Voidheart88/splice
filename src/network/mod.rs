@@ -12,7 +12,9 @@ use log::{error, info};
 use crate::frontends::FrontendError;
 use crate::frontends::serde::{ProcessSerdeElement, SerdeCircuit};
 use crate::prelude::*;
-use crate::solver::{FaerSolver, FaerSparseSolver, NalgebraSolver, RSparseSolver, SpliceSolver};
+use crate::solver::{
+    FaerSolver, FaerSparseSolver, NalgebraSolver, RSparseSolver, SpliceKluSolver, SpliceSolver,
+};
 
 /// Run a simulation with a specific solver
 fn run_sim<T: Solver>(sim: Simulation) -> Result<SimulationResults, SimulatorError> {
@@ -89,6 +91,7 @@ fn handle_network_connection(
         Solvers::Faer => run_sim::<FaerSolver>(simulation),
         Solvers::FaerSparse => run_sim::<FaerSparseSolver>(simulation),
         Solvers::Splice => run_sim::<SpliceSolver>(simulation),
+        Solvers::SpliceKlu => run_sim::<SpliceKluSolver>(simulation),
     };
 
     let results = match results {
