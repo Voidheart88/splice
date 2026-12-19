@@ -75,3 +75,22 @@ a tridiagonal system and a stiff-conductance MNA system.
   pass through the supernodal panels like any other block.
 - The complex path reuses the real pivot sequence per solve type (the real
   and complex factorizations keep separate caches).
+
+## Planned: run-based column kernel (the chain case)
+
+Two attempts at reordering the width-1 work *inside* the panel loop
+measured slower (0.19x vs 0.42x of the reference), so the next attempt must
+be a self-contained column algorithm over chain runs:
+
+1. **Detect runs** in the symbolic stage: maximal ranges of consecutive
+   supernodes with width 1 and a chain dependency (`lower[k] = {k+1}`).
+2. **Own work array**: a dense scatter buffer of the run's union rows plus
+   a position map, sized once from the symbolic analysis.
+3. **GP-style phases per run**: scatter `A(:,k)`; for each earlier panel
+   `d` sharing a row, solve `U(d,k)` from the diagonal then apply
+   `L(:,d) * U(d,k)`; pivot; store into the flat L/U storage.
+4. **Mixed-width dispatch**: updates from wider panels go through the
+   generic `apply_update` (the earlier panic came from routing them through
+   the width-1 kernel).
+5. **Accept** only if the interleaved benchmark shows the pure ladder at
+   <=1.10x of `SpliceSolver` with the mesh unchanged (5x or better).
