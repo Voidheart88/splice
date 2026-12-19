@@ -64,7 +64,7 @@ fn test_klu_matches_faer_on_tridiagonal() {
     use crate::spot::Numeric;
 
     // Given: a diagonally dominant tridiagonal system
-    let n = 6usize;
+    let n = 100usize;
     let mut entries: Vec<(usize, usize, Numeric)> = Vec::new();
     (0..n).for_each(|i| {
         entries.push((i, i, 4.0));
@@ -279,4 +279,63 @@ fn test_klu_stiff_conductance() {
     residual
         .iter()
         .for_each(|r| assert!(r.abs() < 1e-9, "residual {residual:?} x={x:?}"));
+}
+
+/// [KLU] Solves disconnected blocks independently
+#[test]
+fn test_klu_solves_disconnected_blocks() {
+    // Given: two disconnected 2x2 systems [[2,1],[1,2]] with b = [3,3],
+    // so x = [1,1] in each block.
+    let entries = [
+        (0usize, 0usize, 2.0),
+        (0, 1, 1.0),
+        (1, 0, 1.0),
+        (1, 1, 2.0),
+        (2, 2, 2.0),
+        (2, 3, 1.0),
+        (3, 2, 1.0),
+        (3, 3, 2.0),
+    ];
+    let mut solver = SpliceKluSolver::new(4).expect("solver");
+    let pattern: Vec<(usize, usize)> = entries.iter().map(|&(row, col, _)| (row, col)).collect();
+    solver.try_init(pattern, Vec::new()).expect("symbolic");
+    entries.iter().for_each(|&entry| solver.insert_a(&entry));
+    (0..4).for_each(|row| solver.insert_b(&(row, 3.0)));
+
+    // When: the system is solved
+    let x = solver.solve().expect("solve").to_vec();
+
+    // Then: every entry is one
+    x.iter()
+        .for_each(|value| assert!((value - 1.0).abs() < 1e-12, "x={x:?}"));
+}
+
+/// [KLU] The residual stays tiny at 1000 unknowns
+#[test]
+fn test_klu_residual_at_scale() {
+    use crate::solver::splice_klu::numeric::{NumericLu, Workspace, factorize_into};
+    use crate::spot::Numeric;
+
+    // Given: a 1000-node tridiagonal system
+    let n = 1000usize;
+    let (symbolic, columns, rhs) = tridiagonal_setup(n);
+
+    // When: it is factorized and solved
+    let mut out = NumericLu::with_capacity(&symbolic);
+    let mut workspace = Workspace::new(n);
+    assert!(factorize_into(&symbolic, &columns, 1e-3, &mut out, &mut workspace));
+    let mut x = rhs.clone();
+    out.solve(&symbolic, &mut x, &mut workspace);
+
+    // Then: every equation is satisfied (residual of the permuted system)
+    let residual: Vec<Numeric> = columns
+        .iter()
+        .enumerate()
+        .map(|(col, entries)| {
+            entries.iter().map(|&(row, value)| value * x[row]).sum::<Numeric>()
+                - rhs[col]
+        })
+        .collect();
+    let norm = residual.iter().map(|value| value * value).sum::<Numeric>().sqrt();
+    assert!(norm < 1e-9, "residual norm {norm}");
 }
