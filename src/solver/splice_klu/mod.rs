@@ -12,6 +12,7 @@
 //! [`Solver::try_init`]; the per-block ordering and the supernodal numeric
 //! kernel are the next milestones.
 
+pub mod amd;
 pub mod btf;
 
 use super::{Solver, SolverError};
@@ -44,7 +45,12 @@ impl Solver for SpliceKluSolver {
             .iter()
             .for_each(|&(row, col)| columns[col].push(row));
         let btf = btf::block_triangular_form(self.vars, &columns);
-        log::debug!("splice-klu: {} block(s) in the triangular form", btf.block_count());
+        let orderings = amd::block_orderings(&btf, &columns);
+        log::debug!(
+            "splice-klu: {} block(s), ordering sizes {:?}",
+            btf.block_count(),
+            orderings.iter().map(Vec::len).collect::<Vec<_>>()
+        );
         Ok(())
     }
 

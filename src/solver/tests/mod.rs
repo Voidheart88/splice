@@ -10,6 +10,7 @@ mod reproduced_failures;
 mod rsparse;
 mod selector;
 mod solver_stability_analysis;
+mod splice_klu_amd;
 mod splice_klu_btf;
 mod splice_solver;
 mod splice_solver_alloc;
