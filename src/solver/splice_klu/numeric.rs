@@ -217,16 +217,23 @@ pub fn factorize_into<T: Scalar>(
             }
 
             // Diagonal block LU with threshold partial pivoting.
-            workspace.diagonal.clear();
-            workspace.diagonal.extend(
-                (start..end).map(|col| rows.partition_point(|&row| row < col)),
-            );
             let preferred = out
                 .pivots
                 .get(j)
                 .map(Vec::as_slice)
                 .filter(|pivots| !pivots.is_empty());
-            if !pivot_and_eliminate(workspace, width, &mut out.pinv, tau, preferred) {
+            workspace.chosen.clear();
+            let factored = if width == 1 {
+                // One-column fast path: no diagonal table, scalar pivot.
+                let diag = rows.partition_point(|&row| row < start);
+                let replayed = preferred.and_then(<[usize]>::first).copied();
+                factor_single_column(workspace, m, diag, &mut out.pinv, tau, replayed)
+            } else {
+                workspace.diagonal.clear();
+                workspace.diagonal.extend(diagonal_positions(rows, start, end));
+                pivot_and_eliminate(workspace, width, &mut out.pinv, tau, preferred)
+            };
+            if !factored {
                 return false;
             }
 
@@ -279,6 +286,22 @@ fn apply_update<T: Scalar>(
     let panel_k = &values[offsets[k]..offsets[k + 1]];
     let rows_j = &symbolic.supernodes[j].rows;
 
+    // Fast path: a one-column `k` has a unit 1x1 diagonal block, so no
+    // workspace is needed - U is the panel value at `k_start` and L is the
+    // single stored column.
+    if width_k == 1 {
+        update_from_column(
+            panel_k,
+            rows_k,
+            k_start,
+            rows_j,
+            &workspace.position,
+            &mut workspace.panel,
+            width,
+        );
+        return;
+    }
+
     rows_k
         .iter()
         .enumerate()
@@ -330,6 +353,81 @@ fn apply_update<T: Scalar>(
             workspace.panel[i_j * width + jj] = workspace.panel[i_j * width + jj] - update;
         });
     });
+}
+
+/// Fast update from a one-column panel: `U` is the panel value at `k_start`
+/// (unit diagonal), spread over the shared rows below it.
+fn update_from_column<T: Scalar>(
+    panel_k: &[T],
+    rows_k: &[usize],
+    k_start: usize,
+    rows_j: &[usize],
+    position: &[usize],
+    panel: &mut [T],
+    width: usize,
+) {
+    // U(k_start, :) exists only when the diagonal row belongs to j.
+    let i_u = position[k_start];
+    if i_u >= rows_j.len() || rows_j[i_u] != k_start {
+        return;
+    }
+    rows_k.iter().enumerate().for_each(|(i_k, &row)| {
+        if row <= k_start {
+            return;
+        }
+        let i_j = position[row];
+        if i_j >= rows_j.len() || rows_j[i_j] != row {
+            return;
+        }
+        let l = panel_k[i_k];
+        (0..width).for_each(|jj| {
+            panel[i_j * width + jj] = panel[i_j * width + jj] - l * panel[i_u * width + jj];
+        });
+    });
+}
+
+/// Positions of the diagonal columns `[start, end)` within the sorted rows.
+fn diagonal_positions(rows: &[usize], start: usize, end: usize) -> impl Iterator<Item = usize> + '_ {
+    (start..end).map(move |col| rows.partition_point(|&row| row < col))
+}
+
+/// Pivots and eliminates a one-column panel; records the pivot row.
+///
+/// `false` on a zero pivot.
+fn factor_single_column<T: Scalar>(
+    workspace: &mut Workspace<T>,
+    m: usize,
+    start: usize,
+    pinv: &mut [usize],
+    tau: f64,
+    preferred: Option<usize>,
+) -> bool {
+    let panel = &mut workspace.panel;
+    let max_row = (start..m)
+        .max_by(|&a, &b| {
+            magnitude(panel, 1, a, 0).total_cmp(&magnitude(panel, 1, b, 0))
+        })
+        .unwrap_or(start);
+    let max = magnitude(panel, 1, max_row, 0);
+    // Replay a cached pivot when it is still stable, else take the maximum.
+    let best = preferred.map_or(max_row, |row| {
+        if row >= start && magnitude(panel, 1, row, 0) >= tau * max {
+            row
+        } else {
+            max_row
+        }
+    });
+    if best != start {
+        panel.swap(start, best);
+        pinv.swap(start, best);
+    }
+    workspace.chosen.push(best);
+    let pivot = panel[start];
+    if pivot == T::default() {
+        return false;
+    }
+    (start + 1..m).for_each(|row| panel[row] = panel[row] / pivot);
+    true
 }
 
 /// LU-factors the diagonal block of the panel with threshold partial
