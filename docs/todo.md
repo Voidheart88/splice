@@ -474,6 +474,13 @@ analysis method actually dispatches each stamp.
 These were inline FIXME/TODO comments in the source; `scripts/ci.py` now
 rejects new markers, so open work is tracked here instead.
 
+- [ ] **Resumable Monte Carlo runs** - `monte_carlo_bench` accumulates every
+  run in memory and appends `runs.csv`/`failures.csv` only at the end, so any
+  stop (machine restart, cancelled job, thermal throttling) loses the whole
+  batch; it happened on 2026-12-20 with 494/509 circuits done. Flush the CSVs
+  per circuit (or per solver run) and skip netlists already recorded (by seed)
+  or already in the `Done/` folder, so an interrupted benchmark resumes where
+  it stopped instead of starting over.
 - [ ] **DeviceState for iteration memory** - idea: an explicit per-element
   state owned by the `Simulator` (`Vec<DeviceState>` sized in `try_init`, no
   hot-loop allocation) holding the previous junction voltages (for SPICE-style
