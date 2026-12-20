@@ -373,6 +373,34 @@ all in place. Design and benchmarks: `notes/splice-klu-design.md`.
   followed by the same command for `monte_carlo_bench`; the logged rows land
   in `reports/monte-carlo/failures.csv`.
 
+## Backend robustness & selection (2026-12-20)
+
+The Monte Carlo batches show many non-converging runs, and often only one backend
+fails on a circuit - a comparison opportunity for the backend choice.
+
+Observed data (`reports/monte-carlo/failures.csv`, kept netlists in the queue):
+
+- All failures are `The Simulation did not converge after 1000 steps
+  (abstol=0.000001)` on random nonlinear/reactive circuits.
+- Batch of 100: 20 failed runs over 9 netlists - `splice` failed on 4,
+  `splice-klu` on 6, and one circuit (n=113) failed for both. The later batch
+  had 48 of 494 circuits with at least one failure.
+- On most failing circuits the *other* backend converges, so the failure is
+  solver-dependent, not a bad MNA system.
+
+- [ ] Investigate the failure mode: is it Newton divergence, a limit cycle, or
+  an over-tight `abstol`/`reltol`? Use `SPLICE_PROFILE_NEWTON=1` with the
+  `profiling` feature on the smallest kept netlists and compare the residual
+  history of both backends.
+- [ ] Use the asymmetry: retry a failed solve with the other backend (or
+  warm-start it from the successful backend's last iterate) and log which
+  backend rescued the circuit.
+- [ ] Feed the outcome into the solver choice: extend `SolverSelector` with
+  convergence statistics per circuit shape, not only sparsity structure.
+- [ ] Consider junction limiting (`pnjlim`) and gmin/source stepping as the
+  structural fix if the residual analysis points at the Newton path rather
+  than the linear solver.
+
 ## Device Bugs Found by Example Netlists (2026-12-17)
 
 Netlists from the ngspice examples exposed these; each was reproduced with a
