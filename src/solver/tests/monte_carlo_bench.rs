@@ -3,8 +3,10 @@
 //! Reads the netlists written by `monte_carlo_generate` from
 //! `SPLICE_MC_INPUT_DIR` (default: `SPLICE_MC_REPORT_DIR`, itself defaulting
 //! to `reports/monte-carlo`), runs each through the full simulation pipeline
-//! with both in-house solvers and appends the timings to `runs.csv` (failed
-//! runs go to `failures.csv`) in the report dir.
+//! with both in-house solvers and appends to the report dir: `runs.csv` (one
+//! row per successful timed run), `points.csv` (the solution point count of
+//! each run - timesteps for TRAN, frequency points for AC - the runtime
+//! normalizer) and `failures.csv` (one row per failed run with its error).
 //!
 //! Run with
 //! `cargo test --release --lib monte_carlo_bench -- --ignored --nocapture`.
@@ -16,6 +18,7 @@ use std::time::Instant;
 use super::monte_carlo_common::{Class, Config, parse_name};
 use crate::frontends::create_simulation_from_spice;
 use crate::sim::options::SimulationOption;
+use crate::sim::simulation_result::{Sim, SimulationResults};
 use crate::solver::Solvers;
 
 /// One generated circuit of the batch.
@@ -34,6 +37,9 @@ struct Run {
     seed: u64,
     solver: Solvers,
     time_ms: f64,
+    /// Solution points of the analysis (timesteps for TRAN, frequencies for AC,
+    /// sweep points for DC, 1 for OP) - the normalizer for the time.
+    points: usize,
 }
 
 impl Run {
@@ -48,6 +54,20 @@ impl Run {
             self.seed,
             self.solver.name(),
             self.time_ms
+        )
+    }
+
+    /// CSV row: `class,nodes,edges,e_per_n,seed,solver,points`.
+    fn points_row(&self) -> String {
+        let e_per_n = self.edges as f64 / self.nodes as f64;
+        format!(
+            "{},{},{},{e_per_n:.3},{},{},{}",
+            self.class.name(),
+            self.nodes,
+            self.edges,
+            self.seed,
+            self.solver.name(),
+            self.points
         )
     }
 }
@@ -90,27 +110,44 @@ impl Failure {
     }
 }
 
-/// One timed run; returns the elapsed milliseconds or the error message.
-fn time_once(netlist: &str, solver: Solvers) -> Result<f64, String> {
+/// Number of solution points of a result.
+///
+/// TRAN counts timesteps, AC frequency points, DC sweep points, OP one point.
+/// Dividing the runtime by it makes runs of different analyses comparable.
+fn data_points(results: &SimulationResults) -> usize {
+    results
+        .results
+        .iter()
+        .map(|sim| match sim {
+            Sim::Op(_) => 1,
+            Sim::Dc(dc) => dc.steps.len(),
+            Sim::Tran(points) => points.len(),
+            Sim::Ac(points) => points.len(),
+        })
+        .sum()
+}
+
+/// One timed run; returns the elapsed milliseconds and the data point count,
+/// or the error message.
+fn time_once(netlist: &str, solver: Solvers) -> Result<(f64, usize), String> {
     let mut simulation =
         create_simulation_from_spice(netlist).map_err(|error| format!("parse: {error}"))?;
     simulation.options.push(SimulationOption::Solver(solver));
     let start = Instant::now();
-    let results =
-        crate::SimulationResults::try_from(simulation).map_err(|error| error.to_string())?;
-    let _ = results.results.len();
-    Ok(start.elapsed().as_secs_f64() * 1e3)
+    let results = SimulationResults::try_from(simulation).map_err(|error| error.to_string())?;
+    let time_ms = start.elapsed().as_secs_f64() * 1e3;
+    Ok((time_ms, data_points(&results)))
 }
 
 /// Runs one batch circuit `repeats` times with one solver, returning every
-/// time. Failed runs are pushed to `failures` instead of being dropped.
+/// time and point count. Failed runs are pushed to `failures`.
 fn time_solver(
     entry: &BatchEntry,
     solver: Solvers,
     repeats: usize,
     failures: &mut Vec<Failure>,
-) -> Vec<f64> {
-    let outcomes: Vec<Result<f64, String>> = (0..repeats)
+) -> Vec<(f64, usize)> {
+    let outcomes: Vec<Result<(f64, usize), String>> = (0..repeats)
         .map(|_| time_once(&entry.netlist, solver))
         .collect();
     outcomes
@@ -176,15 +213,16 @@ fn measure_config(
         .into_iter()
         .for_each(|(solver, samples)| {
             let times = time_solver(entry, solver, 2, failures);
-            runs.extend(times.iter().map(|&time_ms| Run {
+            runs.extend(times.iter().map(|&(time_ms, points)| Run {
                 class: entry.class,
                 nodes: entry.config.nodes,
                 edges: entry.config.edges,
                 seed: entry.seed,
                 solver,
                 time_ms,
+                points,
             }));
-            samples.extend(times);
+            samples.extend(times.iter().map(|&(time_ms, _)| time_ms));
         });
     (mean(&splice), mean(&klu))
 }
@@ -259,57 +297,67 @@ fn monte_carlo_bench() {
     println!("failures: {}", failures.len());
     failures.iter().for_each(print_failure);
     write_runs(&report_dir, &runs);
+    write_points(&report_dir, &runs);
     write_failures(&report_dir, &failures);
 }
 
-/// Append every timed run to `runs.csv` in `dir`.
-///
-/// The header is written only for a new (or empty) file, so repeated runs
-/// accumulate into one dataset.
-fn write_runs(dir: &str, runs: &[Run]) {
+/// Append rows to `name` in `dir`, writing `header` only for a new file.
+fn append_csv(dir: &str, name: &str, header: &str, rows: &[String]) {
     use std::io::Write;
 
-    let path = Path::new(dir).join("runs.csv");
+    if rows.is_empty() {
+        return;
+    }
+    let path = Path::new(dir).join(name);
     let fresh = std::fs::metadata(&path).map_or(true, |meta| meta.len() == 0);
     let mut csv = String::new();
     if fresh {
-        csv.push_str("class,nodes,edges,e_per_n,seed,solver,time_ms\n");
+        csv.push_str(header);
+        csv.push('\n');
     }
-    runs.iter().for_each(|run| {
-        csv.push_str(&run.csv_row());
+    rows.iter().for_each(|row| {
+        csv.push_str(row);
         csv.push('\n');
     });
     let mut file = std::fs::OpenOptions::new()
         .create(true)
         .append(true)
         .open(&path)
-        .expect("open runs csv");
-    file.write_all(csv.as_bytes()).expect("append runs csv");
-    println!("runs appended: {}", path.display());
+        .expect("open csv");
+    file.write_all(csv.as_bytes()).expect("append csv");
+    println!("appended: {}", path.display());
+}
+
+/// Append every timed run to `runs.csv` in `dir`.
+fn write_runs(dir: &str, runs: &[Run]) {
+    let rows: Vec<String> = runs.iter().map(Run::csv_row).collect();
+    append_csv(
+        dir,
+        "runs.csv",
+        "class,nodes,edges,e_per_n,seed,solver,time_ms",
+        &rows,
+    );
+}
+
+/// Append the solution point count of every timed run to `points.csv` in
+/// `dir` - the normalizer for the runtime (timesteps, frequency points, ...).
+fn write_points(dir: &str, runs: &[Run]) {
+    let rows: Vec<String> = runs.iter().map(Run::points_row).collect();
+    append_csv(
+        dir,
+        "points.csv",
+        "class,nodes,edges,e_per_n,seed,solver,points",
+        &rows,
+    );
 }
 
 /// Append every failed run to `failures.csv` in `dir`.
 fn write_failures(dir: &str, failures: &[Failure]) {
-    use std::io::Write;
-
-    if failures.is_empty() {
-        return;
-    }
-    let path = Path::new(dir).join("failures.csv");
-    let fresh = std::fs::metadata(&path).map_or(true, |meta| meta.len() == 0);
-    let mut csv = String::new();
-    if fresh {
-        csv.push_str("class,nodes,edges,e_per_n,seed,solver,error\n");
-    }
-    failures.iter().for_each(|failure| {
-        csv.push_str(&failure.csv_row());
-        csv.push('\n');
-    });
-    let mut file = std::fs::OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(&path)
-        .expect("open failures csv");
-    file.write_all(csv.as_bytes()).expect("append failures csv");
-    println!("failures appended: {}", path.display());
+    let rows: Vec<String> = failures.iter().map(Failure::csv_row).collect();
+    append_csv(
+        dir,
+        "failures.csv",
+        "class,nodes,edges,e_per_n,seed,solver,error",
+        &rows,
+    );
 }
