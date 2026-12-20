@@ -13,11 +13,13 @@ pub enum Class {
     Linear,
     Nonlinear,
     Reactive,
+    /// Resistors, diodes and capacitors with a transient analysis.
+    Mixed,
 }
 
 impl Class {
     /// Every class.
-    pub const ALL: [Self; 3] = [Self::Linear, Self::Nonlinear, Self::Reactive];
+    pub const ALL: [Self; 4] = [Self::Linear, Self::Nonlinear, Self::Reactive, Self::Mixed];
 
     /// Display name.
     pub const fn name(self) -> &'static str {
@@ -25,6 +27,7 @@ impl Class {
             Self::Linear => "linear",
             Self::Nonlinear => "nonlinear",
             Self::Reactive => "reactive",
+            Self::Mixed => "mixed",
         }
     }
 
@@ -116,11 +119,14 @@ pub fn random_netlist(seed: u64, class: Class, nodes: usize, edges: usize) -> St
             Class::Nonlinear => format!("R{edge} {a} {b} {value}"),
             Class::Reactive if roll < 4 => format!("C{edge} {a} {b} 1n"),
             Class::Reactive => format!("R{edge} {a} {b} {value}"),
+            Class::Mixed if roll < 2 => format!("D{edge} {a} {b} DMOD"),
+            Class::Mixed if roll < 5 => format!("C{edge} {a} {b} 1n"),
+            Class::Mixed => format!("R{edge} {a} {b} {value}"),
         };
         lines.push(element);
     });
     lines.push(match class {
-        Class::Reactive => ".tran 1u 20u".to_string(),
+        Class::Reactive | Class::Mixed => ".tran 1u 20u".to_string(),
         Class::Linear | Class::Nonlinear => ".op".to_string(),
     });
     lines.join("\n") + "\n"
