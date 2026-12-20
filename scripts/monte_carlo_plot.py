@@ -27,6 +27,11 @@ def parse_args():
     parser.add_argument(
         "-o", "--output", type=Path, help="output HTML (default: next to the CSV)"
     )
+    parser.add_argument(
+        "--convergence",
+        action="store_true",
+        help="plot where runs did not converge (X = n, Y = e/n) instead of the 3D time view",
+    )
     return parser.parse_args()
 
 
@@ -69,11 +74,101 @@ def add_3d(fig, rows, classes, solvers):
             )
 
 
+def load_failures(path):
+    """Read the failures CSV (empty when it does not exist)."""
+    if not path.exists():
+        return []
+    with path.open(newline="") as handle:
+        rows = list(csv.DictReader(handle))
+    for row in rows:
+        row["nodes"] = int(row["nodes"])
+        row["e_per_n"] = float(row["e_per_n"])
+    return rows
+
+
+def convergence_figure(rows, failures):
+    """X = n, Y = e/n; green circle = converged, red X = did not converge.
+
+    One toggleable series per class x solver, matching the 3D view's names.
+    """
+    # The same circuit/solver is retried on repeats - show it once.
+    seen = set()
+    unique = []
+    for failure in failures:
+        key = (
+            failure["class"],
+            failure["nodes"],
+            failure["edges"],
+            failure["seed"],
+            failure["solver"],
+        )
+        if key not in seen:
+            seen.add(key)
+            unique.append(failure)
+
+    classes = [c for c in CLASS_ORDER if any(r["class"] == c for r in rows + unique)]
+    solvers = [s for s in SOLVER_SYMBOLS if any(r["solver"] == s for r in rows + unique)]
+
+    fig = go.Figure()
+    for cls in classes:
+        for solver in solvers:
+            ok = [r for r in rows if r["class"] == cls and r["solver"] == solver]
+            bad = [f for f in unique if f["class"] == cls and f["solver"] == solver]
+            if not ok and not bad:
+                continue
+            points = [(p, True) for p in ok] + [(p, False) for p in bad]
+            fig.add_trace(
+                go.Scatter(
+                    x=[p["nodes"] for p, _ in points],
+                    y=[p["e_per_n"] for p, _ in points],
+                    mode="markers",
+                    name=f"{cls}_{solver}",
+                    legendgroup=f"{cls}_{solver}",
+                    marker={
+                        "color": ["#2ca02c" if good else "#d62728" for _, good in points],
+                        "symbol": ["circle" if good else "x" for _, good in points],
+                        "size": [5 if good else 10 for _, good in points],
+                        "opacity": 0.8,
+                    },
+                    customdata=[
+                        f"{p['time_ms']:.3f} ms" if good else p["error"]
+                        for p, good in points
+                    ],
+                    hovertemplate=(
+                        f"{cls} {solver}<br>n=%{{x}}<br>e/n=%{{y:.2f}}"
+                        "<br>%{customdata}<extra></extra>"
+                    ),
+                )
+            )
+    fig.update_layout(
+        title=(
+            "Monte Carlo benchmark - convergence map<br>"
+            "<sup>X = n, Y = e/n; green circle = converged, "
+            "red X = did not converge; toggle series in the legend</sup>"
+        ),
+        height=800,
+        xaxis={"title": "n (nodes)", "type": "log"},
+        yaxis={"title": "e/n"},
+        legend={"orientation": "h", "y": 1.05},
+    )
+    return fig
+
+
 def main():
     args = parse_args()
     rows = load(args.csv)
     if not rows:
         raise SystemExit(f"no runs in {args.csv}")
+
+    if args.convergence:
+        failures = load_failures(args.csv.with_name("failures.csv"))
+        fig = convergence_figure(rows, failures)
+        output = args.output or args.csv.with_name("convergence.html")
+        output.parent.mkdir(parents=True, exist_ok=True)
+        fig.write_html(output)
+        print(f"written: {output}")
+        return
+
     output = args.output or args.csv.with_name("benchmark.html")
 
     classes = [c for c in CLASS_ORDER if any(r["class"] == c for r in rows)]
