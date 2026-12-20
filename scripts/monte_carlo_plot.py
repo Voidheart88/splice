@@ -127,7 +127,7 @@ def convergence_figure(rows, failures):
                     marker={
                         "color": ["#2ca02c" if good else "#d62728" for _, good in points],
                         "symbol": ["circle" if good else "x" for _, good in points],
-                        "size": [5 if good else 10 for _, good in points],
+                        "size": [9 if good else 10 for _, good in points],
                         "opacity": 0.8,
                     },
                     customdata=[
