@@ -2,11 +2,13 @@
 //!
 //! Writes one netlist per circuit to `SPLICE_MC_REPORT_DIR` (default
 //! `reports/monte-carlo`), named `{class}-n{nodes}-e{edges}-s{seed}.cir`.
-//! `SPLICE_MC_SAMPLES` circuits are drawn per class (default 9) with
-//! log-uniform `n` between `SPLICE_MC_NODES_MIN`/`SPLICE_MC_NODES_MAX`
-//! (default 20/400) and uniform density `e/n` between
-//! `SPLICE_MC_DENSITY_MIN`/`SPLICE_MC_DENSITY_MAX` (default 1.0/6.0).
-//! `SPLICE_MC_RUN_SEED` reproduces a batch (the seed is printed otherwise).
+//! `SPLICE_MC_SAMPLES` circuits are drawn per class (default 9) or exactly
+//! `SPLICE_MC_TOTAL` across the classes selected by `SPLICE_MC_CLASSES`
+//! (comma-separated names, all by default), with log-uniform `n` between
+//! `SPLICE_MC_NODES_MIN`/`SPLICE_MC_NODES_MAX` (default 20/400) and uniform
+//! density `e/n` between `SPLICE_MC_DENSITY_MIN`/`SPLICE_MC_DENSITY_MAX`
+//! (default 1.0/6.0). `SPLICE_MC_RUN_SEED` reproduces a batch (the seed is
+//! printed otherwise).
 //!
 //! Run with
 //! `cargo test --release --lib monte_carlo_generate -- --ignored --nocapture`.
@@ -15,7 +17,7 @@ use rand::prelude::*;
 use rand::rngs::StdRng;
 
 use super::monte_carlo_common::{
-    Class, env_param, random_config, random_netlist, save_netlist,
+    env_param, random_config, random_netlist, save_netlist, selected_classes,
 };
 
 /// [Bench] Generate a Monte Carlo batch of random circuit netlists
@@ -27,14 +29,15 @@ use super::monte_carlo_common::{
 #[ignore = "manual batch generation - run with --release --ignored --nocapture"]
 fn monte_carlo_generate() {
     let samples = env_param("SPLICE_MC_SAMPLES", 9usize);
-    // Exact batch size across all classes (takes precedence over SAMPLES).
+    // Exact batch size across the selected classes (takes precedence over SAMPLES).
     let total = env_param("SPLICE_MC_TOTAL", 0usize);
+    let classes = selected_classes();
     let counts: Vec<usize> = if total == 0 {
-        vec![samples; Class::ALL.len()]
+        vec![samples; classes.len()]
     } else {
         // Spread the total over the classes; the remainder goes first.
-        (0..Class::ALL.len())
-            .map(|index| total / Class::ALL.len() + usize::from(index < total % Class::ALL.len()))
+        (0..classes.len())
+            .map(|index| total / classes.len() + usize::from(index < total % classes.len()))
             .collect()
     };
     let nodes_min = env_param("SPLICE_MC_NODES_MIN", 20usize);
@@ -48,7 +51,7 @@ fn monte_carlo_generate() {
 
     println!("run seed: {run_seed} (set SPLICE_MC_RUN_SEED to reproduce)");
     let mut rng = StdRng::seed_from_u64(run_seed);
-    Class::ALL.iter().zip(counts).for_each(|(&class, count)| {
+    classes.iter().zip(counts).for_each(|(&class, count)| {
         (0..count).for_each(|sample| {
             let config = random_config(
                 &mut rng,

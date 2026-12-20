@@ -47,6 +47,21 @@ impl Config {
     }
 }
 
+/// Classes selected by `SPLICE_MC_CLASSES` (comma-separated names, all by
+/// default).
+pub fn selected_classes() -> Vec<Class> {
+    let classes: Vec<Class> = std::env::var("SPLICE_MC_CLASSES")
+        .unwrap_or_default()
+        .split(',')
+        .filter_map(|name| Class::from_name(name.trim()))
+        .collect();
+    if classes.is_empty() {
+        Class::ALL.to_vec()
+    } else {
+        classes
+    }
+}
+
 /// Single-value environment override.
 pub fn env_param<T: std::str::FromStr>(name: &str, default: T) -> T {
     std::env::var(name)
