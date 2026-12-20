@@ -282,23 +282,23 @@ fn monte_carlo_bench() {
         return;
     }
 
-    let mut runs: Vec<Run> = Vec::new();
-    let mut failures: Vec<Failure> = Vec::new();
     let mut wins: BTreeMap<&'static str, usize> = BTreeMap::new();
     println!(
         "{:<10} {:>4} {:>6} {:>12} {:>12} {:>7}",
         "class", "n", "e/n", "splice ms", "splice-klu ms", "ratio"
     );
     batch.iter().for_each(|entry| {
+        let mut runs: Vec<Run> = Vec::new();
+        let mut failures: Vec<Failure> = Vec::new();
         let winner = report_config(entry, &mut runs, &mut failures);
         *wins.entry(winner).or_insert(0) += 1;
+        failures.iter().for_each(print_failure);
+        // Flush per circuit: an interrupted run loses at most this circuit.
+        write_runs(&report_dir, &runs);
+        write_points(&report_dir, &runs);
+        write_failures(&report_dir, &failures);
     });
     println!("wins: {wins:?}");
-    println!("failures: {}", failures.len());
-    failures.iter().for_each(print_failure);
-    write_runs(&report_dir, &runs);
-    write_points(&report_dir, &runs);
-    write_failures(&report_dir, &failures);
 }
 
 /// Append rows to `name` in `dir`, writing `header` only for a new file.
