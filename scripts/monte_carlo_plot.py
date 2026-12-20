@@ -15,7 +15,12 @@ from pathlib import Path
 import plotly.graph_objects as go
 
 CLASS_ORDER = ["linear", "nonlinear", "reactive", "mixed"]
-CLASS_COLORS = {"linear": "#1f77b4", "nonlinear": "#d62728", "reactive": "#2ca02c"}
+CLASS_COLORS = {
+    "linear": "#1f77b4",
+    "nonlinear": "#d62728",
+    "reactive": "#2ca02c",
+    "mixed": "#9467bd",
+}
 SOLVER_SYMBOLS = {"splice": "circle", "splice-klu": "square"}
 
 
