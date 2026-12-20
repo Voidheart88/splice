@@ -196,7 +196,13 @@ fn report_config(
     failures: &mut Vec<Failure>,
 ) -> &'static str {
     let (splice, klu) = measure_config(entry, runs, failures);
-    let winner = if splice <= klu { "splice" } else { "splice-klu" };
+    let winner = match (splice.is_nan(), klu.is_nan()) {
+        (true, true) => "both-failed",
+        (true, false) => "splice-klu",
+        (false, true) => "splice",
+        (false, false) if splice <= klu => "splice",
+        (false, false) => "splice-klu",
+    };
     println!(
         "{:<10} {:>4} {:>6.2} {splice:>12.3} {klu:>12.3} {:>7.2}",
         entry.class.name(),
