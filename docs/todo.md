@@ -415,6 +415,11 @@ Observed data (`reports/monte-carlo/failures.csv`, kept netlists in the queue):
   26 -> 23, slow 24 -> 27, 1 pair fixed at the default cap.
 - [ ] Investigate the residual plateau itself - most both-stall circuits
   still stall, so the Newton path (not the step size) is the remaining cause.
+  Measured (docs/notes/residual-plateau-2026-12-21.md): 92-99% of the stalled
+  iterations take the unconditional `alpha_min` fallback (non-descent step),
+  and one netlist's linear solve returns a zero correction with a nonzero
+  residual. Next: fix the fallback, then the degenerate solve, then check
+  Jacobian consistency by finite differences.
 - [ ] Hand-check the six both-stall corpus netlists (`unsolvable` candidates).
 
 ## Device Bugs Found by Example Netlists (2026-12-17)

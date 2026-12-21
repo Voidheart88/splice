@@ -9,6 +9,7 @@
 //! enabled, every Newton iteration prints its residual norm and keeps it in
 //! [`residual_history`].
 
+use crate::spot::Numeric;
 #[cfg(feature = "profiling")]
 use std::time::Instant;
 
@@ -142,6 +143,37 @@ pub fn record_residual(iteration: usize, residual: f64) {
     eprintln!("newton iteration {iteration:>5}: residual {residual:.6e}");
     RESIDUAL_HISTORY.with(|history| history.borrow_mut().push(residual));
 }
+
+/// Record the accepted step of one Newton iteration: its norm, the accepted
+/// line-search factor, whether the `alpha_min` fallback was used and how
+/// accurately the linear solve satisfied the system (`‖A·x_new - b‖` against
+/// the residual norm at the step start).
+#[cfg(feature = "profiling")]
+pub fn record_step(
+    iteration: usize,
+    x_old: &[Numeric],
+    x_new: &[Numeric],
+    alpha: f64,
+    fallback: bool,
+    linear_residual: f64,
+    residual: f64,
+) {
+    let step_norm = x_new
+        .iter()
+        .zip(x_old)
+        .map(|(&new, &old)| (new - old) * (new - old))
+        .sum::<Numeric>()
+        .sqrt();
+    eprintln!(
+        "newton step    {iteration:>5}: |dx| {step_norm:.6e} alpha {alpha:.3e}{} lin_res {linear_residual:.3e} ({:.1e} of F)",
+        if fallback { " (fallback)" } else { "" },
+        linear_residual / residual.max(f64::MIN_POSITIVE),
+    );
+}
+
+/// No-op without the `profiling` feature.
+#[cfg(not(feature = "profiling"))]
+pub const fn record_step(_: usize, _: &[Numeric], _: &[Numeric], _: f64, _: bool, _: f64, _: f64) {}
 
 /// The residual norms recorded by the last Newton solve, in iteration order.
 #[cfg(feature = "profiling")]

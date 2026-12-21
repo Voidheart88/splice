@@ -113,6 +113,10 @@ pub(super) struct NewtonWorkspace {
     voltage_mask: Vec<bool>,
     /// Previous Newton iterate - the `v_old` of junction limiting.
     previous_iterate: Vec<Numeric>,
+    /// Line-search factor accepted by the last step (profiling trace).
+    last_alpha: Numeric,
+    /// Whether the last step used the `alpha_min` fallback (profiling trace).
+    last_fallback: bool,
 }
 
 impl NewtonWorkspace {
@@ -128,6 +132,8 @@ impl NewtonWorkspace {
             trial: Vec::with_capacity(vars),
             voltage_mask: Vec::new(),
             previous_iterate: Vec::with_capacity(vars),
+            last_alpha: Numeric::one(),
+            last_fallback: false,
         }
     }
 }
@@ -356,6 +362,19 @@ impl NewtonArmijo {
             workspace,
         );
         stats.armijo_steps += backtracks;
+        // Linear-solve accuracy: how well x_new satisfies the assembled system.
+        let linear_residual = workspace
+            .system
+            .residual_norm_with_scratch(&workspace.x_new, &mut workspace.residual);
+        super::newton_profiling::record_step(
+            params.iter,
+            x,
+            &workspace.x_next,
+            workspace.last_alpha,
+            workspace.last_fallback,
+            linear_residual,
+            residual_norm,
+        );
 
         // Check convergence on the accepted iterate: the raw Newton step may
         // keep oscillating while the limited iterate already sits at the
@@ -431,6 +450,8 @@ impl NewtonArmijo {
                 simulator.settings.temp,
                 &mut workspace.x_next,
             );
+            workspace.last_alpha = Numeric::one();
+            workspace.last_fallback = false;
             0
         }
     }
@@ -478,6 +499,7 @@ impl NewtonArmijo {
         // outside of the main iteration, and the residual is computed directly
         // from the device models.
         let backtracks = std::cell::Cell::new(0usize);
+        let accepted_alpha = std::cell::Cell::new(alpha_min);
         let accepted = alpha_sequence.into_iter().find_map(|alpha| {
             Self::compute_step(alpha, x, workspace, simulator.settings.temp);
 
@@ -508,6 +530,7 @@ impl NewtonArmijo {
                 || new_residual_norm < residual_norm
                 || new_residual_norm <= armijo_threshold
             {
+                accepted_alpha.set(alpha);
                 Some(())
             } else {
                 backtracks.set(backtracks.get() + 1);
@@ -519,6 +542,9 @@ impl NewtonArmijo {
         if accepted.is_none() {
             Self::compute_step(alpha_min, x, workspace, simulator.settings.temp);
         }
+
+        workspace.last_alpha = accepted_alpha.get();
+        workspace.last_fallback = accepted.is_none();
 
         workspace.x_next.clear();
         workspace.x_next.extend_from_slice(&workspace.trial);
