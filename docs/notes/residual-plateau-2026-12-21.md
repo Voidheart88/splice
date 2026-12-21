@@ -168,8 +168,24 @@ The full-diagonal chain changes splice-klu's pivot order even at
 fixed, but six klu pairs break (`mixed-n23-e35`, `mixed-n27-e103`,
 `mixed-n27-e39`, `nonlinear-n21-e98`, `nonlinear-n22-e127`,
 `nonlinear-n22-e26`). Keeping the chain is the better aggregate (41 vs 38
-converged pairs); the `mixed-n24-e30` klu regression is accepted and
-documented. Follow-up: splice-klu ordering sensitivity to structural zeros.
+converged pairs).
+
+Two follow-up experiments on the `mixed-n24-e30` klu regression were tried and
+falsified:
+
+- **Bounded iterative refinement in `splice-klu`** (up to 4 residual-guarded
+  steps): the first correction doubles the residual (`1.079e8 -> 2.158e8`), so
+  the LU is not a contraction for this matrix; it also regressed
+  `mixed-n23-e35` klu from slow convergence to failure. Reverted.
+- **Stricter pivot thresholds** (tau `1e-2` and `1e-1`): the `mixed-n24-e30`
+  trace is byte-identical at all thresholds (first solve `lin_res` still
+  `2.158e8`); the only measurable cost is more Newton iterations on
+  `nonlinear-n21-e98` klu (293 -> 436 -> 525). Threshold restored to `1e-3`.
+
+The regression is accepted as a documented trade-off (41 converged pairs with
+the chain vs 38 without it), signed off by the user; a deeper splice-klu
+BTF/matching rework that ignores synthetic diagonals remains the open
+follow-up.
 
 ## Conclusion
 
