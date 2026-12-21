@@ -524,7 +524,18 @@ impl Mos0Bundle {
         // positive when the junction conducts.
         let is = opts.is.unwrap_or(1e-14);
         let sign = self.options.channel.sign();
-        let (v_bd_j, v_bs_j) = (v_bd * sign, v_bs * sign);
+        // Limit the junction voltages against the previous iterate (pnjlim)
+        // so the exponentials are not evaluated far beyond the knee.
+        let node = |idx: Option<usize>| idx.map_or(0.0, |i| previous[i]);
+        let (p_b, p_d, p_s) = (node(self.b_idx()), node(self.d_idx()), node(self.s_idx()));
+        let (v_bd_j, v_bs_j) = if is > 0.0 {
+            (
+                pnjlim(v_bd * sign, (p_b - p_d) * sign, vt, is),
+                pnjlim(v_bs * sign, (p_b - p_s) * sign, vt, is),
+            )
+        } else {
+            (v_bd * sign, v_bs * sign)
+        };
 
         let (i_bd, g_bd) = if is > 0.0 && v_bd_j > -5.0 * vt {
             let (e, derivative) = limited_exp_with_derivative(v_bd_j / vt);

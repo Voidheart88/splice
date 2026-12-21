@@ -399,12 +399,19 @@ Observed data (`reports/monte-carlo/failures.csv`, kept netlists in the queue):
   backend rescued the circuit - now backed by the one-sided stall evidence.
 - [ ] Feed the outcome into the solver choice: extend `SolverSelector` with
   convergence statistics per circuit shape, not only sparsity structure.
-- [~] Junction limiting (`pnjlim`) - DONE for the diode (2026-12-21):
+- [x] Junction limiting (`pnjlim`) - DONE (2026-12-21) for every exponential
+  junction (diode, BJT0/BJT1 BE/BC, JFET gates, MOS bulk junctions):
   SPICE-style vcrit limiting with the previous Newton iterate threaded
   through every evaluation. It engages (unit-tested) but changed **nothing**
-  on the 25-circuit corpus (0 fixed, same buckets), so diode overshoot is not
-  the stall driver. Next: extend to BJT/MOS/JFET junctions and try gmin
-  stepping on the both-stall circuits.
+  on the 25-circuit corpus, so junction overshoot is not the stall driver.
+- [x] gmin stepping - DONE (2026-12-21) as an automatic OP-only fallback
+  (node-shunt homotopy 1e-3 -> gmin, warm start, retry with a smaller step,
+  30-solve budget, every step logged). Measured: it engages on 3 of the 14
+  both-fail pairs and does not converge them; the other both-stall netlists
+  fail inside a **transient** timestep, where the homotopy does not run.
+  See `docs/notes/gmin-stepping-2026-12-21.md`.
+- [ ] Extend the homotopy (or timestep shrinking) to transient timesteps -
+  the remaining both-stall failures are there.
 - [ ] Hand-check the six both-stall corpus netlists (`unsolvable` candidates).
 
 ## Device Bugs Found by Example Netlists (2026-12-17)

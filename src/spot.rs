@@ -131,6 +131,18 @@ pub(crate) const ADAPTIVE_MAX_GROWTH_FACTOR: Numeric = 2.0;
 #[doc(hidden)]
 pub(crate) const ADAPTIVE_MIN_GROWTH_FACTOR: Numeric = 0.5;
 
+/// Starting shunt conductance of the gmin-stepping fallback.
+#[doc(hidden)]
+pub(crate) const GMIN_STEP_START: Numeric = 1e-3;
+
+/// Factor by which gmin stepping lowers the shunt conductance per step.
+#[doc(hidden)]
+pub(crate) const GMIN_STEP_FACTOR: Numeric = 10.0;
+
+/// Maximum Newton solves of the gmin-stepping fallback.
+#[doc(hidden)]
+pub(crate) const GMIN_STEP_BUDGET: usize = 30;
+
 /// Pivot-magnitude threshold below which a column counts as singular.
 ///
 /// Compared against the partial-pivot magnitude; a column whose largest

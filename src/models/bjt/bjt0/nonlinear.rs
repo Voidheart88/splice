@@ -4,25 +4,47 @@
 //! are evaluated per Newton iteration.
 
 use super::*;
+use crate::models::pnjlim;
 
 impl Bjt0Bundle {
     /// Evaluates both junction diodes at the solution `x_vec`.
     ///
-    /// `vt` is the thermal voltage `k·T/q` of the circuit temperature.
-    fn evaluate(&self, x_vec: &[Numeric], vt: Numeric) -> BjtEvaluation {
+    /// `previous` is the last Newton iterate: junction voltages are limited
+    /// against it (SPICE `pnjlim`). `vt` is the thermal voltage `k·T/q`.
+    fn evaluate(&self, x_vec: &[Numeric], previous: &[Numeric], vt: Numeric) -> BjtEvaluation {
         use num::Zero;
 
         let sign = self.value.transistor_type.sign();
-        let v_base = self.b_idx().map_or_else(Numeric::zero, |idx| x_vec[idx]);
-        let v_collector = self.c_idx().map_or_else(Numeric::zero, |idx| x_vec[idx]);
-        let v_emitter = self.e_idx().map_or_else(Numeric::zero, |idx| x_vec[idx]);
-
-        // For PNP: V_BE and V_BC are negative when forward-biased
-        let v_be = (v_base - v_emitter) * sign;
-        let v_bc = (v_base - v_collector) * sign;
+        let node = |idx: Option<usize>, values: &[Numeric]| {
+            idx.map_or_else(Numeric::zero, |i| values[i])
+        };
+        let (v_base, v_collector, v_emitter) = (
+            node(self.b_idx(), x_vec),
+            node(self.c_idx(), x_vec),
+            node(self.e_idx(), x_vec),
+        );
+        let (p_base, p_collector, p_emitter) = (
+            node(self.b_idx(), previous),
+            node(self.c_idx(), previous),
+            node(self.e_idx(), previous),
+        );
 
         let is = self.value.is;
         let vte = self.value.n * vt;
+
+        // For PNP: V_BE and V_BC are negative when forward-biased.
+        let v_be = pnjlim(
+            (v_base - v_emitter) * sign,
+            (p_base - p_emitter) * sign,
+            vte,
+            is,
+        );
+        let v_bc = pnjlim(
+            (v_base - v_collector) * sign,
+            (p_base - p_collector) * sign,
+            vte,
+            is,
+        );
 
         // Diffusion current and conductance of one junction.
         let junction = |v: Numeric| {
@@ -63,12 +85,12 @@ impl Bjt0Bundle {
         x_vec: &[Numeric],
         vt: Numeric,
         _: &CompanionCoeffs,
-        _: &[Numeric],
+        previous: &[Numeric],
     ) -> (Triples<Numeric, 16>, Pairs<Numeric, 3>) {
         if let Some(params) = &self.ac_mode {
             return (self.ac_triples(params), Pairs::new(&[]));
         }
-        let eval = self.evaluate(x_vec, vt);
+        let eval = self.evaluate(x_vec, previous, vt);
         (self.triples_from(&eval), self.pairs_from(&eval))
     }
 
@@ -79,7 +101,7 @@ impl Bjt0Bundle {
             return self.ac_triples(params);
         }
 
-        self.triples_from(&self.evaluate(x_vec, UT))
+        self.triples_from(&self.evaluate(x_vec, x_vec, UT))
     }
 
     /// Jacobian stamps for an evaluated bias point.
@@ -96,7 +118,7 @@ impl Bjt0Bundle {
     /// Returns Newton-Raphson RHS companion current sources for the Ebers-Moll BJT (NPN/PNP).
     /// Uses Ieq = I(v) - G(v)*v for each nonlinear element.
     pub fn pairs(&self, x_vec: &[Numeric]) -> Pairs<Numeric, 3> {
-        self.pairs_from(&self.evaluate(x_vec, UT))
+        self.pairs_from(&self.evaluate(x_vec, x_vec, UT))
     }
 
     /// Companion-current stamps for an evaluated bias point.

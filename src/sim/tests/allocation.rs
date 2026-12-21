@@ -430,7 +430,7 @@ D1 out 0 DMOD
 
     let build = |sim: &Simulator<MockSolver>,
                  x: &[Numeric],
-                 _previous: &[Numeric],
+                 _: &[Numeric],
                  system: &mut LinearSystem| {
         sim.assemble_op_into(x, system);
     };

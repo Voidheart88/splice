@@ -151,9 +151,9 @@ impl Bjt1Bundle {
         x_vec: &[Numeric],
         vt: Numeric,
         _: &CompanionCoeffs,
-        _: &[Numeric],
+        previous: &[Numeric],
     ) -> (Triples<Numeric, 16>, Pairs<Numeric, 3>) {
-        let (currents, jac, v) = self.terminal_model(x_vec, vt);
+        let (currents, jac, v) = self.terminal_model(x_vec, previous, vt);
         let ieq = std::array::from_fn(|row| {
             currents[row] - (0..3).map(|col| jac[row][col] * v[col]).sum::<Numeric>()
         });

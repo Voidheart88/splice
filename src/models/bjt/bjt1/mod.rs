@@ -16,6 +16,7 @@ mod nonlinear;
 mod reactive;
 use super::super::*;
 use super::BJTACParams;
+use crate::models::pnjlim;
 use crate::models::spice_utils::limited_exp;
 use crate::models::terminal_utils::match_three_terminal;
 use crate::spot::*;
@@ -178,17 +179,29 @@ impl Bjt1Bundle {
     pub(super) fn terminal_model(
         &self,
         x_vec: &[Numeric],
+        previous: &[Numeric],
         vt: Numeric,
     ) -> ([Numeric; 3], [[Numeric; 3]; 3], [Numeric; 3]) {
         let sign = self.value.transistor_type.sign();
-        let node_v = |node: Option<usize>| node.map_or_else(Numeric::zero, |idx| x_vec[idx]);
+        let at = |node: Option<usize>, values: &[Numeric]| {
+            node.map_or_else(Numeric::zero, |idx| values[idx])
+        };
         let (v_b, v_c, v_e) = (
-            node_v(self.b_idx()),
-            node_v(self.c_idx()),
-            node_v(self.e_idx()),
+            at(self.b_idx(), x_vec),
+            at(self.c_idx(), x_vec),
+            at(self.e_idx(), x_vec),
+        );
+        let (p_b, p_c, p_e) = (
+            at(self.b_idx(), previous),
+            at(self.c_idx(), previous),
+            at(self.e_idx(), previous),
         );
 
-        let gp = self.evaluate((v_b - v_e) * sign, (v_b - v_c) * sign, vt);
+        // Limit the junction voltages against the previous iterate (pnjlim).
+        let is = self.value.is;
+        let v_be = pnjlim((v_b - v_e) * sign, (p_b - p_e) * sign, self.value.n * vt, is);
+        let v_bc = pnjlim((v_b - v_c) * sign, (p_b - p_c) * sign, self.value.nr * vt, is);
+        let gp = self.evaluate(v_be, v_bc, vt);
 
         let i_b = gp.i_b * sign;
         let i_c = gp.i_c * sign;

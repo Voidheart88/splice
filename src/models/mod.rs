@@ -384,7 +384,7 @@ pub(crate) fn pnjlim(v_new: Numeric, v_old: Numeric, vt: Numeric, is: Numeric) -
     if v_old > Numeric::zero() {
         let arg = Numeric::one() + (v_new - v_old) / vt;
         if arg > Numeric::zero() {
-            v_old + vt * arg.ln()
+            vt.mul_add(arg.ln(), v_old)
         } else {
             vcrit
         }

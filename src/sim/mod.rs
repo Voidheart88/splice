@@ -251,7 +251,15 @@ impl<SO: Solver> Simulator<SO> {
         // Use Newton-Raphson with Armijo step size control for global convergence
         let armijo_solver = NewtonArmijo::new();
         let x = guess.unwrap_or_else(|| self.generate_initial_guess());
-        let x_current = armijo_solver.solve(&mut *self, x)?;
+        let x_current = match armijo_solver.solve(&mut *self, x.clone()) {
+            Ok(solution) => solution,
+            Err(SimulatorError::NonConvergentMaxIter { .. }) => {
+                // Plain Newton failed: retry along a gmin homotopy.
+                log::info!("operating point did not converge - starting gmin stepping");
+                self.gmin_stepping(&armijo_solver, x)?
+            }
+            Err(error) => return Err(error),
+        };
 
         // Profiling: report Newton-Raphson statistics when requested
         #[cfg(feature = "profiling")]
@@ -263,6 +271,64 @@ impl<SO: Solver> Simulator<SO> {
         }
 
         Ok(Self::add_var_name(x_current))
+    }
+
+    /// Solve the operating point with a gmin homotopy after plain Newton
+    /// failed.
+    ///
+    /// Starts at `max(gmin, GMIN_STEP_START)` (an easy, strongly regularized
+    /// system), lowers the shunt conductance towards the configured gmin and
+    /// warm-starts every step with the previous solution. A failed step
+    /// shrinks the step factor instead of aborting; `GMIN_STEP_BUDGET` bounds
+    /// the total effort. The configured gmin is restored afterwards.
+    fn gmin_stepping(
+        &mut self,
+        armijo: &NewtonArmijo,
+        x: Vec<Numeric>,
+    ) -> Result<Vec<Numeric>, SimulatorError> {
+        let target = self.settings.gmin;
+        let mut last_good = target.max(GMIN_STEP_START);
+        let mut next = last_good;
+        let mut x = x;
+        let mut step = GMIN_STEP_FACTOR;
+        let mut attempts = 0;
+
+        while attempts < GMIN_STEP_BUDGET {
+            attempts += 1;
+            if let Some(solution) = self.gmin_attempt(armijo, &x, next) {
+                x = solution;
+                last_good = next;
+                log::info!("gmin stepping: gmin={next:e} converged");
+                if next <= target { break; }
+                step = GMIN_STEP_FACTOR;
+                next = (next / step).max(target);
+            } else {
+                step *= 2.0;
+                next = (last_good / step).max(target);
+                log::info!("gmin stepping: gmin={next:e} retry (step factor {step})");
+            }
+        }
+        self.settings.gmin = target;
+
+        if last_good > target {
+            return Err(SimulatorError::NonConvergentMaxIter {
+                max_iter: self.settings.maxiter,
+                tol: self.settings.abstol,
+            });
+        }
+        Ok(x)
+    }
+
+    /// One gmin ladder attempt: solve at `gmin`, returning the solution when
+    /// it converges.
+    fn gmin_attempt(
+        &mut self,
+        armijo: &NewtonArmijo,
+        x: &[Numeric],
+        gmin: Numeric,
+    ) -> Option<Vec<Numeric>> {
+        self.settings.gmin = gmin;
+        armijo.solve(&mut *self, x.to_vec()).ok()
     }
 
     /// Assemble the constant (topology-only) linear system into `system`.

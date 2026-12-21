@@ -6,6 +6,7 @@
 
 use super::super::Jfet0Bundle;
 use crate::models::pairs::Pairs;
+use crate::models::pnjlim;
 use crate::models::terminal_utils::match_three_terminal;
 use crate::models::triples::Triples;
 use crate::sim::integration::CompanionCoeffs;
@@ -33,11 +34,21 @@ impl Jfet0Bundle {
     /// Evaluates the Shichman-Hodges channel and gate diodes at `x_vec`.
     ///
     /// `vt` is the thermal voltage `k·T/q`.
-    fn evaluate(&self, x_vec: &[Numeric], vt: Numeric) -> JfetEvaluation {
-        let d_voltage = self.d_idx().map_or_else(Numeric::zero, |idx| x_vec[idx]);
-        let g_voltage = self.g_idx().map_or_else(Numeric::zero, |idx| x_vec[idx]);
-        let s_voltage = self.s_idx().map_or_else(Numeric::zero, |idx| x_vec[idx]);
-        self.evaluate_at(d_voltage, g_voltage, s_voltage, vt)
+    fn evaluate(&self, x_vec: &[Numeric], previous: &[Numeric], vt: Numeric) -> JfetEvaluation {
+        let at = |idx: Option<usize>, values: &[Numeric]| {
+            idx.map_or_else(Numeric::zero, |i| values[i])
+        };
+        let (d, g, s) = (
+            at(self.d_idx(), x_vec),
+            at(self.g_idx(), x_vec),
+            at(self.s_idx(), x_vec),
+        );
+        let previous = (
+            at(self.d_idx(), previous),
+            at(self.g_idx(), previous),
+            at(self.s_idx(), previous),
+        );
+        self.evaluate_at(d, g, s, previous, vt)
     }
 
     /// Evaluates the channel and gate diodes at explicit terminal voltages.
@@ -46,11 +57,15 @@ impl Jfet0Bundle {
         d_voltage: Numeric,
         g_voltage: Numeric,
         s_voltage: Numeric,
+        previous: (Numeric, Numeric, Numeric),
         vt: Numeric,
     ) -> JfetEvaluation {
-        let v_gs = g_voltage - s_voltage;
+        // Limit the gate junction voltages against the previous iterate.
+        let (p_d, p_g, p_s) = previous;
+        let n_vt = self.options.n * vt;
+        let v_gs = pnjlim(g_voltage - s_voltage, p_g - p_s, n_vt, self.options.is);
         let v_ds = d_voltage - s_voltage;
-        let v_gd = g_voltage - d_voltage;
+        let v_gd = pnjlim(g_voltage - d_voltage, p_g - p_d, n_vt, self.options.is);
 
         let sign = self.channel.sign();
         let vto = self.options.vto;
@@ -99,16 +114,16 @@ impl Jfet0Bundle {
         x_vec: &[Numeric],
         vt: Numeric,
         _: &CompanionCoeffs,
-        _: &[Numeric],
+        previous: &[Numeric],
     ) -> (Triples<Numeric, 16>, Pairs<Numeric, 4>) {
-        let eval = self.evaluate(x_vec, vt);
+        let eval = self.evaluate(x_vec, previous, vt);
         (self.triples_from(&eval), self.pairs_from(&eval))
     }
 
     /// Compute DC currents using Shichman-Hodges model
     /// Supports both NJF and PJF with automatic polarity handling
     pub fn pairs(&self, x_vec: &[Numeric]) -> Pairs<Numeric, 4> {
-        self.pairs_from(&self.evaluate(x_vec, UT))
+        self.pairs_from(&self.evaluate(x_vec, x_vec, UT))
     }
 
     /// Companion-current stamps for an evaluated bias point.
@@ -223,7 +238,7 @@ impl Jfet0Bundle {
 
     /// Compute conductances for Newton-Raphson
     pub fn triples(&self, x_vec: &[Numeric]) -> Triples<Numeric, 16> {
-        self.triples_from(&self.evaluate(x_vec, UT))
+        self.triples_from(&self.evaluate(x_vec, x_vec, UT))
     }
 
     /// Jacobian stamps for an evaluated bias point.
@@ -251,7 +266,7 @@ impl Jfet0Bundle {
         v_s: Numeric,
         vt: Numeric,
     ) -> super::JFETACParams {
-        let eval = self.evaluate_at(v_d, v_g, v_s, vt);
+        let eval = self.evaluate_at(v_d, v_g, v_s, (v_d, v_g, v_s), vt);
         let (c_gate_d, c_gate_s) = self.capacitances(v_g - v_d, v_g - v_s);
         super::JFETACParams {
             gm: eval.g_m,
