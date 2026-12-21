@@ -327,7 +327,12 @@ impl NewtonArmijo {
             .residual_norm_with_scratch(x, &mut workspace.residual);
         stats.residual_time += residual_start.elapsed_ms();
         // Profiling: one trace line per iteration (feature-gated, no-op otherwise).
-        super::newton_profiling::record_residual(params.iter, residual_norm);
+        super::newton_profiling::record_residual(
+            params.iter,
+            residual_norm,
+            &workspace.residual,
+            &simulator.vars,
+        );
 
         // Solve the assembled system for the new solution. The solution is
         // copied out immediately so the solver borrow ends here.

@@ -9,6 +9,9 @@
 //! enabled, every Newton iteration prints its residual norm and keeps it in
 //! [`residual_history`].
 
+#[cfg(feature = "profiling")]
+use crate::models::Unit;
+use crate::models::Variable;
 use crate::spot::Numeric;
 #[cfg(feature = "profiling")]
 use std::time::Instant;
@@ -136,11 +139,36 @@ pub fn start_profile() {
     RESIDUAL_HISTORY.with(|history| history.borrow_mut().clear());
 }
 
-/// Record one Newton iteration: print its residual norm and keep it for
+/// Record one Newton iteration: print its residual norm together with the
+/// largest residual component (variable name and unit), and keep the norm for
 /// [`residual_history`].
 #[cfg(feature = "profiling")]
-pub fn record_residual(iteration: usize, residual: f64) {
-    eprintln!("newton iteration {iteration:>5}: residual {residual:.6e}");
+pub fn record_residual(
+    iteration: usize,
+    residual: Numeric,
+    residual_vector: &[Numeric],
+    variables: &[Variable],
+) {
+    // Argmax of |r|: one pass, no allocation.
+    let (idx, magnitude) = residual_vector
+        .iter()
+        .copied()
+        .enumerate()
+        .fold((0, 0.0), |(best_idx, largest), (idx, value)| {
+            let magnitude = value.abs();
+            if magnitude > largest {
+                (idx, magnitude)
+            } else {
+                (best_idx, largest)
+            }
+        });
+    let variable = variables.get(idx);
+    let name = variable.map(Variable::name);
+    let unit = variable.map_or(Unit::None, Variable::unit);
+    eprintln!(
+        "newton iteration {iteration:>5}: residual {residual:.6e} argmax |r| {magnitude:.6e} at [{idx}] {} ({unit})",
+        name.as_deref().unwrap_or("?")
+    );
     RESIDUAL_HISTORY.with(|history| history.borrow_mut().push(residual));
 }
 
@@ -197,7 +225,13 @@ pub fn residual_history() -> Vec<f64> {
 
 /// No-op without the `profiling` feature.
 #[cfg(not(feature = "profiling"))]
-pub const fn record_residual(_: usize, _: f64) {}
+pub const fn record_residual(
+    _: usize,
+    _: Numeric,
+    _: &[Numeric],
+    _: &[Variable],
+) {
+}
 
 /// No-op without the `profiling` feature.
 #[cfg(not(feature = "profiling"))]
