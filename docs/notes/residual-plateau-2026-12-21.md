@@ -50,6 +50,26 @@ For `mixed-n22-e68` the linear solve itself is accurate (2.9e-4 of `‖F‖`), s
 its non-descent direction points at Jacobian inconsistency with the residual
 (or a non-smooth residual), not at the solve.
 
+## Jacobian consistency probe
+
+At fallback iterations, the residual at `x + eps·d` is compared with the
+Jacobian's prediction `‖F + eps·A·d‖`:
+
+| netlist | eps | `‖F‖` | predicted | actual |
+|---|---:|---|---|---|
+| `mixed-n22-e68` | 1e-6 | 3.631664e-1 | 3.631660e-1 | 3.631675e-1 |
+| `mixed-n22-e68` | 1e-4 | 3.631664e-1 | 3.631301e-1 | 3.632800e-1 |
+| `nonlinear-n21-e98` | 1e-6 / 1e-4 | 7.152783e-4 | 7.152783e-4 | 7.152783e-4 |
+
+- No gross Jacobian inconsistency: at `eps = 1e-6` the prediction is within
+  ~4e-5 relative of the actual residual.
+- But the descent margin is smaller than that error: the direction predicts a
+  decrease of ~4e-6 while the actual residual *increases* by ~1.1e-5. The
+  Newton direction is nearly orthogonal to `F`, and second-order terms flip
+  the sign already at `eps = 1e-4`.
+- The e98 probe is vacuous (`d = 0`): the defect there is the zero linear
+  correction recorded above, not Jacobian consistency.
+
 ## Next options
 
 - **Line search**: on failure, never accept a non-improving step - keep the

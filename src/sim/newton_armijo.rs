@@ -375,6 +375,10 @@ impl NewtonArmijo {
             linear_residual,
             residual_norm,
         );
+        if workspace.last_fallback {
+            #[cfg(feature = "profiling")]
+            self.check_jacobian(simulator, x, workspace, build_matrices, residual_norm);
+        }
 
         // Check convergence on the accepted iterate: the raw Newton step may
         // keep oscillating while the limited iterate already sits at the
@@ -399,6 +403,48 @@ impl NewtonArmijo {
         }
         std::mem::swap(x, &mut workspace.x_next);
         ControlFlow::Continue(())
+    }
+
+    /// Profiling: finite-difference check of the assembled Jacobian along the
+    /// Newton direction when the line search fell back to `alpha_min`.
+    ///
+    /// Compares the residual at `x + eps·d` with the Jacobian's prediction
+    /// `‖F(x) + eps·A·d‖` at two scales below the junction limiter threshold.
+    #[cfg(feature = "profiling")]
+    fn check_jacobian<SO: Solver, F>(
+        &self,
+        simulator: &Simulator<SO>,
+        x: &[Numeric],
+        workspace: &mut NewtonWorkspace,
+        build_matrices: &F,
+        residual_norm: Numeric,
+    ) where
+        F: Fn(&Simulator<SO>, &[Numeric], &[Numeric], &mut LinearSystem),
+    {
+        [1e-6, 1e-4].iter().for_each(|&eps| {
+            workspace.trial.clear();
+            workspace.trial.extend(
+                x.iter()
+                    .zip(workspace.delta.iter())
+                    .map(|(&xi, &di)| Numeric::mul_add(eps, di, xi)),
+            );
+            // Predicted by the Jacobian assembled at x.
+            build_matrices(simulator, x, x, &mut workspace.system);
+            let predicted = workspace
+                .system
+                .residual_norm_with_scratch(&workspace.trial, &mut workspace.residual);
+            // Actual residual at the perturbed point.
+            build_matrices(simulator, &workspace.trial, x, &mut workspace.system);
+            let actual = workspace
+                .system
+                .residual_norm_with_scratch(&workspace.trial, &mut workspace.residual);
+            super::newton_profiling::record_jacobian_check(
+                eps,
+                residual_norm,
+                predicted,
+                actual,
+            );
+        });
     }
 
     /// Send the accumulated Newton statistics to the profiling counters.

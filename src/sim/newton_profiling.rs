@@ -175,6 +175,20 @@ pub fn record_step(
 #[cfg(not(feature = "profiling"))]
 pub const fn record_step(_: usize, _: &[Numeric], _: &[Numeric], _: f64, _: bool, _: f64, _: f64) {}
 
+/// Compare the residual at `x + eps·d` against the Jacobian's prediction
+/// `‖F(x) + eps·A·d‖`.
+#[cfg(feature = "profiling")]
+pub fn record_jacobian_check(eps: f64, base: f64, predicted: f64, actual: f64) {
+    eprintln!(
+        "newton jacobian  : eps {eps:.0e} ‖F‖ {base:.6e} predicted {predicted:.6e} actual {actual:.6e} actual/predicted {:.3e}",
+        actual / predicted.max(f64::MIN_POSITIVE)
+    );
+}
+
+/// No-op without the `profiling` feature.
+#[cfg(not(feature = "profiling"))]
+pub const fn record_jacobian_check(_: f64, _: f64, _: f64, _: f64) {}
+
 /// The residual norms recorded by the last Newton solve, in iteration order.
 #[cfg(feature = "profiling")]
 pub fn residual_history() -> Vec<f64> {
