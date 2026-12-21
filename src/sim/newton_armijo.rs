@@ -111,6 +111,8 @@ pub(super) struct NewtonWorkspace {
     trial: Vec<Numeric>,
     /// Which variables are node voltages (junction-style limiting).
     voltage_mask: Vec<bool>,
+    /// Previous Newton iterate - the `v_old` of junction limiting.
+    previous_iterate: Vec<Numeric>,
 }
 
 impl NewtonWorkspace {
@@ -125,6 +127,7 @@ impl NewtonWorkspace {
             raw: Vec::with_capacity(vars),
             trial: Vec::with_capacity(vars),
             voltage_mask: Vec::new(),
+            previous_iterate: Vec::with_capacity(vars),
         }
     }
 }
@@ -201,10 +204,10 @@ impl NewtonArmijo {
         let mark = base.mark();
 
         let mut workspace = NewtonWorkspace::new(simulator.vars.len());
-        self.solve_with_strategy(simulator, x, &mut workspace, |sim, x, system| {
+        self.solve_with_strategy(simulator, x, &mut workspace, |sim, x, previous, system| {
             system.copy_from(&base);
             system.truncate(mark);
-            sim.stamp_nonlinear(x, system, &CompanionCoeffs::dc(), x);
+            sim.stamp_nonlinear(x, system, &CompanionCoeffs::dc(), previous);
         })
     }
 
@@ -215,7 +218,9 @@ impl NewtonArmijo {
     /// * `x_initial` - Initial guess
     /// * `workspace` - Reusable iteration buffers (owned by the caller so
     ///   they survive across timesteps)
-    /// * `build_matrices` - Closure to build system matrices at current x
+    /// * `build_matrices` - Closure to build system matrices at the evaluated
+    ///   point; the third argument is the previous iterate (junction
+    ///   limiting and reactive history)
     ///
     /// # Returns
     /// * `Ok(Vec<Numeric>)` - Converged solution
@@ -228,7 +233,7 @@ impl NewtonArmijo {
         build_matrices: F,
     ) -> Result<Vec<Numeric>, SimulatorError>
     where
-        F: Fn(&Simulator<SO>, &[Numeric], &mut LinearSystem),
+        F: Fn(&Simulator<SO>, &[Numeric], &[Numeric], &mut LinearSystem),
     {
         let mut x = x;
         let mut stats = NewtonStats::default();
@@ -257,7 +262,12 @@ impl NewtonArmijo {
 
         // Reached the iteration cap without converging.
         let total_time = total_start.elapsed().as_secs_f64() * 1000.0;
-        build_matrices(simulator, &x, &mut workspace.system);
+        build_matrices(
+            simulator,
+            &x,
+            &workspace.previous_iterate,
+            &mut workspace.system,
+        );
         let final_residual = workspace
             .system
             .residual_norm_with_scratch(&x, &mut workspace.residual);
@@ -283,14 +293,25 @@ impl NewtonArmijo {
         build_matrices: &F,
     ) -> ControlFlow<Result<Vec<Numeric>, SimulatorError>>
     where
-        F: Fn(&Simulator<SO>, &[Numeric], &mut LinearSystem),
+        F: Fn(&Simulator<SO>, &[Numeric], &[Numeric], &mut LinearSystem),
     {
         stats.iterations = params.iter + 1;
+
+        // The previous iterate is the `v_old` of junction limiting: every
+        // evaluation of this step (full step and Armijo trials) is limited
+        // against it.
+        workspace.previous_iterate.clear();
+        workspace.previous_iterate.extend_from_slice(x);
 
         // Build the linear system at the current point (pure assembly,
         // reusing the workspace buffer).
         let jacobian_start = Timer::start();
-        build_matrices(simulator, x, &mut workspace.system);
+        build_matrices(
+            simulator,
+            x,
+            &workspace.previous_iterate,
+            &mut workspace.system,
+        );
         stats.jacobian_time += jacobian_start.elapsed_ms();
 
         // Compute the merit function ‖F(x)‖ from the assembled system.
@@ -340,7 +361,12 @@ impl NewtonArmijo {
         // keep oscillating while the limited iterate already sits at the
         // solution. The residual must be small as well - the step-size test
         // alone accepts stalled iterations.
-        build_matrices(simulator, &workspace.x_next, &mut workspace.system);
+        build_matrices(
+            simulator,
+            &workspace.x_next,
+            &workspace.previous_iterate,
+            &mut workspace.system,
+        );
         let accepted_residual = workspace
             .system
             .residual_norm_with_scratch(&workspace.x_next, &mut workspace.residual);
@@ -392,7 +418,7 @@ impl NewtonArmijo {
         workspace: &mut NewtonWorkspace,
     ) -> usize
     where
-        F: Fn(&Simulator<SO>, &[Numeric], &mut LinearSystem),
+        F: Fn(&Simulator<SO>, &[Numeric], &[Numeric], &mut LinearSystem),
     {
         if use_backtrack {
             self.armijo_backtrack(simulator, x, residual_norm, build_matrices, workspace)
@@ -432,7 +458,7 @@ impl NewtonArmijo {
         workspace: &mut NewtonWorkspace,
     ) -> usize
     where
-        F: Fn(&Simulator<SO>, &[Numeric], &mut LinearSystem),
+        F: Fn(&Simulator<SO>, &[Numeric], &[Numeric], &mut LinearSystem),
     {
         let params = self.parameters();
         let beta = params.beta;
@@ -456,7 +482,12 @@ impl NewtonArmijo {
             Self::compute_step(alpha, x, workspace, simulator.settings.temp);
 
             // Assemble the system at the trial point and compute its residual
-            build_matrices(simulator, &workspace.trial, &mut workspace.system);
+            build_matrices(
+                simulator,
+                &workspace.trial,
+                &workspace.previous_iterate,
+                &mut workspace.system,
+            );
             let new_residual_norm = workspace
                 .system
                 .residual_norm_with_scratch(&workspace.trial, &mut workspace.residual);

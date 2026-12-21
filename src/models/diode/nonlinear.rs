@@ -5,6 +5,7 @@
 
 use super::{DiodeBundle, total_capacitance};
 use crate::models::terminal_utils::match_two_terminal;
+use crate::models::pnjlim;
 use crate::models::{Pairs, StampIndices, Triples};
 use crate::models::limited_exp;
 use crate::sim::integration::CompanionCoeffs;
@@ -250,7 +251,15 @@ impl DiodeBundle {
         coeffs: &CompanionCoeffs,
         previous: &[Numeric],
     ) -> (Triples<Numeric, 8>, Pairs<Numeric, 4>) {
-        let v_diode = self.junction_voltage(x_vec);
+        // Limit the junction voltage against the previous iterate so the
+        // exponential is not evaluated far beyond the knee (SPICE pnjlim).
+        let v_old = self.junction_voltage(previous);
+        let v_diode = pnjlim(
+            self.junction_voltage(x_vec),
+            v_old,
+            self.value.n * vt,
+            self.value.is,
+        );
         let (total_current, total_cond) = self.evaluate(v_diode, vt);
 
         let mut accumulator = StampAccumulator::default();

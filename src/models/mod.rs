@@ -364,6 +364,35 @@ pub(crate) fn limited_exp(arg: Numeric) -> Numeric {
     limited_exp_with_derivative(arg).0
 }
 
+/// SPICE-style junction voltage limiting (`pnjlim`).
+///
+/// A junction exponential must not be evaluated at a voltage far beyond the
+/// previous iterate's: Newton would overshoot the knee and the Armijo search
+/// would backtrack into a limit cycle. The limited voltage is
+///
+/// - unchanged while `v_new <= vcrit` or the step is small (`|Δ| <= 2·vt`),
+/// - `v_old + vt·ln(1 + (v_new - v_old)/vt)` when `v_old > 0`,
+/// - `vt·ln(v_new/vt)` when starting from a non-positive voltage,
+///
+/// with `vcrit = vt·ln(vt/(√2·is))` the junction's critical voltage.
+pub(crate) fn pnjlim(v_new: Numeric, v_old: Numeric, vt: Numeric, is: Numeric) -> Numeric {
+    let sqrt_two = Numeric::from(2.0).sqrt();
+    let vcrit = vt * (vt / (sqrt_two * is)).ln();
+    if v_new <= vcrit || (v_new - v_old).abs() <= Numeric::from(2.0) * vt {
+        return v_new;
+    }
+    if v_old > Numeric::zero() {
+        let arg = Numeric::one() + (v_new - v_old) / vt;
+        if arg > Numeric::zero() {
+            v_old + vt * arg.ln()
+        } else {
+            vcrit
+        }
+    } else {
+        vt * (v_new / vt).ln()
+    }
+}
+
 fn triples_to_16<T: Copy + Default, const N: usize>(t: Triples<T, N>) -> Triples<T, 16> {
     // Only convert the valid entries: `data()` exposes the full fixed
     // capacity, whose unfilled slots default to (0, 0, T::default()) and

@@ -124,7 +124,7 @@ impl<SO: Solver> Simulator<SO> {
             // Newton-Raphson iteration within each time step with Armijo backtracking
             let armijo_solver = NewtonArmijo::with_parameters(ArmijoParameters::default());
             let base = &workspace.base;
-            let build = |sim: &Self, x: &[Numeric], system: &mut LinearSystem| {
+            let build = |sim: &Self, x: &[Numeric], _previous: &[Numeric], system: &mut LinearSystem| {
                 system.copy_from(base);
                 system.truncate(mark);
                 sim.stamp_nonlinear(x, system, &coeffs, x_prev);

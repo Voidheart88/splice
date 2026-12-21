@@ -428,7 +428,10 @@ D1 out 0 DMOD
     let armijo = NewtonArmijo::new();
     let mut workspace = NewtonWorkspace::new(simulator.vars.len());
 
-    let build = |sim: &Simulator<MockSolver>, x: &[Numeric], system: &mut LinearSystem| {
+    let build = |sim: &Simulator<MockSolver>,
+                 x: &[Numeric],
+                 _previous: &[Numeric],
+                 system: &mut LinearSystem| {
         sim.assemble_op_into(x, system);
     };
 

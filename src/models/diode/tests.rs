@@ -520,3 +520,32 @@ fn test_capacitance_companion_only_in_transient() {
         "history current: {pairs:?} (i_hist={i_hist})"
     );
 }
+
+/// [DiodeBundle] pnjlim engages on a large forward junction step
+///
+/// **Given** a diode evaluated at a 1.2 V junction voltage, once with the
+/// previous iterate equal to it and once with a 0.6 V previous iterate
+/// **When** the nonlinear stamps are produced
+/// **Then** the limited evaluation differs from the unlimited one
+#[test]
+fn test_pnjlim_engages_on_large_junction_step() {
+    // Given: a diode and two references for the previous iterate
+    let diode = DiodeBundle::new(
+        Arc::from("D1"),
+        Some(Variable::new(Arc::from("A"), Unit::Volt, 0)),
+        Some(Variable::new(Arc::from("K"), Unit::Volt, 1)),
+        Some(DiodeOptions::default()),
+        None,
+    );
+    let x = [1.2, 0.0];
+    let coeffs = CompanionCoeffs::dc();
+
+    // When: evaluated unlimited (previous == x) and limited (previous 0.6 V)
+    let unlimited = diode.nonlinear_stamps(&x, crate::spot::UT, &coeffs, &x);
+    let limited =
+        diode.nonlinear_stamps(&x, crate::spot::UT, &coeffs, &[0.6, 0.0]);
+
+    // Then: the limited Jacobian and current differ
+    assert_ne!(unlimited.0.as_slice(), limited.0.as_slice());
+    assert_ne!(unlimited.1.as_slice(), limited.1.as_slice());
+}

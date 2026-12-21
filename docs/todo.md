@@ -399,8 +399,12 @@ Observed data (`reports/monte-carlo/failures.csv`, kept netlists in the queue):
   backend rescued the circuit - now backed by the one-sided stall evidence.
 - [ ] Feed the outcome into the solver choice: extend `SolverSelector` with
   convergence statistics per circuit shape, not only sparsity structure.
-- [ ] Junction limiting (`pnjlim`) for the device exponentials and better
-  damping - the primary fix for the stalled majority.
+- [~] Junction limiting (`pnjlim`) - DONE for the diode (2026-12-21):
+  SPICE-style vcrit limiting with the previous Newton iterate threaded
+  through every evaluation. It engages (unit-tested) but changed **nothing**
+  on the 25-circuit corpus (0 fixed, same buckets), so diode overshoot is not
+  the stall driver. Next: extend to BJT/MOS/JFET junctions and try gmin
+  stepping on the both-stall circuits.
 - [ ] Hand-check the six both-stall corpus netlists (`unsolvable` candidates).
 
 ## Device Bugs Found by Example Netlists (2026-12-17)
