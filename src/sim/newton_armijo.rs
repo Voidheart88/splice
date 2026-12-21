@@ -422,12 +422,13 @@ impl NewtonArmijo {
         F: Fn(&Simulator<SO>, &[Numeric], &[Numeric], &mut LinearSystem),
     {
         [1e-6, 1e-4].iter().for_each(|&eps| {
+            let trial: Vec<Numeric> = x
+                .iter()
+                .zip(workspace.delta.iter())
+                .map(|(&xi, &di)| Numeric::mul_add(eps, di, xi))
+                .collect();
             workspace.trial.clear();
-            workspace.trial.extend(
-                x.iter()
-                    .zip(workspace.delta.iter())
-                    .map(|(&xi, &di)| Numeric::mul_add(eps, di, xi)),
-            );
+            workspace.trial.extend(trial);
             // Predicted by the Jacobian assembled at x.
             build_matrices(simulator, x, x, &mut workspace.system);
             let predicted = workspace
