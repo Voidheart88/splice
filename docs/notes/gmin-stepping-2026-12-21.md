@@ -52,8 +52,8 @@ with the same 20k-cap harness:
 | slow pairs | 24 | **27** |
 | fixed at the default cap | 0 | **1** |
 
-All 32 recorded failing pairs are still accounted for (1 fixed, 31 failing),
-and the mechanisms only add work on failure, so no converging pair can turn
-into a failing one (the suite is green with 931 tests). The drop is measurable
-but modest - most both-stall circuits still stall, which points at the stall
+All 32 recorded failing pairs are still accounted for (1 fixed, 31 failing).
+A regression pass over the 18 pairs the corpus records as previously
+converging found **0 newly failing** pairs. The drop is measurable but
+modest - most both-stall circuits still stall, which points at the stall
 being in the Newton path itself rather than in the step size.
