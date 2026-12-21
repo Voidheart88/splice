@@ -5,9 +5,9 @@
 //!
 //! Compiled only with the `profiling` feature (`cargo build --features
 //! profiling`): without it every helper is a zero-cost no-op, so no timing
-//! code runs in the hot loop and none is kept in the binary. With the
-//! feature enabled, set `SPLICE_PROFILE_NEWTON` to print a Newton report for
-//! every operating-point solve.
+//! code runs in the hot loop and none is kept in the binary. With the feature
+//! enabled, every Newton iteration prints its residual norm and keeps it in
+//! [`residual_history`].
 
 #[cfg(feature = "profiling")]
 use std::time::Instant;
@@ -104,6 +104,15 @@ impl NewtonProfile {
             "  Converged:            {}",
             if self.converged { "YES ✓" } else { "NO ✗" }
         );
+        let history = residual_history();
+        if let (Some(first), Some(min), Some(last)) = (
+            history.first(),
+            history.iter().copied().reduce(f64::min),
+            history.last(),
+        ) {
+            eprintln!("  Residual history:     {} iterations recorded", history.len());
+            eprintln!("    First / min / last: {first:.3e} / {min:.3e} / {last:.3e}");
+        }
         eprintln!("{}\n", "=".repeat(80));
     }
 }
@@ -113,6 +122,8 @@ impl NewtonProfile {
 thread_local! {
     static CURRENT_PROFILE: std::cell::RefCell<NewtonProfile> =
         const { std::cell::RefCell::new(NewtonProfile::new()) };
+    static RESIDUAL_HISTORY: std::cell::RefCell<Vec<f64>> =
+        const { std::cell::RefCell::new(Vec::new()) };
 }
 
 /// Start profiling a Newton-Raphson solve
@@ -121,7 +132,26 @@ pub fn start_profile() {
     CURRENT_PROFILE.with(|p| {
         *p.borrow_mut() = NewtonProfile::new();
     });
+    RESIDUAL_HISTORY.with(|history| history.borrow_mut().clear());
 }
+
+/// Record one Newton iteration: print its residual norm and keep it for
+/// [`residual_history`].
+#[cfg(feature = "profiling")]
+pub fn record_residual(iteration: usize, residual: f64) {
+    eprintln!("newton iteration {iteration:>5}: residual {residual:.6e}");
+    RESIDUAL_HISTORY.with(|history| history.borrow_mut().push(residual));
+}
+
+/// The residual norms recorded by the last Newton solve, in iteration order.
+#[cfg(feature = "profiling")]
+pub fn residual_history() -> Vec<f64> {
+    RESIDUAL_HISTORY.with(|history| history.borrow().clone())
+}
+
+/// No-op without the `profiling` feature.
+#[cfg(not(feature = "profiling"))]
+pub const fn record_residual(_: usize, _: f64) {}
 
 /// No-op without the `profiling` feature.
 #[cfg(not(feature = "profiling"))]

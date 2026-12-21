@@ -28,6 +28,7 @@ is indexed and pruned - stale notes move to [`archive/`](archive/).
 | `integration.md` | Integration-method comparison guide | active |
 | `sparse-lu-design.md` | SpliceSolver design and implementation status | active |
 | `splice-klu-design.md` | KLU-style supernodal solver: pipeline, numerics, zero-allocation contract, benchmarks | active |
+| `newton-convergence-diagnosis-2026-12-21.md` | Why Newton fails on nonlinear circuits: 25-circuit corpus, 20k-cap classification (0 diverging, 24 slow, 26 stalled pairs; 6 both-stall circuits) | record |
 | `model-feature-gap.md` | Model-parameter parity analysis vs ngspice | active |
 | `ngspice-comparison-2026-12-16.md` | Benchmark record: ngspice vs Splice, 10-1M sections | record |
 | `mutants-triage.md` | Mutation-testing campaign triage | active |

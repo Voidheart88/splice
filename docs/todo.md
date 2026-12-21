@@ -388,18 +388,20 @@ Observed data (`reports/monte-carlo/failures.csv`, kept netlists in the queue):
 - On most failing circuits the *other* backend converges, so the failure is
   solver-dependent, not a bad MNA system.
 
-- [ ] Investigate the failure mode: is it Newton divergence, a limit cycle, or
-  an over-tight `abstol`/`reltol`? Use `SPLICE_PROFILE_NEWTON=1` with the
-  `profiling` feature on the smallest kept netlists and compare the residual
-  history of both backends.
+- [x] Investigate the failure mode - DONE (2026-12-21), see
+  `docs/notes/newton-convergence-diagnosis-2026-12-21.md`: 25-circuit corpus at
+  a 20k cap → **0 diverging, 24 slow, 26 stalled pairs** (netlist rollup:
+  14 stalled, 5 slow, 6 unsolvable). Stalls are strongly one-sided
+  (`splice-klu` stalls where `splice` converges in 100-200 iterations).
+  The residual trace is now part of the `profiling` feature.
 - [ ] Use the asymmetry: retry a failed solve with the other backend (or
   warm-start it from the successful backend's last iterate) and log which
-  backend rescued the circuit.
+  backend rescued the circuit - now backed by the one-sided stall evidence.
 - [ ] Feed the outcome into the solver choice: extend `SolverSelector` with
   convergence statistics per circuit shape, not only sparsity structure.
-- [ ] Consider junction limiting (`pnjlim`) and gmin/source stepping as the
-  structural fix if the residual analysis points at the Newton path rather
-  than the linear solver.
+- [ ] Junction limiting (`pnjlim`) for the device exponentials and better
+  damping - the primary fix for the stalled majority.
+- [ ] Hand-check the six both-stall corpus netlists (`unsolvable` candidates).
 
 ## Device Bugs Found by Example Netlists (2026-12-17)
 
