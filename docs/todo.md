@@ -410,8 +410,11 @@ Observed data (`reports/monte-carlo/failures.csv`, kept netlists in the queue):
   both-fail pairs and does not converge them; the other both-stall netlists
   fail inside a **transient** timestep, where the homotopy does not run.
   See `docs/notes/gmin-stepping-2026-12-21.md`.
-- [ ] Extend the homotopy (or timestep shrinking) to transient timesteps -
-  the remaining both-stall failures are there.
+- [x] Timestep shrinking on a failed transient Newton - DONE (2026-12-21):
+  the step is halved up to 5 times before aborting. Corpus: stalled pairs
+  26 -> 23, slow 24 -> 27, 1 pair fixed at the default cap.
+- [ ] Investigate the residual plateau itself - most both-stall circuits
+  still stall, so the Newton path (not the step size) is the remaining cause.
 - [ ] Hand-check the six both-stall corpus netlists (`unsolvable` candidates).
 
 ## Device Bugs Found by Example Netlists (2026-12-17)

@@ -82,10 +82,11 @@ impl<SO: Solver> TranSimulation<SO> for Simulator<SO> {
                 break;
             }
             // Never step past the stop time.
-            let step = timestep.min(tstop_val - time);
-            time += step;
+            let mut step = timestep.min(tstop_val - time);
 
-            let x_current = self.tran_step(&x_prev, time, step, &mut workspace)?;
+            // A failed Newton at this step is retried with a shorter step.
+            let x_current = tran_step_with_retry(self, &x_prev, time, &mut step, &mut workspace)?;
+            time += step;
             results.push((time, Self::add_var_name(x_current.clone())));
 
             if use_adaptive {
@@ -95,6 +96,35 @@ impl<SO: Solver> TranSimulation<SO> for Simulator<SO> {
         }
 
         Ok(Sim::Tran(results))
+    }
+}
+
+/// Advance one timestep, shrinking the step when Newton fails.
+///
+/// A failed nonlinear solve is much easier on a shorter interval, so the
+/// step is halved (up to [`TRAN_STEP_RETRIES`] times, not below
+/// [`ADAPTIVE_MIN_TIMESTEP`]) before giving up. `step` is updated to the
+/// step that succeeded.
+fn tran_step_with_retry<SO: Solver>(
+    simulator: &mut Simulator<SO>,
+    x_prev: &[Numeric],
+    time: Numeric,
+    step: &mut Numeric,
+    workspace: &mut TranWorkspace,
+) -> Result<Vec<Numeric>, SimulatorError> {
+    let mut retries = 0;
+    loop {
+        match simulator.tran_step(x_prev, time + *step, *step, workspace) {
+            Ok(x_current) => return Ok(x_current),
+            Err(error @ SimulatorError::NonConvergentMaxIter { .. })
+                if retries < TRAN_STEP_RETRIES && *step > ADAPTIVE_MIN_TIMESTEP =>
+            {
+                retries += 1;
+                *step *= TRAN_STEP_SHRINK;
+                info!("tran step failed ({error}) - retrying with dt={step:e}");
+            }
+            Err(error) => return Err(error),
+        }
     }
 }
 

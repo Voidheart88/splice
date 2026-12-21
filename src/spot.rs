@@ -143,6 +143,14 @@ pub(crate) const GMIN_STEP_FACTOR: Numeric = 10.0;
 #[doc(hidden)]
 pub(crate) const GMIN_STEP_BUDGET: usize = 30;
 
+/// Timestep halvings allowed when a transient Newton solve fails.
+#[doc(hidden)]
+pub(crate) const TRAN_STEP_RETRIES: usize = 5;
+
+/// Factor a failed transient step is shrunk by before retrying.
+#[doc(hidden)]
+pub(crate) const TRAN_STEP_SHRINK: Numeric = 0.5;
+
 /// Pivot-magnitude threshold below which a column counts as singular.
 ///
 /// Compared against the partial-pivot magnitude; a column whose largest

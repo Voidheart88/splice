@@ -856,3 +856,31 @@ fn test_mos0_tox_intrinsic_capacitances() {
         dc_triples.len()
     );
 }
+
+/// [Mos0Bundle] pnjlim engages on a large forward bulk-drain step
+///
+/// **Given** a MOSFET evaluated at V_BD = 0.9 V, once with the previous
+/// iterate equal to it and once with a 0.5 V previous iterate
+/// **When** the nonlinear stamps are produced
+/// **Then** the limited companion currents differ from the unlimited ones
+#[test]
+fn test_mos0_pnjlim_engages() {
+    // Given: a MOSFET (g=0, d=1, s=2, b=3) and two previous references
+    let mosfet = Mos0Bundle::new(
+        Arc::from("M1"),
+        Some(Variable::new(Arc::from("gate"), Unit::Volt, 0)),
+        Some(Variable::new(Arc::from("drain"), Unit::Volt, 1)),
+        Some(Variable::new(Arc::from("source"), Unit::Volt, 2)),
+        Some(Variable::new(Arc::from("bulk"), Unit::Volt, 3)),
+        None,
+    );
+    let x = [0.0, 0.0, 0.0, 0.9];
+    let previous = [0.0, 0.0, 0.0, 0.5];
+
+    // When: evaluated unlimited (previous == x) and limited (previous 0.5 V)
+    let unlimited = mosfet.nonlinear_stamps(&x, crate::spot::UT, &CompanionCoeffs::dc(), &x);
+    let limited = mosfet.nonlinear_stamps(&x, crate::spot::UT, &CompanionCoeffs::dc(), &previous);
+
+    // Then: the limited companion currents differ
+    assert_ne!(unlimited.1.as_slice(), limited.1.as_slice());
+}

@@ -939,3 +939,59 @@ fn test_bjt0_ac_susceptance_triples() {
     assert!(entries.contains(&(1, 1, c_bc)), "Cbc on the collector: {entries:?}");
     assert!(entries.contains(&(0, 1, -c_bc)), "Cbc base-collector: {entries:?}");
 }
+
+/// [Bjt0Bundle] pnjlim engages on a large forward base-emitter step
+///
+/// **Given** a BJT evaluated at V_BE = 0.9 V, once with the previous
+/// iterate equal to it and once with a 0.5 V previous iterate
+/// **When** the nonlinear stamps are produced
+/// **Then** the limited evaluation differs from the unlimited one
+#[test]
+fn test_bjt0_pnjlim_engages() {
+    // Given: a BJT and two references for the previous iterate
+    let bjt = Bjt0Bundle::new(
+        Arc::from("BJT0".to_string()),
+        Some(var("Base", 0)),
+        Some(var("Collector", 1)),
+        Some(var("Emitter", 2)),
+        None,
+        None,
+    );
+    let x = [0.9, 0.0, 0.0];
+    let previous = [0.5, 0.0, 0.0];
+    let coeffs = crate::sim::integration::CompanionCoeffs::dc();
+
+    // When: evaluated unlimited (previous == x) and limited (previous 0.5 V)
+    let unlimited = bjt.nonlinear_stamps(&x, UT, &coeffs, &x);
+    let limited = bjt.nonlinear_stamps(&x, UT, &coeffs, &previous);
+
+    // Then: the limited Jacobian differs
+    assert_ne!(unlimited.0.as_slice(), limited.0.as_slice());
+}
+
+/// [Bjt1Bundle] pnjlim engages on a large forward base-emitter step
+///
+/// **Given** a Gummel-Poon BJT evaluated at V_BE = 0.9 V, once with the
+/// previous iterate equal to it and once with a 0.5 V previous iterate
+/// **When** the terminal model is evaluated
+/// **Then** the limited terminal currents differ from the unlimited ones
+#[test]
+fn test_bjt1_pnjlim_engages() {
+    // Given: a BJT1 and two references for the previous iterate
+    let bjt = Bjt1Bundle::new(
+        Arc::from("BJT1".to_string()),
+        Some(var("B", 0)),
+        Some(var("C", 1)),
+        Some(var("E", 2)),
+        Some(Bjt1Options::default()),
+    );
+    let x = [0.9, 0.0, 0.0];
+    let previous = [0.5, 0.0, 0.0];
+
+    // When: evaluated unlimited (previous == x) and limited (previous 0.5 V)
+    let unlimited = bjt.terminal_model(&x, &x, UT);
+    let limited = bjt.terminal_model(&x, &previous, UT);
+
+    // Then: the limited terminal currents differ
+    assert_ne!(unlimited.0, limited.0);
+}

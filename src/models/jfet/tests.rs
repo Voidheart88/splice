@@ -381,3 +381,24 @@ fn assert_entry(row: usize, col: usize, analytic: Numeric, numeric_value: Numeri
         "entry ({row},{col}): analytic {analytic} vs numeric {numeric_value}"
     );
 }
+
+/// [Jfet0Bundle] pnjlim engages on a large forward gate-source step
+///
+/// **Given** an N-JFET evaluated at V_GS = 0.9 V, once with the previous
+/// iterate equal to it and once with a 0.5 V previous iterate
+/// **When** the nonlinear stamps are produced
+/// **Then** the limited evaluation differs from the unlimited one
+#[test]
+fn test_jfet0_pnjlim_engages() {
+    // Given: a JFET (d=0, g=1, s=2) and two previous-iterate references
+    let jfet = create_test_jfet(ChannelType::NChannel);
+    let x = [0.0, 0.9, 0.0];
+    let previous = [0.0, 0.5, 0.0];
+
+    // When: evaluated unlimited (previous == x) and limited (previous 0.5 V)
+    let unlimited = jfet.nonlinear_stamps(&x, UT, &CompanionCoeffs::dc(), &x);
+    let limited = jfet.nonlinear_stamps(&x, UT, &CompanionCoeffs::dc(), &previous);
+
+    // Then: the limited Jacobian differs
+    assert_ne!(unlimited.0.as_slice(), limited.0.as_slice());
+}
