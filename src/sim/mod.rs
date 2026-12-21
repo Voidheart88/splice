@@ -856,10 +856,14 @@ impl<SO: Solver> TryFrom<PreparedSimulation> for Simulator<SO> {
         // Collect the sparsity pattern once from the element topology and
         // initialize the solver. The typestate guarantees this happens exactly
         // once before any numerical solve.
+        // Every diagonal is structurally present: the Newton damping stamps a
+        // shift on all of them (including branch-current rows, which no
+        // element declares), and pattern-based solvers drop unknown entries.
         let a_mat: Vec<(usize, usize)> = elements
             .iter()
             .filter_map(|ele| ele.get_stamp_indices())
             .flatten()
+            .chain((0..variables.len()).map(|idx| (idx, idx)))
             .collect();
         let cplx_a_mat: Vec<(usize, usize)> = elements
             .iter()

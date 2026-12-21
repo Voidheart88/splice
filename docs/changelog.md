@@ -7,6 +7,9 @@ All notable changes to Splice will be documented in this file.
 ### Added
 - **`splice-klu`**: a second, fully independent sparse LU solver (KLU-style) - BTF preprocessing (Hopcroft-Karp transversal, Dulmage-Mendelsohn blocks, dense panels for tiny blocks), per-block minimum-degree ordering, exact supernodal symbolic analysis with fundamental supernodes, left-looking dense panels with threshold partial pivoting (`tau = 1e-3`) and pivot replay, iterative refinement, real and complex systems, and zero allocations per warm solve. Selectable with `-s splice-klu`; `SpliceSolver` stays the reference and default.
 
+### Fixed
+- **Newton convergence**: the line search never applies a non-improving step, a failed direction retries with Levenberg-Marquardt damping, and `SpliceSolver` gains one-step iterative refinement (matching `splice-klu`). Convergence corpus at the 20k cap: 24 -> 41 of 50 pairs converge.
+
 ### Performance
 - `splice-klu` against `SpliceSolver` (release, warm solves): 5-6x faster on the fill-heavy mesh, 1.11x faster on the rd-ladder circuit; ~26% slower on a pure tridiagonal chain (documented in `docs/notes/splice-klu-design.md`).
 

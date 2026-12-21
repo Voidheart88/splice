@@ -376,7 +376,8 @@ impl Solver for MockSolver {
         self.cplx_b.push(*b_vec);
     }
 
-    /// Constant solution: Newton converges once the iterate stops changing.
+    /// Constant solution: once the iterate reaches it the Newton direction is
+    /// exactly zero, and no Armijo trial can improve on it before that.
     fn solve(&mut self) -> Result<&[Numeric], SolverError> {
         Ok(&self.x)
     }
@@ -402,16 +403,29 @@ impl Solver for MockSolver {
 /// **Given** a nonlinear circuit with an allocation-free solver and a
 /// warmed-up Newton workspace
 /// **When** the Newton solve runs again
-/// **Then** no heap allocation happens
+/// **Then** the Armijo trial sequence and its honest fallback run without any
+/// heap allocation
+///
+/// The constant mock solution is not the operating point, so the third
+/// iteration - the first with backtracking - rejects every trial of the plain
+/// attempt and of all four damped retries and fails the step:
+/// 2 full steps (2 assemblies each) + 1 assembly + 5 attempts x 21 trials
+/// (20 backtracking trials + 1 fallback trial) = 110 assemblies. Pinning the
+/// count keeps the trial loop and the damping ladder covered: if the direction
+/// vanished earlier, the zero-direction guard would abort the run and the
+/// count would drop.
 ///
 /// **Mutation coverage**
 /// - `src/sim/newton_armijo.rs` - `newton_step`, `next_iterate`,
-///   `armijo_backtrack`
-///   (kills replacements that reintroduce `Vec` construction per iteration)
+///   `armijo_backtrack`, `fallback_trial`, `BestTrial::consider`,
+///   `damped_attempt`, `damping`
+///   (kills replacements that reintroduce `Vec` construction per iteration or
+///   per rejected trial, and a shortened damping ladder)
 #[test]
 fn test_newton_loop_does_not_allocate() {
     use crate::frontends::create_simulation_from_spice;
     use crate::sim::PreparedSimulation;
+    use crate::sim::SimulatorError;
     use crate::sim::newton_armijo::{NewtonArmijo, NewtonWorkspace};
 
     // Given: a nonlinear circuit with the mock solver
@@ -428,32 +442,41 @@ D1 out 0 DMOD
     let armijo = NewtonArmijo::new();
     let mut workspace = NewtonWorkspace::new(simulator.vars.len());
 
+    // Counts assembly calls without allocating, so the measured region stays
+    // heap-free.
+    let builds = Cell::new(0usize);
     let build = |sim: &Simulator<MockSolver>,
                  x: &[Numeric],
                  _: &[Numeric],
                  system: &mut LinearSystem| {
+        builds.set(builds.get() + 1);
         sim.assemble_op_into(x, system);
     };
 
     // Warm-up: a full run grows the workspace and system capacities once.
-    // The constant mock solution never converges, which exercises every
-    // iteration (including the Armijo path after the first iterations).
     let x = simulator.generate_initial_guess();
     let _ = armijo.solve_with_strategy(&mut simulator, x, &mut workspace, build);
 
     // When: solving again with the warmed-up workspace
+    builds.set(0);
     let x = simulator.generate_initial_guess();
-    let mut exhausted_cap = false;
+    let mut measured = None;
     let stats = measure_allocations(|| {
-        exhausted_cap = armijo
-            .solve_with_strategy(&mut simulator, x, &mut workspace, build)
-            .is_err();
+        measured = Some(armijo.solve_with_strategy(&mut simulator, x, &mut workspace, build));
     });
 
-    // Then: the run really iterated to the cap, without allocating
+    // Then: the full trial sequence ran and failed honestly, without allocating
     assert!(
-        exhausted_cap,
-        "the mock run should exhaust the iteration cap"
+        matches!(
+            measured,
+            Some(Err(SimulatorError::NonConvergentMaxIter { max_iter: 3, .. }))
+        ),
+        "expected the honest fallback at iteration 3, got {measured:?}"
+    );
+    assert_eq!(
+        builds.get(),
+        110,
+        "expected 2 full steps (4) + 1 assembly + 5 damping attempts x 21 trials"
     );
     assert_no_allocations(stats);
 }

@@ -5,8 +5,9 @@
 //! capacity undersizing in the factor extraction buffers.
 
 use crate::sim::tests::allocation::measure_allocations;
-use crate::solver::tests::generate_solvable_system;
+use crate::solver::tests::{generate_solvable_system, ill_conditioned_system};
 use crate::solver::{Solver, SpliceSolver};
+use crate::spot::Numeric;
 
 /// [SpliceSolver] Warm solves of a banded system do not allocate
 ///
@@ -137,5 +138,66 @@ fn splice_solver_no_allocation_on_fill_heavy_system() {
         (stats.count, stats.bytes),
         (0, 0),
         "warm solve on a fill-heavy system must not allocate: {stats:?}"
+    );
+}
+
+/// [SpliceSolver] The refinement branch does not allocate
+///
+/// **Given** the badly scaled system of [`ill_conditioned_system`], whose
+/// residual exceeds the refinement threshold
+/// **When** it is solved repeatedly with the counting allocator
+/// **Then** warm solves allocate zero bytes - the residual and correction
+/// reuse the `x`/`sol` workspace buffers
+#[test]
+fn splice_solver_refinement_does_not_allocate() {
+    let (a, b, x_exact) = ill_conditioned_system();
+    let mut solver = SpliceSolver::new(a.len()).expect("construction");
+    let pattern: Vec<(usize, usize)> = a
+        .iter()
+        .enumerate()
+        .flat_map(|(i, row)| {
+            row.iter()
+                .enumerate()
+                .filter(|(_, v)| **v != 0.0)
+                .map(move |(j, _)| (i, j))
+        })
+        .collect();
+    solver.try_init(pattern, vec![]).expect("pattern init");
+
+    let stamp = |solver: &mut SpliceSolver| {
+        a.iter().enumerate().for_each(|(i, row)| {
+            row.iter()
+                .enumerate()
+                .filter(|(_, v)| **v != 0.0)
+                .for_each(|(j, v)| solver.insert_a(&(i, j, *v)));
+        });
+        b.iter()
+            .enumerate()
+            .for_each(|(i, v)| solver.insert_b(&(i, *v)));
+    };
+
+    // Warm-up: any internal capacity grows once.
+    stamp(&mut solver);
+    let warm = solver.solve().expect("warm solve").to_vec();
+
+    // The warm solve really ran the refinement: it beats the raw 9.44e-16.
+    let error = warm
+        .iter()
+        .zip(&x_exact)
+        .map(|(actual, expected)| (actual - expected) * (actual - expected))
+        .sum::<Numeric>()
+        .sqrt()
+        / x_exact.iter().map(|v| v * v).sum::<Numeric>().sqrt();
+    assert!(error < 1e-20, "warm solve did not refine: {error:e}");
+
+    // Measured solve: must not allocate.
+    stamp(&mut solver);
+    let stats = measure_allocations(|| {
+        solver.solve().expect("solve");
+    });
+    assert_eq!(
+        (stats.count, stats.bytes),
+        (0, 0),
+        "warm solve with refinement must not allocate: {stats:?}"
     );
 }

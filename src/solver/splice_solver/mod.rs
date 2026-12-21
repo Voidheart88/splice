@@ -9,7 +9,8 @@
 //! 3. **Numeric** - sparse left-looking LU with partial pivoting (per solve,
 //!    Gilbert-Peierls: per-column DFS pattern, reduction only over the
 //!    pattern, lazy row permutation through `pinv`)
-//! 4. **Solve** - permutations + triangular solves (in place)
+//! 4. **Solve** - permutations + triangular solves (in place), followed by
+//!    one step of iterative refinement on the residual
 //!
 //! # Complexity
 //!
@@ -24,7 +25,8 @@
 //! After `try_init`:
 //! - `insert_a/b` - zero allocations (position map lookup)
 //! - `solve` / `solve_cplx` - zero allocations on warm solves (the L/U
-//!   entry vectors grow once on the first solve and keep their capacity)
+//!   entry vectors grow once on the first solve and keep their capacity;
+//!   the real refinement step reuses the `x`/`sol` workspace buffers)
 //! - `clear_values` - zero allocations
 //!
 //! The LU kernel in [`numeric`] is generic over the scalar type, so the real
@@ -38,7 +40,7 @@ use std::collections::HashMap;
 use num::Zero;
 
 use super::{Solver, SolverError};
-use crate::spot::{ComplexNumeric, Numeric};
+use crate::spot::{ComplexNumeric, NUMERIC_EPSILON, Numeric};
 
 use numeric::{NumericFactorization, lsolve, usolve};
 pub use symbolic::NumericWorkspace;
@@ -348,6 +350,10 @@ impl Solver for SpliceSolver {
 impl SpliceSolver {
     /// Factorize the real system and run the solve pipeline.
     ///
+    /// The pipeline ends with one step of iterative refinement
+    /// ([`Self::refine_real`]): the raw sparse LU solve of an ill-conditioned
+    /// MNA system can be a few digits off.
+    ///
     /// # Errors
     /// Returns the zero-pivot column when the matrix is singular. A missing
     /// pattern is not an error: the solver was used without `try_init` and
@@ -384,13 +390,7 @@ impl SpliceSolver {
             .for_each(|(x, &p)| *x = b_vec[p]);
 
         // Steps 2+3: triangular solves in place on the workspace.
-        lsolve(
-            &numeric.lower,
-            &numeric.pinv,
-            &workspace.x,
-            &mut workspace.sol,
-        );
-        usolve(&numeric.upper, &workspace.sol, &mut workspace.x);
+        Self::triangular_solve(numeric, workspace);
 
         // Step 4: undo column permutation into the solution buffer.
         symbolic
@@ -399,7 +399,96 @@ impl SpliceSolver {
             .zip(workspace.x.iter())
             .for_each(|(&qk, &x)| x_vec[qk] = x);
 
+        Self::refine_real(pattern, numeric, symbolic, workspace, b_vec, x_vec);
+
         Ok(())
+    }
+
+    /// One step of iterative refinement after the real solve.
+    ///
+    /// Recomputes `r = b - A·x` from the CSC pattern and solves `A·δ = r`
+    /// with the existing LU factors, adding `δ` to `x`. The residual lives in
+    /// `workspace.x` and the correction solve reuses `workspace.sol`, so no
+    /// allocation is needed. The step is skipped when the residual is
+    /// non-finite or already sits at round-off level - an accurate solve pays
+    /// no second triangular solve.
+    fn refine_real(
+        pattern: &SparsePattern<Numeric>,
+        numeric: &NumericFactorization<Numeric>,
+        symbolic: &SymbolicAnalysis,
+        workspace: &mut NumericWorkspace,
+        b_vec: &[Numeric],
+        x_vec: &mut [Numeric],
+    ) {
+        Self::real_residual(pattern, numeric, workspace, b_vec, x_vec);
+
+        // Only refine a finite, significant residual: no extra solve when
+        // the solution is already accurate.
+        let residual_norm = workspace
+            .x
+            .iter()
+            .map(|value| value * value)
+            .sum::<Numeric>()
+            .sqrt();
+        let rhs_norm = b_vec
+            .iter()
+            .map(|value| value * value)
+            .sum::<Numeric>()
+            .sqrt();
+        if !residual_norm.is_finite()
+            || residual_norm <= NUMERIC_EPSILON * rhs_norm.max(1.0)
+        {
+            return;
+        }
+
+        // Solve A·δ = r with the existing factors, then add the correction.
+        Self::triangular_solve(numeric, workspace);
+        symbolic
+            .q
+            .iter()
+            .zip(workspace.x.iter())
+            .for_each(|(&qk, &correction)| x_vec[qk] += correction);
+    }
+
+    /// Residual of the real solve in permuted row order:
+    /// `workspace.x = P·(b - A·x)`, rebuilt from the CSC pattern.
+    fn real_residual(
+        pattern: &SparsePattern<Numeric>,
+        numeric: &NumericFactorization<Numeric>,
+        workspace: &mut NumericWorkspace,
+        b_vec: &[Numeric],
+        x_vec: &[Numeric],
+    ) {
+        workspace
+            .x
+            .iter_mut()
+            .zip(numeric.piv.iter())
+            .for_each(|(x, &p)| *x = b_vec[p]);
+        pattern
+            .col_ptr
+            .windows(2)
+            .enumerate()
+            .flat_map(|(col, range)| (range[0]..range[1]).map(move |t| (col, t)))
+            .for_each(|(col, t)| {
+                let row = numeric.pinv[pattern.row_idx[t]];
+                workspace.x[row] = pattern.values[t].mul_add(-x_vec[col], workspace.x[row]);
+            });
+    }
+
+    /// Triangular solves of the factorized system for the RHS in
+    /// `workspace.x`: `L·y = P·rhs`, `U·z = y`, leaving `z` in
+    /// `workspace.x` (permuted column order).
+    fn triangular_solve(
+        numeric: &NumericFactorization<Numeric>,
+        workspace: &mut NumericWorkspace,
+    ) {
+        lsolve(
+            &numeric.lower,
+            &numeric.pinv,
+            &workspace.x,
+            &mut workspace.sol,
+        );
+        usolve(&numeric.upper, &workspace.sol, &mut workspace.x);
     }
 
     /// Factorize the complex system and run the solve pipeline.

@@ -172,28 +172,24 @@ pub fn record_residual(
     RESIDUAL_HISTORY.with(|history| history.borrow_mut().push(residual));
 }
 
-/// Record the accepted step of one Newton iteration: its norm, the accepted
-/// line-search factor, whether the `alpha_min` fallback was used and how
+/// Record the final damping attempt of one Newton iteration - the accepted
+/// step, or the last failed one when every retry failed: its norm, the
+/// line-search factor, whether the `alpha_min` fallback was used, the
+/// Levenberg-Marquardt damping of the direction (0 for plain Newton) and how
 /// accurately the linear solve satisfied the system (`‖A·x_new - b‖` against
 /// the residual norm at the step start).
 #[cfg(feature = "profiling")]
 pub fn record_step(
     iteration: usize,
-    x_old: &[Numeric],
-    x_new: &[Numeric],
+    step_norm: f64,
     alpha: f64,
     fallback: bool,
+    damping: f64,
     linear_residual: f64,
     residual: f64,
 ) {
-    let step_norm = x_new
-        .iter()
-        .zip(x_old)
-        .map(|(&new, &old)| (new - old) * (new - old))
-        .sum::<Numeric>()
-        .sqrt();
     eprintln!(
-        "newton step    {iteration:>5}: |dx| {step_norm:.6e} alpha {alpha:.3e}{} lin_res {linear_residual:.3e} ({:.1e} of F)",
+        "newton step    {iteration:>5}: |dx| {step_norm:.6e} alpha {alpha:.3e}{} damp {damping:.1e} lin_res {linear_residual:.3e} ({:.1e} of F)",
         if fallback { " (fallback)" } else { "" },
         linear_residual / residual.max(f64::MIN_POSITIVE),
     );
@@ -201,7 +197,7 @@ pub fn record_step(
 
 /// No-op without the `profiling` feature.
 #[cfg(not(feature = "profiling"))]
-pub const fn record_step(_: usize, _: &[Numeric], _: &[Numeric], _: f64, _: bool, _: f64, _: f64) {}
+pub const fn record_step(_: usize, _: f64, _: f64, _: bool, _: f64, _: f64, _: f64) {}
 
 /// Compare the residual at `x + eps·d` against the Jacobian's prediction
 /// `‖F(x) + eps·A·d‖`.
@@ -212,10 +208,6 @@ pub fn record_jacobian_check(eps: f64, base: f64, predicted: f64, actual: f64) {
         actual / predicted.max(f64::MIN_POSITIVE)
     );
 }
-
-/// No-op without the `profiling` feature.
-#[cfg(not(feature = "profiling"))]
-pub const fn record_jacobian_check(_: f64, _: f64, _: f64, _: f64) {}
 
 /// The residual norms recorded by the last Newton solve, in iteration order.
 #[cfg(feature = "profiling")]

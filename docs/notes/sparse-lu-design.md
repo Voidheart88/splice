@@ -235,7 +235,12 @@ pipeline).
   triplet sequences.
 - Solve pipeline: row permutation (`piv`), forward/backward substitution
   with the `pinv` row mapping, column permutation (`q`) - all in place on
-  pre-allocated buffers.
+  pre-allocated buffers. One step of iterative refinement follows
+  (`refine_real`): the residual `b - A·x` is rebuilt from the CSC pattern,
+  `A·δ = r` is solved with the existing LU factors, and `δ` is added to `x`
+  (skipped when the residual is non-finite or already at round-off level).
+  This mirrors the one-step refinement of `SpliceKluSolver` and reuses the
+  `x`/`sol` workspace buffers, so it allocates nothing.
 - `solve_cplx`: complex pattern, symbolic analysis and factorization own
   their state; exercised end-to-end by the AC parity test.
 

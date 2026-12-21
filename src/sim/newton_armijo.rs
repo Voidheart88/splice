@@ -12,7 +12,19 @@
 //! 2. Start with full step α = 1.0
 //! 3. Check Armijo condition: ||`F(x_k` + α*Δx)|| ≤ (1 - β*α) * ||`F(x_k)`||
 //! 4. If condition fails, reduce α (backtracking): α ← ρ * α
-//! 5. Repeat until condition satisfied or α becomes too small
+//! 5. Repeat until a trial improves the residual or α becomes too small
+//! 6. If no trial improved, the step fails: `alpha_min` is only the lower
+//!    bound of the sequence, never an unconditional fallback, so a
+//!    non-descent direction is never applied to the iterate
+//! 7. A failed direction is retried with Levenberg-Marquardt damping:
+//!    `(J + λ·max_diag·I)` * Δx = -`F(x_k)`, λ = 1e-3, 1e-2, 1e-1, 1. The
+//!    shift is stamped on the assembled diagonal of every variable, which
+//!    regularizes ill-conditioned solves; as λ grows the direction tends to
+//!    the steepest-descent direction -`F` (the large-λ limit), a guaranteed
+//!    descent direction for 0.5‖F‖². The first retry that survives the line
+//!    search is applied; when all fail, the iteration fails as before. A
+//!    solver error is never retried: a genuinely singular circuit still
+//!    reports `MatrixNonInvertible` and falls back to gmin stepping.
 
 #[cfg(feature = "profiling")]
 use super::newton_profiling::NewtonProfile;
@@ -27,6 +39,15 @@ use crate::spot::{ELE_CHRG, KB, Numeric};
 use num::{One, Zero};
 use std::ops::ControlFlow;
 use std::time::Instant;
+
+/// Initial Levenberg-Marquardt damping of a retried Newton direction.
+const DAMPING_INITIAL: Numeric = 1e-3;
+
+/// Factor the damping grows by on every retry.
+const DAMPING_FACTOR: Numeric = 10.0;
+
+/// Damped retries after a failed plain Newton attempt.
+const MAX_DAMPING_RETRIES: usize = 4;
 
 /// Mutable counters accumulated during one Newton solve.
 #[derive(Default)]
@@ -43,6 +64,96 @@ struct NewtonStats {
 struct NewtonIterationParams {
     iter: usize,
     total_start: Instant,
+}
+
+/// Terminal outcome of a Newton iteration.
+type StepFlow = ControlFlow<Result<Vec<Numeric>, SimulatorError>>;
+
+/// Outcome of one damping attempt of a Newton step.
+enum AttemptOutcome {
+    /// The direction failed; retry with a larger damping.
+    Retry,
+    /// The attempt ended the Newton iteration.
+    Done(StepFlow),
+}
+
+impl AttemptOutcome {
+    /// The terminal flow of the iteration, or `None` when it should retry
+    /// with a larger damping.
+    fn finish(self) -> Option<StepFlow> {
+        match self {
+            Self::Retry => None,
+            Self::Done(flow) => Some(flow),
+        }
+    }
+}
+
+/// Data shared by the damping attempts of one Newton iteration.
+struct AttemptContext<'a> {
+    /// Merit function ‖F(x)‖ at the current iterate.
+    residual_norm: Numeric,
+    /// Whether the line search backtracks from its first trial.
+    use_backtrack: bool,
+    /// Index of the outer Newton iteration (trace).
+    iteration: usize,
+    /// Start of the solve (profiling timing).
+    total_start: Instant,
+    /// Absolute residual tolerance of the simulation.
+    abstol: Numeric,
+    /// Largest absolute diagonal entry of the assembled system.
+    damping_scale: Numeric,
+    /// Damping of the current attempt (0 for the plain Newton direction).
+    lambda: Numeric,
+    /// Linear-solve accuracy of the current attempt.
+    linear_residual: Numeric,
+    /// Counters updated by an accepted attempt.
+    stats: &'a mut NewtonStats,
+}
+
+/// Outcome of the line search for one Newton step.
+#[derive(Clone, Copy)]
+enum LineSearchOutcome {
+    /// A trial step was accepted; holds the number of rejected trials.
+    Accepted(usize),
+    /// No trial step improved the residual; the step must not be applied.
+    Failed,
+}
+
+/// Best rejected line-search trial (lowest residual), tracked as scalars so
+/// the Newton loop stays allocation-free.
+struct BestTrial {
+    /// Step size of the best rejected trial.
+    alpha: Numeric,
+    /// Residual norm of the best rejected trial.
+    residual: Numeric,
+}
+
+impl BestTrial {
+    /// Start with no trial considered: `alpha_min` and an infinite residual.
+    const fn new(alpha_min: Numeric) -> Self {
+        Self {
+            alpha: alpha_min,
+            residual: Numeric::INFINITY,
+        }
+    }
+
+    /// Keep `alpha` when its residual is lower than the best so far.
+    fn consider(&mut self, alpha: Numeric, residual: Numeric) {
+        if residual < self.residual {
+            self.alpha = alpha;
+            self.residual = residual;
+        }
+    }
+}
+
+/// Outcome of the backtracking sequence of one line search.
+struct BacktrackTrials {
+    /// Accepted `(alpha, rejected trials before it)`, if any.
+    accepted: Option<(Numeric, usize)>,
+    /// Best rejected trial (lowest residual).
+    best: BestTrial,
+    /// Number of rejected trials.
+    rejected: usize,
 }
 
 /// Junction-style limiting of node-voltage changes (cf. SPICE `pnjlim`).
@@ -97,6 +208,9 @@ fn limited_change(
 pub(super) struct NewtonWorkspace {
     /// Assembled linear system.
     pub(super) system: LinearSystem,
+    /// Assembled system at the current iterate, before damping (source of
+    /// every retry).
+    undamped: LinearSystem,
     /// Residual accumulators for the merit function.
     residual: Vec<Numeric>,
     /// Latest solved iterate.
@@ -124,6 +238,7 @@ impl NewtonWorkspace {
     pub(super) fn new(vars: usize) -> Self {
         Self {
             system: LinearSystem::new(vars),
+            undamped: LinearSystem::new(vars),
             residual: vec![Numeric::zero(); vars],
             x_new: Vec::with_capacity(vars),
             delta: Vec::with_capacity(vars),
@@ -297,7 +412,7 @@ impl NewtonArmijo {
         params: NewtonIterationParams,
         stats: &mut NewtonStats,
         build_matrices: &F,
-    ) -> ControlFlow<Result<Vec<Numeric>, SimulatorError>>
+    ) -> StepFlow
     where
         F: Fn(&Simulator<SO>, &[Numeric], &[Numeric], &mut LinearSystem),
     {
@@ -309,6 +424,51 @@ impl NewtonArmijo {
         workspace.previous_iterate.clear();
         workspace.previous_iterate.extend_from_slice(x);
 
+        let (residual_norm, damping_scale) =
+            Self::assemble_step(simulator, x, workspace, params.iter, stats, build_matrices);
+
+        // Track difficulty: from the third iteration on, the line search
+        // backtracks instead of accepting the full step unconditionally.
+        stats.difficulty_count += 1;
+        let mut context = AttemptContext {
+            residual_norm,
+            use_backtrack: stats.difficulty_count > 2,
+            iteration: params.iter,
+            total_start: params.total_start,
+            abstol: simulator.settings.abstol,
+            damping_scale,
+            lambda: Numeric::zero(),
+            linear_residual: Numeric::zero(),
+            stats,
+        };
+
+        // First the plain Newton direction, then Levenberg-Marquardt damped
+        // retries with growing λ.
+        let run_attempt = |attempt: usize| {
+            self.damped_attempt(simulator, x, workspace, &mut context, attempt, build_matrices)
+                .finish()
+        };
+        (0..=MAX_DAMPING_RETRIES)
+            .find_map(run_attempt)
+            .unwrap_or(ControlFlow::Continue(()))
+    }
+
+    /// Assemble the system at `x`, keep the undamped copy for the retries and
+    /// record the residual trace.
+    ///
+    /// Returns the merit function ‖F(x)‖ and the largest absolute diagonal
+    /// entry of the assembled system (the damping scale).
+    fn assemble_step<SO: Solver, F>(
+        simulator: &Simulator<SO>,
+        x: &[Numeric],
+        workspace: &mut NewtonWorkspace,
+        iteration: usize,
+        stats: &mut NewtonStats,
+        build_matrices: &F,
+    ) -> (Numeric, Numeric)
+    where
+        F: Fn(&Simulator<SO>, &[Numeric], &[Numeric], &mut LinearSystem),
+    {
         // Build the linear system at the current point (pure assembly,
         // reusing the workspace buffer).
         let jacobian_start = Timer::start();
@@ -319,6 +479,8 @@ impl NewtonArmijo {
             &mut workspace.system,
         );
         stats.jacobian_time += jacobian_start.elapsed_ms();
+        // Keep the undamped system: retries copy it instead of re-assembling.
+        workspace.undamped.copy_from(&workspace.system);
 
         // Compute the merit function ‖F(x)‖ from the assembled system.
         let residual_start = Timer::start();
@@ -328,25 +490,141 @@ impl NewtonArmijo {
         stats.residual_time += residual_start.elapsed_ms();
         // Profiling: one trace line per iteration (feature-gated, no-op otherwise).
         super::newton_profiling::record_residual(
-            params.iter,
+            iteration,
             residual_norm,
             &workspace.residual,
             &simulator.vars,
         );
+        let damping_scale = diagonal_scale(&workspace.undamped);
+        (residual_norm, damping_scale)
+    }
 
-        // Solve the assembled system for the new solution. The solution is
-        // copied out immediately so the solver borrow ends here.
+    /// Restore the undamped system and stamp the damping of the current
+    /// attempt on it.
+    fn damped_system(
+        workspace: &mut NewtonWorkspace,
+        x: &[Numeric],
+        context: &AttemptContext<'_>,
+    ) {
+        workspace.system.copy_from(&workspace.undamped);
+        stamp_damping(
+            &mut workspace.system,
+            x,
+            context.damping_scale,
+            context.lambda,
+        );
+    }
+
+    /// Run one damping attempt: solve the (possibly damped) system, then run
+    /// the line search on its direction.
+    ///
+    /// Returns [`AttemptOutcome::Retry`] when the direction failed and a
+    /// larger damping may repair it; otherwise the attempt ended the iteration.
+    fn damped_attempt<SO: Solver, F>(
+        &self,
+        simulator: &mut Simulator<SO>,
+        x: &mut Vec<Numeric>,
+        workspace: &mut NewtonWorkspace,
+        context: &mut AttemptContext<'_>,
+        attempt: usize,
+        build_matrices: &F,
+    ) -> AttemptOutcome
+    where
+        F: Fn(&Simulator<SO>, &[Numeric], &[Numeric], &mut LinearSystem),
+    {
+        context.lambda = damping(attempt);
+        Self::damped_system(workspace, x, context);
         let solve_start = Timer::start();
-        match simulator.solver.solve(&workspace.system) {
-            Ok(solution) => {
-                workspace.x_new.clear();
-                workspace.x_new.extend_from_slice(solution);
-            }
-            Err(error) => return ControlFlow::Break(Err(error.into())),
+        if let Err(error) = Self::solve_direction(simulator, x, workspace) {
+            return AttemptOutcome::Done(ControlFlow::Break(Err(error)));
         }
-        stats.solve_time += solve_start.elapsed_ms();
+        context.stats.solve_time += solve_start.elapsed_ms();
+        // Linear-solve accuracy: how well x_new satisfies the solved system.
+        context.linear_residual = workspace
+            .system
+            .residual_norm_with_scratch(&workspace.x_new, &mut workspace.residual);
 
-        // Compute Newton direction: d = x_new - x
+        // Zero direction: the solve returned x. Without a direction the line
+        // search can only re-evaluate x, so treat it as a failed attempt and
+        // retry with more damping, which can move an ill-conditioned solve.
+        // (A hard solver error is not retried - see `solve_direction`.)
+        if workspace.delta.iter().all(|&d| d == Numeric::zero()) {
+            return self.zero_direction(x, workspace, context, attempt);
+        }
+
+        let line_search = self.next_iterate(
+            simulator,
+            x,
+            context.use_backtrack,
+            context.residual_norm,
+            build_matrices,
+            workspace,
+        );
+        if let LineSearchOutcome::Accepted(backtracks) = line_search {
+            context.stats.armijo_steps += backtracks;
+        } else if attempt < MAX_DAMPING_RETRIES {
+            return AttemptOutcome::Retry;
+        }
+        self.complete_attempt(simulator, x, workspace, context, line_search, build_matrices)
+    }
+
+    /// Record the attempt that ended the iteration and route its outcome: a
+    /// failed line search never writes the trial into `x`.
+    fn complete_attempt<SO: Solver, F>(
+        &self,
+        simulator: &Simulator<SO>,
+        x: &mut Vec<Numeric>,
+        workspace: &mut NewtonWorkspace,
+        context: &AttemptContext<'_>,
+        line_search: LineSearchOutcome,
+        build_matrices: &F,
+    ) -> AttemptOutcome
+    where
+        F: Fn(&Simulator<SO>, &[Numeric], &[Numeric], &mut LinearSystem),
+    {
+        Self::record_attempt(x, workspace, context);
+        // The Jacobian check compares the undamped system with the direction
+        // it produced: a damped direction would mix the two, so skip it.
+        if workspace.last_fallback && context.lambda <= Numeric::zero() {
+            #[cfg(feature = "profiling")]
+            self.check_jacobian(
+                simulator,
+                x,
+                workspace,
+                build_matrices,
+                context.residual_norm,
+            );
+        }
+        // A failed line search must never be written into x: the best
+        // rejected trial stays in x_next for the trace only.
+        if matches!(line_search, LineSearchOutcome::Failed) {
+            return AttemptOutcome::Done(Self::failed_step(
+                x,
+                context.residual_norm,
+                context.abstol,
+                context.stats.iterations,
+            ));
+        }
+        self.finish_accepted(simulator, x, workspace, context, build_matrices)
+    }
+
+    /// Solve the current system and write the Newton direction `x_new - x`
+    /// into `workspace.delta`.
+    ///
+    /// A solver error is returned as-is: it is never retried with more
+    /// damping, so a genuinely singular circuit still reports
+    /// `MatrixNonInvertible`.
+    fn solve_direction<SO: Solver>(
+        simulator: &mut Simulator<SO>,
+        x: &[Numeric],
+        workspace: &mut NewtonWorkspace,
+    ) -> Result<(), SimulatorError> {
+        let solution = simulator
+            .solver
+            .solve(&workspace.system)
+            .map_err(SimulatorError::from)?;
+        workspace.x_new.clear();
+        workspace.x_new.extend_from_slice(solution);
         workspace.delta.clear();
         workspace.delta.extend(
             workspace
@@ -355,36 +633,65 @@ impl NewtonArmijo {
                 .zip(x.iter())
                 .map(|(&new, &old)| new - old),
         );
+        Ok(())
+    }
 
-        // Track difficulty and apply Armijo backtracking for difficult cases
-        stats.difficulty_count += 1;
-        let backtracks = self.next_iterate(
-            simulator,
+    /// Finish a zero-direction attempt: accept a converged point, retry while
+    /// damping remains, otherwise record the step and report the failure.
+    fn zero_direction(
+        &self,
+        x: &mut Vec<Numeric>,
+        workspace: &mut NewtonWorkspace,
+        context: &AttemptContext<'_>,
+        attempt: usize,
+    ) -> AttemptOutcome {
+        if context.residual_norm <= context.abstol {
+            let total_time = context.total_start.elapsed().as_secs_f64() * 1000.0;
+            Self::update_profile(context.stats, total_time, context.residual_norm, true);
+            return AttemptOutcome::Done(ControlFlow::Break(Ok(std::mem::take(x))));
+        }
+        if attempt < MAX_DAMPING_RETRIES {
+            return AttemptOutcome::Retry;
+        }
+        workspace.x_next.clear();
+        workspace.x_next.extend_from_slice(x);
+        workspace.last_alpha = self.parameters.alpha_min;
+        workspace.last_fallback = true;
+        Self::record_attempt(x, workspace, context);
+        AttemptOutcome::Done(Self::failed_step(
             x,
-            stats.difficulty_count > 2,
-            residual_norm,
-            build_matrices,
-            workspace,
-        );
-        stats.armijo_steps += backtracks;
-        // Linear-solve accuracy: how well x_new satisfies the assembled system.
-        let linear_residual = workspace
-            .system
-            .residual_norm_with_scratch(&workspace.x_new, &mut workspace.residual);
+            context.residual_norm,
+            context.abstol,
+            context.stats.iterations,
+        ))
+    }
+
+    /// Record the attempt that ended the iteration in the profiling trace.
+    fn record_attempt(x: &[Numeric], workspace: &NewtonWorkspace, context: &AttemptContext<'_>) {
         super::newton_profiling::record_step(
-            params.iter,
-            x,
-            &workspace.x_next,
+            context.iteration,
+            step_norm(x, &workspace.x_next),
             workspace.last_alpha,
             workspace.last_fallback,
-            linear_residual,
-            residual_norm,
+            context.lambda,
+            context.linear_residual,
+            context.residual_norm,
         );
-        if workspace.last_fallback {
-            #[cfg(feature = "profiling")]
-            self.check_jacobian(simulator, x, workspace, build_matrices, residual_norm);
-        }
+    }
 
+    /// Finish an accepted attempt: convergence check on the accepted iterate,
+    /// then swap it into `x`.
+    fn finish_accepted<SO: Solver, F>(
+        &self,
+        simulator: &Simulator<SO>,
+        x: &mut Vec<Numeric>,
+        workspace: &mut NewtonWorkspace,
+        context: &AttemptContext<'_>,
+        build_matrices: &F,
+    ) -> AttemptOutcome
+    where
+        F: Fn(&Simulator<SO>, &[Numeric], &[Numeric], &mut LinearSystem),
+    {
         // Check convergence on the accepted iterate: the raw Newton step may
         // keep oscillating while the limited iterate already sits at the
         // solution. The residual must be small as well - the step-size test
@@ -401,13 +708,35 @@ impl NewtonArmijo {
         if simulator.has_converged(x, &workspace.x_next)
             && accepted_residual <= simulator.settings.abstol
         {
-            let total_time = params.total_start.elapsed().as_secs_f64() * 1000.0;
-            Self::update_profile(stats, total_time, accepted_residual, true);
+            let total_time = context.total_start.elapsed().as_secs_f64() * 1000.0;
+            Self::update_profile(context.stats, total_time, accepted_residual, true);
             std::mem::swap(x, &mut workspace.x_next);
-            return ControlFlow::Break(Ok(std::mem::take(x)));
+            return AttemptOutcome::Done(ControlFlow::Break(Ok(std::mem::take(x))));
         }
         std::mem::swap(x, &mut workspace.x_next);
-        ControlFlow::Continue(())
+        AttemptOutcome::Done(ControlFlow::Continue(()))
+    }
+
+    /// Terminal outcome of a failed Newton step.
+    ///
+    /// The iterate is returned when it already satisfies the residual
+    /// tolerance (the step test was the only failing criterion); otherwise the
+    /// iteration is reported as non-convergent so the caller can fall back to
+    /// gmin stepping or a shorter transient timestep.
+    fn failed_step(
+        x: &mut Vec<Numeric>,
+        residual_norm: Numeric,
+        abstol: Numeric,
+        iterations: usize,
+    ) -> ControlFlow<Result<Vec<Numeric>, SimulatorError>> {
+        if residual_norm <= abstol {
+            ControlFlow::Break(Ok(std::mem::take(x)))
+        } else {
+            ControlFlow::Break(Err(SimulatorError::NonConvergentMaxIter {
+                max_iter: iterations,
+                tol: abstol,
+            }))
+        }
     }
 
     /// Profiling: finite-difference check of the assembled Jacobian along the
@@ -478,7 +807,9 @@ impl NewtonArmijo {
     const fn update_profile(_: &NewtonStats, _: f64, _: Numeric, _: bool) {}
 
     /// Compute the next iterate, applying Armijo backtracking if the step was difficult.
-    /// Returns the number of rejected trial steps.
+    ///
+    /// Returns the line-search outcome; `Accepted` carries the number of
+    /// rejected trial steps.
     fn next_iterate<SO: Solver, F>(
         &self,
         simulator: &Simulator<SO>,
@@ -487,7 +818,7 @@ impl NewtonArmijo {
         residual_norm: Numeric,
         build_matrices: &F,
         workspace: &mut NewtonWorkspace,
-    ) -> usize
+    ) -> LineSearchOutcome
     where
         F: Fn(&Simulator<SO>, &[Numeric], &[Numeric], &mut LinearSystem),
     {
@@ -504,17 +835,20 @@ impl NewtonArmijo {
             );
             workspace.last_alpha = Numeric::one();
             workspace.last_fallback = false;
-            0
+            LineSearchOutcome::Accepted(0)
         }
     }
 
     /// Perform Armijo backtracking line search
     ///
-    /// Finds step size α satisfying the Armijo condition:
-    /// ||F(x + αd)||² ≤ (1 - 2β*α) * ||F(x)||²
+    /// Tries the step sizes α = 1, ρ, ρ², … down to `alpha_min`, accepting the
+    /// first trial that satisfies the Armijo condition, strictly lowers the
+    /// residual or is step-converged with a residual within tolerance.
     ///
-    /// The accepted step is written to `workspace.x_next`; returns the
-    /// number of rejected trial steps.
+    /// The `alpha_min` fallback is not unconditional: after the sequence it is
+    /// evaluated once more and accepted only under the same improvement tests.
+    /// If nothing improves, the search fails - the best rejected trial is kept
+    /// in `workspace.x_next` for the trace and is never applied to `x`.
     ///
     /// # Arguments
     /// * `simulator` - The simulator
@@ -529,78 +863,180 @@ impl NewtonArmijo {
         residual_norm: Numeric,
         build_matrices: &F,
         workspace: &mut NewtonWorkspace,
-    ) -> usize
+    ) -> LineSearchOutcome
+    where
+        F: Fn(&Simulator<SO>, &[Numeric], &[Numeric], &mut LinearSystem),
+    {
+        let mut trials =
+            self.backtrack_trials(simulator, x, residual_norm, build_matrices, workspace);
+        if let Some((alpha, rejected)) = trials.accepted {
+            Self::record_trial(alpha, false, workspace);
+            return LineSearchOutcome::Accepted(rejected);
+        }
+
+        // Honest fallback: alpha_min is the lower bound of the sequence, not
+        // an unconditional acceptance.
+        if self.fallback_trial(
+            simulator,
+            x,
+            residual_norm,
+            build_matrices,
+            workspace,
+            &mut trials.best,
+        ) {
+            LineSearchOutcome::Accepted(trials.rejected)
+        } else {
+            LineSearchOutcome::Failed
+        }
+    }
+
+    /// Run the backtracking sequence α = 1, ρ, ρ², … down to `alpha_min`.
+    ///
+    /// Stops at the first accepted trial. The best rejected trial is tracked
+    /// as scalars only (allocation-free): its step is rebuilt on the terminal
+    /// failure path.
+    fn backtrack_trials<SO: Solver, F>(
+        &self,
+        simulator: &Simulator<SO>,
+        x: &[Numeric],
+        residual_norm: Numeric,
+        build_matrices: &F,
+        workspace: &mut NewtonWorkspace,
+    ) -> BacktrackTrials
     where
         F: Fn(&Simulator<SO>, &[Numeric], &[Numeric], &mut LinearSystem),
     {
         let params = self.parameters();
-        let beta = params.beta;
-        let rho = params.rho;
-        let alpha_min = params.alpha_min;
-        let max_backtrack = params.max_backtrack;
-
-        // Generate backtracking sequence: 1.0, rho, rho^2, ... until alpha_min
-        let alpha_sequence = std::iter::successors(Some(1.0), |&alpha| {
-            let next = alpha * rho;
-            if next >= alpha_min { Some(next) } else { None }
-        })
-        .take(max_backtrack);
-
-        // Try each alpha value until convergence or Armijo condition is met.
-        // NOTE: no matrix build here - the solver state must not be stamped
-        // outside of the main iteration, and the residual is computed directly
-        // from the device models.
-        let backtracks = std::cell::Cell::new(0usize);
-        let accepted_alpha = std::cell::Cell::new(alpha_min);
-        let accepted = alpha_sequence.into_iter().find_map(|alpha| {
-            Self::compute_step(alpha, x, workspace, simulator.settings.temp);
-
-            // Assemble the system at the trial point and compute its residual
-            build_matrices(
-                simulator,
-                &workspace.trial,
-                &workspace.previous_iterate,
-                &mut workspace.system,
-            );
-            let new_residual_norm = workspace
-                .system
-                .residual_norm_with_scratch(&workspace.trial, &mut workspace.residual);
-
-            // A step within the step tolerance is only accepted when its
-            // residual also qualifies - otherwise the iterate ping-pongs
-            // between two points that are close but not a solution.
-            let step_converged = simulator.has_converged(x, &workspace.trial)
-                && new_residual_norm <= simulator.settings.abstol;
-
-            // Armijo condition: ||F(x_new)|| ≤ (1 - β*α) * ||F(x)||
-            // Accept any decrease as well: with strongly nonlinear devices the
-            // Newton direction often only gives linear decrease.
-            let armijo_threshold =
-                beta.mul_add(-alpha, Numeric::one()).max(Numeric::zero()) * residual_norm;
-
-            if step_converged
-                || new_residual_norm < residual_norm
-                || new_residual_norm <= armijo_threshold
-            {
-                accepted_alpha.set(alpha);
-                Some(())
+        // Backtracking sequence: 1.0, rho, rho^2, ... down to alpha_min.
+        let alpha_sequence = std::iter::successors(Some(Numeric::one()), |&alpha| {
+            let next = alpha * params.rho;
+            if next >= params.alpha_min {
+                Some(next)
             } else {
-                backtracks.set(backtracks.get() + 1);
+                None
+            }
+        })
+        .take(params.max_backtrack);
+
+        let mut best = BestTrial::new(params.alpha_min);
+        let mut rejected = 0usize;
+        let accepted = alpha_sequence.into_iter().find_map(|alpha| {
+            let new_residual = Self::trial_residual(simulator, x, alpha, build_matrices, workspace);
+            if self.accepts_trial(
+                simulator,
+                x,
+                &workspace.trial,
+                new_residual,
+                residual_norm,
+                alpha,
+            ) {
+                Some((alpha, rejected))
+            } else {
+                rejected += 1;
+                best.consider(alpha, new_residual);
                 None
             }
         });
-
-        // Fall back to the smallest step if nothing was accepted.
-        if accepted.is_none() {
-            Self::compute_step(alpha_min, x, workspace, simulator.settings.temp);
+        BacktrackTrials {
+            accepted,
+            best,
+            rejected,
         }
+    }
 
-        workspace.last_alpha = accepted_alpha.get();
-        workspace.last_fallback = accepted.is_none();
+    /// Evaluate the `alpha_min` fallback once after every regular trial was
+    /// rejected.
+    ///
+    /// Accepts only a step that strictly lowers the residual or is
+    /// step-converged. Otherwise the best rejected trial is rebuilt into
+    /// `workspace.trial`/`x_next` for the trace and `false` is returned - the
+    /// step must not be applied.
+    fn fallback_trial<SO: Solver, F>(
+        &self,
+        simulator: &Simulator<SO>,
+        x: &[Numeric],
+        residual_norm: Numeric,
+        build_matrices: &F,
+        workspace: &mut NewtonWorkspace,
+        best: &mut BestTrial,
+    ) -> bool
+    where
+        F: Fn(&Simulator<SO>, &[Numeric], &[Numeric], &mut LinearSystem),
+    {
+        let alpha_min = self.parameters.alpha_min;
+        let residual = Self::trial_residual(simulator, x, alpha_min, build_matrices, workspace);
+        let step_converged =
+            simulator.has_converged(x, &workspace.trial) && residual <= simulator.settings.abstol;
+        if residual < residual_norm || step_converged {
+            Self::record_trial(alpha_min, true, workspace);
+            return true;
+        }
+        best.consider(alpha_min, residual);
+        Self::compute_step(best.alpha, x, workspace, simulator.settings.temp);
+        Self::record_trial(best.alpha, true, workspace);
+        false
+    }
 
+    /// Evaluate one line-search trial: writes the junction-limited step for
+    /// `alpha` into `workspace.trial`, assembles the system at that point and
+    /// returns the residual norm of the trial.
+    fn trial_residual<SO: Solver, F>(
+        simulator: &Simulator<SO>,
+        x: &[Numeric],
+        alpha: Numeric,
+        build_matrices: &F,
+        workspace: &mut NewtonWorkspace,
+    ) -> Numeric
+    where
+        F: Fn(&Simulator<SO>, &[Numeric], &[Numeric], &mut LinearSystem),
+    {
+        Self::compute_step(alpha, x, workspace, simulator.settings.temp);
+        build_matrices(
+            simulator,
+            &workspace.trial,
+            &workspace.previous_iterate,
+            &mut workspace.system,
+        );
+        workspace
+            .system
+            .residual_norm_with_scratch(&workspace.trial, &mut workspace.residual)
+    }
+
+    /// Whether a trial step is acceptable: step-converged with a residual
+    /// within tolerance, a strict residual decrease, or the Armijo threshold.
+    fn accepts_trial<SO: Solver>(
+        &self,
+        simulator: &Simulator<SO>,
+        x: &[Numeric],
+        trial: &[Numeric],
+        new_residual: Numeric,
+        residual_norm: Numeric,
+        alpha: Numeric,
+    ) -> bool {
+        // A step within the step tolerance is only accepted when its residual
+        // also qualifies - otherwise the iterate ping-pongs between two points
+        // that are close but not a solution.
+        let step_converged =
+            simulator.has_converged(x, trial) && new_residual <= simulator.settings.abstol;
+        // Armijo condition: ||F(x_new)|| ≤ (1 - β*α) * ||F(x)||.
+        // Accept any decrease as well: with strongly nonlinear devices the
+        // Newton direction often only gives linear decrease.
+        let armijo_threshold = self
+            .parameters
+            .beta
+            .mul_add(-alpha, Numeric::one())
+            .max(Numeric::zero())
+            * residual_norm;
+        step_converged || new_residual < residual_norm || new_residual <= armijo_threshold
+    }
+
+    /// Record the current trial step for the trace: its `alpha`, whether it is
+    /// the `alpha_min` fallback, and the step itself in `x_next`.
+    fn record_trial(alpha: Numeric, fallback: bool, workspace: &mut NewtonWorkspace) {
+        workspace.last_alpha = alpha;
+        workspace.last_fallback = fallback;
         workspace.x_next.clear();
         workspace.x_next.extend_from_slice(&workspace.trial);
-        backtracks.get()
     }
 
     /// Writes the junction-limited trial step `x + alpha·d` into
@@ -620,6 +1056,74 @@ impl NewtonArmijo {
             &mut workspace.trial,
         );
     }
+}
+
+/// Euclidean norm of the step `x_new - x_old`.
+#[cfg(feature = "profiling")]
+fn step_norm(x_old: &[Numeric], x_new: &[Numeric]) -> Numeric {
+    x_new
+        .iter()
+        .zip(x_old)
+        .map(|(&new, &old)| (new - old) * (new - old))
+        .sum::<Numeric>()
+        .sqrt()
+}
+
+/// No-op without the `profiling` feature: the norm is not computed.
+#[cfg(not(feature = "profiling"))]
+const fn step_norm(_: &[Numeric], _: &[Numeric]) -> Numeric {
+    0.0
+}
+
+/// Damping of retry `attempt`: zero for the plain Newton direction, then
+/// `DAMPING_INITIAL * DAMPING_FACTOR^(attempt - 1)`.
+fn damping(attempt: usize) -> Numeric {
+    match attempt {
+        0 => Numeric::zero(),
+        _ => (1..attempt).fold(DAMPING_INITIAL, |lambda, _| lambda * DAMPING_FACTOR),
+    }
+}
+
+/// Largest absolute diagonal entry of the assembled system.
+///
+/// The solver pattern contains every diagonal, so this scale covers every
+/// variable of the damping shift.
+fn diagonal_scale(system: &LinearSystem) -> Numeric {
+    system
+        .a()
+        .iter()
+        .fold(Numeric::zero(), |scale, &(row, col, value)| {
+            if row == col {
+                scale.max(value.abs())
+            } else {
+                scale
+            }
+        })
+}
+
+/// Stamp the Levenberg-Marquardt shift `λ·max_diag` on the diagonal of every
+/// variable.
+///
+/// The shifted system is `(A + λD)·x_new = b + λD·x`, i.e. the direction
+/// `d = x_new - x` solves `(A + λD)·d = -F`: as λ grows it tends to the
+/// steepest-descent direction `-F`, and the shift regularizes ill-conditioned
+/// solves. A zero scale falls back to a unit shift. A hard solver error is
+/// still reported, never retried: a genuinely singular circuit must not be
+/// papered over (gmin stepping is its fallback).
+fn stamp_damping(system: &mut LinearSystem, x: &[Numeric], scale: Numeric, lambda: Numeric) {
+    if lambda <= Numeric::zero() {
+        return;
+    }
+    let scale = if scale > Numeric::zero() {
+        scale
+    } else {
+        Numeric::one()
+    };
+    let damping = lambda * scale;
+    (0..system.vars()).for_each(|idx| {
+        system.stamp_a((idx, idx, damping));
+        system.stamp_b((idx, damping * x[idx]));
+    });
 }
 
 impl Default for NewtonArmijo {

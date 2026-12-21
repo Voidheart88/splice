@@ -1,5 +1,7 @@
 use crate::solver::splice_solver::symbolic::SymbolicAnalysis;
-use crate::solver::{Solver, SpliceSolver, tests::generate_solvable_system};
+use crate::solver::{
+    Solver, SpliceSolver, tests::{generate_solvable_system, ill_conditioned_system},
+};
 use crate::spot::*;
 
 /// Build CSC arrays from (row, col) pairs for symbolic analysis tests.
@@ -817,4 +819,66 @@ fn splice_solver_cplx_resets() {
     // Then: the second solution reflects the updated values
     assert_eq!(res2[0], two);
     assert_eq!(res2[1], two);
+}
+
+/// Refinement reaches an accuracy the raw solve does not
+///
+/// **Given** the badly scaled system of [`ill_conditioned_system`], whose raw
+/// LU residual exceeds `NUMERIC_EPSILON * max(‖b‖, 1)` (so the refinement
+/// step runs) and whose exact solution is known
+/// **When** SpliceSolver solves it
+/// **Then** the relative error is below 1e-20
+///
+/// The unrefined solve measures 9.44e-16 on this system (measured by
+/// temporarily disabling `SpliceSolver::refine_real` in a scratch run and
+/// restoring it), four orders above the pinned threshold - the normwise error
+/// is dominated by the largest solution component, and the unrefined small
+/// components are off by ~1e7 in absolute terms.
+///
+/// **Mutation coverage**
+/// - `src/solver/splice_solver/mod.rs` - `SpliceSolver::refine_real`,
+///   `SpliceSolver::real_residual`, `SpliceSolver::triangular_solve`
+///   (kills removal of the refinement, a wrong residual sign or a wrong
+///   correction permutation: all of them leave the 9.44e-16 raw error)
+#[test]
+fn refinement_improves_an_ill_conditioned_solve() {
+    // Given: a badly scaled system with a known exact solution
+    let (a, b, x_exact) = ill_conditioned_system();
+    let mut solver = SpliceSolver::new(a.len()).expect("construction");
+    let pattern: Vec<(usize, usize)> = a
+        .iter()
+        .enumerate()
+        .flat_map(|(i, row)| {
+            row.iter()
+                .enumerate()
+                .filter(|(_, v)| **v != 0.0)
+                .map(move |(j, _)| (i, j))
+        })
+        .collect();
+    solver.try_init(pattern, vec![]).expect("pattern init");
+    a.iter().enumerate().for_each(|(i, row)| {
+        row.iter()
+            .enumerate()
+            .filter(|(_, v)| **v != 0.0)
+            .for_each(|(j, v)| solver.insert_a(&(i, j, *v)));
+    });
+    b.iter()
+        .enumerate()
+        .for_each(|(i, v)| solver.insert_b(&(i, *v)));
+
+    // When: the system is solved
+    let x = solver.solve().expect("solve").to_vec();
+
+    // Then: the refined solution is accurate far beyond the raw solve
+    let error = x
+        .iter()
+        .zip(&x_exact)
+        .map(|(actual, expected)| (actual - expected) * (actual - expected))
+        .sum::<Numeric>()
+        .sqrt()
+        / x_exact.iter().map(|v| v * v).sum::<Numeric>().sqrt();
+    assert!(
+        error < 1e-20,
+        "expected refinement to reach 1e-20, got {error:e} (unrefined: 9.44e-16)"
+    );
 }

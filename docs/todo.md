@@ -1,6 +1,6 @@
 # ToDos
 
-**Last Updated:** 2026-12-18
+**Last Updated:** 2026-12-21
 **Status:** v0.7.0 released (MCP server + model typestate); the open backlog is below
 
 ## ✅ Code Organisation: DONE (2026-12-03)
@@ -413,13 +413,14 @@ Observed data (`reports/monte-carlo/failures.csv`, kept netlists in the queue):
 - [x] Timestep shrinking on a failed transient Newton - DONE (2026-12-21):
   the step is halved up to 5 times before aborting. Corpus: stalled pairs
   26 -> 23, slow 24 -> 27, 1 pair fixed at the default cap.
-- [ ] Investigate the residual plateau itself - most both-stall circuits
-  still stall, so the Newton path (not the step size) is the remaining cause.
-  Measured (docs/notes/residual-plateau-2026-12-21.md): 92-99% of the stalled
-  iterations take the unconditional `alpha_min` fallback (non-descent step),
-  and one netlist's linear solve returns a zero correction with a nonzero
-  residual. Next: fix the fallback, then the degenerate solve, then check
-  Jacobian consistency by finite differences.
+- [x] Investigate the residual plateau itself - DONE (2026-12-21): honest
+  line search (never apply a non-improving step) + Levenberg-Marquardt
+  damping retries + `SpliceSolver` one-step iterative refinement. Corpus at
+  the 20k cap: 41/50 pairs converge (24 at the old baseline), pair buckets
+  slow 45 / stalled 5 / diverging 0. Record: `docs/notes/residual-plateau-2026-12-21.md`.
+- [ ] splice-klu ordering sensitivity to structural zeros: the full-diagonal
+  pattern changes the pivot order even at `lambda = 0` (41 vs 38 converged
+  pairs with/without the chain; `mixed-n24-e30` klu is the accepted regression).
 - [ ] Hand-check the six both-stall corpus netlists (`unsolvable` candidates).
 
 ## Device Bugs Found by Example Netlists (2026-12-17)
