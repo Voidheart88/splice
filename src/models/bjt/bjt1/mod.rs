@@ -248,3 +248,6 @@ fn leakage(
         },
     )
 }
+
+#[cfg(test)]
+mod tests;

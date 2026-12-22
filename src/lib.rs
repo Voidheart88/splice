@@ -56,25 +56,16 @@ pub(crate) mod network;
 // Crate-private common vocabulary
 pub(crate) mod prelude;
 
-/// Declare an internal module that is `pub` only for the benchmark binaries.
-///
-/// The benchmarks are external crates (`harness = false`) that are built with
-/// the `bench-internals` feature, so they can only see the internals when the
-/// feature is enabled - the default build keeps everything crate-private.
-macro_rules! bench_visible_module {
-    ($($name:ident),+ $(,)?) => {
-        $(
-            #[cfg(not(feature = "bench-internals"))]
-            pub(crate) mod $name;
-
-            #[cfg(feature = "bench-internals")]
-            #[doc(hidden)]
-            pub mod $name;
-        )+
-    };
-}
-
-bench_visible_module!(frontends, models, sim, solver, spot);
+// Bench-only internals: the benchmark binaries reach these through
+// `bench_prelude` (enabled by the `bench-internals` feature), so the modules
+// themselves stay crate-private. A single declaration per module matters:
+// source walkers such as cargo-mutants walk every `mod` declaration, and
+// cfg-alternative duplicates would make them examine each file twice.
+pub(crate) mod frontends;
+pub(crate) mod models;
+pub(crate) mod sim;
+pub(crate) mod solver;
+pub(crate) mod spot;
 
 // Crate-internal re-exports: the modules refer to `crate::X` for these.
 pub(crate) use backends::BackendError;

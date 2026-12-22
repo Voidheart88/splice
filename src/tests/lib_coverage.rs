@@ -24,6 +24,10 @@ use crate::{run_sim_for_benchmark, run_sim_with_results};
 /// **Mutation coverage**
 /// - `src/lib.rs` — `run_sim_for_benchmark`
 ///   (kills mutant: `replace run_sim_for_benchmark -> Result<(), String> with Ok(())`)
+///
+/// **Characterization**
+/// - Only asserts Ok, not the produced results; catches an error return, not wrong output.
+/// Tags: [contract,pipeline,fragile]
 #[test]
 fn test_run_sim_for_benchmark_success() {
     // Given: simple voltage divider circuit (R1=R2=1k, Vin=5V)
@@ -57,6 +61,10 @@ V1 in 0 5
 /// **Mutation coverage**
 /// - `src/lib.rs` — `run_sim_for_benchmark`
 ///   (kills mutant: `replace run_sim_for_benchmark -> Result<(), String> with Ok(())`)
+///
+/// **Characterization**
+/// - Only asserts Ok for a BJT1 AC run; results are not inspected.
+/// Tags: [contract,pipeline,fragile]
 #[test]
 fn test_run_sim_for_benchmark_with_bjt1_ac() {
     use crate::frontends::Simulation;
@@ -116,6 +124,10 @@ fn test_run_sim_for_benchmark_with_bjt1_ac() {
 /// **Mutation coverage**
 /// - `src/lib.rs` — `run_sim_with_results`
 ///   (kills mutant: `replace run_sim_with_results -> Result<SimulationResults, String> with Ok(Default::default())`)
+///
+/// **Characterization**
+/// - Checks non-empty results and the voltage-divider values V(in)~5, V(out)~2.5; independent domain oracle.
+/// Tags: [contract,pipeline,numerical]
 #[test]
 fn test_run_sim_with_results_success() {
     // Given: simple voltage divider circuit (R1=R2=1k, Vin=5V => Vout=2.5V)
@@ -195,6 +207,10 @@ V1 in 0 5
 /// **Mutation coverage**
 /// - `src/lib.rs` — `run_sim_with_results`
 ///   (kills mutant: `replace run_sim_with_results -> Result<SimulationResults, String> with Ok(Default::default())`)
+///
+/// **Characterization**
+/// - Only asserts Ok for a BJT1 AC run; results are not inspected.
+/// Tags: [contract,pipeline,fragile]
 #[test]
 fn test_run_sim_with_results_with_bjt1_ac() {
     use crate::frontends::Simulation;
@@ -250,6 +266,10 @@ fn test_run_sim_with_results_with_bjt1_ac() {
 /// **Mutation coverage**
 /// - `src/lib.rs` — `run_sim_with_results`
 ///   (kills mutant: `replace run_sim_with_results -> Result<SimulationResults, String> with Ok(Default::default())`)
+///
+/// **Characterization**
+/// - Multiple time points, finite voltages and the 0-5.5 V range for an RC charge.
+/// Tags: [contract,pipeline,numerical]
 #[test]
 fn test_run_sim_with_results_transient() {
     // Given: RC circuit with transient analysis
@@ -353,6 +373,10 @@ V1 in 0 5
 /// **Mutation coverage**
 /// - `src/lib.rs` — `run_sim_with_results`
 ///   (kills mutant: `replace run_sim_with_results -> Result<SimulationResults, String> with Ok(Default::default())`)
+///
+/// **Characterization**
+/// - AC points non-empty, finite complex values and the 100 Hz-10 kHz sweep range.
+/// Tags: [contract,pipeline,numerical]
 #[test]
 fn test_run_sim_with_results_ac() {
     // Given: RC circuit with AC analysis

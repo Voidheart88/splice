@@ -17,6 +17,10 @@ use std::time::{SystemTime, UNIX_EPOCH};
 /// **Given** an `io::Error` carrying a message
 /// **When** it is converted into `BackendError`
 /// **Then** the `IoError` variant contains that message
+///
+/// **Characterization**
+/// - Io error conversion must keep the message in the IoError variant.
+/// Tags: [contract,backend]
 #[test]
 fn test_backend_error_from_io_error_preserves_message() {
     let io_error = std::io::Error::new(std::io::ErrorKind::NotFound, "test error message");
@@ -64,6 +68,11 @@ fn test_var(name: &str, unit: Unit, index: usize) -> Variable {
 /// **Mutation coverage**
 /// - `src/backends/mod.rs` — `Backend::output`
 ///   (kills replacement with Ok(()); verifies file is actually created)
+///
+/// **Characterization**
+/// - Checks a file appears with content for OP output; the binary payload is
+/// - not decoded, so only the plumbing is covered.
+/// Tags: [contract,backend,integration]
 #[test]
 fn test_backend_output_op_analysis() {
     // Given: a RawBackend and SimulationResults with OP data
@@ -112,6 +121,10 @@ fn test_backend_output_op_analysis() {
 /// **Mutation coverage**
 /// - `src/backends/mod.rs` — `Backend::output`
 ///   (kills replacement with Ok(()); verifies file creation and content)
+///
+/// **Characterization**
+/// - Same as OP: file existence and a size floor, not the encoded time points.
+/// Tags: [contract,backend,integration]
 #[test]
 fn test_backend_output_tran_analysis() {
     // Given: a RawBackend and SimulationResults with TRAN data
@@ -161,6 +174,10 @@ fn test_backend_output_tran_analysis() {
 /// **Mutation coverage**
 /// - `src/backends/mod.rs` — `Backend::output`
 ///   (kills replacement with Ok(()); verifies AC frequency handling)
+///
+/// **Characterization**
+/// - File existence and size floor; the AC frequencies are not decoded.
+/// Tags: [contract,backend,integration]
 #[test]
 fn test_backend_output_ac_analysis() {
     // Given: a RawBackend and SimulationResults with AC data
@@ -210,6 +227,10 @@ fn test_backend_output_ac_analysis() {
 /// **Mutation coverage**
 /// - `src/backends/mod.rs` — `Backend::output`
 ///   (kills replacement with Ok(()); verifies DC sweep handling)
+///
+/// **Characterization**
+/// - File existence and size floor; the DC sweep metadata is not decoded.
+/// Tags: [contract,backend,integration]
 #[test]
 fn test_backend_output_dc_analysis() {
     // Given: a RawBackend and SimulationResults with DC data
@@ -260,6 +281,10 @@ fn test_backend_output_dc_analysis() {
 /// **Mutation coverage**
 /// - `src/backends/mod.rs` — `Backend::output`
 ///   (kills replacement with Ok(()); verifies empty results handling)
+///
+/// **Characterization**
+/// - Empty results must return Ok without writing; boundary case, but Ok alone is a weak oracle.
+/// Tags: [contract,backend,boundary]
 #[test]
 fn test_backend_output_empty_results() {
     // Given: a RawBackend and empty SimulationResults
@@ -290,6 +315,10 @@ fn test_backend_output_empty_results() {
 /// **Mutation coverage**
 /// - `src/backends/mod.rs` — `Backend::output`
 ///   (kills replacement with Ok(()); verifies iteration over all results)
+///
+/// **Characterization**
+/// - Requires one file per analysis type, catching a loop that stops after the first result.
+/// Tags: [contract,backend,integration]
 #[test]
 fn test_backend_output_multiple_analyses() {
     // Given: a RawBackend and SimulationResults with multiple analyses
@@ -340,6 +369,10 @@ fn test_backend_output_multiple_analyses() {
 /// **Mutation coverage**
 /// - `src/backends/mod.rs` — `Backend::output`
 ///   (kills replacement with Ok(()); verifies data is actually written)
+///
+/// **Characterization**
+/// - Decodes the file header: SPLC magic, version and OP type; a real format contract, not just existence.
+/// Tags: [contract,backend]
 #[test]
 fn test_backend_output_writes_actual_data() {
     // Given: a RawBackend with known simulation data
@@ -387,6 +420,11 @@ fn test_backend_output_writes_actual_data() {
 /// **Mutation coverage**
 /// - `src/backends/mod.rs` — `Backend::output`
 ///   (verifies try_for_each propagation; errors are not swallowed)
+///
+/// **Characterization**
+/// - Despite its name it calls output_data directly, so propagation through
+/// - output() is never tested; only the error return is checked.
+/// Tags: [contract,backend,fragile]
 #[test]
 fn test_backend_output_propagates_errors() {
     // Given: a RawBackend (which will fail on unknown analysis types)
@@ -418,6 +456,10 @@ fn test_backend_output_propagates_errors() {
 /// **Mutation coverage**
 /// - `src/backends/mod.rs` — `<impl From<std::io::Error> for BackendError>::from`
 ///   (kills replacement with Default::default(); verifies error conversion)
+///
+/// **Characterization**
+/// - From<io::Error> must yield IoError carrying the message.
+/// Tags: [contract,backend]
 #[test]
 fn test_backend_error_from_io_error() {
     // Given: a std::io::Error
@@ -444,6 +486,10 @@ fn test_backend_error_from_io_error() {
 /// **Mutation coverage**
 /// - `src/backends/mod.rs` — `<impl From<DrawingAreaErrorKind> for BackendError>::from`
 ///   (kills replacement with Default::default(); verifies plot error conversion)
+///
+/// **Characterization**
+/// - From<DrawingAreaErrorKind> must yield PlotError; variant mapping only.
+/// Tags: [contract,backend]
 #[test]
 fn test_backend_error_from_plot_error() {
     // Given: a DrawingAreaErrorKind error (use SharingError variant for simplicity)
@@ -471,6 +517,10 @@ fn test_backend_error_from_plot_error() {
 /// **Mutation coverage**
 /// - `src/backends/mod.rs` — `<impl From<rmp_serde::encode::Error> for BackendError>::from`
 ///   (kills replacement with Default::default(); verifies MessagePack error conversion)
+///
+/// **Characterization**
+/// - From<rmp encode error> must yield MessagePackEncodeError with the message.
+/// Tags: [contract,backend]
 #[test]
 fn test_backend_error_from_msgpack_error() {
     // Given: an rmp_serde encode error (InvalidDataModel variant)

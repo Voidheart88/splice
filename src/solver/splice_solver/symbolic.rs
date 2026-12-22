@@ -344,3 +344,6 @@ impl NumericWorkspace {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

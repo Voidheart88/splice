@@ -22,6 +22,10 @@ fn build_csc(n: usize, entries: &[(usize, usize)]) -> (Vec<usize>, Vec<usize>) {
 /// **Given** any matrix pattern
 /// **When** AMD ordering is computed
 /// **Then** the result is a permutation of 0..n (each index appears exactly once)
+///
+/// **Characterization**
+/// - AMD order must be a permutation of 0..n; arrow-matrix pattern.
+/// Tags: [invariant,solver]
 #[test]
 fn amd_ordering_is_valid_permutation() {
     // Arrow matrix: node 0 connects to everything (worst case for natural order)
@@ -64,6 +68,10 @@ fn amd_ordering_is_valid_permutation() {
 /// **When** AMD ordering is computed
 /// **Then** node 0 (the highest-degree node) is NOT eliminated first,
 ///         because eliminating it would create a dense submatrix
+///
+/// **Characterization**
+/// - The degree-4 hub must not be eliminated first.
+/// Tags: [invariant,solver]
 #[test]
 fn amd_ordering_delays_dense_hub() {
     // Star/arrow: node 0 has degree 4, nodes 1-4 have degree 1 each.
@@ -101,6 +109,11 @@ fn amd_ordering_delays_dense_hub() {
 /// **Given** an arrow matrix
 /// **When** AMD ordering vs natural ordering fill are compared
 /// **Then** AMD's L+U nonzero bound is not worse than natural order
+///
+/// **Characterization**
+/// - Asserts only positive fill and the dense worst-case bound; it never
+/// - compares with natural ordering despite the name.
+/// Tags: [invariant,solver,fragile]
 #[test]
 fn amd_ordering_fill_bound_is_bounded() {
     let n = 6;
@@ -138,6 +151,10 @@ fn amd_ordering_fill_bound_is_bounded() {
 /// **When** the elimination tree is computed
 /// **Then** every parent pointer is either -1 (root) or a valid index
 ///         greater than the child (no cycles)
+///
+/// **Characterization**
+/// - Elimination-tree parents are valid indices greater than the child (acyclic forest).
+/// Tags: [invariant,solver]
 #[test]
 fn elimination_tree_is_well_formed() {
     let n = 4;
@@ -172,6 +189,10 @@ fn elimination_tree_is_well_formed() {
 /// **Given** a 3x3 matrix and 3-element vector
 /// **When** SpliceSolver is created and values inserted
 /// **Then** solver has correct dimensions (3 rows, 3 cols, 3 b-vector elements)
+///
+/// **Characterization**
+/// - Only checks the solution length is 3; values are not asserted.
+/// Tags: [contract,solver,fragile]
 #[test]
 fn init_solver() {
     // Given: 3x3 matrix and 3-element vector
@@ -208,6 +229,10 @@ fn init_solver() {
 /// **Given** a 2x2 system [[5, 2], [5, -2]] * [x, y] = [7, 3] with known solution [1, 1]
 /// **When** SpliceSolver solves the system
 /// **Then** solution equals [1.0, 1.0]
+///
+/// **Characterization**
+/// - Known 2x2 system solved to [1,1] within 1e-12.
+/// Tags: [contract,solver,numerical]
 #[test]
 fn solve_small() {
     // Given: 2x2 system with known solution [1, 1]
@@ -253,6 +278,10 @@ fn solve_small() {
 /// **Given** a 2x2 system [[1, 1], [1, -1]] * [x, y] = [3, 1] with known solution [2, 1]
 /// **When** SpliceSolver solves the system
 /// **Then** solution equals [2.0, 1.0] within epsilon 1e-9
+///
+/// **Characterization**
+/// - Second known system solved to [2,1] within 1e-12.
+/// Tags: [contract,solver,numerical]
 #[test]
 fn solve_small_2() {
     // Given: 2x2 system with known solution [2, 1]
@@ -300,6 +329,10 @@ fn solve_small_2() {
 /// **Given** a SpliceSolver initialized for a fixed pattern that already solved once
 /// **When** the matrix values change and it solves again (numeric refactor)
 /// **Then** the solution matches a fresh solver that runs the full factorization
+///
+/// **Characterization**
+/// - Numeric refactorization with a reused structure must equal a fresh full factorization.
+/// Tags: [invariant,solver,numerical]
 #[test]
 fn refactorizes_with_reused_structure() {
     // Given: one solver, solved once with the first value set
@@ -364,6 +397,11 @@ fn refactorizes_with_reused_structure() {
 /// **Given** a SpliceSolver that solved a diagonally dominant system once
 /// **When** the new values make the reused pivot zero
 /// **Then** it falls back to full pivoting and still solves correctly
+///
+/// **Characterization**
+/// - Zero reused pivot must fall back to full pivoting and still solve [3,2];
+/// - a third solve reuses the rebuilt structure.
+/// Tags: [contract,solver,numerical]
 #[test]
 fn refactor_falls_back_when_reused_pivot_fails() {
     // Given: a solved 2x2 system (no pivoting needed, pivot sequence fixed)
@@ -409,6 +447,10 @@ fn refactor_falls_back_when_reused_pivot_fails() {
 /// **Given** a singular 2x2 system [[1, 1], [1, 1]] * [x, y] = [3, 5] (inconsistent)
 /// **When** SpliceSolver attempts to solve
 /// **Then** solve returns error or non-finite solution
+///
+/// **Characterization**
+/// - Singular inconsistent system: accepts an error or non-finite values, rejects a finite bogus answer.
+/// Tags: [contract,solver,boundary]
 #[test]
 fn solve_no_solution() {
     // Given: singular inconsistent system
@@ -450,6 +492,10 @@ fn solve_no_solution() {
 /// **Given** a SpliceSolver that solves a system, then has same values re-inserted
 /// **When** solver runs twice with identical inputs
 /// **Then** both solutions are equal
+///
+/// **Characterization**
+/// - Re-solving identical inputs reproduces the same solution.
+/// Tags: [invariant,solver]
 #[test]
 fn insert_after_solve() {
     // Given: solver with initial values
@@ -488,6 +534,10 @@ fn insert_after_solve() {
 /// **Given** a SpliceSolver that solves, then has a duplicate value inserted at (0,0)
 /// **When** solver runs with modified input
 /// **Then** solutions are different
+///
+/// **Characterization**
+/// - Duplicate insert at (0,0) accumulates and changes the solution.
+/// Tags: [contract,solver,numerical]
 #[test]
 fn insert_after_solve2() {
     // Given: solver with initial values
@@ -527,6 +577,10 @@ fn insert_after_solve2() {
 /// **Given** a SpliceSolver that solves, gets modified, then restored to original values
 /// **When** solver runs three times (original, modified, restored)
 /// **Then** first and third solutions are equal
+///
+/// **Characterization**
+/// - Modify then restore: the third solution equals the first.
+/// Tags: [invariant,solver]
 #[test]
 fn insert_after_solve3() {
     // Given: solver with initial values
@@ -577,6 +631,10 @@ fn insert_after_solve3() {
 /// **Given** a 10x10 randomly generated solvable system with density 0.5
 /// **When** SpliceSolver solves the system
 /// **Then** solution matches expected values within tolerances (abs < 1e-12 or rel < 1e-10)
+///
+/// **Characterization**
+/// - Random 10x10 system checked against the known x_true within abs/rel tolerances.
+/// Tags: [contract,solver,numerical]
 #[test]
 pub fn splice_solve() {
     // Given: 10x10 random solvable system
@@ -639,6 +697,10 @@ pub fn splice_solve() {
 /// **Given** a SpliceSolver with inserted values in A matrix and b vector
 /// **When** reset() is called
 /// **Then** entry list is empty and b vector is zeroed
+///
+/// **Characterization**
+/// - After reset it only checks the solve length; the values are never asserted.
+/// Tags: [contract,solver,fragile]
 #[test]
 fn test_splice_solver_reset_clears_matrix() {
     // Given: SpliceSolver with inserted values
@@ -671,6 +733,10 @@ fn test_splice_solver_reset_clears_matrix() {
 /// **Given** a SpliceSolver initialized with a 2x2 identity system (solution [1, 1])
 /// **When** solver runs, then values are updated to 3x identity (solution [2, 2]), and runs again
 /// **Then** both solutions are correct, verifying state reset between solves
+///
+/// **Characterization**
+/// - Identity then 3x identity: both solutions exact, verifying state reset.
+/// Tags: [contract,solver,numerical]
 #[test]
 fn splice_solver_resets() {
     let mut solver = SpliceSolver::new(2).expect("construction");
@@ -706,6 +772,10 @@ fn splice_solver_resets() {
 ///         [[5, 2], [5, -2]] · x = [7, 3] (solution [1, 1])
 /// **When** solve_cplx() is called
 /// **Then** the correct complex solution [1+0i, 1+0i] is returned
+///
+/// **Characterization**
+/// - Complex solve with zero imaginary parts returns [1,1] exactly.
+/// Tags: [contract,solver,numerical]
 #[test]
 fn solve_complex_small_wo_imag() {
     // Given: 2x2 complex system with zero imaginary parts
@@ -747,6 +817,10 @@ fn solve_complex_small_wo_imag() {
 /// **Then** the correct complex solution [0+0i, 1-i] is returned,
 ///         exercising the full complex LU path (complex multipliers,
 ///         complex pivot magnitudes and triangular solves)
+///
+/// **Characterization**
+/// - Complex solve with imaginary parts returns [0, 1-i] exactly.
+/// Tags: [contract,solver,numerical]
 #[test]
 fn solve_complex_small_with_imag() {
     // Given: 2x2 complex system with nonzero imaginary parts
@@ -787,6 +861,10 @@ fn solve_complex_small_with_imag() {
 ///         values inserted
 /// **When** solve_cplx() runs again
 /// **Then** the state was reset and the second solution is correct
+///
+/// **Characterization**
+/// - Complex identity then 3x identity: exact reset behavior.
+/// Tags: [contract,solver,numerical]
 #[test]
 fn splice_solver_cplx_resets() {
     // Given: identity system with solution [1, 1]
@@ -840,6 +918,10 @@ fn splice_solver_cplx_resets() {
 ///   `SpliceSolver::real_residual`, `SpliceSolver::triangular_solve`
 ///   (kills removal of the refinement, a wrong residual sign or a wrong
 ///   correction permutation: all of them leave the 9.44e-16 raw error)
+///
+/// **Characterization**
+/// - Ill-conditioned system: relative error below 1e-20 proves refinement ran; raw solve is 9.44e-16.
+/// Tags: [invariant,solver,numerical]
 #[test]
 fn refinement_improves_an_ill_conditioned_solve() {
     // Given: a badly scaled system with a known exact solution
@@ -881,4 +963,52 @@ fn refinement_improves_an_ill_conditioned_solve() {
         error < 1e-20,
         "expected refinement to reach 1e-20, got {error:e} (unrefined: 9.44e-16)"
     );
+}
+
+/// clear_values and reset discard the assembled state
+///
+/// **Given** a SpliceSolver with a stamped 2x2 identity system
+/// **When** `clear_values` (then `reset`) is called and the system solved
+/// **Then** the old solution [1,1] is not returned
+///
+/// **Mutation coverage**
+/// - `src/solver/splice_solver/mod.rs` - `<impl Solver for SpliceSolver>::clear_values`,
+///   `<impl Solver for SpliceSolver>::reset`
+///   (kills the `()` replacements)
+///
+/// **Characterization**
+/// - After clear/reset, solve must error or return zeros; a re-stamped system then solves to [1,1].
+/// Tags: [contract,solver,boundary]
+#[test]
+fn test_splice_solver_clear_values_and_reset() {
+    let mut solver = SpliceSolver::new(2).expect("construction");
+    solver
+        .try_init(vec![(0, 0), (1, 1)], vec![])
+        .expect("init");
+    solver.insert_a(&(0, 0, 1.0));
+    solver.insert_a(&(1, 1, 1.0));
+    solver.insert_b(&(0, 1.0));
+    solver.insert_b(&(1, 1.0));
+    solver.clear_values();
+    match solver.solve() {
+        Err(_) => {}
+        Ok(solution) => assert!(
+            solution.iter().all(|v| !v.is_finite() || *v == 0.0),
+            "after clear: {solution:?}"
+        ),
+    }
+
+    solver.insert_a(&(0, 0, 1.0));
+    solver.insert_a(&(1, 1, 1.0));
+    solver.insert_b(&(0, 1.0));
+    solver.insert_b(&(1, 1.0));
+    assert_eq!(solver.solve().expect("solve"), [1.0, 1.0]);
+    solver.reset();
+    match solver.solve() {
+        Err(_) => {}
+        Ok(solution) => assert!(
+            solution.iter().all(|v| !v.is_finite() || *v == 0.0),
+            "after reset: {solution:?}"
+        ),
+    }
 }

@@ -277,6 +277,10 @@ where
 /// **Given** a FaerSolver initialized with a 2x2 identity system (solution [1, 1])
 /// **When** solver runs, then values are updated to 3x identity (solution [2, 2]), and runs again
 /// **Then** both solutions are correct, verifying state reset between solves
+///
+/// **Characterization**
+/// - Identity then scaled identity: both solutions exact, verifying reset between solves.
+/// Tags: [contract,solver]
 #[test]
 fn faer_solver_resets() {
     // Given: FaerSolver with 2x2 identity system
@@ -288,6 +292,10 @@ fn faer_solver_resets() {
 /// **Given** a NalgebraSolver initialized with a 2x2 identity system (solution [1, 1])
 /// **When** solver runs, then values are updated to 3x identity (solution [2, 2]), and runs again
 /// **Then** both solutions are correct, verifying state reset between solves
+///
+/// **Characterization**
+/// - Identity then scaled identity: both solutions exact, verifying reset between solves.
+/// Tags: [contract,solver]
 #[test]
 fn nalgebra_solver_resets() {
     // Given: NalgebraSolver with 2x2 identity system
@@ -299,6 +307,10 @@ fn nalgebra_solver_resets() {
 /// **Given** a RSparseSolver initialized with a 2x2 identity system (solution [1, 1])
 /// **When** solver runs, then values are updated to 3x identity (solution [2, 2]), and runs again
 /// **Then** both solutions are correct, verifying state reset between solves
+///
+/// **Characterization**
+/// - Identity then scaled identity: both solutions exact, verifying reset between solves.
+/// Tags: [contract,solver]
 #[test]
 fn rsparse_solver_resets() {
     // Given: RSparseSolver with 2x2 identity system

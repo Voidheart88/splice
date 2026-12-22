@@ -343,3 +343,6 @@ fn generate_frequencies(sweep: &AcSweep) -> Vec<Numeric> {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

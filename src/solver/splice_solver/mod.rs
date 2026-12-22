@@ -545,3 +545,6 @@ impl SpliceSolver {
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod tests;

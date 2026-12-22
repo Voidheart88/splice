@@ -13,6 +13,7 @@ __pycache__/
 *.py[cod]
 solver_stability_v2_*.txt
 reports/
+plots/
 
 # Generated benchmark netlists (regenerate: python scripts/e12_ladder_bench.py)
 test/e12-rd-ladder-*.cir

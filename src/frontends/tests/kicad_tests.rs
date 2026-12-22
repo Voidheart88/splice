@@ -10,6 +10,10 @@ use crate::spot::Numeric;
 /// **Given** a KiCad schematic file containing one resistor (R1 = 10k)
 /// **When** the KiCad frontend parses the schematic file
 /// **Then** one resistor element is created with correct value and nodes
+///
+/// **Characterization**
+/// - Parses one resistor fixture and checks name, 10k value and two nodes.
+/// Tags: [contract,frontend]
 #[test]
 fn test_kicad_parse_resistor() {
     // Given: KiCad schematic file with single resistor
@@ -44,6 +48,10 @@ fn test_kicad_parse_resistor() {
 /// **Given** a KiCad schematic file containing two resistors (R1=1k, R2=2k)
 /// **When** the KiCad frontend parses the schematic file
 /// **Then** two resistor elements are created with correct values
+///
+/// **Characterization**
+/// - Two resistors checked by name and value plus node count; catches dropped elements.
+/// Tags: [contract,frontend]
 #[test]
 fn test_kicad_parse_multiple_resistors() {
     // Given: KiCad schematic file with multiple resistors
@@ -88,6 +96,10 @@ fn test_kicad_parse_multiple_resistors() {
 /// **Given** a file path with non-.kicad_sch extension
 /// **When** the KiCad frontend attempts to load the file
 /// **Then** an error is returned
+///
+/// **Characterization**
+/// - Invalid extension must be rejected before any file access.
+/// Tags: [contract,frontend,boundary]
 #[test]
 fn test_kicad_invalid_extension() {
     // Given: file path with invalid extension
@@ -102,6 +114,10 @@ fn test_kicad_invalid_extension() {
 /// **Given** a file path that does not exist
 /// **When** the KiCad frontend attempts to load the file
 /// **Then** an error is returned
+///
+/// **Characterization**
+/// - Nonexistent path must be rejected; checks only that an error occurs.
+/// Tags: [contract,frontend,boundary]
 #[test]
 fn test_kicad_file_not_found() {
     // Given: nonexistent file path
@@ -116,6 +132,10 @@ fn test_kicad_file_not_found() {
 /// **Given** a KiCad schematic file containing resistor (R1) and capacitor (C1)
 /// **When** the KiCad frontend parses the schematic file
 /// **Then** resistor and capacitor elements are created with correct values
+///
+/// **Characterization**
+/// - RC fixture: R and C values plus node count; catches a mis-wired component.
+/// Tags: [contract,frontend]
 #[test]
 fn test_kicad_parse_rc_circuit() {
     // Given: KiCad schematic file with RC circuit
@@ -159,6 +179,10 @@ fn test_kicad_parse_rc_circuit() {
 /// **Given** a KiCad schematic file containing R, L, and C components
 /// **When** the KiCad frontend parses the schematic file
 /// **Then** resistor, inductor, and capacitor elements are created with correct values
+///
+/// **Characterization**
+/// - RLC fixture: all three values within 1e-6 relative and four nodes.
+/// Tags: [contract,frontend]
 #[test]
 fn test_kicad_parse_rlc_circuit() {
     // Given: KiCad schematic file with RLC circuit
@@ -218,6 +242,10 @@ fn test_kicad_parse_rlc_circuit() {
 /// **Given** a KiCad schematic file with voltage source and two resistors
 /// **When** the KiCad frontend parses the schematic file
 /// **Then** voltage source and resistors are created with correct values and branch variable
+///
+/// **Characterization**
+/// - Checks element values and node/branch variable count; the branch_idx < usize::MAX assertion is nearly vacuous.
+/// Tags: [contract,frontend,fragile]
 #[test]
 fn test_kicad_parse_voltage_divider() {
     // Given: KiCad schematic file with voltage divider
@@ -279,6 +307,10 @@ fn test_kicad_parse_voltage_divider() {
 /// **Given** a KiCad schematic file containing current source (I1) and resistor (R1)
 /// **When** the KiCad frontend parses the schematic file
 /// **Then** current source and resistor elements are created correctly
+///
+/// **Characterization**
+/// - Resistor value and node count are checked, but the current source's value is never asserted (only its presence).
+/// Tags: [contract,frontend,fragile]
 #[test]
 fn test_kicad_parse_current_source() {
     // Given: KiCad schematic file with current source
@@ -328,6 +360,10 @@ fn test_kicad_parse_current_source() {
 /// **Given** various KiCad value strings with unit suffixes (k, n, u, meg, p, f)
 /// **When** the KiCad frontend parses each value string
 /// **Then** correct numeric values are returned
+///
+/// **Characterization**
+/// - Table of suffix values (k, n, u, meg, p, f) against independently known factors; good unit-conversion oracle.
+/// Tags: [contract,frontend,numerical]
 #[test]
 fn test_kicad_value_parsing_with_suffixes() {
     // Given: various KiCad value formats
@@ -389,6 +425,10 @@ fn test_kicad_value_parsing_with_suffixes() {
 /// **Given** a KiCad schematic file containing BJT transistor (Q1) with bias resistors
 /// **When** the KiCad frontend parses the schematic file
 /// **Then** BJT element is created with correct terminals and beta parameter
+///
+/// **Characterization**
+/// - BJT fixture: terminals present and beta within 1.0 of 100; other parameters unchecked.
+/// Tags: [contract,frontend]
 #[test]
 fn test_kicad_parse_bjt_amplifier() {
     // Given: KiCad schematic file with BJT amplifier
@@ -427,6 +467,10 @@ fn test_kicad_parse_bjt_amplifier() {
 /// **Given** a KiCad schematic file containing MOSFET (M1) with bias components
 /// **When** the KiCad frontend parses the schematic file
 /// **Then** MOSFET element is created with correct gate, drain, and source terminals
+///
+/// **Characterization**
+/// - MOSFET fixture: gate/drain/source present; element parameters are not asserted.
+/// Tags: [contract,frontend,fragile]
 #[test]
 fn test_kicad_parse_mosfet_switch() {
     // Given: KiCad schematic file with MOSFET switch
@@ -467,6 +511,10 @@ fn test_kicad_parse_mosfet_switch() {
 /// **Given** a KiCad schematic file containing VCVS element (E1)
 /// **When** the KiCad frontend parses the schematic file
 /// **Then** VCVS element is created with correct terminals and gain
+///
+/// **Characterization**
+/// - VCVS: terminals present and gain exactly 2 within 1e-6.
+/// Tags: [contract,frontend]
 #[test]
 fn test_kicad_parse_vcvs() {
     // Given: KiCad schematic file with VCVS
@@ -504,6 +552,10 @@ fn test_kicad_parse_vcvs() {
 /// **Given** a KiCad schematic file containing VCCS element (G1)
 /// **When** the KiCad frontend parses the schematic file
 /// **Then** VCCS element is created with correct terminals and transconductance
+///
+/// **Characterization**
+/// - VCCS: terminals present and transconductance 1e-3 within 1e-9.
+/// Tags: [contract,frontend]
 #[test]
 fn test_kicad_parse_vccs() {
     // Given: KiCad schematic file with VCCS
@@ -541,6 +593,10 @@ fn test_kicad_parse_vccs() {
 /// **Given** a KiCad schematic file containing CCCS element (F1)
 /// **When** the KiCad frontend parses the schematic file
 /// **Then** CCCS element is created with correct terminals and gain
+///
+/// **Characterization**
+/// - CCCS: terminals, controlling branch and gain 2.
+/// Tags: [contract,frontend]
 #[test]
 fn test_kicad_parse_cccs() {
     // Given: KiCad schematic file with CCCS
@@ -577,6 +633,10 @@ fn test_kicad_parse_cccs() {
 /// **Given** a KiCad schematic file containing CCVS element (H1)
 /// **When** the KiCad frontend parses the schematic file
 /// **Then** CCVS element is created with correct terminals and gain
+///
+/// **Characterization**
+/// - CCVS: terminals, controlling branch and gain 100.
+/// Tags: [contract,frontend]
 #[test]
 fn test_kicad_parse_ccvs() {
     // Given: KiCad schematic file with CCVS
@@ -613,6 +673,10 @@ fn test_kicad_parse_ccvs() {
 /// **Given** a KiCad schematic file containing VCVS, VCCS, CCCS, and CCVS
 /// **When** the KiCad frontend parses the schematic file
 /// **Then** all four controlled source elements are created with correct parameters
+///
+/// **Characterization**
+/// - All four controlled sources in one deck, each matched by name and gain.
+/// Tags: [contract,frontend]
 #[test]
 fn test_kicad_parse_controlled_source_demo() {
     // Given: KiCad schematic with all controlled source types
@@ -664,6 +728,10 @@ fn test_kicad_parse_controlled_source_demo() {
 /// **Given** a KiCad schematic file containing RLC filter with voltage source
 /// **When** the KiCad frontend parses the schematic file
 /// **Then** voltage source, resistors, inductor, and capacitor are created
+///
+/// **Characterization**
+/// - RLC filter: source presence, two resistors, L and C values.
+/// Tags: [contract,frontend]
 #[test]
 fn test_kicad_parse_rlc_filter() {
     // Given: KiCad schematic file with RLC filter
@@ -713,6 +781,10 @@ fn test_kicad_parse_rlc_filter() {
 /// **Given** a KiCad schematic file with op-amp modeled as high-gain VCVS
 /// **When** the KiCad frontend parses the schematic file
 /// **Then** VCVS element with high gain (100000) is created
+///
+/// **Characterization**
+/// - Op-amp modeled as VCVS: gain 100000 within 1.0.
+/// Tags: [contract,frontend]
 #[test]
 fn test_kicad_parse_op_amp() {
     // Given: KiCad schematic with op-amp circuit
@@ -746,6 +818,10 @@ fn test_kicad_parse_op_amp() {
 /// **Given** a KiCad schematic file with global labels connecting multiple components
 /// **When** the KiCad frontend parses the schematic file
 /// **Then** all elements are created and global labels properly connect nets
+///
+/// **Characterization**
+/// - Global-label fixture: element values and the 3-nodes-plus-branch variable count.
+/// Tags: [contract,frontend]
 #[test]
 fn test_kicad_parse_global_labels() {
     // Given: KiCad schematic file with global labels
@@ -816,6 +892,10 @@ fn test_kicad_parse_global_labels() {
 /// **Given** a KiCad schematic file with hierarchical sheet reference
 /// **When** the KiCad frontend parses the parent schematic file
 /// **Then** parent sheet elements are created (child sheet not recursively parsed)
+///
+/// **Characterization**
+/// - Hierarchical sheet: parent elements only (child not recursed), 4 nodes + branch.
+/// Tags: [contract,frontend]
 #[test]
 fn test_kicad_parse_hierarchical_sheet() {
     // Given: KiCad schematic with hierarchical sheet
@@ -878,6 +958,10 @@ fn test_kicad_parse_hierarchical_sheet() {
 /// **Given** a KiCad schematic with global labels PWR, GND, and SIGNAL
 /// **When** the KiCad frontend parses the schematic
 /// **Then** global labels connect corresponding nets into single nodes
+///
+/// **Characterization**
+/// - Verifies PWR/GND/SIGNAL merge into single nodes by name and total variable count.
+/// Tags: [contract,frontend]
 #[test]
 fn test_kicad_global_label_connects_nets() {
     // Given: KiCad schematic with global labels
@@ -929,6 +1013,10 @@ fn test_kicad_global_label_connects_nets() {
 /// **Given** a KiCad schematic file containing power symbols (VCC, GND)
 /// **When** the KiCad frontend parses the schematic file
 /// **Then** components are created and power nets are properly recognized
+///
+/// **Characterization**
+/// - Power symbols: component values plus VCC/GND/OUT node names.
+/// Tags: [contract,frontend]
 #[test]
 fn test_kicad_parse_power_symbols() {
     // Given: KiCad schematic file with power symbols
@@ -995,6 +1083,10 @@ fn test_kicad_parse_power_symbols() {
 /// **Given** a KiCad schematic file containing no-connect markers on unused pins
 /// **When** the KiCad frontend parses the schematic file
 /// **Then** components are created and no-connect markers are properly handled
+///
+/// **Characterization**
+/// - No-connect fixture: R1/R2 present and expected nets remain.
+/// Tags: [contract,frontend]
 #[test]
 fn test_kicad_parse_no_connect_markers() {
     // Given: KiCad schematic file with no-connect markers
@@ -1060,6 +1152,10 @@ fn test_kicad_parse_no_connect_markers() {
 /// **Given** a KiCad schematic file with pins marked as no-connect
 /// **When** the KiCad frontend parses the schematic
 /// **Then** parsing succeeds without errors and produces valid simulation
+///
+/// **Characterization**
+/// - Only asserts non-empty elements and variables after parsing; weak smoke check for no-connect handling.
+/// Tags: [contract,frontend,fragile]
 #[test]
 fn test_kicad_no_connect_prevents_warnings() {
     // Given: KiCad schematic with no-connect markers
@@ -1090,6 +1186,12 @@ fn test_kicad_no_connect_prevents_warnings() {
 /// **Mutation coverage**
 /// - `src/frontends/kicad.rs` - node/element conversion
 ///   (kills mutants that drop elements or misresolve node indices)
+///
+/// **Characterization**
+/// - Property sweep over every fixture: elements named and all stamp indices
+/// - inside the variable space; catches dropped elements or bad indices.
+/// - Depends on the fixture set on disk.
+/// Tags: [invariant,frontend,integration]
 #[test]
 fn test_kicad_all_fixtures_parse() {
     let dir = "src/frontends/tests/kicad_files";
@@ -1140,6 +1242,10 @@ fn assert_kicad_fixture(path: &std::path::Path) {
 /// **Mutation coverage**
 /// - `src/frontends/kicad.rs` - `parse_spice_directive`, `parse_spice_command`
 ///   (kills mutants that drop directives or misparse their parameters)
+///
+/// **Characterization**
+/// - Three SPICE_DIRECTIVE properties must produce Dc, Ac and Op commands with exact parameters in order.
+/// Tags: [contract,frontend]
 #[test]
 fn test_kicad_parse_spice_directives() {
     // Given: KiCad schematic with .dc, .ac and .op directive properties

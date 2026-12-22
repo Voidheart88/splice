@@ -10,6 +10,10 @@ use super::*;
 /// **Mutation coverage**
 /// - `src/models/summer.rs` — `SummerBundle::new`
 ///   (kills literal substitutions; tests constructor return paths)
+///
+/// **Characterization**
+/// - Only the name is asserted; no stamp behavior is checked.
+/// Tags: [contract,models,fragile]
 #[test]
 fn test_summer_creation() {
     // Given: a summer with name "SUM1" and no inputs
@@ -28,6 +32,10 @@ fn test_summer_creation() {
 /// **Mutation coverage**
 /// - `src/models/summer.rs` — `SummerBundle::new`
 ///   (kills literal substitutions; tests constructor return paths)
+///
+/// **Characterization**
+/// - Catches a wrong input count; exact 3-input oracle.
+/// Tags: [contract,models,boundary]
 #[test]
 fn test_summer_num_inputs() {
     use crate::models::Unit;
@@ -55,6 +63,10 @@ fn test_summer_num_inputs() {
 /// **Mutation coverage**
 /// - `src/models/summer.rs` — `SummerBundle::new`
 ///   (kills literal substitutions; tests constructor with custom gains)
+///
+/// **Characterization**
+/// - Catches dropped or reordered custom gains; exact slice equality.
+/// Tags: [contract,models,boundary]
 #[test]
 fn test_summer_with_gains() {
     use crate::models::Unit;
@@ -77,6 +89,10 @@ fn test_summer_with_gains() {
 /// **Given** a summer with 2 inputs and no custom gains
 /// **When** gains are queried
 /// **Then** all gains default to 1.0
+///
+/// **Characterization**
+/// - Catches missing default gains; asserts every entry is 1.0.
+/// Tags: [contract,models,boundary]
 #[test]
 fn test_summer_default_gains() {
     use crate::models::Unit;
@@ -101,6 +117,10 @@ fn test_summer_default_gains() {
 /// **Given** a summer with 3 inputs at indices 0,1,2 and output at index 3
 /// **When** input_indices and output_idx are queried
 /// **Then** they return the correct indices
+///
+/// **Characterization**
+/// - Catches wrong index collection; exact input vector and output idx.
+/// Tags: [contract,models,boundary]
 #[test]
 fn test_summer_input_output_indices() {
     use crate::models::Unit;
@@ -126,6 +146,10 @@ fn test_summer_input_output_indices() {
 /// **Given** a summer with 2 inputs and 1 output
 /// **When** stamp_indices is generated
 /// **Then** it returns Some with 3 entries (output->output + 2 inputs)
+///
+/// **Characterization**
+/// - Count-only oracle for the stamp pattern; entry contents unchecked.
+/// Tags: [invariant,models,boundary]
 #[test]
 fn test_summer_stamp_indices() {
     use crate::models::Unit;
@@ -153,6 +177,10 @@ fn test_summer_stamp_indices() {
 /// **Given** a summer with no inputs
 /// **When** triples are generated
 /// **Then** empty triples are returned (nothing to sum)
+///
+/// **Characterization**
+/// - Catches a contribution from a summer without inputs.
+/// Tags: [invariant,models,boundary]
 #[test]
 fn test_summer_triples_empty() {
     // Given: a summer with no inputs
@@ -170,6 +198,10 @@ fn test_summer_triples_empty() {
 /// **Given** a summer with inputs but no output connected
 /// **When** triples are generated
 /// **Then** empty triples are returned (no output equation)
+///
+/// **Characterization**
+/// - Catches a contribution without an output equation.
+/// Tags: [invariant,models,boundary]
 #[test]
 fn test_summer_triples_no_output() {
     use crate::models::Unit;
@@ -194,6 +226,10 @@ fn test_summer_triples_no_output() {
 /// **Given** a summer with 1 input (gain=1.0) and output connected
 /// **When** triples are generated
 /// **Then** output->output=1 and output->input=-gain
+///
+/// **Characterization**
+/// - Catches wrong output or input coefficients; exact entry oracle.
+/// Tags: [contract,models,numerical]
 #[test]
 fn test_summer_triples_single_input() {
     use crate::models::Unit;
@@ -219,6 +255,10 @@ fn test_summer_triples_single_input() {
 /// **Given** a summer with 3 inputs and gains [2.0, 3.0, 4.0]
 /// **When** triples are generated
 /// **Then** output->output=1 and output->input_i=-gain_i for each input
+///
+/// **Characterization**
+/// - Catches wrong per-input coefficients; exact entries for 3 gains.
+/// Tags: [contract,models,numerical]
 #[test]
 fn test_summer_triples_multiple_inputs() {
     use crate::models::Unit;
@@ -251,6 +291,10 @@ fn test_summer_triples_multiple_inputs() {
 /// **Given** a summer with 2 inputs and gains [1.5, 2.5]
 /// **When** triples are generated
 /// **Then** equation is: output - 1.5*in1 - 2.5*in2 = 0
+///
+/// **Characterization**
+/// - Catches a sign or gain mixup in the KCL equation; exact entries.
+/// Tags: [contract,models,numerical]
 #[test]
 fn test_summer_triples_equation() {
     // Verify the equation: output = gain1*in1 + gain2*in2 + gain3*in3
@@ -284,6 +328,10 @@ fn test_summer_triples_equation() {
 /// **Given** a summer with input voltage vector
 /// **When** pairs are generated
 /// **Then** empty pairs are returned (summer has no constant term)
+///
+/// **Characterization**
+/// - Catches a spurious constant term; the summer has none.
+/// Tags: [invariant,models,boundary]
 #[test]
 fn test_summer_pairs() {
     use crate::models::Unit;
@@ -307,6 +355,10 @@ fn test_summer_pairs() {
 /// **Given** a summer with 2 inputs and gains [2.0, 3.0]
 /// **When** AC triples are generated
 /// **Then** output->output=1 and output->input_i=-gain_i (complex)
+///
+/// **Characterization**
+/// - Catches wrong complex coefficients; exact real/imag per entry.
+/// Tags: [contract,models,numerical]
 #[test]
 fn test_summer_ac_triples() {
     use crate::models::Unit;
@@ -348,6 +400,11 @@ fn test_summer_ac_triples() {
 /// **Given** a summer with no inputs
 /// **When** inputs are added with custom and unit gains
 /// **Then** num_inputs and gains are correctly updated
+///
+/// **Characterization**
+/// - Catches add_input dropping the gain or add_input_unit_gain not
+///   defaulting to 1.0; exact counts and gains.
+/// Tags: [contract,models,boundary]
 #[test]
 fn test_summer_add_input() {
     use crate::models::Unit;
@@ -378,6 +435,10 @@ fn test_summer_add_input() {
 /// **Given** a summer with gain=-1.0 (inverter configuration)
 /// **When** triples are generated
 /// **Then** equation is: output = -input (out + in = 0)
+///
+/// **Characterization**
+/// - Catches a sign error for negative gains; exact entries.
+/// Tags: [contract,models,numerical]
 #[test]
 fn test_summer_inverter() {
     // Test using summer as an inverter: output = -1 * input
@@ -405,6 +466,10 @@ fn test_summer_inverter() {
 /// **Given** a summer with gains [0.5, 0.3, 0.2] (weights sum to 1.0)
 /// **When** triples are generated
 /// **Then** output = 0.5*in1 + 0.3*in2 + 0.2*in3
+///
+/// **Characterization**
+/// - Catches wrong fractional weights; exact entries for [0.5, 0.3, 0.2].
+/// Tags: [contract,models,numerical]
 #[test]
 fn test_summer_weighted_sum() {
     // Test a weighted sum: output = 0.5*in1 + 0.3*in2 + 0.2*in3
@@ -438,6 +503,10 @@ fn test_summer_weighted_sum() {
 /// **Given** a summer with gains [1.0, -1.0] (differential configuration)
 /// **When** triples are generated
 /// **Then** output = in1 - in2
+///
+/// **Characterization**
+/// - Catches a sign error in the double negation; exact entries.
+/// Tags: [contract,models,numerical]
 #[test]
 fn test_summer_differential() {
     // Test differential: output = in1 - in2

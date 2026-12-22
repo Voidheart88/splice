@@ -279,3 +279,6 @@ fn suggest_ac_parameters_based_on_circuit(analysis: &CircuitCharacteristics) {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

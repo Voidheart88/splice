@@ -4,6 +4,10 @@ use crate::solver::SpliceKluSolver;
 use crate::solver::Solver;
 
 /// [KLU] Solves a small resistive system
+///
+/// **Characterization**
+/// - Known SPD system with x=[1,1,1] returns the exact solution.
+/// Tags: [contract,solver,numerical]
 #[test]
 fn test_klu_solves_resistive_system() {
     // Given: A = [[2,-1,0],[-1,3,-1],[0,-1,2]] with x = [1,1,1], so b = [1,1,1]
@@ -35,6 +39,10 @@ fn test_klu_solves_resistive_system() {
 }
 
 /// [KLU] Pivots when the diagonal is zero
+///
+/// **Characterization**
+/// - Zero diagonal forces a row swap; x=[2,1] verifies it.
+/// Tags: [contract,solver,numerical]
 #[test]
 fn test_klu_pivots_on_zero_diagonal() {
     // Given: A = [[0,1],[1,0]], b = [1,2] -> x = [2,1]
@@ -58,6 +66,10 @@ fn test_klu_pivots_on_zero_diagonal() {
 }
 
 /// [KLU] Matches the dense faer solver on a tridiagonal system
+///
+/// **Characterization**
+/// - 100-node tridiagonal compared with faer within 1e-9; cross-backend oracle.
+/// Tags: [invariant,solver,numerical]
 #[test]
 fn test_klu_matches_faer_on_tridiagonal() {
     use crate::solver::FaerSolver;
@@ -94,6 +106,10 @@ fn test_klu_matches_faer_on_tridiagonal() {
 }
 
 /// [KLU] Solves a complex system exactly
+///
+/// **Characterization**
+/// - Complex 2x2 with known x=[1,i] solved exactly.
+/// Tags: [contract,solver,numerical]
 #[test]
 fn test_klu_solves_complex_system() {
     use crate::spot::ComplexNumeric;
@@ -189,6 +205,10 @@ fn tridiagonal_setup(n: usize) -> Setup {
 }
 
 /// [KLU] Every pivot threshold solves the same system
+///
+/// **Characterization**
+/// - Every pivot threshold factors and still yields x=1; robustness across tau.
+/// Tags: [invariant,solver,numerical]
 #[test]
 fn test_tau_sweep_solutions_agree() {
     use crate::solver::splice_klu::numeric::{NumericLu, Workspace, factorize_into};
@@ -212,6 +232,10 @@ fn test_tau_sweep_solutions_agree() {
 }
 
 /// [KLU] Refactorization replays the pivots and keeps the solution
+///
+/// **Characterization**
+/// - Refactorizing the same matrix into the same storage reproduces the solution.
+/// Tags: [invariant,solver,numerical]
 #[test]
 fn test_refactorization_replays_the_pivots() {
     use crate::solver::splice_klu::numeric::{NumericLu, Workspace, factorize_into};
@@ -237,6 +261,10 @@ fn test_refactorization_replays_the_pivots() {
 }
 
 /// [KLU] Stays exact with a stiff conductance spread
+///
+/// **Characterization**
+/// - Diode-like MNA with a huge conductance: residual of A x - b is tiny.
+/// Tags: [invariant,solver,numerical]
 #[test]
 fn test_klu_stiff_conductance() {
     use crate::spot::Numeric;
@@ -282,6 +310,10 @@ fn test_klu_stiff_conductance() {
 }
 
 /// [KLU] Solves disconnected blocks independently
+///
+/// **Characterization**
+/// - Two disconnected 2x2 blocks solve independently to all ones.
+/// Tags: [contract,solver,numerical]
 #[test]
 fn test_klu_solves_disconnected_blocks() {
     // Given: two disconnected 2x2 systems [[2,1],[1,2]] with b = [3,3],
@@ -311,6 +343,10 @@ fn test_klu_solves_disconnected_blocks() {
 }
 
 /// [KLU] The residual stays tiny at 1000 unknowns
+///
+/// **Characterization**
+/// - 1000 unknowns: residual norm below 1e-9.
+/// Tags: [invariant,solver,numerical]
 #[test]
 fn test_klu_residual_at_scale() {
     use crate::solver::splice_klu::numeric::{NumericLu, Workspace, factorize_into};

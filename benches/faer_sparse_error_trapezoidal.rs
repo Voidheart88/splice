@@ -5,7 +5,7 @@
 use std::sync::Arc;
 
 use splice::bench_prelude::*;
-use splice::sim::simulation_result::{Sim, SimulationResults};
+use splice::bench_prelude::{Sim, SimulationResults};
 
 /// Calculate Sum of Squared Errors (SSE) between numerical and analytical solution
 /// over the entire time series
@@ -27,7 +27,7 @@ fn calculate_sse(
 
                 // Find voltage at node 2 (capacitor voltage)
                 for (var, val) in results.variables.resolve(vars) {
-                    if var.name() == Arc::from("2") && var.unit() == splice::models::Unit::Volt {
+                    if var.name() == Arc::from("2") && var.unit() == Unit::Volt {
                         let error = val - analytical;
                         sse = error.mul_add(error, sse);
                         count += 1;
@@ -57,11 +57,9 @@ pub fn run_faer_sparse_error_test_trapezoidal(
         .map_err(|e| format!("FaerSparse: Failed to parse RC circuit: {:?}", e))?;
 
     // Set Trapezoidal integration method
-    network
-        .options
-        .push(splice::sim::SimulationOption::IntegrationMethod(
-            splice::sim::IntegrationMethodEnum::Trapezoidal,
-        ));
+    network.options.push(SimulationOption::IntegrationMethod(
+        IntegrationMethodEnum::Trapezoidal,
+    ));
 
     let results = run_sim_with_results::<FaerSparseSolver>(network)
         .map_err(|e| format!("FaerSparse: Simulation failed: {:?}", e))?;

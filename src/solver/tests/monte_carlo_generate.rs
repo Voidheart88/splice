@@ -25,6 +25,10 @@ use super::monte_carlo_common::{
 /// **Given** the configured sampling ranges
 /// **When** the generator runs
 /// **Then** one netlist per sampled circuit is written to the report dir
+///
+/// **Characterization**
+/// - Ignored generator: writes netlists; no assertion on the produced batch.
+/// Tags: [resource,solver,needs-oracle]
 #[test]
 #[ignore = "manual batch generation - run with --release --ignored --nocapture"]
 fn monte_carlo_generate() {

@@ -45,6 +45,10 @@ fn create_test_coupled(name: &str, inductor1: &str, inductor2: &str, coupling: N
 /// **Given** coupled inductors with name "K1", inductors "L1" and "L2", coupling factor 0.999
 /// **When** the coupled inductors bundle is created
 /// **Then** name, inductor references, coupling factor, and mutual inductance are correct
+///
+/// **Characterization**
+/// - Constructor getters: name, inductor refs, coupling; mutual starts at zero.
+/// Tags: [contract,models]
 #[test]
 fn test_new_coupled_inductors() {
     // Given: coupled inductors with name "K1", inductors "L1" and "L2", coupling factor 0.999
@@ -64,6 +68,10 @@ fn test_new_coupled_inductors() {
 /// **Given** coupled inductors with coupling factor 0.999 and inductances 10µH and 15µH
 /// **When** mutual inductance is calculated
 /// **Then** M = k * sqrt(L1 * L2) is correct
+///
+/// **Characterization**
+/// - M = k*sqrt(L1*L2) checked against an independently computed product.
+/// Tags: [contract,models,numerical]
 #[test]
 fn test_calculate_mutual_inductance() {
     // Given: coupled inductors with coupling factor 0.999 and inductances 10µH and 15µH
@@ -84,6 +92,10 @@ fn test_calculate_mutual_inductance() {
 /// **Given** coupled inductors with no node indices set
 /// **When** node indices are set for both inductors
 /// **Then** all four node indices are correctly stored
+///
+/// **Characterization**
+/// - All four node indices are stored exactly.
+/// Tags: [contract,models]
 #[test]
 fn test_set_node_indices() {
     // Given: coupled inductors with no node indices set
@@ -105,6 +117,10 @@ fn test_set_node_indices() {
 /// **Given** coupled inductors with initial zero currents
 /// **When** previous currents are updated to 0.001A and 0.002A
 /// **Then** the stored previous currents match the updates
+///
+/// **Characterization**
+/// - Previous currents round-trip through the setter/getter.
+/// Tags: [contract,models]
 #[test]
 fn test_update_previous_currents() {
     // Given: coupled inductors with initial zero currents
@@ -125,6 +141,10 @@ fn test_update_previous_currents() {
 /// **Given** coupled inductors with no node indices set
 /// **When** triple indices are requested
 /// **Then** None is returned (no matrix entries without node indices)
+///
+/// **Characterization**
+/// - No node indices means no stamp indices; boundary case.
+/// Tags: [contract,models,boundary]
 #[test]
 fn test_get_stamp_indices_no_indices() {
     // Given: coupled inductors with no node indices set
@@ -141,6 +161,10 @@ fn test_get_stamp_indices_no_indices() {
 /// **Given** coupled inductors with node indices set for both inductors
 /// **When** triple indices are requested
 /// **Then** Some is returned with 4 entries (limited by StampIndices<4>)
+///
+/// **Characterization**
+/// - With indices the stamp set has the full 16 entries (2x2 blocks).
+/// Tags: [contract,models]
 #[test]
 fn test_get_stamp_indices_with_indices() {
     // Given: coupled inductors with node indices set and mutual inductance calculated
@@ -164,6 +188,10 @@ fn test_get_stamp_indices_with_indices() {
 /// **Given** coupled inductors with no node indices set
 /// **When** time variant triples are requested with delta_t
 /// **Then** empty triples are returned (no entries without node indices)
+///
+/// **Characterization**
+/// - Without indices the transient stamp is empty.
+/// Tags: [contract,models,boundary]
 #[test]
 fn test_get_time_variant_triples_no_indices() {
     // Given: coupled inductors with no node indices set
@@ -182,6 +210,10 @@ fn test_get_time_variant_triples_no_indices() {
 /// **Given** coupled inductors with no node indices set
 /// **When** AC triples are requested at 1kHz
 /// **Then** empty triples are returned (no entries without node indices)
+///
+/// **Characterization**
+/// - Without indices the AC stamp is empty.
+/// Tags: [contract,models,boundary]
 #[test]
 fn test_get_ac_triples_no_indices() {
     // Given: coupled inductors with no node indices set
@@ -200,6 +232,10 @@ fn test_get_ac_triples_no_indices() {
 /// **Given** a circuit with coupled inductors having invalid coupling factor 1.2 (> 1.0)
 /// **When** setup_coupled_inductors is called
 /// **Then** an error containing "Invalid coupling factor" is returned
+///
+/// **Characterization**
+/// - Coupling factor > 1 must produce an explicit validation error.
+/// Tags: [contract,models,boundary]
 #[test]
 fn test_setup_coupled_inductors_validation() {
     // Given: a circuit with coupled inductors having invalid coupling factor 1.2 (> 1.0)
@@ -222,6 +258,10 @@ fn test_setup_coupled_inductors_validation() {
 /// **Given** a circuit where coupled inductors reference a non-existent inductor "L3"
 /// **When** setup_coupled_inductors is called
 /// **Then** an error containing "not found" is returned
+///
+/// **Characterization**
+/// - A reference to a missing inductor must be reported.
+/// Tags: [contract,models,boundary]
 #[test]
 fn test_setup_coupled_inductors_missing_inductors() {
     // Given: a circuit where coupled inductors reference a non-existent inductor "L3"
@@ -243,6 +283,10 @@ fn test_setup_coupled_inductors_missing_inductors() {
 /// **Given** a circuit where an inductor is coupled to itself
 /// **When** setup_coupled_inductors is called
 /// **Then** an error containing "cannot be coupled to itself" is returned
+///
+/// **Characterization**
+/// - Self-coupling must be rejected with a specific message.
+/// Tags: [contract,models,boundary]
 #[test]
 fn test_setup_coupled_inductors_self_coupling() {
     // Given: a circuit where an inductor is coupled to itself
@@ -264,6 +308,10 @@ fn test_setup_coupled_inductors_self_coupling() {
 /// **Given** a valid circuit with two inductors and valid coupling
 /// **When** setup_coupled_inductors is called
 /// **Then** no errors and node indices are correctly set
+///
+/// **Characterization**
+/// - Valid setup returns no errors and wires all node indices.
+/// Tags: [contract,models]
 #[test]
 fn test_setup_coupled_inductors_successful() {
     // Given: a valid circuit with two inductors and valid coupling
@@ -295,6 +343,10 @@ fn test_setup_coupled_inductors_successful() {
 /// **Given** coupled inductors with mutual inductance calculated and node indices set
 /// **When** transient triples, AC triples, and triple indices are requested
 /// **Then** all return 4 entries (limited by Triples<StampIndices<4>)
+///
+/// **Characterization**
+/// - Checks only the entry counts (16/16/16), not values; a wrong-but-sized stamp passes.
+/// Tags: [contract,models,fragile]
 #[test]
 fn test_coupled_inductors_mna_contributions() {
     // Given: coupled inductors with mutual inductance calculated and node indices set

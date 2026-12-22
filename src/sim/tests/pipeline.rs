@@ -13,6 +13,11 @@ use crate::solver::Solvers;
 /// **Mutation coverage**
 /// - `src/sim/pipeline.rs` - `extract_solver`
 ///   (kills mutants in the reversed search and the retain)
+///
+/// **Characterization**
+/// - Asserts last-solver-wins and that every solver option is stripped, leaving
+///   the unrelated option; catches a forward search or an incomplete retain.
+/// Tags: [contract,pipeline]
 #[test]
 fn test_extract_solver_last_wins_and_strips() {
     // Given: two solver options and an unrelated option
@@ -39,6 +44,11 @@ fn test_extract_solver_last_wins_and_strips() {
 /// **Mutation coverage**
 /// - `src/sim/pipeline.rs` - `extract_solver`
 ///   (kills mutants that replace the default with another backend)
+///
+/// **Characterization**
+/// - Asserts the documented default solver when no solver option is present;
+///   catches a hardcoded wrong backend. Uses the same default constant as production.
+/// Tags: [contract,pipeline]
 #[test]
 fn test_extract_solver_defaults() {
     // Given: an option list without a solver

@@ -3,17 +3,34 @@
 # Run a scoped batch while working on mutation coverage:
 #   cargo mutants -f src/models/bjt/bjt0.rs --iterate -j 8
 #
+# Resource guardrail: cargo-mutants accepts no `jobs` setting in this file
+# (cargo-mutants 27.1.0 Config has no such key), so cap it on the command line
+# or via the environment instead - `CARGO_MUTANTS_JOBS=2` (or `-j 2`) on a dev
+# machine, and never run a mutation batch next to another cargo build: the
+# parallel test builds saturate the machine.
+#
 # Run the full suite in CI with sharding:
 #   cargo mutants --shard 1/4 --iterate
 #
-# Exclusions are intentionally empty at baseline. Before adding an entry,
-# document why the mutant is equivalent or untestable in
-# docs/docs/notes/mutants-triage.md. Prefer deleting dead code or adding a real test
-# over excluding a mutant.
+# Before adding an entry, document why the mutant is equivalent or
+# untestable in docs/notes/mutants-triage.md. Prefer deleting dead code or
+# adding a real test over excluding a mutant.
 
 test_workspace = false
 timeout_multiplier = 2.0
 minimum_test_timeout = 30
 
 # Source files whose mutants should never be generated.
-exclude_globs = []
+exclude_globs = [
+    # Feature-gated benchmark helpers: not compiled by default tests
+    # (requires bench-internals), so no test can kill these mutants.
+    "src/bench_prelude.rs",
+    # Profiling/diagnostic timers behind the opt-in `profiling` feature;
+    # print-only, no effect on simulation results.
+    "src/sim/newton_profiling.rs",
+    # CLI entrypoint: process/env-dependent glue, covered by the CLI
+    # integration surface instead of unit mutations.
+    "src/main.rs",
+    # Network backend: needs an external MCP/network peer to exercise.
+    "src/network/mod.rs",
+]

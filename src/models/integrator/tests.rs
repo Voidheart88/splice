@@ -16,6 +16,10 @@ fn be(delta_t: Numeric) -> CompanionCoeffs {
 /// **Mutation coverage**
 /// - `src/models/integrator.rs` — `IntegratorBundle::new`
 ///   (kills literal substitutions; tests constructor return paths)
+///
+/// **Characterization**
+/// - Only the name is asserted; no behavior is checked.
+/// Tags: [contract,models,fragile]
 #[test]
 fn test_integrator_creation() {
     // Given: an integrator with name "INT1" and no connections
@@ -34,6 +38,10 @@ fn test_integrator_creation() {
 /// **Mutation coverage**
 /// - `src/models/integrator.rs` — `IntegratorBundle::new`
 ///   (kills literal substitutions; tests constructor return paths)
+///
+/// **Characterization**
+/// - Catches a dropped gain in the constructor; exact value.
+/// Tags: [contract,models,boundary]
 #[test]
 fn test_integrator_with_gain() {
     // Given: an integrator with gain 2.5
@@ -52,6 +60,10 @@ fn test_integrator_with_gain() {
 /// **Mutation coverage**
 /// - `src/models/integrator.rs` — `IntegratorBundle::new`
 ///   (kills literal substitutions; tests constructor return paths)
+///
+/// **Characterization**
+/// - Catches initial condition not seeding previous_output; exact values.
+/// Tags: [contract,models,boundary]
 #[test]
 fn test_integrator_initial_condition() {
     // Given: an integrator with initial condition 5.0
@@ -67,6 +79,10 @@ fn test_integrator_initial_condition() {
 /// **Given** an integrator with input at index 0 and output at index 1
 /// **When** input_idx and output_idx are queried
 /// **Then** they return the correct indices
+///
+/// **Characterization**
+/// - Catches swapped or lost terminal indices; exact Option values.
+/// Tags: [contract,models,boundary]
 #[test]
 fn test_integrator_input_output_idx() {
     use crate::models::Unit;
@@ -88,6 +104,10 @@ fn test_integrator_input_output_idx() {
 /// **Given** an integrator with input and output connected
 /// **When** stamp_indices is generated
 /// **Then** it returns Some with 2 entries (output->output and output->input)
+///
+/// **Characterization**
+/// - Count-only oracle for the stamp pattern; entry contents unchecked.
+/// Tags: [invariant,models,boundary]
 #[test]
 fn test_integrator_stamp_indices() {
     use crate::models::Unit;
@@ -112,6 +132,10 @@ fn test_integrator_stamp_indices() {
 /// **Given** an integrator with dt=0.001s, gain=1.0
 /// **When** triples are generated for transient analysis
 /// **Then** output->output=1 and output->input=-dt*gain
+///
+/// **Characterization**
+/// - Catches a wrong integrator equation; exact output and -dt*gain entries.
+/// Tags: [contract,models,numerical]
 #[test]
 fn test_integrator_triples() {
     use crate::models::Unit;
@@ -143,6 +167,10 @@ fn test_integrator_triples() {
 /// **Given** an integrator with dt=0.001s, gain=2.0
 /// **When** triples are generated for transient analysis
 /// **Then** output->input = -dt*gain = -0.002
+///
+/// **Characterization**
+/// - Catches gain not scaling the input coefficient; exact -dt*gain.
+/// Tags: [contract,models,numerical]
 #[test]
 fn test_integrator_triples_with_gain() {
     use crate::models::Unit;
@@ -175,6 +203,10 @@ fn test_integrator_triples_with_gain() {
 /// **Given** an integrator with no time step (DC analysis)
 /// **When** triples are generated
 /// **Then** empty triples are returned (integrator needs dt)
+///
+/// **Characterization**
+/// - Catches a stamp at DC analysis, where the integrator has no dt.
+/// Tags: [invariant,models,boundary]
 #[test]
 fn test_integrator_triples_no_delta_t() {
     use crate::models::Unit;
@@ -197,6 +229,10 @@ fn test_integrator_triples_no_delta_t() {
 /// **Given** an integrator with no input connected
 /// **When** triples are generated with time step
 /// **Then** empty triples are returned (no input to integrate)
+///
+/// **Characterization**
+/// - Catches a stamp without an input terminal.
+/// Tags: [invariant,models,boundary]
 #[test]
 fn test_integrator_triples_missing_input() {
     use crate::models::Unit;
@@ -226,6 +262,10 @@ fn test_integrator_triples_missing_input() {
 /// **Given** an integrator with no output connected
 /// **When** triples are generated with time step
 /// **Then** empty triples are returned (no output equation)
+///
+/// **Characterization**
+/// - Catches a stamp without an output equation.
+/// Tags: [invariant,models,boundary]
 #[test]
 fn test_integrator_triples_missing_output() {
     use crate::models::Unit;
@@ -255,6 +295,10 @@ fn test_integrator_triples_missing_output() {
 /// **Given** an integrator with previous_output=3.5 and initial condition 5.0
 /// **When** pairs are generated from solution vector
 /// **Then** RHS contains previous_output value
+///
+/// **Characterization**
+/// - Catches a wrong RHS history term; exact previous_output entry.
+/// Tags: [contract,models,numerical]
 #[test]
 fn test_integrator_pairs() {
     use crate::models::Unit;
@@ -288,6 +332,10 @@ fn test_integrator_pairs() {
 /// **Given** an integrator with no output connected
 /// **When** pairs are generated from solution vector
 /// **Then** empty pairs are returned (no output equation)
+///
+/// **Characterization**
+/// - Catches a RHS entry without an output node.
+/// Tags: [invariant,models,boundary]
 #[test]
 fn test_integrator_pairs_no_output() {
     use crate::models::Unit;
@@ -309,6 +357,11 @@ fn test_integrator_pairs_no_output() {
 /// **Given** an integrator with output at index 1
 /// **When** update_previous_output is called with x_vec where x[1]=7.5
 /// **Then** previous_output is updated to 7.5
+///
+/// **Characterization**
+/// - Catches a wrong index lookup when recording the solved output; exact
+///   before/after values.
+/// Tags: [contract,models,boundary]
 #[test]
 fn test_integrator_update_previous_output() {
     use crate::models::Unit;
@@ -335,6 +388,10 @@ fn test_integrator_update_previous_output() {
 /// **Given** an integrator with initial condition 10.0 and modified previous_output=5.0
 /// **When** reset is called
 /// **Then** previous_output is restored to initial condition (10.0)
+///
+/// **Characterization**
+/// - Catches reset not restoring the initial condition; exact values.
+/// Tags: [contract,models,boundary]
 #[test]
 fn test_integrator_reset() {
     use crate::models::Unit;
@@ -367,6 +424,11 @@ fn test_integrator_reset() {
 /// **Given** an integrator with gain 2.0 at frequency 1kHz
 /// **When** AC triples are generated
 /// **Then** the entries encode H(jω) = gain/(jω) as V(out) - H·V(in) = 0
+///
+/// **Characterization**
+/// - Catches a wrong H(jw) = gain/(jw) stamp; exact real/imag entries
+///   against the analytic value.
+/// Tags: [contract,models,numerical]
 #[test]
 fn test_integrator_ac_triples() {
     use crate::models::Unit;
@@ -402,6 +464,10 @@ fn test_integrator_ac_triples() {
 /// **Given** an integrator at frequency 0
 /// **When** AC triples are generated
 /// **Then** no triples are returned (gain 1/(jω) is unbounded)
+///
+/// **Characterization**
+/// - Catches a degenerate DC stamp where 1/(jw) is unbounded.
+/// Tags: [invariant,models,boundary]
 #[test]
 fn test_integrator_ac_triples_dc_returns_empty() {
     // Given: an integrator at frequency 0
@@ -418,6 +484,11 @@ fn test_integrator_ac_triples_dc_returns_empty() {
 /// **Given** an integrator integrating constant input=1 with dt=0.1
 /// **When** simulation runs for 10 steps
 /// **Then** output follows ramp: 0.1, 0.2, 0.3, ... (∫1dt = t)
+///
+/// **Characterization**
+/// - Catches a wrong per-step recurrence over ten steps; asserts the ramp
+///   against the analytic integral.
+/// Tags: [contract,models,numerical]
 #[test]
 fn test_integrator_simulation_step() {
     use crate::models::Unit;

@@ -15,6 +15,10 @@ use crate::spot::Numeric;
 /// solution is all ones
 /// **When** it is solved repeatedly with the counting allocator
 /// **Then** warm solves allocate zero bytes
+///
+/// **Characterization**
+/// - Banded solve: all-ones solution checked, then warm solve must allocate zero bytes.
+/// Tags: [resource,solver,numerical]
 #[test]
 fn splice_solver_no_allocation_on_banded_system() {
     let n = 100;
@@ -80,6 +84,10 @@ fn splice_solver_no_allocation_on_banded_system() {
 /// **When** the system is solved twice
 /// **Then** the warm solve performs zero allocations - the factor buffers
 ///        must be sized for the dense fill the dense kernel produces
+///
+/// **Characterization**
+/// - Fill-heavy random system: solution checked against x_true, then zero allocation.
+/// Tags: [resource,solver,numerical]
 #[test]
 fn splice_solver_no_allocation_on_fill_heavy_system() {
     let n = 100;
@@ -148,6 +156,10 @@ fn splice_solver_no_allocation_on_fill_heavy_system() {
 /// **When** it is solved repeatedly with the counting allocator
 /// **Then** warm solves allocate zero bytes - the residual and correction
 /// reuse the `x`/`sol` workspace buffers
+///
+/// **Characterization**
+/// - Refinement: warm error < 1e-20 proves it ran, then zero allocation.
+/// Tags: [resource,solver,numerical]
 #[test]
 fn splice_solver_refinement_does_not_allocate() {
     let (a, b, x_exact) = ill_conditioned_system();

@@ -8,6 +8,10 @@ use crate::models::{Unit, Variable};
 /// **Given** a step source with initial=0V, final=10V, step_time=1ms
 /// **When** the source bundle is created
 /// **Then** name and parameters are correctly set
+///
+/// **Characterization**
+/// - Catches wrong builder fields; asserts name and all three parameters.
+/// Tags: [contract,models,boundary]
 #[test]
 fn test_step_source_creation() {
     // Given: a step source with initial=0V, final=10V, step_time=1ms
@@ -34,6 +38,11 @@ fn test_step_source_creation() {
 /// **Given** a step source with initial=0V, final=10V, step_time=1ms
 /// **When** pairs are evaluated at t=0.5ms (before step)
 /// **Then** voltage is initial value (0.0V)
+///
+/// **Characterization**
+/// - Catches a wrong pre-step value or dropped entry; asserts length and
+///   only the branch entry's value.
+/// Tags: [contract,models,boundary]
 #[test]
 fn test_step_source_pairs_before_step() {
     // Given: a step source with initial=0V, final=10V, step_time=1ms
@@ -62,6 +71,11 @@ fn test_step_source_pairs_before_step() {
 /// **Given** a step source with initial=0V, final=10V, step_time=1ms
 /// **When** pairs are evaluated at t=1.5ms (after step)
 /// **Then** voltage is final value (10.0V)
+///
+/// **Characterization**
+/// - Catches a wrong post-step value; the step boundary itself is not
+///   probed (only t=1.5ms).
+/// Tags: [contract,models,boundary]
 #[test]
 fn test_step_source_pairs_after_step() {
     // Given: a step source with initial=0V, final=10V, step_time=1ms
@@ -90,6 +104,10 @@ fn test_step_source_pairs_after_step() {
 /// **Given** a step source with initial=5V, final=10V, step_time=1ms
 /// **When** pairs are evaluated for OP analysis (None time)
 /// **Then** voltage is initial value (5.0V)
+///
+/// **Characterization**
+/// - Catches an OP evaluation that does not use the initial value.
+/// Tags: [contract,models,boundary]
 #[test]
 fn test_step_source_pairs_op_analysis() {
     // Given: a step source with initial=5V, final=10V, step_time=1ms

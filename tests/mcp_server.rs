@@ -42,6 +42,11 @@ fn run_session(requests: &[Value]) -> Vec<Value> {
 /// **When** they are sent to `splice mcp`
 /// **Then** each request gets its response (none for the notification) and
 /// the slice is CSV
+///
+/// **Characterization**
+/// - Spawns the real binary and speaks JSON-RPC over stdio; checks four
+/// - responses (none for the notification), the server name and a CSV slice.
+/// Tags: [contract,mcp,integration]
 #[test]
 fn mcp_stdio_session_round_trip() {
     // Given: a full request sequence

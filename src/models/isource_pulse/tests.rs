@@ -10,6 +10,10 @@ use super::*;
 /// **Mutation coverage**
 /// - `src/models/isource_pulse.rs` — `ISourcePulseBundle::new`
 ///   (kills literal substitutions; tests constructor return paths)
+///
+/// **Characterization**
+/// - Only the name is asserted; pulse parameters are unchecked.
+/// Tags: [contract,models,fragile]
 #[test]
 fn test_isource_pulse_creation() {
     // Given: a pulse current source with standard pulse parameters
@@ -36,6 +40,10 @@ fn test_isource_pulse_creation() {
 /// **Mutation coverage**
 /// - `src/models/isource_pulse.rs` — `ISourcePulseBundle::pairs`
 ///   (kills literal substitutions; tests pairs generation)
+///
+/// **Characterization**
+/// - Catches wrong DC KCL entries; exact (-2, +2) oracle.
+/// Tags: [contract,models,numerical]
 #[test]
 fn test_isource_pulse_pairs() {
     use crate::models::Unit;
@@ -71,6 +79,10 @@ fn test_isource_pulse_pairs() {
 /// **Given** a pulse current source with initial=1A, delay=10s
 /// **When** current is evaluated at t<10s
 /// **Then** current equals initial value (1.0A)
+///
+/// **Characterization**
+/// - Catches a wrong pre-delay value; probes three times below delay.
+/// Tags: [contract,models,boundary]
 #[test]
 fn test_isource_pulse_before_delay() {
     // Given: a pulse current source with initial=1A, delay=10s
@@ -96,6 +108,10 @@ fn test_isource_pulse_before_delay() {
 /// **Given** a pulse current source with rise_time=1s, delay=1s
 /// **When** current is evaluated during rise (t=1.5s) and at end (t=2s)
 /// **Then** current is 5.0A at mid-rise and 10.0A at end of rise
+///
+/// **Characterization**
+/// - Catches a wrong rise interpolation; exact mid-rise and end values.
+/// Tags: [contract,models,numerical]
 #[test]
 fn test_isource_pulse_during_rise() {
     // Given: a pulse current source with rise_time=1s, delay=1s
@@ -123,6 +139,10 @@ fn test_isource_pulse_during_rise() {
 /// **Given** a pulse current source with pulse_width=2s
 /// **When** current is evaluated during pulse (t=2s to t=4s)
 /// **Then** current equals pulsed value (10.0A)
+///
+/// **Characterization**
+/// - Catches a wrong flat-top value; probes the plateau incl. its end.
+/// Tags: [contract,models,boundary]
 #[test]
 fn test_isource_pulse_during_pulse() {
     // Given: a pulse current source with pulse_width=2s
@@ -150,6 +170,10 @@ fn test_isource_pulse_during_pulse() {
 /// **Given** a pulse current source with fall_time=1s, fall starts at t=4s
 /// **When** current is evaluated during fall (t=4.5s) and at end (t=5s)
 /// **Then** current is 5.0A at mid-fall and 0.0A at end of fall
+///
+/// **Characterization**
+/// - Catches a wrong fall interpolation; exact mid-fall and end values.
+/// Tags: [contract,models,numerical]
 #[test]
 fn test_isource_pulse_during_fall() {
     // Given: a pulse current source with fall_time=1s, fall starts at t=4s
@@ -178,6 +202,10 @@ fn test_isource_pulse_during_fall() {
 /// **Given** a pulse current source with initial=1A, pulse ends at t=5s
 /// **When** current is evaluated after pulse (t=10s, t=15s)
 /// **Then** current returns to initial value (1.0A)
+///
+/// **Characterization**
+/// - Catches a pulse that does not return to the initial value.
+/// Tags: [contract,models,boundary]
 #[test]
 fn test_isource_pulse_after_pulse() {
     // Given: a pulse current source with initial=1A, pulse ends at t=5s
@@ -202,6 +230,10 @@ fn test_isource_pulse_after_pulse() {
 /// **Given** a pulse current source with period=10s
 /// **When** current is evaluated at multiple periods
 /// **Then** pulse repeats every period (10A during pulse, 0A between)
+///
+/// **Characterization**
+/// - Catches a wrong period wrap; probes three consecutive periods.
+/// Tags: [contract,models,boundary]
 #[test]
 fn test_isource_pulse_periodic() {
     // Given: a pulse current source with period=10s
@@ -235,6 +267,10 @@ fn test_isource_pulse_periodic() {
 /// **Given** a pulse current source with rise_time=0, fall_time=0
 /// **When** current is evaluated before, during, and after pulse
 /// **Then** current transitions instantly at boundaries
+///
+/// **Characterization**
+/// - Catches off-by-one boundaries for a square wave (zero rise/fall).
+/// Tags: [contract,models,boundary]
 #[test]
 fn test_isource_pulse_zero_rise_fall() {
     // Given: a pulse current source with rise_time=0, fall_time=0

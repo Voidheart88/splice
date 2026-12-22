@@ -8,6 +8,11 @@ use crate::solver::SolverSelector;
 ///   - Size 5: NalgebraSolver (best for very small circuits)
 ///   - Size 50: FaerSparseSolver (best for small-medium circuits)
 ///   - Size 200: FaerSparseSolver (best for large circuits)
+///
+/// **Characterization**
+/// - Catches changed recommendation strings; exact equality for three
+///   sizes, but not at the class boundaries (see the boundaries test).
+/// Tags: [contract,selector,boundary]
 #[test]
 fn test_solver_recommendation() {
     // Given: default selector
@@ -32,6 +37,11 @@ fn test_solver_recommendation() {
 }
 
 /// [Auto] A near-pure width-1 chain selects the column solver
+///
+/// **Characterization**
+/// - Catches a solver flip on a chain pattern; the oracle is the
+///   measured heuristic choice, so it is coupled to the thresholds.
+/// Tags: [contract,selector,fragile]
 #[test]
 fn test_choose_chain_selects_splice() {
     use crate::solver::Solvers;
@@ -53,6 +63,10 @@ fn test_choose_chain_selects_splice() {
 }
 
 /// [Auto] A dense pattern selects the supernodal solver
+///
+/// **Characterization**
+/// - Catches a solver flip on a dense pattern; heuristic-coupled.
+/// Tags: [contract,selector,fragile]
 #[test]
 fn test_choose_dense_selects_klu() {
     use crate::solver::Solvers;
@@ -67,6 +81,10 @@ fn test_choose_dense_selects_klu() {
 }
 
 /// [Auto] A 2D mesh selects the supernodal solver
+///
+/// **Characterization**
+/// - Catches a solver flip on a 2D mesh; heuristic-coupled.
+/// Tags: [contract,selector,fragile]
 #[test]
 fn test_choose_mesh_selects_klu() {
     use crate::solver::Solvers;
@@ -96,6 +114,11 @@ fn test_choose_mesh_selects_klu() {
 }
 
 /// [Auto] The simulation-level selector reads the circuit pattern
+///
+/// **Characterization**
+/// - Weak oracle: accepts either solver variant, so it only proves the
+///   circuit pattern resolves to something concrete.
+/// Tags: [integration,selector,fragile]
 #[test]
 fn test_for_simulation_reads_the_pattern() {
     use crate::frontends::create_simulation_from_spice;
@@ -111,4 +134,39 @@ fn test_for_simulation_reads_the_pattern() {
 
     // Then: it resolves to a concrete solver
     assert!(matches!(choice, Solvers::Splice | Solvers::SpliceKlu));
+}
+
+/// Solver Recommendation Boundaries
+///
+/// **Given** a SolverSelector
+/// **When** recommend_solver is called at the boundaries 9, 10, 99 and 100
+/// **Then** the size classes switch exactly at 10 and 100 variables
+///
+/// **Mutation coverage**
+/// - `src/solver/selector.rs` - `SolverSelector::recommend_solver`
+///   (kills `<` -> `<=` on both thresholds)
+///
+/// **Characterization**
+/// - Catches an off-by-one in the size classes; exact values at 9/10 and
+///   99/100.
+/// Tags: [contract,selector,boundary]
+#[test]
+fn test_solver_recommendation_boundaries() {
+    let selector = SolverSelector::new();
+    assert_eq!(
+        selector.recommend_solver(9),
+        "NalgebraSolver (best for very small circuits)"
+    );
+    assert_eq!(
+        selector.recommend_solver(10),
+        "FaerSparseSolver (best for small-medium circuits)"
+    );
+    assert_eq!(
+        selector.recommend_solver(99),
+        "FaerSparseSolver (best for small-medium circuits)"
+    );
+    assert_eq!(
+        selector.recommend_solver(100),
+        "FaerSparseSolver (best for large circuits)"
+    );
 }

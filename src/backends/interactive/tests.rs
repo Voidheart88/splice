@@ -26,6 +26,10 @@ fn ac_data() -> OutputData {
 /// **Given** AC output data with two frequencies and magnitudes 1 and 10
 /// **When** plot_html() is called
 /// **Then** the figure uses a log x axis, decibel y values and unified hover
+///
+/// **Characterization**
+/// - Checks log axis, dB values computed as 20log10 (1->0, 10->20), hover and trace name; independent dB oracle.
+/// Tags: [contract,backend,numerical]
 #[test]
 fn test_ac_plot_log_axis_and_db() {
     // Given: AC output data with two frequencies and magnitudes 1 and 10
@@ -43,6 +47,10 @@ fn test_ac_plot_log_axis_and_db() {
 /// **Given** DC output data with sweep values 0, 1, 2
 /// **When** plot_html() is called
 /// **Then** the x axis carries the sweep values and the parameter caption
+///
+/// **Characterization**
+/// - Asserts the x values equal the DC sweep values and the parameter caption appears.
+/// Tags: [contract,backend]
 #[test]
 fn test_dc_plot_uses_sweep_values() {
     // Given: DC output data with sweep values 0, 1, 2
@@ -69,6 +77,10 @@ fn test_dc_plot_uses_sweep_values() {
 /// **Given** nested DC output data with four points
 /// **When** plot_html() is called
 /// **Then** the x axis is the point index so no point is dropped
+///
+/// **Characterization**
+/// - Nested DC sweep must fall back to point indices so no point is dropped; checks the caption too.
+/// Tags: [contract,backend,boundary]
 #[test]
 fn test_dc_nested_uses_point_index() {
     // Given: nested DC output data with four points
@@ -95,6 +107,10 @@ fn test_dc_nested_uses_point_index() {
 /// **Given** transient output data with time points 0 and 1 ms
 /// **When** plot_html() is called
 /// **Then** the x axis carries the time points
+///
+/// **Characterization**
+/// - Asserts the x axis carries the transient time points.
+/// Tags: [contract,backend]
 #[test]
 fn test_tran_plot_uses_time_points() {
     // Given: transient output data with time points 0 and 1 ms
@@ -117,6 +133,10 @@ fn test_tran_plot_uses_time_points() {
 /// **Given** operating point data for V(1) and I(V1)
 /// **When** plot_html() is called
 /// **Then** a single bar trace carries the names and values
+///
+/// **Characterization**
+/// - Asserts a bar trace with the variable names and their OP values.
+/// Tags: [contract,backend]
 #[test]
 fn test_op_plot_bar_trace() {
     // Given: operating point data for V(1) and I(V1)
@@ -139,6 +159,10 @@ fn test_op_plot_bar_trace() {
 /// **Given** empty operating point data
 /// **When** plot_html() is called
 /// **Then** it succeeds with a titled but trace-less figure
+///
+/// **Characterization**
+/// - Empty data must still yield a titled figure with a plot script; boundary case for the renderer.
+/// Tags: [contract,backend,boundary]
 #[test]
 fn test_empty_data_renders_empty_plot() {
     // Given: empty operating point data
@@ -155,6 +179,10 @@ fn test_empty_data_renders_empty_plot() {
 /// **Given** AC output data without AC metadata
 /// **When** plot_html() is called
 /// **Then** it returns a validation error
+///
+/// **Characterization**
+/// - AC data without frequencies must be rejected; checks the error rule, not the message.
+/// Tags: [contract,backend,boundary]
 #[test]
 fn test_ac_missing_metadata_errors() {
     // Given: AC output data without AC metadata
@@ -170,6 +198,10 @@ fn test_ac_missing_metadata_errors() {
 /// **Given** DC output data without DC metadata
 /// **When** plot_html() is called
 /// **Then** it returns a validation error
+///
+/// **Characterization**
+/// - DC data without sweep metadata must be rejected; checks the error rule only.
+/// Tags: [contract,backend,boundary]
 #[test]
 fn test_dc_missing_metadata_errors() {
     // Given: DC output data without DC metadata
@@ -185,6 +217,10 @@ fn test_dc_missing_metadata_errors() {
 /// **Given** transient output data without TRAN metadata
 /// **When** plot_html() is called
 /// **Then** it returns a validation error
+///
+/// **Characterization**
+/// - TRAN data without time metadata must be rejected; checks the error rule only.
+/// Tags: [contract,backend,boundary]
 #[test]
 fn test_tran_missing_metadata_errors() {
     // Given: transient output data without TRAN metadata
@@ -200,6 +236,10 @@ fn test_tran_missing_metadata_errors() {
 /// **Given** output data with an unknown analysis type
 /// **When** plot_html() is called
 /// **Then** it returns a validation error
+///
+/// **Characterization**
+/// - Unknown analysis type must be rejected rather than rendered.
+/// Tags: [contract,backend,boundary]
 #[test]
 fn test_unknown_analysis_type_errors() {
     // Given: output data with an unknown analysis type
@@ -220,6 +260,10 @@ fn test_unknown_analysis_type_errors() {
 /// **Given** the plotly_js() helper
 /// **When** it is called
 /// **Then** it returns script tags containing Plotly (no CDN reference)
+///
+/// **Characterization**
+/// - Requires an inline Plotly script over 1 MB, i.e. no CDN stub; a size check stands in for content verification.
+/// Tags: [contract,backend,resource]
 #[test]
 fn test_plotly_js_is_inline() {
     // Given: the plotly_js() helper
@@ -236,6 +280,10 @@ fn test_plotly_js_is_inline() {
 /// **Given** AC output data
 /// **When** plot_html() is called with a div id
 /// **Then** the fragment clamps relayout events for that div
+///
+/// **Characterization**
+/// - Checks the div id is substituted and the relayout clamp is attached; placeholder must be gone.
+/// Tags: [contract,backend]
 #[test]
 fn test_zoom_lock_script() {
     // Given: AC output data

@@ -26,6 +26,10 @@ fn cleanup_dir(path: &str) {
 /// **Given** custom output directory and prefix strings
 /// **When** RawBackend::new() is called with these parameters
 /// **Then** the backend should store them correctly
+///
+/// **Characterization**
+/// - Constructor stores the given output dir and prefix.
+/// Tags: [contract,backend]
 #[test]
 fn test_raw_backend_creation() {
     // Given: custom output directory and prefix strings
@@ -41,6 +45,10 @@ fn test_raw_backend_creation() {
 /// **Given** no explicit parameters
 /// **When** RawBackend::default() is called
 /// **Then** default values should be used
+///
+/// **Characterization**
+/// - Asserts the documented default directory and prefix.
+/// Tags: [contract,backend]
 #[test]
 fn test_raw_backend_default() {
     // Given: no explicit parameters
@@ -56,6 +64,11 @@ fn test_raw_backend_default() {
 /// **Given** a RawBackend and OP OutputData with variables
 /// **When** output_data() is called
 /// **Then** a binary file should be created
+///
+/// **Characterization**
+/// - Writes a real file and checks it exists and is non-empty; the binary
+/// - content is not parsed, so format errors pass.
+/// Tags: [contract,backend,integration]
 #[test]
 fn test_raw_backend_op() {
     // Given: a RawBackend and OP OutputData with variables
@@ -95,6 +108,10 @@ fn test_raw_backend_op() {
 /// **Given** a RawBackend and DC OutputData with metadata
 /// **When** output_data() is called
 /// **Then** a binary file should be created with DC metadata
+///
+/// **Characterization**
+/// - Same as OP: file existence only, DC metadata encoding is not verified.
+/// Tags: [contract,backend,integration]
 #[test]
 fn test_raw_backend_dc() {
     // Given: a RawBackend and DC OutputData with metadata
@@ -130,6 +147,10 @@ fn test_raw_backend_dc() {
 /// **Given** a RawBackend and AC OutputData with frequency metadata
 /// **When** output_data() is called
 /// **Then** a binary file should be created with AC metadata
+///
+/// **Characterization**
+/// - File existence only; the AC frequency metadata is not round-tripped.
+/// Tags: [contract,backend,integration]
 #[test]
 fn test_raw_backend_ac() {
     // Given: a RawBackend and AC OutputData with frequency metadata
@@ -161,6 +182,10 @@ fn test_raw_backend_ac() {
 /// **Given** a RawBackend and TRAN OutputData with time points metadata
 /// **When** output_data() is called
 /// **Then** a binary file should be created with TRAN metadata
+///
+/// **Characterization**
+/// - File existence only; the TRAN time points are not round-tripped.
+/// Tags: [contract,backend,integration]
 #[test]
 fn test_raw_backend_tran() {
     // Given: a RawBackend and TRAN OutputData with time points metadata
@@ -192,6 +217,10 @@ fn test_raw_backend_tran() {
 /// **Given** a RawBackend and OutputData with unknown analysis type
 /// **When** output_data() is called
 /// **Then** it should return a ValidationError
+///
+/// **Characterization**
+/// - Matches ValidationError and its message, not just any error.
+/// Tags: [contract,backend,boundary]
 #[test]
 fn test_raw_backend_unknown_analysis_type() {
     // Given: a RawBackend and OutputData with unknown analysis type
@@ -219,6 +248,10 @@ fn test_raw_backend_unknown_analysis_type() {
 /// **Given** a RawBackend and empty OutputData
 /// **When** output_data() is called
 /// **Then** an empty binary file should be created
+///
+/// **Characterization**
+/// - Empty OP data still writes a file; boundary behavior of the writer.
+/// Tags: [contract,backend,boundary]
 #[test]
 fn test_raw_backend_empty_data() {
     // Given: a RawBackend and empty OutputData
@@ -242,6 +275,10 @@ fn test_raw_backend_empty_data() {
 /// **Given** a RawBackend with a nested output path
 /// **When** output_data() is called
 /// **Then** the nested directory structure should be created
+///
+/// **Characterization**
+/// - Nested output directory must be created before writing; real filesystem check.
+/// Tags: [contract,backend,integration]
 #[test]
 fn test_raw_backend_creates_directory() {
     // Given: a RawBackend with a nested output path

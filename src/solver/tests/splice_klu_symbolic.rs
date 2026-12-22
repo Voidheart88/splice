@@ -13,6 +13,10 @@ fn symbolic_of(pattern: &[Vec<usize>]) -> crate::solver::splice_klu::symbolic::S
 }
 
 /// [Symbolic] A diagonal matrix keeps one-entry supernodes
+///
+/// **Characterization**
+/// - Diagonal: counts [1,1,1], no etree parents, one supernode per column, nnz 3.
+/// Tags: [contract,solver,numerical]
 #[test]
 fn test_symbolic_diagonal() {
     // Given: a 3x3 diagonal pattern
@@ -29,6 +33,10 @@ fn test_symbolic_diagonal() {
 }
 
 /// [Symbolic] A dense 2x2 matrix is one supernode with a full panel
+///
+/// **Characterization**
+/// - Dense 2x2: etree parent chain, one panel with both rows, nnz 4 (L 3 + U 1).
+/// Tags: [contract,solver,numerical]
 #[test]
 fn test_symbolic_dense_2x2() {
     // Given: a fully dense 2x2 pattern
@@ -48,6 +56,10 @@ fn test_symbolic_dense_2x2() {
 }
 
 /// [Symbolic] Two dense blocks stay separate panels after BTF and ordering
+///
+/// **Characterization**
+/// - Two disconnected blocks stay separate width-2 panels, nnz 8.
+/// Tags: [contract,solver,numerical]
 #[test]
 fn test_symbolic_two_dense_blocks() {
     // Given: two disconnected dense 2x2 blocks

@@ -13,6 +13,10 @@ fn create_variable(name: &str, unit: Unit, idx: usize) -> Variable {
 /// **Mutation coverage**
 /// - `src/models/isource.rs` — `ISourceBundle::new`
 ///   (kills literal substitutions; tests constructor return paths)
+///
+/// **Characterization**
+/// - Catches wrong constructor fields; asserts name, value and pair count.
+/// Tags: [contract,models,boundary]
 #[test]
 fn test_new_isource_bundle() {
     // Given: a current source bundle with name "ISourceBundle1", two nodes, and current 5.0A
@@ -38,6 +42,11 @@ fn test_new_isource_bundle() {
 /// **Mutation coverage**
 /// - `src/models/isource.rs` — `ISourceBundle::new`
 ///   (kills literal substitutions; tests constructor return paths)
+///
+/// **Characterization**
+/// - Only the name is asserted - a strict subset of
+///   test_new_isource_bundle.
+/// Tags: [contract,models,fragile]
 #[test]
 fn test_name() {
     // Given: a current source bundle with name "ISourceBundle2" and current 5.0A
@@ -61,6 +70,11 @@ fn test_name() {
 /// **Mutation coverage**
 /// - `src/models/isource.rs` — `ISourceBundle::pairs`
 ///   (kills literal substitutions; tests pairs generation)
+///
+/// **Characterization**
+/// - Catches wrong current direction or node order; asserts the exact
+///   (-5 at node0, +5 at node1) entries.
+/// Tags: [contract,models,numerical]
 #[test]
 fn test_pairs_with_both_nodes() {
     // Given: a current source bundle with both nodes connected and current 5.0A
@@ -85,6 +99,10 @@ fn test_pairs_with_both_nodes() {
 /// **Given** a current source bundle with only one node connected
 /// **When** the pairs (RHS contributions) are generated
 /// **Then** it contains 1 entry (only for connected node)
+///
+/// **Characterization**
+/// - Count-only oracle for the single-node case; entry content unchecked.
+/// Tags: [invariant,models,boundary]
 #[test]
 fn test_pairs_with_one_node() {
     // Given: a current source bundle with only one node connected
@@ -107,6 +125,10 @@ fn test_pairs_with_one_node() {
 /// **Given** a current source bundle with no nodes connected
 /// **When** the pairs (RHS contributions) are generated
 /// **Then** it contains 0 entries (no contributions)
+///
+/// **Characterization**
+/// - Catches a contribution from a floating source; count-0 oracle.
+/// Tags: [invariant,models,boundary]
 #[test]
 fn test_pairs_with_no_nodes() {
     // Given: a current source bundle with no nodes connected

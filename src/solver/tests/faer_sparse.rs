@@ -6,6 +6,10 @@ use crate::spot::*;
 /// **Given** a 3x3 matrix and 3-element vector
 /// **When** FaerSparseSolver is created and values inserted
 /// **Then** solver has correct dimensions (3 rows, 3 cols, 3 b-vector elements)
+///
+/// **Characterization**
+/// - Constructor dimensions: rows, cols and b length are all 3.
+/// Tags: [contract,solver]
 #[test]
 fn init_solver() {
     // Given: 3x3 matrix and 3-element vector
@@ -43,6 +47,10 @@ fn init_solver() {
 /// **Given** a 2x2 system [[5, 2], [5, -2]] * [x, y] = [7, 3] with known solution [1, 1]
 /// **When** FaerSparseSolver solves the system
 /// **Then** solution equals [1.0, 1.0]
+///
+/// **Characterization**
+/// - Known 2x2 system solved exactly to [1,1].
+/// Tags: [contract,solver,numerical]
 #[test]
 fn solve_small() {
     // Given: 2x2 system with known solution [1, 1]
@@ -74,6 +82,10 @@ fn solve_small() {
 /// **Given** a 2x2 system [[1, 1], [1, -1]] * [x, y] = [3, 1] with known solution [2, 1]
 /// **When** FaerSparseSolver solves the system
 /// **Then** solution equals [2.0, 1.0] within epsilon 1e-9
+///
+/// **Characterization**
+/// - Second known system solved to [2,1] within 1e-9.
+/// Tags: [contract,solver,numerical]
 #[test]
 fn solve_small_2() {
     // Given: 2x2 system with known solution [2, 1]
@@ -117,6 +129,10 @@ fn solve_small_2() {
 /// **Given** a singular 2x2 system [[1, 1], [1, 1]] * [x, y] = [3, 5] (inconsistent)
 /// **When** FaerSparseSolver attempts to solve
 /// **Then** solve panics (should_panic)
+///
+/// **Characterization**
+/// - should_panic on an inconsistent singular system: passes only if solve errors or returns non-finite.
+/// Tags: [contract,solver,boundary]
 #[test]
 #[should_panic]
 fn solve_no_solution() {
@@ -155,6 +171,10 @@ fn solve_no_solution() {
 /// **Given** a dependent 2x2 system [[1, 1], [2, 2]] * [x, y] = [3, 6] (infinite solutions)
 /// **When** FaerSparseSolver attempts to solve
 /// **Then** solve panics (should_panic)
+///
+/// **Characterization**
+/// - should_panic on a dependent system: passes only if solve errors or returns non-finite.
+/// Tags: [contract,solver,boundary]
 #[test]
 #[should_panic]
 fn solve_infinite_solutions_dependent() {
@@ -193,6 +213,10 @@ fn solve_infinite_solutions_dependent() {
 /// **Given** a 2x2 complex system with zero imaginary parts [[5, 2], [5, -2]] * [x, y] = [7, 3]
 /// **When** FaerSparseSolver solves the complex system
 /// **Then** solution equals [1+0i, 1+0i]
+///
+/// **Characterization**
+/// - Complex solve with zero imaginary parts returns [1,1] exactly.
+/// Tags: [contract,solver,numerical]
 #[test]
 fn solve_complex_small_wo_imag() {
     // Given: 2x2 complex system with zero imaginary parts
@@ -232,6 +256,10 @@ fn solve_complex_small_wo_imag() {
 /// **Given** a FaerSparseSolver that solves a system, then has same values re-inserted
 /// **When** solver runs twice with identical inputs
 /// **Then** both solutions are equal
+///
+/// **Characterization**
+/// - Re-solving identical inputs reproduces the same solution.
+/// Tags: [invariant,solver]
 #[test]
 fn insert_after_solve() {
     // Given: solver with initial values
@@ -266,6 +294,10 @@ fn insert_after_solve() {
 /// **Given** a FaerSparseSolver that solves, then has a duplicate value inserted at (0,0)
 /// **When** solver runs with modified input
 /// **Then** solutions are different
+///
+/// **Characterization**
+/// - Duplicate insert at (0,0) accumulates and changes the solution.
+/// Tags: [contract,solver,numerical]
 #[test]
 fn insert_after_solve2() {
     // Given: solver with initial values
@@ -302,6 +334,10 @@ fn insert_after_solve2() {
 /// **Given** a FaerSparseSolver that solves, gets modified, then restored to original values
 /// **When** solver runs three times (original, modified, restored)
 /// **Then** first and third solutions are equal
+///
+/// **Characterization**
+/// - Modify then restore: the third solution equals the first.
+/// Tags: [invariant,solver]
 #[test]
 fn insert_after_solve3() {
     // Given: solver with initial values
@@ -349,6 +385,10 @@ fn insert_after_solve3() {
 /// **Given** a 10x10 randomly generated solvable system with density 0.5
 /// **When** FaerSparseSolver solves the system
 /// **Then** solution matches expected values within tolerances (abs < 1e-12 or rel < 1e-10)
+///
+/// **Characterization**
+/// - Random 10x10 system checked against the known x_true within abs/rel tolerances.
+/// Tags: [contract,solver,numerical]
 #[test]
 pub fn faer_solve() {
     // Given: 10x10 random solvable system
@@ -398,6 +438,10 @@ pub fn faer_solve() {
 /// **Mutation coverage**
 /// - `src/solver/faer_sparse.rs` — `FaerSparseSolver::reset`
 ///   (kills MatchArm substitutions; if reset() returns () without clearing, values remain)
+///
+/// **Characterization**
+/// - reset() empties the triplet list while keeping the b length.
+/// Tags: [contract,solver]
 #[test]
 fn test_faer_sparse_solver_reset_clears_matrix() {
     // Given: FaerSparseSolver with inserted values
@@ -420,4 +464,88 @@ fn test_faer_sparse_solver_reset_clears_matrix() {
         "Triplet list should be empty after reset"
     );
     assert_eq!(solver.b_vec_len(), 2);
+}
+
+/// clear_values zeroes the assembled system
+///
+/// **Given** a FaerSparseSolver with a stamped matrix and rhs (never solved)
+/// **When** `clear_values` is called and the system solved
+/// **Then** the old solution [1,1] is not returned
+///
+/// **Mutation coverage**
+/// - `src/solver/faer_sparse.rs` - `<impl Solver for FaerSparseSolver>::clear_values`
+///   (kills the `()` replacement)
+///
+/// **Characterization**
+/// - After clear_values, solve must error or return zeros - never the old [1,1].
+/// Tags: [contract,solver,boundary]
+#[test]
+fn test_faer_sparse_clear_values_zeroes() {
+    let mut solver = FaerSparseSolver::new(2).expect("construction");
+    solver.try_init(vec![(0, 0), (1, 1)], vec![]).expect("init");
+    solver.insert_a(&(0, 0, 1.0));
+    solver.insert_a(&(1, 1, 1.0));
+    solver.insert_b(&(0, 1.0));
+    solver.insert_b(&(1, 1.0));
+    solver.clear_values();
+    match solver.solve() {
+        Err(_) => {}
+        Ok(solution) => assert!(
+            solution.iter().all(|v| !v.is_finite() || *v == 0.0),
+            "after clear: {solution:?}"
+        ),
+    }
+}
+
+/// solve rebuilds when a stamp falls outside the cached pattern
+///
+/// **Given** a solver initialized with only the diagonal pattern
+/// **When** off-diagonal stamps are inserted and the system solved
+/// **Then** the exact solution [1,1] is returned
+///
+/// **Mutation coverage**
+/// - `src/solver/faer_sparse.rs` - `<impl Solver for FaerSparseSolver>::solve`
+///   (kills the `!` deletion on the rebuild check)
+///
+/// **Characterization**
+/// - Off-pattern stamps force a rebuild and the exact [1,1] solution.
+/// Tags: [contract,solver,numerical]
+#[test]
+fn test_faer_sparse_solve_rebuilds_outside_pattern() {
+    let mut solver = FaerSparseSolver::new(2).expect("construction");
+    solver.try_init(vec![(0, 0), (1, 1)], vec![]).expect("init");
+    solver.insert_a(&(0, 0, 2.0));
+    solver.insert_a(&(1, 1, 2.0));
+    solver.insert_a(&(0, 1, 1.0)); // outside the cached pattern
+    solver.insert_a(&(1, 0, 1.0));
+    solver.insert_b(&(0, 3.0));
+    solver.insert_b(&(1, 3.0));
+    let solution = solver.solve().expect("solve");
+    assert_eq!(solution, [1.0, 1.0]);
+}
+
+/// complex solve rebuilds when a stamp falls outside the cached pattern
+///
+/// **Given** a solver initialized with only the diagonal complex pattern
+/// **When** off-diagonal complex stamps are inserted and solved
+/// **Then** the exact solution [1+0i, 1+0i] is returned
+///
+/// **Characterization**
+/// - Off-pattern complex stamps force a rebuild and the exact [1,1] solution.
+/// Tags: [contract,solver,numerical]
+#[test]
+fn test_faer_sparse_solve_cplx_rebuilds_outside_pattern() {
+    let mut solver = FaerSparseSolver::new(2).expect("construction");
+    solver
+        .try_init(vec![(0, 0), (1, 1)], vec![(0, 0), (1, 1)])
+        .expect("init");
+    solver.insert_cplx_a(&(0, 0, ComplexNumeric::new(2.0, 0.0)));
+    solver.insert_cplx_a(&(1, 1, ComplexNumeric::new(2.0, 0.0)));
+    solver.insert_cplx_a(&(0, 1, ComplexNumeric::new(1.0, 0.0))); // outside
+    solver.insert_cplx_a(&(1, 0, ComplexNumeric::new(1.0, 0.0)));
+    solver.insert_cplx_b(&(0, ComplexNumeric::new(3.0, 0.0)));
+    solver.insert_cplx_b(&(1, ComplexNumeric::new(3.0, 0.0)));
+    let solution = solver.solve_cplx().expect("solve");
+    assert!((solution[0] - ComplexNumeric::new(1.0, 0.0)).norm() < 1e-12);
+    assert!((solution[1] - ComplexNumeric::new(1.0, 0.0)).norm() < 1e-12);
 }

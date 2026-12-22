@@ -24,6 +24,11 @@ use tempfile::NamedTempFile;
 /// **Mutation coverage**
 /// - `src/main.rs` — `to_backend_error`
 ///   (kills mutant: `replace to_backend_error -> BackendError with Default::default()`)
+///
+/// **Characterization**
+/// - Builds the error variant by hand and inspects it; the production
+/// - to_backend_error is never called.
+/// Tags: [tautology,backend]
 #[test]
 fn test_to_backend_error_conversion() {
     // Given: an I/O error
@@ -57,6 +62,10 @@ fn test_to_backend_error_conversion() {
 ///
 /// Note: The mutant would skip init_with_level entirely. This test verifies
 /// the function actually attempts initialization.
+///
+/// **Characterization**
+/// - Accepts both Ok and Err, so it cannot fail; only proves the call does not panic.
+/// Tags: [tautology,pipeline]
 #[test]
 fn test_initialize_logging_success() {
     // Given: a valid log level
@@ -91,6 +100,10 @@ fn test_initialize_logging_success() {
 /// **Mutation coverage**
 /// - `src/main.rs` — `<impl TryFrom<&Cli> for Box<dyn Frontend>>::try_from`
 ///   (kills mutant: `replace ... with Ok(Default::default())` by testing error path)
+///
+/// **Characterization**
+/// - Accepts both Ok and Err, so it cannot fail; no assertion on the frontend.
+/// Tags: [tautology,frontend]
 #[test]
 fn test_select_frontend_with_nonexistent_file() {
     use crate::frontends::SelectFrontend;
@@ -122,6 +135,10 @@ fn test_select_frontend_with_nonexistent_file() {
 /// **Mutation coverage**
 /// - `src/main.rs` — `<impl TryFrom<&Cli> for Box<dyn Frontend>>::try_from`
 ///   (kills mutant: `replace ... with Ok(Default::default())` by testing error path)
+///
+/// **Characterization**
+/// - Invalid YAML must be rejected; real error-path check.
+/// Tags: [contract,frontend,boundary]
 #[test]
 fn test_serde_frontend_fails_with_invalid_yaml() {
     use crate::frontends::serde::{SerdeFormat, SerdeFrontend};
@@ -154,6 +171,10 @@ fn test_serde_frontend_fails_with_invalid_yaml() {
 /// **Mutation coverage**
 /// - `src/main.rs` — `<impl TryFrom<&Cli> for Box<dyn Frontend>>::try_from`
 ///   (tests success path to contrast with error paths)
+///
+/// **Characterization**
+/// - Valid YAML must parse and produce a simulation; only success is asserted.
+/// Tags: [contract,frontend]
 #[test]
 fn test_serde_frontend_succeeds_with_valid_yaml() {
     use crate::frontends::Frontend;
@@ -215,6 +236,10 @@ simulations:
 /// **Mutation coverage**
 /// - `src/sim/pipeline.rs` - `<impl TryFrom<Simulation> for SimulationResults>::try_from`
 ///   (kills mutant: `replace ... with Ok(Default::default())` by testing error handling)
+///
+/// **Characterization**
+/// - Accepts Ok or Err for every solver, so it cannot fail; no error is required.
+/// Tags: [tautology,simulation]
 #[test]
 fn test_simulation_with_floating_node() {
     // Given: ill-posed circuit (floating capacitor node)
@@ -257,6 +282,10 @@ C1 1 2 1u
 /// **Mutation coverage**
 /// - `src/sim/pipeline.rs` - `<impl TryFrom<Simulation> for SimulationResults>::try_from`
 ///   (kills mutant: `replace ... with Ok(Default::default())` by verifying actual results)
+///
+/// **Characterization**
+/// - Valid circuit must solve and produce a non-empty OP.
+/// Tags: [contract,simulation]
 #[test]
 fn test_simulation_succeeds_with_valid_circuit() {
     // Given: simple valid circuit
@@ -314,6 +343,10 @@ fn run_simulation(mut simulation: Simulation, solver: Solvers) -> Result<Sim, Si
 /// **Mutation coverage**
 /// - `src/main.rs` — `<impl TryFrom<BackendRequest<'_>> for Box<dyn Backend>>::try_from`
 ///   (kills mutant: `replace ... with Ok(Default::default())` by testing error path)
+///
+/// **Characterization**
+/// - Binds a std TcpListener; exercises the standard library, not Splice code.
+/// Tags: [tautology,network]
 #[test]
 fn test_network_backend_fails_with_invalid_address() {
     // Given: invalid network address
@@ -338,6 +371,10 @@ fn test_network_backend_fails_with_invalid_address() {
 /// **Mutation coverage**
 /// - `src/main.rs` — `<impl TryFrom<BackendRequest<'_>> for Box<dyn Backend>>::try_from`
 ///   (tests success paths)
+///
+/// **Characterization**
+/// - Constructs each backend and asserts nothing; cannot fail unless it panics.
+/// Tags: [tautology,backend]
 #[test]
 fn test_backend_creation_succeeds() {
     use crate::backends::{CsvBackend, HtmlBackend, PlotBackend, RawBackend};
@@ -364,6 +401,10 @@ fn test_backend_creation_succeeds() {
 /// **Given** Frontends enum values
 /// **When** compared with == and !=
 /// **Then** equality works correctly
+///
+/// **Characterization**
+/// - Compares enum values with themselves and each other; derived equality makes this near-tautological.
+/// Tags: [tautology,frontend]
 #[test]
 fn test_frontends_equality() {
     // Test == operator
@@ -378,6 +419,10 @@ fn test_frontends_equality() {
 /// **Given** Backends enum values
 /// **When** compared with == and !=
 /// **Then** equality works correctly
+///
+/// **Characterization**
+/// - Compares enum values with themselves and each other; derived equality makes this near-tautological.
+/// Tags: [tautology,backend]
 #[test]
 fn test_backends_equality() {
     // Test == operator
@@ -400,6 +445,10 @@ fn test_backends_equality() {
 /// **Mutation coverage**
 /// - `src/sim/pipeline.rs` - `<impl TryFrom<Simulation> for SimulationResults>::try_from`
 ///   (tests all match arms)
+///
+/// **Characterization**
+/// - Exhaustive match with empty arms and no assertions; only proves the variants exist.
+/// Tags: [tautology,dispatch]
 #[test]
 fn test_all_solver_variants() {
     // Verify all solver variants exist and can be matched
@@ -447,6 +496,10 @@ fn test_all_solver_variants() {
 /// **Mutation coverage**
 /// - `src/main.rs` — `<impl TryFrom<&Cli> for Box<dyn Frontend>>::try_from`
 ///   (tests all match arms)
+///
+/// **Characterization**
+/// - Exhaustive match with empty arms and no assertions; only proves the variants exist.
+/// Tags: [tautology,dispatch]
 #[test]
 fn test_all_frontend_variants() {
     // Verify all frontend variants exist and can be matched
@@ -490,6 +543,10 @@ fn test_all_frontend_variants() {
 /// **Mutation coverage**
 /// - `src/main.rs` — `<impl TryFrom<BackendRequest<'_>> for Box<dyn Backend>>::try_from`
 ///   (tests all match arms)
+///
+/// **Characterization**
+/// - Exhaustive match with empty arms and no assertions; only proves the variants exist.
+/// Tags: [tautology,dispatch]
 #[test]
 fn test_all_backend_variants() {
     use crate::backends::Backends;
@@ -527,6 +584,10 @@ use clap::Parser;
 /// **Given** a simple valid RC netlist parsed from SPICE
 /// **When** it is converted via TryFrom with the Faer backend selected
 /// **Then** the simulation returns real results, not default/empty ones
+///
+/// **Characterization**
+/// - Real results: non-empty OP with at least one non-zero value.
+/// Tags: [contract,simulation,numerical]
 #[test]
 fn test_simulation_try_from_returns_real_results() {
     use crate::frontends::create_simulation_from_spice;
@@ -582,6 +643,10 @@ V1 in 0 5
 /// **Given** CLI args requesting the SPICE frontend and CSV backend
 /// **When** `Cli::parse_from` runs
 /// **Then** the parsed frontend and backend match the request
+///
+/// **Characterization**
+/// - CLI parsing maps frontend, backend, path, subcommand, solver and verbosity correctly.
+/// Tags: [contract,frontend]
 #[test]
 fn test_main_pipeline_components() {
     // Test that Cli parsing works (first step of main)

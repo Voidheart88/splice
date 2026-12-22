@@ -53,6 +53,10 @@ fn loaded_and_run(server: &mut McpServer) {
 /// **Given** an `initialize` request with a protocol version
 /// **When** the server handles it
 /// **Then** it answers with the version, the tools capability and its name
+///
+/// **Characterization**
+/// - Handshake echoes the requested version, advertises tools and names the server.
+/// Tags: [contract,mcp]
 #[test]
 fn test_initialize_handshake() {
     // Given: an initialize request
@@ -78,6 +82,10 @@ fn test_initialize_handshake() {
 /// **Given** a notification without an id
 /// **When** the server handles it
 /// **Then** nothing is written
+///
+/// **Characterization**
+/// - A notification without id must produce no response.
+/// Tags: [contract,mcp]
 #[test]
 fn test_notification_gets_no_response() {
     // Given: a notification without an id
@@ -96,6 +104,10 @@ fn test_notification_gets_no_response() {
 /// **Given** a line that is not JSON
 /// **When** the server handles it
 /// **Then** it answers with a -32700 error
+///
+/// **Characterization**
+/// - Non-JSON input must map to JSON-RPC parse error -32700.
+/// Tags: [contract,mcp,boundary]
 #[test]
 fn test_invalid_json_returns_parse_error() {
     // Given: a line that is not JSON
@@ -114,6 +126,10 @@ fn test_invalid_json_returns_parse_error() {
 /// **Given** a request for a method the server does not implement
 /// **When** the server handles it
 /// **Then** it answers with a -32601 error
+///
+/// **Characterization**
+/// - Unknown method must be -32601 and the request id is preserved.
+/// Tags: [contract,mcp,boundary]
 #[test]
 fn test_unknown_method_is_an_error() {
     // Given: an unknown method
@@ -135,6 +151,10 @@ fn test_unknown_method_is_an_error() {
 /// **Given** an initialized server
 /// **When** `tools/list` is requested
 /// **Then** the five session tools are defined with schemas
+///
+/// **Characterization**
+/// - Pins the five tool names and requires an input schema for each.
+/// Tags: [contract,mcp]
 #[test]
 fn test_tools_list() {
     // Given: an initialized server
@@ -171,6 +191,11 @@ fn test_tools_list() {
 /// **When** it is loaded, run, sliced and plotted
 /// **Then** the state lists the columns, the slice returns CSV rows and the
 /// plot returns PNG bytes
+///
+/// **Characterization**
+/// - End-to-end load/run/slice/plot: checks state columns and point
+/// - count, CSV rows and PNG magic; strong integration oracle.
+/// Tags: [contract,mcp,integration]
 #[test]
 fn test_session_flow() {
     // Given: an RC netlist
@@ -219,6 +244,10 @@ fn test_session_flow() {
 /// **Given** a loaded and run circuit
 /// **When** another netlist is loaded
 /// **Then** the previous results are gone
+///
+/// **Characterization**
+/// - Reloading must reset status to loaded and clear analyses.
+/// Tags: [contract,mcp]
 #[test]
 fn test_load_clears_previous_state() {
     // Given: a loaded and run circuit
@@ -240,6 +269,10 @@ fn test_load_clears_previous_state() {
 /// **Given** a fresh server
 /// **When** `run_simulation` is called
 /// **Then** the result carries `isError` and asks for load_circuit
+///
+/// **Characterization**
+/// - Running without a circuit must be a tool error asking for load_circuit.
+/// Tags: [contract,mcp,boundary]
 #[test]
 fn test_run_without_circuit_is_a_tool_error() {
     // Given: a fresh server
@@ -258,6 +291,10 @@ fn test_run_without_circuit_is_a_tool_error() {
 /// **Given** a netlist that does not parse
 /// **When** `load_circuit` is called
 /// **Then** the result carries `isError` and the parser message
+///
+/// **Characterization**
+/// - Unparsable netlist must be a tool error whose message mentions parsing.
+/// Tags: [contract,mcp,boundary]
 #[test]
 fn test_load_invalid_netlist_is_a_tool_error() {
     // Given: a netlist that does not parse
@@ -284,6 +321,10 @@ fn test_load_invalid_netlist_is_a_tool_error() {
 /// **Given** a tools/call for a tool that does not exist
 /// **When** the server handles it
 /// **Then** a JSON-RPC invalid-params error is returned
+///
+/// **Characterization**
+/// - Unknown tool must be JSON-RPC invalid-params -32602, not a tool error.
+/// Tags: [contract,mcp,boundary]
 #[test]
 fn test_unknown_tool_is_a_protocol_error() {
     // Given: a call for an unknown tool
@@ -301,6 +342,10 @@ fn test_unknown_tool_is_a_protocol_error() {
 /// **Given** a loaded and run circuit
 /// **When** a column that does not exist is sliced
 /// **Then** the tool error lists the available columns
+///
+/// **Characterization**
+/// - Unknown column error must name the request and list available columns.
+/// Tags: [contract,mcp]
 #[test]
 fn test_slice_unknown_column_lists_columns() {
     // Given: a loaded and run circuit
@@ -326,6 +371,10 @@ fn test_slice_unknown_column_lists_columns() {
 /// **Given** a loaded and run circuit
 /// **When** `get_results` is called with column `"*"`
 /// **Then** the CSV carries the sweep and every variable column, sliced
+///
+/// **Characterization**
+/// - Whole-table slice must include the sweep and every variable column, limited to two rows.
+/// Tags: [contract,mcp]
 #[test]
 fn test_slice_whole_table() {
     // Given: a loaded and run circuit

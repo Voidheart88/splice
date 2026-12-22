@@ -1,8 +1,34 @@
 # Mutation coverage ratchet allowlist.
 #
-# Each line is a function that still has missed mutants and no test
-# docstring under **Mutation coverage**. Remove a line as soon as the
+# Each entry is a function that still has missed mutants and no test
+# docstring under **Mutation coverage**. Every entry MUST be preceded by a
+# comment line explaining why the mutant is equivalent or untestable -
+# `check-docs` rejects undocumented entries. Remove an entry as soon as the
 # function gets a real kill test. Regenerate with:
 #   python3 scripts/mutants_report.py gen-allowlist
 # Source: mutants.out/outcomes.json
+#
+# Equivalent mutant: the '#' arm of process_component differs from the
+# fallback arm only in trace! text; both return Ok(()) with no side effects.
+src/frontends/kicad/elements.rs::KicadFrontend::process_component
+# Equivalent mutant: the `==` only selects which global label gets traced.
+src/frontends/kicad/parser.rs::KicadFrontend::net_entries
+# Equivalent mutant: log_sheet only emits trace! output.
+src/frontends/kicad/parser.rs::KicadFrontend::log_sheet
+# Equivalent mutant: log_hierarchical_label only emits trace! output.
+src/frontends/kicad/parser.rs::KicadFrontend::log_hierarchical_label
+# Equivalent mutant: the AC parameters it computes are only logged, never enforced.
+src/sim/autotune.rs::suggest_ac_parameters_based_on_circuit
+# Equivalent for results: only the symbolic ordering structure differs; the
+# numeric matrix is rebuilt independently and solves return exact values.
+src/solver/rsparse.rs::<impl Solver for RSparseSolver>::try_init
+# Equivalent for results: the default symbolic object is still a valid
+# ordering and solves return exact values with it.
+src/solver/rsparse.rs::try_symbolic_factorization
+# Untestable boundary: nnz/column == 5.0 with mean width < 1.4 cannot be
+# constructed from real MNA patterns.
+src/solver/selector.rs::SolverSelector::choose
+# Untestable: needs a complex solution with exactly one non-finite component;
+# complex division yields both or neither deterministically.
+src/solver/faer_sparse.rs::<impl Solver for FaerSparseSolver>::solve_cplx
 

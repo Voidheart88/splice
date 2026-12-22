@@ -12,6 +12,11 @@ use crate::sim::PreparedSimulation;
 /// **Given** a simple circuit with a 10V voltage source and 10Ω resistor
 /// **When** OP (operating point) simulation runs with RSparse solver
 /// **Then** node voltage equals 10V and branch current equals -1A
+///
+/// **Characterization**
+/// - Catches a broken OP solve through the RSparse backend; oracle is
+///   V=10V / I=-1A from 10V across 10 ohm, with 1e-6 tolerance.
+/// Tags: [contract,simulation,numerical]
 #[test]
 fn init_sim_rsparse() {
     // Given: circuit with 10V source and 10Ω resistor, OP command, RSparse solver
@@ -94,6 +99,11 @@ fn init_sim_rsparse() {
 /// **Given** a simple circuit with a 10V voltage source and 10Ω resistor
 /// **When** OP (operating point) simulation runs with Faer solver
 /// **Then** node voltage equals 10V and branch current equals -1A
+///
+/// **Characterization**
+/// - Same OP oracle as init_sim_rsparse for the Faer backend; catches
+///   backend-specific assembly errors.
+/// Tags: [contract,simulation,numerical]
 #[test]
 fn init_sim_faer() {
     // Given: circuit with 10V source and 10Ω resistor, OP command, Faer solver
@@ -176,6 +186,10 @@ fn init_sim_faer() {
 /// **Given** a simple circuit with a 10V voltage source and 10Ω resistor
 /// **When** OP (operating point) simulation runs with Nalgebra solver
 /// **Then** node voltage equals 10V and branch current equals -1A
+///
+/// **Characterization**
+/// - Same OP oracle for the Nalgebra backend.
+/// Tags: [contract,simulation,numerical]
 #[test]
 fn init_sim_nalgebra() {
     // Given: circuit with 10V source and 10Ω resistor, OP command, Nalgebra solver
@@ -258,6 +272,11 @@ fn init_sim_nalgebra() {
 /// **Given** a circuit with a sinusoidal voltage source (DC offset 10V, amplitude 1V, frequency 1Hz) and 10Ω resistor
 /// **When** OP (operating point) simulation runs with Faer solver
 /// **Then** node voltage equals DC offset (10V) and branch current equals -1A
+///
+/// **Characterization**
+/// - Catches a sine source whose OP ignores the DC offset; independent
+///   expected V=10V, I=-1A.
+/// Tags: [contract,simulation,numerical]
 #[test]
 fn test_vsource_sin_op() {
     // Given: sinusoidal source with DC offset=10V, amplitude=1V, freq=1Hz, and 10Ω resistor, OP command
@@ -351,6 +370,11 @@ fn test_vsource_sin_op() {
 /// **Given** a purely linear circuit (resistors and voltage sources only)
 /// **When** OP simulation runs
 /// **Then** simulation converges without needing Newton-Raphson iterations
+///
+/// **Characterization**
+/// - Catches a broken linear solve; oracle is the voltage divider (5V)
+///   with a loose 0.1 tolerance.
+/// Tags: [contract,simulation,numerical]
 #[test]
 fn test_linear_circuit_without_nonlinear_elements() {
     // Given: linear circuit with only resistors and voltage sources
@@ -429,6 +453,12 @@ fn test_linear_circuit_without_nonlinear_elements() {
 /// Known limitation: the test does not converge after the DiodeOptions
 /// refactoring (IS changed from Option<Numeric> to 1e-14); its circuit was
 /// designed for the original IS=None behavior.
+///
+/// **Characterization**
+/// - Has a documented known limitation (does not converge after the
+///   DiodeOptions refactor); the bounded 0.5..1.0V range is a weak oracle
+///   and currently expected to fail if run.
+/// Tags: [regression,simulation,fragile]
 #[test]
 fn test_initial_guess_diode_circuit() {
     // Given: circuit with diode and series resistor
@@ -506,6 +536,11 @@ fn test_initial_guess_diode_circuit() {
 /// **Given** a circuit that should converge
 /// **When** OP simulation runs
 /// **Then** has_converged returns true and simulation completes
+///
+/// **Characterization**
+/// - Only asserts Ok for a trivially solvable circuit - a weak oracle
+///   that any non-panicking solve satisfies.
+/// Tags: [invariant,simulation,fragile]
 #[test]
 fn test_convergence_detection() {
     // Given: simple convergent circuit
@@ -564,6 +599,11 @@ fn test_convergence_detection() {
 /// **Mutation coverage**
 /// - `src/sim/mod.rs` — `Simulator::find_op`
 ///   (line 277: kills the ! negation; verifies linear circuit path)
+///
+/// **Characterization**
+/// - Asserts the divider output only; the claimed direct-solve path is
+///   not observable from the result, so the path claim rests on the doc.
+/// Tags: [contract,simulation,numerical]
 #[test]
 fn test_find_op_linear_circuit_takes_direct_solve_path() {
     // Given: purely linear circuit (no diodes, BJTs, etc.)
@@ -646,6 +686,11 @@ fn test_find_op_linear_circuit_takes_direct_solve_path() {
 /// Known limitation: the test does not converge after the DiodeOptions
 /// refactoring (IS changed from Option<Numeric> to 1e-14); its circuit was
 /// designed for the original IS=None behavior.
+///
+/// **Characterization**
+/// - Documented known limitation (non-convergent after the DiodeOptions
+///   refactor); bounded 0.5..1.0V oracle.
+/// Tags: [regression,simulation,fragile]
 #[test]
 fn test_find_op_nonlinear_circuit_takes_newton_path() {
     // Given: nonlinear circuit with diode
@@ -725,6 +770,11 @@ fn test_find_op_nonlinear_circuit_takes_newton_path() {
 /// **Mutation coverage**
 /// - `src/sim/mod.rs` — `Simulator::has_nonlinear_elements`
 ///   (kills true/false return mutations; verifies correct detection)
+///
+/// **Characterization**
+/// - Catches a constant detection result; checks both the linear (false)
+///   and diode (true) circuits.
+/// Tags: [contract,simulation,boundary]
 #[test]
 fn test_has_nonlinear_elements_detection() {
     // Given: linear circuit (resistors only)
@@ -816,6 +866,10 @@ fn test_has_nonlinear_elements_detection() {
 /// **Mutation coverage**
 /// - `src/sim/mod.rs` — `Simulator::add_var_name`
 ///   (kills vec![] return, wrong pairing; verifies positional pairing)
+///
+/// **Characterization**
+/// - Catches dropped or reordered pairing; exact positional oracle.
+/// Tags: [contract,simulation,boundary]
 #[test]
 fn test_add_var_name_preserves_association() {
     // Given: a solution vector
@@ -837,6 +891,11 @@ fn test_add_var_name_preserves_association() {
 /// **Mutation coverage**
 /// - `src/sim/mod.rs` — `Simulator::has_converged`
 ///   (kills true/false return, comparison operator mutations; verifies tolerance check)
+///
+/// **Characterization**
+/// - Catches a wrong tolerance comparison; probes identical, below and
+///   above tolerance with RelTol pinned to 0.
+/// Tags: [contract,simulation,boundary]
 #[test]
 fn test_has_converged_correctly_detects() {
     // Given: simulator and two solution vectors
@@ -915,6 +974,10 @@ fn test_has_converged_correctly_detects() {
 /// **Mutation coverage**
 /// - `src/sim/mod.rs` — `Simulator::node_voltage`
 ///   (kills Default::default() return, map_or logic; verifies ground handling)
+///
+/// **Characterization**
+/// - Catches a wrong ground fallback or index lookup; exact values.
+/// Tags: [contract,simulation,boundary]
 #[test]
 fn test_node_voltage_handles_ground() {
     // Given: solution vector
@@ -944,6 +1007,11 @@ fn test_node_voltage_handles_ground() {
 /// **Mutation coverage**
 /// - `src/sim/mod.rs` — `is_vsource_with_name`
 ///   (kills true/false return, == mutation; verifies name matching)
+///
+/// **Characterization**
+/// - Catches a wrong name comparison or type check; positive, negative
+///   and non-VSource cases.
+/// Tags: [contract,simulation,boundary]
 #[test]
 fn test_is_vsource_with_name_matching() {
     // Given: VSource element
@@ -994,6 +1062,10 @@ fn test_is_vsource_with_name_matching() {
 /// **Mutation coverage**
 /// - `src/sim/mod.rs` — `get_vsource_value`
 ///   (kills None return, Some mutation; verifies value extraction)
+///
+/// **Characterization**
+/// - Catches a dropped value extraction; asserts Some(12.5) and None.
+/// Tags: [contract,simulation,boundary]
 #[test]
 fn test_get_vsource_value_extracts() {
     // Given: VSource with value 12.5V

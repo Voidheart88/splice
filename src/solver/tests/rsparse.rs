@@ -1,5 +1,5 @@
 use crate::solver::tests::*;
-use crate::solver::{RSparseSolver, Solver};
+use crate::solver::{RSparseSolver, Solver, SolverError};
 use crate::spot::*;
 
 /// Test RSparseSolver initialization
@@ -7,6 +7,10 @@ use crate::spot::*;
 /// **Given** a 3x3 matrix pattern and b vector
 /// **When** RSparseSolver is created and initialized
 /// **Then** b_vec_len should be 3
+///
+/// **Characterization**
+/// - Only checks the b-vector length (3) after construction and insertion.
+/// Tags: [contract,solver]
 #[test]
 fn init_solver() {
     // Given: a 3x3 matrix pattern and b vector
@@ -41,6 +45,10 @@ fn init_solver() {
 /// **Given** a 3x3 complex matrix pattern and b vector
 /// **When** RSparseSolver is created and initialized with complex values
 /// **Then** cplx_b_vec_len should be 6
+///
+/// **Characterization**
+/// - Only checks the complex b length is 2*n = 6.
+/// Tags: [contract,solver]
 #[test]
 fn init_solver_cplx() {
     // Given: a 3x3 complex matrix pattern and b vector
@@ -79,6 +87,10 @@ fn init_solver_cplx() {
 /// **Given** a 2x2 system with known solution [1, 1]
 /// **When** solve() is called
 /// **Then** the correct solution should be returned
+///
+/// **Characterization**
+/// - Known 2x2 system solved exactly to [1,1] (solver sized 3).
+/// Tags: [contract,solver,numerical]
 #[test]
 fn solve_small() {
     // Given: a 2x2 system with known solution [1, 1]
@@ -109,6 +121,10 @@ fn solve_small() {
 /// **Given** a 2x2 system with solution [2, 1]
 /// **When** solve() is called
 /// **Then** the solution should be within epsilon of expected
+///
+/// **Characterization**
+/// - Second known system solved to [2,1] within 1e-9.
+/// Tags: [contract,solver,numerical]
 #[test]
 fn solve_small_2() {
     // Given: a 2x2 system with solution [2, 1]
@@ -152,6 +168,10 @@ fn solve_small_2() {
 /// **Given** a singular matrix with inconsistent RHS
 /// **When** solve() is called
 /// **Then** it should panic
+///
+/// **Characterization**
+/// - Inverted oracle: should_panic with a panic only on Err, so it passes only if the singular solve returns Ok.
+/// Tags: [contract,solver,fragile]
 #[test]
 #[should_panic]
 fn solve_no_solution() {
@@ -181,6 +201,10 @@ fn solve_no_solution() {
 /// **Given** a dependent system with infinite solutions
 /// **When** solve() is called
 /// **Then** it should panic
+///
+/// **Characterization**
+/// - Inverted oracle: same pattern for a dependent system.
+/// Tags: [contract,solver,fragile]
 #[test]
 #[should_panic]
 fn solve_infinite_solutions_dependent() {
@@ -210,6 +234,10 @@ fn solve_infinite_solutions_dependent() {
 /// **Given** a 2x2 complex system with zero imaginary parts
 /// **When** solve_cplx() is called
 /// **Then** the correct complex solution should be returned
+///
+/// **Characterization**
+/// - Complex solve with zero imaginary parts returns [1,1] exactly.
+/// Tags: [contract,solver,numerical]
 #[test]
 fn solve_complex_small_wo_imag() {
     // Given: a 2x2 complex system with zero imaginary parts
@@ -248,6 +276,10 @@ fn solve_complex_small_wo_imag() {
 /// **Given** initial matrix values and additional insertions at same positions
 /// **When** values are inserted multiple times
 /// **Then** they should be accumulated (added together)
+///
+/// **Characterization**
+/// - Repeated inserts accumulate to 5.0 at each position, checked via a_entry.
+/// Tags: [contract,solver,numerical]
 #[test]
 fn insert_add_a() {
     // Given: initial matrix values and additional insertions at same positions
@@ -279,6 +311,10 @@ fn insert_add_a() {
 /// **Given** a circuit-like 2x2 system
 /// **When** solve() is called
 /// **Then** the correct solution [10, -1] should be returned
+///
+/// **Characterization**
+/// - Circuit-like 2x2 solved exactly to [10,-1].
+/// Tags: [contract,solver,numerical]
 #[test]
 fn solve_small_electrical() {
     // Given: a circuit-like 2x2 system
@@ -309,6 +345,10 @@ fn solve_small_electrical() {
 /// **Given** a system that is solved, then re-inserted with same values
 /// **When** solve() is called twice
 /// **Then** both solutions should be identical
+///
+/// **Characterization**
+/// - Re-solving identical inputs reproduces the same solution.
+/// Tags: [invariant,solver]
 #[test]
 fn insert_after_solve() {
     // Given: a system that is solved, then re-inserted with same values
@@ -342,6 +382,10 @@ fn insert_after_solve() {
 /// **Given** a system solved, then re-inserted with an extra value at (0,0)
 /// **When** solve() is called twice
 /// **Then** the solutions should differ
+///
+/// **Characterization**
+/// - Duplicate insert at (0,0) accumulates and changes the solution.
+/// Tags: [contract,solver,numerical]
 #[test]
 fn insert_after_solve2() {
     // Given: a system solved, then re-inserted with an extra value at (0,0)
@@ -376,6 +420,10 @@ fn insert_after_solve2() {
 /// **Given** a system with multiple solve/insert cycles
 /// **When** the original values are restored
 /// **Then** the solution should match the original
+///
+/// **Characterization**
+/// - Modify then restore: the third solution equals the first.
+/// Tags: [invariant,solver]
 #[test]
 fn insert_after_solve3() {
     // Given: a system with multiple solve/insert cycles
@@ -418,6 +466,10 @@ fn insert_after_solve3() {
 /// **Given** a solver with 4 matrix entries
 /// **When** build_from_entries() is called
 /// **Then** the sparse matrix should have correct structure
+///
+/// **Characterization**
+/// - Exact CSC pointer, row and value arrays for four entries.
+/// Tags: [contract,solver,numerical]
 #[test]
 fn test_build_from_entries_basic() {
     // Given: a solver with 4 matrix entries
@@ -444,6 +496,10 @@ fn test_build_from_entries_basic() {
 /// **Given** a solver with no entries
 /// **When** build_from_entries() is called
 /// **Then** the sparse matrix should be empty
+///
+/// **Characterization**
+/// - Empty matrix: nzmax/m/n zero, p=[0], empty i and x.
+/// Tags: [contract,solver,boundary]
 #[test]
 fn test_build_from_entries_empty() {
     // Given: a solver with no entries
@@ -465,6 +521,10 @@ fn test_build_from_entries_empty() {
 /// **Given** a solver with a single entry at (5, 7)
 /// **When** build_from_entries() is called
 /// **Then** the sparse matrix should have correct dimensions and structure
+///
+/// **Characterization**
+/// - Single (5,7) entry: dimensions grow to 6x8 and the CSC arrays are exact.
+/// Tags: [contract,solver,numerical]
 #[test]
 fn test_build_from_entries_single_element() {
     // Given: a solver with a single entry at (5, 7)
@@ -487,6 +547,10 @@ fn test_build_from_entries_single_element() {
 /// **Given** a randomly generated solvable 10x10 system
 /// **When** the solver solves the system
 /// **Then** the solution should match expected within tolerances
+///
+/// **Characterization**
+/// - Random 10x10 system checked against the known x_true within abs/rel tolerances.
+/// Tags: [contract,solver,numerical]
 #[test]
 pub fn rsparse_solve() {
     // Given: a randomly generated solvable 10x10 system
@@ -532,6 +596,10 @@ pub fn rsparse_solve() {
 /// **Given** a solver with diagonal entries
 /// **When** build_from_entries() is called
 /// **Then** the sparse matrix should have correct structure
+///
+/// **Characterization**
+/// - Diagonal entries produce the exact identity CSC structure.
+/// Tags: [contract,solver]
 #[test]
 pub fn rsparse_update_sprs() {
     // Given: a solver with diagonal entries
@@ -556,6 +624,10 @@ pub fn rsparse_update_sprs() {
 /// **Given** a solver with b vector entries
 /// **When** build_from_entries() is called
 /// **Then** b_vec should contain the correct values
+///
+/// **Characterization**
+/// - Inserted RHS values appear in b_vec in order.
+/// Tags: [contract,solver]
 #[test]
 pub fn rsparse_update_b_vec() {
     // Given: a solver with b vector entries
@@ -576,6 +648,10 @@ pub fn rsparse_update_b_vec() {
 /// **Given** a system that is solved and re-inserted
 /// **When** solve() is called multiple times
 /// **Then** solutions should be consistent
+///
+/// **Characterization**
+/// - Duplicates insert_after_solve but adds debug prints; same idempotent check.
+/// Tags: [invariant,solver,fragile]
 #[test]
 fn insert_after_solve_test() {
     // Given: a system that is solved and re-inserted
@@ -615,6 +691,10 @@ fn insert_after_solve_test() {
 /// **Given** a nonlinear system and initial guess
 /// **When** Newton-Raphson iterations are performed
 /// **Then** the solution should converge to expected values
+///
+/// **Characterization**
+/// - Newton-Raphson driven by the solver converges to the known root.
+/// Tags: [contract,solver,numerical]
 #[test]
 pub fn newton_raphson_test() {
     const SIZE: usize = 2;
@@ -691,6 +771,10 @@ pub fn newton_raphson_test() {
 /// **Mutation coverage**
 /// - `src/solver/rsparse.rs` — `RSparseSolver::reset`
 ///   (kills MatchArm substitutions; if reset() returns () without clearing, values remain)
+///
+/// **Characterization**
+/// - reset() clears both real and complex entry lists.
+/// Tags: [contract,solver]
 #[test]
 fn test_rsparse_solver_reset_clears_matrix() {
     // Given: RSparseSolver with inserted values
@@ -739,4 +823,155 @@ fn test_rsparse_solver_reset_clears_matrix() {
         0,
         "Complex entry list should be empty after reset"
     );
+}
+
+/// Complex rhs inserts accumulate
+///
+/// **Given** a 1-variable complex system with two complex rhs inserts
+/// **When** solve_cplx is called
+/// **Then** x = (1+2i) + (2+3i) = 3+5i (a = 1)
+///
+/// **Mutation coverage**
+/// - `src/solver/rsparse.rs` - `<impl Solver for RSparseSolver>::insert_cplx_b`
+///   (kills `+=` -> `-=`/`*=`)
+///
+/// **Characterization**
+/// - Two complex RHS inserts accumulate to 3+5i.
+/// Tags: [contract,solver,numerical]
+#[test]
+fn cplx_b_accumulates() {
+    let mut solver = RSparseSolver::new(2).expect("construction");
+    solver
+        .try_init(
+            vec![(0, 0), (0, 1), (1, 0), (1, 1)],
+            vec![(0, 0), (0, 1), (1, 0), (1, 1)],
+        )
+        .expect("init");
+    solver.insert_cplx_a(&(0, 0, ComplexNumeric::new(1.0, 0.0)));
+    solver.insert_cplx_a(&(1, 1, ComplexNumeric::new(1.0, 0.0)));
+    solver.insert_cplx_b(&(0, ComplexNumeric::new(1.0, 2.0)));
+    solver.insert_cplx_b(&(0, ComplexNumeric::new(2.0, 3.0)));
+    let solution = solver.solve_cplx().expect("solve");
+    assert_eq!(solution[0], ComplexNumeric::new(3.0, 5.0));
+}
+
+/// Complex 2x2 solve is exact
+///
+/// **Given** the complex system A = [[1,2],[3,4]], b = [5,6]
+/// **When** solve_cplx is called
+/// **Then** x = [-4, 4.5]
+///
+/// **Mutation coverage**
+/// - `src/solver/rsparse.rs` - `RSparseSolver::update_cplx_from_hashmap`
+///   (kills `2 * (max + 1)` -> `2 + (max + 1)`, the column-pointer
+///   arithmetic and `p[j + 1] = p[j]`)
+///
+/// **Characterization**
+/// - Complex 2x2 solved exactly to [-4,4.5].
+/// Tags: [contract,solver,numerical]
+#[test]
+fn cplx_solve_exact_2x2() {
+    let mut solver = RSparseSolver::new(2).expect("construction");
+    solver
+        .try_init(
+            vec![(0, 0), (0, 1), (1, 0), (1, 1)],
+            vec![(0, 0), (0, 1), (1, 0), (1, 1)],
+        )
+        .expect("init");
+    solver.insert_cplx_a(&(0, 0, ComplexNumeric::new(1.0, 0.0)));
+    solver.insert_cplx_a(&(0, 1, ComplexNumeric::new(2.0, 0.0)));
+    solver.insert_cplx_a(&(1, 0, ComplexNumeric::new(3.0, 0.0)));
+    solver.insert_cplx_a(&(1, 1, ComplexNumeric::new(4.0, 0.0)));
+    solver.insert_cplx_b(&(0, ComplexNumeric::new(5.0, 0.0)));
+    solver.insert_cplx_b(&(1, ComplexNumeric::new(6.0, 0.0)));
+    let solution = solver.solve_cplx().expect("solve");
+    assert!((solution[0] - ComplexNumeric::new(-4.0, 0.0)).norm() < 1e-9, "{:?}", solution[0]);
+    assert!((solution[1] - ComplexNumeric::new(4.5, 0.0)).norm() < 1e-9, "{:?}", solution[1]);
+}
+
+/// try_init rejects an empty pattern on either side
+///
+/// **Given** an empty real pattern, then an empty complex pattern
+/// **When** try_init is called
+/// **Then** both return MatrixNonInvertible
+///
+/// **Characterization**
+/// - Empty real or complex pattern must return MatrixNonInvertible.
+/// Tags: [contract,solver,boundary]
+#[test]
+fn try_init_rejects_empty_patterns() {
+    let mut solver = RSparseSolver::new(2).expect("construction");
+    assert_eq!(
+        solver.try_init(vec![], vec![(0, 0)]),
+        Err(SolverError::MatrixNonInvertible)
+    );
+    let mut solver = RSparseSolver::new(2).expect("construction");
+    assert_eq!(
+        solver.try_init(vec![(0, 0)], vec![]),
+        Err(SolverError::MatrixNonInvertible)
+    );
+}
+
+/// Complex 3x3 diagonal solve is exact
+///
+/// **Given** the complex diagonal system A = diag(1,2,3), b = [1,2,3]
+/// **When** solve_cplx is called
+/// **Then** x = [1,1,1]
+///
+/// **Mutation coverage**
+/// - `src/solver/rsparse.rs` - `RSparseSolver::update_cplx_from_hashmap`,
+///   `<impl Solver for RSparseSolver>::try_init`
+///   (kills `2 * (max + 1)` -> `2 + (max + 1)` and the column-pointer
+///   arithmetic: with 3 variables the two differ)
+///
+/// **Characterization**
+/// - Complex diagonal 3x3 solves to [1,1,1].
+/// Tags: [contract,solver,numerical]
+#[test]
+fn cplx_solve_exact_3x3_diagonal() {
+    let mut solver = RSparseSolver::new(3).expect("construction");
+    let dense: Vec<(usize, usize)> = (0..3).flat_map(|r| (0..3).map(move |c| (r, c))).collect();
+    solver.try_init(dense.clone(), dense).expect("init");
+    solver.insert_cplx_a(&(0, 0, ComplexNumeric::new(1.0, 0.0)));
+    solver.insert_cplx_a(&(1, 1, ComplexNumeric::new(2.0, 0.0)));
+    solver.insert_cplx_a(&(2, 2, ComplexNumeric::new(3.0, 0.0)));
+    solver.insert_cplx_b(&(0, ComplexNumeric::new(1.0, 0.0)));
+    solver.insert_cplx_b(&(1, ComplexNumeric::new(2.0, 0.0)));
+    solver.insert_cplx_b(&(2, ComplexNumeric::new(3.0, 0.0)));
+    let solution = solver.solve_cplx().expect("solve");
+    assert!((solution[0] - ComplexNumeric::new(1.0, 0.0)).norm() < 1e-9);
+    assert!((solution[1] - ComplexNumeric::new(1.0, 0.0)).norm() < 1e-9);
+    assert!((solution[2] - ComplexNumeric::new(1.0, 0.0)).norm() < 1e-9);
+}
+
+/// clear_values zeroes the assembled system
+///
+/// **Given** a solver with stamped matrix and rhs (never solved)
+/// **When** `clear_values` is called and the system solved
+/// **Then** the old solution [1,1] is not returned
+///
+/// **Mutation coverage**
+/// - `src/solver/rsparse.rs` - `<impl Solver for RSparseSolver>::clear_values`
+///   (kills the `()` replacement)
+///
+/// **Characterization**
+/// - After clear_values, solve must error or return zeros - never the old [1,1].
+/// Tags: [contract,solver,boundary]
+#[test]
+fn clear_values_zeroes_the_system() {
+    let mut solver = RSparseSolver::new(2).expect("construction");
+    let dense: Vec<(usize, usize)> = (0..2).flat_map(|r| (0..2).map(move |c| (r, c))).collect();
+    solver.try_init(dense.clone(), dense).expect("init");
+    solver.insert_a(&(0, 0, 1.0));
+    solver.insert_a(&(1, 1, 1.0));
+    solver.insert_b(&(0, 1.0));
+    solver.insert_b(&(1, 1.0));
+    solver.clear_values();
+    match solver.solve() {
+        Err(_) => {}
+        Ok(solution) => assert!(
+            solution.iter().all(|v| !v.is_finite() || *v == 0.0),
+            "after clear: {solution:?}"
+        ),
+    }
 }

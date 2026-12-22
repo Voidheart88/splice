@@ -11,6 +11,10 @@ use std::sync::Arc;
 /// **Given** an RC low-pass filter (R=1kΩ, C=1µF, expected fc≈159.15Hz) with AC source
 /// **When** AC simulation runs from 10Hz to 1000Hz with 100 linear steps using Faer solver
 /// **Then** measured cutoff frequency (where |Vout/Vin| = 0.707) is within 2% of expected 159.15Hz
+///
+/// **Characterization**
+/// - Measures the -3 dB cutoff against the analytic 1/(2*pi*R*C) = 159.15 Hz, within 2%.
+/// Tags: [contract,simulation,numerical]
 #[test]
 fn test_ac_rc_cutoff_frequency() {
     // Given: RC low-pass filter with R=1kΩ, C=1µF, AC sweep command

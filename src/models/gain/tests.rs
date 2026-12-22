@@ -10,6 +10,10 @@ use std::sync::Arc;
 /// **Mutation coverage**
 /// - `src/models/gain.rs` — `GainBundle::new`
 ///   (kills literal substitutions; tests constructor return paths)
+///
+/// **Characterization**
+/// - Constructor fields: name, one triple, no pairs, gain value.
+/// Tags: [contract,models]
 #[test]
 fn test_new_gain_bundle() {
     // Given: a gain bundle with name "GainBundle1", input/output nodes, and gain 2.0
@@ -36,6 +40,10 @@ fn test_new_gain_bundle() {
 /// **Mutation coverage**
 /// - `src/models/gain.rs` — `GainBundle::new`
 ///   (kills literal substitutions; tests constructor return paths)
+///
+/// **Characterization**
+/// - Only the name is asserted - a strict subset of test_new_gain_bundle.
+/// Tags: [contract,models,fragile]
 #[test]
 fn test_name() {
     // Given: a gain bundle with name "GainBundle2" and gain 3.0
@@ -59,6 +67,10 @@ fn test_name() {
 /// **Mutation coverage**
 /// - `src/models/gain.rs` — `GainBundle::triples`
 ///   (kills literal substitutions; tests triples generation)
+///
+/// **Characterization**
+/// - Exact triple (output row, input col, -gain); catches a wrong sign or index.
+/// Tags: [contract,models,numerical]
 #[test]
 fn test_triples() {
     // Given: a gain bundle with gain 4.0 and input/output connected
@@ -86,6 +98,10 @@ fn test_triples() {
 /// **Given** a gain bundle with no input connected
 /// **When** the triples matrix is generated
 /// **Then** it contains 0 entries (no gain without input)
+///
+/// **Characterization**
+/// - No input means no stamp entries; boundary case.
+/// Tags: [contract,models,boundary]
 #[test]
 fn test_triples_missing_input() {
     // Given: a gain bundle with no input connected
@@ -108,6 +124,10 @@ fn test_triples_missing_input() {
 /// **Given** a gain bundle with no output connected
 /// **When** the triples matrix is generated
 /// **Then** it contains 0 entries (no gain without output)
+///
+/// **Characterization**
+/// - No output means no stamp entries; boundary case.
+/// Tags: [contract,models,boundary]
 #[test]
 fn test_triples_missing_output() {
     // Given: a gain bundle with no output connected
@@ -130,6 +150,10 @@ fn test_triples_missing_output() {
 /// **Given** a gain bundle with input voltage [0.7, 0.0]
 /// **When** the pairs (RHS contributions) are generated
 /// **Then** it contains 0 entries (gain has no constant term)
+///
+/// **Characterization**
+/// - A gain element contributes no RHS pairs.
+/// Tags: [contract,models]
 #[test]
 fn test_pairs() {
     // Given: a gain bundle with input voltage [0.7, 0.0]
@@ -152,6 +176,10 @@ fn test_pairs() {
 /// **Given** a gain bundle with input at index 0
 /// **When** input_idx is queried
 /// **Then** it returns Some(0)
+///
+/// **Characterization**
+/// - input_idx maps to the input node's index.
+/// Tags: [contract,models]
 #[test]
 fn test_input_idx() {
     // Given: a gain bundle with input at index 0
@@ -172,6 +200,10 @@ fn test_input_idx() {
 /// **Given** a gain bundle with output at index 1
 /// **When** output_idx is queried
 /// **Then** it returns Some(1)
+///
+/// **Characterization**
+/// - output_idx maps to the output node's index.
+/// Tags: [contract,models]
 #[test]
 fn test_output_idx() {
     // Given: a gain bundle with output at index 1
@@ -192,6 +224,10 @@ fn test_output_idx() {
 /// **Given** a gain bundle with no input connected
 /// **When** input_idx is queried
 /// **Then** it returns None
+///
+/// **Characterization**
+/// - Missing input yields None rather than a bogus index.
+/// Tags: [contract,models,boundary]
 #[test]
 fn test_missing_input_idx() {
     // Given: a gain bundle with no input connected
@@ -212,6 +248,10 @@ fn test_missing_input_idx() {
 /// **Given** a gain bundle with no output connected
 /// **When** output_idx is queried
 /// **Then** it returns None
+///
+/// **Characterization**
+/// - Missing output yields None rather than a bogus index.
+/// Tags: [contract,models,boundary]
 #[test]
 fn test_missing_output_idx() {
     // Given: a gain bundle with no output connected

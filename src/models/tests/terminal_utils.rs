@@ -9,6 +9,11 @@ use crate::models::terminal_utils::{
 /// **Given** Some values for both first and second terminals
 /// **When** match_two_terminal() is called with all handlers
 /// **Then** the 'both' closure should be invoked
+///
+/// **Characterization**
+/// - Catches a mis-dispatched two-terminal combinator; exact closure
+///   output proves the 'both' arm fires.
+/// Tags: [contract,dispatch,boundary]
 #[test]
 fn test_two_terminal_both() {
     // Given: Some values for both first and second terminals
@@ -30,6 +35,10 @@ fn test_two_terminal_both() {
 /// **Given** Some value for first terminal, None for second
 /// **When** match_two_terminal() is called
 /// **Then** the 'first_only' closure should be invoked
+///
+/// **Characterization**
+/// - Catches the 'first only' arm not firing; exact output.
+/// Tags: [contract,dispatch,boundary]
 #[test]
 fn test_two_terminal_first() {
     // Given: Some value for first terminal, None for second
@@ -51,6 +60,10 @@ fn test_two_terminal_first() {
 /// **Given** None for first terminal, Some value for second
 /// **When** match_two_terminal() is called
 /// **Then** the 'second_only' closure should be invoked
+///
+/// **Characterization**
+/// - Catches the 'second only' arm not firing; exact output.
+/// Tags: [contract,dispatch,boundary]
 #[test]
 fn test_two_terminal_second() {
     // Given: None for first terminal, Some value for second
@@ -72,6 +85,10 @@ fn test_two_terminal_second() {
 /// **Given** None for both terminals
 /// **When** match_two_terminal() is called
 /// **Then** the 'none' closure should be invoked
+///
+/// **Characterization**
+/// - Catches the 'none' arm not firing; exact output.
+/// Tags: [contract,dispatch,boundary]
 #[test]
 fn test_two_terminal_none() {
     // Given: None for both terminals
@@ -93,6 +110,11 @@ fn test_two_terminal_none() {
 /// **Given** Some values for all three terminals
 /// **When** match_three_terminal() is called with all handlers
 /// **Then** the 'all' closure should be invoked
+///
+/// **Characterization**
+/// - Catches a mis-dispatched three-terminal combinator; exact
+///   output proves the 'all' arm fires.
+/// Tags: [contract,dispatch,boundary]
 #[test]
 fn test_three_terminal_all() {
     // Given: Some values for all three terminals
@@ -116,6 +138,10 @@ fn test_three_terminal_all() {
 /// **Given** Some values for first and second, None for third
 /// **When** match_three_terminal() is called
 /// **Then** the 'first_second' closure should be invoked
+///
+/// **Characterization**
+/// - Catches the 'first & second' arm not firing; exact output.
+/// Tags: [contract,dispatch,boundary]
 #[test]
 fn test_three_terminal_first_second() {
     // Given: Some values for first and second, None for third

@@ -31,6 +31,11 @@ fn one_variable_simulation(commands: Vec<SimulationCommand>) -> Simulation {
 /// **Mutation coverage**
 /// - `src/solver/pipeline.rs` - `SolverInput::from_simulation`
 ///   (kills field substitutions; tests solver input parameters)
+///
+/// **Characterization**
+/// - Catches a dropped variable during input construction; asserts the
+///   count through both accessors.
+/// Tags: [contract,pipeline,boundary]
 #[test]
 fn test_solver_input_creation() {
     // Given: simulation with 2 variables
@@ -53,6 +58,11 @@ fn test_solver_input_creation() {
 /// **Given** a SimulationResults with one result
 /// **When** SolverOutput::new is called
 /// **Then** the output wraps the result and converts back unchanged
+///
+/// **Characterization**
+/// - Weak oracle: `matches!(.., SimulationResults { .. })` matches any
+///   value, so only the OP variant check carries information.
+/// Tags: [contract,pipeline,fragile]
 #[test]
 fn test_solver_output_creation() {
     // Given: OP result wrapped in SimulationResults
@@ -77,6 +87,11 @@ fn test_solver_output_creation() {
 /// **Given** two solver outputs
 /// **When** converted into SimulationResults via From
 /// **Then** both results are preserved
+///
+/// **Characterization**
+/// - Catches dropped results in the Vec conversion; asserts count and
+///   each analysis kind.
+/// Tags: [contract,pipeline,boundary]
 #[test]
 fn test_solver_outputs_into_simulation_results() {
     // Given: two solver outputs
@@ -105,6 +120,11 @@ fn test_solver_outputs_into_simulation_results() {
 /// **Given** a Simulation with TRAN command (0.01s step, 0.1s total)
 /// **When** SolverInput::from_simulation is called
 /// **Then** input has 1 variable and the TRAN command is preserved
+///
+/// **Characterization**
+/// - Catches a lost TRAN command; asserts the command kind survives the
+///   prepared-simulation round trip.
+/// Tags: [contract,pipeline,boundary]
 #[test]
 fn test_solver_input_tran_command() {
     // Given: simulation with TRAN command
@@ -120,4 +140,28 @@ fn test_solver_input_tran_command() {
         input.simulation.into_inner().commands[0],
         SimulationCommand::Tran(..)
     ));
+}
+
+/// Solver output round-trips into simulation results
+///
+/// **Given** a SolverOutput built from two OP analyses
+/// **When** `into_simulation_result` is called
+/// **Then** the original results are returned unchanged
+///
+/// **Mutation coverage**
+/// - `src/solver/pipeline.rs` - `SolverOutput::into_simulation_result`
+///   (kills the `Default::default()` FnValue replacement)
+///
+/// **Characterization**
+/// - Catches a conversion that drops or defaults results; exact equality
+///   with the original structure.
+/// Tags: [contract,pipeline,boundary]
+#[test]
+fn test_solver_output_into_simulation_result() {
+    let results = SimulationResults {
+        results: vec![Sim::Op(vec![(0, 1.5)]), Sim::Op(vec![(0, 2.5)])],
+        variables: VariableTable::new(&[Variable::new(Arc::from("V1"), Unit::Volt, 0)]),
+    };
+    let output = SolverOutput::from_results(results.clone());
+    assert_eq!(output.into_simulation_result(), results);
 }

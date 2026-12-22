@@ -155,7 +155,8 @@ justify = { "(" ~ "justify" ~ ("left" | "right" | "center") ~ ("top" | "bottom" 
 hide = { "(" ~ "hide" ~ ("yes" | "no") ~ ")" }
 
 // Label shape
-shape = { "(" ~ "shape" ~ ("input" | "output" | "bidirectional" | "tri_state" | "passive") ~ ")" }
+shape_value = { ("input" | "output" | "bidirectional" | "tri_state" | "passive") }
+shape = { "(" ~ "shape" ~ shape_value ~ ")" }
 
 // No connect marker - indicates intentionally unconnected pins
 // Format: (no_connect (at x y) (pin (ref "REF") (pin "NUM")) (uuid ...))

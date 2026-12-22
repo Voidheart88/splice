@@ -5,6 +5,10 @@
 /// **Given** a valid log level
 /// **When** logging is initialized
 /// **Then** `init_with_level` is actually called (success or already-initialized both count)
+///
+/// **Characterization**
+/// - Accepts both Ok and Err, so it cannot fail; only proves the call does not panic.
+/// Tags: [tautology,pipeline]
 #[test]
 fn test_initialize_logging_calls_init() {
     // Given: a valid log level
@@ -32,6 +36,10 @@ fn test_initialize_logging_calls_init() {
 /// **Given** an interactive terminal and a piped output
 /// **When** `default_level` is called for each
 /// **Then** the terminal gets `info` and the pipe gets `error`
+///
+/// **Characterization**
+/// - Exact default levels: terminal gets info, piped output gets error.
+/// Tags: [contract,pipeline]
 #[test]
 fn test_default_level() {
     // Given: an interactive terminal and a piped output

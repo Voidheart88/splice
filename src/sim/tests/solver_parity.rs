@@ -136,6 +136,11 @@ C1 2 0 0.000001
 /// **Then** every node voltage agrees within 1e-9, proving the
 ///         allocation-free LU reproduces the reference results through
 ///         the full Newton loop
+///
+/// **Characterization**
+/// - Cross-backend parity against faer on a nonlinear OP; an independent
+///   solver implementation makes this a real oracle for the SPLICE LU.
+/// Tags: [invariant,solver,integration]
 #[test]
 fn test_splice_solver_op_matches_faer() {
     let reference = run::<FaerSolver>(DIODE_NETLIST);
@@ -154,6 +159,11 @@ fn test_splice_solver_op_matches_faer() {
 /// **When** the transient analysis (10 steps) completes on each
 /// **Then** the final node voltages agree within 1e-9, proving the
 ///         solver works through the companion-model timesteps
+///
+/// **Characterization**
+/// - Cross-backend parity on final transient voltages; the independent faer
+///   reference catches a wrong companion-model solve.
+/// Tags: [invariant,solver,integration]
 #[test]
 fn test_splice_solver_tran_matches_faer() {
     let reference = run::<FaerSolver>(RC_TRAN_NETLIST);
@@ -177,6 +187,11 @@ fn test_splice_solver_tran_matches_faer() {
 /// **Then** the complex node values agree within 1e-9 per component at
 ///         every frequency point, proving the complex LU path works
 ///         end-to-end through the linearized circuit
+///
+/// **Characterization**
+/// - Cross-backend parity per complex component plus an RC roll-off sanity
+///   check; the roll-off assertion assumes node index 2.
+/// Tags: [invariant,solver,integration]
 #[test]
 fn test_splice_solver_ac_matches_faer() {
     let reference = run::<FaerSolver>(RC_AC_NETLIST);
@@ -236,6 +251,11 @@ fn assert_ac_point_parity(freq: Numeric, values_r: &[ComplexNumeric], values_s: 
 /// **Given** the nonlinear diode circuit run to completion on each backend
 /// **When** the full OP analysis (Newton loop) is timed
 /// **Then** the per-backend wall time is logged (ignored by default)
+///
+/// **Characterization**
+/// - Ignored benchmark that only prints wall times - no assertions and no
+///   budget, so it cannot fail; the oracle is a human reading the output.
+/// Tags: [resource,solver,needs-oracle]
 #[test]
 #[ignore = "Performance test - run manually"]
 fn test_backend_full_circuit_runtime() {
@@ -274,6 +294,11 @@ fn test_backend_full_circuit_runtime() {
 /// **When** the OP analysis completes on each
 /// **Then** every node voltage agrees within 1e-9, proving the supernodal
 ///         LU reproduces the reference results through the Newton loop
+///
+/// **Characterization**
+/// - Cross-backend parity against faer on a nonlinear OP for the KLU path;
+///   the independent reference makes it a real oracle.
+/// Tags: [invariant,solver,integration]
 #[test]
 fn test_klu_solver_op_matches_faer() {
     let reference = run::<FaerSolver>(DIODE_NETLIST);
@@ -291,6 +316,11 @@ fn test_klu_solver_op_matches_faer() {
 /// **Given** an RC circuit solved with both backends
 /// **When** the transient analysis completes on each
 /// **Then** the final node voltages agree within 1e-9
+///
+/// **Characterization**
+/// - Cross-backend parity on final transient voltages for the KLU path;
+///   catches a wrong solve in the companion-model timesteps.
+/// Tags: [invariant,solver,integration]
 #[test]
 fn test_klu_solver_tran_matches_faer() {
     let reference = run::<FaerSolver>(RC_TRAN_NETLIST);
@@ -311,6 +341,11 @@ fn test_klu_solver_tran_matches_faer() {
 /// **Given** an RC low-pass filter solved with both backends
 /// **When** the AC sweep completes on each
 /// **Then** the complex node values agree within 1e-9 per component
+///
+/// **Characterization**
+/// - Cross-backend parity per complex component across the sweep for the KLU
+///   path; independent faer reference, no roll-off check here.
+/// Tags: [invariant,solver,integration]
 #[test]
 fn test_klu_solver_ac_matches_faer() {
     let reference = run::<FaerSolver>(RC_AC_NETLIST);

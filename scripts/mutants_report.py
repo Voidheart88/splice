@@ -2,7 +2,7 @@
 """Report on cargo-mutants results and check mutation-coverage docstrings.
 
 This script is part of the mutation-testing workflow described in
-``docs/docs/notes/mutants-triage.md``.
+``docs/notes/mutants-triage.md``.
 
 Commands
 --------
@@ -45,10 +45,11 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_OUTCOMES = REPO_ROOT / "mutants.out" / "outcomes.json"
-DEFAULT_ALLOWLIST = REPO_ROOT / "notes" / "mutation-allowlist.txt"
+DEFAULT_ALLOWLIST = REPO_ROOT / "docs" / "notes" / "mutation-allowlist.txt"
+DEFAULT_THRESHOLDS = REPO_ROOT / "docs" / "notes" / "mutation-thresholds.txt"
 DEFAULT_SOURCE_ROOT = REPO_ROOT / "src"
 
-# Keep these groups in sync with the phase plan in docs/docs/notes/mutants-triage.md.
+# Keep these groups in sync with the phase plan in docs/notes/mutants-triage.md.
 PHASES: list[tuple[str, tuple[str, ...]]] = [
     (
         "P1 structural/accessor",
@@ -84,7 +85,6 @@ PHASES: list[tuple[str, tuple[str, ...]]] = [
             "src/models/bjt/",
             "src/models/diode/",
             "src/models/mosfet/",
-            "src/models/combined_inductors/",
             "src/models/coupled_inductors/",
             "src/models/resistor/",
         ),
@@ -459,16 +459,28 @@ def _mutation_bullets(section: tuple[str, ...]) -> list[str]:
 
 def load_allowlist(path: Path) -> set[tuple[str, str]]:
     if not path.exists():
-        return set()
+        raise SystemExit(f"Allowlist not found: {path}")
     allowed: set[tuple[str, str]] = set()
+    documented = False
     for raw in path.read_text(encoding="utf-8").splitlines():
-        line = raw.split("#", 1)[0].strip()
-        if not line:
+        stripped = raw.strip()
+        if not stripped:
+            documented = False
             continue
-        match = re.match(r"^(.*?\.rs)::(.*)$", line)
+        if stripped.startswith("#"):
+            documented = True
+            continue
+        match = re.match(r"^(.*?\.rs)::(.*)$", stripped)
         if not match:
             raise SystemExit(f"Invalid allowlist entry in {path}: {raw}")
+        if not documented:
+            raise SystemExit(
+                f"Undocumented allowlist entry in {path}: {stripped}\n"
+                "Every entry needs a comment line above it explaining why the "
+                "mutant is equivalent or untestable."
+            )
         allowed.add((match.group(1), match.group(2)))
+        documented = False
     return allowed
 
 
@@ -565,6 +577,76 @@ def command_gen_allowlist(args: argparse.Namespace) -> int:
     return 0
 
 
+def load_thresholds(path: Path) -> list[tuple[str, float]]:
+    """Read `<scope> <minimum-percent>` lines; `overall` covers the whole tree."""
+    if not path.exists():
+        raise SystemExit(f"Thresholds not found: {path}")
+    thresholds: list[tuple[str, float]] = []
+    for raw in path.read_text(encoding="utf-8").splitlines():
+        line = raw.split("#", 1)[0].strip()
+        if not line:
+            continue
+        scope, _, minimum = line.partition(" ")
+        try:
+            thresholds.append((scope, float(minimum)))
+        except ValueError:
+            raise SystemExit(f"Invalid threshold entry in {path}: {raw}")
+    return thresholds
+
+
+def scope_score(mutants: list[Mutant], scope: str) -> tuple[int, int] | None:
+    """Return (caught, scored) for mutants in `scope`, or None if there are none."""
+    rows = [
+        mutant
+        for mutant in mutants
+        if scope in {"overall", "."} or mutant.file.startswith(scope)
+    ]
+    counts = Counter(mutant.summary for mutant in rows)
+    caught = counts.get("CaughtMutant", 0)
+    missed = counts.get("MissedMutant", 0)
+    if caught + missed == 0:
+        return None
+    return caught, caught + missed
+
+
+def command_check_thresholds(args: argparse.Namespace) -> int:
+    mutants, source = load_mutants(args)
+    if not any(mutant.summary for mutant in mutants):
+        raise SystemExit(
+            "No outcomes in the input - thresholds need a cargo-mutants run "
+            "(outcomes.json), not a --list-json listing"
+        )
+    thresholds = load_thresholds(Path(args.thresholds))
+
+    print("# Mutation score thresholds\n")
+    print(f"Source: `{source}`\n")
+    print("| Scope | Caught | Scored | Score | Floor | Status |")
+    print("|---|---:|---:|---:|---:|---|")
+    failures: list[str] = []
+    for scope, minimum in thresholds:
+        score = scope_score(mutants, scope)
+        if score is None:
+            print(f"| `{scope}` | - | - | - | {minimum:.0f}% | MISSING |")
+            failures.append(f"{scope}: no mutants recorded")
+            continue
+        caught, scored = score
+        percent = caught / scored * 100
+        status = "ok" if percent >= minimum else "FAIL"
+        if status == "FAIL":
+            failures.append(f"{scope}: {percent:.1f}% < {minimum:.0f}%")
+        print(
+            f"| `{scope}` | {caught} | {scored} | {percent:.1f}% | "
+            f"{minimum:.0f}% | {status} |"
+        )
+    if failures:
+        print("\n## Below the ratchet\n")
+        for failure in failures:
+            print(f"- {failure}")
+        return 1
+    print("\nAll scopes meet their floors.")
+    return 0
+
+
 def add_data_options(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--outcomes",
@@ -637,6 +719,17 @@ def build_parser() -> argparse.ArgumentParser:
         help="Ratchet allowlist output path",
     )
     generate.set_defaults(func=command_gen_allowlist)
+
+    thresholds = subparsers.add_parser(
+        "check-thresholds", help="Check per-module mutation scores against floors"
+    )
+    add_data_options(thresholds)
+    thresholds.add_argument(
+        "--thresholds",
+        default=str(DEFAULT_THRESHOLDS),
+        help="Per-module mutation-score floors",
+    )
+    thresholds.set_defaults(func=command_check_thresholds)
 
     return parser
 

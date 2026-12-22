@@ -10,6 +10,10 @@ use super::*;
 /// **Mutation coverage**
 /// - `src/models/isource_sine.rs` — `ISourceSinBundle::new`
 ///   (kills literal substitutions; tests constructor return paths)
+///
+/// **Characterization**
+/// - Only the name is asserted; parameters are unchecked.
+/// Tags: [contract,models,fragile]
 #[test]
 fn test_isource_sin_creation() {
     // Given: a sine current source with amplitude 1A, frequency 1kHz
@@ -33,6 +37,10 @@ fn test_isource_sin_creation() {
 /// **Mutation coverage**
 /// - `src/models/isource_sine.rs` — `ISourceSinBundle::pairs`
 ///   (kills literal substitutions; tests pairs generation)
+///
+/// **Characterization**
+/// - Catches wrong DC KCL entries or node order; exact (-5, +5) oracle.
+/// Tags: [contract,models,numerical]
 #[test]
 fn test_isource_sin_pairs() {
     use crate::models::Unit;
@@ -74,6 +82,10 @@ fn test_isource_sin_pairs() {
 /// **Mutation coverage**
 /// - `src/models/isource_sine.rs` — `ISourceSinBundle::ac_pairs`
 ///   (kills literal substitutions; tests AC pairs generation)
+///
+/// **Characterization**
+/// - Catches wrong AC KCL entries; exact complex oracle including sign.
+/// Tags: [contract,models,numerical]
 #[test]
 fn test_isource_sin_ac_pairs() {
     use crate::models::Unit;

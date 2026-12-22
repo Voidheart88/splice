@@ -9,6 +9,11 @@ use crate::sim::options::{IntegrationMethodEnum, SimulationOption};
 /// **Given** a simple YAML circuit file (simple.yaml)
 /// **When** the YAML file is read and deserialized with serde_yml
 /// **Then** a SerdeCircuit structure is created successfully
+///
+/// **Characterization**
+/// - Only proves the YAML file deserializes; the discard binding checks
+///   no field values, so wrong parse results pass. Smoke-level oracle.
+/// Tags: [contract,frontend,fragile]
 #[test]
 fn process_minimal() {
     // Given: simple YAML circuit file
@@ -25,6 +30,11 @@ fn process_minimal() {
 /// **Given** a complete YAML circuit file (full.yaml)
 /// **When** the YAML file is read and deserialized with serde_yml
 /// **Then** a SerdeCircuit structure is created successfully
+///
+/// **Characterization**
+/// - Same smoke limit as process_minimal: deserialization success only,
+///   no content assertions on the full fixture.
+/// Tags: [contract,frontend,fragile]
 #[test]
 fn process_full() {
     // Given: full YAML circuit file
@@ -45,6 +55,11 @@ fn process_full() {
 /// **Mutation coverage**
 /// - `src/frontends/serde.rs` - `<SimulationOption as TryFrom<SerdeOption>>::try_from`
 ///   (kills mutants that drop the autotune field)
+///
+/// **Characterization**
+/// - Catches a dropped autotune field; the oracle asserts the exact
+///   produced variant.
+/// Tags: [contract,serde,boundary]
 #[test]
 fn serde_option_autotune() {
     let option = SerdeOption {
@@ -78,6 +93,11 @@ fn integration_option(method: &str) -> SerdeOption {
 /// **Mutation coverage**
 /// - `src/frontends/serde.rs` - `<SerdeOption as TryInto<SimulationOption>>::try_into`
 ///   (kills mutant: `replace _ => Err(...) with IntegrationMethodEnum::BackwardEuler`)
+///
+/// **Characterization**
+/// - Catches the removed Forward Euler silently mapping to a default;
+///   the oracle checks the error kind and that the method is named.
+/// Tags: [regression,serde,boundary]
 #[test]
 fn forward_euler_integration_is_rejected() {
     // Given: an option using the removed Forward Euler method
@@ -116,6 +136,11 @@ fn assert_integration_alias(name: &str, expected: IntegrationMethodEnum) {
 /// **Mutation coverage**
 /// - `src/frontends/serde.rs` - `parse_integration_method`
 ///   (kills match-arm deletion/replacement mutants for each method name)
+///
+/// **Characterization**
+/// - Catches a deleted or replaced alias arm; each documented alias is
+///   asserted against its exact variant.
+/// Tags: [contract,serde,boundary]
 #[test]
 fn integration_method_names_map_to_variants() {
     assert_integration_alias("be", IntegrationMethodEnum::BackwardEuler);

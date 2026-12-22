@@ -86,6 +86,10 @@ fn fill_tridiagonal(solver: &mut dyn Solver, size: usize) {
 /// **Given** multiple solvers with varying sparse system sizes
 /// **When** each solver solves multiple iterations of a sparse system
 /// **Then** performance is measured and logged (ignored by default)
+///
+/// **Characterization**
+/// - Timing printout only; no assertion on performance.
+/// Tags: [resource,solver,needs-oracle]
 #[test]
 #[ignore = "Performance test - run manually"]
 fn test_sparse_performance() {
@@ -189,6 +193,10 @@ fn test_simple_2x2_system() -> Result<(), String> {
 /// **Given** multiple solvers with the same 2x2 linear system
 /// **When** all solvers solve the system
 /// **Then** they should produce consistent results within tolerance
+///
+/// **Characterization**
+/// - All backends must agree with solver 0 on a 2x2 system; no ground-truth check.
+/// Tags: [invariant,solver,numerical]
 #[test]
 fn test_2x2_system_consistency() {
     // Given: multiple solvers with the same 2x2 linear system
@@ -271,6 +279,10 @@ fn test_simple_3x3_system() -> Result<(), String> {
 /// **Given** multiple solvers with the same 3x3 diagonal-dominant system
 /// **When** all solvers solve the system
 /// **Then** they should produce consistent results within tolerance
+///
+/// **Characterization**
+/// - All backends must agree on a 3x3 diagonally dominant system; no ground-truth check.
+/// Tags: [invariant,solver,numerical]
 #[test]
 fn test_3x3_system_consistency() {
     // Given: multiple solvers with the same 3x3 diagonal-dominant system
@@ -364,6 +376,10 @@ fn test_ill_conditioned_consistency_helper() -> Result<(), String> {
 /// **Given** multiple solvers with an ill-conditioned matrix
 /// **When** all solvers attempt to solve the system
 /// **Then** they should either all succeed with similar results or some may detect singularity
+///
+/// **Characterization**
+/// - Accepts mixed success/failure and only compares when several succeed; can pass with all failures.
+/// Tags: [invariant,solver,fragile]
 #[test]
 fn test_ill_conditioned_consistency() {
     // Given: multiple solvers with an ill-conditioned matrix
@@ -458,6 +474,10 @@ fn test_circuit_like_system() -> Result<(), String> {
 /// **Given** multiple solvers with a circuit-like linear system
 /// **When** all solvers solve the system
 /// **Then** they should produce consistent results
+///
+/// **Characterization**
+/// - Only cross-solver agreement - the test itself notes it does not check specific voltages.
+/// Tags: [invariant,solver,fragile]
 #[test]
 fn test_circuit_like_system_consistency() {
     // Given: multiple solvers with a circuit-like linear system
@@ -549,6 +569,10 @@ fn test_sparse_system_consistency_helper() -> Result<(), String> {
 /// **Given** multiple solvers with the same sparse 4x4 system
 /// **When** all solvers solve the system
 /// **Then** they should produce consistent results within tolerance
+///
+/// **Characterization**
+/// - All backends must agree on a sparse 4x4 system.
+/// Tags: [invariant,solver,numerical]
 #[test]
 fn test_sparse_system_consistency() {
     // Given: multiple solvers with the same sparse 4x4 system
@@ -562,6 +586,10 @@ fn test_sparse_system_consistency() {
 /// **Given** multiple solvers with varying system sizes
 /// **When** each solver solves multiple iterations of each size
 /// **Then** performance should be measured and logged (ignored by default)
+///
+/// **Characterization**
+/// - Timing printout only; no assertion on performance.
+/// Tags: [resource,solver,needs-oracle]
 #[test]
 #[ignore = "Performance test - run manually"]
 fn test_performance_consistency() {
@@ -787,6 +815,11 @@ fn run_comparative_system(
 /// **Then** every backend agrees with the reference within 1e-8, and
 ///         stays within the conditioning-aware ground-truth bound
 ///         (relative 1e-7); the worst errors per backend are reported
+///
+/// **Characterization**
+/// - Strong: every backend is compared to a faer reference and to the
+/// - known x_true with conditioning-aware bounds.
+/// Tags: [invariant,solver,numerical]
 #[test]
 fn test_comparative_correctness() {
     use std::collections::HashMap;

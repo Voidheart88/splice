@@ -21,6 +21,10 @@ use tempfile::TempDir;
 /// **Mutation coverage**
 /// - `src/frontends/mod.rs` — `SelectFrontend::try_from_path`
 ///   (kills mutant: `delete match arm "yml" in SelectFrontend::try_from_path`)
+///
+/// **Characterization**
+/// - Only asserts Ok, not which frontend was selected; a wrong match arm still passes.
+/// Tags: [contract,frontend,fragile]
 #[test]
 fn test_try_from_path_yml_extension() {
     // Given: temporary file with .yml extension
@@ -60,6 +64,10 @@ fn test_try_from_path_yml_extension() {
 /// **Mutation coverage**
 /// - `src/frontends/mod.rs` — `SelectFrontend::try_from_path`
 ///   (kills mutant: `delete match arm "yaml" in SelectFrontend::try_from_path`)
+///
+/// **Characterization**
+/// - Only asserts Ok, not which frontend was selected; a wrong match arm still passes.
+/// Tags: [contract,frontend,fragile]
 #[test]
 fn test_try_from_path_yaml_extension() {
     // Given: temporary file with .yaml extension
@@ -97,6 +105,10 @@ fn test_try_from_path_yaml_extension() {
 /// **Mutation coverage**
 /// - `src/frontends/mod.rs` — `SelectFrontend::try_from_path`
 ///   (kills mutant: `delete match arm "json" in SelectFrontend::try_from_path`)
+///
+/// **Characterization**
+/// - Only asserts Ok, not which frontend was selected; a wrong match arm still passes.
+/// Tags: [contract,frontend,fragile]
 #[test]
 fn test_try_from_path_json_extension() {
     // Given: temporary file with .json extension
@@ -133,6 +145,10 @@ fn test_try_from_path_json_extension() {
 /// **Mutation coverage**
 /// - `src/frontends/mod.rs` — `SelectFrontend::try_from_path`
 ///   (kills mutant: `delete match arm "kicad_sch" in SelectFrontend::try_from_path`)
+///
+/// **Characterization**
+/// - Only asserts Ok, not which frontend was selected; a wrong match arm still passes.
+/// Tags: [contract,frontend,fragile]
 #[test]
 fn test_try_from_path_kicad_sch_extension() {
     // Given: temporary file with .kicad_sch extension
@@ -173,6 +189,10 @@ fn test_try_from_path_kicad_sch_extension() {
 /// **Mutation coverage**
 /// - `src/frontends/mod.rs` — `SelectFrontend::try_from_path`
 ///   (kills mutant: `delete match arm "cir" in SelectFrontend::try_from_path`)
+///
+/// **Characterization**
+/// - Only asserts Ok, not which frontend was selected; a wrong match arm still passes.
+/// Tags: [contract,frontend,fragile]
 #[test]
 fn test_try_from_path_cir_extension() {
     // Given: temporary file with .cir extension
@@ -212,6 +232,10 @@ fn test_try_from_path_cir_extension() {
 /// **Mutation coverage**
 /// - `src/frontends/mod.rs` — `SelectFrontend::try_from_path`
 ///   (kills mutant: `delete match arm "lib" in SelectFrontend::try_from_path`)
+///
+/// **Characterization**
+/// - Only asserts Ok, not which frontend was selected; a wrong match arm still passes.
+/// Tags: [contract,frontend,fragile]
 #[test]
 fn test_try_from_path_lib_extension() {
     // Given: temporary file with .lib extension
@@ -251,6 +275,10 @@ fn test_try_from_path_lib_extension() {
 /// **Mutation coverage**
 /// - `src/frontends/mod.rs` — `SelectFrontend::try_from_path`
 ///   (kills mutant: `delete match arm "sp" in SelectFrontend::try_from_path`)
+///
+/// **Characterization**
+/// - Only asserts Ok, not which frontend was selected; a wrong match arm still passes.
+/// Tags: [contract,frontend,fragile]
 #[test]
 fn test_try_from_path_sp_extension() {
     // Given: temporary file with .sp extension
@@ -286,6 +314,10 @@ fn test_try_from_path_sp_extension() {
 /// **Mutation coverage**
 /// - `src/frontends/mod.rs` — `SelectFrontend::try_from_path`
 ///   (kills mutant: `delete match arm "net" in SelectFrontend::try_from_path`)
+///
+/// **Characterization**
+/// - Only asserts Ok, not which frontend was selected; a wrong match arm still passes.
+/// Tags: [contract,frontend,fragile]
 #[test]
 fn test_try_from_path_net_extension() {
     // Given: temporary file with .net extension
@@ -326,6 +358,10 @@ fn test_try_from_path_net_extension() {
 /// - `src/frontends/mod.rs` — `SelectFrontend::try_from_path`
 ///   (kills mutant: `replace _ => Err(FrontendError::FrontendNotFound) with Ok(...)`
 ///   by verifying error is returned for unknown extensions)
+///
+/// **Characterization**
+/// - Unknown extension must return FrontendNotFound specifically.
+/// Tags: [contract,frontend,boundary]
 #[test]
 fn test_try_from_path_unknown_extension() {
     // Given: temporary file with unknown extension
@@ -364,6 +400,10 @@ fn test_try_from_path_unknown_extension() {
 /// **Mutation coverage**
 /// - `src/frontends/mod.rs` — `SelectFrontend::try_from_path`
 ///   (kills mutant: `replace _ => Err(FrontendError::FrontendNotFound) with Ok(...)`)
+///
+/// **Characterization**
+/// - No extension must return FrontendNotFound specifically.
+/// Tags: [contract,frontend,boundary]
 #[test]
 fn test_try_from_path_no_extension() {
     // Given: temporary file with no extension

@@ -10,6 +10,11 @@ fn create_variable(name: &str, unit: Unit, idx: usize) -> Variable {
 /// **Given** a sine voltage source with amplitude 1.0V, frequency 1Hz, phase 0
 /// **When** the source bundle is created
 /// **Then** name, triples count, pairs count, and parameters are correct
+///
+/// **Characterization**
+/// - Catches wrong constructor fields; asserts name, parameters and
+///   triple/pair counts.
+/// Tags: [contract,models,boundary]
 #[test]
 fn test_new_vsource_sin_bundle() {
     // Given: a sine voltage source with amplitude 1.0V, frequency 1Hz, phase 0
@@ -41,6 +46,11 @@ fn test_new_vsource_sin_bundle() {
 /// **Given** a sine voltage source with name "VSourceSinBundle2"
 /// **When** the source bundle is created
 /// **Then** the name is correctly set
+///
+/// **Characterization**
+/// - Only the name is asserted - a strict subset of
+///   test_new_vsource_sin_bundle.
+/// Tags: [contract,models,fragile]
 #[test]
 fn test_name() {
     // Given: a sine voltage source with name "VSourceSinBundle2"
@@ -67,6 +77,10 @@ fn test_name() {
 /// **Given** a sine voltage source with branch and nodes connected
 /// **When** triples are generated
 /// **Then** it contains 4 entries (MNA stamp)
+///
+/// **Characterization**
+/// - Count-only oracle: catches a collapsed MNA stamp, not wrong entries.
+/// Tags: [invariant,models,boundary]
 #[test]
 fn test_triples() {
     // Given: a sine voltage source with branch and nodes connected
@@ -94,6 +108,11 @@ fn test_triples() {
 /// **Given** a sine source with dc_offset=2V, amplitude=3V, frequency=1Hz, phase=π/2
 /// **When** pairs are evaluated at t=0 and t=0.25
 /// **Then** V(t=0)=3V (sin(π/2)=1) and V(t=0.25)=0V (sin(π)=0)
+///
+/// **Characterization**
+/// - Catches wrong DC offset, amplitude sign, phase handling or angular
+///   frequency; oracle evaluates the analytic sine at two times.
+/// Tags: [contract,models,numerical]
 #[test]
 fn vsource_sin_pairs_returns_correct_values() {
     // Given: a sine source with dc_offset=2V, amplitude=3V, frequency=1Hz, phase=π/2

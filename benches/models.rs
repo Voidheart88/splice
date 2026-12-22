@@ -1,9 +1,7 @@
 #![cfg(feature = "bench-internals")]
 
 use criterion::Criterion;
-use splice::bench_prelude::{Unit, Variable};
-use splice::models::diode::{DiodeBundle, DiodeOptions};
-use splice::models::resistor::ResistorBundle;
+use splice::bench_prelude::{DiodeBundle, DiodeOptions, ResistorBundle, Unit, Variable};
 use std::hint::black_box;
 use std::sync::Arc;
 

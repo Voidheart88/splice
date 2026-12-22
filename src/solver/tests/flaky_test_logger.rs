@@ -252,6 +252,10 @@ mod tests {
     /// **Given** a FlakyTestLogger construction
     /// **When** logger is created
     /// **Then** creation succeeds without panic (enabled state may vary)
+///
+/// **Characterization**
+/// - assert!(enabled || !enabled) is always true; cannot fail.
+/// Tags: [tautology,solver]
     #[test]
     fn test_logger_creation() {
         // Given: logger construction

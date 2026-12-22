@@ -335,3 +335,6 @@ impl DiodeBundle {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

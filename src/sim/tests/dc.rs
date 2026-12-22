@@ -10,6 +10,11 @@ use crate::sim::PreparedSimulation;
 /// **Given** a simple resistor circuit (R=1kΩ) with DC voltage source swept from 0V to 10V in 1V steps
 /// **When** DC simulation runs with Faer solver
 /// **Then** current follows linear I-V relationship I = V/R within 1% tolerance
+///
+/// **Characterization**
+/// - Catches a broken DC sweep or stamp scaling; the oracle is Ohm's law
+///   (I = V/R) computed independently, with 1% relative tolerance.
+/// Tags: [contract,simulation,numerical]
 #[test]
 fn test_dc_linear_resistor() {
     // Given: resistor circuit with R=1kΩ, DC sweep command from 0V to 10V
@@ -108,6 +113,11 @@ fn test_dc_linear_resistor() {
 /// **Given** a resistor voltage divider (R1=R2=1kΩ) with DC voltage source swept from 0V to 5V in 0.5V steps
 /// **When** DC simulation runs with Faer solver
 /// **Then** output voltage follows voltage division formula Vout = Vin * R2/(R1+R2) = Vin * 0.5 within 1% tolerance
+///
+/// **Characterization**
+/// - Catches a wrong DC sweep or resistor stamp asymmetry; the oracle is
+///   the voltage-divider formula V2 = V1/2, independent of internals.
+/// Tags: [contract,simulation,numerical]
 #[test]
 fn test_dc_resistor_divider() {
     // Given: voltage divider with R1=R2=1kΩ, DC sweep command from 0V to 5V

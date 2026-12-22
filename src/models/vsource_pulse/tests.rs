@@ -6,6 +6,10 @@ use super::*;
 /// **Given** a pulse source with standard pulse parameters
 /// **When** the source bundle is created
 /// **Then** the name is correctly set
+///
+/// **Characterization**
+/// - Constructor stores the name; waveform fields are not asserted.
+/// Tags: [contract,models,fragile]
 #[test]
 fn test_vsource_pulse_creation() {
     // Given: a pulse source with standard pulse parameters
@@ -29,6 +33,10 @@ fn test_vsource_pulse_creation() {
 /// **Given** a pulse source with branch at index 5
 /// **When** branch_idx is queried
 /// **Then** it returns 5
+///
+/// **Characterization**
+/// - Branch index is read back from the branch variable.
+/// Tags: [contract,models]
 #[test]
 fn test_vsource_pulse_branch_idx() {
     // Given: a pulse source with branch at index 5
@@ -53,6 +61,10 @@ fn test_vsource_pulse_branch_idx() {
 /// **Given** a pulse source with initial=1V, delay=10s
 /// **When** voltage is evaluated at t<10s
 /// **Then** voltage equals initial value (1.0V)
+///
+/// **Characterization**
+/// - Before the delay the initial value is returned at several times.
+/// Tags: [contract,models,boundary]
 #[test]
 fn test_vsource_pulse_before_delay() {
     // Given: a pulse source with initial=1V, delay=10s
@@ -79,6 +91,10 @@ fn test_vsource_pulse_before_delay() {
 /// **Given** a pulse source with rise_time=1s, delay=1s, initial=0V, pulsed=10V
 /// **When** voltage is evaluated during rise (t=1.5s) and at end of rise (t=2s)
 /// **Then** voltage is 5.0V at mid-rise and 10.0V at end of rise
+///
+/// **Characterization**
+/// - Linear interpolation on the rising edge: mid-rise and end-rise values.
+/// Tags: [contract,models,numerical]
 #[test]
 fn test_vsource_pulse_during_rise() {
     // Given: a pulse source with rise_time=1s, delay=1s, initial=0V, pulsed=10V
@@ -106,6 +122,10 @@ fn test_vsource_pulse_during_rise() {
 /// **Given** a pulse source with pulse_width=2s, rise ends at t=2s
 /// **When** voltage is evaluated during pulse (t=2s to t=4s)
 /// **Then** voltage equals pulsed value (10.0V)
+///
+/// **Characterization**
+/// - Flat top returns the pulsed value across the width.
+/// Tags: [contract,models]
 #[test]
 fn test_vsource_pulse_during_pulse() {
     // Given: a pulse source with pulse_width=2s, rise ends at t=2s
@@ -132,6 +152,10 @@ fn test_vsource_pulse_during_pulse() {
 /// **Given** a pulse source with fall_time=1s, fall starts at t=4s
 /// **When** voltage is evaluated during fall (t=4.5s) and at end (t=5s)
 /// **Then** voltage is 5.0V at mid-fall and 0.0V at end of fall
+///
+/// **Characterization**
+/// - Linear interpolation on the falling edge and the end value.
+/// Tags: [contract,models,numerical]
 #[test]
 fn test_vsource_pulse_during_fall() {
     // Given: a pulse source with fall_time=1s, fall starts at t=4s
@@ -161,6 +185,10 @@ fn test_vsource_pulse_during_fall() {
 /// **Given** a pulse source with initial=1V, pulse ends at t=5s
 /// **When** voltage is evaluated after pulse (t=10s, t=15s)
 /// **Then** voltage returns to initial value (1.0V)
+///
+/// **Characterization**
+/// - After the pulse it returns the initial value.
+/// Tags: [contract,models]
 #[test]
 fn test_vsource_pulse_after_pulse() {
     // Given: a pulse source with initial=1V, pulse ends at t=5s
@@ -186,6 +214,10 @@ fn test_vsource_pulse_after_pulse() {
 /// **Given** a pulse source with period=10s
 /// **When** voltage is evaluated at multiple periods
 /// **Then** pulse repeats every period (10V during pulse, 0V between)
+///
+/// **Characterization**
+/// - Periodicity: pulses repeat at t+period while gaps stay low.
+/// Tags: [contract,models]
 #[test]
 fn test_vsource_pulse_periodic() {
     // Given: a pulse source with period=10s
@@ -220,6 +252,10 @@ fn test_vsource_pulse_periodic() {
 /// **Given** a pulse source with rise_time=0, fall_time=0 (instant transitions)
 /// **When** voltage is evaluated before, during, and after pulse
 /// **Then** voltage transitions instantly at boundaries
+///
+/// **Characterization**
+/// - Zero rise/fall: instant transitions at the boundaries.
+/// Tags: [contract,models,boundary]
 #[test]
 fn test_vsource_pulse_zero_rise_fall() {
     // Given: a pulse source with rise_time=0, fall_time=0 (instant transitions)
@@ -252,6 +288,10 @@ fn test_vsource_pulse_zero_rise_fall() {
 /// **Given** a pulse source with ac_value=5.0
 /// **When** ac_value is queried
 /// **Then** it returns Some(5.0)
+///
+/// **Characterization**
+/// - AC amplitude round-trips as Some(5).
+/// Tags: [contract,models]
 #[test]
 fn test_vsource_pulse_ac_value() {
     // Given: a pulse source with ac_value=5.0
@@ -303,6 +343,10 @@ fn pulse_with_nodes(node0: Option<Variable>, node1: Option<Variable>) -> VSource
 /// **Mutation coverage**
 /// - `src/models/vsource_pulse/mod.rs` - `VSourcePulseBundle::triples`
 ///   (kills match-arm deletions and sign substitutions)
+///
+/// **Characterization**
+/// - Exact MNA incidence entries for two-node, grounded and floating configurations.
+/// Tags: [contract,models]
 #[test]
 fn test_vsource_pulse_triples_all_connections() {
     // Given: node variables
@@ -339,6 +383,10 @@ fn test_vsource_pulse_triples_all_connections() {
 /// **Mutation coverage**
 /// - `src/models/vsource_pulse/mod.rs` - `VSourcePulseBundle::stamp_indices`
 ///   (kills match-arm deletions)
+///
+/// **Characterization**
+/// - Stamp indices match the triples positions; floating yields None.
+/// Tags: [contract,models]
 #[test]
 fn test_vsource_pulse_stamp_indices_all_connections() {
     // Given: node variables
@@ -372,6 +420,10 @@ fn test_vsource_pulse_stamp_indices_all_connections() {
 ///   (kills match-arm deletions and sign substitutions)
 /// - `src/models/vsource_pulse/mod.rs` - `VSourcePulseBundle::ac_pairs`
 ///   (kills empty-pair and value substitutions)
+///
+/// **Characterization**
+/// - Exact complex incidence entries and the AC branch pair, empty without AC.
+/// Tags: [contract,models,numerical]
 #[test]
 fn test_vsource_pulse_ac_stamps() {
     // Given: a two-node source with AC value 2.5 and one without
@@ -407,6 +459,10 @@ fn test_vsource_pulse_ac_stamps() {
 /// **Given** a pulse source connected between nodes 0 and 1
 /// **When** node0_idx() and node1_idx() are called
 /// **Then** they return the configured indices
+///
+/// **Characterization**
+/// - Node index accessors for connected and floating sources.
+/// Tags: [contract,models,boundary]
 #[test]
 fn test_vsource_pulse_node_indices() {
     // Given: a two-node source
@@ -455,6 +511,10 @@ fn pulse_params(
 /// **Mutation coverage**
 /// - `src/models/vsource_pulse/mod.rs` - `VSourcePulseBundle::voltage_at_time`
 ///   (kills `<`→`==`, `<`→`>` at the delay check and `-`→`+`, `-`→`/` for `time - delay`)
+///
+/// **Characterization**
+/// - Delay boundary: starts at the initial value; with zero rise it lands in the pulse.
+/// Tags: [contract,models,boundary]
 #[test]
 fn test_vsource_pulse_delay_boundaries() {
     // Given: delay 10, rise 4
@@ -481,6 +541,10 @@ fn test_vsource_pulse_delay_boundaries() {
 /// **Mutation coverage**
 /// - `src/models/vsource_pulse/mod.rs` - `VSourcePulseBundle::voltage_at_time`
 ///   (kills `/`→`%`, `/`→`*` for the slope and `-`→`+` for `pulsed - initial`)
+///
+/// **Characterization**
+/// - Rising-edge slope interpolation gives 5.0.
+/// Tags: [contract,models,numerical]
 #[test]
 fn test_vsource_pulse_rising_edge_arithmetic() {
     // Given: rise 4, initial 2, pulsed 6
@@ -499,6 +563,10 @@ fn test_vsource_pulse_rising_edge_arithmetic() {
 /// **Mutation coverage**
 /// - `src/models/vsource_pulse/mod.rs` - `VSourcePulseBundle::voltage_at_time`
 ///   (kills `>`→`>=` for the rise-time guard)
+///
+/// **Characterization**
+/// - Zero rise inside the pulse returns the pulsed value without division by zero.
+/// Tags: [contract,models,boundary]
 #[test]
 fn test_vsource_pulse_zero_rise_inside_pulse() {
     // Given: rise 0, width 5
@@ -517,6 +585,10 @@ fn test_vsource_pulse_zero_rise_inside_pulse() {
 /// **Mutation coverage**
 /// - `src/models/vsource_pulse/mod.rs` - `VSourcePulseBundle::voltage_at_time`
 ///   (kills `<`→`<=` at the rise and pulse checks and `>`→`>=` at the fall check)
+///
+/// **Characterization**
+/// - All-zero widths at t=0 fall outside every interval: initial value.
+/// Tags: [contract,models,boundary]
 #[test]
 fn test_vsource_pulse_all_zero_widths() {
     // Given: zero rise, width and fall
@@ -535,6 +607,10 @@ fn test_vsource_pulse_all_zero_widths() {
 /// **Mutation coverage**
 /// - `src/models/vsource_pulse/mod.rs` - `VSourcePulseBundle::voltage_at_time`
 ///   (kills `/`→`%`, `/`→`*` for the fall progress and `-`→`+` for `pulsed - initial`)
+///
+/// **Characterization**
+/// - Falling-edge interpolation gives 4.0.
+/// Tags: [contract,models,numerical]
 #[test]
 fn test_vsource_pulse_falling_edge_arithmetic() {
     // Given: pulse_end = 3, fall = 2
@@ -553,6 +629,10 @@ fn test_vsource_pulse_falling_edge_arithmetic() {
 /// **Mutation coverage**
 /// - `src/models/vsource_pulse/mod.rs` - `VSourcePulseBundle::voltage_at_time`
 ///   (kills `>`→`>=` for the period guard)
+///
+/// **Characterization**
+/// - Zero period avoids modulo by zero and stays a single pulse.
+/// Tags: [contract,models,boundary]
 #[test]
 fn test_vsource_pulse_zero_period_is_single_pulse() {
     // Given: period 0, delay 1, width 2
@@ -571,6 +651,10 @@ fn test_vsource_pulse_zero_period_is_single_pulse() {
 /// **Mutation coverage**
 /// - `src/models/vsource_pulse/mod.rs` - `VSourcePulseBundle::pairs`
 ///   (kills replacement with default/empty pairs)
+///
+/// **Characterization**
+/// - Exact branch RHS pair (branch index, initial value).
+/// Tags: [contract,models]
 #[test]
 fn test_vsource_pulse_pairs() {
     // Given: branch index 3, initial value 2
@@ -589,6 +673,10 @@ fn test_vsource_pulse_pairs() {
 /// **Mutation coverage**
 /// - `src/models/vsource_pulse/mod.rs` - `VSourcePulseBundle::voltage_at_time`
 ///   (kills `<`→`<=` at the falling-edge check)
+///
+/// **Characterization**
+/// - Zero fall at the pulse end boundary returns the initial value, not NaN.
+/// Tags: [contract,models,boundary]
 #[test]
 fn test_vsource_pulse_zero_fall_at_boundary() {
     // Given: pulse_end = fall_end = 3

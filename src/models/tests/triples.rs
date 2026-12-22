@@ -8,6 +8,10 @@ use crate::spot::*;
 /// **Given** a single (row, col, value) triplet
 /// **When** Triples::new() is called
 /// **Then** the Triples should contain exactly that element
+///
+/// **Characterization**
+/// - One triplet round-trips through len and data.
+/// Tags: [contract,models]
 #[test]
 fn init_one_triple() {
     // Given: a single (row, col, value) triplet
@@ -25,6 +29,10 @@ fn init_one_triple() {
 /// **Given** two (row, col, value) triplets
 /// **When** Triples::new() is called
 /// **Then** the Triples should contain both elements
+///
+/// **Characterization**
+/// - Two numeric triplets round-trip in order.
+/// Tags: [contract,models]
 #[test]
 fn init_two_triple() {
     // Given: two (row, col, value) triplets
@@ -49,6 +57,10 @@ fn init_two_triple() {
 /// **Given** two ComplexNumeric triplets
 /// **When** Triples::new() is called
 /// **Then** the Triples should store complex values correctly
+///
+/// **Characterization**
+/// - Complex triplets round-trip in order.
+/// Tags: [contract,models]
 #[test]
 fn init_complex_two_triple() {
     // Given: two ComplexNumeric triplets
@@ -77,6 +89,10 @@ fn init_complex_two_triple() {
 /// **Mutation coverage**
 /// - `src/models/triples.rs` - `Triples<T, N>::is_empty`
 ///   (kills `true`/`false` substitutions and `==`→`!=`)
+///
+/// **Characterization**
+/// - is_empty is true only for the empty container.
+/// Tags: [contract,models,boundary]
 #[test]
 fn is_empty_reflects_length() {
     // Given: empty and non-empty containers
@@ -93,6 +109,10 @@ fn is_empty_reflects_length() {
 /// **Given** a Triples with two entries and capacity 4
 /// **When** as_slice() is called
 /// **Then** only the two valid entries are returned
+///
+/// **Characterization**
+/// - as_slice exposes valid entries only, not the padding.
+/// Tags: [contract,models]
 #[test]
 fn as_slice_exposes_only_valid_entries() {
     // Given: two valid entries
@@ -107,6 +127,10 @@ fn as_slice_exposes_only_valid_entries() {
 /// **Given** a Triples with two entries
 /// **When** entries are read by index
 /// **Then** the stored values are returned
+///
+/// **Characterization**
+/// - Index reads the stored entries.
+/// Tags: [contract,models]
 #[test]
 fn index_reads_valid_entry() {
     // Given: two entries
@@ -126,6 +150,10 @@ fn index_reads_valid_entry() {
 /// **Mutation coverage**
 /// - `src/models/triples.rs` - `<impl Index<usize> for Triples<T, N>>::index`
 ///   (kills `>=`→`>` boundary substitution)
+///
+/// **Characterization**
+/// - Out-of-bounds read panics with the exact message and length.
+/// Tags: [contract,models,boundary]
 #[test]
 #[should_panic(expected = "Index 2 out of bounds for Triples with length 2")]
 fn index_panics_at_length_boundary() {
@@ -146,6 +174,10 @@ fn index_panics_at_length_boundary() {
 /// **Mutation coverage**
 /// - `src/models/triples.rs` - `<impl IndexMut<usize> for Triples<T, N>>::index_mut`
 ///   (kills `Box::leak` substitution and `>=`→`<`)
+///
+/// **Characterization**
+/// - IndexMut writes the new entry.
+/// Tags: [contract,models]
 #[test]
 fn index_mut_writes_valid_entry() {
     // Given: one entry
@@ -167,6 +199,10 @@ fn index_mut_writes_valid_entry() {
 /// **Mutation coverage**
 /// - `src/models/triples.rs` - `<impl IndexMut<usize> for Triples<T, N>>::index_mut`
 ///   (kills `>=`→`<` boundary substitution)
+///
+/// **Characterization**
+/// - Out-of-bounds write panics with the exact message.
+/// Tags: [contract,models,boundary]
 #[test]
 #[should_panic(expected = "Index 1 out of bounds for Triples with length 1")]
 fn index_mut_panics_at_length_boundary() {
@@ -187,6 +223,10 @@ fn index_mut_panics_at_length_boundary() {
 /// **Mutation coverage**
 /// - `src/models/triples.rs` - `<impl Iterator for TriplesIter<'a, T, N>>::next`
 ///   (kills `None` substitution, `<`→`==`, `<`→`<=`, `+=`→`-=`, `+=`→`*=`)
+///
+/// **Characterization**
+/// - Iterator yields each valid entry once and then None.
+/// Tags: [contract,models]
 #[test]
 fn iterator_yields_exactly_the_valid_entries() {
     // Given: two entries
@@ -213,6 +253,10 @@ fn iterator_yields_exactly_the_valid_entries() {
 ///   (kills `(0, None)` and `(0, Some(0))` substitutions)
 /// - `src/models/triples.rs` - `<impl ExactSizeIterator for TriplesIter<'_, T, N>>::len`
 ///   (kills `0` substitution)
+///
+/// **Characterization**
+/// - size_hint and len count down exactly to zero.
+/// Tags: [contract,models]
 #[test]
 fn iterator_size_hint_counts_down() {
     // Given: two entries
@@ -241,6 +285,10 @@ fn iterator_size_hint_counts_down() {
 /// **Mutation coverage**
 /// - `src/models/triples.rs` - `StampIndices<N>::to_vec`
 ///   (kills `vec![]` and element substitutions)
+///
+/// **Characterization**
+/// - StampIndices accessors expose valid entries and padded data.
+/// Tags: [contract,models]
 #[test]
 fn stamp_indices_exposes_valid_entries() {
     // Given: two entries
@@ -259,6 +307,10 @@ fn stamp_indices_exposes_valid_entries() {
 /// **Given** an empty StampIndices
 /// **When** accessors are called
 /// **Then** it reports empty with no entries
+///
+/// **Characterization**
+/// - Empty StampIndices: len 0, is_empty, empty slice and vec.
+/// Tags: [contract,models,boundary]
 #[test]
 fn stamp_indices_empty() {
     // Given: an empty StampIndices
@@ -276,6 +328,10 @@ fn stamp_indices_empty() {
 /// **Given** three entries for a capacity-2 Triples
 /// **When** Triples::new() is called
 /// **Then** it panics with the capacity message
+///
+/// **Characterization**
+/// - Capacity overflow panics with the documented message.
+/// Tags: [contract,models,boundary]
 #[test]
 #[should_panic(expected = "Initial data length exceeds the capacity N")]
 fn triples_new_panics_when_capacity_exceeded() {
@@ -287,6 +343,10 @@ fn triples_new_panics_when_capacity_exceeded() {
 /// **Given** three entries for a capacity-2 StampIndices
 /// **When** StampIndices::new() is called
 /// **Then** it panics with the capacity message
+///
+/// **Characterization**
+/// - Capacity overflow panics with the documented message.
+/// Tags: [contract,models,boundary]
 #[test]
 #[should_panic(expected = "Initial data length exceeds the capacity N")]
 fn stamp_indices_new_panics_when_capacity_exceeded() {

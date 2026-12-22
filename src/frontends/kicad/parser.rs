@@ -153,7 +153,7 @@ impl KicadFrontend {
             return None;
         }
         let pin_number = pin_parts[0].as_str().trim_matches('"').to_string();
-        Self::find_inner_str(&pin_parts, Rule::net).map(|net_name| (pin_number, net_name))
+        Self::find_inner_str(&pin_parts, Rule::net_pin).map(|net_name| (pin_number, net_name))
     }
 
     pub(super) fn extract_pins(&self, children: &[Pair<Rule>]) -> HashMap<String, String> {
@@ -378,10 +378,18 @@ impl KicadFrontend {
     }
 
     pub(super) fn parse_no_connect_pin(child: &Pair<Rule>) -> Option<(String, String)> {
-        let inner_children: Vec<_> = child.clone().into_inner().collect();
-        let component_ref = Self::find_inner_str(&inner_children, Rule::comp_ref);
-        let pin = Self::find_inner_str(&inner_children, Rule::pin);
-        component_ref.zip(pin)
+        // The grammar produces two plain STRING children, in order:
+        // (pin (ref "REF") (pin "NUM")).
+        let mut strings = child
+            .clone()
+            .into_inner()
+            .filter(|inner| inner.as_rule() == Rule::STRING);
+        let component_ref = strings.next()?;
+        let pin = strings.next()?;
+        Some((
+            component_ref.as_str().trim_matches('"').to_string(),
+            pin.as_str().trim_matches('"').to_string(),
+        ))
     }
 
     pub(super) fn parse_spice_command(directive: &str) -> Result<SimulationCommand, FrontendError> {

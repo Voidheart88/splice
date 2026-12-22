@@ -16,6 +16,11 @@ use crate::sim::PreparedSimulation;
 /// **Mutation coverage**
 /// - `src/sim/mod.rs` — `Simulator::generate_initial_guess`
 ///   (kills VSource guess logic; verifies voltage polarity assignment)
+///
+/// **Characterization**
+/// - Pins the current heuristic polarity (node1 = -5 V) and index layout; the
+///   doc block claims the opposite sign, so the oracle is implementation-coupled.
+/// Tags: [mirror,newton,fragile]
 #[test]
 fn test_generate_initial_guess_vsource() {
     // Given: circuit with VSource
@@ -81,6 +86,11 @@ fn test_generate_initial_guess_vsource() {
 /// **Mutation coverage**
 /// - `src/sim/mod.rs` — `Simulator::generate_initial_guess`
 ///   (kills Diode guess logic; verifies DIO_GUESS distribution)
+///
+/// **Characterization**
+/// - Asserts the anode guess equals the hardcoded 0.4 V heuristic; mirrors the
+///   production constant rather than independent domain truth.
+/// Tags: [mirror,newton]
 #[test]
 fn test_generate_initial_guess_diode() {
     // Given: circuit with Diode
@@ -153,6 +163,11 @@ fn test_generate_initial_guess_diode() {
 /// **Mutation coverage**
 /// - `src/sim/mod.rs` — `Simulator::generate_initial_guess`
 ///   (kills BJT guess logic; verifies Vbe≈0.7V assumption pattern)
+///
+/// **Characterization**
+/// - Asserts base=0.4 V and emitter/collector=0 for the heuristic; the 0.7 V
+///   claim in the doc block is not what is checked.
+/// Tags: [mirror,newton,fragile]
 #[test]
 fn test_generate_initial_guess_bjt() {
     // Given: circuit with BJT only (no VSource to isolate BJT contribution)
@@ -212,6 +227,11 @@ fn test_generate_initial_guess_bjt() {
 /// **Mutation coverage**
 /// - `src/sim/mod.rs` — `Simulator::guess_vsource`
 ///   (kills arithmetic negation; verifies polarity assignment)
+///
+/// **Characterization**
+/// - Unit-level check of the sign convention (node0=+12, node1=-12); it
+///   re-implements the same arithmetic as production, not an external reference.
+/// Tags: [mirror,newton]
 #[test]
 fn test_guess_vsource_value() {
     // Given: VSourceBundle with known value
@@ -255,6 +275,11 @@ fn test_guess_vsource_value() {
 /// **Mutation coverage**
 /// - `src/sim/mod.rs` — `Simulator::guess_diode`
 ///   (kills DIO_GUESS/2 arithmetic; verifies symmetric voltage split)
+///
+/// **Characterization**
+/// - Recomputes DIO_GUESS/2 inside the test and checks both nodes; mirrors the
+///   production split rather than an independent reference.
+/// Tags: [mirror,newton]
 #[test]
 fn test_guess_diode_voltage_both_nodes() {
     // Given: DiodeBundle with both anode and cathode
@@ -291,6 +316,11 @@ fn test_guess_diode_voltage_both_nodes() {
 /// **Mutation coverage**
 /// - `src/sim/mod.rs` — `Simulator::guess_diode`
 ///   (kills anode-only branch; verifies full DIO_GUESS assignment)
+///
+/// **Characterization**
+/// - Checks the anode-only arm returns the full 0.4 V constant; mirrors the
+///   branch's production value with no independent oracle.
+/// Tags: [mirror,newton]
 #[test]
 fn test_guess_diode_voltage_anode_only() {
     // Given: DiodeBundle with only anode connected
@@ -325,6 +355,11 @@ fn test_guess_diode_voltage_anode_only() {
 /// **Mutation coverage**
 /// - `src/sim/mod.rs` — `Simulator::guess_diode`
 ///   (kills cathode-only branch; verifies negative half DIO_GUESS)
+///
+/// **Characterization**
+/// - Checks the cathode-only arm returns -0.2 V; mirrors the branch's
+///   production value with no independent oracle.
+/// Tags: [mirror,newton]
 #[test]
 fn test_guess_diode_voltage_cathode_only() {
     // Given: DiodeBundle with only cathode connected

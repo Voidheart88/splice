@@ -31,6 +31,11 @@ fn capacitor() -> Element {
 /// **Given** a resistor, capacitor, inductor, voltage source, diode and BJT
 /// **When** `model_kind()` is called
 /// **Then** each reports the capabilities of its stamps
+///
+/// **Characterization**
+/// - Pins the capability table for six element families against literal kinds;
+///   catches a wrong Nonlinear/Reactive classification per stamp family.
+/// Tags: [contract,models]
 #[test]
 fn test_model_kind_table() {
     // Given: one element per family
@@ -85,6 +90,11 @@ fn test_model_kind_table() {
 /// **Given** a capacitor, which stamps companion entries
 /// **When** it is validated as `Linear` and as `LinearReactive`
 /// **Then** the first is a `ModelKindMismatch` error and the second is accepted
+///
+/// **Characterization**
+/// - Checks both sides of the validation rule: a reactive stamp rejected as
+///   Linear and accepted as LinearReactive; catches a permissive or inverted check.
+/// Tags: [contract,models,boundary]
 #[test]
 fn test_validate_model_kind_rejects_missing_reactive() {
     // Given: a capacitor
@@ -110,6 +120,11 @@ fn test_validate_model_kind_rejects_missing_reactive() {
 /// **Given** a netlist with a resistor, a capacitor and a diode
 /// **When** the simulator is built
 /// **Then** every element has its resolved kind
+///
+/// **Characterization**
+/// - End-to-end parse-and-resolve check with a per-element kind vector; assumes
+///   netlist element order (index 0..3), so it is coupled to frontend ordering.
+/// Tags: [contract,pipeline,fragile]
 #[test]
 fn test_resolution_fills_kinds() {
     // Given: a mixed netlist

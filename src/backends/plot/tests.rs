@@ -6,6 +6,10 @@ use crate::backends::pipeline::{OutputData, OutputVariable};
 /// **Given** custom output directory and prefix strings
 /// **When** PlotBackend::new() is called with these parameters
 /// **Then** the backend should store them correctly
+///
+/// **Characterization**
+/// - Constructor stores the given output dir and prefix.
+/// Tags: [contract,backend]
 #[test]
 fn test_plot_backend_creation() {
     // Given: custom output directory and prefix strings
@@ -21,6 +25,10 @@ fn test_plot_backend_creation() {
 /// **Given** no explicit parameters
 /// **When** PlotBackend::default() is called
 /// **Then** default values should be used
+///
+/// **Characterization**
+/// - Asserts the documented default directory and prefix.
+/// Tags: [contract,backend]
 #[test]
 fn test_plot_backend_default() {
     // Given: no explicit parameters
@@ -36,6 +44,10 @@ fn test_plot_backend_default() {
 /// **Given** a PlotBackend and empty OP OutputData
 /// **When** output_data() is called with empty data
 /// **Then** it should succeed (no-op for empty data)
+///
+/// **Characterization**
+/// - Empty OP data must be accepted as a no-op; boundary case for output_data.
+/// Tags: [contract,backend,boundary]
 #[test]
 fn test_op_data_empty() {
     // Given: a PlotBackend and empty OP OutputData
@@ -52,6 +64,10 @@ fn test_op_data_empty() {
 /// **Given** a PlotBackend and DC OutputData without metadata
 /// **When** output_data() is called
 /// **Then** it should return an error
+///
+/// **Characterization**
+/// - DC data without metadata must error; checks the rule, not the error kind.
+/// Tags: [contract,backend,boundary]
 #[test]
 fn test_dc_data_missing_metadata() {
     // Given: a PlotBackend and DC OutputData without metadata
@@ -72,6 +88,10 @@ fn test_dc_data_missing_metadata() {
 /// **Given** a PlotBackend and AC OutputData without metadata
 /// **When** output_data() is called
 /// **Then** it should return an error
+///
+/// **Characterization**
+/// - AC data without metadata must error; checks the rule, not the error kind.
+/// Tags: [contract,backend,boundary]
 #[test]
 fn test_ac_data_missing_metadata() {
     // Given: a PlotBackend and AC OutputData without metadata
@@ -92,6 +112,10 @@ fn test_ac_data_missing_metadata() {
 /// **Given** a PlotBackend and TRAN OutputData without metadata
 /// **When** output_data() is called
 /// **Then** it should return an error
+///
+/// **Characterization**
+/// - TRAN data without metadata must error; checks the rule, not the error kind.
+/// Tags: [contract,backend,boundary]
 #[test]
 fn test_tran_data_missing_metadata() {
     // Given: a PlotBackend and TRAN OutputData without metadata
@@ -112,6 +136,10 @@ fn test_tran_data_missing_metadata() {
 /// **Given** a PlotBackend and OutputData with unknown analysis type
 /// **When** output_data() is called
 /// **Then** it should return an error
+///
+/// **Characterization**
+/// - Unknown analysis type must error instead of being plotted.
+/// Tags: [contract,backend,boundary]
 #[test]
 fn test_unknown_analysis_type() {
     // Given: a PlotBackend and OutputData with unknown analysis type

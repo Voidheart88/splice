@@ -41,6 +41,11 @@ fn simulate(simulation: Simulation) -> SimulationResults {
 ///
 /// One test runs the whole corpus: a broken netlist fails with its path in
 /// the message.
+///
+/// **Characterization**
+/// - Runs every corpus netlist end-to-end and requires at least one result;
+/// - a failure names the file. Broad but shallow.
+/// Tags: [contract,integration]
 #[test]
 fn test_netlist_corpus_end_to_end() {
     let files = cir_files("spice");
@@ -67,6 +72,11 @@ fn test_netlist_corpus_end_to_end() {
 /// **Then** it fails today - this test starts failing once a bug is fixed,
 /// forcing the file to be moved back into the corpus. An empty folder means
 /// every documented failure was fixed.
+///
+/// **Characterization**
+/// - Pins documented failures: each known-failing netlist must still error;
+/// - it starts failing when a bug is fixed, as intended.
+/// Tags: [regression,integration]
 #[test]
 #[ignore = "known bugs: run with --ignored to see the documented failures"]
 fn test_known_failing_netlists() {
@@ -98,6 +108,10 @@ fn test_known_failing_netlists() {
 ///
 /// The ngspice frontend has its own parser, so it gets its own end-to-end
 /// test instead of sharing the SPICE corpus test.
+///
+/// **Characterization**
+/// - ngspice dialect decks (inline plus corpus) must parse and yield at least one result.
+/// Tags: [contract,integration]
 #[test]
 fn test_ngspice_frontend_end_to_end() {
     const RC_DECK: &str = "\

@@ -11,6 +11,10 @@ use crate::models::resistor::ResistorBundle;
 /// **Given** a vector of elements with unique names
 /// **When** validate_unique_elements() is called
 /// **Then** it should return Ok
+///
+/// **Characterization**
+/// - Positive case: unique names must be accepted.
+/// Tags: [contract,frontend]
 #[test]
 fn test_validate_unique_elements() {
     // Given: a vector of elements with unique names
@@ -29,6 +33,10 @@ fn test_validate_unique_elements() {
 /// **Given** a vector of elements with duplicate names
 /// **When** validate_unique_elements() is called
 /// **Then** it should return Err
+///
+/// **Characterization**
+/// - Negative case: a duplicate name must be rejected; pairs with the positive test.
+/// Tags: [contract,frontend]
 #[test]
 fn test_validate_duplicate_elements() {
     // Given: a vector of elements with duplicate names

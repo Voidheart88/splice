@@ -58,3 +58,6 @@ impl ProcessSpiceElement for Mos0Bundle {
         Ok(Element::Mos0(mosfet))
     }
 }
+
+#[cfg(test)]
+mod tests;

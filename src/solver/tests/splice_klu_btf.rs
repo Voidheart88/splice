@@ -34,6 +34,10 @@ fn is_permutation(perm: &[usize]) -> bool {
 }
 
 /// [BTF] A diagonal matrix splits into one block per variable
+///
+/// **Characterization**
+/// - Diagonal: one block per variable, block-upper property, both permutations.
+/// Tags: [invariant,solver]
 #[test]
 fn test_btf_diagonal_matrix() {
     // Given: a 5x5 diagonal pattern
@@ -49,6 +53,10 @@ fn test_btf_diagonal_matrix() {
 }
 
 /// [BTF] A dense matrix stays one block
+///
+/// **Characterization**
+/// - Dense matrix is irreducible: one block spanning all four.
+/// Tags: [contract,solver]
 #[test]
 fn test_btf_dense_matrix() {
     // Given: a fully dense 4x4 pattern
@@ -63,6 +71,10 @@ fn test_btf_dense_matrix() {
 }
 
 /// [BTF] A block upper triangular matrix keeps its blocks
+///
+/// **Characterization**
+/// - Block-upper input stays block upper after permutation; at least two blocks.
+/// Tags: [invariant,solver]
 #[test]
 fn test_btf_block_upper_triangular() {
     // Given: [[A, B], [0, C]] - two dense 2x2 diagonal blocks and a
@@ -84,6 +96,10 @@ fn test_btf_block_upper_triangular() {
 }
 
 /// [BTF] Disconnected sub-circuits permute to separate blocks
+///
+/// **Characterization**
+/// - Two disconnected groups give exactly two blocks, permuted block-upper.
+/// Tags: [invariant,solver]
 #[test]
 fn test_btf_disconnected_groups() {
     // Given: two disconnected conductor groups (0-1-2 and 3-4) in the
@@ -107,6 +123,10 @@ fn test_btf_disconnected_groups() {
 }
 
 /// [BTF] A structurally singular pattern falls back to one block
+///
+/// **Characterization**
+/// - Structurally singular pattern falls back to identity permutations and one block.
+/// Tags: [contract,solver,boundary]
 #[test]
 fn test_btf_singular_pattern() {
     // Given: a pattern with an empty column

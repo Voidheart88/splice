@@ -259,3 +259,6 @@ impl Mos0Bundle {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

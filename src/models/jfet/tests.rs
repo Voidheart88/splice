@@ -40,6 +40,10 @@ fn create_test_jfet(channel: ChannelType) -> Jfet0Bundle {
 /// **Given** an N-JFET with Vd=0, Vg=-3 (below Vto) and Vs=0
 /// **When** `pairs()` is evaluated
 /// **Then** the drain current is ~0 (only the gate diode may conduct)
+///
+/// **Characterization**
+/// - Cutoff region: drain current below 1e-12 for Vg below Vto.
+/// Tags: [contract,models,numerical]
 #[test]
 fn test_njf_cutoff() {
     let jfet = create_test_jfet(ChannelType::NChannel);
@@ -66,6 +70,10 @@ fn test_njf_cutoff() {
 /// **Given** an N-JFET with Vd=0.5, Vg=0 and Vs=0
 /// **When** `pairs()` is evaluated
 /// **Then** the drain current is significant
+///
+/// **Characterization**
+/// - Triode bias must carry a significant drain current.
+/// Tags: [contract,models,numerical]
 #[test]
 fn test_njf_triode() {
     let jfet = create_test_jfet(ChannelType::NChannel);
@@ -88,6 +96,10 @@ fn test_njf_triode() {
 /// **Given** an N-JFET with Vd=5, Vg=0 and Vs=0
 /// **When** `pairs()` is evaluated
 /// **Then** the drain current is significant
+///
+/// **Characterization**
+/// - Saturation bias must carry a significant drain current.
+/// Tags: [contract,models,numerical]
 #[test]
 fn test_njf_saturation() {
     let jfet = create_test_jfet(ChannelType::NChannel);
@@ -111,6 +123,10 @@ fn test_njf_saturation() {
 /// **When** `pairs()` is evaluated
 /// **Then** the drain current is ~0 - the channel is cut off and only the
 /// gate-source diode conducts (on the gate row)
+///
+/// **Characterization**
+/// - P-channel cutoff above Vto: drain current below 1e-11.
+/// Tags: [contract,models,numerical]
 #[test]
 fn test_pjf_cutoff() {
     let mut jfet = create_test_jfet(ChannelType::PChannel);
@@ -141,6 +157,10 @@ fn test_pjf_cutoff() {
 /// **Given** a P-JFET with Vto=2, Vd=-0.5, Vg=0 and Vs=0
 /// **When** `pairs()` is evaluated
 /// **Then** the (negative) drain current is significant
+///
+/// **Characterization**
+/// - P-channel triode: significant and negative drain current.
+/// Tags: [contract,models,numerical]
 #[test]
 fn test_pjf_triode() {
     let mut jfet = create_test_jfet(ChannelType::PChannel);
@@ -166,6 +186,10 @@ fn test_pjf_triode() {
 /// **Given** an N-JFET biased at Vd=0.5, Vg=0, Vs=0
 /// **When** `triples()` is evaluated
 /// **Then** the stamp set is non-empty and every diagonal entry is positive
+///
+/// **Characterization**
+/// - Stamp set non-empty and every diagonal non-negative; a stability property, not exact values.
+/// Tags: [invariant,models]
 #[test]
 fn test_jfet_conductances() {
     let jfet = create_test_jfet(ChannelType::NChannel);
@@ -191,6 +215,10 @@ fn test_jfet_conductances() {
 /// **Given** a JFET with model name NJF and a registry entry beta=2e-4, vto=-1.5
 /// **When** `resolve_model()` is called
 /// **Then** the bundle carries the model's beta and vto
+///
+/// **Characterization**
+/// - Resolved model params override beta/vto while the channel stays N.
+/// Tags: [contract,models]
 #[test]
 fn test_jfet_model_resolution() {
     use crate::frontends::spice::{ModelParams, ModelType};
@@ -223,6 +251,10 @@ fn test_jfet_model_resolution() {
 /// **Given** a JFET with model name PJF and a registry entry beta=1e-4, vto=2
 /// **When** `resolve_model()` is called
 /// **Then** the bundle carries the model's beta and vto
+///
+/// **Characterization**
+/// - A PFET model card flips the channel to P and applies vto.
+/// Tags: [contract,models]
 #[test]
 fn test_pjf_model_resolution() {
     use crate::frontends::spice::{ModelParams, ModelType};
@@ -254,6 +286,10 @@ fn test_pjf_model_resolution() {
 /// **Given** an N-JFET with AC parameters gm=2mS, gds=10uS and a gate-source conductance
 /// **When** `ac_triples()` is called
 /// **Then** the stamp carries the transconductance and the junction conductances
+///
+/// **Characterization**
+/// - Exact gm/gds and jwC entries for known AC parameters.
+/// Tags: [contract,models,numerical]
 #[test]
 fn test_jfet0_ac_triples() {
     // Given: an N-JFET in AC mode (nodes d=0, g=1, s=2)
@@ -317,6 +353,10 @@ fn test_jfet0_ac_triples() {
 /// the Newton residual `F(x) = A(x)*x - b(x)`
 /// **Then** every entry agrees within tolerance - the Jacobian is the exact
 /// derivative of the residual the Newton loop minimises
+///
+/// **Characterization**
+/// - Strong oracle: analytic Jacobian vs central differences of the Newton residual.
+/// Tags: [invariant,models,numerical]
 #[test]
 fn test_jfet_jacobian_matches_numeric_derivative() {
     // Given: an N-JFET at a triode bias point (Vd, Vg, Vs)
@@ -388,6 +428,10 @@ fn assert_entry(row: usize, col: usize, analytic: Numeric, numeric_value: Numeri
 /// iterate equal to it and once with a 0.5 V previous iterate
 /// **When** the nonlinear stamps are produced
 /// **Then** the limited evaluation differs from the unlimited one
+///
+/// **Characterization**
+/// - Limiting must change the Jacobian when the previous iterate is far; only difference, not correctness, is checked.
+/// Tags: [invariant,models,boundary]
 #[test]
 fn test_jfet0_pnjlim_engages() {
     // Given: a JFET (d=0, g=1, s=2) and two previous-iterate references

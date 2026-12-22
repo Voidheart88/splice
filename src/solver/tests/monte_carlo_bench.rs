@@ -269,6 +269,10 @@ fn print_failure(failure: &Failure) {
 /// **When** every circuit runs through the full pipeline with each solver
 /// **Then** the times, the winner per circuit and every failure are printed
 /// and appended to the report CSVs
+///
+/// **Characterization**
+/// - Ignored benchmark: prints timings and writes CSVs; no assertion, so it cannot fail.
+/// Tags: [resource,solver,needs-oracle]
 #[test]
 #[ignore = "manual benchmark - run with --release --ignored --nocapture"]
 fn monte_carlo_bench() {

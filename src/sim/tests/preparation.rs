@@ -27,6 +27,11 @@ fn empty_simulation(options: Vec<SimulationOption>) -> Simulation {
 /// **Mutation coverage**
 /// - `src/sim/preparation.rs` - `apply_autotune_if_requested`
 ///   (kills mutants that drop the `requested` check or add suggestions unconditionally)
+///
+/// **Characterization**
+/// - Asserts preparation of an empty simulation adds no options; catches
+///   suggestions being injected when autotune was not requested.
+/// Tags: [contract,pipeline]
 #[test]
 fn test_prepare_simulation_without_autotune() {
     // Given: empty simulation
@@ -49,6 +54,11 @@ fn test_prepare_simulation_without_autotune() {
 /// **Mutation coverage**
 /// - `src/sim/preparation.rs` - `apply_autotune_if_requested`
 ///   (kills mutants in the retain of `AutoTune` and the prepend of suggestions)
+///
+/// **Characterization**
+/// - Asserts autotune both adds suggestions and strips itself; catches a
+///   dropped retain or an early return before suggestions are prepended.
+/// Tags: [contract,pipeline]
 #[test]
 fn test_prepare_simulation_with_autotune() {
     // Given: empty simulation requesting autotune
@@ -78,6 +88,11 @@ fn test_prepare_simulation_with_autotune() {
 /// **Mutation coverage**
 /// - `src/sim/preparation.rs` - `apply_autotune_if_requested`
 ///   (kills mutants that append the suggestions instead of prepending them)
+///
+/// **Characterization**
+/// - Checks ordering semantics: the explicit method must be the last one, so
+///   appended (not prepended) suggestions would fail; does not check values.
+/// Tags: [contract,pipeline]
 #[test]
 fn test_explicit_options_win_over_autotune() {
     // Given: autotune requested plus an explicit integration method

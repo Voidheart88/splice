@@ -301,3 +301,6 @@ impl FaerSparseSolver {
         self.a_mat.len()
     }
 }
+
+#[cfg(test)]
+mod tests;

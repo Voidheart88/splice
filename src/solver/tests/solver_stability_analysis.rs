@@ -579,6 +579,10 @@ fn save_analysis_results(
 /// **Given** default stability analysis configuration
 /// **When** the test runs stability analysis on all solvers
 /// **Then** results should be saved and summary printed
+///
+/// **Characterization**
+/// - Ignored analysis run: only the file save must succeed; solver success rates are printed, not asserted.
+/// Tags: [resource,solver,needs-oracle]
 #[test]
 #[ignore = "Performance test - run manually"]
 fn solver_stability_analysis_v2() {

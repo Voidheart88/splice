@@ -18,6 +18,10 @@ fn be(delta_t: Numeric) -> CompanionCoeffs {
 /// **Mutation coverage**
 /// - `src/models/inductor.rs` — `InductorBundle::triples`
 ///   (kills literal substitutions; tests conductance sign and magnitude)
+///
+/// **Characterization**
+/// - Name and inductance value from the constructor.
+/// Tags: [contract,models]
 #[test]
 fn test_new_inductor_bundle() {
     // Given: an inductor bundle with name "InductorBundle1", two nodes, and inductance 5.0H
@@ -40,6 +44,10 @@ fn test_new_inductor_bundle() {
 /// **Mutation coverage**
 /// - `src/models/inductor.rs` — `InductorBundle::triples`
 ///   (kills literal substitutions; tests conductance sign and magnitude)
+///
+/// **Characterization**
+/// - Only the name is asserted - a strict subset of test_new_inductor_bundle.
+/// Tags: [contract,models,fragile]
 #[test]
 fn test_name() {
     // Given: an inductor bundle with name "InductorBundle2" and zero inductance
@@ -61,6 +69,11 @@ fn test_name() {
 /// **Mutation coverage**
 /// - `src/models/inductor.rs` — `InductorBundle::triples`
 ///   (kills literal substitutions; tests conductance sign and magnitude)
+///
+/// **Characterization**
+/// - DC stamp uses DEFAULT_CONDUCTANCE on the diagonal and its negation
+/// - off-diagonal; the oracle is the production constant.
+/// Tags: [contract,models]
 #[test]
 fn test_triples_both_nodes() {
     // Given: an inductor with both nodes connected and inductance 1.0H
@@ -85,6 +98,10 @@ fn test_triples_both_nodes() {
 /// **Given** an inductor with only node1 connected and inductance 1.0H
 /// **When** the DC triples matrix is generated
 /// **Then** it contains 1 entry with default conductance
+///
+/// **Characterization**
+/// - One connected node: one entry with the default conductance.
+/// Tags: [contract,models,boundary]
 #[test]
 fn test_triples_node0_none() {
     // Given: an inductor with only node1 connected and inductance 1.0H
@@ -104,6 +121,10 @@ fn test_triples_node0_none() {
 /// **Given** an inductor with only node0 connected and inductance 1.0H
 /// **When** the DC triples matrix is generated
 /// **Then** it contains 1 entry with default conductance
+///
+/// **Characterization**
+/// - One connected node: one entry with the default conductance.
+/// Tags: [contract,models,boundary]
 #[test]
 fn test_triples_node1_none() {
     // Given: an inductor with only node0 connected and inductance 1.0H
@@ -123,6 +144,10 @@ fn test_triples_node1_none() {
 /// **Given** an inductor with both nodes connected, inductance 2.0H, at frequency 50Hz
 /// **When** the AC triples matrix is generated
 /// **Then** it contains 4 entries with imaginary admittance values (-j/ωL)
+///
+/// **Characterization**
+/// - Exact -j/(wL) imaginary admittance at 50 Hz.
+/// Tags: [contract,models,numerical]
 #[test]
 fn test_ac_triples_both_nodes() {
     // Given: an inductor with both nodes connected, inductance 2.0H, at frequency 50Hz
@@ -150,6 +175,10 @@ fn test_ac_triples_both_nodes() {
 /// **Given** an inductor with only node1 connected, inductance 2.0H, at frequency 50Hz
 /// **When** the AC triples matrix is generated
 /// **Then** it contains 1 entry with imaginary admittance value
+///
+/// **Characterization**
+/// - One connected node: exact imaginary admittance.
+/// Tags: [contract,models,numerical]
 #[test]
 fn test_ac_triples_node0_none() {
     // Given: an inductor with only node1 connected, inductance 2.0H, at frequency 50Hz
@@ -172,6 +201,10 @@ fn test_ac_triples_node0_none() {
 /// **Given** an inductor with only node0 connected, inductance 2.0H, at frequency 50Hz
 /// **When** the AC triples matrix is generated
 /// **Then** it contains 1 entry with imaginary admittance value
+///
+/// **Characterization**
+/// - One connected node: exact imaginary admittance.
+/// Tags: [contract,models,numerical]
 #[test]
 fn test_ac_triples_node1_none() {
     // Given: an inductor with only node0 connected, inductance 2.0H, at frequency 50Hz
@@ -194,6 +227,10 @@ fn test_ac_triples_node1_none() {
 /// **Given** an inductor with both nodes connected at indices 0 and 1
 /// **When** the triple index is generated
 /// **Then** it contains 4 entries mapping to matrix positions
+///
+/// **Characterization**
+/// - Exact 4 index positions of the 2x2 stamp.
+/// Tags: [contract,models]
 #[test]
 fn test_stamp_indices_both_nodes() {
     // Given: an inductor with both nodes connected at indices 0 and 1
@@ -218,6 +255,10 @@ fn test_stamp_indices_both_nodes() {
 /// **Given** an inductor with only node1 connected
 /// **When** the triple index is generated
 /// **Then** it contains 1 entry for the connected node
+///
+/// **Characterization**
+/// - One connected node: one index position.
+/// Tags: [contract,models,boundary]
 #[test]
 fn test_stamp_indices_node0_none() {
     // Given: an inductor with only node1 connected
@@ -238,6 +279,10 @@ fn test_stamp_indices_node0_none() {
 /// **Given** an inductor with only node0 connected
 /// **When** the triple index is generated
 /// **Then** it contains 1 entry for the connected node
+///
+/// **Characterization**
+/// - One connected node: one index position.
+/// Tags: [contract,models,boundary]
 #[test]
 fn test_stamp_indices_node1_none() {
     // Given: an inductor with only node0 connected
@@ -258,6 +303,10 @@ fn test_stamp_indices_node1_none() {
 /// **Given** an inductor with no nodes connected
 /// **When** the triple index is generated
 /// **Then** it returns None (no matrix entries)
+///
+/// **Characterization**
+/// - No nodes means no stamp indices.
+/// Tags: [contract,models,boundary]
 #[test]
 fn test_stamp_indices_both_none() {
     // Given: an inductor with no nodes connected
@@ -273,6 +322,10 @@ fn test_stamp_indices_both_none() {
 /// **Given** an inductor with both nodes connected, inductance 2.0H, and time step 0.01s
 /// **When** the transient triples matrix is generated (trapezoidal: 2*Δt/L = 0.01S)
 /// **Then** it contains 4 entries with conductance values (2*Δt/L = 0.01S)
+///
+/// **Characterization**
+/// - Backward Euler conductance dt/L = 0.005 S on the full stamp.
+/// Tags: [contract,models,numerical]
 #[test]
 fn test_transient_triples_both_nodes() {
     // Given: an inductor with both nodes connected, inductance 2.0H, and time step 0.01s
@@ -299,6 +352,10 @@ fn test_transient_triples_both_nodes() {
 /// **Given** an inductor with only node1 connected, inductance 2.0H, and time step 0.01s
 /// **When** the transient triples matrix is generated (trapezoidal: 2*Δt/L)
 /// **Then** it contains 1 entry with conductance value (2*Δt/L)
+///
+/// **Characterization**
+/// - One connected node: dt/L.
+/// Tags: [contract,models,numerical]
 #[test]
 fn test_transient_triples_node0_none() {
     // Given: an inductor with only node1 connected, inductance 2.0H, and time step 0.01s
@@ -320,6 +377,10 @@ fn test_transient_triples_node0_none() {
 /// **Given** an inductor with only node0 connected, inductance 2.0H, and time step 0.01s
 /// **When** the transient triples matrix is generated (trapezoidal: 2*Δt/L)
 /// **Then** it contains 1 entry with conductance value (2*Δt/L)
+///
+/// **Characterization**
+/// - One connected node: dt/L.
+/// Tags: [contract,models,numerical]
 #[test]
 fn test_transient_triples_node1_none() {
     // Given: an inductor with only node0 connected, inductance 2.0H, and time step 0.01s
@@ -341,6 +402,10 @@ fn test_transient_triples_node1_none() {
 /// **Given** an inductor with zero inductance and time step 0.01s
 /// **When** the transient triples matrix is generated
 /// **Then** all entries are infinite (short circuit)
+///
+/// **Characterization**
+/// - Zero inductance yields infinite conductance entries (short circuit).
+/// Tags: [contract,models,boundary]
 #[test]
 fn test_transient_triples_zero_inductance() {
     // Given: an inductor with zero inductance and time step 0.01s
@@ -366,6 +431,10 @@ fn test_transient_triples_zero_inductance() {
 /// **Given** an inductor with inductance 1.0H and large time step 100s
 /// **When** the transient triples matrix is generated (trapezoidal: 2*Δt/L)
 /// **Then** conductance is large (2*Δt/L = 200S)
+///
+/// **Characterization**
+/// - Large dt gives dt/L = 100 S; checks scaling.
+/// Tags: [contract,models,numerical]
 #[test]
 fn test_transient_triples_large_delta_t() {
     // Given: an inductor with inductance 1.0H and large time step 100s
@@ -392,6 +461,10 @@ fn test_transient_triples_large_delta_t() {
 /// **Given** an inductor with both nodes connected, inductance 2.0H, previous current 0.5A, and time step 0.01s
 /// **When** the transient pairs (RHS contributions) are generated
 /// **Then** it contains 2 entries with -I_prev and +I_prev values
+///
+/// **Characterization**
+/// - RHS pairs are -I_prev and +I_prev.
+/// Tags: [contract,models,numerical]
 #[test]
 fn test_transient_pairs_both_nodes() {
     // Given: an inductor with both nodes connected, inductance 2.0H, previous current 0.5A, and time step 0.01s
@@ -420,6 +493,10 @@ fn test_transient_pairs_both_nodes() {
 /// **Given** an inductor with only node1 connected, previous current 0.3A, and time step 0.01s
 /// **When** the transient pairs (RHS contributions) are generated
 /// **Then** it contains 1 entry with +I_prev value (grounded side)
+///
+/// **Characterization**
+/// - Grounded node0 side: +I_prev.
+/// Tags: [contract,models,numerical]
 #[test]
 fn test_transient_pairs_node0_none() {
     // Given: an inductor with only node1 connected, previous current 0.3A, and time step 0.01s
@@ -445,6 +522,10 @@ fn test_transient_pairs_node0_none() {
 /// **Given** an inductor with only node0 connected, previous current 0.2A, and time step 0.01s
 /// **When** the transient pairs (RHS contributions) are generated
 /// **Then** it contains 1 entry with -I_prev value
+///
+/// **Characterization**
+/// - Grounded node1 side: -I_prev.
+/// Tags: [contract,models,numerical]
 #[test]
 fn test_transient_pairs_node1_none() {
     // Given: an inductor with only node0 connected, previous current 0.2A, and time step 0.01s
@@ -470,6 +551,10 @@ fn test_transient_pairs_node1_none() {
 /// **Given** a newly created inductor bundle
 /// **When** the previous current is queried
 /// **Then** it is initialized to 0A
+///
+/// **Characterization**
+/// - Previous current starts at zero.
+/// Tags: [contract,models]
 #[test]
 fn test_previous_current_initialization() {
     // Given: a newly created inductor bundle
@@ -488,6 +573,10 @@ fn test_previous_current_initialization() {
 /// **Given** an inductor bundle with initial previous current
 /// **When** the previous current is updated to new values
 /// **Then** the stored previous current reflects the updates
+///
+/// **Characterization**
+/// - Previous current round-trips through update/query.
+/// Tags: [contract,models]
 #[test]
 fn test_update_previous_current() {
     // Given: an inductor bundle with initial previous current

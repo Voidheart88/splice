@@ -10,6 +10,10 @@ use super::*;
 /// **Mutation coverage**
 /// - `src/models/isource_step.rs` — `ISourceStepBundle::new`
 ///   (kills literal substitutions; tests constructor return paths)
+///
+/// **Characterization**
+/// - Only the name is asserted; parameters are unchecked.
+/// Tags: [contract,models,fragile]
 #[test]
 fn test_isource_step_creation() {
     // Given: a step current source with initial=0A, final=1A, delay=5s
@@ -28,6 +32,10 @@ fn test_isource_step_creation() {
 /// **Mutation coverage**
 /// - `src/models/isource_step.rs` — `ISourceStepBundle::pairs`
 ///   (kills literal substitutions; tests pairs generation)
+///
+/// **Characterization**
+/// - Catches wrong initial-value KCL entries; exact (-2, +2) oracle.
+/// Tags: [contract,models,numerical]
 #[test]
 fn test_isource_step_pairs() {
     use crate::models::Unit;
@@ -70,6 +78,11 @@ fn test_isource_step_pairs() {
 /// **Mutation coverage**
 /// - `src/models/isource_step.rs` — `ISourceStepBundle::current_at_time`
 ///   (kills literal substitutions; tests current at time paths)
+///
+/// **Characterization**
+/// - Catches a wrong delay boundary; probes before, exactly at and
+///   after the delay with exact equality.
+/// Tags: [contract,models,boundary]
 #[test]
 fn test_isource_step_current_at_time() {
     // Given: a step current source with initial=1A, final=5A, delay=10s

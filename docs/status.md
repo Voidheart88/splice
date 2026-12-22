@@ -40,7 +40,8 @@ high-performance simulation of analog and mixed-signal circuits.
 
 | Metric | Value |
 |--------|-------|
-| Tests | 897 unit + 1 integration + 11 doc tests passing (7 ignored known failures/perf) |
+| Tests | 941 unit (931 passing + 10 ignored manual/perf) + 1 integration + 11 doc tests |
+| Line coverage | 80.87% (`cargo llvm-cov`, 2026-12-21; target 90%) |
 | Element variants | 26 `Element` variants |
 | Frontends | 4 (SPICE, ngspice, KiCad, YAML/JSON) |
 | Solver backends | 5 (Splice, Faer, FaerSparse, Nalgebra, RSparse) |

@@ -14,6 +14,11 @@ use crate::spot::{ComplexNumeric, Numeric};
 /// **Given** default ArmijoParameters construction
 /// **When** parameter values are queried
 /// **Then** beta=0.2, rho=0.6, alpha_min=1e-8, max_backtrack=20
+///
+/// **Characterization**
+/// - Catches changed line-search defaults; the oracle is literal tuning
+///   constants, so it is coupled to the current parameter choice.
+/// Tags: [contract,newton,boundary]
 #[test]
 fn test_armijo_parameters_default() {
     // Given: default ArmijoParameters
@@ -32,6 +37,11 @@ fn test_armijo_parameters_default() {
 /// **Given** ArmijoParameters with custom values (beta=0.3, rho=0.5, alpha_min=1e-10, max_backtrack=30)
 /// **When** NewtonArmijo is created with these parameters
 /// **Then** stored parameters match the custom values
+///
+/// **Characterization**
+/// - Catches a constructor dropping beta/rho; alpha_min and
+///   max_backtrack are stored but never asserted.
+/// Tags: [contract,newton,fragile]
 #[test]
 fn test_armijo_parameters_custom() {
     // Given: custom ArmijoParameters
@@ -133,6 +143,12 @@ fn solve<const VALUE: u8>(
 /// - `src/sim/newton_armijo.rs` - `NewtonArmijo::newton_step`
 ///   (kills removal of the zero-direction guard and `max_iter` substitutions:
 ///   without the guard the Armijo fallback only fails at iteration 3)
+///
+/// **Characterization**
+/// - Catches a removed zero-direction guard; the mock solver makes the
+///   oracle independent of the linear algebra and pins the reported
+///   iteration and tolerance.
+/// Tags: [invariant,newton,boundary]
 #[test]
 fn test_zero_direction_guard_fails_at_reached_iteration() {
     // Given: a circuit whose solution is not the zero vector
@@ -155,6 +171,11 @@ fn test_zero_direction_guard_fails_at_reached_iteration() {
 /// `x = [0, 0]`, and the zero-direction mock solver
 /// **When** the Newton-Armijo solve starts from `x = [0, 0]`
 /// **Then** it returns `Ok([0, 0])` instead of reporting a failed step
+///
+/// **Characterization**
+/// - Catches a zero direction being reported as failure at a true
+///   solution; independent of internals via the mock solver.
+/// Tags: [invariant,newton,boundary]
 #[test]
 fn test_zero_direction_guard_returns_converged_point() {
     // Given: a circuit whose solution is the start vector
@@ -181,6 +202,12 @@ fn test_zero_direction_guard_returns_converged_point() {
 ///   (kills unconditional-fallback, `Failed`-to-`Accepted` and
 ///   "apply the failed trial anyway" replacements; the pinned iteration is
 ///   the first backtracking iteration)
+///
+/// **Characterization**
+/// - Catches a fallback that applies a rejected trial; the pinned
+///   iteration 3 mirrors the internal line-search structure, so the
+///   oracle is implementation-coupled.
+/// Tags: [invariant,newton,fragile]
 #[test]
 fn test_non_improving_direction_fails_the_line_search() {
     // Given: a nonlinear circuit and a mock solution that is not its OP
@@ -284,6 +311,12 @@ impl<const VALUE: u8> Solver for RecordingSolver<VALUE> {
 ///   (kills ladder substitutions, an accumulating shift, a dropped `x` factor
 ///   and a wrong damping scale; the unpinned plain attempt is the first
 ///   entry-by-entry baseline)
+///
+/// **Characterization**
+/// - Catches an accumulating damping shift, a wrong ladder or a dropped
+///   x factor; the oracle checks structural invariants (exact prefix,
+///   shift = lambda*max_diag*x) but pins the solve call order 2+1+4.
+/// Tags: [invariant,newton,numerical]
 #[test]
 fn test_damping_ladder_retries_from_the_undamped_system() {
     use crate::sim::PreparedSimulation;

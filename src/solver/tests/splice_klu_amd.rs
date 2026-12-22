@@ -11,6 +11,10 @@ fn is_permutation(perm: &[usize]) -> bool {
 }
 
 /// [AMD] A star eliminates its leaves first and the center last
+///
+/// **Characterization**
+/// - Star: result is a permutation and the center is eliminated last.
+/// Tags: [invariant,solver]
 #[test]
 fn test_md_star_center_last() {
     // Given: a star with center 4
@@ -25,6 +29,10 @@ fn test_md_star_center_last() {
 }
 
 /// [AMD] A path eliminates an endpoint first
+///
+/// **Characterization**
+/// - Path: result is a permutation and a degree-1 endpoint comes first.
+/// Tags: [invariant,solver]
 #[test]
 fn test_md_path_endpoint_first() {
     // Given: the path 0-1-2-3-4
@@ -39,6 +47,10 @@ fn test_md_path_endpoint_first() {
 }
 
 /// [AMD] A diagonal pattern keeps the natural order
+///
+/// **Characterization**
+/// - No edges: ties keep index order, so the order is exactly [0,1,2,3].
+/// Tags: [contract,solver,boundary]
 #[test]
 fn test_md_diagonal() {
     // Given: no edges at all
@@ -52,6 +64,10 @@ fn test_md_diagonal() {
 }
 
 /// [AMD] Every BTF block gets its own ordering
+///
+/// **Characterization**
+/// - One valid permutation per BTF block; checks count and each permutation.
+/// Tags: [invariant,solver]
 #[test]
 fn test_block_orderings_follow_the_blocks() {
     // Given: two disconnected conductor groups (0-1 and 2-3) - two blocks

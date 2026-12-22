@@ -20,6 +20,10 @@ fn var(name: &str, idx: usize) -> Variable {
 /// **Mutation coverage**
 /// - `src/models/bjt/bjt0.rs` — `Bjt0Bundle::new`
 ///   (kills literal substitutions; tests constructor return paths)
+///
+/// **Characterization**
+/// - Constructor: name, terminal indices and default options.
+/// Tags: [contract,models]
 #[test]
 fn test_bjt0_new_and_properties() {
     // Given: a BJT with name "BJT0", three terminals (base, collector, emitter), and no custom options
@@ -49,6 +53,10 @@ fn test_bjt0_new_and_properties() {
 /// **Given** a BJT1 with custom options
 /// **When** the bundle is created and its properties are accessed
 /// **Then** the options, name, and terminal indices are returned
+///
+/// **Characterization**
+/// - Custom options, name and terminal indices are all read back.
+/// Tags: [contract,models]
 #[test]
 fn test_bjt1_basic_properties() {
     // Given: a BJT1 with custom options
@@ -87,6 +95,10 @@ fn test_bjt1_basic_properties() {
 /// **Mutation coverage**
 /// - `src/models/bjt/bjt0.rs` — `Bjt0Bundle::triples`
 ///   (kills literal substitutions; tests triples generation paths)
+///
+/// **Characterization**
+/// - Only counts the 9 Jacobian entries; a wrong 9-entry stamp passes.
+/// Tags: [contract,models,fragile]
 #[test]
 fn test_bjt0_triples_structure() {
     // Given: a BJT with three terminals (base, collector, emitter)
@@ -112,6 +124,10 @@ fn test_bjt0_triples_structure() {
 /// **When** the Early voltage or the knee current is varied
 /// **Then** the collector current follows the base-charge modulation
 /// (larger with Early effect, smaller in high injection)
+///
+/// **Characterization**
+/// - Comparative physics: Early raises Ic, IKF lowers it, ISE raises Ib, and KCL sums to zero.
+/// Tags: [invariant,models,numerical]
 #[test]
 fn test_bjt1_base_charge_effects() {
     // Given: a BJT1 at forward-active bias (v_be = 0.6V, v_bc = -4.4V)
@@ -188,6 +204,10 @@ fn test_bjt1_base_charge_effects() {
 /// **Mutation coverage**
 /// - `src/models/bjt/bjt1.rs` - `terminal_model`
 ///   (kills mutants in the Gummel-Poon derivative chain)
+///
+/// **Characterization**
+/// - Strong oracle: analytic Gummel-Poon Jacobian vs central differences.
+/// Tags: [invariant,models,numerical]
 #[test]
 fn test_bjt1_jacobian_matches_numeric_derivative() {
     // Given: a BJT1 at a typical bias point
@@ -248,6 +268,10 @@ fn assert_jacobian_entry(row: usize, col: usize, analytic: Numeric, numeric: Num
 /// **Given** an NPN and a PNP BJT1 with identical parameters
 /// **When** both are evaluated at opposite base voltages
 /// **Then** the terminal currents have equal magnitude and opposite sign
+///
+/// **Characterization**
+/// - NPN/PNP symmetry: equal magnitude, opposite sign at mirrored bias.
+/// Tags: [invariant,models,numerical]
 #[test]
 fn test_bjt1_pnp_polarity() {
     let npn = Bjt1Bundle::new(
@@ -284,6 +308,10 @@ fn test_bjt1_pnp_polarity() {
 /// **Given** a BJT with known operating point (i_c=1mA, i_b=10uA)
 /// **When** small_signal_params is called
 /// **Then** gm, gpi, and go are computed correctly
+///
+/// **Characterization**
+/// - gm/gpi/go against ic/UT, ib/UT and ic/VA; VA is the production default 100.
+/// Tags: [contract,models,numerical]
 #[test]
 fn test_bjt0_small_signal_params() {
     // Given: a BJT with known operating point
@@ -319,6 +347,10 @@ fn test_bjt0_small_signal_params() {
 /// **Given** a BJT in AC mode with known small-signal parameters
 /// **When** triples is called
 /// **Then** the hybrid-π model triples are returned
+///
+/// **Characterization**
+/// - Counts 12 AC entries and checks the AC-mode toggle; values are not asserted.
+/// Tags: [contract,models,fragile]
 #[test]
 fn test_bjt0_ac_mode_triples() {
     // Given: a BJT in AC mode
@@ -359,6 +391,10 @@ fn test_bjt0_ac_mode_triples() {
 /// **Given** a newly created BJT
 /// **When** is_in_ac_mode is called
 /// **Then** it returns false
+///
+/// **Characterization**
+/// - AC mode is off for a freshly created BJT.
+/// Tags: [contract,models]
 #[test]
 fn test_bjt0_default_not_ac_mode() {
     // Given: a newly created BJT
@@ -428,6 +464,10 @@ fn bjt_all() -> Bjt0Bundle {
 /// **Mutation coverage**
 /// - `src/models/bjt/bjt0.rs` - `BjtCompanion::new`
 ///   (kills entry, sign and factor substitutions in the 3x3 Jacobian)
+///
+/// **Characterization**
+/// - Exact Ebers-Moll Jacobian entries against hand-derived derivatives.
+/// Tags: [contract,models,numerical]
 #[test]
 fn test_bjt0_triples_exact_all_terminals() {
     // Given: 3-terminal BJT at [0.7, 0.3, 0.2] -> v_be = 0.5, v_bc = 0.4
@@ -486,6 +526,10 @@ fn test_bjt0_triples_exact_all_terminals() {
 /// **Mutation coverage**
 /// - `src/models/bjt/bjt0.rs` - `BjtCompanion::new`
 ///   (kills entry, sign and factor substitutions in the reduced blocks)
+///
+/// **Characterization**
+/// - Reduced 3x3 blocks with grounded terminals checked against the same formulas.
+/// Tags: [contract,models,numerical]
 #[test]
 fn test_bjt0_triples_exact_grounded_terminals() {
     // Given: BJT with base+collector (emitter grounded)
@@ -569,6 +613,10 @@ fn test_bjt0_triples_exact_grounded_terminals() {
 /// **Given** BJTs with only one terminal or none
 /// **When** triples() is called
 /// **Then** single terminals stamp a zero diagonal and no terminals stamp nothing
+///
+/// **Characterization**
+/// - Degenerate cases: single terminal gives a summed diagonal, no terminals gives empty.
+/// Tags: [contract,models,boundary]
 #[test]
 fn test_bjt0_triples_degenerate_terminals() {
     // Given: a BJT with only the base terminal
@@ -608,6 +656,10 @@ fn test_bjt0_triples_degenerate_terminals() {
 ///   (kills entry and sign substitutions)
 /// - `src/models/bjt/bjt0.rs` - `Bjt0Bundle::ac_triples`
 ///   (kills match-arm substitutions for partial terminals)
+///
+/// **Characterization**
+/// - Exact hybrid-pi AC stamps for full, base-collector and base-emitter configurations.
+/// Tags: [contract,models,numerical]
 #[test]
 fn test_bjt0_ac_mode_exact_stamps() {
     // Given: AC mode with distinct parameters
@@ -691,6 +743,10 @@ fn test_bjt0_ac_mode_exact_stamps() {
 /// **Mutation coverage**
 /// - `src/models/bjt/bjt0.rs` - `Bjt0Bundle::pairs`
 ///   (kills `+`→`-`, `*`→`+`, and unary substitutions in the NR currents)
+///
+/// **Characterization**
+/// - Exact NR companion RHS entries for the full device plus reduced and empty cases.
+/// Tags: [contract,models,numerical]
 #[test]
 fn test_bjt0_pairs_exact_all_terminals() {
     // Given: 3-terminal BJT at [0.7, 0.3, 0.2]
@@ -791,6 +847,10 @@ fn test_bjt0_pairs_exact_all_terminals() {
 /// **Mutation coverage**
 /// - `src/models/bjt/bjt0.rs` - `Bjt0Bundle::small_signal_params`
 ///   (kills `>`→`>=` and the fallback substitution)
+///
+/// **Characterization**
+/// - Early voltage 0 must fall back to go = 1e-6.
+/// Tags: [contract,models,boundary]
 #[test]
 fn test_bjt0_small_signal_params_zero_early_voltage() {
     // Given: Early voltage 0
@@ -818,6 +878,10 @@ fn test_bjt0_small_signal_params_zero_early_voltage() {
 /// **Given** BJTs with every combination of connected terminals
 /// **When** stamp_indices() is called
 /// **Then** the exact index list is returned (None when disconnected)
+///
+/// **Characterization**
+/// - Exact stamp index lists for every terminal configuration, including None.
+/// Tags: [contract,models]
 #[test]
 fn test_bjt0_stamp_indices_all_configurations() {
     // Given/When/Then: all terminals
@@ -905,6 +969,10 @@ fn test_bjt0_stamp_indices_all_configurations() {
 /// **Given** a BJT in AC mode with Cbe=2p and Cbc=1p
 /// **When** `ac_reactive_triples()` is called at 100 Hz
 /// **Then** the stamp holds jwC between base-emitter and base-collector
+///
+/// **Characterization**
+/// - Exact jwC susceptance entries including the accumulated base diagonal.
+/// Tags: [contract,models,numerical]
 #[test]
 fn test_bjt0_ac_susceptance_triples() {
     // Given: a BJT in AC mode with junction capacitances (B=0, C=1, E=2)
@@ -946,6 +1014,10 @@ fn test_bjt0_ac_susceptance_triples() {
 /// iterate equal to it and once with a 0.5 V previous iterate
 /// **When** the nonlinear stamps are produced
 /// **Then** the limited evaluation differs from the unlimited one
+///
+/// **Characterization**
+/// - pnjlim must change the Jacobian for a large step; only difference is checked.
+/// Tags: [invariant,models,boundary]
 #[test]
 fn test_bjt0_pnjlim_engages() {
     // Given: a BJT and two references for the previous iterate
@@ -975,6 +1047,10 @@ fn test_bjt0_pnjlim_engages() {
 /// previous iterate equal to it and once with a 0.5 V previous iterate
 /// **When** the terminal model is evaluated
 /// **Then** the limited terminal currents differ from the unlimited ones
+///
+/// **Characterization**
+/// - pnjlim must change the terminal currents for a large step; only difference is checked.
+/// Tags: [invariant,models,boundary]
 #[test]
 fn test_bjt1_pnjlim_engages() {
     // Given: a BJT1 and two references for the previous iterate

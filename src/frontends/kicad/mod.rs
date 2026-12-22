@@ -54,6 +54,9 @@ mod models;
 mod parser;
 mod types;
 
+#[cfg(test)]
+mod tests;
+
 use types::*;
 
 /// Elements and variables produced by processing a set of components.

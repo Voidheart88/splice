@@ -8,6 +8,11 @@ use crate::solver::{FaerSolver, Solver};
 /// **Given** the system `[[2, -1], [-1, 3]]·x = [5, 7]`
 /// **When** the exact solution `x = [4.4, 3.8]` is evaluated
 /// **Then** the residual norm is zero
+///
+/// **Characterization**
+/// - Catches a wrong residual computation; the oracle evaluates the exact
+///   solution of the stated system independently.
+/// Tags: [invariant,linear-system,numerical]
 #[test]
 fn test_linear_system_residual_exact_solution() {
     // Given: a 2x2 system with a known solution
@@ -31,6 +36,11 @@ fn test_linear_system_residual_exact_solution() {
 /// **Given** the system `2x = 4`
 /// **When** the wrong solution `x = 3` is evaluated
 /// **Then** the residual equals `|2·3 − 4| = 2`
+///
+/// **Characterization**
+/// - Catches a wrong residual sign or scale; exact 0 and 2 oracles from
+///   the 1x1 system 2x = 4.
+/// Tags: [contract,linear-system,numerical]
 #[test]
 fn test_linear_system_residual_wrong_solution() {
     // Given: 1x1 system 2x = 4
@@ -48,6 +58,11 @@ fn test_linear_system_residual_wrong_solution() {
 /// **Given** a system with a base stamp and a mark
 /// **When** extra stamps are appended and then truncated
 /// **Then** only the base stamps remain
+///
+/// **Characterization**
+/// - Catches truncate keeping too much or too little; exact prefix entries
+///   asserted after mark/truncate.
+/// Tags: [invariant,linear-system,boundary]
 #[test]
 fn test_linear_system_mark_truncate() {
     // Given: a base system
@@ -75,6 +90,11 @@ fn test_linear_system_mark_truncate() {
 /// **Given** a `SolverState` initialized with its sparsity pattern
 /// **When** an assembled 1x1 system `2x = 4` is solved
 /// **Then** the solution is `x = 2`
+///
+/// **Characterization**
+/// - Catches a broken typestate handoff or solve; the 1x1 solution is
+///   exact and independent of solver internals.
+/// Tags: [integration,solver,numerical]
 #[test]
 fn test_solver_state_solves_after_pattern() {
     // Given: an initialized solver

@@ -15,6 +15,11 @@ use crate::sim::simulation_result::VariableTable;
 /// **Given** a SerdeCircuit with resistor, voltage source, simulation, and options
 /// **When** the circuit is serialized to MessagePack and deserialized back
 /// **Then** the deserialized circuit matches the original
+///
+/// **Characterization**
+/// - Catches a MessagePack round-trip that loses whole sections; only
+///   lengths are compared, not the deserialized contents.
+/// Tags: [invariant,network,boundary]
 #[test]
 fn test_network_frontend_basic() {
     // Given: simple test circuit
@@ -60,6 +65,11 @@ fn test_network_frontend_basic() {
 /// **Given** SimulationResults with Op simulation containing voltage variable
 /// **When** the results are serialized to MessagePack
 /// **Then** serialization produces non-empty output
+///
+/// **Characterization**
+/// - Only asserts that serialization is non-empty - any output passes;
+///   it catches panics, not wrong encoding.
+/// Tags: [contract,network,fragile]
 #[test]
 fn test_network_backend_basic() {
     use crate::models::Variable;
@@ -83,6 +93,11 @@ fn test_network_backend_basic() {
 /// **Given** a SerdeCircuit serialized to JSON string
 /// **When** SerdeFrontend parses the JSON and creates a simulation
 /// **Then** simulation contains correct commands, elements, options, and variables
+///
+/// **Characterization**
+/// - Catches a broken JSON -> frontend -> simulation chain; asserts
+///   section counts and one variable name.
+/// Tags: [integration,network,frontend]
 #[test]
 fn test_network_integration() {
     // Given: SerdeCircuit with resistor and voltage source
@@ -141,6 +156,11 @@ fn test_network_integration() {
 /// **Given** a SerdeCircuit with DC sweep simulation (V1 from 0V to 10V, step 2.5V)
 /// **When** the circuit is serialized to JSON and parsed by SerdeFrontend
 /// **Then** simulation contains DC command with correct source and sweep parameters
+///
+/// **Characterization**
+/// - Catches dropped or mis-mapped DC sweep parameters; exact source and
+///   start/stop/step values.
+/// Tags: [integration,network,numerical]
 #[test]
 fn test_network_dc_analysis() {
     // Given: DC sweep test circuit
@@ -211,6 +231,10 @@ fn test_network_dc_analysis() {
 /// **Given** a SerdeSimulation::OP variant
 /// **When** converted to SimulationCommand using From trait
 /// **Then** result equals SimulationCommand::Op
+///
+/// **Characterization**
+/// - Catches a wrong OP conversion; exact variant equality.
+/// Tags: [contract,network,boundary]
 #[test]
 fn test_convert_simulation_command_op() {
     // Given: SerdeSimulation::OP
@@ -227,6 +251,10 @@ fn test_convert_simulation_command_op() {
 /// **Given** a SerdeSimulation::DC with source V1 and sweep parameters
 /// **When** converted to SimulationCommand using From trait
 /// **Then** result is SimulationCommand::Dc with matching parameters
+///
+/// **Characterization**
+/// - Catches mis-mapped DC fields; exact source and sweep values.
+/// Tags: [contract,network,numerical]
 #[test]
 fn test_convert_simulation_command_dc() {
     // Given: SerdeDC with sweep parameters

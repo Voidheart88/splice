@@ -1,0 +1,18 @@
+# Mutation-score floors (percent, caught / (caught + missed)).
+#
+# `python3 scripts/mutants_report.py check-thresholds` fails when a scope
+# scores below its floor OR has no mutants recorded at all (the latter guards
+# against the source-walk blindness fixed on 2026-12-21). Floors only go up -
+# raise them as batches close, never lower them to make a run green.
+#
+# Goals and acceptance criteria: docs/notes/test-suite-goal-plan-2026-12-21.md
+
+# Tier gates from the goal plan
+src/sim/ 85
+src/solver/ 85
+src/models/ 80
+src/frontends/ 80
+src/backends/ 80
+src/api.rs 70
+src/cli.rs 70
+overall 80

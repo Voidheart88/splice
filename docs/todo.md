@@ -672,6 +672,18 @@ instead of in the code:
 - [ ] **Silent integration-method fallback** -
   `src/sim/integration/companion.rs`: the `_ => &BACKWARD_EULER` arm is
   silent - it should at least warn the user.
+- [ ] **RSparse rejects empty complex pattern** (2026-12-21):
+  `src/solver/rsparse.rs:217` returns `MatrixNonInvertible` when
+  `cplx_a_matrix` is empty, so purely resistive circuits (OP/TRAN without
+  reactive elements) cannot use RSparse at all. Found while rewriting the
+  always-pass `solver/tests/error_cases.rs`. Either accept an empty complex
+  pattern or document RSparse as AC-only in the solver selector.
+- [ ] **KiCad BJT model IS default inconsistency** (2026-12-21):
+  `KicadFrontend::parse_bjt_model` falls back to `is = 1e-14` for a parameter
+  list without `is`, but returns `Bjt0Options::default()` (`is = 1e-16`) for a
+  bare model name - the same model gets different saturation currents
+  depending on how it is written. Found by the new kicad unit tests; align
+  the fallback with the model default (or vice versa).
 - [x] **newton_profiling necessity** - RESOLVED (2026-12-18): the module is
   production code, now behind the opt-in `profiling` feature so the default
   binary carries none of it.
@@ -680,6 +692,18 @@ instead of in the code:
   `f64`; the plot backend now converts explicitly with `to_plot_f64`
   (`num::ToPrimitive`) wherever Numeric data reaches plotters, and the
   helpers take `Numeric` slices.
+
+## 🧪 Test suite quality (2026-12-21)
+
+Goal plan with acceptance criteria: `docs/notes/test-suite-goal-plan-2026-12-21.md`.
+Baseline: 948 tests, mutation score 67.5% (Dec-8), target >= 80%.
+
+- [ ] Record the per-module mutation baseline on HEAD (module by module).
+- [ ] Apply the triage P0 exclusions to `.cargo/mutants.toml` with reasons.
+- [ ] Classify every survivor: kill test / delete dead code / allowlist equivalent.
+- [ ] Fix always-pass tests (`src/solver/tests/error_cases.rs`) and no-assert
+  tests (`src/frontends/tests/pest_parser_tests.rs`).
+- [ ] CI ratchet for per-module mutation thresholds + allowlist docs check.
 
 # Working again (fixed 2026-12-15):
 test/diode_ac_simple.cir and test/zener_diode_test.cir now simulate

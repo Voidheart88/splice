@@ -15,6 +15,11 @@ fn variable(name: &str) -> OutputVariable {
 /// **Given** custom output directory and title strings
 /// **When** HtmlBackend::new() is called with these parameters
 /// **Then** the backend should store them correctly
+///
+/// **Characterization**
+/// - Catches constructor fields being dropped or swapped; exact string
+///   equality on both stored values.
+/// Tags: [contract,backend,boundary]
 #[test]
 fn test_html_backend_creation() {
     // Given: custom output directory and title strings
@@ -30,6 +35,10 @@ fn test_html_backend_creation() {
 /// **Given** no explicit parameters
 /// **When** HtmlBackend::default() is called
 /// **Then** default values should be used
+///
+/// **Characterization**
+/// - Catches changed defaults; exact equality on both fields.
+/// Tags: [contract,backend,boundary]
 #[test]
 fn test_html_backend_default() {
     // Given: no explicit parameters
@@ -45,6 +54,11 @@ fn test_html_backend_default() {
 /// **Given** an HtmlBackend writing to a temporary directory and empty data
 /// **When** output_data() is called
 /// **Then** it succeeds and writes a report with the plot script
+///
+/// **Characterization**
+/// - Catches an empty-data write failure or a missing plot script; oracle
+///   is a substring of the produced file.
+/// Tags: [contract,backend,boundary]
 #[test]
 fn test_html_backend_empty_data() {
     // Given: an HtmlBackend writing to a temporary directory and empty data
@@ -64,6 +78,11 @@ fn test_html_backend_empty_data() {
 /// **Given** an HtmlBackend and AC output data with one variable
 /// **When** output_data() is called
 /// **Then** the report has the plotly figure, unified hover and the table row
+///
+/// **Characterization**
+/// - Catches a non-interactive report or a lost table row; the oracle is
+///   a set of exact substrings, so it is coupled to the HTML formatting.
+/// Tags: [contract,backend,numerical]
 #[test]
 fn test_html_report_is_interactive() {
     // Given: an HtmlBackend and AC output data with one variable
@@ -93,6 +112,11 @@ fn test_html_report_is_interactive() {
 /// **Given** output data with one point of three values
 /// **When** table_rows() is called
 /// **Then** each value is a cell with six decimals
+///
+/// **Characterization**
+/// - Catches wrong rounding or column order; exact full-row string with
+///   six decimals.
+/// Tags: [contract,backend,numerical]
 #[test]
 fn test_table_rows_formatting() {
     // Given: output data with one point of three values
@@ -116,6 +140,10 @@ fn test_table_rows_formatting() {
 /// **Given** an HtmlBackend with the reports directory
 /// **When** report_path() is called for AC data
 /// **Then** it points at reports/ac_report.html
+///
+/// **Characterization**
+/// - Catches a wrong report filename; exact path equality.
+/// Tags: [contract,backend,boundary]
 #[test]
 fn test_report_path() {
     // Given: an HtmlBackend with the reports directory

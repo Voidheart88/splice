@@ -9,6 +9,11 @@
 ///
 /// Ignored by default: CI has no ngspice. Run with
 /// `cargo test -- --ignored test_mos_corpus_matches_ngspice`.
+///
+/// **Characterization**
+/// - Manual, ignored comparison through an external script; accepts exit 2
+/// - (missing prerequisites), so it can pass without comparing anything.
+/// Tags: [contract,models,needs-oracle]
 #[test]
 #[ignore = "requires ngspice and a built binary"]
 fn test_mos_corpus_matches_ngspice() {

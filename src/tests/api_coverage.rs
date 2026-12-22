@@ -25,6 +25,10 @@ use crate::solver::FaerSolver;
 ///   (kills mutant: `replace SimResults::voltage -> Option<Numeric> with None`)
 ///   (kills mutant: `replace SimResults::voltage -> Option<Numeric> with Some(Default::default())`)
 ///   (kills mutant: `replace == with != in SimResults::voltage`)
+///
+/// **Characterization**
+/// - Voltage divider: V(out) must be ~2.5 V and not the 0.0 default.
+/// Tags: [contract,results,numerical]
 #[test]
 fn test_voltage_returns_correct_value() {
     // Given: voltage divider circuit (R1=R2=1k, Vin=5V => Vout=2.5V)
@@ -71,6 +75,10 @@ V1 in 0 5
 /// **Mutation coverage**
 /// - `src/api.rs` — `SimResults::voltage`
 ///   (kills mutant: `replace SimResults::voltage -> Option<Numeric> with Some(Default::default())`)
+///
+/// **Characterization**
+/// - Unknown node must return None.
+/// Tags: [contract,results,boundary]
 #[test]
 fn test_voltage_returns_none_for_nonexistent_node() {
     // Given: simple circuit with known nodes
@@ -106,6 +114,10 @@ V1 in 0 5
 /// **Mutation coverage**
 /// - `src/api.rs` — `SimResults::voltage`
 ///   (kills mutant: `replace SimResults::voltage -> Option<Numeric> with None`)
+///
+/// **Characterization**
+/// - Accepts both Some(~0) and None, so it cannot fail; the ground case is unconstrained.
+/// Tags: [tautology,results,boundary]
 #[test]
 fn test_voltage_for_ground_node() {
     // Given: circuit with explicit ground node
@@ -151,6 +163,10 @@ V1 in 0 5
 ///   (kills mutant: `replace SimResults::current -> Option<Numeric> with None`)
 ///   (kills mutant: `replace SimResults::current -> Option<Numeric> with Some(Default::default())`)
 ///   (kills mutant: `replace SimResults::is_current_var -> bool with true/false`)
+///
+/// **Characterization**
+/// - The 5 mA check is skipped when current() returns None, so a broken current path can still pass.
+/// Tags: [contract,results,fragile]
 #[test]
 fn test_current_returns_correct_value() {
     // Given: simple circuit (R=1k, V=5V => I=5mA)
@@ -195,6 +211,10 @@ V1 in 0 5
 /// **Mutation coverage**
 /// - `src/api.rs` — `SimResults::current`
 ///   (kills mutant: `replace SimResults::current -> Option<Numeric> with Some(Default::default())`)
+///
+/// **Characterization**
+/// - Unknown element must return None.
+/// Tags: [contract,results,boundary]
 #[test]
 fn test_current_returns_none_for_invalid_element() {
     // Given: simple circuit
@@ -237,6 +257,10 @@ V1 in 0 5
 ///   (kills mutant: `replace SimResults::transient -> Option<...> with Some(::std::iter::empty())`)
 ///   (kills mutant: `replace SimResults::transient -> Option<...> with Some(::std::iter::once(...))`)
 ///   (kills mutant: `replace == with != in SimResults::transient`)
+///
+/// **Characterization**
+/// - Multiple points, finite values, monotonic time and plausible voltage range.
+/// Tags: [contract,results,numerical]
 #[test]
 fn test_transient_returns_values() {
     // Given: RC circuit with transient analysis
@@ -320,6 +344,10 @@ V1 in 0 5
 /// **Mutation coverage**
 /// - `src/api.rs` — `SimResults::transient`
 ///   (kills mutant: `replace SimResults::transient -> Option<...> with Some(...)`)
+///
+/// **Characterization**
+/// - No transient analysis must return None.
+/// Tags: [contract,results,boundary]
 #[test]
 fn test_transient_returns_none_without_tran_analysis() {
     // Given: circuit with only OP analysis
@@ -362,6 +390,10 @@ V1 in 0 5
 ///   (kills mutant: `replace SimResults::ac -> Option<...> with Some(::std::iter::empty())`)
 ///   (kills mutant: `replace SimResults::ac -> Option<...> with Some(::std::iter::once(...))`)
 ///   (kills mutant: `replace == with != in SimResults::ac`)
+///
+/// **Characterization**
+/// - Non-empty AC points, finite complex values, sweep range and plausible magnitude.
+/// Tags: [contract,results,numerical]
 #[test]
 fn test_ac_returns_values() {
     // Given: RC circuit with AC analysis (AC source with DC bias for operating point)
@@ -436,6 +468,10 @@ V1 in 0 0 AC 1
 /// **Mutation coverage**
 /// - `src/api.rs` — `SimResults::ac`
 ///   (kills mutant: `replace SimResults::ac -> Option<...> with Some(...)`)
+///
+/// **Characterization**
+/// - No AC analysis must return None.
+/// Tags: [contract,results,boundary]
 #[test]
 fn test_ac_returns_none_without_ac_analysis() {
     // Given: circuit with only OP analysis
@@ -478,6 +514,10 @@ V1 in 0 5
 ///   (kills mutant: `replace SimResults::dc -> Option<...> with Some(::std::iter::empty())`)
 ///   (kills mutant: `replace SimResults::dc -> Option<...> with Some(::std::iter::once(...))`)
 ///   (kills mutant: `replace == with != in SimResults::dc`)
+///
+/// **Characterization**
+/// - Six DC points and V(out) = i*0.5 V, matching the divider formula.
+/// Tags: [contract,results,numerical]
 #[test]
 fn test_dc_returns_values() {
     // Given: voltage divider with DC sweep
@@ -539,6 +579,10 @@ V1 in 0 0
 /// **Mutation coverage**
 /// - `src/api.rs` — `SimResults::dc`
 ///   (kills mutant: `replace SimResults::dc -> Option<...> with Some(...)`)
+///
+/// **Characterization**
+/// - No DC sweep must return None.
+/// Tags: [contract,results,boundary]
 #[test]
 fn test_dc_returns_none_without_dc_analysis() {
     // Given: circuit with only OP analysis
@@ -580,6 +624,10 @@ V1 in 0 5
 ///   (kills mutant: `replace simulate -> Result<SimResults, SimError> with Ok(Default::default())`)
 ///   (kills mutant: `delete ! in simulate`)
 ///   (kills mutant: `replace || with && in simulate`)
+///
+/// **Characterization**
+/// - Accepts Ok or Err for a floating node, so it cannot fail.
+/// Tags: [tautology,results]
 #[test]
 fn test_simulate_fails_with_floating_node() {
     // Given: circuit with floating capacitor node (node 2 has no DC path to ground)
@@ -620,6 +668,10 @@ C1 1 2 1u
 /// - `src/api.rs` — `simulate`
 ///   (kills mutant: `replace simulate -> Result<SimResults, SimError> with Ok(Default::default())`)
 ///   (kills mutant: `replace convergence_error -> SimError with Default::default()`)
+///
+/// **Characterization**
+/// - Ok is accepted with only a non-empty check; Err must look descriptive. Weak either way.
+/// Tags: [contract,results,fragile]
 #[test]
 fn test_simulate_convergence_error_handling() {
     // Given: circuit with nonlinear elements (diode)
@@ -667,6 +719,10 @@ D1 1 0
 ///   (kills mutant: `replace simulate -> Result<SimResults, SimError> with Ok(Default::default())`)
 ///   (kills mutant: `delete ! in simulate` - tests with empty output_nodes)
 ///   (kills mutant: `replace || with && in simulate` - tests error classification)
+///
+/// **Characterization**
+/// - Valid circuit: V(in) must be ~5 V through the public API.
+/// Tags: [contract,results,numerical]
 #[test]
 fn test_simulate_error_type() {
     use crate::api::SimResults;
@@ -711,6 +767,10 @@ V1 in 0 5
 ///   to:
 ///   `error_str.contains("converge") && error_str.contains("iteration")`
 ///   An error with only "converge" (not "iteration") would be misclassified by the mutant
+///
+/// **Characterization**
+/// - On the expected Ok path nothing is asserted; only a non-descriptive Err would fail.
+/// Tags: [contract,results,fragile]
 #[test]
 fn test_simulate_error_classification() {
     // This test verifies the error classification logic
@@ -768,6 +828,10 @@ V1 in 0 5
 /// - `src/api.rs` — `SimResults::find_op_value`
 ///   (kills mutant: `replace SimResults::find_op_value -> Option<Numeric> with None`)
 ///   (kills mutant: `replace SimResults::find_op_value -> Option<Numeric> with Some(Default::default())`)
+///
+/// **Characterization**
+/// - Three-node divider: V1 > V2 > V3 > 0, an ordering oracle rather than exact values.
+/// Tags: [contract,results,numerical]
 #[test]
 fn test_find_op_value_through_voltage() {
     // Given: circuit with multiple nodes at different voltages
@@ -819,6 +883,10 @@ R3 3 0 1000
 ///   (kills mutant: `replace SimResults::is_current_var -> bool with true`)
 ///   (kills mutant: `replace SimResults::is_current_var -> bool with false`)
 ///   (kills mutant: `replace || with && in SimResults::is_current_var`)
+///
+/// **Characterization**
+/// - Negative cases are exact (None for FAKE/fake); the I(V1) value is only checked if present.
+/// Tags: [contract,results,fragile]
 #[test]
 fn test_is_current_var_identifies_correctly() {
     // Given: circuit with voltage source (has branch current)
@@ -888,6 +956,10 @@ V1 in 0 5
 /// - `src/api.rs` — `SimResults::find_var_value`
 ///   (kills mutant: `replace SimResults::find_var_value -> Option<T> with None`)
 ///   (kills mutant: `replace SimResults::find_var_value -> Option<T> with Some(Default::default())`)
+///
+/// **Characterization**
+/// - Transient for two nodes: V(1) constant 5 V and V(2) charging above 4 V.
+/// Tags: [contract,results,numerical]
 #[test]
 fn test_find_var_value_through_transient() {
     // Given: RC circuit with two nodes for transient analysis
@@ -953,6 +1025,10 @@ use std::sync::Arc;
 /// **Given** a new Schematic is created
 /// **When** the schematic is initialized
 /// **Then** it should have an empty elements list
+///
+/// **Characterization**
+/// - A fresh Schematic has no elements.
+/// Tags: [contract,frontend]
 #[test]
 fn test_schematic_new() {
     // Given: a new Schematic instance
@@ -971,6 +1047,10 @@ fn test_schematic_new() {
 /// **Mutation coverage**
 /// - `src/api.rs` — `Schematic::add_elements`
 ///   (kills literal substitutions; tests Some/None return paths)
+///
+/// **Characterization**
+/// - Adding one element returns Ok and increments the count.
+/// Tags: [contract,frontend]
 #[test]
 fn test_schematic_add_element() {
     // Given: a new empty schematic
@@ -993,6 +1073,10 @@ fn test_schematic_add_element() {
 /// **Given** a schematic with an existing resistor R1
 /// **When** another resistor with the same name R1 is added
 /// **Then** it should return a DuplicateElement error
+///
+/// **Characterization**
+/// - Duplicate names must yield DuplicateElement with the offending name.
+/// Tags: [contract,frontend,boundary]
 #[test]
 fn test_schematic_duplicate_element() {
     // Given: a schematic with an existing resistor R1
@@ -1016,6 +1100,10 @@ fn test_schematic_duplicate_element() {
 /// **Mutation coverage**
 /// - `src/api.rs` — `SimOptions::abstol`
 ///   (kills literal substitutions; tests default value paths)
+///
+/// **Characterization**
+/// - A fresh SimOptions has empty commands, options and output nodes.
+/// Tags: [contract,frontend]
 #[test]
 fn test_sim_options_new() {
     // Given: a new SimOptions instance
@@ -1036,6 +1124,10 @@ fn test_sim_options_new() {
 /// **Mutation coverage**
 /// - `src/api.rs` — `SimOptions::integration_method`
 ///   (kills literal substitutions; tests method selection paths)
+///
+/// **Characterization**
+/// - op() adds exactly one Op command.
+/// Tags: [contract,frontend]
 #[test]
 fn test_sim_options_op() {
     // Given: a new SimOptions instance
@@ -1059,6 +1151,10 @@ fn test_sim_options_op() {
 /// **Mutation coverage**
 /// - `src/api.rs` — `SimOptions::maxiter`
 ///   (kills literal substitutions; tests iteration count paths)
+///
+/// **Characterization**
+/// - tran() adds one Tran command; its parameters are not checked.
+/// Tags: [contract,frontend]
 #[test]
 fn test_sim_options_tran() {
     // Given: a new SimOptions instance
@@ -1082,6 +1178,10 @@ fn test_sim_options_tran() {
 /// **Mutation coverage**
 /// - `src/api.rs` — `SimOptions::reltol`
 ///   (kills literal substitutions; tolerance range paths)
+///
+/// **Characterization**
+/// - ac() adds one Ac command; its parameters are not checked.
+/// Tags: [contract,frontend]
 #[test]
 fn test_sim_options_ac() {
     // Given: a new SimOptions instance
@@ -1101,6 +1201,10 @@ fn test_sim_options_ac() {
 /// **Given** a new SimOptions instance
 /// **When** dc() is called with source and sweep parameters
 /// **Then** one Dc command should be added to commands
+///
+/// **Characterization**
+/// - dc() adds one Dc command; its parameters are not checked.
+/// Tags: [contract,frontend]
 #[test]
 fn test_sim_options_dc() {
     // Given: a new SimOptions instance
@@ -1124,6 +1228,10 @@ fn test_sim_options_dc() {
 /// **Mutation coverage**
 /// - `src/api.rs` — `SimOptions::abstol`
 ///   (kills literal substitutions; tests output node paths)
+///
+/// **Characterization**
+/// - output_node() appends the given name.
+/// Tags: [contract,frontend]
 #[test]
 fn test_sim_options_output_node() {
     // Given: a new SimOptions instance
@@ -1144,6 +1252,10 @@ fn test_sim_options_output_node() {
 /// **Mutation coverage**
 /// - `src/api.rs` — `SimOptions::abstol`
 ///   (kills literal substitutions; tests output nodes paths)
+///
+/// **Characterization**
+/// - output_nodes() appends all three names.
+/// Tags: [contract,frontend]
 #[test]
 fn test_sim_options_output_nodes() {
     // Given: a new SimOptions instance
@@ -1163,6 +1275,10 @@ fn test_sim_options_output_nodes() {
 /// **Mutation coverage**
 /// - `src/api.rs` — `SimOptions::abstol`
 ///   (kills literal substitutions; tests fluent interface paths)
+///
+/// **Characterization**
+/// - Chaining accumulates two commands and one output node.
+/// Tags: [contract,frontend]
 #[test]
 fn test_sim_options_fluent_interface() {
     // Given: a new SimOptions instance
@@ -1179,6 +1295,10 @@ fn test_sim_options_fluent_interface() {
 /// **Given** the SchematicError variants
 /// **When** they are formatted
 /// **Then** each yields its documented message
+///
+/// **Characterization**
+/// - Each error variant renders its documented message.
+/// Tags: [contract,frontend]
 #[test]
 fn test_schematic_error_display() {
     let err = SchematicError::DuplicateElement("R1".to_string());
@@ -1196,6 +1316,10 @@ fn test_schematic_error_display() {
 /// **Given** a SchematicError::DuplicateElement
 /// **When** converted to SimError via Into trait
 /// **Then** it should become SimError::Schematic variant
+///
+/// **Characterization**
+/// - SchematicError converts into the SimError::Schematic variant.
+/// Tags: [contract,frontend]
 #[test]
 fn test_sim_error_from_schematic_error() {
     // Given: a SchematicError::DuplicateElement
@@ -1211,6 +1335,10 @@ fn test_sim_error_from_schematic_error() {
 /// **Given** various SimError variants
 /// **When** formatted as strings via Display trait
 /// **Then** each should produce the expected error message
+///
+/// **Characterization**
+/// - Convergence, configuration and solver messages are checked.
+/// Tags: [contract,frontend]
 #[test]
 fn test_sim_error_display() {
     // Given: a Convergence error variant
@@ -1249,6 +1377,11 @@ fn test_sim_error_display() {
 ///   The mutant changes `if !options.output_nodes.is_empty()` to `if options.output_nodes.is_empty()`
 ///   This would incorrectly add Out option when output_nodes is EMPTY.
 ///   Test verifies the condition logic by checking output_nodes state.
+///
+/// **Characterization**
+/// - Only asserts the preconditions on output_nodes; simulate() is never
+/// - called, so the claimed mutant is not exercised.
+/// Tags: [tautology,frontend,needs-oracle]
 #[test]
 fn test_simulate_output_nodes_handling() {
     // Given: SimOptions with EMPTY output_nodes
@@ -1296,6 +1429,10 @@ fn test_simulate_output_nodes_handling() {
 /// **Mutation coverage**
 /// - `src/api.rs` - `<SimError as From<SimulatorError>>::from`
 ///   (kills match-arm deletions and field substitutions)
+///
+/// **Characterization**
+/// - Each SimulatorError variant maps to the expected public SimError variant.
+/// Tags: [contract,frontend]
 #[test]
 fn test_simulate_error_conversion() {
     // Given: a non-convergence error with iteration details

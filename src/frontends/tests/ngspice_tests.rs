@@ -15,6 +15,10 @@ fn parse(code: &str) -> Simulation {
 /// **When** the ngspice frontend parses it
 /// **Then** the first line is dropped (ngspice title semantics) and only the
 /// remaining elements are simulated
+///
+/// **Characterization**
+/// - Catches a parser that keeps the title line as an element; count oracle.
+/// Tags: [contract,frontend,boundary]
 #[test]
 fn test_ngspice_first_line_is_title() {
     // Given: a deck without an explicit title line
@@ -40,6 +44,10 @@ fn test_ngspice_first_line_is_title() {
 /// **Mutation coverage**
 /// - `src/frontends/ngspice.rs` - `strip_inline_comment`
 ///   (kills mutants that keep or drop the wrong part of the line)
+///
+/// **Characterization**
+/// - Catches `;`/`$` comments not stripped; count oracle only.
+/// Tags: [contract,frontend,boundary]
 #[test]
 fn test_ngspice_inline_comments() {
     // Given: elements with inline comments
@@ -61,6 +69,10 @@ fn test_ngspice_inline_comments() {
 /// **Mutation coverage**
 /// - `src/frontends/ngspice.rs` - `continue_statement`
 ///   (kills mutants that drop the continuation or its text)
+///
+/// **Characterization**
+/// - Catches a dropped `+` continuation; count oracle, not the merged text.
+/// Tags: [contract,frontend,boundary]
 #[test]
 fn test_ngspice_continuation_lines() {
     // Given: split element definitions
@@ -82,6 +94,10 @@ fn test_ngspice_continuation_lines() {
 /// **Mutation coverage**
 /// - `src/frontends/ngspice.rs` - `substitute_params`, `split_assignments`
 ///   (kills mutants that skip substitution)
+///
+/// **Characterization**
+/// - Catches skipped `{param}` substitution; asserts the resolved 2k value.
+/// Tags: [contract,frontend,numerical]
 #[test]
 fn test_ngspice_param_substitution() {
     // Given: a parameterized resistor
@@ -102,6 +118,11 @@ fn test_ngspice_param_substitution() {
 /// **Given** an element using an undefined `{name}`
 /// **When** the ngspice frontend parses it
 /// **Then** a parse error is returned instead of a silently wrong circuit
+///
+/// **Characterization**
+/// - Catches an undefined `{name}` silently becoming a wrong circuit;
+///   asserts is_err only.
+/// Tags: [contract,frontend,boundary]
 #[test]
 fn test_ngspice_unresolved_expression_is_error() {
     let code = "* title\nR1 1 0 {unknown}\n.op\n";
@@ -117,6 +138,10 @@ fn test_ngspice_unresolved_expression_is_error() {
 /// **Mutation coverage**
 /// - `src/frontends/ngspice.rs` - `process_control_line`
 ///   (kills mutants that drop control analyses)
+///
+/// **Characterization**
+/// - Catches dropped control analyses; exact command variants.
+/// Tags: [contract,frontend,boundary]
 #[test]
 fn test_ngspice_control_block() {
     // Given: a control block with two analyses
@@ -139,6 +164,11 @@ fn test_ngspice_control_block() {
 /// **Given** a `.control` block with `ac` and `dc` commands
 /// **When** the ngspice frontend parses it
 /// **Then** the commands carry the parsed sweep parameters
+///
+/// **Characterization**
+/// - Catches wrong AC sweep or DC parameters from control commands; exact
+///   values.
+/// Tags: [contract,frontend,numerical]
 #[test]
 fn test_ngspice_control_ac_dc() {
     // Given: ac and dc control commands
@@ -170,6 +200,11 @@ fn test_ngspice_control_ac_dc() {
 /// **When** the ngspice frontend parses them
 /// **Then** the step count covers the whole span (20 and 12 intervals) -
 /// native Splice decks keep counting intervals per sweep instead
+///
+/// **Characterization**
+/// - Catches wrong points-per-decade/octave semantics; exact step counts
+///   over the span.
+/// Tags: [contract,frontend,numerical]
 #[test]
 fn test_ngspice_ac_points_per_decade() {
     // Given: dec over two decades and oct over three octaves
@@ -192,6 +227,10 @@ fn test_ngspice_ac_points_per_decade() {
 /// **Given** a netlist with `.op` and a control block with `op`
 /// **When** the ngspice frontend parses it
 /// **Then** the operating point is only requested once
+///
+/// **Characterization**
+/// - Catches duplicated analyses when `.op` appears twice; count oracle.
+/// Tags: [invariant,frontend,boundary]
 #[test]
 fn test_ngspice_control_deduplicates() {
     let code = "* title\nV1 1 0 1\nR1 1 0 1k\n.op\n.control\nop\n.endc\n";
@@ -216,6 +255,11 @@ fn test_ngspice_control_deduplicates() {
 /// **Mutation coverage**
 /// - `src/frontends/ngspice.rs` - `apply_option`
 ///   (kills mutants that drop or mis-map single options)
+///
+/// **Characterization**
+/// - Catches dropped or mis-mapped options; asserts each mapped value and
+///   that unsupported keys are dropped (total length 3).
+/// Tags: [contract,frontend,boundary]
 #[test]
 fn test_ngspice_options() {
     // Given: supported and unsupported options
@@ -240,6 +284,11 @@ fn test_ngspice_options() {
 /// **Mutation coverage**
 /// - `src/frontends/ngspice.rs` - `apply_option`
 ///   (kills mutants in the bare-flag branch and the flag interpretation)
+///
+/// **Characterization**
+/// - Catches the bare-flag branch or flag interpretation being wrong;
+///   asserts enabled and disabled forms.
+/// Tags: [contract,frontend,boundary]
 #[test]
 fn test_ngspice_options_autotune() {
     // Given: a bare autotune flag
@@ -274,6 +323,10 @@ fn test_ngspice_options_autotune() {
 /// **Given** a `.options method=gear` line
 /// **When** the ngspice frontend parses it
 /// **Then** the integration method option is set
+///
+/// **Characterization**
+/// - Catches `method=gear` not mapping to BDF2; exact option variant.
+/// Tags: [contract,frontend,boundary]
 #[test]
 fn test_ngspice_options_method() {
     let code = "* title\nV1 1 0 1\nR1 1 0 1k\n.options method=gear\n.op\n";
@@ -296,6 +349,10 @@ fn test_ngspice_options_method() {
 /// **Mutation coverage**
 /// - `src/frontends/ngspice.rs` - `process_statement`
 ///   (kills mutants that ignore the `.end` marker)
+///
+/// **Characterization**
+/// - Catches `.end` being ignored; count oracle on elements.
+/// Tags: [contract,frontend,boundary]
 #[test]
 fn test_ngspice_end_terminates() {
     // Given: an element hidden after .end
@@ -313,6 +370,11 @@ fn test_ngspice_end_terminates() {
 /// **Given** an ngspice deck with unsupported dot directives (`.save`, `.meas`)
 /// **When** the ngspice frontend parses it
 /// **Then** the circuit still parses and simulates
+///
+/// **Characterization**
+/// - Catches unsupported directives failing the deck; asserts elements
+///   and the op command survive.
+/// Tags: [contract,frontend,boundary]
 #[test]
 fn test_ngspice_unsupported_directives_skipped() {
     let code = "* title\nV1 1 0 1\nR1 1 0 1k\n.save v(1)\n.meas tran t1 max v(1)\n.op\n";
@@ -327,6 +389,11 @@ fn test_ngspice_unsupported_directives_skipped() {
 /// **When** the ngspice frontend parses it
 /// **Then** it returns a parse error naming the MOSFET and the missing model
 /// (the plain SPICE frontend stays lenient by decision)
+///
+/// **Characterization**
+/// - Catches a lenient ngspice MOSFET parse; asserts the error text names
+///   the device and the model.
+/// Tags: [regression,frontend,boundary]
 #[test]
 fn test_ngspice_mosfet_requires_model() {
     // Given: a MOSFET line without a model name

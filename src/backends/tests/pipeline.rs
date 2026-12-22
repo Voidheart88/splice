@@ -9,6 +9,10 @@ use crate::sim::simulation_result::VariableTable;
 /// **Given** operating point data with two variables
 /// **When** prepare_op_output() is called
 /// **Then** OutputData should have correct analysis type and dimensions
+///
+/// **Characterization**
+/// - Checks analysis type and variable/point dimensions for OP output.
+/// Tags: [contract,backend]
 #[test]
 fn test_prepare_op_output() {
     // Given: operating point data with two variables
@@ -32,6 +36,10 @@ fn test_prepare_op_output() {
 /// **Given** transient data with time points and values
 /// **When** prepare_tran_output() is called
 /// **Then** OutputData should have correct metadata with time points
+///
+/// **Characterization**
+/// - Checks dimensions and that the TRAN metadata carries the input time points.
+/// Tags: [contract,backend]
 #[test]
 fn test_prepare_tran_output() {
     // Given: transient data with time points and values
@@ -61,6 +69,10 @@ fn test_prepare_tran_output() {
 /// **Given** custom analysis type, variables, and data
 /// **When** OutputData::new() is called
 /// **Then** the structure should store all fields correctly
+///
+/// **Characterization**
+/// - Checks OutputData stores its fields and computes dimensions.
+/// Tags: [contract,backend]
 #[test]
 fn test_output_data_structure() {
     // Given: custom analysis type, variables, and data

@@ -34,6 +34,10 @@ fn tr(delta_t: Numeric) -> CompanionCoeffs {
 /// **Given** the `Unit::Volt` variant
 /// **When** it is formatted with `Display`
 /// **Then** the output is `"V"`
+///
+/// **Characterization**
+/// - Display of Volt must be exactly "V".
+/// Tags: [contract,models]
 #[test]
 fn test_unit_display_volt() {
     let unit = Unit::Volt;
@@ -46,6 +50,10 @@ fn test_unit_display_volt() {
 /// **Given** the `Unit::Ampere` variant
 /// **When** it is formatted with `Display`
 /// **Then** the output is `"A"`
+///
+/// **Characterization**
+/// - Display of Ampere must be exactly "A".
+/// Tags: [contract,models]
 #[test]
 fn test_unit_display_ampere() {
     let unit = Unit::Ampere;
@@ -58,6 +66,10 @@ fn test_unit_display_ampere() {
 /// **Given** the `Unit::None` variant
 /// **When** it is formatted with `Display`
 /// **Then** the output is a single space
+///
+/// **Characterization**
+/// - Display of the unitless variant is a single space (odd but documented).
+/// Tags: [contract,models,boundary]
 #[test]
 fn test_unit_display_none() {
     let unit = Unit::None;
@@ -75,6 +87,10 @@ fn test_unit_display_none() {
 /// **When** `get_time_variant_triples` is called with trapezoidal companion
 ///         coefficients for a 1e-6 s timestep
 /// **Then** it returns `Some` triples
+///
+/// **Characterization**
+/// - Only checks Some from dispatch, not the stamped values; catches a deleted arm.
+/// Tags: [contract,dispatch,fragile]
 #[test]
 fn test_get_time_variant_triples_trapezoidal_inductor() {
     let node0 = Variable::new(Arc::from("n1"), Unit::Volt, 1);
@@ -98,6 +114,10 @@ fn test_get_time_variant_triples_trapezoidal_inductor() {
 /// **When** `get_time_variant_triples` is called with trapezoidal companion
 ///         coefficients for a 1e-6 s timestep
 /// **Then** it returns `Some` triples
+///
+/// **Characterization**
+/// - Only checks Some from dispatch, not the stamped values; catches a deleted arm.
+/// Tags: [contract,dispatch,fragile]
 #[test]
 fn test_get_time_variant_triples_trapezoidal_coupled_inductors() {
     let mut coupled =
@@ -119,6 +139,10 @@ fn test_get_time_variant_triples_trapezoidal_coupled_inductors() {
 /// **When** `get_time_variant_triples` is called with trapezoidal companion
 ///         coefficients for a 1e-6 s timestep
 /// **Then** it returns `Some` triples
+///
+/// **Characterization**
+/// - Only checks Some from dispatch, not the stamped values; catches a deleted arm.
+/// Tags: [contract,dispatch,fragile]
 #[test]
 fn test_get_time_variant_triples_trapezoidal_integrator() {
     let input = Variable::new(Arc::from("vin"), Unit::Volt, 1);
@@ -147,6 +171,10 @@ fn test_get_time_variant_triples_trapezoidal_integrator() {
 /// **When** `get_time_variant_pairs` is called with a previous value of 0.0
 ///         and backward Euler companion coefficients
 /// **Then** it returns `Some` pairs
+///
+/// **Characterization**
+/// - Only checks Some from dispatch, not the pair values; catches a deleted arm.
+/// Tags: [contract,dispatch,fragile]
 #[test]
 fn test_get_time_variant_pairs_vsource_pulse() {
     let node0 = Variable::new(Arc::from("n1"), Unit::Volt, 1);
@@ -177,6 +205,10 @@ fn test_get_time_variant_pairs_vsource_pulse() {
 /// **When** `get_time_variant_pairs` is called with a previous value of 0.0
 ///         and backward Euler companion coefficients
 /// **Then** it returns `Some` pairs
+///
+/// **Characterization**
+/// - Only checks Some from dispatch, not the pair values; catches a deleted arm.
+/// Tags: [contract,dispatch,fragile]
 #[test]
 fn test_get_time_variant_pairs_isource_sin() {
     let node0 = Variable::new(Arc::from("n1"), Unit::Volt, 1);
@@ -203,6 +235,10 @@ fn test_get_time_variant_pairs_isource_sin() {
 /// **When** `get_time_variant_pairs` is called with a previous value of 0.0
 ///         and backward Euler companion coefficients
 /// **Then** it returns `Some` pairs
+///
+/// **Characterization**
+/// - Only checks Some from dispatch, not the pair values; catches a deleted arm.
+/// Tags: [contract,dispatch,fragile]
 #[test]
 fn test_get_time_variant_pairs_isource_step() {
     let node0 = Variable::new(Arc::from("n1"), Unit::Volt, 1);
@@ -228,6 +264,10 @@ fn test_get_time_variant_pairs_isource_step() {
 /// **When** `get_time_variant_pairs` is called with a previous value of 0.0
 ///         and backward Euler companion coefficients
 /// **Then** it returns `Some` pairs
+///
+/// **Characterization**
+/// - Only checks Some from dispatch, not the pair values; catches a deleted arm.
+/// Tags: [contract,dispatch,fragile]
 #[test]
 fn test_get_time_variant_pairs_isource_pulse() {
     let node0 = Variable::new(Arc::from("n1"), Unit::Volt, 1);
@@ -257,6 +297,10 @@ fn test_get_time_variant_pairs_isource_pulse() {
 /// **When** `get_time_variant_pairs` is called with no previous value and
 ///         backward Euler companion coefficients
 /// **Then** it returns `Some` pairs
+///
+/// **Characterization**
+/// - Only checks Some from dispatch, not the pair values; catches a deleted arm.
+/// Tags: [contract,dispatch,fragile]
 #[test]
 fn test_get_time_variant_pairs_coupled_inductors() {
     let mut coupled =
@@ -277,6 +321,10 @@ fn test_get_time_variant_pairs_coupled_inductors() {
 /// **When** `get_time_variant_pairs` is called with backward Euler companion
 ///         coefficients
 /// **Then** it returns `None`
+///
+/// **Characterization**
+/// - VCVS must not contribute time-variant pairs.
+/// Tags: [contract,dispatch]
 #[test]
 fn test_get_time_variant_pairs_vcvs_returns_none() {
     let branch = Variable::new(Arc::from("Ie1"), Unit::Ampere, 1);
@@ -301,6 +349,10 @@ fn test_get_time_variant_pairs_vcvs_returns_none() {
 /// **When** `get_time_variant_pairs` is called with backward Euler companion
 ///         coefficients
 /// **Then** it returns `None`
+///
+/// **Characterization**
+/// - VCCS must not contribute time-variant pairs.
+/// Tags: [contract,dispatch]
 #[test]
 fn test_get_time_variant_pairs_vccs_returns_none() {
     let vccs = Element::VCCS(VCCSBundle::new(
@@ -325,6 +377,10 @@ fn test_get_time_variant_pairs_vccs_returns_none() {
 /// **When** `get_time_variant_pairs` is called with backward Euler companion
 ///         coefficients
 /// **Then** it returns `None`
+///
+/// **Characterization**
+/// - CCCS must not contribute time-variant pairs.
+/// Tags: [contract,dispatch]
 #[test]
 fn test_get_time_variant_pairs_cccs_returns_none() {
     let cccs = Element::CCCS(CCCSBundle::new(
@@ -347,6 +403,10 @@ fn test_get_time_variant_pairs_cccs_returns_none() {
 /// **When** `get_time_variant_pairs` is called with backward Euler companion
 ///         coefficients
 /// **Then** it returns `None`
+///
+/// **Characterization**
+/// - CCVS must not contribute time-variant pairs.
+/// Tags: [contract,dispatch]
 #[test]
 fn test_get_time_variant_pairs_ccvs_returns_none() {
     let ccvs = Element::CCVS(CCVSBundle::new(
@@ -374,6 +434,10 @@ fn test_get_time_variant_pairs_ccvs_returns_none() {
 /// **When** `get_time_variant_pairs` is called with a previous value of 0.0
 ///         and second-order BDF companion coefficients
 /// **Then** it returns `Some` pairs
+///
+/// **Characterization**
+/// - Only checks Some under BDF2, not the pair values.
+/// Tags: [contract,dispatch,fragile]
 #[test]
 fn test_get_time_variant_pairs_bdf_vsource_sin() {
     let node0 = Variable::new(Arc::from("n1"), Unit::Volt, 1);
@@ -401,6 +465,10 @@ fn test_get_time_variant_pairs_bdf_vsource_sin() {
 /// **When** `get_time_variant_pairs` is called with a previous value of 0.0
 ///         and second-order BDF companion coefficients
 /// **Then** it returns `Some` pairs
+///
+/// **Characterization**
+/// - Only checks Some under BDF2, not the pair values.
+/// Tags: [contract,dispatch,fragile]
 #[test]
 fn test_get_time_variant_pairs_bdf_vsource_pulse() {
     let node0 = Variable::new(Arc::from("n1"), Unit::Volt, 1);
@@ -431,6 +499,10 @@ fn test_get_time_variant_pairs_bdf_vsource_pulse() {
 /// **When** `get_time_variant_pairs` is called with a previous value of 0.0
 ///         and second-order BDF companion coefficients
 /// **Then** it returns `Some` pairs
+///
+/// **Characterization**
+/// - Only checks Some under BDF2, not the pair values.
+/// Tags: [contract,dispatch,fragile]
 #[test]
 fn test_get_time_variant_pairs_bdf_isource_sin() {
     let node0 = Variable::new(Arc::from("n1"), Unit::Volt, 1);
@@ -457,6 +529,10 @@ fn test_get_time_variant_pairs_bdf_isource_sin() {
 /// **When** `get_time_variant_pairs` is called with a previous value of 0.0
 ///         and second-order BDF companion coefficients
 /// **Then** it returns `Some` pairs
+///
+/// **Characterization**
+/// - Only checks Some under BDF2, not the pair values.
+/// Tags: [contract,dispatch,fragile]
 #[test]
 fn test_get_time_variant_pairs_bdf_isource_step() {
     let node0 = Variable::new(Arc::from("n1"), Unit::Volt, 1);
@@ -482,6 +558,10 @@ fn test_get_time_variant_pairs_bdf_isource_step() {
 /// **When** `get_time_variant_pairs` is called with a previous value of 0.0
 ///         and second-order BDF companion coefficients
 /// **Then** it returns `Some` pairs
+///
+/// **Characterization**
+/// - Only checks Some under BDF2, not the pair values.
+/// Tags: [contract,dispatch,fragile]
 #[test]
 fn test_get_time_variant_pairs_bdf_isource_pulse() {
     let node0 = Variable::new(Arc::from("n1"), Unit::Volt, 1);
@@ -510,6 +590,10 @@ fn test_get_time_variant_pairs_bdf_isource_pulse() {
 /// **When** `get_time_variant_pairs` is called with no previous value and
 ///         second-order BDF companion coefficients
 /// **Then** it returns `Some` pairs
+///
+/// **Characterization**
+/// - Only checks Some under BDF2, not the pair values.
+/// Tags: [contract,dispatch,fragile]
 #[test]
 fn test_get_time_variant_pairs_bdf_inductor() {
     let node0 = Variable::new(Arc::from("n1"), Unit::Volt, 1);
@@ -533,6 +617,10 @@ fn test_get_time_variant_pairs_bdf_inductor() {
 /// **When** `get_time_variant_pairs` is called with no previous value and
 ///         second-order BDF companion coefficients
 /// **Then** it returns `Some` pairs
+///
+/// **Characterization**
+/// - Only checks Some under BDF2, not the pair values.
+/// Tags: [contract,dispatch,fragile]
 #[test]
 fn test_get_time_variant_pairs_bdf_coupled_inductors() {
     let mut coupled =
@@ -553,6 +641,10 @@ fn test_get_time_variant_pairs_bdf_coupled_inductors() {
 /// **When** `get_time_variant_pairs` is called with second-order BDF
 ///         companion coefficients
 /// **Then** it returns `None`
+///
+/// **Characterization**
+/// - VCVS must not contribute time-variant pairs under BDF2.
+/// Tags: [contract,dispatch]
 #[test]
 fn test_get_time_variant_pairs_bdf_vcvs_returns_none() {
     let branch = Variable::new(Arc::from("Ie1"), Unit::Ampere, 1);
@@ -577,6 +669,10 @@ fn test_get_time_variant_pairs_bdf_vcvs_returns_none() {
 /// **When** `get_time_variant_pairs` is called with second-order BDF
 ///         companion coefficients
 /// **Then** it returns `None`
+///
+/// **Characterization**
+/// - VCCS must not contribute time-variant pairs under BDF2.
+/// Tags: [contract,dispatch]
 #[test]
 fn test_get_time_variant_pairs_bdf_vccs_returns_none() {
     let vccs = Element::VCCS(VCCSBundle::new(
@@ -601,6 +697,10 @@ fn test_get_time_variant_pairs_bdf_vccs_returns_none() {
 /// **When** `get_time_variant_pairs` is called with second-order BDF
 ///         companion coefficients
 /// **Then** it returns `None`
+///
+/// **Characterization**
+/// - CCCS must not contribute time-variant pairs under BDF2.
+/// Tags: [contract,dispatch]
 #[test]
 fn test_get_time_variant_pairs_bdf_cccs_returns_none() {
     let cccs = Element::CCCS(CCCSBundle::new(
@@ -623,6 +723,10 @@ fn test_get_time_variant_pairs_bdf_cccs_returns_none() {
 /// **When** `get_time_variant_pairs` is called with second-order BDF
 ///         companion coefficients
 /// **Then** it returns `None`
+///
+/// **Characterization**
+/// - CCVS must not contribute time-variant pairs under BDF2.
+/// Tags: [contract,dispatch]
 #[test]
 fn test_get_time_variant_pairs_bdf_ccvs_returns_none() {
     let ccvs = Element::CCVS(CCVSBundle::new(
@@ -649,6 +753,10 @@ fn test_get_time_variant_pairs_bdf_ccvs_returns_none() {
 /// **When** `get_time_variant_pairs` is called with trapezoidal companion
 ///         coefficients
 /// **Then** it returns `Some` pairs
+///
+/// **Characterization**
+/// - Only checks Some under trapezoidal, not the pair values.
+/// Tags: [contract,dispatch,fragile]
 #[test]
 fn test_get_time_variant_pairs_trapezoidal_returns_some() {
     let node0 = Variable::new(Arc::from("n1"), Unit::Volt, 1);
@@ -672,6 +780,10 @@ fn test_get_time_variant_pairs_trapezoidal_returns_some() {
 /// **When** `get_time_variant_pairs` is called with a previous value of 0.0
 ///         and trapezoidal companion coefficients
 /// **Then** it returns `Some` pairs
+///
+/// **Characterization**
+/// - Only checks Some under trapezoidal, not the pair values.
+/// Tags: [contract,dispatch,fragile]
 #[test]
 fn test_get_time_variant_pairs_trapezoidal_vsource_sin() {
     let node0 = Variable::new(Arc::from("n1"), Unit::Volt, 1);
@@ -699,6 +811,10 @@ fn test_get_time_variant_pairs_trapezoidal_vsource_sin() {
 /// **When** `get_time_variant_pairs` is called with a previous value of 0.0
 ///         and trapezoidal companion coefficients
 /// **Then** it returns `Some` pairs
+///
+/// **Characterization**
+/// - Only checks Some under trapezoidal, not the pair values.
+/// Tags: [contract,dispatch,fragile]
 #[test]
 fn test_get_time_variant_pairs_trapezoidal_vsource_step() {
     let node0 = Variable::new(Arc::from("n1"), Unit::Volt, 1);
@@ -725,6 +841,10 @@ fn test_get_time_variant_pairs_trapezoidal_vsource_step() {
 /// **When** `get_time_variant_pairs` is called with a previous value of 0.0
 ///         and trapezoidal companion coefficients
 /// **Then** it returns `Some` pairs
+///
+/// **Characterization**
+/// - Only checks Some under trapezoidal, not the pair values.
+/// Tags: [contract,dispatch,fragile]
 #[test]
 fn test_get_time_variant_pairs_trapezoidal_vsource_pulse() {
     let node0 = Variable::new(Arc::from("n1"), Unit::Volt, 1);
@@ -755,6 +875,10 @@ fn test_get_time_variant_pairs_trapezoidal_vsource_pulse() {
 /// **When** `get_time_variant_pairs` is called with a previous value of 0.0
 ///         and trapezoidal companion coefficients
 /// **Then** it returns `Some` pairs
+///
+/// **Characterization**
+/// - Only checks Some under trapezoidal, not the pair values.
+/// Tags: [contract,dispatch,fragile]
 #[test]
 fn test_get_time_variant_pairs_trapezoidal_isource_sin() {
     let node0 = Variable::new(Arc::from("n1"), Unit::Volt, 1);
@@ -781,6 +905,10 @@ fn test_get_time_variant_pairs_trapezoidal_isource_sin() {
 /// **When** `get_time_variant_pairs` is called with a previous value of 0.0
 ///         and trapezoidal companion coefficients
 /// **Then** it returns `Some` pairs
+///
+/// **Characterization**
+/// - Only checks Some under trapezoidal, not the pair values.
+/// Tags: [contract,dispatch,fragile]
 #[test]
 fn test_get_time_variant_pairs_trapezoidal_isource_step() {
     let node0 = Variable::new(Arc::from("n1"), Unit::Volt, 1);
@@ -806,6 +934,10 @@ fn test_get_time_variant_pairs_trapezoidal_isource_step() {
 /// **When** `get_time_variant_pairs` is called with a previous value of 0.0
 ///         and trapezoidal companion coefficients
 /// **Then** it returns `Some` pairs
+///
+/// **Characterization**
+/// - Only checks Some under trapezoidal, not the pair values.
+/// Tags: [contract,dispatch,fragile]
 #[test]
 fn test_get_time_variant_pairs_trapezoidal_isource_pulse() {
     let node0 = Variable::new(Arc::from("n1"), Unit::Volt, 1);
@@ -834,6 +966,10 @@ fn test_get_time_variant_pairs_trapezoidal_isource_pulse() {
 /// **When** `get_time_variant_pairs` is called with trapezoidal companion
 ///         coefficients
 /// **Then** it returns `Some` pairs
+///
+/// **Characterization**
+/// - Only checks Some under trapezoidal, not the pair values.
+/// Tags: [contract,dispatch,fragile]
 #[test]
 fn test_get_time_variant_pairs_trapezoidal_capacitor() {
     let node0 = Variable::new(Arc::from("n1"), Unit::Volt, 1);
@@ -856,6 +992,10 @@ fn test_get_time_variant_pairs_trapezoidal_capacitor() {
 /// **When** `get_time_variant_pairs` is called with trapezoidal companion
 ///         coefficients
 /// **Then** it returns `Some` pairs
+///
+/// **Characterization**
+/// - Only checks Some under trapezoidal, not the pair values.
+/// Tags: [contract,dispatch,fragile]
 #[test]
 fn test_get_time_variant_pairs_trapezoidal_inductor() {
     let node0 = Variable::new(Arc::from("n1"), Unit::Volt, 1);
@@ -879,6 +1019,10 @@ fn test_get_time_variant_pairs_trapezoidal_inductor() {
 /// **When** `get_time_variant_pairs` is called with no previous value and
 ///         trapezoidal companion coefficients
 /// **Then** it returns `Some` pairs
+///
+/// **Characterization**
+/// - Only checks Some under trapezoidal, not the pair values.
+/// Tags: [contract,dispatch,fragile]
 #[test]
 fn test_get_time_variant_pairs_trapezoidal_coupled_inductors() {
     let mut coupled =
@@ -899,6 +1043,10 @@ fn test_get_time_variant_pairs_trapezoidal_coupled_inductors() {
 /// **When** `get_time_variant_pairs` is called with trapezoidal companion
 ///         coefficients
 /// **Then** it returns `None`
+///
+/// **Characterization**
+/// - VCVS must not contribute pairs under trapezoidal.
+/// Tags: [contract,dispatch]
 #[test]
 fn test_get_time_variant_pairs_trapezoidal_vcvs_returns_none() {
     let branch = Variable::new(Arc::from("Ie1"), Unit::Ampere, 1);
@@ -923,6 +1071,10 @@ fn test_get_time_variant_pairs_trapezoidal_vcvs_returns_none() {
 /// **When** `get_time_variant_pairs` is called with trapezoidal companion
 ///         coefficients
 /// **Then** it returns `None`
+///
+/// **Characterization**
+/// - VCCS must not contribute pairs under trapezoidal.
+/// Tags: [contract,dispatch]
 #[test]
 fn test_get_time_variant_pairs_trapezoidal_vccs_returns_none() {
     let vccs = Element::VCCS(VCCSBundle::new(
@@ -947,6 +1099,10 @@ fn test_get_time_variant_pairs_trapezoidal_vccs_returns_none() {
 /// **When** `get_time_variant_pairs` is called with trapezoidal companion
 ///         coefficients
 /// **Then** it returns `None`
+///
+/// **Characterization**
+/// - CCCS must not contribute pairs under trapezoidal.
+/// Tags: [contract,dispatch]
 #[test]
 fn test_get_time_variant_pairs_trapezoidal_cccs_returns_none() {
     let cccs = Element::CCCS(CCCSBundle::new(
@@ -969,6 +1125,10 @@ fn test_get_time_variant_pairs_trapezoidal_cccs_returns_none() {
 /// **When** `get_time_variant_pairs` is called with trapezoidal companion
 ///         coefficients
 /// **Then** it returns `None`
+///
+/// **Characterization**
+/// - CCVS must not contribute pairs under trapezoidal.
+/// Tags: [contract,dispatch]
 #[test]
 fn test_get_time_variant_pairs_trapezoidal_ccvs_returns_none() {
     let ccvs = Element::CCVS(CCVSBundle::new(
@@ -995,6 +1155,10 @@ fn test_get_time_variant_pairs_trapezoidal_ccvs_returns_none() {
 ///         at index 2
 /// **When** `get_nonlinear_triples` is called with the thermal voltage `UT`
 /// **Then** it returns `Some` triples
+///
+/// **Characterization**
+/// - Only checks Some from dispatch, not the triple values.
+/// Tags: [contract,dispatch,fragile]
 #[test]
 fn test_get_nonlinear_triples_diode() {
     let node0 = Variable::new(Arc::from("n1"), Unit::Volt, 1);
@@ -1020,6 +1184,10 @@ fn test_get_nonlinear_triples_diode() {
 ///         the source
 /// **When** `get_nonlinear_triples` is called with the thermal voltage `UT`
 /// **Then** it returns `Some` triples
+///
+/// **Characterization**
+/// - Only checks Some from dispatch, not the triple values.
+/// Tags: [contract,dispatch,fragile]
 #[test]
 fn test_get_nonlinear_triples_mos0() {
     let drain = Variable::new(Arc::from("d"), Unit::Volt, 1);
@@ -1046,6 +1214,10 @@ fn test_get_nonlinear_triples_mos0() {
 ///         0 V on the emitter
 /// **When** `get_nonlinear_triples` is called with the thermal voltage `UT`
 /// **Then** it returns `Some` triples
+///
+/// **Characterization**
+/// - Only checks Some from dispatch, not the triple values.
+/// Tags: [contract,dispatch,fragile]
 #[test]
 fn test_get_nonlinear_triples_bjt1() {
     let collector = Variable::new(Arc::from("c"), Unit::Volt, 1);
@@ -1070,6 +1242,10 @@ fn test_get_nonlinear_triples_bjt1() {
 /// **When** `get_nonlinear_triples` is called with an empty solution vector
 ///         and the thermal voltage `UT`
 /// **Then** it returns `None`
+///
+/// **Characterization**
+/// - VCVS must not contribute nonlinear triples.
+/// Tags: [contract,dispatch]
 #[test]
 fn test_get_nonlinear_triples_vcvs_returns_none() {
     let branch = Variable::new(Arc::from("Ie1"), Unit::Ampere, 1);
@@ -1094,6 +1270,10 @@ fn test_get_nonlinear_triples_vcvs_returns_none() {
 /// **When** `get_nonlinear_triples` is called with an empty solution vector
 ///         and the thermal voltage `UT`
 /// **Then** it returns `None`
+///
+/// **Characterization**
+/// - VCCS must not contribute nonlinear triples.
+/// Tags: [contract,dispatch]
 #[test]
 fn test_get_nonlinear_triples_vccs_returns_none() {
     let vccs = Element::VCCS(VCCSBundle::new(
@@ -1118,6 +1298,10 @@ fn test_get_nonlinear_triples_vccs_returns_none() {
 /// **When** `get_nonlinear_triples` is called with an empty solution vector
 ///         and the thermal voltage `UT`
 /// **Then** it returns `None`
+///
+/// **Characterization**
+/// - CCCS must not contribute nonlinear triples.
+/// Tags: [contract,dispatch]
 #[test]
 fn test_get_nonlinear_triples_cccs_returns_none() {
     let cccs = Element::CCCS(CCCSBundle::new(
@@ -1140,6 +1324,10 @@ fn test_get_nonlinear_triples_cccs_returns_none() {
 /// **When** `get_nonlinear_triples` is called with an empty solution vector
 ///         and the thermal voltage `UT`
 /// **Then** it returns `None`
+///
+/// **Characterization**
+/// - CCVS must not contribute nonlinear triples.
+/// Tags: [contract,dispatch]
 #[test]
 fn test_get_nonlinear_triples_ccvs_returns_none() {
     let ccvs = Element::CCVS(CCVSBundle::new(
@@ -1166,6 +1354,10 @@ fn test_get_nonlinear_triples_ccvs_returns_none() {
 ///         at index 2
 /// **When** `get_nonlinear_pairs` is called
 /// **Then** it returns `Some` pairs
+///
+/// **Characterization**
+/// - Only checks Some from dispatch, not the pair values.
+/// Tags: [contract,dispatch,fragile]
 #[test]
 fn test_get_nonlinear_pairs_diode() {
     let node0 = Variable::new(Arc::from("n1"), Unit::Volt, 1);
@@ -1191,6 +1383,10 @@ fn test_get_nonlinear_pairs_diode() {
 ///         the source
 /// **When** `get_nonlinear_pairs` is called
 /// **Then** it returns `Some` pairs
+///
+/// **Characterization**
+/// - Only checks Some from dispatch, not the pair values.
+/// Tags: [contract,dispatch,fragile]
 #[test]
 fn test_get_nonlinear_pairs_mos0() {
     let drain = Variable::new(Arc::from("d"), Unit::Volt, 1);
@@ -1217,6 +1413,10 @@ fn test_get_nonlinear_pairs_mos0() {
 ///         0 V on the emitter
 /// **When** `get_nonlinear_pairs` is called
 /// **Then** it returns `Some` pairs
+///
+/// **Characterization**
+/// - Only checks Some from dispatch, not the pair values.
+/// Tags: [contract,dispatch,fragile]
 #[test]
 fn test_get_nonlinear_pairs_bjt1() {
     let collector = Variable::new(Arc::from("c"), Unit::Volt, 1);
@@ -1240,6 +1440,10 @@ fn test_get_nonlinear_pairs_bjt1() {
 /// **Given** a VCVS `E1` with gain 10 and no node connections
 /// **When** `get_nonlinear_pairs` is called with an empty solution vector
 /// **Then** it returns `None`
+///
+/// **Characterization**
+/// - VCVS must not contribute nonlinear pairs.
+/// Tags: [contract,dispatch]
 #[test]
 fn test_get_nonlinear_pairs_vcvs_returns_none() {
     let branch = Variable::new(Arc::from("Ie1"), Unit::Ampere, 1);
@@ -1263,6 +1467,10 @@ fn test_get_nonlinear_pairs_vcvs_returns_none() {
 /// **Given** a VCCS `G1` with transconductance 0.5 and no node connections
 /// **When** `get_nonlinear_pairs` is called with an empty solution vector
 /// **Then** it returns `None`
+///
+/// **Characterization**
+/// - VCCS must not contribute nonlinear pairs.
+/// Tags: [contract,dispatch]
 #[test]
 fn test_get_nonlinear_pairs_vccs_returns_none() {
     let vccs = Element::VCCS(VCCSBundle::new(
@@ -1286,6 +1494,10 @@ fn test_get_nonlinear_pairs_vccs_returns_none() {
 /// **Given** a CCCS `F1` with gain 3 and no node connections
 /// **When** `get_nonlinear_pairs` is called with an empty solution vector
 /// **Then** it returns `None`
+///
+/// **Characterization**
+/// - CCCS must not contribute nonlinear pairs.
+/// Tags: [contract,dispatch]
 #[test]
 fn test_get_nonlinear_pairs_cccs_returns_none() {
     let cccs = Element::CCCS(CCCSBundle::new(
@@ -1307,6 +1519,10 @@ fn test_get_nonlinear_pairs_cccs_returns_none() {
 ///         node connections
 /// **When** `get_nonlinear_pairs` is called with an empty solution vector
 /// **Then** it returns `None`
+///
+/// **Characterization**
+/// - CCVS must not contribute nonlinear pairs.
+/// Tags: [contract,dispatch]
 #[test]
 fn test_get_nonlinear_pairs_ccvs_returns_none() {
     let ccvs = Element::CCVS(CCVSBundle::new(
@@ -1332,6 +1548,10 @@ fn test_get_nonlinear_pairs_ccvs_returns_none() {
 /// **Given** a resistor `R1`, a capacitor `C1` and a voltage source `V1`
 /// **When** `is_nonlinear` is called on each element
 /// **Then** all three return `false`
+///
+/// **Characterization**
+/// - Resistor, capacitor and voltage source must report non-nonlinear.
+/// Tags: [contract,dispatch]
 #[test]
 fn test_is_nonlinear_returns_false_for_linear() {
     let node0 = Variable::new(Arc::from("n1"), Unit::Volt, 1);
@@ -1374,6 +1594,10 @@ fn test_is_nonlinear_returns_false_for_linear() {
 /// **Given** a capacitor `C1` bridging nodes `n1` and `n2`
 /// **When** `get_stamp_indices` is called
 /// **Then** it returns `Some` indices
+///
+/// **Characterization**
+/// - Only checks Some; the index contents are not asserted.
+/// Tags: [contract,dispatch,fragile]
 #[test]
 fn test_get_stamp_indices_returns_some() {
     let node0 = Variable::new(Arc::from("n1"), Unit::Volt, 1);
@@ -1394,6 +1618,10 @@ fn test_get_stamp_indices_returns_some() {
 /// **Given** a resistor `R1` bridging nodes `n1` and `n2`
 /// **When** `get_stamp_indices` is called
 /// **Then** it returns `Some` indices with at least two entries
+///
+/// **Characterization**
+/// - Some with at least two index entries for a two-terminal resistor.
+/// Tags: [contract,dispatch]
 #[test]
 fn test_get_stamp_indices_to_vec() {
     let node0 = Variable::new(Arc::from("n1"), Unit::Volt, 1);
@@ -1420,6 +1648,10 @@ fn test_get_stamp_indices_to_vec() {
 /// **Given** a capacitor `C1` bridging nodes `n1` and `n2`
 /// **When** `get_cplx_stamp_indices` is called
 /// **Then** it returns `Some` indices
+///
+/// **Characterization**
+/// - Only checks Some; the index contents are not asserted.
+/// Tags: [contract,dispatch,fragile]
 #[test]
 fn test_get_cplx_stamp_indices_returns_some() {
     let node0 = Variable::new(Arc::from("n1"), Unit::Volt, 1);
@@ -1440,6 +1672,10 @@ fn test_get_cplx_stamp_indices_returns_some() {
 /// **Given** an inductor `L1` bridging nodes `n1` and `n2`
 /// **When** `get_cplx_stamp_indices` is called
 /// **Then** it returns `Some` indices with at least two entries
+///
+/// **Characterization**
+/// - Some with at least two complex index entries.
+/// Tags: [contract,dispatch]
 #[test]
 fn test_get_cplx_stamp_indices_to_vec() {
     let node0 = Variable::new(Arc::from("n1"), Unit::Volt, 1);
@@ -1467,6 +1703,10 @@ fn test_get_cplx_stamp_indices_to_vec() {
 ///         coupling factor 1.5
 /// **When** `setup_coupled_inductors` is called
 /// **Then** the errors contain `"Invalid coupling factor"`
+///
+/// **Characterization**
+/// - k=1.5 must be rejected with the documented message.
+/// Tags: [contract,models,boundary]
 #[test]
 fn test_validate_coupled_inductor_invalid_coupling() {
     let mut coupled =
@@ -1499,6 +1739,10 @@ fn test_validate_coupled_inductor_invalid_coupling() {
 ///         `L2` and a coupled-inductor bundle `K1` with k = 0.9
 /// **When** `setup_coupled_inductors` is called
 /// **Then** the errors contain `"has no node connections"`
+///
+/// **Characterization**
+/// - An inductor without nodes must be reported by name.
+/// Tags: [contract,models,boundary]
 #[test]
 fn test_validate_inductor_connections_no_nodes() {
     let coupled =
@@ -1525,6 +1769,11 @@ fn test_validate_inductor_connections_no_nodes() {
 ///         node index is `Some`
 /// **When** it is called with only a first node, only a second node, and both
 /// **Then** every call returns `true`
+///
+/// **Characterization**
+/// - Defines a local copy of the predicate and tests that copy - exercises
+/// - no production code, so it cannot catch a real bug.
+/// Tags: [tautology,dispatch]
 #[test]
 fn test_has_valid_connections_with_one_node() {
     fn has_valid_connections(node0_idx: Option<usize>, node1_idx: Option<usize>) -> bool {
@@ -1542,6 +1791,10 @@ fn test_has_valid_connections_with_one_node() {
 ///         node index is `Some`
 /// **When** it is called with no node indices
 /// **Then** it returns `false`
+///
+/// **Characterization**
+/// - Tests a locally defined copy of the predicate, not production code.
+/// Tags: [tautology,dispatch]
 #[test]
 fn test_has_valid_connections_with_no_nodes() {
     fn has_valid_connections(node0_idx: Option<usize>, node1_idx: Option<usize>) -> bool {
@@ -1562,6 +1815,10 @@ fn test_has_valid_connections_with_no_nodes() {
 /// **When** `get_constant_triples` is called
 /// **Then** the result is non-empty and its first triple has row 2 and
 ///         column 1
+///
+/// **Characterization**
+/// - Some non-empty and the first triple has the expected output row/input column.
+/// Tags: [contract,dispatch,numerical]
 #[test]
 fn test_get_constant_triples_gain_strong() {
     let input_var = Variable::new(Arc::from("vin"), Unit::Volt, 1);
@@ -1590,6 +1847,10 @@ fn test_get_constant_triples_gain_strong() {
 ///         output `vout` (index 3) and weights [1.0, 2.0]
 /// **When** `get_constant_triples` is called
 /// **Then** it returns `Some` non-empty triples
+///
+/// **Characterization**
+/// - Only checks Some non-empty; weights and indices are not asserted.
+/// Tags: [contract,dispatch,fragile]
 #[test]
 fn test_get_constant_triples_summer_strong() {
     let input1 = Variable::new(Arc::from("vin1"), Unit::Volt, 1);
@@ -1614,6 +1875,10 @@ fn test_get_constant_triples_summer_strong() {
 ///         `ctrl+`/`ctrl-` and transconductance 0.5
 /// **When** `get_constant_triples` is called
 /// **Then** it returns `Some` non-empty triples
+///
+/// **Characterization**
+/// - Only checks Some non-empty; transconductance entries are not asserted.
+/// Tags: [contract,dispatch,fragile]
 #[test]
 fn test_get_constant_triples_vccs_strong() {
     let pos = Variable::new(Arc::from("out+"), Unit::Ampere, 1);
@@ -1643,6 +1908,10 @@ fn test_get_constant_triples_vccs_strong() {
 ///         `Ictrl` and gain 3.0
 /// **When** `get_constant_triples` is called
 /// **Then** it returns `Some` non-empty triples
+///
+/// **Characterization**
+/// - Only checks Some non-empty; gain entries are not asserted.
+/// Tags: [contract,dispatch,fragile]
 #[test]
 fn test_get_constant_triples_cccs_strong() {
     let pos = Variable::new(Arc::from("out+"), Unit::Ampere, 1);
@@ -1668,6 +1937,10 @@ fn test_get_constant_triples_cccs_strong() {
 ///         control branch `Ictrl` and gain 100.0
 /// **When** `get_constant_triples` is called
 /// **Then** it returns `Some` non-empty triples
+///
+/// **Characterization**
+/// - Only checks Some non-empty; branch entries are not asserted.
+/// Tags: [contract,dispatch,fragile]
 #[test]
 fn test_get_constant_triples_ccvs_strong() {
     let pos = Variable::new(Arc::from("out+"), Unit::Volt, 1);
@@ -1695,6 +1968,10 @@ fn test_get_constant_triples_ccvs_strong() {
 ///         `n2` (index 2)
 /// **When** `get_constant_pairs` is called
 /// **Then** it returns exactly two pairs: `(1, -5)` and `(2, 5)`
+///
+/// **Characterization**
+/// - Exact two RHS pairs (1, -5) and (2, 5) with sign and magnitude checked.
+/// Tags: [contract,dispatch,numerical]
 #[test]
 fn test_get_constant_pairs_isource_strong() {
     let node0 = Variable::new(Arc::from("n1"), Unit::Volt, 1);
@@ -1723,6 +2000,10 @@ fn test_get_constant_pairs_isource_strong() {
 ///         1e-6 s rise/fall, 5e-6 s width, 10e-6 s period)
 /// **When** `get_constant_pairs` is called
 /// **Then** it returns exactly two pairs
+///
+/// **Characterization**
+/// - Time-dependent sources must not emit a constant pair.
+/// Tags: [contract,dispatch]
 #[test]
 fn test_get_constant_pairs_isource_pulse_strong() {
     let node0 = Variable::new(Arc::from("n1"), Unit::Volt, 1);
@@ -1752,6 +2033,10 @@ fn test_get_constant_pairs_isource_pulse_strong() {
 /// **When** `get_time_variant_triples` is called with backward Euler
 ///         companion coefficients
 /// **Then** it returns exactly four triples
+///
+/// **Characterization**
+/// - Exactly four time-variant triples for one inductor.
+/// Tags: [contract,dispatch]
 #[test]
 fn test_get_time_variant_triples_inductor_strong() {
     let node0 = Variable::new(Arc::from("n1"), Unit::Volt, 1);
@@ -1777,6 +2062,10 @@ fn test_get_time_variant_triples_inductor_strong() {
 /// **When** `get_time_variant_triples` is called with backward Euler
 ///         companion coefficients
 /// **Then** it returns exactly sixteen triples
+///
+/// **Characterization**
+/// - Exactly sixteen triples for the full 2x2 coupling.
+/// Tags: [contract,dispatch]
 #[test]
 fn test_get_time_variant_triples_coupled_inductors_strong() {
     let mut coupled =
@@ -1801,6 +2090,11 @@ fn test_get_time_variant_triples_coupled_inductors_strong() {
 ///         companion coefficients
 /// **Then** it returns exactly two triples (out/out and out/in), with no
 ///         phantom `(0, 0)` padding from the fixed triple capacity
+///
+/// **Characterization**
+/// - Exactly two real stamps - the fixed-capacity padding must not leak
+/// - phantom (0,0) entries.
+/// Tags: [contract,dispatch]
 #[test]
 fn test_get_time_variant_triples_integrator_strong() {
     let input = Variable::new(Arc::from("vin"), Unit::Volt, 1);
@@ -1829,6 +2123,10 @@ fn test_get_time_variant_triples_integrator_strong() {
 /// **When** `get_ac_triples` is called at 1000 Hz
 /// **Then** the non-empty result's first stamp has a non-zero real or
 ///         imaginary part
+///
+/// **Characterization**
+/// - Some non-empty and the first AC entry is non-zero; other values unchecked.
+/// Tags: [contract,dispatch,fragile]
 #[test]
 fn test_numeric_triples_to_complex_conversion_strong() {
     // Access the internal function through a test helper
@@ -1857,6 +2155,10 @@ fn test_numeric_triples_to_complex_conversion_strong() {
 ///         at index 2
 /// **When** `get_nonlinear_triples` is called with the thermal voltage `UT`
 /// **Then** it returns `Some` non-empty triples
+///
+/// **Characterization**
+/// - Some non-empty; values are not checked.
+/// Tags: [contract,dispatch,fragile]
 #[test]
 fn test_get_nonlinear_triples_diode_strong() {
     let node0 = Variable::new(Arc::from("n1"), Unit::Volt, 1);
@@ -1883,6 +2185,10 @@ fn test_get_nonlinear_triples_diode_strong() {
 ///         at index 2
 /// **When** `get_nonlinear_pairs` is called
 /// **Then** it returns `Some` non-empty pairs
+///
+/// **Characterization**
+/// - Some non-empty; values are not checked.
+/// Tags: [contract,dispatch,fragile]
 #[test]
 fn test_get_nonlinear_pairs_diode_strong() {
     let node0 = Variable::new(Arc::from("n1"), Unit::Volt, 1);
@@ -1909,6 +2215,10 @@ fn test_get_nonlinear_pairs_diode_strong() {
 ///         coupling factor -0.5
 /// **When** `setup_coupled_inductors` is called
 /// **Then** the errors contain `"Invalid coupling factor"`
+///
+/// **Characterization**
+/// - Negative k must be rejected with the documented message.
+/// Tags: [contract,models,boundary]
 #[test]
 fn test_validate_coupling_factor_logic() {
     // Test that invalid coupling factor (k <= 0 or k >= 1) is caught
@@ -1954,6 +2264,10 @@ fn test_validate_coupling_factor_logic() {
 /// **When** `get_time_variant_pairs` is called with backward Euler companion
 ///         coefficients
 /// **Then** it returns `None`
+///
+/// **Characterization**
+/// - Integrator must not contribute time-variant pairs under backward Euler.
+/// Tags: [contract,dispatch]
 #[test]
 fn test_get_time_variant_pairs_integrator_returns_none() {
     let input = Variable::new(Arc::from("vin"), Unit::Volt, 1);
@@ -1981,6 +2295,10 @@ fn test_get_time_variant_pairs_integrator_returns_none() {
 /// **When** `get_time_variant_pairs` is called with second-order BDF
 ///         companion coefficients
 /// **Then** it returns `None`
+///
+/// **Characterization**
+/// - Integrator must not contribute time-variant pairs under BDF2.
+/// Tags: [contract,dispatch]
 #[test]
 fn test_get_time_variant_pairs_bdf_integrator_returns_none() {
     let input = Variable::new(Arc::from("vin"), Unit::Volt, 1);
@@ -2008,6 +2326,10 @@ fn test_get_time_variant_pairs_bdf_integrator_returns_none() {
 /// **When** `get_time_variant_pairs` is called with trapezoidal companion
 ///         coefficients
 /// **Then** it returns `None`
+///
+/// **Characterization**
+/// - Integrator must not contribute time-variant pairs under trapezoidal.
+/// Tags: [contract,dispatch]
 #[test]
 fn test_get_time_variant_pairs_trapezoidal_integrator_returns_none() {
     let input = Variable::new(Arc::from("vin"), Unit::Volt, 1);
@@ -2035,6 +2357,10 @@ fn test_get_time_variant_pairs_trapezoidal_integrator_returns_none() {
 ///         the source
 /// **When** `get_nonlinear_triples` is called with the thermal voltage `UT`
 /// **Then** it returns `Some` non-empty triples
+///
+/// **Characterization**
+/// - Some non-empty; values are not checked.
+/// Tags: [contract,dispatch,fragile]
 #[test]
 fn test_get_nonlinear_triples_mos0_strong() {
     let drain = Variable::new(Arc::from("d"), Unit::Volt, 1);
@@ -2063,6 +2389,10 @@ fn test_get_nonlinear_triples_mos0_strong() {
 ///         the source
 /// **When** `get_nonlinear_pairs` is called
 /// **Then** it returns `Some` non-empty pairs
+///
+/// **Characterization**
+/// - Some non-empty; values are not checked.
+/// Tags: [contract,dispatch,fragile]
 #[test]
 fn test_get_nonlinear_pairs_mos0_strong() {
     let drain = Variable::new(Arc::from("d"), Unit::Volt, 1);
@@ -2091,6 +2421,10 @@ fn test_get_nonlinear_pairs_mos0_strong() {
 ///         0 V on the emitter
 /// **When** `get_nonlinear_triples` is called with the thermal voltage `UT`
 /// **Then** it returns `Some` non-empty triples
+///
+/// **Characterization**
+/// - Some non-empty; values are not checked.
+/// Tags: [contract,dispatch,fragile]
 #[test]
 fn test_get_nonlinear_triples_bjt1_strong() {
     let collector = Variable::new(Arc::from("c"), Unit::Volt, 1);
@@ -2118,6 +2452,10 @@ fn test_get_nonlinear_triples_bjt1_strong() {
 ///         0 V on the emitter
 /// **When** `get_nonlinear_pairs` is called
 /// **Then** it returns `Some` non-empty pairs
+///
+/// **Characterization**
+/// - Some non-empty; values are not checked.
+/// Tags: [contract,dispatch,fragile]
 #[test]
 fn test_get_nonlinear_pairs_bjt1_strong() {
     let collector = Variable::new(Arc::from("c"), Unit::Volt, 1);
@@ -2146,6 +2484,11 @@ fn test_get_nonlinear_pairs_bjt1_strong() {
 /// **When** `setup_coupled_inductors` is called
 /// **Then** at least two errors contain `"has no node connections"`, so the
 ///         `&&` guard never lets a half-connected pair through setup
+///
+/// **Characterization**
+/// - Both disconnected inductors must be reported, pinning && against ||
+/// - in the setup guard.
+/// Tags: [contract,models,boundary]
 #[test]
 fn test_validate_coupled_inductor_both_invalid_should_not_setup() {
     // When both inductors have invalid connections, the && should prevent setup

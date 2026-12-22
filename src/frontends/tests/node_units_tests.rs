@@ -6,6 +6,10 @@ use crate::models::Unit;
 /// **Given** SPICE code with voltage source, resistor, and .node_units 1=V 2=V
 /// **When** the SPICE frontend parses the code
 /// **Then** nodes 1 and 2 are created with Volt unit
+///
+/// **Characterization**
+/// - Catches a dropped .node_units directive; asserts each node's unit.
+/// Tags: [contract,frontend,boundary]
 #[test]
 fn test_node_units_parsing() {
     // Given: SPICE code with node units directive
@@ -48,6 +52,10 @@ R1 1 2 100
 /// **Given** SPICE code with V, R, I sources and .node_units 1=V 2=V 3=A
 /// **When** the SPICE frontend parses the code
 /// **Then** nodes have correct units (Volt for 1,2 and Ampere for 3)
+///
+/// **Characterization**
+/// - Catches unit mixups; exact Volt/Volt/Ampere per node.
+/// Tags: [contract,frontend,boundary]
 #[test]
 fn test_node_units_multiple_units() {
     // Given: SPICE code with multiple unit types
@@ -99,6 +107,11 @@ I1 0 3 0.01
 /// **Given** SPICE code with .node_units specifying unknown unit XYZ
 /// **When** the SPICE frontend parses the code
 /// **Then** parsing fails with an error
+///
+/// **Characterization**
+/// - Catches an unknown unit being accepted; asserts only is_err,
+///   not the error kind.
+/// Tags: [contract,frontend,fragile]
 #[test]
 fn test_node_units_unknown_unit() {
     // Given: SPICE code with unknown unit
@@ -120,6 +133,11 @@ V1 0 1 5
 /// **Given** SPICE code with .node_units specifying node 99 that doesn't exist
 /// **When** the SPICE frontend parses the code
 /// **Then** parsing fails with an error
+///
+/// **Characterization**
+/// - Catches a non-existent node being accepted silently; asserts
+///   only is_err, not the error kind.
+/// Tags: [contract,frontend,fragile]
 #[test]
 fn test_node_units_nonexistent_node() {
     // Given: SPICE code with non-existent node

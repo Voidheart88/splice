@@ -30,6 +30,11 @@ fn node_value(results: &SimulationResults, values: &[(usize, Numeric)], name: &s
 /// **Given** a circuit with a constant 10V voltage source and 10Ω resistor
 /// **When** TRAN (transient) simulation runs from 1.0s to 10.0s with Nalgebra solver
 /// **Then** simulation produces time-series current and voltage data
+///
+/// **Characterization**
+/// - No assertions at all: it only proves the TRAN pipeline does not
+///   panic and prints the series, which nothing checks.
+/// Tags: [tautology,simulation,fragile]
 #[test]
 fn run_sim_tran() {
     // Given: circuit with 10V constant source and 10Ω resistor, TRAN command
@@ -102,6 +107,11 @@ fn assign_measurement(var: &Variable, val: Numeric, voltage: &mut Numeric, curre
 /// **Given** a circuit with a sinusoidal voltage source (DC offset 10V, amplitude 1V, frequency 1Hz) and 10Ω resistor
 /// **When** TRAN (transient) simulation runs from 0.1s to 1.0s with Nalgebra solver
 /// **Then** output voltage follows sinusoidal waveform V(t) = 10 + sin(2πft) at key time points
+///
+/// **Characterization**
+/// - Catches a wrong sine waveform (offset, amplitude, phase); exact
+///   expected values at five time points with tolerance.
+/// Tags: [contract,simulation,numerical]
 #[test]
 fn test_vsource_sin_tran() {
     // Given: sinusoidal source with DC offset=10V, amplitude=1V, freq=1Hz, and 10Ω resistor, TRAN command
@@ -223,6 +233,11 @@ fn test_vsource_sin_tran() {
 /// **Given** an RC low-pass filter (R=1kΩ, C=1µF, fc≈159Hz) with sinusoidal input (10V DC + 1V AC at 100Hz)
 /// **When** TRAN (transient) simulation runs with 10µs timestep for 100ms using Nalgebra solver
 /// **Then** output voltage varies with time showing RC filter behavior (not constant)
+///
+/// **Characterization**
+/// - Catches a constant or out-of-range RC output; the computed expected
+///   waveform is only printed, so the oracle is a variation/range check.
+/// Tags: [contract,simulation,numerical]
 #[test]
 fn test_rc_sinusoidal_tran() {
     // Given: RC low-pass filter with R=1kΩ, C=1µF, sinusoidal input at 100Hz, TRAN command
@@ -393,6 +408,11 @@ fn test_rc_sinusoidal_tran() {
 /// **Given** an RC circuit (R=1kΩ, C=1µF, τ=1ms) with constant 10V step input
 /// **When** TRAN (transient) simulation runs with 10µs timestep for 10ms using Nalgebra solver
 /// **Then** capacitor charges and final output voltage approaches 10V (within 5% tolerance)
+///
+/// **Characterization**
+/// - Catches a capacitor that never charges; final voltage within 0.5 V
+///   of 10 V after ten time constants.
+/// Tags: [contract,simulation,numerical]
 #[test]
 fn test_rc_constant_tran() {
     // Given: RC circuit with R=1kΩ, C=1µF, constant 10V input, TRAN command
@@ -493,6 +513,11 @@ fn test_rc_constant_tran() {
 /// **Given** an RC circuit (R=1kΩ, C=1µF, τ=1ms) with step voltage source (0V to 10V at t=0)
 /// **When** TRAN (transient) simulation runs with 100µs timestep for 10ms using Nalgebra solver
 /// **Then** capacitor charges from 0V to 10V (final voltage within 5% tolerance)
+///
+/// **Characterization**
+/// - Catches wrong charging behavior; asserts initial ~0 V and final
+///   ~10 V with tolerances.
+/// Tags: [contract,simulation,numerical]
 #[test]
 fn test_rc_step_response() {
     // Given: RC circuit with R=1kΩ, C=1µF, step input 0V->10V, TRAN command
@@ -599,6 +624,11 @@ fn test_rc_step_response() {
 /// **Given** adaptive timestep constants with threshold ADAPTIVE_INITIAL_TIMESTEP
 /// **When** comparing small (1e-7) and large (1e-2) timesteps against threshold
 /// **Then** small timestep is detected as requiring adaptive mode, large timestep is not
+///
+/// **Characterization**
+/// - Verifies the adaptive constants' ordering only - it exercises no
+///   simulation code, so it catches a changed threshold, not behavior.
+/// Tags: [invariant,simulation,boundary]
 #[test]
 fn test_adaptive_timestep_detection() {
     // Given: small and large timestep values relative to ADAPTIVE_INITIAL_TIMESTEP
@@ -625,6 +655,11 @@ fn test_adaptive_timestep_detection() {
 /// **Given** an RC circuit (R=1kΩ, C=1µF, τ=1ms) with step input and BDF2 integration method
 /// **When** TRAN (transient) simulation runs with 100µs timestep for 5ms using Nalgebra solver
 /// **Then** capacitor charges properly: initial voltage near 0V, final voltage >9.5V after 5 time constants
+///
+/// **Characterization**
+///   - Catches a broken BDF2 companion in transient; bounded initial and
+///   final voltages.
+/// Tags: [contract,simulation,numerical]
 #[test]
 fn test_rc_bdf_transient() {
     // Given: RC circuit with R=1kΩ, C=1µF, step input, BDF2 integration, TRAN command
@@ -724,6 +759,11 @@ fn test_rc_bdf_transient() {
 /// **Given** an RL circuit with known current and voltage
 /// **When** OP simulation runs
 /// **Then** inductor current and voltage are calculated correctly
+///
+/// **Characterization**
+/// - Weak oracle: only asserts the node voltage is finite, which any
+///   non-panicking solve satisfies.
+/// Tags: [invariant,simulation,fragile]
 #[test]
 fn test_inductor_current_voltage_calculation() {
     // Given: RL circuit (inductor acts as short circuit at DC)
@@ -794,6 +834,10 @@ fn test_inductor_current_voltage_calculation() {
 /// **Given** a circuit with coupled inductors (transformer)
 /// **When** OP simulation runs
 /// **Then** coupled inductor behavior is correctly modeled
+///
+/// **Characterization**
+/// - Catches a wrong coupled-inductor DC stamp; secondary voltage ~0 V.
+/// Tags: [contract,simulation,numerical]
 #[test]
 fn test_coupled_inductors_update() {
     // Given: transformer with series resistance and load resistor
@@ -837,6 +881,10 @@ Rload s 0 100
 /// **Given** an RC circuit in transient simulation
 /// **When** transient simulation runs with capacitor
 /// **Then** capacitor voltages are updated correctly over time
+///
+/// **Characterization**
+/// - Catches a capacitor not charging; asserts monotone increase and >9 V.
+/// Tags: [contract,simulation,numerical]
 #[test]
 fn test_capacitor_voltage_update() {
     // Given: RC circuit with step input
@@ -917,6 +965,11 @@ fn test_capacitor_voltage_update() {
 /// **Given** a transient simulation with adaptive timestep
 /// **When** simulation runs with circuit requiring timestep adjustment
 /// **Then** timestep is adjusted appropriately and simulation completes
+///
+/// **Characterization**
+/// - Weak oracle: is_ok plus multiple time points; no timestep values
+///   are asserted.
+/// Tags: [invariant,simulation,fragile]
 #[test]
 fn test_timestep_adjustment() {
     // Given: RC circuit for transient simulation
@@ -999,6 +1052,11 @@ fn test_timestep_adjustment() {
 /// **Mutation coverage**
 /// - `src/sim/mod.rs` — `Simulator::adjust_timestep`
 ///   (kills error_ratio calculation and growth factor limit; verifies timestep increase)
+///
+/// **Characterization**
+/// - Catches a missing growth or a wrong cap; asserts increase and the
+///   ADAPTIVE_MAX_GROWTH_FACTOR bound.
+/// Tags: [contract,simulation,boundary]
 #[test]
 fn test_adjust_timestep_increases_on_fast_convergence() {
     // Given: simulator with two similar solution vectors (small change = fast convergence)
@@ -1071,6 +1129,10 @@ fn test_adjust_timestep_increases_on_fast_convergence() {
 /// **Mutation coverage**
 /// - `src/sim/mod.rs` — `Simulator::adjust_timestep`
 ///   (kills error_ratio calculation and min growth factor limit; verifies timestep decrease)
+///
+/// **Characterization**
+/// - Catches a missing shrink; asserts decrease and the minimum bound.
+/// Tags: [contract,simulation,boundary]
 #[test]
 fn test_adjust_timestep_decreases_on_slow_convergence() {
     // Given: simulator with two very different solution vectors (large change = slow convergence)
@@ -1142,6 +1204,10 @@ fn test_adjust_timestep_decreases_on_slow_convergence() {
 /// **Mutation coverage**
 /// - `src/sim/mod.rs` — `Simulator::adjust_timestep`
 ///   (kills timestep clamping logic; verifies minimum bound)
+///
+/// **Characterization**
+/// - Catches a missing lower clamp; exact equality with the minimum.
+/// Tags: [contract,simulation,boundary]
 #[test]
 fn test_adjust_timestep_clamped_to_minimum() {
     // Given: simulator with extreme solution change
@@ -1205,6 +1271,10 @@ fn test_adjust_timestep_clamped_to_minimum() {
 /// **Mutation coverage**
 /// - `src/sim/mod.rs` — `Simulator::adjust_timestep`
 ///   (kills timestep clamping logic; verifies maximum bound)
+///
+/// **Characterization**
+/// - Catches a missing upper clamp; exact equality with the maximum.
+/// Tags: [contract,simulation,boundary]
 #[test]
 fn test_adjust_timestep_clamped_to_maximum() {
     // Given: simulator with nearly identical solutions
@@ -1272,6 +1342,11 @@ fn test_adjust_timestep_clamped_to_maximum() {
 /// **Mutation coverage**
 /// - `src/sim/mod.rs` — `Simulator::inductor_current`
 ///   (kills arithmetic mutations in Backward Euler formula; verifies correct calculation)
+///
+/// **Characterization**
+/// - Catches a wrong Backward-Euler inductor update; the expected value
+///   is recomputed from the formula independently.
+/// Tags: [contract,simulation,numerical]
 #[test]
 fn test_inductor_current_formula() {
     // Given: inductor with known parameters
@@ -1311,6 +1386,11 @@ fn test_inductor_current_formula() {
 /// **Mutation coverage**
 /// - `src/sim/mod.rs` — `Simulator::update_capacitor_voltages`
 ///   (kills function replacement, voltage calculation; verifies capacitor state update)
+///
+/// **Characterization**
+/// - Catches a capacitor state that is not stored after solve; ~5 V
+///   within 0.1 V.
+/// Tags: [contract,simulation,numerical]
 #[test]
 fn test_update_capacitor_voltages_stores() {
     // Given: capacitor circuit
@@ -1383,6 +1463,11 @@ fn test_update_capacitor_voltages_stores() {
 /// **Mutation coverage**
 /// - `src/sim/mod.rs` — `Simulator::update_inductor_currents`
 ///   (kills function replacement, current calculation; verifies inductor state update)
+///
+/// **Characterization**
+/// - Catches an inductor current that is not stored; only finite and
+///   non-zero are asserted.
+/// Tags: [contract,simulation,numerical]
 #[test]
 fn test_update_inductor_currents_stores() {
     // Given: inductor circuit (DC, inductor is short)
@@ -1461,6 +1546,11 @@ fn test_update_inductor_currents_stores() {
 /// The gate capacitance is the only capacitance on the gate node, so each
 /// step follows the exact Backward-Euler recurrence
 /// `1 - v[n+1] = (1 - v[n]) / (1 + h/tau)`.
+///
+/// **Characterization**
+/// - Catches a wrong Cox scaling; the oracle is the exact
+///   Backward-Euler recurrence of tau = RG*Cox*W*L.
+/// Tags: [contract,simulation,numerical]
 #[test]
 fn test_tox_gate_capacitance_sets_the_transient_time_constant() {
     use crate::models::Mos0Bundle;

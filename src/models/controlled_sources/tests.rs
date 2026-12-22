@@ -8,6 +8,10 @@ use crate::models::Unit;
 /// **Given** a CCCS with name "F1" and no connections
 /// **When** the CCCS bundle is created
 /// **Then** the name is correctly set
+///
+/// **Characterization**
+/// - Constructor stores the name; nothing else is asserted.
+/// Tags: [contract,models,fragile]
 #[test]
 fn test_cccs_creation() {
     use crate::models::controlled_sources::CCCSBundle;
@@ -24,6 +28,10 @@ fn test_cccs_creation() {
 /// **Given** a CCCS with gain 3.0 and all terminals connected
 /// **When** the triples matrix is generated
 /// **Then** it contains 2 entries with correct gain values
+///
+/// **Characterization**
+/// - Exact 2-entry CCCS stamp (pos/neg against the control branch) with gain 3.
+/// Tags: [contract,models,numerical]
 #[test]
 fn test_cccs_triples() {
     use crate::models::Variable;
@@ -61,6 +69,10 @@ fn test_cccs_triples() {
 /// **Given** a CCCS with all terminals connected
 /// **When** the triple indices are generated
 /// **Then** they map to correct matrix positions
+///
+/// **Characterization**
+/// - Stamp index pairs match the triple positions.
+/// Tags: [contract,models]
 #[test]
 fn test_cccs_triple_indices() {
     use crate::models::Variable;
@@ -88,6 +100,10 @@ fn test_cccs_triple_indices() {
 /// **Given** a CCVS with name "H1" and branch variable
 /// **When** the CCVS bundle is created
 /// **Then** the name is correctly set
+///
+/// **Characterization**
+/// - Constructor stores the name; nothing else is asserted.
+/// Tags: [contract,models,fragile]
 #[test]
 fn test_ccvs_creation() {
     use crate::models::controlled_sources::CCVSBundle;
@@ -110,6 +126,10 @@ fn test_ccvs_creation() {
 /// **Mutation coverage**
 /// - `src/models/controlled_sources/ccvs.rs` - `CCVSBundle::triples`
 ///   (kills entry, sign and gain substitutions)
+///
+/// **Characterization**
+/// - Exact 5-entry CCVS MNA stamp including the branch equation.
+/// Tags: [contract,models,numerical]
 #[test]
 fn test_ccvs_triples() {
     use crate::models::Unit;
@@ -157,6 +177,10 @@ fn test_ccvs_triples() {
 /// **Mutation coverage**
 /// - `src/models/controlled_sources/ccvs.rs` - `CCVSBundle::triples`
 ///   (kills early-return/all-or-nothing substitutions on the optional nodes)
+///
+/// **Characterization**
+/// - Grounded negative terminal drops only its entries; the other three remain.
+/// Tags: [contract,models,boundary]
 #[test]
 fn test_ccvs_triples_grounded_negative() {
     use crate::models::Unit;
@@ -193,6 +217,10 @@ fn test_ccvs_triples_grounded_negative() {
 /// **Given** a CCVS with all terminals connected
 /// **When** the triple indices are generated
 /// **Then** they map to correct matrix positions
+///
+/// **Characterization**
+/// - Stamp index pairs match the five triples.
+/// Tags: [contract,models]
 #[test]
 fn test_ccvs_triple_indices() {
     use crate::models::Unit;
@@ -235,6 +263,10 @@ fn test_ccvs_triple_indices() {
 /// **Mutation coverage**
 /// - `src/models/controlled_sources/ccvs.rs` - `CCVSBundle::ac_triples`
 ///   (kills entry, sign and gain substitutions)
+///
+/// **Characterization**
+/// - Exact complex AC stamp equals the DC pattern with gain 2.
+/// Tags: [contract,models,numerical]
 #[test]
 fn test_ccvs_ac_triples_exact() {
     use crate::models::Unit;
@@ -273,6 +305,10 @@ fn test_ccvs_ac_triples_exact() {
 /// **Given** a VCCS with name "G1" and no connections
 /// **When** the VCCS bundle is created
 /// **Then** the name is correctly set
+///
+/// **Characterization**
+/// - Constructor stores the name; options are private and unchecked.
+/// Tags: [contract,models,fragile]
 #[test]
 fn test_vccs_creation() {
     use crate::models::controlled_sources::VCCSBundle;
@@ -290,6 +326,10 @@ fn test_vccs_creation() {
 /// **Given** a VCCS with name "G1" and transconductance options
 /// **When** the VCCS bundle is created
 /// **Then** the name is correctly set
+///
+/// **Characterization**
+/// - Passes options but only asserts the name; the transconductance is never read.
+/// Tags: [contract,models,fragile]
 #[test]
 fn test_vccs_with_options() {
     use crate::models::controlled_sources::VCCSBundle;
@@ -311,6 +351,10 @@ fn test_vccs_with_options() {
 /// **Given** a VCCS with transconductance 0.05 and all terminals connected
 /// **When** the triples matrix is generated
 /// **Then** it contains 4 entries with correct transconductance values
+///
+/// **Characterization**
+/// - Exact 4-entry VCCS transconductance stamp with signs.
+/// Tags: [contract,models,numerical]
 #[test]
 fn test_vccs_triples() {
     use crate::models::Unit;
@@ -355,6 +399,10 @@ fn test_vccs_triples() {
 /// **Given** a VCVS with name "E1" and branch variable
 /// **When** the VCVS bundle is created
 /// **Then** the name is correctly set
+///
+/// **Characterization**
+/// - Constructor stores the name; nothing else is asserted.
+/// Tags: [contract,models,fragile]
 #[test]
 fn test_vcvs_creation() {
     use crate::models::controlled_sources::VCVSBundle;
@@ -373,6 +421,10 @@ fn test_vcvs_creation() {
 /// **Given** a VCVS with name "E1" and gain 10.0
 /// **When** the VCVS bundle is created
 /// **Then** the name is correctly set
+///
+/// **Characterization**
+/// - Passes gain options but only asserts the name; the gain is never read.
+/// Tags: [contract,models,fragile]
 #[test]
 fn test_vcvs_with_options() {
     use crate::models::controlled_sources::VCVSBundle;
@@ -393,6 +445,10 @@ fn test_vcvs_with_options() {
 /// **Given** a VCVS with gain 2.0 and all terminals connected
 /// **When** the triples matrix is generated
 /// **Then** it contains 6 entries with correct MNA stamp values
+///
+/// **Characterization**
+/// - Exact 6-entry VCVS MNA stamp including the branch equation.
+/// Tags: [contract,models,numerical]
 #[test]
 fn test_vcvs_triples() {
     use crate::models::Unit;
@@ -437,6 +493,10 @@ fn test_vcvs_triples() {
 /// **Given** a VCVS with all terminals connected
 /// **When** the triple indices are generated
 /// **Then** they map to correct matrix positions (6 entries)
+///
+/// **Characterization**
+/// - Stamp index pairs match the six triples.
+/// Tags: [contract,models]
 #[test]
 fn test_vcvs_triple_indices() {
     use crate::models::Unit;
@@ -482,6 +542,10 @@ fn test_vcvs_triple_indices() {
 /// **Mutation coverage**
 /// - `src/models/controlled_sources/vccs.rs` — `VCCSBundle::stamp_indices`
 ///   (kills FnValue substitutions; tests Some/None return paths)
+///
+/// **Characterization**
+/// - Only checks Some and len 4, not the index pairs; a shuffled stamp passes.
+/// Tags: [contract,models,fragile]
 #[test]
 fn test_vccs_stamp_indices_preserves_structure() {
     use crate::models::Variable;
@@ -514,6 +578,10 @@ fn test_vccs_stamp_indices_preserves_structure() {
 /// **Mutation coverage**
 /// - `src/models/controlled_sources/vccs.rs` — `VCCSBundle::ac_triples`
 ///   (kills UnaryOperator substitutions; tests transconductance sign)
+///
+/// **Characterization**
+/// - len 4 plus has_positive || has_negative - the disjunction is almost always true, so sign mutants survive.
+/// Tags: [contract,models,fragile]
 #[test]
 fn test_vccs_ac_triples_mutation() {
     use crate::models::Unit;
@@ -559,6 +627,10 @@ fn test_vccs_ac_triples_mutation() {
 /// **When** `ac_triples()` is called
 /// **Then** the positive output is still stamped against the positive control
 /// (the AC stamp must match the DC stamp, which handles partial connections)
+///
+/// **Characterization**
+/// - Grounded output and control terminals leave exactly one transconductance entry.
+/// Tags: [contract,models,boundary]
 #[test]
 fn test_vccs_ac_triples_grounded_terminals() {
     use crate::models::Unit;
@@ -599,6 +671,10 @@ fn test_vccs_ac_triples_grounded_terminals() {
 /// **Mutation coverage**
 /// - `src/models/controlled_sources/vccs.rs` - `VCCSBundle::node_indices`
 ///   (kills all tuple-field substitutions, `FnValue`; exact 4-tuple assertion)
+///
+/// **Characterization**
+/// - Exact 4-tuple order for all terminals plus the all-None case.
+/// Tags: [contract,models,boundary]
 #[test]
 fn test_vccs_node_indices_preserves_terminal_order() {
     use crate::models::Unit;
@@ -632,6 +708,10 @@ fn test_vccs_node_indices_preserves_terminal_order() {
 /// **Mutation coverage**
 /// - `src/models/controlled_sources/vcvrs.rs` - `VCVSBundle::node_indices`
 ///   (kills all tuple-field substitutions, `FnValue`; exact 4-tuple assertion)
+///
+/// **Characterization**
+/// - Exact 4-tuple order for all terminals plus the all-None case.
+/// Tags: [contract,models,boundary]
 #[test]
 fn test_vcvs_node_indices_preserves_terminal_order() {
     use crate::models::Unit;
@@ -668,6 +748,10 @@ fn test_vcvs_node_indices_preserves_terminal_order() {
 /// **Mutation coverage**
 /// - `src/models/controlled_sources/vcvrs.rs` - `VCVSBundle::ac_triples`
 ///   (kills entry, sign and gain substitutions)
+///
+/// **Characterization**
+/// - Exact complex AC stamp equals the VCVS equations.
+/// Tags: [contract,models,numerical]
 #[test]
 fn test_vcvs_ac_triples_exact() {
     use crate::models::Unit;
@@ -711,6 +795,10 @@ fn test_vcvs_ac_triples_exact() {
 /// **Mutation coverage**
 /// - `src/models/controlled_sources/vccs.rs` - `VCCSBundle::ac_triples`
 ///   (kills entry and sign substitutions)
+///
+/// **Characterization**
+/// - Exact complex AC stamp equals the VCCS transconductance pattern.
+/// Tags: [contract,models,numerical]
 #[test]
 fn test_vccs_ac_triples_exact() {
     use crate::models::Unit;

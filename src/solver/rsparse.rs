@@ -531,3 +531,6 @@ impl RSparseSolver {
     }
 
 }
+
+#[cfg(test)]
+mod tests;

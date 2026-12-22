@@ -9,6 +9,10 @@ use crate::models::spice_utils::{
 /// **Given** plain numeric strings without suffixes
 /// **When** parse_spice_value() is called
 /// **Then** the correct numeric values should be returned
+///
+/// **Characterization**
+/// - Plain numeric strings parse to their values.
+/// Tags: [contract,models]
 #[test]
 fn test_parse_spice_value_plain() {
     // Given: plain numeric strings without suffixes
@@ -23,6 +27,10 @@ fn test_parse_spice_value_plain() {
 /// **Given** numeric strings with 'k' or 'K' suffix
 /// **When** parse_spice_value() is called
 /// **Then** values should be multiplied by 1000
+///
+/// **Characterization**
+/// - k and K both scale by 1000.
+/// Tags: [contract,models]
 #[test]
 fn test_parse_spice_value_kilo() {
     // Given: numeric strings with 'k' or 'K' suffix
@@ -38,6 +46,10 @@ fn test_parse_spice_value_kilo() {
 /// `meg` suffix (mega)
 /// **When** parse_spice_value() is called
 /// **Then** values should be scaled correctly
+///
+/// **Characterization**
+/// - SPICE semantics: M is milli, meg is mega; checked explicitly.
+/// Tags: [contract,models,numerical]
 #[test]
 fn test_parse_spice_value_milli_mega() {
     // Given: numeric strings with 'm'/'M' (milli) or 'meg' (mega) suffix
@@ -53,6 +65,10 @@ fn test_parse_spice_value_milli_mega() {
 /// **Given** numeric strings with 'u' (micro) or 'n' (nano) suffix
 /// **When** parse_spice_value() is called
 /// **Then** parsing should succeed with scaled values
+///
+/// **Characterization**
+/// - Only is_some() for u and n; the actual scaled values are not asserted.
+/// Tags: [contract,models,fragile]
 #[test]
 fn test_parse_spice_value_micro() {
     // Given: numeric strings with 'u' (micro) or 'n' (nano) suffix
@@ -67,6 +83,10 @@ fn test_parse_spice_value_micro() {
 /// **Given** numeric strings with 'p' (pico) suffix
 /// **When** parse_spice_value() is called
 /// **Then** values should be scaled by 1e-12
+///
+/// **Characterization**
+/// - p scales by 1e-12.
+/// Tags: [contract,models,numerical]
 #[test]
 fn test_parse_spice_value_pico() {
     // Given: numeric strings with 'p' (pico) suffix
@@ -80,6 +100,10 @@ fn test_parse_spice_value_pico() {
 /// **Given** empty or invalid strings
 /// **When** parse_spice_value() is called
 /// **Then** None should be returned
+///
+/// **Characterization**
+/// - Empty and non-numeric return None; a trailing unknown letter is ignored (10x -> 10).
+/// Tags: [contract,models,boundary]
 #[test]
 fn test_parse_spice_value_invalid() {
     // Given: empty or invalid strings
@@ -95,6 +119,10 @@ fn test_parse_spice_value_invalid() {
 /// **Given** various inputs including invalid ones with a default value
 /// **When** parse_spice_value_or_default() is called
 /// **Then** valid inputs return parsed values, invalid return default
+///
+/// **Characterization**
+/// - Valid input parses, invalid falls back to the given default.
+/// Tags: [contract,models]
 #[test]
 fn test_parse_spice_value_or_default() {
     // Given: various inputs including invalid ones with a default value
@@ -110,6 +138,10 @@ fn test_parse_spice_value_or_default() {
 /// **Given** actual count matching expected count
 /// **When** validate_token_count() is called
 /// **Then** it should return Ok for match, Err for mismatch
+///
+/// **Characterization**
+/// - Exact token count: Ok on match, Err on mismatch.
+/// Tags: [contract,models]
 #[test]
 fn test_validate_token_count() {
     // Given: actual count matching or not matching expected count
@@ -124,6 +156,10 @@ fn test_validate_token_count() {
 /// **Given** actual count compared to minimum required
 /// **When** validate_min_token_count() is called
 /// **Then** it should return Ok if >= min, Err if < min
+///
+/// **Characterization**
+/// - Minimum token count: Ok when above, Err when below.
+/// Tags: [contract,models]
 #[test]
 fn test_validate_min_token_count() {
     // Given: actual count compared to minimum required
@@ -138,6 +174,10 @@ fn test_validate_min_token_count() {
 /// **Given** values like `1uF`, `10kOhm` or `5V` that carry a unit name
 /// **When** parse_spice_value() is called
 /// **Then** the scale factor applies and the unit letters are dropped
+///
+/// **Characterization**
+/// - Unit letters after the scale factor are dropped (1uF, 10kOhm, 5V, 1e3V).
+/// Tags: [contract,models]
 #[test]
 fn test_parse_spice_value_with_unit_letters() {
     assert_eq!(parse_spice_value("1uF"), Some(1e-6));
@@ -163,6 +203,10 @@ fn assert_value(input: &str, expected: f64) {
 /// **When** parse_spice_value() is called
 /// **Then** the scale letter is the multiplier and the digits around it form
 /// the mantissa
+///
+/// **Characterization**
+/// - RKM notation table; the scale letter is the decimal point (4K7, 2m5, R47...).
+/// Tags: [contract,models,numerical]
 #[test]
 fn test_parse_spice_value_rkm() {
     assert_value("4K7", 4700.0);

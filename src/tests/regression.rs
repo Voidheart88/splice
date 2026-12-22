@@ -24,6 +24,10 @@ use crate::spot::UT;
 /// **Given** a Schematic with Element constructor elements (node names only)
 /// **When** simulate() is called
 /// **Then** node names are resolved to variable indices and the OP succeeds
+///
+/// **Characterization**
+/// - Node names from Element constructors must resolve so V(in) is exactly 5 V.
+/// Tags: [regression,frontend,numerical]
 #[test]
 fn test_api_simulate_with_constructed_elements() {
     // Given: Schematic with elements from constructors (nodes are names)
@@ -50,6 +54,10 @@ fn test_api_simulate_with_constructed_elements() {
 /// **Given** an Element::resistor() call with node names
 /// **When** it is added to a Schematic
 /// **Then** both nodes become variables of the schematic
+///
+/// **Characterization**
+/// - Both constructor node names appear as variables, in order.
+/// Tags: [regression,frontend]
 #[test]
 fn test_resistor_constructor_nodes_resolved() {
     // Given: a resistor with node names
@@ -73,6 +81,10 @@ fn test_resistor_constructor_nodes_resolved() {
 /// **Given** an Element::vsource() call with node names
 /// **When** it is added to a Schematic
 /// **Then** the branch and both nodes become variables of the schematic
+///
+/// **Characterization**
+/// - Branch and node variables appear for a constructed source, in order.
+/// Tags: [regression,frontend]
 #[test]
 fn test_vsource_constructor_nodes_resolved() {
     // Given: a voltage source with node names
@@ -100,6 +112,10 @@ fn test_vsource_constructor_nodes_resolved() {
 /// **Given** a BJT element with all terminals connected
 /// **When** get_nonlinear_triples/pairs are called
 /// **Then** they return Some (BJT is wired into simulator)
+///
+/// **Characterization**
+/// - Wiring check: BJT is nonlinear and yields indices, triples and pairs; values unchecked.
+/// Tags: [regression,models]
 #[test]
 fn test_bjt_nonlinear_stamping_wired() {
     use crate::models::Variable;
@@ -132,6 +148,10 @@ fn test_bjt_nonlinear_stamping_wired() {
 /// **Given** a BJT circuit with proper bias (Vb=0.7V, Vc=5V)
 /// **When** OP analysis runs
 /// **Then** simulation converges with finite voltages
+///
+/// **Characterization**
+/// - BJT OP converges with finite voltages and V(b) ~ 0.7 V.
+/// Tags: [regression,models,numerical]
 #[test]
 fn test_bjt_spice_simulation() {
     // Given: BJT with voltage-source bias (forward-active region)
@@ -169,6 +189,10 @@ Q1 c b 0 QMOD
 ///         the diode model name, the model-type alternation that
 ///         consumed the first `.model` parameter, and the breakdown
 ///         knee continuity that left load lines without a DC solution.
+///
+/// **Characterization**
+/// - Zener clamps to 4.9-5.3 V and the branch current matches Ohm's law across R1.
+/// Tags: [regression,models,numerical]
 #[test]
 fn test_zener_diode_breakdown_clamps() {
     // Given: Zener circuit from test/zener_diode_test.cir
@@ -223,6 +247,10 @@ D1 0 2 DZENER
 ///         (V(2) stays above 0.99 until 10 MHz and falls below 0.85
 ///         at 100 MHz). This pins the pure-AC source form, the standard
 ///         `.ac` order and the diode AC linearization.
+///
+/// **Characterization**
+/// - Reverse-biased diode AC: flat at 1 kHz and rolled off below 0.85 at 100 MHz.
+/// Tags: [regression,models,numerical]
 #[test]
 fn test_reverse_diode_ac_rolloff() {
     // Given: reverse-biased diode AC circuit from test/diode_ac_simple.cir
@@ -291,6 +319,10 @@ fn ac_node_magnitude(values: &[(usize, ComplexNumeric)], idx: usize) -> f64 {
 /// **When** get_constant_triples and the time-variant pairs are called
 /// **Then** the branch row is stamped and the source value comes from the
 /// time-variant path (`None` time = DC/initial value)
+///
+/// **Characterization**
+/// - Wiring check only: constant triples and time-variant pairs are non-empty.
+/// Tags: [regression,models]
 #[test]
 fn test_vsource_pulse_is_wired_through_element() {
     use crate::models::Variable;
@@ -342,6 +374,10 @@ fn test_vsource_pulse_is_wired_through_element() {
 /// **Given** a VCVS circuit (gain=2, Vin=5V)
 /// **When** OP analysis runs
 /// **Then** V(out) = 10V (gain × Vin)
+///
+/// **Characterization**
+/// - VCVS gain: V(out) = 2 * V(in) = 10 V.
+/// Tags: [regression,models,numerical]
 #[test]
 fn test_vcvs_gain_simulation() {
     // Given: VCVS with gain=2, Vin=5V, load resistor
@@ -378,6 +414,10 @@ R1 out 0 1000.0
 /// connected through equal load resistors
 /// **When** OP analysis runs
 /// **Then** V(out)-V(mid) = gain × I(V1) = -1V, split symmetrically as -0.5V/+0.5V
+///
+/// **Characterization**
+/// - Floating CCVS output: exact -0.5/+0.5 split and -1 V differential.
+/// Tags: [regression,models,numerical]
 #[test]
 fn test_ccvs_gain_simulation() {
     // Given: CCVS with gain=1000 controlled by V1's branch current
@@ -420,6 +460,10 @@ R3 mid 0 1000.0
 /// **When** OP analysis runs
 /// **Then** V(out) = gain × I(V1) = -1V
 /// (previously the whole stamp was dropped when any terminal was ground)
+///
+/// **Characterization**
+/// - Grounded CCVS output: V(out) = gain * I(V1) = -1 V.
+/// Tags: [regression,models,numerical]
 #[test]
 fn test_ccvs_grounded_terminal_simulation() {
     // Given: CCVS with the negative output terminal at ground
@@ -454,6 +498,10 @@ R2 out 0 1000.0
 /// **Given** coupled inductors (L1=L2=1mH, k=0.9)
 /// **When** prepare_simulation runs
 /// **Then** M = k×√(L1×L2) = 0.9mH
+///
+/// **Characterization**
+/// - Mutual inductance equals k*sqrt(L1*L2) after preparation.
+/// Tags: [regression,models,numerical]
 #[test]
 fn test_coupled_inductors_mutual_inductance() {
     // Given: coupled inductors with k=0.9
@@ -497,6 +545,10 @@ R1 2 0 1000
 /// **Given** an RL circuit with a step voltage source
 /// **When** transient simulation runs to steady state
 /// **Then** inductor acts as short and V(2) approaches 10V
+///
+/// **Characterization**
+/// - RL step response reaches ~10 V at steady state.
+/// Tags: [regression,models,numerical]
 #[test]
 fn test_rl_transient_steady_state() {
     // Given: RL circuit with step voltage source
@@ -530,6 +582,10 @@ R1 2 0 10
 /// **Given** an RC circuit with DC voltage source
 /// **When** transient simulation runs with backward Euler method
 /// **Then** final voltage is finite and valid
+///
+/// **Characterization**
+/// - Only asserts the final voltage is finite; any sensible result passes.
+/// Tags: [regression,models,fragile]
 #[test]
 fn test_backward_euler_tran_finite() {
     // Given: RC circuit with DC voltage source
@@ -556,6 +612,10 @@ C1 2 0 0.000001
 /// **Given** an RC circuit with DC voltage source
 /// **When** transient simulation runs with trapezoidal method
 /// **Then** capacitor voltage charges toward source voltage
+///
+/// **Characterization**
+/// - Asserts the capacitor voltage is in (0, 5.5]; a weak charging bound.
+/// Tags: [regression,models,fragile]
 #[test]
 fn test_trapezoidal_consistency() {
     use crate::sim::options::{IntegrationMethodEnum, SimulationOption};
@@ -587,6 +647,10 @@ C1 2 0 0.000001
 /// **Given** an RC circuit with DC voltage source
 /// **When** transient simulation runs with BDF method
 /// **Then** simulation produces finite voltage results
+///
+/// **Characterization**
+/// - Despite the name only the default BDF run is checked, and only for finiteness.
+/// Tags: [regression,models,fragile]
 #[test]
 fn test_gear_bdf_order_matters() {
     // Given: RC circuit with DC voltage source
@@ -622,6 +686,10 @@ C1 2 0 0.000001
 /// **Mutation coverage**
 /// - `src/sim/ac.rs` - `run_ac`
 ///   (kills mutants that keep the linearized elements after AC)
+///
+/// **Characterization**
+/// - OP after an AC run must equal a fresh OP run within 1e-9.
+/// Tags: [regression,simulation,numerical]
 #[test]
 fn test_ac_linearization_does_not_leak() {
     // Given: a diode circuit running AC and then OP
@@ -666,6 +734,10 @@ D1 out 0 DMOD
 /// **Given** a series R-L divider circuit with AC source
 /// **When** AC analysis is performed at 100 Hz
 /// **Then** phase and magnitude match inductive behavior (~+57.86°)
+///
+/// **Characterization**
+/// - Inductor AC divider phase and magnitude match the analytic values.
+/// Tags: [regression,models,numerical]
 #[test]
 fn test_inductor_ac_admittance_sign() {
     // Given: series R-L divider with AC source (V2/V1 = j*w*L / (R + j*w*L))
@@ -719,6 +791,10 @@ L1 2 0 0.001
 /// **Given** a circuit with a diode and AC source
 /// **When** AC analysis is requested
 /// **Then** AC results should be present (requires small-signal linearization)
+///
+/// **Characterization**
+/// - Diode AC produces results with all-finite complex values; magnitudes unchecked.
+/// Tags: [regression,models]
 #[test]
 fn test_ac_with_nonlinear_device() {
     // Given: circuit with diode and AC source
@@ -762,6 +838,10 @@ D1 in 0
 /// **Given** a voltage source V1 connected between node "in" and ground
 /// **When** operating point analysis is performed
 /// **Then** V(in) equals +5V per SPICE V(N+)-V(N-)=value convention
+///
+/// **Characterization**
+/// - SPICE polarity: V(in) = +5 V for V1 in 0 5.
+/// Tags: [regression,models,numerical]
 #[test]
 fn test_vsource_polarity() {
     // Given: voltage source V1 between node "in" and ground
@@ -793,6 +873,10 @@ V1 in 0 5.0
 /// **Given** a circuit with a VCVS referencing ground node "0"
 /// **When** simulation is prepared
 /// **Then** ground node "0" is not included as a variable
+///
+/// **Characterization**
+/// - Ground node must not become a variable in the prepared simulation.
+/// Tags: [regression,frontend]
 #[test]
 fn test_controlled_source_ground_handling() {
     // Given: circuit with VCVS referencing ground node "0"
@@ -828,6 +912,10 @@ R1 out 0 1000
 /// **Given** element definitions with various SI suffixes
 /// **When** netlist is parsed
 /// **Then** values are correctly interpreted with proper scaling
+///
+/// **Characterization**
+/// - SI suffix table (k, u, n, meg, m) for R, C and L checked exactly.
+/// Tags: [regression,frontend,numerical]
 #[test]
 fn test_spice_si_suffixes() {
     // Given: element definitions with various SI suffixes
@@ -869,6 +957,10 @@ fn test_spice_si_suffixes() {
 /// **Given** a Triples structure with 2 entries and capacity 4
 /// **When** data() is called
 /// **Then** full padded array is returned including zero-filled entries
+///
+/// **Characterization**
+/// - Triples data() returns the full padded array with zero fill.
+/// Tags: [regression,models]
 #[test]
 fn test_triples_data_padding() {
     // Given: Triples structure with 2 entries and capacity 4
@@ -899,6 +991,10 @@ fn test_triples_data_padding() {
 ///
 /// Note: floating nodes alone are not singular - GMIN/RSHUNT keep the
 /// matrix invertible - so the test uses contradicting ideal sources.
+///
+/// **Characterization**
+/// - Contradicting ideal sources must surface a solver error.
+/// Tags: [regression,solver,numerical]
 #[test]
 fn test_faer_solver_singular_matrix() {
     // Given: two ideal voltage sources in parallel with different values
@@ -933,6 +1029,10 @@ R1 1 0 1000
 /// **Mutation coverage**
 /// - `src/sim/dc.rs` - `sweep_values`
 ///   (kills `-`→`+`: the sweep starts at a non-zero value)
+///
+/// **Characterization**
+/// - Nested DC sweep: exact outer-major 3x3 grid with applied voltages per step.
+/// Tags: [regression,solver,numerical]
 #[test]
 fn test_dc_sweep_two_sources() {
     // Given: circuit with two voltage sources and nested DC sweep command
@@ -995,6 +1095,10 @@ R1 1 2 1000
 /// - `src/sim/dc.rs` - `sweep_values`
 ///   (kills `/`→`*`: a fractional step only gives the expected point count
 ///   when the span is divided by the step)
+///
+/// **Characterization**
+/// - Fractional step 0.25 gives five sweep points; a multiply would give fewer.
+/// Tags: [regression,solver,numerical]
 #[test]
 fn test_dc_sweep_fractional_step() {
     // Given: a resistor driven by a swept voltage source with a fractional step
@@ -1021,6 +1125,10 @@ R1 1 0 1000
 /// **Given** a DC sweep circuit (`.dc V1 0 2 1`)
 /// **When** the simulation results are transformed via prepare_output()
 /// **Then** the output carries the sweep parameter and sweep values
+///
+/// **Characterization**
+/// - DC sweep metadata (parameter and values) reaches the backend output.
+/// Tags: [regression,backend]
 #[test]
 fn test_dc_output_has_sweep_metadata() {
     use crate::backends::pipeline::Metadata;
@@ -1063,6 +1171,10 @@ R1 1 0 1000
 /// **Given** a simple resistive circuit with OP analysis
 /// **When** simulation is parsed, prepared, and executed
 /// **Then** operating point results contain variables
+///
+/// **Characterization**
+/// - Frontend-to-OP path yields non-empty results with non-empty variables.
+/// Tags: [regression,frontend]
 #[test]
 fn test_frontend_simulation_path() {
     // Given: simple resistive circuit with OP analysis
@@ -1092,6 +1204,10 @@ R1 1 0 1000.0
 /// **Given** a YAML circuit definition file
 /// **When** YAML is parsed and simulation is executed
 /// **Then** simulation produces results
+///
+/// **Characterization**
+/// - YAML fixture parses, prepares and runs; only non-empty results are checked.
+/// Tags: [regression,frontend,fragile]
 #[test]
 fn test_yaml_frontend() {
     // Given: YAML circuit definition file
@@ -1179,6 +1295,10 @@ fn verify_ac_values_finite(
 /// Next step: compare every Jacobian stamp against a central-difference
 /// derivative of the stamped currents
 /// (see `docs/notes/archive/refactor-opportunities-plan.md`).
+///
+/// **Characterization**
+/// - Ignored due to a known Newton limit cycle; when enabled it pins V(2) ~ 0.48 V.
+/// Tags: [regression,models,needs-oracle]
 #[test]
 #[ignore = "BJT Newton limit cycle: derivative inconsistency not yet isolated"]
 fn test_bjt_operating_point_converges() {

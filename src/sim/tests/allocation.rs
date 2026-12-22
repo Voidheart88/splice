@@ -94,6 +94,10 @@ const REPEATS: usize = 10;
 ///
 /// This guards the two hot-loop tests against a broken counter passing
 /// vacuously.
+///
+/// **Characterization**
+/// - Guards the counting allocator itself: a Vec allocation must be seen, so hot-loop zero checks are meaningful.
+/// Tags: [resource,simulation]
 #[test]
 fn test_allocation_counter_detects_allocations() {
     let stats = measure_allocations(|| {
@@ -115,6 +119,10 @@ fn test_allocation_counter_detects_allocations() {
 /// **Mutation coverage**
 /// - `src/models/mosfet/mos0.rs` - `triples_from`, `pairs_from`
 ///   (kills replacements that reintroduce `Vec` building)
+///
+/// **Characterization**
+/// - Repeated nonlinear stamping after warm-up must make zero allocations.
+/// Tags: [resource,models]
 #[test]
 fn test_element_stamping_does_not_allocate() {
     use crate::models::{Element, Unit, Variable};
@@ -155,6 +163,10 @@ fn test_element_stamping_does_not_allocate() {
 /// **Mutation coverage**
 /// - `src/sim/mod.rs` - `assemble_op_into`
 ///   (kills implementations that build a fresh `LinearSystem` per call)
+///
+/// **Characterization**
+/// - Repeated OP assembly into one buffer must make zero allocations.
+/// Tags: [resource,simulation]
 #[test]
 fn test_system_assembly_does_not_allocate() {
     use crate::frontends::create_simulation_from_spice;
@@ -196,6 +208,10 @@ D1 out 0 DMOD
 /// Run with `--nocapture` to see the numbers. The remaining allocations are
 /// inside the solver backends (matrix + LU rebuild per solve), not in the
 /// simulator's stamping or Newton buffers.
+///
+/// **Characterization**
+/// - Asserts only the OP-solve byte volume is under 5 MB; the other numbers are printed.
+/// Tags: [resource,solver]
 #[test]
 fn test_solver_allocation_report() {
     use crate::frontends::create_simulation_from_spice;
@@ -257,6 +273,10 @@ D1 out 0 DMOD
 /// **When** one linear solve runs on each
 /// **Then** the printed allocation counts show where hot-loop
 ///       allocations remain (run with `--nocapture`)
+///
+/// **Characterization**
+/// - Prints allocations per backend and asserts nothing - a report, not a check.
+/// Tags: [resource,solver,needs-oracle]
 #[test]
 fn test_solver_allocation_report_by_backend() {
     use crate::frontends::create_simulation_from_spice;
@@ -300,6 +320,10 @@ D1 out 0 DMOD
 /// **When** the transient simulation runs
 /// **Then** the printed numbers show the per-timestep allocation cost
 ///       (run with `--nocapture`)
+///
+/// **Characterization**
+/// - Prints transient allocation numbers and asserts nothing - a report, not a check.
+/// Tags: [resource,simulation,needs-oracle]
 #[test]
 fn test_tran_allocation_report() {
     use crate::frontends::create_simulation_from_spice;
@@ -421,6 +445,10 @@ impl Solver for MockSolver {
 ///   `damped_attempt`, `damping`
 ///   (kills replacements that reintroduce `Vec` construction per iteration or
 ///   per rejected trial, and a shortened damping ladder)
+///
+/// **Characterization**
+/// - Pins the exact 110-assembly trial sequence and the honest non-convergence, and requires zero allocations.
+/// Tags: [resource,newton,numerical]
 #[test]
 fn test_newton_loop_does_not_allocate() {
     use crate::frontends::create_simulation_from_spice;

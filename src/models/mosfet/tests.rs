@@ -17,6 +17,10 @@ use std::sync::Arc;
 /// **Mutation coverage**
 /// - `src/models/mosfet/mos0.rs` — `Mos0Bundle::new`
 ///   (kills literal substitutions; tests constructor return paths)
+///
+/// **Characterization**
+/// - Constructor: name and gate/drain/source indices.
+/// Tags: [contract,models]
 #[test]
 fn test_mosfet_creation() {
     // Given: a MOSFET with name "M1" and three terminals (gate, drain, source)
@@ -49,6 +53,10 @@ fn test_mosfet_creation() {
 /// **Mutation coverage**
 /// - `src/models/mosfet/mos0.rs` — `Mos0Options::default`
 ///   (kills literal substitutions; tests default value paths)
+///
+/// **Characterization**
+/// - Calls Mos0Options::default() and asserts nothing - cannot fail unless it panics.
+/// Tags: [tautology,models]
 #[test]
 fn test_mosfet_default_options() {
     // Given: default MOSFET options
@@ -69,6 +77,10 @@ fn test_mosfet_default_options() {
 /// **Mutation coverage**
 /// - `src/models/mosfet/mos0.rs` — `Mos0Bundle::new`
 ///   (kills literal substitutions; tests constructor with custom options)
+///
+/// **Characterization**
+/// - Only the name is asserted; options passed in are never read back.
+/// Tags: [contract,models,fragile]
 #[test]
 fn test_mosfet_custom_options() {
     // Given: a MOSFET with name "M1" and default options explicitly provided
@@ -95,6 +107,10 @@ fn test_mosfet_custom_options() {
 /// **Given** a MOSFET with all terminals at zero voltage
 /// **When** the triples matrix is generated
 /// **Then** conductances are very small (below threshold)
+///
+/// **Characterization**
+/// - At zero bias every stamped conductance must stay below 1e-4; a loose bound, not an exact value.
+/// Tags: [contract,models,numerical]
 #[test]
 fn test_mosfet_triples_basic() {
     // Given: a MOSFET with all terminals at zero voltage
@@ -136,6 +152,10 @@ fn test_mosfet_triples_basic() {
 /// **Given** a MOSFET with all terminals at zero voltage
 /// **When** the pairs (current contributions) are generated
 /// **Then** currents are very small (below threshold)
+///
+/// **Characterization**
+/// - At zero bias every RHS current must stay below 1e-4; loose bound.
+/// Tags: [contract,models,numerical]
 #[test]
 fn test_mosfet_pairs_basic() {
     // Given: a MOSFET with all terminals at zero voltage
@@ -177,6 +197,10 @@ fn test_mosfet_pairs_basic() {
 /// **Given** a MOSFET with gate voltage above threshold (V_gs=1.0V, V_ds=1.0V)
 /// **When** the pairs (current contributions) are generated
 /// **Then** drain current is positive, source current is negative, and KCL is satisfied
+///
+/// **Characterization**
+/// - Above threshold: KCL sums to zero and the channel conducts.
+/// Tags: [invariant,models,numerical]
 #[test]
 fn test_mosfet_above_threshold() {
     // Given: a MOSFET with gate voltage above threshold (V_gs=1.0V, V_ds=1.0V)
@@ -251,6 +275,10 @@ fn test_mosfet_above_threshold() {
 /// **Given** a MOSFET with all three terminals connected
 /// **When** the triple index is generated
 /// **Then** it returns Some (has triple indices for full MOSFET model)
+///
+/// **Characterization**
+/// - Only checks stamp_indices().is_some(); contents are never asserted.
+/// Tags: [contract,models,fragile]
 #[test]
 fn test_mosfet_stamp_indices() {
     // Given: a MOSFET with all three terminals connected
@@ -285,6 +313,10 @@ fn test_mosfet_stamp_indices() {
 /// **Given** a MOSFET with only gate and source connected (drain not connected)
 /// **When** the pairs (current contributions) are generated
 /// **Then** it produces at least 1 current for partial connections
+///
+/// **Characterization**
+/// - Partial connection: missing drain reports None and at least one current is non-zero.
+/// Tags: [contract,models,boundary]
 #[test]
 fn test_mosfet_partial_connections() {
     // Given: a MOSFET with only gate and source connected (drain not connected)
@@ -325,6 +357,10 @@ fn test_mosfet_partial_connections() {
 /// **Given** a MOSFET with very negative gate voltage (-100V)
 /// **When** the pairs (current contributions) are generated
 /// **Then** no NaN or infinite values are produced
+///
+/// **Characterization**
+/// - Extreme negative gate: all currents must be finite (no NaN/inf).
+/// Tags: [invariant,models,numerical]
 #[test]
 fn test_mosfet_numerical_stability() {
     // Given: a MOSFET with very negative gate voltage (-100V)
@@ -361,6 +397,10 @@ fn test_mosfet_numerical_stability() {
 /// **Given** a MOSFET in saturation (V_gs=2.0V, V_ds=3.0V, Vt=0.43V)
 /// **When** the pairs (current contributions) are generated
 /// **Then** drain current is positive (MOSFET conducting in saturation)
+///
+/// **Characterization**
+/// - Saturation bias: significant drain current and KCL.
+/// Tags: [invariant,models,numerical]
 #[test]
 fn test_mosfet_saturation_region() {
     // Given: a MOSFET in saturation (V_gs=2.0V, V_ds=3.0V, Vt=0.43V)
@@ -423,6 +463,10 @@ fn test_mosfet_saturation_region() {
 /// **Given** a MOSFET in linear region (V_gs=2.0V, V_ds=0.5V, Vt=0.43V)
 /// **When** the pairs (current contributions) are generated
 /// **Then** drain current is positive (MOSFET conducting in linear region)
+///
+/// **Characterization**
+/// - Linear-region bias: significant drain current and KCL.
+/// Tags: [invariant,models,numerical]
 #[test]
 fn test_mosfet_linear_region() {
     // Given: a MOSFET in linear region (V_gs=2.0V, V_ds=0.5V, Vt=0.43V)
@@ -484,6 +528,10 @@ fn test_mosfet_linear_region() {
 /// **Given** a MOSFET in subthreshold (V_gs=0.2V < Vt=0.43V)
 /// **When** the pairs (current contributions) are generated
 /// **Then** drain current is very small (below threshold conduction)
+///
+/// **Characterization**
+/// - Subthreshold: drain current stays below 1e-4.
+/// Tags: [contract,models,numerical]
 #[test]
 fn test_mosfet_subthreshold() {
     // Given: a MOSFET in subthreshold (V_gs=0.2V < Vt=0.43V)
@@ -531,6 +579,10 @@ fn test_mosfet_subthreshold() {
 /// **Given** a MOSFET with two configurations: normal and drain/source swapped
 /// **When** the pairs (current contributions) are generated for both
 /// **Then** KCL holds for both configurations (currents sum to zero)
+///
+/// **Characterization**
+/// - Despite the name it only checks KCL in both configurations, not current symmetry.
+/// Tags: [invariant,models,fragile]
 #[test]
 fn test_mosfet_symmetry() {
     // Given: a MOSFET with two configurations: normal and drain/source swapped
@@ -614,6 +666,10 @@ fn test_mosfet_symmetry() {
 /// **Given** a MOSFET in AC mode with Cgs=2p and Cgd=1p (rest zero)
 /// **When** `ac_reactive_triples()` is called at 100 Hz
 /// **Then** the stamp holds jwC between each capacitance's terminal pair
+///
+/// **Characterization**
+/// - Exact jwC susceptance entries including the accumulated gate diagonal.
+/// Tags: [contract,models,numerical]
 #[test]
 fn test_mos0_ac_susceptance_triples() {
     // Given: a MOSFET with all four terminals on distinct nodes
@@ -658,6 +714,11 @@ fn test_mos0_ac_susceptance_triples() {
 /// **Given** a MOSFET with CBD=2p and backward-Euler coefficients (dt = 1 us)
 /// **When** `nonlinear_stamps` is evaluated in TRAN and in DC
 /// **Then** TRAN adds the C/dt entries and history pairs, DC adds none
+///
+/// **Characterization**
+/// - TRAN adds exactly 4 triples and 2 history pairs; expected values
+/// - reuse production coefficient helpers.
+/// Tags: [contract,models,numerical]
 #[test]
 fn test_mos0_capacitance_companion_only_in_transient() {
     // Given: a four-terminal MOSFET with only CBD set
@@ -713,6 +774,10 @@ fn test_mos0_capacitance_companion_only_in_transient() {
 /// **When** the analytic Jacobian is compared with central differences of
 /// the Newton residual `F(x) = A(x)*x - b(x)`
 /// **Then** every entry agrees within tolerance
+///
+/// **Characterization**
+/// - Strong oracle: analytic MOS Jacobian vs central differences at 3 bias points incl. PMOS.
+/// Tags: [invariant,models,numerical]
 #[test]
 fn test_mos0_jacobian_matches_numeric_derivative() {
     // Given: an N-MOSFET with all four terminals on distinct nodes
@@ -808,6 +873,10 @@ fn check_mos_jacobian(mos: &Mos0Bundle, x: [Numeric; 4]) {
 /// **When** `capacitances` is evaluated in cutoff, triode and saturation
 /// **Then** the Meyer split of `Cox*W*L` is returned, and a TRAN stamp
 /// carries it as a `C/dt` companion
+///
+/// **Characterization**
+/// - Meyer split of Cox*W*L in cutoff/triode/saturation; TRAN stamp merely larger than DC.
+/// Tags: [contract,models,numerical]
 #[test]
 fn test_mos0_tox_intrinsic_capacitances() {
     // Given: an N-MOSFET with a gate oxide
@@ -863,6 +932,10 @@ fn test_mos0_tox_intrinsic_capacitances() {
 /// iterate equal to it and once with a 0.5 V previous iterate
 /// **When** the nonlinear stamps are produced
 /// **Then** the limited companion currents differ from the unlimited ones
+///
+/// **Characterization**
+/// - pnjlim must change companion currents for a large step; only difference is checked.
+/// Tags: [invariant,models,boundary]
 #[test]
 fn test_mos0_pnjlim_engages() {
     // Given: a MOSFET (g=0, d=1, s=2, b=3) and two previous references
@@ -883,4 +956,437 @@ fn test_mos0_pnjlim_engages() {
 
     // Then: the limited companion currents differ
     assert_ne!(unlimited.1.as_slice(), limited.1.as_slice());
+}
+
+/// A MOSFET with all four terminals connected.
+fn mos0_with(options: Mos0Options) -> Mos0Bundle {
+    Mos0Bundle::new(
+        Arc::from("M1"),
+        Some(Variable::new(Arc::from("G"), Unit::Volt, 0)),
+        Some(Variable::new(Arc::from("D"), Unit::Volt, 1)),
+        Some(Variable::new(Arc::from("S"), Unit::Volt, 2)),
+        Some(Variable::new(Arc::from("B"), Unit::Volt, 3)),
+        Some(options),
+    )
+}
+
+/// [Mos0Options] effective transconductance shrinks the channel by LD
+///
+/// **Given** KP=1e-4, W=L=100um and LD=10um
+/// **When** `effective_kp` is evaluated
+/// **Then** it is KP*W/(L-2*LD) = 1e-4*100e-6/80e-6
+///
+/// **Mutation coverage**
+/// - `src/models/mosfet/mos0/mod.rs` - `Mos0Options::effective_kp`
+///   (kills `delete -` on the LD term and `*` -> `+` on KP*W)
+///
+/// **Characterization**
+/// - effective_kp = KP*W/(L-2*LD) checked against the hand formula.
+/// Tags: [contract,models,numerical]
+#[test]
+fn test_mos0_effective_kp_exact() {
+    let options = Mos0Options {
+        kp: 1e-4,
+        width: 100e-6,
+        length: 100e-6,
+        ld: Some(10e-6),
+        ..Default::default()
+    };
+    let expected = 1e-4 * 100e-6 / (100e-6 - 2.0 * 10e-6);
+    let got = options.effective_kp();
+    assert!((got - expected).abs() < expected * 1e-12, "{got} vs {expected}");
+}
+
+/// [Mos0Options] new_full stores every parameter
+///
+/// **Given** the six new_full arguments
+/// **When** `new_full` is called
+/// **Then** all six fields equal the arguments
+///
+/// **Mutation coverage**
+/// - `src/models/mosfet/mos0/mod.rs` - `Mos0Options::new_full`
+///   (kills the `Default::default()` FnValue replacement and every field
+///   deletion)
+///
+/// **Characterization**
+/// - new_full stores all six fields exactly.
+/// Tags: [contract,models]
+#[test]
+fn test_mos0_new_full_stores_fields() {
+    let options = Mos0Options::new_full(1.2, 3e-4, Some(0.03), 2.0, Some(0.5), 0.65);
+    assert_eq!(options.vt0, 1.2);
+    assert_eq!(options.kp, 3e-4);
+    assert_eq!(options.lambda, Some(0.03));
+    assert_eq!(options.level, 2.0);
+    assert_eq!(options.gamma, Some(0.5));
+    assert_eq!(options.phi, 0.65);
+}
+
+/// [ChannelType] the sign is +1 for N and -1 for P
+///
+/// **Given** both channel types
+/// **When** `sign` is called
+/// **Then** it is 1.0 and -1.0
+///
+/// **Mutation coverage**
+/// - `src/models/mosfet/mos0/mod.rs` - `ChannelType::sign`
+///   (kills the `-` deletion: PMOS must be -1)
+///
+/// **Characterization**
+/// - Channel sign is +1 for N and -1 for P.
+/// Tags: [contract,models]
+#[test]
+fn test_channel_sign() {
+    assert_eq!(ChannelType::NChannel.sign(), 1.0);
+    assert_eq!(ChannelType::PChannel.sign(), -1.0);
+}
+
+/// Assert two capacitance tuples are relatively equal.
+fn assert_caps_close(got: (f64, f64, f64, f64, f64), want: (f64, f64, f64, f64, f64)) {
+    let pairs = [
+        (got.0, want.0),
+        (got.1, want.1),
+        (got.2, want.2),
+        (got.3, want.3),
+        (got.4, want.4),
+    ];
+    pairs
+        .iter()
+        .for_each(|(g, w)| assert!((g - w).abs() <= 1e-12 * w.abs().max(1e-15), "{g} vs {w}"));
+}
+
+/// [Mos0Bundle] terminal capacitances across the three regions
+///
+/// **Given** a MOSFET with TOX, overlap and junction parameters, VT0=1
+/// **When** `capacitances` is evaluated in saturation, triode and cutoff
+/// **Then** each region returns the Meyer-model values
+///
+/// **Mutation coverage**
+/// - `src/models/mosfet/mos0/nonlinear.rs` - `junction_capacitance`,
+///   `overlap_capacitance`, `Mos0Bundle::intrinsic_capacitances`,
+///   `Mos0Bundle::capacitances`
+///   (kills the arithmetic and boundary replacements in all four)
+///
+/// **Characterization**
+/// - Meyer-model capacitances across saturation, triode and cutoff against hand values.
+/// Tags: [contract,models,numerical]
+#[test]
+fn test_mos0_capacitances_regions() {
+    use crate::spot::EPS_OX;
+    let options = Mos0Options {
+        vt0: 1.0,
+        tox: Some(1e-7),
+        width: 100e-6,
+        length: 100e-6,
+        cgso: Some(1e-10),
+        cgdo: Some(2e-10),
+        cgbo: Some(3e-10),
+        cbd: Some(2e-12),
+        cbs: Some(1e-12),
+        pb: 0.8,
+        mj: 0.5,
+        ..Default::default()
+    };
+    let mos = mos0_with(options);
+    let c_gate = EPS_OX / 1e-7 * 100e-6 * 100e-6;
+    let junction = |v: f64| 2e-12 / (1.0 - v.min(0.8 * 0.9) / 0.8).powf(0.5);
+
+    // Saturation: v_ds = 5 > v_ov = 2
+    assert_caps_close(
+        mos.capacitances(3.0, -2.0, -5.0, 0.0),
+        (
+            1e-10 + 2.0 * c_gate / 3.0,
+            2e-10,
+            3e-10,
+            junction(-5.0),
+            1e-12,
+        ),
+    );
+    // Triode: v_ds = 0.5 < v_ov
+    assert_caps_close(
+        mos.capacitances(3.0, 2.5, -5.0, 0.0),
+        (
+            1e-10 + c_gate / 2.0,
+            2e-10 + c_gate / 2.0,
+            3e-10,
+            junction(-5.0),
+            1e-12,
+        ),
+    );
+    // Cutoff: v_ov < 0
+    assert_caps_close(
+        mos.capacitances(0.2, -1.0, -5.0, 0.0),
+        (1e-10, 2e-10, 3e-10 + c_gate, junction(-5.0), 1e-12),
+    );
+}
+
+/// [Mos0Bundle] AC parameters are exact in saturation, incl. body effect
+///
+/// **Given** VT0=1, KP=1e-4, LAMBDA=0.02, TOX set, first without GAMMA at
+/// Vgs=3/Vds=5/Vbs=0, then with GAMMA=0.5 at Vbs=0.2, then exactly at the
+/// gm boundary Vgs=1.005
+/// **When** `ac_params` is evaluated
+/// **Then** gm, gds, gmb and c_gs match the hand-computed square-law values
+///
+/// **Mutation coverage**
+/// - `src/models/mosfet/mos0/reactive.rs` - `Mos0Bundle::ac_params`,
+///   `Mos0Bundle::small_signal_params`
+///   (kills the arithmetic and comparison replacements in both)
+///
+/// **Characterization**
+/// - gm/gds/gmb/c_gs against square-law values incl. body effect and weak-inversion fallback.
+/// Tags: [contract,models,numerical]
+#[test]
+fn test_mos0_ac_params_exact() {
+    use crate::spot::EPS_OX;
+    let base = Mos0Options {
+        vt0: 1.0,
+        kp: 1e-4,
+        lambda: Some(0.02),
+        phi: 0.7,
+        tox: Some(1e-7),
+        width: 100e-6,
+        length: 100e-6,
+        ..Default::default()
+    };
+    let mos = mos0_with(base.clone());
+    let c_gate = EPS_OX / 1e-7 * 100e-6 * 100e-6;
+    let (v_gs, v_ds, v_bs) = (3.0, 5.0, 0.0);
+    let v_overdrive = v_gs - 1.0;
+    let clm = 0.02f64.mul_add(v_ds, 1.0);
+    let i_d = 1e-4 / 2.0 * v_overdrive * v_overdrive * clm;
+    let params = mos.ac_params(v_gs, v_ds, v_bs);
+    let gm_expected = 2.0 * i_d / v_overdrive;
+    assert!((params.gm - gm_expected).abs() < gm_expected * 1e-12);
+    let gds_expected = 0.02 * i_d;
+    assert!((params.gds - gds_expected).abs() < gds_expected * 1e-12);
+    assert_eq!(params.gmb, 1e-6);
+    assert!((params.c_gs - 2.0 * c_gate / 3.0).abs() < c_gate * 1e-12);
+
+    // Body effect: vth = VT0 + GAMMA*(sqrt(PHI - Vbs) - sqrt(PHI))
+    let with_gamma = mos0_with(Mos0Options {
+        gamma: Some(0.5),
+        ..base.clone()
+    });
+    let v_bs = 0.2;
+    let vth = 0.5f64.mul_add((0.7f64 - v_bs).sqrt() - 0.7f64.sqrt(), 1.0);
+    let v_overdrive = v_gs - vth;
+    let params = with_gamma.ac_params(v_gs, v_ds, v_bs);
+    let gm_expected = 2.0 * (1e-4 / 2.0 * v_overdrive * v_overdrive * clm) / v_overdrive;
+    assert!((params.gm - gm_expected).abs() < gm_expected * 1e-12);
+    let gmb_expected = gm_expected * 0.5 / (2.0 * (0.7f64 - v_bs).sqrt());
+    assert!((params.gmb - gmb_expected).abs() < gmb_expected * 1e-9);
+
+    // Weak inversion: exactly at the 0.01 overdrive boundary gm falls back.
+    // (vt0 = 0 and v_gs = 0.01 keep the subtraction exact in f64.)
+    let weak = mos0_with(Mos0Options {
+        vt0: 0.0,
+        ..base.clone()
+    });
+    let params = weak.ac_params(0.01, 5.0, 0.0);
+    assert_eq!(params.gm, 1e-6);
+}
+
+/// [Mos0Bundle] model name and bulk accessors
+///
+/// **Given** a MOSFET with and without a bulk terminal
+/// **When** the model name is set
+/// **Then** `model_name`/`bulk` reflect it
+///
+/// **Mutation coverage**
+/// - `src/models/mosfet/mos0/mod.rs` - `Mos0Bundle::model_name`,
+///   `Mos0Bundle::set_model_name`, `Mos0Bundle::bulk`
+///   (kills the `None` and `()` FnValue replacements)
+///
+/// **Characterization**
+/// - model_name set/get and bulk accessor for present and absent bulk.
+/// Tags: [contract,models]
+#[test]
+fn test_mos0_model_name_and_bulk_accessors() {
+    let mut mos = mos0_with(Mos0Options::default());
+    assert_eq!(mos.model_name(), None);
+    mos.set_model_name(Some(Arc::from("NMOS")));
+    let expected = Arc::from("NMOS");
+    assert_eq!(mos.model_name(), Some(&expected));
+    assert!(mos.bulk().is_some());
+
+    let no_bulk = Mos0Bundle::new(Arc::from("M2"), None, None, None, None, None);
+    assert_eq!(no_bulk.bulk(), None);
+}
+
+/// [Mos0Bundle] capacitance boundaries: clamp, body effect and channel edges
+///
+/// **Given** a MOSFET with junction/capacitance parameters, VT0=1
+/// **When** `capacitances` is evaluated just past the 0.9*PB clamp, with
+/// GAMMA set at a bias where the threshold crosses v_gs, and at v_ds = 0 and
+/// v_ds = v_ov exactly
+/// **Then** the clamp, the body-effect threshold and the region boundaries
+/// are exact
+///
+/// **Mutation coverage**
+/// - `src/models/mosfet/mos0/nonlinear.rs` - `junction_capacitance`,
+///   `Mos0Bundle::intrinsic_capacitances`
+///   (kills `pb * 0.9` -> `pb + 0.9`, `phi - v_bs` arithmetic and `>`/`<` ->
+///   `>=`/`<=` on the triode region)
+///
+/// **Characterization**
+/// - Junction clamp at 0.9*PB, body-effect threshold and the v_ds region boundaries.
+/// Tags: [contract,models,boundary]
+#[test]
+fn test_mos0_capacitance_boundaries() {
+    use crate::spot::EPS_OX;
+    let options = Mos0Options {
+        vt0: 1.0,
+        tox: Some(1e-7),
+        width: 100e-6,
+        length: 100e-6,
+        cbd: Some(2e-12),
+        pb: 0.8,
+        mj: 0.5,
+        ..Default::default()
+    };
+    let mos = mos0_with(options.clone());
+    let c_gate = EPS_OX / 1e-7 * 100e-6 * 100e-6;
+
+    // Clamped junction: v_bd = 0.8 > 0.9*PB = 0.72
+    let (_, _, _, cbd, _) = mos.capacitances(3.0, -2.0, 0.8, 0.0);
+    let expected = 2e-12 / (1.0f64 - 0.72 / 0.8).powf(0.5);
+    assert!((cbd - expected).abs() < expected * 1e-12, "{cbd} vs {expected}");
+
+    // Body effect at the threshold: GAMMA=0.5, Vbs=0.2 -> vth = 0.935,
+    // v_gs = 0.95 is just above it; a wrong threshold flips to cutoff.
+    let with_gamma = mos0_with(Mos0Options {
+        gamma: Some(0.5),
+        ..options.clone()
+    });
+    let (cgs, _, _, _, _) = with_gamma.capacitances(0.95, -2.0, -5.0, 0.2);
+    let expected = 2.0 * c_gate / 3.0;
+    assert!((cgs - expected).abs() < c_gate * 1e-12, "{cgs} vs {expected}");
+
+    // v_ds = 0 exactly: saturation (the triode check needs v_ds > 0).
+    let (cgs, cgd, _, _, _) = mos.capacitances(3.0, 3.0, -5.0, 0.0);
+    assert!((cgs - 2.0 * c_gate / 3.0).abs() < c_gate * 1e-12);
+    assert_eq!(cgd, 0.0);
+
+    // v_ds = v_ov exactly: saturation (the triode check needs v_ds < v_ov).
+    let (cgs, _, _, _, _) = mos.capacitances(3.0, 1.0, -5.0, 0.0);
+    assert!((cgs - 2.0 * c_gate / 3.0).abs() < c_gate * 1e-12);
+}
+
+/// [Mos0Bundle] output conductance without LAMBDA and at v_ds = 0
+///
+/// **Given** a MOSFET without LAMBDA, then with it
+/// **When** `ac_params` is evaluated at v_ds = 5 and v_ds = 0
+/// **Then** gds is gm/100 or 1e-6 (without LAMBDA) and lambda*i_d or 1e-6
+///
+/// **Mutation coverage**
+/// - `src/models/mosfet/mos0/reactive.rs` - `Mos0Bundle::small_signal_params`
+///   (kills `>` -> `==`/`<`/`>=` on both gds branches and `/` -> `%`/`*`)
+///
+/// **Characterization**
+/// - gds branches: gm/100 without LAMBDA, lambda*id with it, 1e-6 at v_ds=0.
+/// Tags: [contract,models,boundary]
+#[test]
+fn test_mos0_gds_branches() {
+    let no_lambda = mos0_with(Mos0Options {
+        vt0: 1.0,
+        kp: 1e-4,
+        phi: 0.7,
+        ..Default::default()
+    });
+    let gm = |params: MOSFETACParams| params.gm;
+    let forward = no_lambda.ac_params(3.0, 5.0, 0.0);
+    assert!((forward.gds - gm(forward) / 100.0).abs() < 1e-15);
+    assert_eq!(no_lambda.ac_params(3.0, 0.0, 0.0).gds, 1e-6);
+
+    let with_lambda = mos0_with(Mos0Options {
+        vt0: 1.0,
+        kp: 1e-4,
+        lambda: Some(0.02),
+        phi: 0.7,
+        ..Default::default()
+    });
+    let forward = with_lambda.ac_params(3.0, 5.0, 0.0);
+    let clm = 0.02f64.mul_add(5.0, 1.0);
+    let i_d = 1e-4 / 2.0 * 2.0 * 2.0 * clm;
+    assert!((forward.gds - 0.02 * i_d).abs() < 1e-18);
+    assert_eq!(with_lambda.ac_params(3.0, 0.0, 0.0).gds, 1e-6);
+}
+
+/// [Mos0Bundle] AC triples without stored AC mode use the fallback parameters
+///
+/// **Given** a MOSFET with all terminals connected and no AC mode
+/// **When** `ac_triples` is called
+/// **Then** the gds and gm blocks are stamped with 1e-6
+///
+/// **Mutation coverage**
+/// - `src/models/mosfet/mos0/reactive.rs` - `Mos0Bundle::ac_triples`
+///   (kills the gm/gds fallback field deletions)
+///
+/// **Characterization**
+/// - Exact fallback AC stamp (gm=gds=1e-6) when no AC mode is stored.
+/// Tags: [contract,models,numerical]
+#[test]
+fn test_mos0_ac_triples_fallback() {
+    let mos = mos0_with(Mos0Options::default());
+    let c = Complex::new(1e-6, 0.0);
+    assert_eq!(
+        mos.ac_triples().as_slice(),
+        &[
+            (1, 1, c),
+            (2, 2, c),
+            (1, 2, -c),
+            (2, 1, -c),
+            (1, 0, c),
+            (1, 2, -c),
+            (2, 0, -c),
+            (2, 2, c),
+        ]
+    );
+}
+
+/// [Mos0Bundle] AC parameters in triode carry the junction capacitances
+///
+/// **Given** a MOSFET with TOX, CBD, CBS, PB=0.8, VT0=1
+/// **When** `ac_params(3.0, 0.5, 0.0)` is evaluated (triode)
+/// **Then** c_gs = c_gate/2 and c_bd is the junction at v_bd = -0.5
+///
+/// **Mutation coverage**
+/// - `src/models/mosfet/mos0/reactive.rs` - `Mos0Bundle::small_signal_params`
+///   (kills `-` -> `+`/`/` on the capacitances arguments `v_gs - v_ds` and
+///   `v_bs - v_ds`)
+///
+/// **Characterization**
+/// - Triode: c_gs = c_gate/2 and c_bd from the junction formula.
+/// Tags: [contract,models,numerical]
+#[test]
+fn test_mos0_ac_params_triode_junctions() {
+    use crate::spot::EPS_OX;
+    let options = Mos0Options {
+        vt0: 1.0,
+        kp: 1e-4,
+        lambda: Some(0.02),
+        phi: 0.7,
+        tox: Some(1e-7),
+        width: 100e-6,
+        length: 100e-6,
+        cbd: Some(2e-12),
+        pb: 0.8,
+        mj: 0.5,
+        ..Default::default()
+    };
+    let mos = mos0_with(options);
+    let c_gate = EPS_OX / 1e-7 * 100e-6 * 100e-6;
+    let params = mos.ac_params(3.0, 0.5, 0.0);
+    assert!(
+        (params.c_gs - c_gate / 2.0).abs() < c_gate * 1e-12,
+        "c_gs = {}",
+        params.c_gs
+    );
+    let expected_cbd = 2e-12 / (1.0f64 - (-0.5) / 0.8).powf(0.5);
+    assert!(
+        (params.c_bd - expected_cbd).abs() < expected_cbd * 1e-9,
+        "c_bd = {} vs {expected_cbd}",
+        params.c_bd
+    );
 }

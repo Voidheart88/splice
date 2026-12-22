@@ -532,3 +532,6 @@ impl Bjt0Bundle {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

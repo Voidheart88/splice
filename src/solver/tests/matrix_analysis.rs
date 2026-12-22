@@ -114,6 +114,10 @@ mod tests {
     /// **Given** a 3x3 identity matrix
     /// **When** estimate_condition_number() is called
     /// **Then** the condition number should be approximately 1
+///
+/// **Characterization**
+/// - Identity must have condition number ~1 (0.5..2.0); loose range for a heuristic estimator.
+/// Tags: [contract,solver,numerical]
     #[test]
     fn test_condition_number_identity() {
         // Given: a 3x3 identity matrix
@@ -138,6 +142,10 @@ mod tests {
     /// **Given** a matrix with a very small diagonal element (1e-12)
     /// **When** is_ill_conditioned() is called with threshold 1e10
     /// **Then** it should return true
+///
+/// **Characterization**
+/// - A 1e-12 diagonal element must be flagged as ill-conditioned.
+/// Tags: [contract,solver,numerical]
     #[test]
     fn test_ill_conditioned_detection() {
         // Given: a matrix with a very small diagonal element (1e-12)
@@ -160,6 +168,10 @@ mod tests {
     /// **Given** a diagonally dominant matrix
     /// **When** is_ill_conditioned() is called with threshold 1e10
     /// **Then** it should return false
+///
+/// **Characterization**
+/// - A diagonally dominant matrix must not be flagged.
+/// Tags: [contract,solver,numerical]
     #[test]
     fn test_well_conditioned() {
         // Given: a diagonally dominant matrix

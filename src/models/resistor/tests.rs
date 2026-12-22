@@ -13,6 +13,10 @@ fn create_variable(name: &str, unit: Unit, idx: usize) -> Variable {
 /// **Mutation coverage**
 /// - `src/models/resistor.rs` — `ResistorBundle::triples`
 ///   (kills literal substitutions; tests conductance sign and magnitude)
+///
+/// **Characterization**
+/// - Catches wrong constructor fields; asserts name, triples count (4) and value.
+/// Tags: [contract,models]
 #[test]
 fn test_new_resistor_bundle() {
     // Given: a resistor bundle with name "ResistorBundle1", two nodes, and resistance 5.0Ω
@@ -38,6 +42,10 @@ fn test_new_resistor_bundle() {
 /// **Mutation coverage**
 /// - `src/models/resistor.rs` — `ResistorBundle::triples`
 ///   (kills literal substitutions; tests conductance sign and magnitude)
+///
+/// **Characterization**
+/// - Only the name is asserted - a strict subset of test_new_resistor_bundle.
+/// Tags: [contract,models,fragile]
 #[test]
 fn test_name() {
     // Given: a resistor bundle with name "ResistorBundle2" and zero resistance
@@ -57,6 +65,11 @@ fn test_name() {
 /// **Given** a resistor bundle with name "ResistorBundle3", nodes "1" and "2", and resistance 10.0Ω
 /// **When** the triples matrix is generated
 /// **Then** it contains 4 entries with correct conductance values (0.1S = 1/10Ω)
+///
+/// **Characterization**
+/// - Checks the exact conductance matrix (0.1 S diagonal, -0.1 S off-diagonal)
+///   against the 1/R formula; independent oracle for the resistor stamp.
+/// Tags: [contract,models,numerical]
 #[test]
 fn test_triples() {
     // Given: a resistor bundle with name "ResistorBundle3", nodes "1" and "2", and resistance 10.0Ω

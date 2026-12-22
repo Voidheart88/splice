@@ -12,6 +12,10 @@ use crate::spot::*;
 /// **Mutation coverage**
 /// - `src/solver/faer.rs` — `FaerSolver::new`
 ///   (kills MatchArm substitutions; tests matrix dimensions)
+///
+/// **Characterization**
+/// - Constructor dimensions: rows, cols and b length are all 3.
+/// Tags: [contract,solver]
 #[test]
 fn init_solver() {
     // Given: 3x3 matrix and 3-element vector
@@ -49,6 +53,10 @@ fn init_solver() {
 /// **Given** a 2x2 system [[5, 2], [5, -2]] * [x, y] = [7, 3] with known solution [1, 1]
 /// **When** FaerSolver solves the system
 /// **Then** solution equals [1.0, 1.0]
+///
+/// **Characterization**
+/// - Known 2x2 system solved exactly to [1,1].
+/// Tags: [contract,solver,numerical]
 #[test]
 fn solve_small() {
     // Given: 2x2 system with known solution [1, 1]
@@ -80,6 +88,10 @@ fn solve_small() {
 /// **Given** a 2x2 system [[1, 1], [1, -1]] * [x, y] = [3, 1] with known solution [2, 1]
 /// **When** FaerSolver solves the system
 /// **Then** solution equals [2.0, 1.0] within epsilon 1e-9
+///
+/// **Characterization**
+/// - Second known system solved to [2,1] within 1e-9.
+/// Tags: [contract,solver,numerical]
 #[test]
 fn solve_small_2() {
     // Given: 2x2 system with known solution [2, 1]
@@ -123,6 +135,10 @@ fn solve_small_2() {
 /// **Given** a singular 2x2 system [[1, 1], [1, 1]] * [x, y] = [3, 5] (inconsistent)
 /// **When** FaerSolver attempts to solve
 /// **Then** solve panics (should_panic)
+///
+/// **Characterization**
+/// - should_panic on an inconsistent singular system: passes only if solve errors or returns non-finite.
+/// Tags: [contract,solver,boundary]
 #[test]
 #[should_panic]
 fn solve_no_solution() {
@@ -157,6 +173,10 @@ fn solve_no_solution() {
 /// **Given** a dependent 2x2 system [[1, 1], [2, 2]] * [x, y] = [3, 6] (infinite solutions)
 /// **When** FaerSolver attempts to solve
 /// **Then** solve panics (should_panic)
+///
+/// **Characterization**
+/// - should_panic on a dependent system: passes only if solve errors or returns NaN.
+/// Tags: [contract,solver,boundary]
 #[test]
 #[should_panic]
 fn solve_infinite_solutions_dependent() {
@@ -191,6 +211,10 @@ fn solve_infinite_solutions_dependent() {
 /// **Given** a 2x2 complex system with zero imaginary parts [[5, 2], [5, -2]] * [x, y] = [7, 3]
 /// **When** FaerSolver solves the complex system
 /// **Then** solution equals [1+0i, 1+0i]
+///
+/// **Characterization**
+/// - Complex solve with zero imaginary parts returns [1,1] exactly.
+/// Tags: [contract,solver,numerical]
 #[test]
 fn solve_complex_small_wo_imag() {
     // Given: 2x2 complex system with zero imaginary parts
@@ -230,6 +254,10 @@ fn solve_complex_small_wo_imag() {
 /// **Given** a FaerSolver that solves a system, then has same values re-inserted
 /// **When** solver runs twice with identical inputs
 /// **Then** both solutions are equal
+///
+/// **Characterization**
+/// - Re-solving identical inputs reproduces the same solution.
+/// Tags: [invariant,solver]
 #[test]
 fn insert_after_solve() {
     // Given: solver with initial values
@@ -265,6 +293,10 @@ fn insert_after_solve() {
 /// **Given** a FaerSolver that solves, then has a duplicate value inserted at (0,0)
 /// **When** solver runs with modified input
 /// **Then** solutions are different
+///
+/// **Characterization**
+/// - Duplicate insert at (0,0) accumulates and changes the solution.
+/// Tags: [contract,solver,numerical]
 #[test]
 fn insert_after_solve2() {
     // Given: solver with initial values
@@ -301,6 +333,10 @@ fn insert_after_solve2() {
 /// **Given** a FaerSolver that solves, gets modified, then restored to original values
 /// **When** solver runs three times (original, modified, restored)
 /// **Then** first and third solutions are equal
+///
+/// **Characterization**
+/// - Modify then restore: the third solution equals the first.
+/// Tags: [invariant,solver]
 #[test]
 fn insert_after_solve3() {
     // Given: solver with initial values
@@ -348,6 +384,10 @@ fn insert_after_solve3() {
 /// **Given** a 10x10 randomly generated solvable system with density 0.5
 /// **When** FaerSolver solves the system
 /// **Then** solution matches expected values within tolerances (abs < 1e-12 or rel < 1e-10)
+///
+/// **Characterization**
+/// - Random 10x10 system checked against the known x_true within abs/rel tolerances.
+/// Tags: [contract,solver,numerical]
 #[test]
 pub fn faer_solve() {
     // Given: 10x10 random solvable system
@@ -393,6 +433,10 @@ pub fn faer_solve() {
 /// **Given** a FaerSolver that solves a system, then has same values re-inserted
 /// **When** solver runs twice with identical inputs
 /// **Then** both solutions are equal
+///
+/// **Characterization**
+/// - Duplicates insert_after_solve; same idempotent re-solve check.
+/// Tags: [invariant,solver,fragile]
 #[test]
 fn insert_after_solve_test() {
     // Given: solver with initial values
@@ -428,6 +472,10 @@ fn insert_after_solve_test() {
 /// **Given** a Newton-Raphson iteration for solving F(x) = 0 with initial guess [1.5, 1.5]
 /// **When** iterations run until convergence (|F(x)| < 1e-6) or max 100 iterations
 /// **Then** solution converges to [1.7912878, 0.8895436] within tolerance 1e-6
+///
+/// **Characterization**
+/// - Newton-Raphson driven by the solver converges to the known root.
+/// Tags: [contract,solver,numerical]
 #[test]
 pub fn newton_raphson_test() {
     // Given: Newton-Raphson setup with initial guess
@@ -504,6 +552,10 @@ pub fn newton_raphson_test() {
 /// **Mutation coverage**
 /// - `src/solver/faer.rs` — `FaerSolver::reset`
 ///   (kills MatchArm substitutions; if reset() returns () without clearing, values remain)
+///
+/// **Characterization**
+/// - reset() zeroes the stamped matrix entries.
+/// Tags: [contract,solver]
 #[test]
 fn test_faer_solver_reset_clears_matrix() {
     // Given: FaerSolver with inserted values
@@ -527,4 +579,64 @@ fn test_faer_solver_reset_clears_matrix() {
     assert_eq!(a_after[(0, 1)], 0.0, "A[0,1] should be zero after reset");
     assert_eq!(a_after[(1, 0)], 0.0, "A[1,0] should be zero after reset");
     assert_eq!(solver.b_vec_len(), 2);
+}
+
+/// Repeated inserts accumulate instead of cancelling
+///
+/// **Given** the same matrix position and rhs index inserted twice with 2.0
+/// and 1.0
+/// **When** the 1x1 system is solved
+/// **Then** x = (1+1)/(2+2) = 0.5 (not 0 or a singularity)
+///
+/// **Mutation coverage**
+/// - `src/solver/faer.rs` - `<impl Solver for FaerSolver>::insert_a`,
+///   `<impl Solver for FaerSolver>::insert_b`
+///   (kills `+=` -> `-=`)
+///
+/// **Characterization**
+/// - Two inserts at one position accumulate to 4, so x = 2/4 = 0.5.
+/// Tags: [contract,solver,numerical]
+#[test]
+fn test_faer_insert_accumulates() {
+    let mut solver = FaerSolver::new(1).expect("construction");
+    solver.try_init(vec![(0, 0)], vec![]).expect("init");
+    solver.insert_a(&(0, 0, 2.0));
+    solver.insert_a(&(0, 0, 2.0));
+    solver.insert_b(&(0, 1.0));
+    solver.insert_b(&(0, 1.0));
+    // Fail fast on the accumulated matrix before solving.
+    assert_eq!(solver.a_mat()[(0, 0)], 4.0);
+    let solution = solver.solve().expect("solve");
+    assert_eq!(solution[0], 0.5);
+}
+
+/// clear_values zeroes the assembled system
+///
+/// **Given** a FaerSolver with a stamped matrix and rhs (never solved)
+/// **When** `clear_values` is called and the system solved
+/// **Then** the old solution [1,1] is not returned
+///
+/// **Mutation coverage**
+/// - `src/solver/faer.rs` - `<impl Solver for FaerSolver>::clear_values`
+///   (kills the `()` replacement)
+///
+/// **Characterization**
+/// - After clear_values, solve must error or return zeros - never the old [1,1].
+/// Tags: [contract,solver,boundary]
+#[test]
+fn test_faer_clear_values_zeroes() {
+    let mut solver = FaerSolver::new(2).expect("construction");
+    solver.try_init(vec![(0, 0), (1, 1)], vec![]).expect("init");
+    solver.insert_a(&(0, 0, 1.0));
+    solver.insert_a(&(1, 1, 1.0));
+    solver.insert_b(&(0, 1.0));
+    solver.insert_b(&(1, 1.0));
+    solver.clear_values();
+    match solver.solve() {
+        Err(_) => {}
+        Ok(solution) => assert!(
+            solution.iter().all(|v| !v.is_finite() || *v == 0.0),
+            "after clear: {solution:?}"
+        ),
+    }
 }

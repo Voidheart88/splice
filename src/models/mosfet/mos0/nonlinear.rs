@@ -690,3 +690,6 @@ fn push_capacitance(
         (None, None) => {}
     }
 }
+
+#[cfg(test)]
+mod tests;

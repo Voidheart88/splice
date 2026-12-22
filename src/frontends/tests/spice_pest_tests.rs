@@ -15,6 +15,10 @@ use super::super::spice::*;
 /// **Given** a SPICE file containing one resistor (R1) connected to node 1 with 20 ohm value
 /// **When** the SPICE frontend parses the file
 /// **Then** one resistor element is created with correct node connections and value
+///
+/// **Characterization**
+/// - Parses one resistor and compares the whole bundle (nodes, value) to an independently built expected value.
+/// Tags: [contract,frontend]
 #[test]
 fn parse_resistor1() {
     // Given: SPICE file with single resistor
@@ -55,6 +59,10 @@ fn parse_resistor1() {
 /// **Given** a SPICE file containing two resistors (R1, R2) with different node connections
 /// **When** the SPICE frontend parses the file
 /// **Then** two resistor elements are created with correct node connections and values
+///
+/// **Characterization**
+/// - Two resistors compared field-by-field plus variable names; catches node-ordering mistakes.
+/// Tags: [contract,frontend]
 #[test]
 fn parse_resistor2() {
     // Given: SPICE file with two resistors
@@ -104,6 +112,10 @@ fn parse_resistor2() {
 /// **Given** a SPICE file containing one voltage source (V1) with 10V
 /// **When** the SPICE frontend parses the file
 /// **Then** one voltage source element is created with correct branch variable and node
+///
+/// **Characterization**
+/// - Whole VSourceBundle equality plus branch/node variable names.
+/// Tags: [contract,frontend]
 #[test]
 fn parse_vsource1() {
     // Given: SPICE file with single voltage source
@@ -146,6 +158,10 @@ fn parse_vsource1() {
 /// **Given** a SPICE file containing two voltage sources (V1=10V, V2=20V)
 /// **When** the SPICE frontend parses the file
 /// **Then** two voltage source elements and one simulation command are created
+///
+/// **Characterization**
+/// - Two sources compared to expected bundles and variable table; catches branch index errors.
+/// Tags: [contract,frontend]
 #[test]
 fn parse_vsource2() {
     // Given: SPICE file with two voltage sources
@@ -205,6 +221,10 @@ fn parse_vsource2() {
 /// **Given** a SPICE file containing one voltage source (V1) and one resistor (R1)
 /// **When** the SPICE frontend parses the file
 /// **Then** one voltage source and one resistor are created with correct connections
+///
+/// **Characterization**
+/// - Mixed V and R netlist compared to expected bundles and variable count.
+/// Tags: [contract,frontend]
 #[test]
 fn parse_vr() {
     // Given: SPICE file with voltage source and resistor
@@ -257,6 +277,10 @@ fn parse_vr() {
 /// **Given** a SPICE file containing invalid/malformed content
 /// **When** the SPICE frontend attempts to parse the file
 /// **Then** parsing panics due to invalid input
+///
+/// **Characterization**
+/// - Expects a panic on malformed input, but does not check the panic source, so any unrelated panic passes.
+/// Tags: [contract,frontend,fragile]
 #[test]
 #[should_panic]
 fn parse_wrong1() {
@@ -280,6 +304,10 @@ fn parse_wrong1() {
 /// **Given** a SPICE file containing one diode (D1) connected to node 1
 /// **When** the SPICE frontend parses the file
 /// **Then** one diode element is created with correct node connection
+///
+/// **Characterization**
+/// - Single diode compared as a whole bundle plus node variable.
+/// Tags: [contract,frontend]
 #[test]
 fn parse_diode1() {
     // Given: SPICE file with single diode
@@ -320,6 +348,10 @@ fn parse_diode1() {
 /// **Given** a SPICE file containing two diodes (D1, D2) with different node connections
 /// **When** the SPICE frontend parses the file
 /// **Then** two diode elements are created with correct node connections
+///
+/// **Characterization**
+/// - Two diodes compared as bundles plus variable names.
+/// Tags: [contract,frontend]
 #[test]
 fn parse_diode2() {
     // Given: SPICE file with two diodes
@@ -371,6 +403,10 @@ fn parse_diode2() {
 /// **Given** a SPICE file containing multiple elements and commands (regression test)
 /// **When** the SPICE frontend parses the file
 /// **Then** correct number of variables, elements, and commands are created
+///
+/// **Characterization**
+/// - Regression netlist: only counts of variables, elements and commands are asserted; the debug print is unchecked.
+/// Tags: [regression,frontend]
 #[test]
 fn parse_regression1() {
     // Given: SPICE file for regression testing
@@ -399,6 +435,10 @@ fn parse_regression1() {
 /// **Given** a SPICE file containing one current source (I1) with 5A
 /// **When** the SPICE frontend parses the file
 /// **Then** one current source element is created with correct node connection
+///
+/// **Characterization**
+/// - Current source compared as a whole bundle plus node variable.
+/// Tags: [contract,frontend]
 #[test]
 fn parse_isource1() {
     // Given: SPICE file with single current source
@@ -439,6 +479,10 @@ fn parse_isource1() {
 /// **Given** a SPICE file containing one current source (I1) and one resistor (R1)
 /// **When** the SPICE frontend parses the file
 /// **Then** one current source and one resistor are created with correct values
+///
+/// **Characterization**
+/// - Current source and resistor compared to expected bundles; checks one variable only.
+/// Tags: [contract,frontend]
 #[test]
 fn parse_isource2() {
     // Given: SPICE file with current source and resistor
@@ -493,6 +537,10 @@ fn parse_isource2() {
 /// **Given** a SPICE file that includes another netlist file via .include directive
 /// **When** the SPICE frontend parses the main file (processing includes)
 /// **Then** elements from both files are parsed correctly
+///
+/// **Characterization**
+/// - .include must pull in the referenced file; both elements are compared to expected bundles.
+/// Tags: [contract,frontend,integration]
 #[test]
 fn parse_with_include() {
     // Given: SPICE file with include directive
@@ -553,6 +601,10 @@ fn parse_with_include() {
 /// **Given** a SPICE file with voltage source, resistor, capacitor, and AC analysis command
 /// **When** the SPICE frontend parses the file
 /// **Then** elements and AC simulation command with Lin mode are created correctly
+///
+/// **Characterization**
+/// - AC sweep: variables, element names and the exact AcSweep command (Lin mode).
+/// Tags: [contract,frontend]
 #[test]
 fn parse_ac() {
     // Given: SPICE file with AC analysis configuration
@@ -593,6 +645,10 @@ fn parse_ac() {
 /// **Given** a SPICE file with AC analysis specifying linear frequency sweep
 /// **When** the SPICE frontend parses the file
 /// **Then** AC command with Lin mode and correct frequency parameters is created
+///
+/// **Characterization**
+/// - Same shape for the Lin variant; the mode is the only thing distinguishing it.
+/// Tags: [contract,frontend]
 #[test]
 fn parse_ac_lin() {
     // Given: SPICE file with AC linear sweep
@@ -633,6 +689,10 @@ fn parse_ac_lin() {
 /// **Given** a SPICE file with AC analysis specifying decade frequency sweep
 /// **When** the SPICE frontend parses the file
 /// **Then** AC command with Dec mode and correct frequency parameters is created
+///
+/// **Characterization**
+/// - Same shape for the Dec variant; asserts ACMode::Dec.
+/// Tags: [contract,frontend]
 #[test]
 fn parse_ac_dec() {
     // Given: SPICE file with AC decade sweep
@@ -673,6 +733,10 @@ fn parse_ac_dec() {
 /// **Given** a SPICE file with AC analysis specifying octave frequency sweep
 /// **When** the SPICE frontend parses the file
 /// **Then** AC command with Oct mode and correct frequency parameters is created
+///
+/// **Characterization**
+/// - Same shape for the Oct variant; asserts ACMode::Oct.
+/// Tags: [contract,frontend]
 #[test]
 fn parse_ac_oct() {
     // Given: SPICE file with AC octave sweep
@@ -713,6 +777,10 @@ fn parse_ac_oct() {
 /// **Given** a SPICE file with voltage source specifying AC amplitude parameter
 /// **When** the SPICE frontend parses the file
 /// **Then** voltage source includes AC value and AC command is created
+///
+/// **Characterization**
+/// - Checks the VSource carries the AC amplitude (full bundle equality) plus the AC command.
+/// Tags: [contract,frontend]
 #[test]
 fn parse_vsource_ac_option() {
     // Given: SPICE file with VSource AC option
@@ -763,6 +831,10 @@ fn parse_vsource_ac_option() {
 /// **Given** a SPICE file with DC sweep command for single voltage source
 /// **When** the SPICE frontend parses the file
 /// **Then** DC command with correct source, start, stop, and step values is created
+///
+/// **Characterization**
+/// - Single-source DC sweep: variables, names and exact Dc command parameters.
+/// Tags: [contract,frontend]
 #[test]
 fn parse_dc_single() {
     // Given: SPICE file with single-source DC sweep
@@ -803,6 +875,10 @@ fn parse_dc_single() {
 /// **Given** a SPICE file with DC sweep command for two voltage sources (nested sweep)
 /// **When** the SPICE frontend parses the file
 /// **Then** DC command with primary and secondary source parameters is created
+///
+/// **Characterization**
+/// - Nested DC sweep: exact Dc command with the secondary source tuple.
+/// Tags: [contract,frontend]
 #[test]
 fn parse_dc_double() {
     // Given: SPICE file with dual-source DC sweep
@@ -856,6 +932,10 @@ fn parse_dc_double() {
 /// **Given** a SPICE file containing MOSFET (M1) with voltage sources and DC sweep
 /// **When** the SPICE frontend parses the file
 /// **Then** MOSFET element and DC command are created correctly
+///
+/// **Characterization**
+/// - Checks variable table, element names and DC command, but the MOSFET element's own parameters are never asserted.
+/// Tags: [contract,frontend,fragile]
 #[test]
 fn parse_mosfet() {
     // Given: SPICE file with MOSFET
@@ -900,6 +980,10 @@ fn parse_mosfet() {
 /// **Given** a SPICE file containing .out output specification
 /// **When** the SPICE frontend parses the file
 /// **Then** parsing completes successfully
+///
+/// **Characterization**
+/// - Only requires the file to parse; nothing is asserted on the resulting options.
+/// Tags: [tautology,frontend,needs-oracle]
 #[test]
 fn parse_out1() {
     // Given: SPICE file with .out option
@@ -923,6 +1007,10 @@ fn parse_out1() {
 /// **Given** a minimal SPICE circuit file
 /// **When** the SPICE frontend parses the file
 /// **Then** simulation structure is created (debug output)
+///
+/// **Characterization**
+/// - Smoke test: parse must not error; all parsed values are printed and never checked.
+/// Tags: [tautology,frontend,needs-oracle]
 #[test]
 fn parse_minimal_circuit() {
     // Given: minimal SPICE circuit file
@@ -951,6 +1039,10 @@ fn parse_minimal_circuit() {
 /// **Given** a SPICE circuit file with transient analysis command
 /// **When** the SPICE frontend parses the file
 /// **Then** simulation structure with transient command is created (debug output)
+///
+/// **Characterization**
+/// - Smoke test: parse must not error; transient command content is only printed.
+/// Tags: [tautology,frontend,needs-oracle]
 #[test]
 fn parse_minimal_tran() {
     // Given: SPICE circuit with transient analysis
@@ -979,6 +1071,10 @@ fn parse_minimal_tran() {
 /// **Given** a SPICE circuit file containing a gain element
 /// **When** the SPICE frontend parses the file
 /// **Then** simulation structure with gain element is created (debug output)
+///
+/// **Characterization**
+/// - Smoke test: parse must not error; gain element content is only printed.
+/// Tags: [tautology,frontend,needs-oracle]
 #[test]
 fn parse_gain() {
     // Given: SPICE circuit with gain element
@@ -1007,6 +1103,10 @@ fn parse_gain() {
 /// **Given** a SPICE circuit file containing sine wave voltage source
 /// **When** the SPICE frontend parses the file
 /// **Then** simulation structure with sine source is created (debug output)
+///
+/// **Characterization**
+/// - Smoke test: parse must not error; sine source content is only printed.
+/// Tags: [tautology,frontend,needs-oracle]
 #[test]
 fn parse_sine() {
     // Given: SPICE circuit with sine wave source
@@ -1040,6 +1140,10 @@ fn parse_sine() {
 /// **Mutation coverage**
 /// - `src/frontends/spice.rs` - `process_option`
 ///   (kills mutants in the autotune flag parsing)
+///
+/// **Characterization**
+/// - Asserts the exact option vector for bare autotune and autotune=0; catches flag inversion.
+/// Tags: [contract,frontend]
 #[test]
 fn parse_options_autotune() {
     // Given: a bare autotune flag
@@ -1066,6 +1170,10 @@ fn parse_options_autotune() {
 /// **Given** a netlist ending with a `.end` line
 /// **When** the SPICE frontend parses it
 /// **Then** the deck parses and the `.end` is ignored
+///
+/// **Characterization**
+/// - Boundary check that a trailing .end is ignored: element and command counts stay correct.
+/// Tags: [contract,frontend,boundary]
 #[test]
 fn parse_trailing_end_directive() {
     let code = "V1 1 0 5\nR1 1 0 1k\n.op\n.end\n";

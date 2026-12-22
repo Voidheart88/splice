@@ -10,6 +10,10 @@ use crate::models::variable_utils::VariableBuilder;
 /// **Given** a newly created VariableBuilder
 /// **When** next_index() is called
 /// **Then** it should return 0
+///
+/// **Characterization**
+/// - Catches a wrong index sequence in VariableBuilder; exact indices.
+/// Tags: [contract,models,boundary]
 #[test]
 fn test_variable_builder_new() {
     // Given: a newly created VariableBuilder
@@ -41,6 +45,11 @@ fn test_variable_builder_new() {
 /// **Given** a VariableBuilder and an existing variable name
 /// **When** get_or_create() is called twice with same name
 /// **Then** the same index should be returned and only one variable created
+///
+/// **Characterization**
+/// - Catches duplicate variables for the same name; asserts one shared
+///   index and a single stored variable.
+/// Tags: [invariant,models,boundary]
 #[test]
 fn test_variable_builder_reuse() {
     // Given: a VariableBuilder and an existing variable name
@@ -66,6 +75,10 @@ fn test_variable_builder_reuse() {
 /// **Given** a VariableBuilder
 /// **When** create_branch() is called
 /// **Then** a branch variable with correct properties should be created
+///
+/// **Characterization**
+/// - Catches a wrong branch variable (index, unit or name suffix).
+/// Tags: [contract,models,boundary]
 #[test]
 fn test_branch_variable() {
     // Given: a VariableBuilder

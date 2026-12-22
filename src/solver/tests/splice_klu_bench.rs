@@ -110,6 +110,10 @@ fn compare(label: &str, n: usize, edges: &[(usize, usize)], density: f64, rounds
 /// **When** both solvers run interleaved warm solves
 /// **Then** the ratio and the KLU panel statistics are printed - the
 /// crossover between "panel overhead dominates" and "dense panels win"
+///
+/// **Characterization**
+/// - Ignored benchmark: prints solver ratios and KLU panel stats; no assertion.
+/// Tags: [resource,solver,needs-oracle]
 #[test]
 #[ignore = "manual benchmark - run with --release --ignored --nocapture"]
 fn splice_klu_bench() {

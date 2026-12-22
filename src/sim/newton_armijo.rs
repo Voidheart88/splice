@@ -1131,3 +1131,6 @@ impl Default for NewtonArmijo {
         Self::new()
     }
 }
+
+#[cfg(test)]
+mod tests;

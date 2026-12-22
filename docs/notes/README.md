@@ -32,6 +32,8 @@ is indexed and pruned - stale notes move to [`archive/`](archive/).
 | `gmin-stepping-2026-12-21.md` | pnjlim completion and the OP-only gmin-stepping fallback: engages on 3/14 pairs, exhausts its budget; transient failures are outside its scope | record |
 | `residual-plateau-2026-12-21.md` | Stalled Newton iterates: measured fallback coasting, zero corrections and LU error; resolved by honest line search + LM damping + refinement (24 -> 41 converged pairs at 20k, 5 stalled left) | record |
 | `model-feature-gap.md` | Model-parameter parity analysis vs ngspice | active |
+| `test-suite-goal-plan-2026-12-21.md` | Test-suite quality goal plan: mutation score 67.5% -> >= 80%, tier gates, hygiene, CI ratchet | active |
+| `test-suite-audit-2026-12-21.md` | Phase 0 baseline: test/assert/ignore counts, coverage, smell inventory (always-pass, smoke-only, weak asserts) | active |
 | `ngspice-comparison-2026-12-16.md` | Benchmark record: ngspice vs Splice, 10-1M sections | record |
 | `mutants-triage.md` | Mutation-testing campaign triage | active |
 | `missed-mutants.md` | Mutation survivors report | record |
