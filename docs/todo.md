@@ -236,6 +236,14 @@ accessors, defaults and serde do not count).
   intrinsic channel caps need `TOX` and a mobility.
 - [ ] **BJT1 junction capacitances** - `Bjt1Options` has 14 fields vs
   `Bjt0Options`' 37.
+- [ ] **BJT parameter/model unification** - BJT1's parameter set is a strict
+  subset of BJT0's (13 shared names, VAF as `va` vs `early_voltage`): a shared
+  core options struct embedded by both removes duplicated parse/resolve code
+  and shrinks per-device memory. Reuse `bjt0`'s junction/depletion-capacitance
+  code when BJT1 capacitances land. Keep the per-model evaluation hot paths
+  separate for now - they are selected per element type at assembly time, so
+  merging them buys no runtime compute and would add a branch to the Newton
+  loop; measure before touching it.
 - [ ] **Temperature coefficients** `TRS1`/`TRS2`, `TBV1`, `TTT1`/`TTT2`, and
   BJT/MOS temperature scaling.
 - [ ] **Noise analysis** - without it `KF`/`AF` mean nothing.

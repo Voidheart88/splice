@@ -188,3 +188,133 @@ fn test_switch_smooth_transition() {
         g
     );
 }
+
+/// [Switch] terminal indices are exact
+///
+/// **Given** a voltage-controlled switch on (0,1) controlled by (2,3) and a
+/// current-controlled switch on (3,4)
+/// **When** the index accessors are queried
+/// **Then** every index is returned exactly
+///
+/// **Mutation coverage**
+/// - `src/models/switch/mod.rs` - `SwBundle::n1_idx`, `SwBundle::n2_idx`,
+///   `SwBundle::cn_idx`, `CswBundle::n1_idx`, `CswBundle::n2_idx`
+///   (kills the `Some(0)`/`Some(1)`/`None` FnValue replacements)
+#[test]
+fn test_switch_terminal_indices_exact() {
+    let sw = create_test_switch();
+    assert_eq!(sw.n1_idx(), Some(0));
+    assert_eq!(sw.n2_idx(), Some(1));
+    assert_eq!(sw.cp_idx(), Some(2));
+    assert_eq!(sw.cn_idx(), Some(3));
+
+    // Distinct indices: the constant-substitute mutants return 0/1 here.
+    let shifted = SwBundle::with_indices(
+        Arc::from("S2"),
+        Some(Variable::new(Arc::from("x"), Unit::Volt, 2)),
+        Some(Variable::new(Arc::from("y"), Unit::Volt, 5)),
+        None,
+        None,
+        None,
+        SwitchOptions {
+            on_resistance: 1.0,
+            off_resistance: 1e12,
+            vt: 1.0,
+            vh: 0.5,
+        },
+    );
+    assert_eq!(shifted.n1_idx(), Some(2));
+    assert_eq!(shifted.n2_idx(), Some(5));
+
+    let csw = CswBundle::with_indices(
+        Arc::from("W1"),
+        Some(Variable::new(Arc::from("a"), Unit::Volt, 3)),
+        Some(Variable::new(Arc::from("b"), Unit::Volt, 4)),
+        Some(Arc::from("V1")),
+        None,
+        SwitchOptions {
+            on_resistance: 1.0,
+            off_resistance: 1e12,
+            vt: 1.0,
+            vh: 0.5,
+        },
+    );
+    assert_eq!(csw.n1_idx(), Some(3));
+    assert_eq!(csw.n2_idx(), Some(4));
+}
+
+/// [Switch] the SPICE model names survive parsing
+///
+/// **Given** SPICE decks with a voltage- and a current-controlled switch
+/// naming models SMOD and CMOD
+/// **When** the decks are parsed
+/// **Then** the switch elements carry those model names
+///
+/// **Mutation coverage**
+/// - `src/models/switch/spice.rs` - `<impl ProcessSpiceElement for SwBundle>::process`,
+///   `<impl ProcessSpiceElement for CswBundle>::process`
+///   (kills the `!` deletions on the empty-model checks)
+#[test]
+fn test_switch_spice_model_names_are_kept() {
+    use crate::models::Element;
+    let simulation = crate::frontends::create_simulation_from_spice(
+        "S1 1 2 3 4 SMOD\n.model SMOD SW (ron=1k roff=1meg)\n.op\n",
+    )
+    .expect("parse");
+    let model_name = simulation.elements.iter().find_map(|element| match element {
+        Element::Sw(switch) => Some(switch.model_name.clone()),
+        _ => None,
+    });
+    assert_eq!(model_name, Some(Some(Arc::from("SMOD"))));
+
+    let simulation = crate::frontends::create_simulation_from_spice(
+        "v1 5 0 0\nW1 1 2 v1 CMOD\n.model CMOD CSW (ron=1k roff=1meg)\n.op\n",
+    )
+    .expect("parse");
+    let model_name = simulation.elements.iter().find_map(|element| match element {
+        Element::Csw(switch) => Some(switch.model_name.clone()),
+        _ => None,
+    });
+    assert_eq!(model_name, Some(Some(Arc::from("CMOD"))));
+}
+
+/// [Switch] CSW model resolution applies the model card
+///
+/// **Given** a CSW with model name CMOD and a registry entry ron=0.5
+/// **When** `resolve_model` is called
+/// **Then** the bundle carries the model's on-resistance
+///
+/// **Mutation coverage**
+/// - `src/models/switch/mod.rs` - `CswBundle::resolve_model`
+///   (kills the `()` FnValue replacement)
+#[test]
+fn test_csw_model_resolution() {
+    use crate::frontends::spice::{ModelParams, ModelType};
+    use std::collections::HashMap;
+
+    let mut csw = CswBundle::with_indices(
+        Arc::from("W1"),
+        None,
+        None,
+        Some(Arc::from("V1")),
+        Some(Arc::from("CMOD")),
+        SwitchOptions {
+            on_resistance: 1.0,
+            off_resistance: 1e12,
+            vt: 1.0,
+            vh: 0.5,
+        },
+    );
+    let mut models = HashMap::new();
+    let mut params = HashMap::new();
+    params.insert("ron".to_string(), 0.5);
+    models.insert(
+        "CMOD".to_string(),
+        ModelParams {
+            model_type: ModelType::Csw,
+            params,
+        },
+    );
+    csw.resolve_model(&models);
+    assert_eq!(csw.options.on_resistance, 0.5);
+}

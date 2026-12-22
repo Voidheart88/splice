@@ -350,3 +350,6 @@ impl Jfet0Bundle {
         is / (n * vt) * Numeric::exp(v_junction / (n * vt)).min(1e10)
     }
 }
+
+#[cfg(test)]
+mod tests;

@@ -162,7 +162,11 @@ survivors - `mutants.out/outcomes.json` keeps just the last run's rows.
 | `src/frontends/kicad/*.rs` | 2026-12-21 | 172 | 4 | 19 | **97.7%** | 80% - ✅ closed (4 equivalents allowlisted) |
 | `src/sim/ac.rs` | 2026-12-21 | 69 | 0 | 3 | **100%** | 85% - ✅ closed |
 | `src/models/bjt/bjt0` targeted functions | 2026-12-22 | 95 | 0 | 3 | **100%** | ✅ closed |
-| `src/models/bjt/bjt1/*.rs` | 2026-12-22 | 229 | 16 | 46 | **93.5%** | 80% - ✅ above gate (16: sign equivalents + evaluate gaps under debug) |
+| `src/models/bjt/bjt1/*.rs` | 2026-12-22 | 236 | 9 | 46 | **96.3%** | 80% - ✅ closed (9 `× sign` equivalents) |
+| `src/models/jfet/**/*.rs` | 2026-12-22 | 220 | 9 | 53 | **96.1%** | 80% - ✅ closed (9 equivalents: sign products, pnjlim args, continuous boundaries) |
+| `src/models/switch/*.rs` | 2026-12-22 | 87 | 0 | 54 | **100%** | 80% - ✅ closed |
+| `src/models/coupled_inductors/**/*.rs` | 2026-12-22 | 79 | 2 | 20 | **97.5%** | 80% - ✅ closed (2 equivalents: redundant determinant guard, shadowed frequency boundary) |
+| `src/models/vsource_pulse/*.rs` | 2026-12-22 | 58 | 0 | 29 | **100%** | 80% - ✅ closed (already covered) |
 | `src/solver/` non-KLU (faer, faer_sparse, nalgebra, rsparse, selector, pipeline, system) | 2026-12-21/22 | 223 | 9 | ~10 | **~96%** | 85% - ✅ closed (9 unobservable survivors allowlisted, 1 timeout) |
 | `src/solver/splice_solver/*.rs` | 2026-12-22 | 179 | 17 | 12 | **91.3%** | 85% - ✅ closed (LU-internal gaps documented as deferred) |
 | `src/models/diode/*.rs` | 2026-12-22 | 288 | 12 | 66 | **96.0%** | 80% - ✅ closed (1 equivalent allowlisted; the rest are deferred hot-loop internals) |

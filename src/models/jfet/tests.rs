@@ -446,3 +446,157 @@ fn test_jfet0_pnjlim_engages() {
     // Then: the limited Jacobian differs
     assert_ne!(unlimited.0.as_slice(), limited.0.as_slice());
 }
+
+/// A JFET with gate=0, drain=1, source=2 and the given options.
+fn jfet_with(options: JfetOptions) -> Jfet0Bundle {
+    Jfet0Bundle {
+        name: Arc::from("J1"),
+        drain: Some(Variable::new(Arc::from("D"), Unit::Volt, 1)),
+        gate: Some(Variable::new(Arc::from("G"), Unit::Volt, 0)),
+        source: Some(Variable::new(Arc::from("S"), Unit::Volt, 2)),
+        model_name: None,
+        options,
+        channel: ChannelType::NChannel,
+        ac_mode: None,
+    }
+}
+
+/// [JFET0] gate junction capacitances match the depletion model
+///
+/// **Given** CGD=2p, CGS=1p, PB=0.8, FC=0.5
+/// **When** `capacitances` is evaluated in reverse bias, at the FC boundary
+/// and in large forward bias
+/// **Then** it matches CJO/(1-V/PB)^0.5 below FC*PB and the linearized form
+/// at and above it
+///
+/// **Mutation coverage**
+/// - `src/models/jfet/jfet0/reactive.rs` - `Jfet0Bundle::junction_capacitance`,
+///   `Jfet0Bundle::capacitances`
+///   (kills the `<` variants, the arithmetic replacements and the tuple
+///   FnValue replacement)
+#[test]
+fn test_jfet_capacitances_exact() {
+    let jfet = jfet_with(JfetOptions {
+        cgd: 2e-12,
+        cgs: 1e-12,
+        pb: 0.8,
+        fc: 0.5,
+        ..JfetOptions::default()
+    });
+    let junction = |v: f64, cjo: f64| {
+        let (pb, fc, m) = (0.8f64, 0.5f64, 0.5f64);
+        if v < fc * pb {
+            cjo / (1.0 - v / pb).powf(m)
+        } else {
+            let cjo_fc = cjo / (1.0 - fc).powf(m);
+            let v_ratio = v / pb;
+            cjo_fc * (1.0 - m * (v_ratio - fc) / (1.0 - fc))
+        }
+    };
+    assert_eq!(
+        jfet.capacitances(-0.8, 0.5),
+        (junction(-0.8, 2e-12), junction(0.5, 1e-12))
+    );
+    assert_eq!(
+        jfet.capacitances(0.4, 0.4),
+        (junction(0.4, 2e-12), junction(0.4, 1e-12))
+    );
+    assert_eq!(
+        jfet.capacitances(0.6, 0.6),
+        (junction(0.6, 2e-12), junction(0.6, 1e-12))
+    );
+}
+
+/// [JFET0] AC stamps carry the small-signal block exactly
+///
+/// **Given** a JFET with gate=0, drain=1, source=2 and AC parameters
+/// **When** `ac_triples` and `ac_reactive_triples` are evaluated at 1 kHz
+/// **Then** every admittance and transconductance entry is exact
+///
+/// **Mutation coverage**
+/// - `src/models/jfet/jfet0/reactive.rs` - `Jfet0Bundle::push_admittance`,
+///   `Jfet0Bundle::push_transconductance`
+///   (kills the `-` deletions on the off-diagonal entries)
+#[test]
+fn test_jfet_ac_stamps_exact() {
+    let mut jfet = jfet_with(JfetOptions::default());
+    let params = JFETACParams {
+        gm: 0.5,
+        gds: 0.2,
+        g_gate_d: 0.1,
+        g_gate_s: 0.05,
+        c_gate_d: 2e-12,
+        c_gate_s: 1e-12,
+    };
+    jfet.set_ac_mode(params.clone());
+
+    let real = |v: f64| Complex::new(v, 0.0);
+    assert_eq!(
+        jfet.ac_triples().as_slice(),
+        &[
+            (1, 1, real(0.2)),
+            (2, 2, real(0.2)),
+            (1, 2, real(-0.2)),
+            (2, 1, real(-0.2)),
+            (1, 0, real(0.5)),
+            (1, 2, real(-0.5)),
+            (2, 0, real(-0.5)),
+            (2, 2, real(0.5)),
+            (0, 0, real(0.1)),
+            (1, 1, real(0.1)),
+            (0, 1, real(-0.1)),
+            (1, 0, real(-0.1)),
+            (0, 0, real(0.05)),
+            (2, 2, real(0.05)),
+            (0, 2, real(-0.05)),
+            (2, 0, real(-0.05)),
+        ]
+    );
+
+    let omega = 2.0 * std::f64::consts::PI * 1e3;
+    let reactive = jfet.ac_reactive_triples(1e3);
+    let entries = reactive.as_slice();
+    assert_eq!(entries[0], (0, 0, Complex::new(0.0, omega * 2e-12)));
+    assert_eq!(entries[4], (0, 0, Complex::new(0.0, omega * 1e-12)));
+}
+
+/// [JFET0] terminal indices are exact
+///
+/// **Given** a JFET with gate=0, drain=1, source=2
+/// **When** `g_idx` is queried
+/// **Then** it returns Some(0), not a constant substitute
+///
+/// **Mutation coverage**
+/// - `src/models/jfet/mod.rs` - `Jfet0Bundle::g_idx`
+///   (kills the `Some(1)` FnValue replacement)
+#[test]
+fn test_jfet_terminal_indices() {
+    let jfet = jfet_with(JfetOptions::default());
+    assert_eq!(jfet.g_idx(), Some(0));
+    assert_eq!(jfet.d_idx(), Some(1));
+    assert_eq!(jfet.s_idx(), Some(2));
+}
+
+/// [JFET0] the SPICE model name survives parsing
+///
+/// **Given** a SPICE deck with a JFET line naming model JMOD
+/// **When** the deck is parsed
+/// **Then** the JFET element carries model name JMOD
+///
+/// **Mutation coverage**
+/// - `src/models/jfet/spice.rs` - `<impl ProcessSpiceElement for Jfet0Bundle>::process`
+///   (kills the `!` deletion on the empty-model check: a non-empty name would
+///   be dropped)
+#[test]
+fn test_jfet_spice_model_name_is_kept() {
+    use crate::models::Element;
+    let simulation = crate::frontends::create_simulation_from_spice(
+        "J1 1 2 3 JMOD\n.model JMOD NJF (beta=1e-3)\n.op\n",
+    )
+    .expect("parse");
+    let model_name = simulation.elements.iter().find_map(|element| match element {
+        Element::Jfet0(jfet) => Some(jfet.model_name.clone()),
+        _ => None,
+    });
+    assert_eq!(model_name, Some(Some(Arc::from("JMOD"))));
+}

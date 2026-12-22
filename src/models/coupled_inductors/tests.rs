@@ -6,6 +6,7 @@ use crate::sim::options::IntegrationMethodEnum;
 use crate::spot::Numeric;
 use crate::{Element, Variable};
 use num::Zero;
+use num::Complex;
 use std::sync::Arc;
 
 /// Backward Euler companion coefficients for a timestep.
@@ -371,4 +372,208 @@ fn test_coupled_inductors_mna_contributions() {
     let indices = coupled.get_stamp_indices();
     assert!(indices.is_some());
     assert_eq!(indices.expect("stamp indices").len(), 16);
+}
+
+/// A coupled inductor pair on nodes (0,1) and (2,3) with explicit L1, L2, M.
+fn coupled(l1: f64, l2: f64, mutual: f64) -> CoupledInductorsBundle {
+    let mut bundle = CoupledInductorsBundle::new("K1".into(), "L1".into(), "L2".into(), 0.5);
+    bundle.set_node_indices(Some(0), Some(1), Some(2), Some(3));
+    bundle.l1 = l1;
+    bundle.l2 = l2;
+    bundle.mutual_inductance = mutual;
+    bundle
+}
+
+/// Relative closeness for formula values.
+fn assert_close(got: f64, want: f64, what: &str) {
+    assert!(
+        (got - want).abs() <= 1e-12 * want.abs().max(1e-18),
+        "{what}: {got} vs {want}"
+    );
+}
+
+/// [CoupledInductors] the transient conductance block is exact
+///
+/// **Given** L1=2m, L2=4m, M=1m on nodes (0,1) and (2,3), Backward Euler
+/// at dt=1ms
+/// **When** `get_time_variant_triples` is evaluated
+/// **Then** the 4 blocks are (dt/K)·[[L2, -M], [-M, L1]] in terminal order
+///
+/// **Mutation coverage**
+/// - `src/models/coupled_inductors/reactive.rs` - `determinant`,
+///   `conductance_matrix`, `stamp_conductance_block`
+///   (kills the arithmetic replacements and the sign deletions)
+#[test]
+fn test_coupled_transient_triples_exact() {
+    let bundle = coupled(2e-3, 4e-3, 1e-3);
+    let coeffs = CompanionCoeffs::for_method(&IntegrationMethodEnum::BackwardEuler, 1e-3);
+    let k = 2e-3 * 4e-3 - 1e-3 * 1e-3;
+    let scale = 1e-3 / k;
+    let (g11, g22, g12) = (scale * 4e-3, scale * 2e-3, -(scale * 1e-3));
+    let expected = [
+        (0, 0, g11),
+        (0, 1, -g11),
+        (1, 0, -g11),
+        (1, 1, g11),
+        (2, 2, g22),
+        (2, 3, -g22),
+        (3, 2, -g22),
+        (3, 3, g22),
+        (0, 2, g12),
+        (0, 3, -g12),
+        (1, 2, -g12),
+        (1, 3, g12),
+        (2, 0, g12),
+        (2, 1, -g12),
+        (3, 0, -g12),
+        (3, 1, g12),
+    ];
+    let got = bundle.get_time_variant_triples(&coeffs);
+    assert_eq!(got.len(), expected.len());
+    got.as_slice().iter().zip(expected.iter()).for_each(|(g, w)| {
+        assert_eq!((g.0, g.1), (w.0, w.1), "position");
+        assert_close(g.2, w.2, "conductance");
+    });
+}
+
+/// [CoupledInductors] the AC admittance block is exact
+///
+/// **Given** L1=2m, L2=4m, M=1m on nodes (0,1) and (2,3) at 1 kHz
+/// **When** `get_ac_triples` is evaluated
+/// **Then** the 4 blocks are -j/(ωK)·[[L2, -M], [-M, L1]] in terminal order
+///
+/// **Mutation coverage**
+/// - `src/models/coupled_inductors/reactive.rs` -
+///   `CoupledInductorsBundle::get_ac_triples`
+///   (kills the arithmetic replacements and the sign deletions in both
+///   blocks)
+#[test]
+fn test_coupled_ac_triples_exact() {
+    let bundle = coupled(2e-3, 4e-3, 1e-3);
+    let freq = 1e3;
+    let k = 2e-3 * 4e-3 - 1e-3 * 1e-3;
+    let omega = 2.0 * std::f64::consts::PI * freq;
+    let scale = -1.0 / (omega * k);
+    let y11 = Complex::new(0.0, scale * 4e-3);
+    let y22 = Complex::new(0.0, scale * 2e-3);
+    let y12 = Complex::new(0.0, -(scale * 1e-3));
+    let expected = [
+        (0, 0, y11),
+        (0, 1, -y11),
+        (1, 0, -y11),
+        (1, 1, y11),
+        (2, 2, y22),
+        (2, 3, -y22),
+        (3, 2, -y22),
+        (3, 3, y22),
+        (0, 2, y12),
+        (0, 3, -y12),
+        (1, 2, -y12),
+        (1, 3, y12),
+        (2, 0, y12),
+        (2, 1, -y12),
+        (3, 0, -y12),
+        (3, 1, y12),
+    ];
+    let got = bundle.get_ac_triples(freq);
+    assert_eq!(got.len(), expected.len());
+    got.as_slice().iter().zip(expected.iter()).for_each(|(g, w)| {
+        assert_eq!((g.0, g.1), (w.0, w.1), "position");
+        assert_close(g.2.re, w.2.re, "re");
+        assert_close(g.2.im, w.2.im, "im");
+    });
+}
+
+/// [CoupledInductors] the RHS history currents are exact
+///
+/// **Given** current histories [0.5] and [0.3], previous voltages
+/// (0.25, -0.1), Trapezoidal at dt=1ms
+/// **When** `get_pairs` is evaluated
+/// **Then** each node receives the companion current with opposite signs
+///
+/// **Mutation coverage**
+/// - `src/models/coupled_inductors/reactive.rs` -
+///   `CoupledInductorsBundle::history_currents`,
+///   `CoupledInductorsBundle::get_pairs`
+///   (kills the arithmetic replacements in the trapezoidal voltage terms and
+///   the sign deletions)
+#[test]
+fn test_coupled_pairs_exact() {
+    let mut bundle = coupled(2e-3, 4e-3, 1e-3);
+    bundle.current_history1 = vec![0.5];
+    bundle.current_history2 = vec![0.3];
+    bundle.update_previous_voltages(0.25, -0.1);
+    assert!(!bundle.is_nonlinear());
+
+    let coeffs = CompanionCoeffs::for_method(&IntegrationMethodEnum::Trapezoidal, 1e-3);
+    let k = 2e-3 * 4e-3 - 1e-3 * 1e-3;
+    let scale = (1e-3 / 2.0) / k;
+    let (g11, g22, g12) = (scale * 4e-3, scale * 2e-3, -(scale * 1e-3));
+    let v1 = g11 * 0.25 + g12 * -0.1;
+    let v2 = g12 * 0.25 + g22 * -0.1;
+    let (i1, i2) = (v1 + 0.5, v2 + 0.3);
+
+    let got = bundle.get_pairs(&coeffs);
+    let expected = [(0, -i1), (1, i1), (2, -i2), (3, i2)];
+    assert_eq!(got.len(), expected.len());
+    got.as_slice().iter().zip(expected.iter()).for_each(|(g, w)| {
+        assert_eq!(g.0, w.0);
+        assert_close(g.1, w.1, "pair");
+    });
+}
+
+/// [CoupledInductors] a partially connected pair stamps only its entries
+///
+/// **Given** the second inductor's negative terminal disconnected
+/// **When** `get_pairs` is evaluated
+/// **Then** the second history current is stamped on the remaining node
+///
+/// **Mutation coverage**
+/// - `src/models/coupled_inductors/reactive.rs` -
+///   `CoupledInductorsBundle::get_pairs`
+///   (kills the single-node arm sign deletions)
+#[test]
+fn test_coupled_pairs_partial_connection() {
+    let mut bundle = coupled(2e-3, 4e-3, 1e-3);
+    bundle.set_node_indices(Some(0), None, Some(2), None);
+    bundle.current_history1 = vec![0.5];
+    bundle.current_history2 = vec![0.3];
+    let coeffs = CompanionCoeffs::for_method(&IntegrationMethodEnum::BackwardEuler, 1e-3);
+    let k = 2e-3 * 4e-3 - 1e-3 * 1e-3;
+    let scale = 1e-3 / k;
+    let (g11, g22, g12) = (scale * 4e-3, scale * 2e-3, -(scale * 1e-3));
+    let v1 = g11 * 0.0 + g12 * 0.0;
+    let v2 = g12 * 0.0 + g22 * 0.0;
+    let (i1, i2) = (v1 + 0.5, v2 + 0.3);
+    let got = bundle.get_pairs(&coeffs);
+    assert_eq!(got.as_slice(), &[(0, -i1), (2, -i2)]);
+}
+
+/// [CoupledInductors] degenerate configurations stamp nothing
+///
+/// **Given** a negative frequency, a zero determinant and a zero frequency
+/// **When** `get_ac_triples` is evaluated
+/// **Then** it returns empty triples in every case
+///
+/// **Mutation coverage**
+/// - `src/models/coupled_inductors/reactive.rs` -
+///   `CoupledInductorsBundle::get_ac_triples`
+///   (kills `freq < 0` -> `==`/`<=` and both `||` -> `&&` guards)
+#[test]
+fn test_coupled_ac_degenerate_is_empty() {
+    let bundle = coupled(2e-3, 4e-3, 1e-3);
+    assert!(bundle.get_ac_triples(-1.0).is_empty());
+
+    let singular = coupled(0.0, 4e-3, 0.0);
+    assert!(singular.get_ac_triples(1e3).is_empty());
+    // The companion paths guard the same non-positive determinant.
+    let coeffs = CompanionCoeffs::for_method(&IntegrationMethodEnum::BackwardEuler, 1e-3);
+    assert!(singular.get_time_variant_triples(&coeffs).is_empty());
+    let pairs = singular.get_pairs(&coeffs);
+    assert!(
+        pairs.as_slice().iter().all(|(_, value)| *value == 0.0),
+        "history currents must be zero: {pairs:?}"
+    );
+
+    assert!(bundle.get_ac_triples(0.0).is_empty());
 }

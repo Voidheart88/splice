@@ -210,3 +210,6 @@ impl CswBundle {
         (self.triples(x_vec), self.pairs())
     }
 }
+
+#[cfg(test)]
+mod tests;
