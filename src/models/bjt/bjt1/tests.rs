@@ -201,7 +201,7 @@ fn parameterized_bjt1() -> Bjt1Bundle {
 fn evaluate_matches_gummel_poon() {
     let bjt = parameterized_bjt1();
     let o = &bjt.value;
-    let (v_be, v_bc, vt) = (0.5, -0.3, 0.025);
+    let (v_be, v_bc, vt) = (0.1, -0.3, 0.025);
 
     let vt_f = o.n * vt;
     let vt_r = o.nr * vt;
