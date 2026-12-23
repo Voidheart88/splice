@@ -1252,3 +1252,62 @@ fn all_spice_element_kinds_are_dispatched() {
     assert!(has(|element| matches!(element, Element::VCCS(_))), "G");
     assert!(has(|element| matches!(element, Element::CCCS(_))), "F");
 }
+
+/// Every SPICE model-type keyword maps to its variant
+///
+/// **Given** each documented model type keyword in mixed case
+/// **When** `ModelType::from_spice` is called
+/// **Then** the matching variant is returned, and unknown tokens yield None
+///
+/// **Mutation coverage**
+/// - `src/frontends/spice.rs` - `ModelType::from_spice`
+///   (kills the "PNP" and "PJF" match-arm deletions)
+#[test]
+fn model_type_from_spice_maps_every_keyword() {
+    use crate::frontends::spice::ModelType;
+
+    assert_eq!(ModelType::from_spice("D"), Some(ModelType::Diode));
+    assert_eq!(ModelType::from_spice("npn"), Some(ModelType::Npn));
+    assert_eq!(ModelType::from_spice("PNP"), Some(ModelType::Pnp));
+    assert_eq!(ModelType::from_spice("NMOS"), Some(ModelType::Nmos));
+    assert_eq!(ModelType::from_spice("PMOS"), Some(ModelType::Pmos));
+    assert_eq!(ModelType::from_spice("NJF"), Some(ModelType::Nfet));
+    assert_eq!(ModelType::from_spice("PJF"), Some(ModelType::Pfet));
+    assert_eq!(ModelType::from_spice("SW"), Some(ModelType::Sw));
+    assert_eq!(ModelType::from_spice("CSW"), Some(ModelType::Csw));
+    assert_eq!(ModelType::from_spice("bogus"), None);
+}
+
+/// The element parser reports exhaustion and falls back to its default
+///
+/// **Given** an element parser over "R1 1 0 1k"
+/// **When** all remaining values are consumed
+/// **Then** `has_more` becomes false and `parse_value_or_default` returns
+/// the requested default
+///
+/// **Mutation coverage**
+/// - `src/frontends/spice_parser_helpers.rs` - `SpiceElementParser::has_more`,
+///   `SpiceElementParser::parse_value_or_default`
+///   (kills the `true` FnValue and the `Ok(Default::default())` FnValue)
+#[test]
+fn element_parser_exhaustion_and_default() {
+    use crate::frontends::spice::{Rule, SpiceParser};
+    use crate::frontends::spice_parser_helpers::SpiceElementParser;
+    use pest::Parser;
+
+    let pair = SpiceParser::parse(Rule::SPICE, "R1 1 0 1k")
+        .expect("parse")
+        .flatten()
+        .find(|p| p.as_rule() == Rule::ELE_RESISTOR)
+        .expect("resistor pair");
+    let mut parser = SpiceElementParser::new(pair);
+    assert!(parser.has_more());
+    let _ = parser.parse_remaining_values();
+    assert!(!parser.has_more());
+    assert_eq!(
+        parser
+            .parse_value_or_default("resistor", "R1", "value", 7.0)
+            .expect("default"),
+        7.0
+    );
+}

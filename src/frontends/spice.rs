@@ -1099,3 +1099,6 @@ impl ProcessSpiceElement for CoupledInductorsBundle {
         Ok(Element::CoupledInductors(coupled_inductors))
     }
 }
+
+#[cfg(test)]
+mod tests;
