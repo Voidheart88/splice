@@ -373,3 +373,6 @@ fn select_columns(data: &OutputData, columns: Option<&[String]>) -> Result<Outpu
         data.metadata.clone(),
     ))
 }
+
+#[cfg(test)]
+mod tests;
