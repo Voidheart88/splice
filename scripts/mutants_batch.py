@@ -22,6 +22,7 @@ import argparse
 import subprocess
 import sys
 import time
+from pathlib import Path
 
 # Small batches, roughly the survivor clusters of docs/todo.md plus the
 # modules worked on most often. A batch is one or more file/folder paths
@@ -57,10 +58,13 @@ def run_batch(name: str, files: list[str], jobs: int, extra: list[str], dry_run:
     print(f"\n=== batch {name}: {' '.join(command)}", flush=True)
     if dry_run:
         return 0
+    Path(OUTPUT_ROOT).mkdir(parents=True, exist_ok=True)
     started = time.time()
     code = subprocess.call(command)
     print(f"=== batch {name} finished in {time.time() - started:.0f}s (exit {code})", flush=True)
-    return code
+    # cargo-mutants exits 3 when it ran fine but found surviving mutants -
+    # a normal campaign result, not a failure of the batch.
+    return 0 if code == 3 else code
 
 
 def main(argv: list[str]) -> int:
