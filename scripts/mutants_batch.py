@@ -1,0 +1,105 @@
+#!/usr/bin/env python3
+"""Runs cargo-mutants in small, scoped batches.
+
+Designed for slow machines: one batch at a time, capped parallelism, and a
+per-batch output directory so a long campaign can be stopped and resumed
+without losing results.
+
+Usage:
+    python scripts/mutants_batch.py --list
+    python scripts/mutants_batch.py --batch mos0 --jobs 2
+    python scripts/mutants_batch.py --batch klu --dry-run
+    python scripts/mutants_batch.py --all --jobs 2
+
+Each batch writes its cargo-mutants output (logs, outcomes) to
+``mutants.out/<batch>``. Run ``cargo fmt`` first: cargo-mutants refuses a
+dirty source tree.
+"""
+
+from __future__ import annotations
+
+import argparse
+import subprocess
+import sys
+import time
+
+# Small batches, roughly the survivor clusters of docs/todo.md plus the
+# modules worked on most often. A batch is one or more file/folder paths
+# passed to `cargo mutants -f`.
+BATCHES: dict[str, list[str]] = {
+    "klu": ["src/solver/splice_klu"],
+    "newton": ["src/sim/newton_armijo.rs"],
+    "mos0": ["src/models/mosfet/mos0"],
+    "frontend-spice": ["src/frontends/spice.rs"],
+    "plot": ["src/backends/plot.rs"],
+    "writers": ["src/backends/csv.rs", "src/backends/raw.rs"],
+    "api": ["src/api.rs"],
+    "mcp-session": ["src/mcp/session.rs"],
+}
+
+OUTPUT_ROOT = "mutants.out"
+
+
+def run_batch(name: str, files: list[str], jobs: int, extra: list[str], dry_run: bool) -> int:
+    """Runs one scoped cargo-mutants batch; returns its exit code."""
+    command = [
+        "cargo",
+        "mutants",
+        "--iterate",
+        "-j",
+        str(jobs),
+        "--output",
+        f"{OUTPUT_ROOT}/{name}",
+    ]
+    for path in files:
+        command += ["-f", path]
+    command += extra
+    print(f"\n=== batch {name}: {' '.join(command)}", flush=True)
+    if dry_run:
+        return 0
+    started = time.time()
+    code = subprocess.call(command)
+    print(f"=== batch {name} finished in {time.time() - started:.0f}s (exit {code})", flush=True)
+    return code
+
+
+def main(argv: list[str]) -> int:
+    parser = argparse.ArgumentParser(description="Small cargo-mutants batches")
+    parser.add_argument("--list", action="store_true", help="list the batches")
+    parser.add_argument("--batch", action="append", default=[], help="batch name (repeatable)")
+    parser.add_argument("--all", action="store_true", help="run every batch")
+    parser.add_argument("--jobs", "-j", type=int, default=2, help="parallel test builds")
+    parser.add_argument(
+        "--extra-args",
+        default="",
+        help="extra cargo-mutants arguments, e.g. '--shard 1/2'",
+    )
+    parser.add_argument("--dry-run", action="store_true", help="print without running")
+    args = parser.parse_args(argv)
+
+    if args.list:
+        for name, files in BATCHES.items():
+            print(f"{name:<16} {', '.join(files)}")
+        return 0
+
+    names = list(BATCHES) if args.all else args.batch
+    unknown = [name for name in names if name not in BATCHES]
+    if unknown or not names:
+        print(f"unknown or missing batch: {unknown or 'none'}", file=sys.stderr)
+        print("use --list to see the batch names", file=sys.stderr)
+        return 2
+
+    extra = args.extra_args.split()
+    failed = []
+    for name in names:
+        code = run_batch(name, BATCHES[name], args.jobs, extra, args.dry_run)
+        if code != 0:
+            failed.append(name)
+    if failed:
+        print(f"\nfailed batches: {failed}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))
