@@ -1,6 +1,7 @@
 //! Regression tests for identified issues.
 
 pub mod api_coverage;
+pub mod api_kill;
 pub mod cli_coverage;
 pub mod e2e;
 pub mod frontends_coverage;
