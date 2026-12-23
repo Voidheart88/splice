@@ -712,6 +712,16 @@ Baseline: 948 tests, mutation score 67.5% (Dec-8), target >= 80%.
 - [ ] Fix always-pass tests (`src/solver/tests/error_cases.rs`) and no-assert
   tests (`src/frontends/tests/pest_parser_tests.rs`).
 - [ ] CI ratchet for per-module mutation thresholds + allowlist docs check.
+- [ ] Remaining mutation survivors (2026-12-23): `mos0` stamp assembly;
+  frontend `parse_option_value`/`node_var`/`cj0` arm/subckt `R` arm;
+  `backends/plot.rs` color/point/min-max accessors; csv/raw writer error
+  paths; `api.rs` option setters; `mcp/session.rs` accessors.
+- [ ] Wire `check-thresholds` + `check-docs` into `just check` (needs the
+  protected justfile change; CI needs an outcomes artifact).
+- [ ] Clippy gate at HEAD is red: pre-existing `pub(crate)`-in-private-module
+  and `suboptimal_flops` lints (`spot.rs`, `sim/mod.rs`, `frontends/mod.rs`,
+  ...) plus `mul_add` hints in new test files.
+- [ ] `cargo fmt --check` drift: 226 diffs across the repo.
 
 # Working again (fixed 2026-12-15):
 test/diode_ac_simple.cir and test/zener_diode_test.cir now simulate

@@ -174,6 +174,38 @@ survivors - `mutants.out/outcomes.json` keeps just the last run's rows.
 | `src/models/diode/*.rs` | 2026-12-22 | 288 | 12 | 66 | **96.0%** | 80% - ✅ closed (1 equivalent allowlisted; the rest are deferred hot-loop internals) |
 
 
+## Open before merge (2026-12-23)
+
+- **Overall clean score not yet recorded**: every module has been measured, but
+  the last families have open survivors - see below.
+- **Open survivor clusters**: `mos0` stamp assembly; frontend
+  `parse_option_value`, `node_var`, `cj0` model arm, subckt `R` arm;
+  `backends/plot.rs` (colors, point accessors, min/max), csv/raw writers,
+  `api.rs` option setters, `mcp/session.rs` accessors (partial app-run,
+  interrupted on request). Data: `/tmp/opencode/app-run`.
+- **Equivalents**: documented per module above and in the allowlist
+  (9 entries, each with a reason).
+- **Line coverage 80.87%** (gate 90%): serde conversions are now covered; the
+  remaining gap is in the frontends and backends.
+- **`check-docs` exits 1**: ~1200 functions have mutants but no kill-test
+  docstring or allowlist entry.
+- **CI ratchet**: `check-thresholds` and the enforced allowlist reasons exist,
+  but are not wired into `just check` - the `justfile` is protected and waits
+  for approval. CI also needs an `outcomes.json` artifact (baseline file or a
+  nightly mutants job).
+- **Clippy gate is red at HEAD**: pre-existing visibility and `mul_add` lints
+  in production modules, plus `mul_add` hints in new test files. The 1100
+  `doc_lazy_continuation` errors from the tag conversion are fixed.
+- **`cargo fmt --check`**: 226 pre-existing formatting diffs, not from this
+  work.
+- **Patch version bump** (0.8.0 -> 0.8.1) before merging to master, per the
+  verification gate.
+
+## Verification at the last commit (9c8b613)
+
+- `cargo test`: 1182 passed, 0 failed, 10 ignored (+ integration and doc tests).
+- `python3 scripts/ci.py src`: no new findings (6 pre-existing FIXME markers).
+
 ## Acceptance criteria (definition of done)
 
 - [ ] Mutation score on HEAD recorded per module, reproducible from this note
