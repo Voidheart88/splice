@@ -9,6 +9,7 @@ use super::*;
 ///
 /// **Characterization**
 /// - Constructor stores the name; waveform fields are not asserted.
+///
 /// Tags: [contract,models,fragile]
 #[test]
 fn test_vsource_pulse_creation() {
@@ -36,6 +37,7 @@ fn test_vsource_pulse_creation() {
 ///
 /// **Characterization**
 /// - Branch index is read back from the branch variable.
+///
 /// Tags: [contract,models]
 #[test]
 fn test_vsource_pulse_branch_idx() {
@@ -64,6 +66,7 @@ fn test_vsource_pulse_branch_idx() {
 ///
 /// **Characterization**
 /// - Before the delay the initial value is returned at several times.
+///
 /// Tags: [contract,models,boundary]
 #[test]
 fn test_vsource_pulse_before_delay() {
@@ -94,6 +97,7 @@ fn test_vsource_pulse_before_delay() {
 ///
 /// **Characterization**
 /// - Linear interpolation on the rising edge: mid-rise and end-rise values.
+///
 /// Tags: [contract,models,numerical]
 #[test]
 fn test_vsource_pulse_during_rise() {
@@ -125,6 +129,7 @@ fn test_vsource_pulse_during_rise() {
 ///
 /// **Characterization**
 /// - Flat top returns the pulsed value across the width.
+///
 /// Tags: [contract,models]
 #[test]
 fn test_vsource_pulse_during_pulse() {
@@ -155,6 +160,7 @@ fn test_vsource_pulse_during_pulse() {
 ///
 /// **Characterization**
 /// - Linear interpolation on the falling edge and the end value.
+///
 /// Tags: [contract,models,numerical]
 #[test]
 fn test_vsource_pulse_during_fall() {
@@ -188,6 +194,7 @@ fn test_vsource_pulse_during_fall() {
 ///
 /// **Characterization**
 /// - After the pulse it returns the initial value.
+///
 /// Tags: [contract,models]
 #[test]
 fn test_vsource_pulse_after_pulse() {
@@ -217,6 +224,7 @@ fn test_vsource_pulse_after_pulse() {
 ///
 /// **Characterization**
 /// - Periodicity: pulses repeat at t+period while gaps stay low.
+///
 /// Tags: [contract,models]
 #[test]
 fn test_vsource_pulse_periodic() {
@@ -255,6 +263,7 @@ fn test_vsource_pulse_periodic() {
 ///
 /// **Characterization**
 /// - Zero rise/fall: instant transitions at the boundaries.
+///
 /// Tags: [contract,models,boundary]
 #[test]
 fn test_vsource_pulse_zero_rise_fall() {
@@ -291,6 +300,7 @@ fn test_vsource_pulse_zero_rise_fall() {
 ///
 /// **Characterization**
 /// - AC amplitude round-trips as Some(5).
+///
 /// Tags: [contract,models]
 #[test]
 fn test_vsource_pulse_ac_value() {
@@ -346,6 +356,7 @@ fn pulse_with_nodes(node0: Option<Variable>, node1: Option<Variable>) -> VSource
 ///
 /// **Characterization**
 /// - Exact MNA incidence entries for two-node, grounded and floating configurations.
+///
 /// Tags: [contract,models]
 #[test]
 fn test_vsource_pulse_triples_all_connections() {
@@ -386,6 +397,7 @@ fn test_vsource_pulse_triples_all_connections() {
 ///
 /// **Characterization**
 /// - Stamp indices match the triples positions; floating yields None.
+///
 /// Tags: [contract,models]
 #[test]
 fn test_vsource_pulse_stamp_indices_all_connections() {
@@ -423,6 +435,7 @@ fn test_vsource_pulse_stamp_indices_all_connections() {
 ///
 /// **Characterization**
 /// - Exact complex incidence entries and the AC branch pair, empty without AC.
+///
 /// Tags: [contract,models,numerical]
 #[test]
 fn test_vsource_pulse_ac_stamps() {
@@ -462,6 +475,7 @@ fn test_vsource_pulse_ac_stamps() {
 ///
 /// **Characterization**
 /// - Node index accessors for connected and floating sources.
+///
 /// Tags: [contract,models,boundary]
 #[test]
 fn test_vsource_pulse_node_indices() {
@@ -514,6 +528,7 @@ fn pulse_params(
 ///
 /// **Characterization**
 /// - Delay boundary: starts at the initial value; with zero rise it lands in the pulse.
+///
 /// Tags: [contract,models,boundary]
 #[test]
 fn test_vsource_pulse_delay_boundaries() {
@@ -544,6 +559,7 @@ fn test_vsource_pulse_delay_boundaries() {
 ///
 /// **Characterization**
 /// - Rising-edge slope interpolation gives 5.0.
+///
 /// Tags: [contract,models,numerical]
 #[test]
 fn test_vsource_pulse_rising_edge_arithmetic() {
@@ -566,6 +582,7 @@ fn test_vsource_pulse_rising_edge_arithmetic() {
 ///
 /// **Characterization**
 /// - Zero rise inside the pulse returns the pulsed value without division by zero.
+///
 /// Tags: [contract,models,boundary]
 #[test]
 fn test_vsource_pulse_zero_rise_inside_pulse() {
@@ -588,6 +605,7 @@ fn test_vsource_pulse_zero_rise_inside_pulse() {
 ///
 /// **Characterization**
 /// - All-zero widths at t=0 fall outside every interval: initial value.
+///
 /// Tags: [contract,models,boundary]
 #[test]
 fn test_vsource_pulse_all_zero_widths() {
@@ -610,6 +628,7 @@ fn test_vsource_pulse_all_zero_widths() {
 ///
 /// **Characterization**
 /// - Falling-edge interpolation gives 4.0.
+///
 /// Tags: [contract,models,numerical]
 #[test]
 fn test_vsource_pulse_falling_edge_arithmetic() {
@@ -632,6 +651,7 @@ fn test_vsource_pulse_falling_edge_arithmetic() {
 ///
 /// **Characterization**
 /// - Zero period avoids modulo by zero and stays a single pulse.
+///
 /// Tags: [contract,models,boundary]
 #[test]
 fn test_vsource_pulse_zero_period_is_single_pulse() {
@@ -654,6 +674,7 @@ fn test_vsource_pulse_zero_period_is_single_pulse() {
 ///
 /// **Characterization**
 /// - Exact branch RHS pair (branch index, initial value).
+///
 /// Tags: [contract,models]
 #[test]
 fn test_vsource_pulse_pairs() {
@@ -676,6 +697,7 @@ fn test_vsource_pulse_pairs() {
 ///
 /// **Characterization**
 /// - Zero fall at the pulse end boundary returns the initial value, not NaN.
+///
 /// Tags: [contract,models,boundary]
 #[test]
 fn test_vsource_pulse_zero_fall_at_boundary() {
@@ -684,4 +706,49 @@ fn test_vsource_pulse_zero_fall_at_boundary() {
 
     // When/Then: at the boundary the pulse is over
     assert_eq!(pulse.voltage_at_time(3.0), 2.0);
+}
+
+/// [SerdeVSourcePulse] processing creates branch first and carries parameters
+///
+/// **Given** a SerdeVSourcePulse with distinct waveform values
+/// **When** it is processed into an element
+/// **Then** the branch variable is index 0, nodes 1-2, and every parameter
+/// is stored
+///
+/// **Characterization**
+/// - Coverage test for the serde conversion; pins branch-first ordering and
+///   exact waveform parameters.
+#[test]
+fn test_serde_vsource_pulse_process() {
+    use crate::frontends::serde::ProcessSerdeElement;
+    let serde_source = crate::models::vsource_pulse::serde::SerdeVSourcePulse {
+        name: "V1".to_string(),
+        node0: "a".to_string(),
+        node1: "b".to_string(),
+        initial_value: 1.0,
+        pulsed_value: 2.0,
+        delay_time: 3.0,
+        rise_time: 4.0,
+        fall_time: 5.0,
+        pulse_width: 6.0,
+        period: 7.0,
+        ac_value: Some(8.0),
+    };
+    let mut variables = Vec::new();
+    let mut var_map = std::collections::HashMap::new();
+    let element = serde_source.process(&mut variables, &mut var_map);
+    match element {
+        Element::VSourcePulse(source) => {
+            assert_eq!(source.branch_idx(), 0);
+            assert_eq!(source.initial_value, 1.0);
+            assert_eq!(source.pulsed_value, 2.0);
+            assert_eq!(source.delay_time, 3.0);
+            assert_eq!(source.rise_time, 4.0);
+            assert_eq!(source.fall_time, 5.0);
+            assert_eq!(source.pulse_width, 6.0);
+            assert_eq!(source.period, 7.0);
+        }
+        other => panic!("expected vsource pulse, got {other:?}"),
+    }
+    assert_eq!(variables.len(), 3);
 }

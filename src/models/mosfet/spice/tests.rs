@@ -14,6 +14,7 @@ use super::*;
 ///
 /// **Characterization**
 /// - Numeric token maps to bulk node, name token to model; both outcomes checked.
+///
 /// Tags: [contract,models,boundary]
 #[test]
 fn single_token_is_bulk_when_numeric() {

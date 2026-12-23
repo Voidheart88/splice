@@ -272,11 +272,12 @@ fn print_failure(failure: &Failure) {
 ///
 /// **Characterization**
 /// - Ignored benchmark: prints timings and writes CSVs; no assertion, so it cannot fail.
+///
 /// Tags: [resource,solver,needs-oracle]
 #[test]
 #[ignore = "manual benchmark - run with --release --ignored --nocapture"]
 fn monte_carlo_bench() {
-    let report_dir = std::env::var("SPLICE_MC_REPORT_DIR")
+    let report_dir = std::env::var("SPLICE_MC_REPORT_DIR") 
         .unwrap_or_else(|_| "reports/monte-carlo".to_string());
     let input_dir =
         std::env::var("SPLICE_MC_INPUT_DIR").unwrap_or_else(|_| report_dir.clone());

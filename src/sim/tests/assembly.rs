@@ -19,6 +19,7 @@ use crate::sim::PreparedSimulation;
 /// **Characterization**
 /// - Solves the assembled constant system and requires a non-trivial solution;
 ///   catches an empty or all-zero stamp. Weak oracle: a wrong non-zero stamp passes.
+///
 /// Tags: [invariant,simulation]
 #[test]
 fn test_build_constant_a_mat_has_entries() {
@@ -84,6 +85,7 @@ fn test_build_constant_a_mat_has_entries() {
 /// **Characterization**
 /// - Despite the name, assembles one operating point and only asserts the
 ///   matrix is non-empty; never compares two voltages. Coupled to variable order.
+///
 /// Tags: [mirror,simulation,fragile]
 #[test]
 fn test_build_nonlinear_a_mat_changes_with_voltage() {
@@ -160,6 +162,7 @@ fn test_build_nonlinear_a_mat_changes_with_voltage() {
 /// **Characterization**
 /// - Requires a non-trivial complex AC solution; catches an empty complex matrix
 ///   but not a wrong capacitor or source stamp.
+///
 /// Tags: [invariant,simulation]
 #[test]
 fn test_build_ac_a_mat_has_complex_entries() {
@@ -235,6 +238,7 @@ fn test_build_ac_a_mat_has_complex_entries() {
 /// **Characterization**
 /// - Both integration methods must charge the RC node into (5, 10] V; catches a
 ///   broken transient path, not method-specific differences.
+///
 /// Tags: [invariant,simulation]
 #[test]
 fn test_build_time_variant_uses_integration_method() {
@@ -349,6 +353,7 @@ fn test_build_time_variant_uses_integration_method() {
 /// **Characterization**
 /// - Only asserts run() is Ok and never inspects the initialized matrices, so
 ///   any non-crashing implementation passes.
+///
 /// Tags: [tautology,simulation]
 #[test]
 fn test_init_solver_initializes_matrices() {
@@ -411,6 +416,7 @@ fn test_init_solver_initializes_matrices() {
 /// **Characterization**
 /// - Asserts run() succeeds with GMin=RShunt=0; adding zero conductance would
 ///   also succeed, so the skip branch is not actually verified.
+///
 /// Tags: [tautology,simulation]
 #[test]
 fn test_add_gmin_rshunt_skips_when_both_zero() {
@@ -474,6 +480,7 @@ fn test_add_gmin_rshunt_skips_when_both_zero() {
 /// **Characterization**
 /// - Differential oracle: the solution must change when GMin/RShunt are added;
 ///   a no-op add_gmin_rshunt gives diff=0 and fails. The 1e-15 threshold is fragile.
+///
 /// Tags: [invariant,simulation,numerical]
 #[test]
 fn test_add_gmin_rshunt_modifies_matrix() {

@@ -13,6 +13,7 @@ use std::sync::Arc;
 ///
 /// **Characterization**
 /// - Constructor fields: name, one triple, no pairs, gain value.
+///
 /// Tags: [contract,models]
 #[test]
 fn test_new_gain_bundle() {
@@ -43,6 +44,7 @@ fn test_new_gain_bundle() {
 ///
 /// **Characterization**
 /// - Only the name is asserted - a strict subset of test_new_gain_bundle.
+///
 /// Tags: [contract,models,fragile]
 #[test]
 fn test_name() {
@@ -70,6 +72,7 @@ fn test_name() {
 ///
 /// **Characterization**
 /// - Exact triple (output row, input col, -gain); catches a wrong sign or index.
+///
 /// Tags: [contract,models,numerical]
 #[test]
 fn test_triples() {
@@ -101,6 +104,7 @@ fn test_triples() {
 ///
 /// **Characterization**
 /// - No input means no stamp entries; boundary case.
+///
 /// Tags: [contract,models,boundary]
 #[test]
 fn test_triples_missing_input() {
@@ -127,6 +131,7 @@ fn test_triples_missing_input() {
 ///
 /// **Characterization**
 /// - No output means no stamp entries; boundary case.
+///
 /// Tags: [contract,models,boundary]
 #[test]
 fn test_triples_missing_output() {
@@ -153,6 +158,7 @@ fn test_triples_missing_output() {
 ///
 /// **Characterization**
 /// - A gain element contributes no RHS pairs.
+///
 /// Tags: [contract,models]
 #[test]
 fn test_pairs() {
@@ -179,6 +185,7 @@ fn test_pairs() {
 ///
 /// **Characterization**
 /// - input_idx maps to the input node's index.
+///
 /// Tags: [contract,models]
 #[test]
 fn test_input_idx() {
@@ -203,6 +210,7 @@ fn test_input_idx() {
 ///
 /// **Characterization**
 /// - output_idx maps to the output node's index.
+///
 /// Tags: [contract,models]
 #[test]
 fn test_output_idx() {
@@ -227,6 +235,7 @@ fn test_output_idx() {
 ///
 /// **Characterization**
 /// - Missing input yields None rather than a bogus index.
+///
 /// Tags: [contract,models,boundary]
 #[test]
 fn test_missing_input_idx() {
@@ -251,6 +260,7 @@ fn test_missing_input_idx() {
 ///
 /// **Characterization**
 /// - Missing output yields None rather than a bogus index.
+///
 /// Tags: [contract,models,boundary]
 #[test]
 fn test_missing_output_idx() {
@@ -265,4 +275,94 @@ fn test_missing_output_idx() {
     // When: output_idx is queried
     // Then: it returns None
     assert_eq!(gain_bundle.output_idx(), None);
+}
+
+/// [SerdeGain] processing creates a gain with both terminals
+///
+/// **Given** a SerdeGain "A1" from "in" to "out" with 2.5
+/// **When** it is processed into an element
+/// **Then** the gain carries the value and two variables were created
+///
+/// **Characterization**
+/// - Coverage test for the serde conversion; exact value oracle.
+#[test]
+fn test_serde_gain_process() {
+    use crate::frontends::serde::ProcessSerdeElement;
+    let serde_gain = crate::models::gain::serde::SerdeGain {
+        name: "A1".to_string(),
+        input: "in".to_string(),
+        output: "out".to_string(),
+        value: 2.5,
+    };
+    let mut variables = Vec::new();
+    let mut var_map = std::collections::HashMap::new();
+    let element = serde_gain.process(&mut variables, &mut var_map);
+    match element {
+        Element::Gain(gain) => {
+            assert_eq!(&*gain.name(), "A1");
+            assert_eq!(gain.input_idx(), Some(0));
+            assert_eq!(gain.output_idx(), Some(1));
+        }
+        other => panic!("expected gain, got {other:?}"),
+    }
+    assert_eq!(variables.len(), 2);
+}
+
+/// [GainBundle] the MNA and AC stamps are exact
+///
+/// **Given** a gain of 2.5 from node 3 to node 5
+/// **When** `triples` and `ac_triples` are evaluated
+/// **Then** both stamp (5, 3, -2.5) (complex for AC)
+///
+/// **Mutation coverage**
+/// - `src/models/gain/constant.rs` - `GainBundle::ac_triples`
+///   (kills the FnValue replacement and the `-` deletion)
+#[test]
+fn test_gain_stamps_exact() {
+    use num::Complex;
+    let gain = GainBundle::new(
+        Arc::from("A1"),
+        Some(Variable::new(Arc::from("in"), Unit::Volt, 3)),
+        Some(Variable::new(Arc::from("out"), Unit::Volt, 5)),
+        2.5,
+    );
+    assert_eq!(gain.triples().as_slice(), &[(5, 3, -2.5)]);
+    assert_eq!(
+        gain.ac_triples().as_slice(),
+        &[(5, 3, Complex::new(-2.5, 0.0))]
+    );
+}
+
+/// [GainBundle] the SPICE gain block parses with its value
+///
+/// **Given** a SPICE deck with a gain block "A1 1 2 gain 2.5"
+/// **When** the deck is parsed
+/// **Then** the gain element stamps -2.5 between its nodes
+///
+/// **Mutation coverage**
+/// - `src/models/gain/spice.rs` -
+///   `<impl ProcessSpiceElement for GainBundle>::process`
+///   (kills `<` -> `==`/`<=` on the token guard - with the fixed `< 4`
+///   both would reject the valid block)
+#[test]
+fn test_gain_spice_parse() {
+    let simulation = crate::frontends::create_simulation_from_spice(
+        "A1 1 2 gain 2.5\nR1 1 0 1k\nR2 2 0 1k\n.op\n",
+    )
+    .expect("parse");
+    let gain = simulation
+        .elements
+        .iter()
+        .find_map(|element| match element {
+            Element::Gain(gain) => Some(gain),
+            _ => None,
+        })
+        .expect("gain element");
+    let stamped: Vec<f64> = gain
+        .triples()
+        .as_slice()
+        .iter()
+        .map(|(_, _, value)| *value)
+        .collect();
+    assert_eq!(stamped, vec![-2.5]);
 }

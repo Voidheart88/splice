@@ -13,6 +13,7 @@ use crate::models::variable_utils::VariableBuilder;
 ///
 /// **Characterization**
 /// - Catches a wrong index sequence in VariableBuilder; exact indices.
+///
 /// Tags: [contract,models,boundary]
 #[test]
 fn test_variable_builder_new() {
@@ -49,6 +50,7 @@ fn test_variable_builder_new() {
 /// **Characterization**
 /// - Catches duplicate variables for the same name; asserts one shared
 ///   index and a single stored variable.
+///
 /// Tags: [invariant,models,boundary]
 #[test]
 fn test_variable_builder_reuse() {
@@ -78,6 +80,7 @@ fn test_variable_builder_reuse() {
 ///
 /// **Characterization**
 /// - Catches a wrong branch variable (index, unit or name suffix).
+///
 /// Tags: [contract,models,boundary]
 #[test]
 fn test_branch_variable() {

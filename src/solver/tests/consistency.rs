@@ -89,6 +89,7 @@ fn fill_tridiagonal(solver: &mut dyn Solver, size: usize) {
 ///
 /// **Characterization**
 /// - Timing printout only; no assertion on performance.
+///
 /// Tags: [resource,solver,needs-oracle]
 #[test]
 #[ignore = "Performance test - run manually"]
@@ -196,6 +197,7 @@ fn test_simple_2x2_system() -> Result<(), String> {
 ///
 /// **Characterization**
 /// - All backends must agree with solver 0 on a 2x2 system; no ground-truth check.
+///
 /// Tags: [invariant,solver,numerical]
 #[test]
 fn test_2x2_system_consistency() {
@@ -282,6 +284,7 @@ fn test_simple_3x3_system() -> Result<(), String> {
 ///
 /// **Characterization**
 /// - All backends must agree on a 3x3 diagonally dominant system; no ground-truth check.
+///
 /// Tags: [invariant,solver,numerical]
 #[test]
 fn test_3x3_system_consistency() {
@@ -379,6 +382,7 @@ fn test_ill_conditioned_consistency_helper() -> Result<(), String> {
 ///
 /// **Characterization**
 /// - Accepts mixed success/failure and only compares when several succeed; can pass with all failures.
+///
 /// Tags: [invariant,solver,fragile]
 #[test]
 fn test_ill_conditioned_consistency() {
@@ -477,6 +481,7 @@ fn test_circuit_like_system() -> Result<(), String> {
 ///
 /// **Characterization**
 /// - Only cross-solver agreement - the test itself notes it does not check specific voltages.
+///
 /// Tags: [invariant,solver,fragile]
 #[test]
 fn test_circuit_like_system_consistency() {
@@ -572,6 +577,7 @@ fn test_sparse_system_consistency_helper() -> Result<(), String> {
 ///
 /// **Characterization**
 /// - All backends must agree on a sparse 4x4 system.
+///
 /// Tags: [invariant,solver,numerical]
 #[test]
 fn test_sparse_system_consistency() {
@@ -589,6 +595,7 @@ fn test_sparse_system_consistency() {
 ///
 /// **Characterization**
 /// - Timing printout only; no assertion on performance.
+///
 /// Tags: [resource,solver,needs-oracle]
 #[test]
 #[ignore = "Performance test - run manually"]
@@ -819,6 +826,7 @@ fn run_comparative_system(
 /// **Characterization**
 /// - Strong: every backend is compared to a faer reference and to the
 /// - known x_true with conditioning-aware bounds.
+///
 /// Tags: [invariant,solver,numerical]
 #[test]
 fn test_comparative_correctness() {

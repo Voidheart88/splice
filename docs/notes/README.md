@@ -34,6 +34,7 @@ is indexed and pruned - stale notes move to [`archive/`](archive/).
 | `model-feature-gap.md` | Model-parameter parity analysis vs ngspice | active |
 | `test-suite-goal-plan-2026-12-21.md` | Test-suite quality goal plan: mutation score 67.5% -> >= 80%, tier gates, hygiene, CI ratchet | active |
 | `test-suite-audit-2026-12-21.md` | Phase 0 baseline: test/assert/ignore counts, coverage, smell inventory (always-pass, smoke-only, weak asserts) | active |
+| `solver-explainer.md` | Markdown explainer of `SpliceSolver` (Gilbert-Peierls) and `splice-klu` (supernodal) - what actually happens | active |
 | `ngspice-comparison-2026-12-16.md` | Benchmark record: ngspice vs Splice, 10-1M sections | record |
 | `mutants-triage.md` | Mutation-testing campaign triage | active |
 | `missed-mutants.md` | Mutation survivors report | record |

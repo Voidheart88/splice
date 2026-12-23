@@ -27,6 +27,7 @@ use crate::{run_sim_for_benchmark, run_sim_with_results};
 ///
 /// **Characterization**
 /// - Only asserts Ok, not the produced results; catches an error return, not wrong output.
+///
 /// Tags: [contract,pipeline,fragile]
 #[test]
 fn test_run_sim_for_benchmark_success() {
@@ -64,6 +65,7 @@ V1 in 0 5
 ///
 /// **Characterization**
 /// - Only asserts Ok for a BJT1 AC run; results are not inspected.
+///
 /// Tags: [contract,pipeline,fragile]
 #[test]
 fn test_run_sim_for_benchmark_with_bjt1_ac() {
@@ -127,6 +129,7 @@ fn test_run_sim_for_benchmark_with_bjt1_ac() {
 ///
 /// **Characterization**
 /// - Checks non-empty results and the voltage-divider values V(in)~5, V(out)~2.5; independent domain oracle.
+///
 /// Tags: [contract,pipeline,numerical]
 #[test]
 fn test_run_sim_with_results_success() {
@@ -210,6 +213,7 @@ V1 in 0 5
 ///
 /// **Characterization**
 /// - Only asserts Ok for a BJT1 AC run; results are not inspected.
+///
 /// Tags: [contract,pipeline,fragile]
 #[test]
 fn test_run_sim_with_results_with_bjt1_ac() {
@@ -269,6 +273,7 @@ fn test_run_sim_with_results_with_bjt1_ac() {
 ///
 /// **Characterization**
 /// - Multiple time points, finite voltages and the 0-5.5 V range for an RC charge.
+///
 /// Tags: [contract,pipeline,numerical]
 #[test]
 fn test_run_sim_with_results_transient() {
@@ -376,6 +381,7 @@ V1 in 0 5
 ///
 /// **Characterization**
 /// - AC points non-empty, finite complex values and the 100 Hz-10 kHz sweep range.
+///
 /// Tags: [contract,pipeline,numerical]
 #[test]
 fn test_run_sim_with_results_ac() {

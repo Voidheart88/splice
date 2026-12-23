@@ -177,6 +177,7 @@ fn assert_pattern_covers_stamps(element: &Element, x_vec: &[Numeric], label: &st
 ///   pattern solver would silently drop); the oracle is the subset
 ///   invariant over every element type and stamp path, independent of any
 ///   expected matrix values.
+///
 /// Tags: [invariant,pattern,integration]
 #[test]
 fn test_stamp_pattern_is_complete_superset() {
@@ -210,6 +211,7 @@ fn test_stamp_pattern_is_complete_superset() {
 /// **Characterization**
 /// - Same subset invariant for AC admittances across three frequencies,
 ///   with devices linearized as the AC pipeline does.
+///
 /// Tags: [invariant,pattern,integration]
 #[test]
 fn test_ac_stamp_pattern_is_complete_superset() {
@@ -264,6 +266,7 @@ fn assert_ac_pattern_covers_stamps(element: &Element, freq: Numeric) {
 /// **Characterization**
 /// - Catches a complex pattern that loses entries in the
 ///   nonlinear -> small-signal transition of a diode.
+///
 /// Tags: [invariant,pattern,boundary]
 #[test]
 fn test_diode_ac_mode_pattern_covers_stamps() {
@@ -313,6 +316,7 @@ fn test_diode_ac_mode_pattern_covers_stamps() {
 /// **Characterization**
 /// - Covers element types with no SPICE syntax (Integrator, Summer,
 ///   Bjt1) under the same subset invariant.
+///
 /// Tags: [invariant,pattern,integration]
 #[test]
 fn test_stamp_pattern_is_complete_superset_non_spice_elements() {

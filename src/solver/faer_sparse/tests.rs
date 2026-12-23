@@ -15,6 +15,7 @@ use super::*;
 ///
 /// **Characterization**
 /// - Every pattern entry maps to its column-major value slot, checked exactly.
+///
 /// Tags: [contract,solver]
 #[test]
 fn index_positions_map_the_pattern() {
@@ -38,6 +39,7 @@ fn index_positions_map_the_pattern() {
 ///
 /// **Characterization**
 /// - In-pattern triplets return true; an out-of-pattern triplet returns false.
+///
 /// Tags: [contract,solver,boundary]
 #[test]
 fn refresh_reports_fit() {

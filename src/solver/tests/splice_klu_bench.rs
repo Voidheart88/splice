@@ -113,6 +113,7 @@ fn compare(label: &str, n: usize, edges: &[(usize, usize)], density: f64, rounds
 ///
 /// **Characterization**
 /// - Ignored benchmark: prints solver ratios and KLU panel stats; no assertion.
+///
 /// Tags: [resource,solver,needs-oracle]
 #[test]
 #[ignore = "manual benchmark - run with --release --ignored --nocapture"]

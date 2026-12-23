@@ -34,6 +34,7 @@ fn node_value(results: &SimulationResults, values: &[(usize, Numeric)], name: &s
 /// **Characterization**
 /// - No assertions at all: it only proves the TRAN pipeline does not
 ///   panic and prints the series, which nothing checks.
+///
 /// Tags: [tautology,simulation,fragile]
 #[test]
 fn run_sim_tran() {
@@ -111,6 +112,7 @@ fn assign_measurement(var: &Variable, val: Numeric, voltage: &mut Numeric, curre
 /// **Characterization**
 /// - Catches a wrong sine waveform (offset, amplitude, phase); exact
 ///   expected values at five time points with tolerance.
+///
 /// Tags: [contract,simulation,numerical]
 #[test]
 fn test_vsource_sin_tran() {
@@ -237,6 +239,7 @@ fn test_vsource_sin_tran() {
 /// **Characterization**
 /// - Catches a constant or out-of-range RC output; the computed expected
 ///   waveform is only printed, so the oracle is a variation/range check.
+///
 /// Tags: [contract,simulation,numerical]
 #[test]
 fn test_rc_sinusoidal_tran() {
@@ -412,6 +415,7 @@ fn test_rc_sinusoidal_tran() {
 /// **Characterization**
 /// - Catches a capacitor that never charges; final voltage within 0.5 V
 ///   of 10 V after ten time constants.
+///
 /// Tags: [contract,simulation,numerical]
 #[test]
 fn test_rc_constant_tran() {
@@ -517,6 +521,7 @@ fn test_rc_constant_tran() {
 /// **Characterization**
 /// - Catches wrong charging behavior; asserts initial ~0 V and final
 ///   ~10 V with tolerances.
+///
 /// Tags: [contract,simulation,numerical]
 #[test]
 fn test_rc_step_response() {
@@ -628,6 +633,7 @@ fn test_rc_step_response() {
 /// **Characterization**
 /// - Verifies the adaptive constants' ordering only - it exercises no
 ///   simulation code, so it catches a changed threshold, not behavior.
+///
 /// Tags: [invariant,simulation,boundary]
 #[test]
 fn test_adaptive_timestep_detection() {
@@ -659,6 +665,7 @@ fn test_adaptive_timestep_detection() {
 /// **Characterization**
 ///   - Catches a broken BDF2 companion in transient; bounded initial and
 ///   final voltages.
+///
 /// Tags: [contract,simulation,numerical]
 #[test]
 fn test_rc_bdf_transient() {
@@ -763,6 +770,7 @@ fn test_rc_bdf_transient() {
 /// **Characterization**
 /// - Weak oracle: only asserts the node voltage is finite, which any
 ///   non-panicking solve satisfies.
+///
 /// Tags: [invariant,simulation,fragile]
 #[test]
 fn test_inductor_current_voltage_calculation() {
@@ -837,6 +845,7 @@ fn test_inductor_current_voltage_calculation() {
 ///
 /// **Characterization**
 /// - Catches a wrong coupled-inductor DC stamp; secondary voltage ~0 V.
+///
 /// Tags: [contract,simulation,numerical]
 #[test]
 fn test_coupled_inductors_update() {
@@ -884,6 +893,7 @@ Rload s 0 100
 ///
 /// **Characterization**
 /// - Catches a capacitor not charging; asserts monotone increase and >9 V.
+///
 /// Tags: [contract,simulation,numerical]
 #[test]
 fn test_capacitor_voltage_update() {
@@ -969,6 +979,7 @@ fn test_capacitor_voltage_update() {
 /// **Characterization**
 /// - Weak oracle: is_ok plus multiple time points; no timestep values
 ///   are asserted.
+///
 /// Tags: [invariant,simulation,fragile]
 #[test]
 fn test_timestep_adjustment() {
@@ -1056,6 +1067,7 @@ fn test_timestep_adjustment() {
 /// **Characterization**
 /// - Catches a missing growth or a wrong cap; asserts increase and the
 ///   ADAPTIVE_MAX_GROWTH_FACTOR bound.
+///
 /// Tags: [contract,simulation,boundary]
 #[test]
 fn test_adjust_timestep_increases_on_fast_convergence() {
@@ -1132,6 +1144,7 @@ fn test_adjust_timestep_increases_on_fast_convergence() {
 ///
 /// **Characterization**
 /// - Catches a missing shrink; asserts decrease and the minimum bound.
+///
 /// Tags: [contract,simulation,boundary]
 #[test]
 fn test_adjust_timestep_decreases_on_slow_convergence() {
@@ -1207,6 +1220,7 @@ fn test_adjust_timestep_decreases_on_slow_convergence() {
 ///
 /// **Characterization**
 /// - Catches a missing lower clamp; exact equality with the minimum.
+///
 /// Tags: [contract,simulation,boundary]
 #[test]
 fn test_adjust_timestep_clamped_to_minimum() {
@@ -1274,6 +1288,7 @@ fn test_adjust_timestep_clamped_to_minimum() {
 ///
 /// **Characterization**
 /// - Catches a missing upper clamp; exact equality with the maximum.
+///
 /// Tags: [contract,simulation,boundary]
 #[test]
 fn test_adjust_timestep_clamped_to_maximum() {
@@ -1346,6 +1361,7 @@ fn test_adjust_timestep_clamped_to_maximum() {
 /// **Characterization**
 /// - Catches a wrong Backward-Euler inductor update; the expected value
 ///   is recomputed from the formula independently.
+///
 /// Tags: [contract,simulation,numerical]
 #[test]
 fn test_inductor_current_formula() {
@@ -1390,6 +1406,7 @@ fn test_inductor_current_formula() {
 /// **Characterization**
 /// - Catches a capacitor state that is not stored after solve; ~5 V
 ///   within 0.1 V.
+///
 /// Tags: [contract,simulation,numerical]
 #[test]
 fn test_update_capacitor_voltages_stores() {
@@ -1467,6 +1484,7 @@ fn test_update_capacitor_voltages_stores() {
 /// **Characterization**
 /// - Catches an inductor current that is not stored; only finite and
 ///   non-zero are asserted.
+///
 /// Tags: [contract,simulation,numerical]
 #[test]
 fn test_update_inductor_currents_stores() {
@@ -1550,6 +1568,7 @@ fn test_update_inductor_currents_stores() {
 /// **Characterization**
 /// - Catches a wrong Cox scaling; the oracle is the exact
 ///   Backward-Euler recurrence of tau = RG*Cox*W*L.
+///
 /// Tags: [contract,simulation,numerical]
 #[test]
 fn test_tox_gate_capacitance_sets_the_transient_time_constant() {

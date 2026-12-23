@@ -18,6 +18,7 @@ fn parse_spice(code: &str) -> Result<Simulation, Box<dyn std::error::Error>> {
 ///
 /// **Characterization**
 /// - Named pins must map onto instance nodes; checks the expanded element and node 2.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn test_x_instance_named_pins() {
@@ -49,6 +50,7 @@ fn test_x_instance_named_pins() {
 ///
 /// **Characterization**
 /// - Definitions are collected first, so a use before .subckt still expands.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn test_x_instance_before_definition() {
@@ -70,6 +72,7 @@ fn test_x_instance_before_definition() {
 ///
 /// **Characterization**
 /// - The X rule must end at the line break; the following R2 must survive.
+///
 /// Tags: [contract,frontend,boundary]
 #[test]
 fn test_x_instance_line_boundary() {
@@ -97,6 +100,7 @@ fn test_x_instance_line_boundary() {
 ///
 /// **Characterization**
 /// - Checks stored name, external node order and inner element count.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn test_subcircuit_definition_parsed() {
@@ -121,6 +125,7 @@ fn test_subcircuit_definition_parsed() {
 ///
 /// **Characterization**
 /// - Checks the expanded resistor keeps the name prefix and the 1k value.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn test_x_instance_instantiation_resistor() {
@@ -148,6 +153,7 @@ fn test_x_instance_instantiation_resistor() {
 ///
 /// **Characterization**
 /// - Control parse of plain resistors, then three X instances must all expand; catches only-first-instance bugs.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn test_multiple_x_instances() {
@@ -179,6 +185,7 @@ fn test_multiple_x_instances() {
 ///
 /// **Characterization**
 /// - Capacitor expansion keeps the X1_C1 name and a positive value; the 10u magnitude is not checked.
+///
 /// Tags: [contract,frontend,fragile]
 #[test]
 fn test_subcircuit_with_capacitor() {
@@ -205,6 +212,7 @@ fn test_subcircuit_with_capacitor() {
 ///
 /// **Characterization**
 /// - Inductor expansion keeps the X1_L1 name and a positive value; the 1m magnitude is not checked.
+///
 /// Tags: [contract,frontend,fragile]
 #[test]
 fn test_subcircuit_with_inductor() {
@@ -231,6 +239,7 @@ fn test_subcircuit_with_inductor() {
 ///
 /// **Characterization**
 /// - All three element kinds must expand with instance prefixes.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn test_subcircuit_mixed_elements() {
@@ -273,6 +282,7 @@ fn test_subcircuit_mixed_elements() {
 ///
 /// **Characterization**
 /// - Expanded names from different instances must be distinct; catches a shared-name bug.
+///
 /// Tags: [invariant,frontend]
 #[test]
 fn test_subcircuit_internal_nodes_unique() {
@@ -301,6 +311,7 @@ fn test_subcircuit_internal_nodes_unique() {
 ///
 /// **Characterization**
 /// - Grounded inner node must be accepted; checks the expanded resistor exists.
+///
 /// Tags: [contract,frontend,boundary]
 #[test]
 fn test_subcircuit_ground_connection() {
@@ -326,6 +337,7 @@ fn test_subcircuit_ground_connection() {
 ///
 /// **Characterization**
 /// - A model name inside an uninstantiated subcircuit must be stored verbatim (type, name, value).
+///
 /// Tags: [contract,frontend]
 #[test]
 fn test_subcircuit_with_parameters() {
@@ -351,6 +363,7 @@ fn test_subcircuit_with_parameters() {
 ///
 /// **Characterization**
 /// - Counts two resistors and two capacitors from one instantiation; catches dropped inner elements.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn test_subcircuit_complex_rc_network() {
@@ -383,6 +396,7 @@ fn test_subcircuit_complex_rc_network() {
 ///
 /// **Characterization**
 /// - A defined-but-unused subcircuit must be recorded without expanding; R99 stays the only element.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn test_subcircuit_no_instantiation() {
@@ -400,4 +414,43 @@ fn test_subcircuit_no_instantiation() {
         }
         _ => panic!("Expected Resistor R99"),
     }
+}
+
+/// Every element kind inside a subcircuit is expanded
+///
+/// **Given** a subcircuit containing R, V, I, D, Q and M elements
+/// **When** it is instantiated and the deck parsed
+/// **Then** each element kind appears in the expanded simulation
+///
+/// **Mutation coverage**
+/// - `src/frontends/spice.rs` - `SpiceFrontend::build_subckt_element`
+///   (kills the "R", "V", "I", "D", "Q" and "M" match-arm deletions)
+#[test]
+fn test_subcircuit_expands_every_element_kind() {
+    use crate::frontends::Element;
+
+    let netlist = "\
+.subckt BLK a b
+R1 a b 1k
+V1 a 0 1
+I1 b 0 1
+D1 a b DMOD
+Q1 a b 0 QNPN
+M1 a b 0 0 NMOSMOD
+.ends BLK
+X1 1 2 BLK
+.model DMOD D (is=1e-14 n=1)
+.model QNPN NPN (bf=100)
+.model NMOSMOD NMOS (vto=1.0 kp=100u)
+.op
+";
+    let simulation =
+        crate::frontends::create_simulation_from_spice(netlist).expect("parse");
+    let has = |predicate: fn(&Element) -> bool| simulation.elements.iter().any(predicate);
+    assert!(has(|element| matches!(element, Element::Resistor(_))), "R");
+    assert!(has(|element| matches!(element, Element::VSource(_))), "V");
+    assert!(has(|element| matches!(element, Element::ISource(_))), "I");
+    assert!(has(|element| matches!(element, Element::Diode(_))), "D");
+    assert!(has(|element| matches!(element, Element::Bjt0(_))), "Q");
+    assert!(has(|element| matches!(element, Element::Mos0(_))), "M");
 }

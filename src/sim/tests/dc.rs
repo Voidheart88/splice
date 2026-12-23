@@ -14,6 +14,7 @@ use crate::sim::PreparedSimulation;
 /// **Characterization**
 /// - Catches a broken DC sweep or stamp scaling; the oracle is Ohm's law
 ///   (I = V/R) computed independently, with 1% relative tolerance.
+///
 /// Tags: [contract,simulation,numerical]
 #[test]
 fn test_dc_linear_resistor() {
@@ -117,6 +118,7 @@ fn test_dc_linear_resistor() {
 /// **Characterization**
 /// - Catches a wrong DC sweep or resistor stamp asymmetry; the oracle is
 ///   the voltage-divider formula V2 = V1/2, independent of internals.
+///
 /// Tags: [contract,simulation,numerical]
 #[test]
 fn test_dc_resistor_divider() {

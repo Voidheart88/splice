@@ -10,6 +10,7 @@ use crate::spot::*;
 ///
 /// **Characterization**
 /// - Only checks the b-vector length (3) after construction and insertion.
+///
 /// Tags: [contract,solver]
 #[test]
 fn init_solver() {
@@ -48,6 +49,7 @@ fn init_solver() {
 ///
 /// **Characterization**
 /// - Only checks the complex b length is 2*n = 6.
+///
 /// Tags: [contract,solver]
 #[test]
 fn init_solver_cplx() {
@@ -90,6 +92,7 @@ fn init_solver_cplx() {
 ///
 /// **Characterization**
 /// - Known 2x2 system solved exactly to [1,1] (solver sized 3).
+///
 /// Tags: [contract,solver,numerical]
 #[test]
 fn solve_small() {
@@ -124,6 +127,7 @@ fn solve_small() {
 ///
 /// **Characterization**
 /// - Second known system solved to [2,1] within 1e-9.
+///
 /// Tags: [contract,solver,numerical]
 #[test]
 fn solve_small_2() {
@@ -171,6 +175,7 @@ fn solve_small_2() {
 ///
 /// **Characterization**
 /// - Inverted oracle: should_panic with a panic only on Err, so it passes only if the singular solve returns Ok.
+///
 /// Tags: [contract,solver,fragile]
 #[test]
 #[should_panic]
@@ -204,6 +209,7 @@ fn solve_no_solution() {
 ///
 /// **Characterization**
 /// - Inverted oracle: same pattern for a dependent system.
+///
 /// Tags: [contract,solver,fragile]
 #[test]
 #[should_panic]
@@ -237,6 +243,7 @@ fn solve_infinite_solutions_dependent() {
 ///
 /// **Characterization**
 /// - Complex solve with zero imaginary parts returns [1,1] exactly.
+///
 /// Tags: [contract,solver,numerical]
 #[test]
 fn solve_complex_small_wo_imag() {
@@ -279,6 +286,7 @@ fn solve_complex_small_wo_imag() {
 ///
 /// **Characterization**
 /// - Repeated inserts accumulate to 5.0 at each position, checked via a_entry.
+///
 /// Tags: [contract,solver,numerical]
 #[test]
 fn insert_add_a() {
@@ -314,6 +322,7 @@ fn insert_add_a() {
 ///
 /// **Characterization**
 /// - Circuit-like 2x2 solved exactly to [10,-1].
+///
 /// Tags: [contract,solver,numerical]
 #[test]
 fn solve_small_electrical() {
@@ -348,6 +357,7 @@ fn solve_small_electrical() {
 ///
 /// **Characterization**
 /// - Re-solving identical inputs reproduces the same solution.
+///
 /// Tags: [invariant,solver]
 #[test]
 fn insert_after_solve() {
@@ -385,6 +395,7 @@ fn insert_after_solve() {
 ///
 /// **Characterization**
 /// - Duplicate insert at (0,0) accumulates and changes the solution.
+///
 /// Tags: [contract,solver,numerical]
 #[test]
 fn insert_after_solve2() {
@@ -423,6 +434,7 @@ fn insert_after_solve2() {
 ///
 /// **Characterization**
 /// - Modify then restore: the third solution equals the first.
+///
 /// Tags: [invariant,solver]
 #[test]
 fn insert_after_solve3() {
@@ -469,6 +481,7 @@ fn insert_after_solve3() {
 ///
 /// **Characterization**
 /// - Exact CSC pointer, row and value arrays for four entries.
+///
 /// Tags: [contract,solver,numerical]
 #[test]
 fn test_build_from_entries_basic() {
@@ -499,6 +512,7 @@ fn test_build_from_entries_basic() {
 ///
 /// **Characterization**
 /// - Empty matrix: nzmax/m/n zero, p=[0], empty i and x.
+///
 /// Tags: [contract,solver,boundary]
 #[test]
 fn test_build_from_entries_empty() {
@@ -524,6 +538,7 @@ fn test_build_from_entries_empty() {
 ///
 /// **Characterization**
 /// - Single (5,7) entry: dimensions grow to 6x8 and the CSC arrays are exact.
+///
 /// Tags: [contract,solver,numerical]
 #[test]
 fn test_build_from_entries_single_element() {
@@ -550,6 +565,7 @@ fn test_build_from_entries_single_element() {
 ///
 /// **Characterization**
 /// - Random 10x10 system checked against the known x_true within abs/rel tolerances.
+///
 /// Tags: [contract,solver,numerical]
 #[test]
 pub fn rsparse_solve() {
@@ -599,6 +615,7 @@ pub fn rsparse_solve() {
 ///
 /// **Characterization**
 /// - Diagonal entries produce the exact identity CSC structure.
+///
 /// Tags: [contract,solver]
 #[test]
 pub fn rsparse_update_sprs() {
@@ -627,6 +644,7 @@ pub fn rsparse_update_sprs() {
 ///
 /// **Characterization**
 /// - Inserted RHS values appear in b_vec in order.
+///
 /// Tags: [contract,solver]
 #[test]
 pub fn rsparse_update_b_vec() {
@@ -651,6 +669,7 @@ pub fn rsparse_update_b_vec() {
 ///
 /// **Characterization**
 /// - Duplicates insert_after_solve but adds debug prints; same idempotent check.
+///
 /// Tags: [invariant,solver,fragile]
 #[test]
 fn insert_after_solve_test() {
@@ -694,6 +713,7 @@ fn insert_after_solve_test() {
 ///
 /// **Characterization**
 /// - Newton-Raphson driven by the solver converges to the known root.
+///
 /// Tags: [contract,solver,numerical]
 #[test]
 pub fn newton_raphson_test() {
@@ -774,6 +794,7 @@ pub fn newton_raphson_test() {
 ///
 /// **Characterization**
 /// - reset() clears both real and complex entry lists.
+///
 /// Tags: [contract,solver]
 #[test]
 fn test_rsparse_solver_reset_clears_matrix() {
@@ -837,6 +858,7 @@ fn test_rsparse_solver_reset_clears_matrix() {
 ///
 /// **Characterization**
 /// - Two complex RHS inserts accumulate to 3+5i.
+///
 /// Tags: [contract,solver,numerical]
 #[test]
 fn cplx_b_accumulates() {
@@ -868,6 +890,7 @@ fn cplx_b_accumulates() {
 ///
 /// **Characterization**
 /// - Complex 2x2 solved exactly to [-4,4.5].
+///
 /// Tags: [contract,solver,numerical]
 #[test]
 fn cplx_solve_exact_2x2() {
@@ -897,6 +920,7 @@ fn cplx_solve_exact_2x2() {
 ///
 /// **Characterization**
 /// - Empty real or complex pattern must return MatrixNonInvertible.
+///
 /// Tags: [contract,solver,boundary]
 #[test]
 fn try_init_rejects_empty_patterns() {
@@ -926,6 +950,7 @@ fn try_init_rejects_empty_patterns() {
 ///
 /// **Characterization**
 /// - Complex diagonal 3x3 solves to [1,1,1].
+///
 /// Tags: [contract,solver,numerical]
 #[test]
 fn cplx_solve_exact_3x3_diagonal() {
@@ -956,6 +981,7 @@ fn cplx_solve_exact_3x3_diagonal() {
 ///
 /// **Characterization**
 /// - After clear_values, solve must error or return zeros - never the old [1,1].
+///
 /// Tags: [contract,solver,boundary]
 #[test]
 fn clear_values_zeroes_the_system() {

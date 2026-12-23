@@ -28,7 +28,7 @@ impl ProcessSpiceElement for GainBundle {
         let name = &remaining[0][1..]; // Skip the leading 'A'
 
         // Parse remaining values manually since we already consumed them
-        if remaining.len() < 3 {
+        if remaining.len() < 4 {
             return Err(FrontendError::ParseError(format!(
                 "Insufficient values in gain block '{name}': expected input_node, output_node, value"
             )));

@@ -16,6 +16,7 @@ use super::*;
 ///
 /// **Characterization**
 /// - Only voltage entries with a large delta are limited; small, non-voltage and threshold cases stay unchanged.
+///
 /// Tags: [contract,newton,boundary]
 #[test]
 fn limited_change_only_limits_large_voltage_deltas() {
@@ -48,6 +49,7 @@ fn limited_change_only_limits_large_voltage_deltas() {
 ///
 /// **Characterization**
 /// - Attempt 0 has no damping; later attempts follow the geometric factor and grow.
+///
 /// Tags: [contract,newton]
 #[test]
 fn damping_starts_at_zero_and_grows() {

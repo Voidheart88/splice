@@ -49,6 +49,7 @@ fn characteristics(time_constants: TimeConstantAnalysis) -> CircuitCharacteristi
 ///
 /// **Characterization**
 /// - All element-family flags set; RC=6 and RL=3 checked exactly, including min/max.
+///
 /// Tags: [contract,simulation,numerical]
 #[test]
 fn element_analysis_sets_every_flag() {
@@ -113,6 +114,7 @@ fn element_analysis_sets_every_flag() {
 ///
 /// **Characterization**
 /// - RC uses r*c and RL uses l/r with exact expected values.
+///
 /// Tags: [contract,simulation,numerical]
 #[test]
 fn time_constants_use_product_and_ratio() {
@@ -141,6 +143,7 @@ fn time_constants_use_product_and_ratio() {
 ///
 /// **Characterization**
 /// - Out-of-range constants (1e-16, 1e4) are filtered, leaving 1.0 as both bounds.
+///
 /// Tags: [contract,simulation,boundary]
 #[test]
 fn update_time_constants_filters_bounds() {
@@ -165,6 +168,7 @@ fn update_time_constants_filters_bounds() {
 ///
 /// **Characterization**
 /// - Five combinations pin the LC/inductive-only decision table.
+///
 /// Tags: [contract,simulation]
 #[test]
 fn integration_method_follows_circuit() {
@@ -203,6 +207,7 @@ fn integration_method_follows_circuit() {
 ///
 /// **Characterization**
 /// - Timestep is min/divisor, and a tiny constant clamps to the 1e-12 floor.
+///
 /// Tags: [contract,simulation,numerical]
 #[test]
 fn suggested_timestep_uses_min_time_constant() {

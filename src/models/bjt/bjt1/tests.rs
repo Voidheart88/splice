@@ -29,6 +29,7 @@ fn bjt1() -> Bjt1Bundle {
 /// **Characterization**
 /// - Catches constant terminal index returns; exact (0, 2, 1) oracle
 ///   and a fast fail for the hanging mutants.
+///
 /// Tags: [contract,models,boundary]
 #[test]
 fn terminal_indices_are_exact() {
@@ -52,6 +53,7 @@ fn terminal_indices_are_exact() {
 /// **Characterization**
 /// - Catches a broken AC-mode toggle; asserts the full false/true/false
 ///   cycle.
+///
 /// Tags: [contract,models,boundary]
 #[test]
 fn ac_mode_round_trips() {
@@ -79,6 +81,7 @@ fn ac_mode_round_trips() {
 /// - Catches wrong derivative combination signs, but derives the expected
 ///   values by calling the same production `evaluate` - the oracle is
 ///   implementation-coupled apart from the distinct-derivative guard.
+///
 /// Tags: [mirror,models,numerical]
 #[test]
 fn ac_params_combines_derivatives() {
@@ -104,6 +107,12 @@ fn ac_params_combines_derivatives() {
 /// **Mutation coverage**
 /// - `src/models/bjt/bjt1/mod.rs` - `leakage`
 ///   (kills the `/`, `*` and `-` arithmetic replacements)
+///
+/// **Characterization**
+/// - Catches wrong leakage exponential or conductance; independent
+///   formula oracle with a moderate exponent.
+///
+/// Tags: [contract,models,numerical]
 #[test]
 fn leakage_pair_is_exact() {
     let (v, is_leak, emission, vt): (f64, f64, f64, f64) = (0.1, 1e-9, 2.0, 0.025);
@@ -127,6 +136,12 @@ fn leakage_pair_is_exact() {
 ///   (kills the `-`/`*` arithmetic replacements on the junction voltages and
 ///   the Jacobian assembly; `* sign` -> `/ sign` is equivalent since sign is
 ///   ±1)
+///
+/// **Characterization**
+/// - Catches wrong junction limiting or Jacobian assembly; expected
+///   values reuse production evaluate for the derivatives.
+///
+/// Tags: [mirror,models,numerical]
 #[test]
 fn terminal_model_matches_derivatives() {
     let bjt = bjt1();
@@ -197,6 +212,12 @@ fn parameterized_bjt1() -> Bjt1Bundle {
 /// - `src/models/bjt/bjt1/nonlinear.rs` - `Bjt1Bundle::evaluate`
 ///   (kills the arithmetic replacements in the base charge, its derivatives,
 ///   the transport current and the terminal currents)
+///
+/// **Characterization**
+/// - Catches wrong Gummel-Poon terms; the equations are re-derived in
+///   the test, so it mirrors production math rather than a SPICE oracle.
+///
+/// Tags: [mirror,models,numerical]
 #[test]
 fn evaluate_matches_gummel_poon() {
     let bjt = parameterized_bjt1();
@@ -262,6 +283,12 @@ fn evaluate_matches_gummel_poon() {
 ///   `Bjt1Bundle::pairs`
 ///   (kills the `n * n` slice bound, the row/column index arithmetic and the
 ///   `Pairs::new(Default)` replacement)
+///
+/// **Characterization**
+/// - Catches a wrong terminal mapping or dropped pair entries; checks
+///   positions only, not the stamped values.
+///
+/// Tags: [invariant,models,boundary]
 #[test]
 fn nonlinear_stamps_map_the_jacobian() {
     let bjt = parameterized_bjt1();

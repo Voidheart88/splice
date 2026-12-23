@@ -13,6 +13,7 @@ use crate::models::terminal_utils::{
 /// **Characterization**
 /// - Catches a mis-dispatched two-terminal combinator; exact closure
 ///   output proves the 'both' arm fires.
+///
 /// Tags: [contract,dispatch,boundary]
 #[test]
 fn test_two_terminal_both() {
@@ -38,6 +39,7 @@ fn test_two_terminal_both() {
 ///
 /// **Characterization**
 /// - Catches the 'first only' arm not firing; exact output.
+///
 /// Tags: [contract,dispatch,boundary]
 #[test]
 fn test_two_terminal_first() {
@@ -63,6 +65,7 @@ fn test_two_terminal_first() {
 ///
 /// **Characterization**
 /// - Catches the 'second only' arm not firing; exact output.
+///
 /// Tags: [contract,dispatch,boundary]
 #[test]
 fn test_two_terminal_second() {
@@ -88,6 +91,7 @@ fn test_two_terminal_second() {
 ///
 /// **Characterization**
 /// - Catches the 'none' arm not firing; exact output.
+///
 /// Tags: [contract,dispatch,boundary]
 #[test]
 fn test_two_terminal_none() {
@@ -114,6 +118,7 @@ fn test_two_terminal_none() {
 /// **Characterization**
 /// - Catches a mis-dispatched three-terminal combinator; exact
 ///   output proves the 'all' arm fires.
+///
 /// Tags: [contract,dispatch,boundary]
 #[test]
 fn test_three_terminal_all() {
@@ -141,6 +146,7 @@ fn test_three_terminal_all() {
 ///
 /// **Characterization**
 /// - Catches the 'first & second' arm not firing; exact output.
+///
 /// Tags: [contract,dispatch,boundary]
 #[test]
 fn test_three_terminal_first_second() {

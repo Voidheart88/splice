@@ -42,7 +42,7 @@ pub fn generate_solvable_system(
     density: Numeric,
 ) -> (Vec<Vec<Numeric>>, Vec<Numeric>, Vec<Numeric>) {
     // Check for environment variable to use a specific seed
-    let seed = std::env::var("SPLICE_TEST_SEED")
+    let seed = std::env::var("SPLICE_TEST_SEED") // FIXME: Tests should be independent of ENV Vars
         .ok()
         .and_then(|s| s.parse::<u64>().ok());
 
@@ -280,6 +280,7 @@ where
 ///
 /// **Characterization**
 /// - Identity then scaled identity: both solutions exact, verifying reset between solves.
+///
 /// Tags: [contract,solver]
 #[test]
 fn faer_solver_resets() {
@@ -295,6 +296,7 @@ fn faer_solver_resets() {
 ///
 /// **Characterization**
 /// - Identity then scaled identity: both solutions exact, verifying reset between solves.
+///
 /// Tags: [contract,solver]
 #[test]
 fn nalgebra_solver_resets() {
@@ -310,6 +312,7 @@ fn nalgebra_solver_resets() {
 ///
 /// **Characterization**
 /// - Identity then scaled identity: both solutions exact, verifying reset between solves.
+///
 /// Tags: [contract,solver]
 #[test]
 fn rsparse_solver_resets() {

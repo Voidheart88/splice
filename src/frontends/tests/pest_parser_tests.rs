@@ -41,6 +41,7 @@ fn parse_kinds(input: &str) -> Vec<Rule> {
 ///
 /// **Characterization**
 /// - Minimal `v` statement must classify as ELE_VSOURCE.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn process_minimal_vsource() {
@@ -55,6 +56,7 @@ fn process_minimal_vsource() {
 ///
 /// **Characterization**
 /// - Gain statement must classify as ELE_GAIN, not another element kind.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn process_gain() {
@@ -69,6 +71,7 @@ fn process_gain() {
 ///
 /// **Characterization**
 /// - Tabs and multiple spaces between tokens must still parse as a resistor.
+///
 /// Tags: [contract,frontend,boundary]
 #[test]
 fn process_whitespace() {
@@ -83,6 +86,7 @@ fn process_whitespace() {
 ///
 /// **Characterization**
 /// - Lowercase minimal resistor must classify as ELE_RESISTOR.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn process_minimal_resistor() {
@@ -97,6 +101,7 @@ fn process_minimal_resistor() {
 ///
 /// **Characterization**
 /// - Uppercase designator must still be a resistor; case-insensitive grammar.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn process_resistor_case() {
@@ -111,6 +116,7 @@ fn process_resistor_case() {
 ///
 /// **Characterization**
 /// - Both V1 and v1 must classify as ELE_VSOURCE.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn process_vsource_case() {
@@ -126,6 +132,7 @@ fn process_vsource_case() {
 ///
 /// **Characterization**
 /// - Numeric designator R1 must parse as a resistor.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn process_resistor_with_designator() {
@@ -140,6 +147,7 @@ fn process_resistor_with_designator() {
 ///
 /// **Characterization**
 /// - Minimal diode statement must classify as ELE_DIODE.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn process_minimal_diode() {
@@ -154,6 +162,7 @@ fn process_minimal_diode() {
 ///
 /// **Characterization**
 /// - .op must classify as CMD_OP.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn process_op_command() {
@@ -168,6 +177,7 @@ fn process_op_command() {
 ///
 /// **Characterization**
 /// - Mixed case .oP must still be CMD_OP.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn process_op_command_case() {
@@ -182,6 +192,7 @@ fn process_op_command_case() {
 ///
 /// **Characterization**
 /// - .dc with a sweep triple must classify as CMD_DC.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn process_dc_command() {
@@ -196,6 +207,7 @@ fn process_dc_command() {
 ///
 /// **Characterization**
 /// - .ac must classify as CMD_AC.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn process_ac_command() {
@@ -210,6 +222,7 @@ fn process_ac_command() {
 ///
 /// **Characterization**
 /// - .tran must classify as CMD_TRAN.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn process_tran_command() {
@@ -224,6 +237,7 @@ fn process_tran_command() {
 ///
 /// **Characterization**
 /// - Scientific notation 1e-3 must be accepted in a .tran command.
+///
 /// Tags: [contract,frontend,numerical]
 #[test]
 fn process_with_suffix1() {
@@ -238,6 +252,7 @@ fn process_with_suffix1() {
 ///
 /// **Characterization**
 /// - Scientific notation 10e3 must be accepted as a resistor value.
+///
 /// Tags: [contract,frontend,numerical]
 #[test]
 fn process_with_suffix2() {
@@ -252,6 +267,7 @@ fn process_with_suffix2() {
 ///
 /// **Characterization**
 /// - Alphanumeric node names INPUT/OUTPUT must be accepted.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn process_node() {
@@ -266,6 +282,7 @@ fn process_node() {
 ///
 /// **Characterization**
 /// - Two statements on separate lines must yield two directives in order.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn process_lines() {
@@ -283,6 +300,7 @@ fn process_lines() {
 ///
 /// **Characterization**
 /// - Blank lines and trailing whitespace must not produce directives.
+///
 /// Tags: [contract,frontend,boundary]
 #[test]
 fn process_empty_lines() {
@@ -300,6 +318,7 @@ fn process_empty_lines() {
 ///
 /// **Characterization**
 /// - A `*` comment must be silent, yielding no directive.
+///
 /// Tags: [contract,frontend,boundary]
 #[test]
 fn process_comment() {
@@ -314,6 +333,7 @@ fn process_comment() {
 ///
 /// **Characterization**
 /// - Regression: two diodes on separate lines must both parse, not just the first.
+///
 /// Tags: [regression,frontend]
 #[test]
 fn process_diode_regression1() {
@@ -331,6 +351,7 @@ fn process_diode_regression1() {
 ///
 /// **Characterization**
 /// - .include must classify as CMD_INCLUDE.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn process_include() {
@@ -345,6 +366,7 @@ fn process_include() {
 ///
 /// **Characterization**
 /// - A source with an AC spec must still classify as ELE_VSOURCE.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn process_ac_vsource() {
@@ -359,6 +381,7 @@ fn process_ac_vsource() {
 ///
 /// **Characterization**
 /// - A three-terminal MOSFET must classify as ELE_MOSFET.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn process_mos0() {
@@ -373,6 +396,7 @@ fn process_mos0() {
 ///
 /// **Characterization**
 /// - .out with one node must classify as CMD_OUT.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn process_out_option1() {
@@ -387,6 +411,7 @@ fn process_out_option1() {
 ///
 /// **Characterization**
 /// - .out with several nodes must classify as one CMD_OUT.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn process_out_option2() {
@@ -401,6 +426,7 @@ fn process_out_option2() {
 ///
 /// **Characterization**
 /// - Trailing newline after .out must not change the classification.
+///
 /// Tags: [contract,frontend,boundary]
 #[test]
 fn process_out_option3() {
@@ -415,6 +441,7 @@ fn process_out_option3() {
 ///
 /// **Characterization**
 /// - The full `sine` waveform form must classify as ELE_VSOURCE_SIN.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn process_sine() {
@@ -432,6 +459,7 @@ fn process_sine() {
 ///
 /// **Characterization**
 /// - The abbreviated `sin` form must classify as ELE_VSOURCE_SIN.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn process_sine2() {

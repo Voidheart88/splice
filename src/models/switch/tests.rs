@@ -32,6 +32,7 @@ fn create_test_switch() -> SwBundle {
 /// **Characterization**
 /// - Catches a stuck-open switch; the oracle is a physical bound
 ///   (g > 0.5 S for RON = 1), not the exact conductance.
+///
 /// Tags: [contract,switch,numerical]
 #[test]
 fn test_switch_on_state() {
@@ -62,6 +63,7 @@ fn test_switch_on_state() {
 ///
 /// **Characterization**
 /// - Catches a stuck-closed switch; physical bound g < 1e-9 S.
+///
 /// Tags: [contract,switch,numerical]
 #[test]
 fn test_switch_off_state() {
@@ -93,6 +95,7 @@ fn test_switch_off_state() {
 /// **Characterization**
 /// - Weak oracle: only non-negativity of diagonals - catches sign
 ///   errors, not wrong magnitudes.
+///
 /// Tags: [invariant,switch,boundary]
 #[test]
 fn test_switch_conductances() {
@@ -123,6 +126,7 @@ fn test_switch_conductances() {
 /// **Characterization**
 /// - Catches unresolved or mis-mapped model parameters; exact field
 ///   equality on all four resolved values.
+///
 /// Tags: [contract,switch,boundary]
 #[test]
 fn test_switch_model_resolution() {
@@ -163,6 +167,7 @@ fn test_switch_model_resolution() {
 /// **Characterization**
 /// - Catches a hard on/off jump in the transition band; bounds-only
 ///   oracle, not the exact interpolation.
+///
 /// Tags: [invariant,switch,boundary]
 #[test]
 fn test_switch_smooth_transition() {
@@ -200,6 +205,11 @@ fn test_switch_smooth_transition() {
 /// - `src/models/switch/mod.rs` - `SwBundle::n1_idx`, `SwBundle::n2_idx`,
 ///   `SwBundle::cn_idx`, `CswBundle::n1_idx`, `CswBundle::n2_idx`
 ///   (kills the `Some(0)`/`Some(1)`/`None` FnValue replacements)
+///
+/// **Characterization**
+/// - Catches constant index substitutes; distinct non-zero indices.
+///
+/// Tags: [contract,models,boundary]
 #[test]
 fn test_switch_terminal_indices_exact() {
     let sw = create_test_switch();
@@ -254,6 +264,11 @@ fn test_switch_terminal_indices_exact() {
 /// - `src/models/switch/spice.rs` - `<impl ProcessSpiceElement for SwBundle>::process`,
 ///   `<impl ProcessSpiceElement for CswBundle>::process`
 ///   (kills the `!` deletions on the empty-model checks)
+///
+/// **Characterization**
+/// - Catches dropped model names on both switch parse paths.
+///
+/// Tags: [regression,frontend,boundary]
 #[test]
 fn test_switch_spice_model_names_are_kept() {
     use crate::models::Element;
@@ -287,6 +302,11 @@ fn test_switch_spice_model_names_are_kept() {
 /// **Mutation coverage**
 /// - `src/models/switch/mod.rs` - `CswBundle::resolve_model`
 ///   (kills the `()` FnValue replacement)
+///
+/// **Characterization**
+/// - Catches a no-op CSW model resolution; exact on-resistance.
+///
+/// Tags: [contract,models,boundary]
 #[test]
 fn test_csw_model_resolution() {
     use crate::frontends::spice::{ModelParams, ModelType};

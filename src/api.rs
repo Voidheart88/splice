@@ -591,7 +591,7 @@ pub fn simulate(schematic: &Schematic, options: &SimOptions) -> Result<SimResult
     let solver_type = selector.recommend_solver(vars);
 
     // Log solver selection for debugging
-    if std::env::var("SPLICE_DEBUG_SOLVER").is_ok() {
+    if std::env::var("SPLICE_DEBUG_SOLVER").is_ok() { // FIXME: This should be a feature, or thrown away, when its not in a hot loop, make it trace!()
         eprintln!("Solver selection: {} vars -> {}", vars, solver_type);
     }
 

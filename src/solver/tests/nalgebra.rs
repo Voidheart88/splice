@@ -14,6 +14,7 @@ use crate::spot::*;
 ///
 /// **Characterization**
 /// - Constructor dimensions: rows, cols and b length are all 3.
+///
 /// Tags: [contract,solver]
 #[test]
 fn init_solver() {
@@ -55,6 +56,7 @@ fn init_solver() {
 ///
 /// **Characterization**
 /// - Known 2x2 system solved exactly to [1,1].
+///
 /// Tags: [contract,solver,numerical]
 #[test]
 fn solve_small() {
@@ -89,6 +91,7 @@ fn solve_small() {
 ///
 /// **Characterization**
 /// - Second known system solved to [2,1] within 1e-9.
+///
 /// Tags: [contract,solver,numerical]
 #[test]
 fn solve_small_2() {
@@ -136,6 +139,7 @@ fn solve_small_2() {
 ///
 /// **Characterization**
 /// - Inverted oracle: should_panic with a panic only on Err, so it passes only if the singular solve returns Ok.
+///
 /// Tags: [contract,solver,fragile]
 #[test]
 #[should_panic]
@@ -170,6 +174,7 @@ fn solve_no_solution() {
 ///
 /// **Characterization**
 /// - Inverted oracle: same pattern for a dependent system - it passes if solve returns Ok.
+///
 /// Tags: [contract,solver,fragile]
 #[test]
 #[should_panic]
@@ -203,6 +208,7 @@ fn solve_infinite_solutions_dependent() {
 ///
 /// **Characterization**
 /// - Complex solve with zero imaginary parts returns [1,1] exactly.
+///
 /// Tags: [contract,solver,numerical]
 #[test]
 fn solve_complex_small_wo_imag() {
@@ -245,6 +251,7 @@ fn solve_complex_small_wo_imag() {
 ///
 /// **Characterization**
 /// - Inserts values and prints the matrix; asserts nothing.
+///
 /// Tags: [tautology,solver]
 #[test]
 fn insert_add_a_mat() {
@@ -269,6 +276,7 @@ fn insert_add_a_mat() {
 ///
 /// **Characterization**
 /// - Random 10x10 system checked against x_true through validate_solver_result.
+///
 /// Tags: [contract,solver,numerical]
 #[test]
 pub fn nalgebra_solve() {
@@ -281,7 +289,7 @@ pub fn nalgebra_solve() {
     let (a_mat, b_vec, x_vec) = generate_solvable_system(SIZE, 0.5);
 
     // Log the seed being used for reproducibility
-    if let Ok(seed) = std::env::var("SPLICE_TEST_SEED") {
+    if let Ok(seed) = std::env::var("SPLICE_TEST_SEED") { // FIXME: Tests should be independent of ENV Vars
         println!("Using random seed: {}", seed);
     }
 
@@ -313,6 +321,7 @@ pub fn nalgebra_solve() {
 ///
 /// **Characterization**
 /// - Newton-Raphson driven by the solver converges to the known root.
+///
 /// Tags: [contract,solver,numerical]
 #[test]
 pub fn newton_raphson_test() {
@@ -393,6 +402,7 @@ pub fn newton_raphson_test() {
 ///
 /// **Characterization**
 /// - reset() zeroes the stamped matrix entries.
+///
 /// Tags: [contract,solver]
 #[test]
 fn test_nalgebra_solver_reset_clears_matrix() {
@@ -434,6 +444,7 @@ fn test_nalgebra_solver_reset_clears_matrix() {
 ///
 /// **Characterization**
 /// - Debug output lists all four sections, stamped values and truncates exactly the two big matrices.
+///
 /// Tags: [contract,solver]
 #[test]
 fn test_nalgebra_debug_output() {
@@ -478,6 +489,7 @@ fn test_nalgebra_debug_output() {
 ///
 /// **Characterization**
 /// - Re-running try_init zeroes the previously stamped pattern entry.
+///
 /// Tags: [contract,solver]
 #[test]
 fn test_nalgebra_try_init_zeroes_pattern() {
@@ -504,6 +516,7 @@ fn test_nalgebra_try_init_zeroes_pattern() {
 ///
 /// **Characterization**
 /// - After clear_values, solve must error or return zeros - never the old [1,1].
+///
 /// Tags: [contract,solver,boundary]
 #[test]
 fn test_nalgebra_clear_values_zeroes() {

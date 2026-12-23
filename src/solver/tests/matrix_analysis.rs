@@ -117,6 +117,7 @@ mod tests {
 ///
 /// **Characterization**
 /// - Identity must have condition number ~1 (0.5..2.0); loose range for a heuristic estimator.
+///
 /// Tags: [contract,solver,numerical]
     #[test]
     fn test_condition_number_identity() {
@@ -145,6 +146,7 @@ mod tests {
 ///
 /// **Characterization**
 /// - A 1e-12 diagonal element must be flagged as ill-conditioned.
+///
 /// Tags: [contract,solver,numerical]
     #[test]
     fn test_ill_conditioned_detection() {
@@ -171,6 +173,7 @@ mod tests {
 ///
 /// **Characterization**
 /// - A diagonally dominant matrix must not be flagged.
+///
 /// Tags: [contract,solver,numerical]
     #[test]
     fn test_well_conditioned() {

@@ -35,6 +35,7 @@ fn one_variable_simulation(commands: Vec<SimulationCommand>) -> Simulation {
 /// **Characterization**
 /// - Catches a dropped variable during input construction; asserts the
 ///   count through both accessors.
+///
 /// Tags: [contract,pipeline,boundary]
 #[test]
 fn test_solver_input_creation() {
@@ -62,6 +63,7 @@ fn test_solver_input_creation() {
 /// **Characterization**
 /// - Weak oracle: `matches!(.., SimulationResults { .. })` matches any
 ///   value, so only the OP variant check carries information.
+///
 /// Tags: [contract,pipeline,fragile]
 #[test]
 fn test_solver_output_creation() {
@@ -91,6 +93,7 @@ fn test_solver_output_creation() {
 /// **Characterization**
 /// - Catches dropped results in the Vec conversion; asserts count and
 ///   each analysis kind.
+///
 /// Tags: [contract,pipeline,boundary]
 #[test]
 fn test_solver_outputs_into_simulation_results() {
@@ -124,6 +127,7 @@ fn test_solver_outputs_into_simulation_results() {
 /// **Characterization**
 /// - Catches a lost TRAN command; asserts the command kind survives the
 ///   prepared-simulation round trip.
+///
 /// Tags: [contract,pipeline,boundary]
 #[test]
 fn test_solver_input_tran_command() {
@@ -155,6 +159,7 @@ fn test_solver_input_tran_command() {
 /// **Characterization**
 /// - Catches a conversion that drops or defaults results; exact equality
 ///   with the original structure.
+///
 /// Tags: [contract,pipeline,boundary]
 #[test]
 fn test_solver_output_into_simulation_result() {

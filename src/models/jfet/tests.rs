@@ -43,6 +43,7 @@ fn create_test_jfet(channel: ChannelType) -> Jfet0Bundle {
 ///
 /// **Characterization**
 /// - Cutoff region: drain current below 1e-12 for Vg below Vto.
+///
 /// Tags: [contract,models,numerical]
 #[test]
 fn test_njf_cutoff() {
@@ -73,6 +74,7 @@ fn test_njf_cutoff() {
 ///
 /// **Characterization**
 /// - Triode bias must carry a significant drain current.
+///
 /// Tags: [contract,models,numerical]
 #[test]
 fn test_njf_triode() {
@@ -99,6 +101,7 @@ fn test_njf_triode() {
 ///
 /// **Characterization**
 /// - Saturation bias must carry a significant drain current.
+///
 /// Tags: [contract,models,numerical]
 #[test]
 fn test_njf_saturation() {
@@ -126,6 +129,7 @@ fn test_njf_saturation() {
 ///
 /// **Characterization**
 /// - P-channel cutoff above Vto: drain current below 1e-11.
+///
 /// Tags: [contract,models,numerical]
 #[test]
 fn test_pjf_cutoff() {
@@ -160,6 +164,7 @@ fn test_pjf_cutoff() {
 ///
 /// **Characterization**
 /// - P-channel triode: significant and negative drain current.
+///
 /// Tags: [contract,models,numerical]
 #[test]
 fn test_pjf_triode() {
@@ -189,6 +194,7 @@ fn test_pjf_triode() {
 ///
 /// **Characterization**
 /// - Stamp set non-empty and every diagonal non-negative; a stability property, not exact values.
+///
 /// Tags: [invariant,models]
 #[test]
 fn test_jfet_conductances() {
@@ -218,6 +224,7 @@ fn test_jfet_conductances() {
 ///
 /// **Characterization**
 /// - Resolved model params override beta/vto while the channel stays N.
+///
 /// Tags: [contract,models]
 #[test]
 fn test_jfet_model_resolution() {
@@ -254,6 +261,7 @@ fn test_jfet_model_resolution() {
 ///
 /// **Characterization**
 /// - A PFET model card flips the channel to P and applies vto.
+///
 /// Tags: [contract,models]
 #[test]
 fn test_pjf_model_resolution() {
@@ -289,6 +297,7 @@ fn test_pjf_model_resolution() {
 ///
 /// **Characterization**
 /// - Exact gm/gds and jwC entries for known AC parameters.
+///
 /// Tags: [contract,models,numerical]
 #[test]
 fn test_jfet0_ac_triples() {
@@ -356,6 +365,7 @@ fn test_jfet0_ac_triples() {
 ///
 /// **Characterization**
 /// - Strong oracle: analytic Jacobian vs central differences of the Newton residual.
+///
 /// Tags: [invariant,models,numerical]
 #[test]
 fn test_jfet_jacobian_matches_numeric_derivative() {
@@ -431,6 +441,7 @@ fn assert_entry(row: usize, col: usize, analytic: Numeric, numeric_value: Numeri
 ///
 /// **Characterization**
 /// - Limiting must change the Jacobian when the previous iterate is far; only difference, not correctness, is checked.
+///
 /// Tags: [invariant,models,boundary]
 #[test]
 fn test_jfet0_pnjlim_engages() {
@@ -474,6 +485,12 @@ fn jfet_with(options: JfetOptions) -> Jfet0Bundle {
 ///   `Jfet0Bundle::capacitances`
 ///   (kills the `<` variants, the arithmetic replacements and the tuple
 ///   FnValue replacement)
+///
+/// **Characterization**
+/// - Catches wrong junction capacitance in each region; independent
+///   depletion-model oracle.
+///
+/// Tags: [contract,models,numerical]
 #[test]
 fn test_jfet_capacitances_exact() {
     let jfet = jfet_with(JfetOptions {
@@ -517,6 +534,11 @@ fn test_jfet_capacitances_exact() {
 /// - `src/models/jfet/jfet0/reactive.rs` - `Jfet0Bundle::push_admittance`,
 ///   `Jfet0Bundle::push_transconductance`
 ///   (kills the `-` deletions on the off-diagonal entries)
+///
+/// **Characterization**
+/// - Catches wrong AC admittance signs or blocks; exact arrays.
+///
+/// Tags: [contract,models,numerical]
 #[test]
 fn test_jfet_ac_stamps_exact() {
     let mut jfet = jfet_with(JfetOptions::default());
@@ -569,6 +591,11 @@ fn test_jfet_ac_stamps_exact() {
 /// **Mutation coverage**
 /// - `src/models/jfet/mod.rs` - `Jfet0Bundle::g_idx`
 ///   (kills the `Some(1)` FnValue replacement)
+///
+/// **Characterization**
+/// - Catches constant index substitutes; distinct terminal indices.
+///
+/// Tags: [contract,models,boundary]
 #[test]
 fn test_jfet_terminal_indices() {
     let jfet = jfet_with(JfetOptions::default());
@@ -587,6 +614,11 @@ fn test_jfet_terminal_indices() {
 /// - `src/models/jfet/spice.rs` - `<impl ProcessSpiceElement for Jfet0Bundle>::process`
 ///   (kills the `!` deletion on the empty-model check: a non-empty name would
 ///   be dropped)
+///
+/// **Characterization**
+/// - Catches a dropped model name on the JFET parse path.
+///
+/// Tags: [regression,frontend,boundary]
 #[test]
 fn test_jfet_spice_model_name_is_kept() {
     use crate::models::Element;

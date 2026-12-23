@@ -9,6 +9,7 @@ use crate::backends::pipeline::{OutputData, OutputVariable};
 ///
 /// **Characterization**
 /// - Constructor stores the given output dir and prefix.
+///
 /// Tags: [contract,backend]
 #[test]
 fn test_plot_backend_creation() {
@@ -28,6 +29,7 @@ fn test_plot_backend_creation() {
 ///
 /// **Characterization**
 /// - Asserts the documented default directory and prefix.
+///
 /// Tags: [contract,backend]
 #[test]
 fn test_plot_backend_default() {
@@ -47,6 +49,7 @@ fn test_plot_backend_default() {
 ///
 /// **Characterization**
 /// - Empty OP data must be accepted as a no-op; boundary case for output_data.
+///
 /// Tags: [contract,backend,boundary]
 #[test]
 fn test_op_data_empty() {
@@ -67,6 +70,7 @@ fn test_op_data_empty() {
 ///
 /// **Characterization**
 /// - DC data without metadata must error; checks the rule, not the error kind.
+///
 /// Tags: [contract,backend,boundary]
 #[test]
 fn test_dc_data_missing_metadata() {
@@ -91,6 +95,7 @@ fn test_dc_data_missing_metadata() {
 ///
 /// **Characterization**
 /// - AC data without metadata must error; checks the rule, not the error kind.
+///
 /// Tags: [contract,backend,boundary]
 #[test]
 fn test_ac_data_missing_metadata() {
@@ -115,6 +120,7 @@ fn test_ac_data_missing_metadata() {
 ///
 /// **Characterization**
 /// - TRAN data without metadata must error; checks the rule, not the error kind.
+///
 /// Tags: [contract,backend,boundary]
 #[test]
 fn test_tran_data_missing_metadata() {
@@ -139,6 +145,7 @@ fn test_tran_data_missing_metadata() {
 ///
 /// **Characterization**
 /// - Unknown analysis type must error instead of being plotted.
+///
 /// Tags: [contract,backend,boundary]
 #[test]
 fn test_unknown_analysis_type() {

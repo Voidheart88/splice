@@ -80,6 +80,7 @@ where
 ///
 /// **Characterization**
 /// - Singular system must error, return non-finite, or satisfy the residual; garbage fails.
+///
 /// Tags: [contract,solver,numerical]
 #[test]
 fn faer_solver_singular_matrix() {
@@ -94,6 +95,7 @@ fn faer_solver_singular_matrix() {
 ///
 /// **Characterization**
 /// - Singular system must error, return non-finite, or satisfy the residual; garbage fails.
+///
 /// Tags: [contract,solver,numerical]
 #[test]
 fn nalgebra_solver_singular_matrix() {
@@ -122,6 +124,7 @@ where
 ///
 /// **Characterization**
 /// - Zero matrix with b!=0: same no-finite-garbage contract.
+///
 /// Tags: [contract,solver,numerical]
 #[test]
 fn faer_solver_zero_matrix() {
@@ -136,6 +139,7 @@ fn faer_solver_zero_matrix() {
 ///
 /// **Characterization**
 /// - Zero matrix with b!=0: same no-finite-garbage contract.
+///
 /// Tags: [contract,solver,numerical]
 #[test]
 fn nalgebra_solver_zero_matrix() {
@@ -159,12 +163,12 @@ where
     );
     let solution = solver.solve().expect("scaled identity is solvable");
     assert!(
-        (f64::from(solution[0]) - 1.0).abs() < 1e-6,
+        (solution[0] - 1.0).abs() < 1e-6,
         "x0 = {}, expected 1.0 (scale {scale})",
         solution[0]
     );
     assert!(
-        (f64::from(solution[1]) - 1.0).abs() < 1e-6,
+        (solution[1] - 1.0).abs() < 1e-6,
         "x1 = {}, expected 1.0 (scale {scale})",
         solution[1]
     );
@@ -178,6 +182,7 @@ where
 ///
 /// **Characterization**
 /// - A=1e10*I must still solve to [1,1].
+///
 /// Tags: [contract,solver,numerical]
 #[test]
 fn faer_solver_large_values() {
@@ -192,6 +197,7 @@ fn faer_solver_large_values() {
 ///
 /// **Characterization**
 /// - A=1e10*I must still solve to [1,1].
+///
 /// Tags: [contract,solver,numerical]
 #[test]
 fn nalgebra_solver_large_values() {
@@ -206,6 +212,7 @@ fn nalgebra_solver_large_values() {
 ///
 /// **Characterization**
 /// - A=1e-10*I must still solve to [1,1].
+///
 /// Tags: [contract,solver,numerical]
 #[test]
 fn faer_solver_small_values() {
@@ -220,6 +227,7 @@ fn faer_solver_small_values() {
 ///
 /// **Characterization**
 /// - A=1e-10*I must still solve to [1,1].
+///
 /// Tags: [contract,solver,numerical]
 #[test]
 fn nalgebra_solver_small_values() {
@@ -240,12 +248,12 @@ where
     let solution = solver.solve().expect("asymmetric system is solvable");
     let tol = 1e-6;
     assert!(
-        (f64::from(solution[0]) - (-4.0)).abs() < tol,
+        (solution[0] - (-4.0)).abs() < tol,
         "x0 should be approximately -4.0, got {}",
         solution[0]
     );
     assert!(
-        (f64::from(solution[1]) - 4.5).abs() < tol,
+        (solution[1] - 4.5).abs() < tol,
         "x1 should be approximately 4.5, got {}",
         solution[1]
     );
@@ -259,6 +267,7 @@ where
 ///
 /// **Characterization**
 /// - Asymmetric 2x2 solved exactly: x = [-4, 4.5].
+///
 /// Tags: [contract,solver,numerical]
 #[test]
 fn faer_solver_asymmetric_matrix() {
@@ -273,6 +282,7 @@ fn faer_solver_asymmetric_matrix() {
 ///
 /// **Characterization**
 /// - Asymmetric 2x2 solved exactly: x = [-4, 4.5].
+///
 /// Tags: [contract,solver,numerical]
 #[test]
 fn nalgebra_solver_asymmetric_matrix() {
@@ -291,6 +301,7 @@ fn nalgebra_solver_asymmetric_matrix() {
 ///
 /// **Characterization**
 /// - Empty complex pattern must be rejected with MatrixNonInvertible; documented limitation.
+///
 /// Tags: [contract,solver,boundary]
 #[test]
 fn rsparse_try_init_requires_complex_pattern() {
@@ -310,6 +321,7 @@ fn rsparse_try_init_requires_complex_pattern() {
 ///
 /// **Characterization**
 /// - With both patterns initialized, the asymmetric system solves to [-4, 4.5].
+///
 /// Tags: [contract,solver,numerical]
 #[test]
 fn rsparse_solver_asymmetric_matrix() {
@@ -328,12 +340,12 @@ fn rsparse_solver_asymmetric_matrix() {
     solver.insert_b(&(1, 6.0));
     let solution = solver.solve().expect("asymmetric system is solvable");
     assert!(
-        (f64::from(solution[0]) - (-4.0)).abs() < 1e-6,
+        (solution[0] - (-4.0)).abs() < 1e-6,
         "x0 = {}, expected -4.0",
         solution[0]
     );
     assert!(
-        (f64::from(solution[1]) - 4.5).abs() < 1e-6,
+        (solution[1] - 4.5).abs() < 1e-6,
         "x1 = {}, expected 4.5",
         solution[1]
     );

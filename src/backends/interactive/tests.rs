@@ -29,6 +29,7 @@ fn ac_data() -> OutputData {
 ///
 /// **Characterization**
 /// - Checks log axis, dB values computed as 20log10 (1->0, 10->20), hover and trace name; independent dB oracle.
+///
 /// Tags: [contract,backend,numerical]
 #[test]
 fn test_ac_plot_log_axis_and_db() {
@@ -50,6 +51,7 @@ fn test_ac_plot_log_axis_and_db() {
 ///
 /// **Characterization**
 /// - Asserts the x values equal the DC sweep values and the parameter caption appears.
+///
 /// Tags: [contract,backend]
 #[test]
 fn test_dc_plot_uses_sweep_values() {
@@ -80,6 +82,7 @@ fn test_dc_plot_uses_sweep_values() {
 ///
 /// **Characterization**
 /// - Nested DC sweep must fall back to point indices so no point is dropped; checks the caption too.
+///
 /// Tags: [contract,backend,boundary]
 #[test]
 fn test_dc_nested_uses_point_index() {
@@ -110,6 +113,7 @@ fn test_dc_nested_uses_point_index() {
 ///
 /// **Characterization**
 /// - Asserts the x axis carries the transient time points.
+///
 /// Tags: [contract,backend]
 #[test]
 fn test_tran_plot_uses_time_points() {
@@ -136,6 +140,7 @@ fn test_tran_plot_uses_time_points() {
 ///
 /// **Characterization**
 /// - Asserts a bar trace with the variable names and their OP values.
+///
 /// Tags: [contract,backend]
 #[test]
 fn test_op_plot_bar_trace() {
@@ -162,6 +167,7 @@ fn test_op_plot_bar_trace() {
 ///
 /// **Characterization**
 /// - Empty data must still yield a titled figure with a plot script; boundary case for the renderer.
+///
 /// Tags: [contract,backend,boundary]
 #[test]
 fn test_empty_data_renders_empty_plot() {
@@ -182,6 +188,7 @@ fn test_empty_data_renders_empty_plot() {
 ///
 /// **Characterization**
 /// - AC data without frequencies must be rejected; checks the error rule, not the message.
+///
 /// Tags: [contract,backend,boundary]
 #[test]
 fn test_ac_missing_metadata_errors() {
@@ -201,6 +208,7 @@ fn test_ac_missing_metadata_errors() {
 ///
 /// **Characterization**
 /// - DC data without sweep metadata must be rejected; checks the error rule only.
+///
 /// Tags: [contract,backend,boundary]
 #[test]
 fn test_dc_missing_metadata_errors() {
@@ -220,6 +228,7 @@ fn test_dc_missing_metadata_errors() {
 ///
 /// **Characterization**
 /// - TRAN data without time metadata must be rejected; checks the error rule only.
+///
 /// Tags: [contract,backend,boundary]
 #[test]
 fn test_tran_missing_metadata_errors() {
@@ -239,6 +248,7 @@ fn test_tran_missing_metadata_errors() {
 ///
 /// **Characterization**
 /// - Unknown analysis type must be rejected rather than rendered.
+///
 /// Tags: [contract,backend,boundary]
 #[test]
 fn test_unknown_analysis_type_errors() {
@@ -263,6 +273,7 @@ fn test_unknown_analysis_type_errors() {
 ///
 /// **Characterization**
 /// - Requires an inline Plotly script over 1 MB, i.e. no CDN stub; a size check stands in for content verification.
+///
 /// Tags: [contract,backend,resource]
 #[test]
 fn test_plotly_js_is_inline() {
@@ -283,6 +294,7 @@ fn test_plotly_js_is_inline() {
 ///
 /// **Characterization**
 /// - Checks the div id is substituted and the relayout clamp is attached; placeholder must be gone.
+///
 /// Tags: [contract,backend]
 #[test]
 fn test_zoom_lock_script() {

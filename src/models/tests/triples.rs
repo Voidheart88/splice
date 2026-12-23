@@ -11,6 +11,7 @@ use crate::spot::*;
 ///
 /// **Characterization**
 /// - One triplet round-trips through len and data.
+///
 /// Tags: [contract,models]
 #[test]
 fn init_one_triple() {
@@ -32,6 +33,7 @@ fn init_one_triple() {
 ///
 /// **Characterization**
 /// - Two numeric triplets round-trip in order.
+///
 /// Tags: [contract,models]
 #[test]
 fn init_two_triple() {
@@ -60,6 +62,7 @@ fn init_two_triple() {
 ///
 /// **Characterization**
 /// - Complex triplets round-trip in order.
+///
 /// Tags: [contract,models]
 #[test]
 fn init_complex_two_triple() {
@@ -92,6 +95,7 @@ fn init_complex_two_triple() {
 ///
 /// **Characterization**
 /// - is_empty is true only for the empty container.
+///
 /// Tags: [contract,models,boundary]
 #[test]
 fn is_empty_reflects_length() {
@@ -112,6 +116,7 @@ fn is_empty_reflects_length() {
 ///
 /// **Characterization**
 /// - as_slice exposes valid entries only, not the padding.
+///
 /// Tags: [contract,models]
 #[test]
 fn as_slice_exposes_only_valid_entries() {
@@ -130,6 +135,7 @@ fn as_slice_exposes_only_valid_entries() {
 ///
 /// **Characterization**
 /// - Index reads the stored entries.
+///
 /// Tags: [contract,models]
 #[test]
 fn index_reads_valid_entry() {
@@ -153,6 +159,7 @@ fn index_reads_valid_entry() {
 ///
 /// **Characterization**
 /// - Out-of-bounds read panics with the exact message and length.
+///
 /// Tags: [contract,models,boundary]
 #[test]
 #[should_panic(expected = "Index 2 out of bounds for Triples with length 2")]
@@ -177,6 +184,7 @@ fn index_panics_at_length_boundary() {
 ///
 /// **Characterization**
 /// - IndexMut writes the new entry.
+///
 /// Tags: [contract,models]
 #[test]
 fn index_mut_writes_valid_entry() {
@@ -202,6 +210,7 @@ fn index_mut_writes_valid_entry() {
 ///
 /// **Characterization**
 /// - Out-of-bounds write panics with the exact message.
+///
 /// Tags: [contract,models,boundary]
 #[test]
 #[should_panic(expected = "Index 1 out of bounds for Triples with length 1")]
@@ -226,6 +235,7 @@ fn index_mut_panics_at_length_boundary() {
 ///
 /// **Characterization**
 /// - Iterator yields each valid entry once and then None.
+///
 /// Tags: [contract,models]
 #[test]
 fn iterator_yields_exactly_the_valid_entries() {
@@ -256,6 +266,7 @@ fn iterator_yields_exactly_the_valid_entries() {
 ///
 /// **Characterization**
 /// - size_hint and len count down exactly to zero.
+///
 /// Tags: [contract,models]
 #[test]
 fn iterator_size_hint_counts_down() {
@@ -288,6 +299,7 @@ fn iterator_size_hint_counts_down() {
 ///
 /// **Characterization**
 /// - StampIndices accessors expose valid entries and padded data.
+///
 /// Tags: [contract,models]
 #[test]
 fn stamp_indices_exposes_valid_entries() {
@@ -310,6 +322,7 @@ fn stamp_indices_exposes_valid_entries() {
 ///
 /// **Characterization**
 /// - Empty StampIndices: len 0, is_empty, empty slice and vec.
+///
 /// Tags: [contract,models,boundary]
 #[test]
 fn stamp_indices_empty() {
@@ -331,6 +344,7 @@ fn stamp_indices_empty() {
 ///
 /// **Characterization**
 /// - Capacity overflow panics with the documented message.
+///
 /// Tags: [contract,models,boundary]
 #[test]
 #[should_panic(expected = "Initial data length exceeds the capacity N")]
@@ -346,6 +360,7 @@ fn triples_new_panics_when_capacity_exceeded() {
 ///
 /// **Characterization**
 /// - Capacity overflow panics with the documented message.
+///
 /// Tags: [contract,models,boundary]
 #[test]
 #[should_panic(expected = "Initial data length exceeds the capacity N")]

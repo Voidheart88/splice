@@ -13,6 +13,7 @@
 /// **Characterization**
 /// - Manual, ignored comparison through an external script; accepts exit 2
 /// - (missing prerequisites), so it can pass without comparing anything.
+///
 /// Tags: [contract,models,needs-oracle]
 #[test]
 #[ignore = "requires ngspice and a built binary"]

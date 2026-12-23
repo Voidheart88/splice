@@ -14,6 +14,7 @@ use super::*;
 ///
 /// **Characterization**
 /// - Asserts the 2x2 conductance stamp is symmetric with negated off-diagonals.
+///
 /// Tags: [invariant,models]
 #[test]
 fn conductance_triples_are_symmetric() {
@@ -38,6 +39,7 @@ fn conductance_triples_are_symmetric() {
 /// **Characterization**
 /// - Checks zero at/above the knee and the exponential below it against a hand
 /// - formula; boundary values -4.9, -5.0 and -5.1.
+///
 /// Tags: [contract,models,numerical]
 #[test]
 fn breakdown_current_exact() {
@@ -64,6 +66,7 @@ fn breakdown_current_exact() {
 ///
 /// **Characterization**
 /// - Checks zero at the knee and IBV/(N*VT)*exp(...) below it; independent formula.
+///
 /// Tags: [contract,models,numerical]
 #[test]
 fn breakdown_conductance_exact() {
@@ -86,6 +89,7 @@ fn breakdown_conductance_exact() {
 ///
 /// **Characterization**
 /// - Compares against ISR*(exp(Vd/(NR*VT))-1) with explicit inputs.
+///
 /// Tags: [contract,models,numerical]
 #[test]
 fn recombination_current_exact() {
@@ -108,6 +112,7 @@ fn recombination_current_exact() {
 ///
 /// **Characterization**
 /// - Compares against the derivative formula with explicit inputs.
+///
 /// Tags: [contract,models,numerical]
 #[test]
 fn recombination_conductance_exact() {

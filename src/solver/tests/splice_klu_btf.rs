@@ -37,6 +37,7 @@ fn is_permutation(perm: &[usize]) -> bool {
 ///
 /// **Characterization**
 /// - Diagonal: one block per variable, block-upper property, both permutations.
+///
 /// Tags: [invariant,solver]
 #[test]
 fn test_btf_diagonal_matrix() {
@@ -56,6 +57,7 @@ fn test_btf_diagonal_matrix() {
 ///
 /// **Characterization**
 /// - Dense matrix is irreducible: one block spanning all four.
+///
 /// Tags: [contract,solver]
 #[test]
 fn test_btf_dense_matrix() {
@@ -74,6 +76,7 @@ fn test_btf_dense_matrix() {
 ///
 /// **Characterization**
 /// - Block-upper input stays block upper after permutation; at least two blocks.
+///
 /// Tags: [invariant,solver]
 #[test]
 fn test_btf_block_upper_triangular() {
@@ -99,6 +102,7 @@ fn test_btf_block_upper_triangular() {
 ///
 /// **Characterization**
 /// - Two disconnected groups give exactly two blocks, permuted block-upper.
+///
 /// Tags: [invariant,solver]
 #[test]
 fn test_btf_disconnected_groups() {
@@ -126,6 +130,7 @@ fn test_btf_disconnected_groups() {
 ///
 /// **Characterization**
 /// - Structurally singular pattern falls back to identity permutations and one block.
+///
 /// Tags: [contract,solver,boundary]
 #[test]
 fn test_btf_singular_pattern() {

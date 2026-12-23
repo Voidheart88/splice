@@ -49,7 +49,7 @@ struct StabilityConfig {
 
 impl Default for StabilityConfig {
     fn default() -> Self {
-        let iterations = std::env::var("SPLICE_STABILITY_ITERATIONS")
+        let iterations = std::env::var("SPLICE_STABILITY_ITERATIONS") 
             .ok()
             .and_then(|s| s.parse::<usize>().ok())
             .unwrap_or(1000); // Increased default to 1000
@@ -582,6 +582,7 @@ fn save_analysis_results(
 ///
 /// **Characterization**
 /// - Ignored analysis run: only the file save must succeed; solver success rates are printed, not asserted.
+///
 /// Tags: [resource,solver,needs-oracle]
 #[test]
 #[ignore = "Performance test - run manually"]

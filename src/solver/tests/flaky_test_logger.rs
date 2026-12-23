@@ -46,7 +46,8 @@ impl FlakyTestLogger {
     /// Create a new flaky test logger
     pub fn new() -> Self {
         let log_dir = PathBuf::from("test-failures");
-        let enabled = std::env::var("SPLICE_LOG_FLAKEY")
+        // FIXME: Tests should be independent of ENV Vars
+        let enabled = std::env::var("SPLICE_LOG_FLAKEY")  // FIXME: are there still flaky solvers Tests?
             .map(|v| v == "1" || v.to_lowercase() == "true")
             .unwrap_or(true); // Default to enabled for now
 
@@ -255,6 +256,7 @@ mod tests {
 ///
 /// **Characterization**
 /// - assert!(enabled || !enabled) is always true; cannot fail.
+///
 /// Tags: [tautology,solver]
     #[test]
     fn test_logger_creation() {

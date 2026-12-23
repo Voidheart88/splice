@@ -13,6 +13,7 @@ use super::*;
 ///
 /// **Characterization**
 /// - Only the name is asserted; no stamp behavior is checked.
+///
 /// Tags: [contract,models,fragile]
 #[test]
 fn test_summer_creation() {
@@ -35,6 +36,7 @@ fn test_summer_creation() {
 ///
 /// **Characterization**
 /// - Catches a wrong input count; exact 3-input oracle.
+///
 /// Tags: [contract,models,boundary]
 #[test]
 fn test_summer_num_inputs() {
@@ -66,6 +68,7 @@ fn test_summer_num_inputs() {
 ///
 /// **Characterization**
 /// - Catches dropped or reordered custom gains; exact slice equality.
+///
 /// Tags: [contract,models,boundary]
 #[test]
 fn test_summer_with_gains() {
@@ -92,6 +95,7 @@ fn test_summer_with_gains() {
 ///
 /// **Characterization**
 /// - Catches missing default gains; asserts every entry is 1.0.
+///
 /// Tags: [contract,models,boundary]
 #[test]
 fn test_summer_default_gains() {
@@ -120,6 +124,7 @@ fn test_summer_default_gains() {
 ///
 /// **Characterization**
 /// - Catches wrong index collection; exact input vector and output idx.
+///
 /// Tags: [contract,models,boundary]
 #[test]
 fn test_summer_input_output_indices() {
@@ -149,6 +154,7 @@ fn test_summer_input_output_indices() {
 ///
 /// **Characterization**
 /// - Count-only oracle for the stamp pattern; entry contents unchecked.
+///
 /// Tags: [invariant,models,boundary]
 #[test]
 fn test_summer_stamp_indices() {
@@ -180,6 +186,7 @@ fn test_summer_stamp_indices() {
 ///
 /// **Characterization**
 /// - Catches a contribution from a summer without inputs.
+///
 /// Tags: [invariant,models,boundary]
 #[test]
 fn test_summer_triples_empty() {
@@ -201,6 +208,7 @@ fn test_summer_triples_empty() {
 ///
 /// **Characterization**
 /// - Catches a contribution without an output equation.
+///
 /// Tags: [invariant,models,boundary]
 #[test]
 fn test_summer_triples_no_output() {
@@ -229,6 +237,7 @@ fn test_summer_triples_no_output() {
 ///
 /// **Characterization**
 /// - Catches wrong output or input coefficients; exact entry oracle.
+///
 /// Tags: [contract,models,numerical]
 #[test]
 fn test_summer_triples_single_input() {
@@ -258,6 +267,7 @@ fn test_summer_triples_single_input() {
 ///
 /// **Characterization**
 /// - Catches wrong per-input coefficients; exact entries for 3 gains.
+///
 /// Tags: [contract,models,numerical]
 #[test]
 fn test_summer_triples_multiple_inputs() {
@@ -294,6 +304,7 @@ fn test_summer_triples_multiple_inputs() {
 ///
 /// **Characterization**
 /// - Catches a sign or gain mixup in the KCL equation; exact entries.
+///
 /// Tags: [contract,models,numerical]
 #[test]
 fn test_summer_triples_equation() {
@@ -331,6 +342,7 @@ fn test_summer_triples_equation() {
 ///
 /// **Characterization**
 /// - Catches a spurious constant term; the summer has none.
+///
 /// Tags: [invariant,models,boundary]
 #[test]
 fn test_summer_pairs() {
@@ -358,6 +370,7 @@ fn test_summer_pairs() {
 ///
 /// **Characterization**
 /// - Catches wrong complex coefficients; exact real/imag per entry.
+///
 /// Tags: [contract,models,numerical]
 #[test]
 fn test_summer_ac_triples() {
@@ -404,6 +417,7 @@ fn test_summer_ac_triples() {
 /// **Characterization**
 /// - Catches add_input dropping the gain or add_input_unit_gain not
 ///   defaulting to 1.0; exact counts and gains.
+///
 /// Tags: [contract,models,boundary]
 #[test]
 fn test_summer_add_input() {
@@ -438,6 +452,7 @@ fn test_summer_add_input() {
 ///
 /// **Characterization**
 /// - Catches a sign error for negative gains; exact entries.
+///
 /// Tags: [contract,models,numerical]
 #[test]
 fn test_summer_inverter() {
@@ -469,6 +484,7 @@ fn test_summer_inverter() {
 ///
 /// **Characterization**
 /// - Catches wrong fractional weights; exact entries for [0.5, 0.3, 0.2].
+///
 /// Tags: [contract,models,numerical]
 #[test]
 fn test_summer_weighted_sum() {
@@ -506,6 +522,7 @@ fn test_summer_weighted_sum() {
 ///
 /// **Characterization**
 /// - Catches a sign error in the double negation; exact entries.
+///
 /// Tags: [contract,models,numerical]
 #[test]
 fn test_summer_differential() {
@@ -531,4 +548,58 @@ fn test_summer_differential() {
     assert_eq!(data[0], (2, 2, 1.0)); // output
     assert_eq!(data[1], (2, 0, -1.0)); // -1*in1
     assert_eq!(data[2], (2, 1, 1.0)); // -(-1)*in2 = +1*in2
+}
+
+/// [SerdeSummer] processing creates a summer with all inputs
+///
+/// **Given** a SerdeSummer with inputs [in1, in2], output out, gains [2, 3]
+/// **When** it is processed into an element
+/// **Then** the summer has two inputs with those gains and three variables
+///
+/// **Characterization**
+/// - Coverage test for the serde conversion; exact counts and gains.
+#[test]
+fn test_serde_summer_process() {
+    use crate::frontends::serde::ProcessSerdeElement;
+    let serde_summer = crate::models::summer::serde::SerdeSummer {
+        name: "SUM1".to_string(),
+        inputs: vec!["in1".to_string(), "in2".to_string()],
+        output: "out".to_string(),
+        gains: Some(vec![2.0, 3.0]),
+    };
+    let mut variables = Vec::new();
+    let mut var_map = std::collections::HashMap::new();
+    let element = serde_summer.process(&mut variables, &mut var_map);
+    match element {
+        Element::Summer(summer) => {
+            assert_eq!(summer.num_inputs(), 2);
+            assert_eq!(summer.gains(), &[2.0, 3.0]);
+        }
+        other => panic!("expected summer, got {other:?}"),
+    }
+    assert_eq!(variables.len(), 3);
+}
+
+/// [SummerBundle] the input list is returned as stored
+///
+/// **Given** a summer with two named input variables
+/// **When** `inputs` is queried
+/// **Then** both variables come back in order
+///
+/// **Mutation coverage**
+/// - `src/models/summer/mod.rs` - `SummerBundle::inputs`
+///   (kills the `Vec::leak(Vec::new())` FnValue replacement)
+#[test]
+fn test_summer_inputs_accessor() {
+    use crate::models::Unit;
+
+    let inputs = vec![
+        Variable::new("in1".into(), Unit::Volt, 0),
+        Variable::new("in2".into(), Unit::Volt, 1),
+    ];
+    let summer = SummerBundle::new("SUM1".into(), inputs, None, None);
+    let stored = summer.inputs();
+    assert_eq!(stored.len(), 2);
+    assert_eq!(stored[0].name().as_ref(), "in1");
+    assert_eq!(stored[1].name().as_ref(), "in2");
 }

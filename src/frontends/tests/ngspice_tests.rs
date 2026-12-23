@@ -18,6 +18,7 @@ fn parse(code: &str) -> Simulation {
 ///
 /// **Characterization**
 /// - Catches a parser that keeps the title line as an element; count oracle.
+///
 /// Tags: [contract,frontend,boundary]
 #[test]
 fn test_ngspice_first_line_is_title() {
@@ -47,6 +48,7 @@ fn test_ngspice_first_line_is_title() {
 ///
 /// **Characterization**
 /// - Catches `;`/`$` comments not stripped; count oracle only.
+///
 /// Tags: [contract,frontend,boundary]
 #[test]
 fn test_ngspice_inline_comments() {
@@ -72,6 +74,7 @@ fn test_ngspice_inline_comments() {
 ///
 /// **Characterization**
 /// - Catches a dropped `+` continuation; count oracle, not the merged text.
+///
 /// Tags: [contract,frontend,boundary]
 #[test]
 fn test_ngspice_continuation_lines() {
@@ -97,6 +100,7 @@ fn test_ngspice_continuation_lines() {
 ///
 /// **Characterization**
 /// - Catches skipped `{param}` substitution; asserts the resolved 2k value.
+///
 /// Tags: [contract,frontend,numerical]
 #[test]
 fn test_ngspice_param_substitution() {
@@ -122,6 +126,7 @@ fn test_ngspice_param_substitution() {
 /// **Characterization**
 /// - Catches an undefined `{name}` silently becoming a wrong circuit;
 ///   asserts is_err only.
+///
 /// Tags: [contract,frontend,boundary]
 #[test]
 fn test_ngspice_unresolved_expression_is_error() {
@@ -141,6 +146,7 @@ fn test_ngspice_unresolved_expression_is_error() {
 ///
 /// **Characterization**
 /// - Catches dropped control analyses; exact command variants.
+///
 /// Tags: [contract,frontend,boundary]
 #[test]
 fn test_ngspice_control_block() {
@@ -168,6 +174,7 @@ fn test_ngspice_control_block() {
 /// **Characterization**
 /// - Catches wrong AC sweep or DC parameters from control commands; exact
 ///   values.
+///
 /// Tags: [contract,frontend,numerical]
 #[test]
 fn test_ngspice_control_ac_dc() {
@@ -204,6 +211,7 @@ fn test_ngspice_control_ac_dc() {
 /// **Characterization**
 /// - Catches wrong points-per-decade/octave semantics; exact step counts
 ///   over the span.
+///
 /// Tags: [contract,frontend,numerical]
 #[test]
 fn test_ngspice_ac_points_per_decade() {
@@ -230,6 +238,7 @@ fn test_ngspice_ac_points_per_decade() {
 ///
 /// **Characterization**
 /// - Catches duplicated analyses when `.op` appears twice; count oracle.
+///
 /// Tags: [invariant,frontend,boundary]
 #[test]
 fn test_ngspice_control_deduplicates() {
@@ -259,6 +268,7 @@ fn test_ngspice_control_deduplicates() {
 /// **Characterization**
 /// - Catches dropped or mis-mapped options; asserts each mapped value and
 ///   that unsupported keys are dropped (total length 3).
+///
 /// Tags: [contract,frontend,boundary]
 #[test]
 fn test_ngspice_options() {
@@ -288,6 +298,7 @@ fn test_ngspice_options() {
 /// **Characterization**
 /// - Catches the bare-flag branch or flag interpretation being wrong;
 ///   asserts enabled and disabled forms.
+///
 /// Tags: [contract,frontend,boundary]
 #[test]
 fn test_ngspice_options_autotune() {
@@ -326,6 +337,7 @@ fn test_ngspice_options_autotune() {
 ///
 /// **Characterization**
 /// - Catches `method=gear` not mapping to BDF2; exact option variant.
+///
 /// Tags: [contract,frontend,boundary]
 #[test]
 fn test_ngspice_options_method() {
@@ -352,6 +364,7 @@ fn test_ngspice_options_method() {
 ///
 /// **Characterization**
 /// - Catches `.end` being ignored; count oracle on elements.
+///
 /// Tags: [contract,frontend,boundary]
 #[test]
 fn test_ngspice_end_terminates() {
@@ -374,6 +387,7 @@ fn test_ngspice_end_terminates() {
 /// **Characterization**
 /// - Catches unsupported directives failing the deck; asserts elements
 ///   and the op command survive.
+///
 /// Tags: [contract,frontend,boundary]
 #[test]
 fn test_ngspice_unsupported_directives_skipped() {
@@ -393,6 +407,7 @@ fn test_ngspice_unsupported_directives_skipped() {
 /// **Characterization**
 /// - Catches a lenient ngspice MOSFET parse; asserts the error text names
 ///   the device and the model.
+///
 /// Tags: [regression,frontend,boundary]
 #[test]
 fn test_ngspice_mosfet_requires_model() {

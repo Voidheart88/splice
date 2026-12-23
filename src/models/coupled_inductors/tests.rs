@@ -49,6 +49,7 @@ fn create_test_coupled(name: &str, inductor1: &str, inductor2: &str, coupling: N
 ///
 /// **Characterization**
 /// - Constructor getters: name, inductor refs, coupling; mutual starts at zero.
+///
 /// Tags: [contract,models]
 #[test]
 fn test_new_coupled_inductors() {
@@ -72,6 +73,7 @@ fn test_new_coupled_inductors() {
 ///
 /// **Characterization**
 /// - M = k*sqrt(L1*L2) checked against an independently computed product.
+///
 /// Tags: [contract,models,numerical]
 #[test]
 fn test_calculate_mutual_inductance() {
@@ -96,6 +98,7 @@ fn test_calculate_mutual_inductance() {
 ///
 /// **Characterization**
 /// - All four node indices are stored exactly.
+///
 /// Tags: [contract,models]
 #[test]
 fn test_set_node_indices() {
@@ -121,6 +124,7 @@ fn test_set_node_indices() {
 ///
 /// **Characterization**
 /// - Previous currents round-trip through the setter/getter.
+///
 /// Tags: [contract,models]
 #[test]
 fn test_update_previous_currents() {
@@ -145,6 +149,7 @@ fn test_update_previous_currents() {
 ///
 /// **Characterization**
 /// - No node indices means no stamp indices; boundary case.
+///
 /// Tags: [contract,models,boundary]
 #[test]
 fn test_get_stamp_indices_no_indices() {
@@ -165,6 +170,7 @@ fn test_get_stamp_indices_no_indices() {
 ///
 /// **Characterization**
 /// - With indices the stamp set has the full 16 entries (2x2 blocks).
+///
 /// Tags: [contract,models]
 #[test]
 fn test_get_stamp_indices_with_indices() {
@@ -192,6 +198,7 @@ fn test_get_stamp_indices_with_indices() {
 ///
 /// **Characterization**
 /// - Without indices the transient stamp is empty.
+///
 /// Tags: [contract,models,boundary]
 #[test]
 fn test_get_time_variant_triples_no_indices() {
@@ -214,6 +221,7 @@ fn test_get_time_variant_triples_no_indices() {
 ///
 /// **Characterization**
 /// - Without indices the AC stamp is empty.
+///
 /// Tags: [contract,models,boundary]
 #[test]
 fn test_get_ac_triples_no_indices() {
@@ -236,6 +244,7 @@ fn test_get_ac_triples_no_indices() {
 ///
 /// **Characterization**
 /// - Coupling factor > 1 must produce an explicit validation error.
+///
 /// Tags: [contract,models,boundary]
 #[test]
 fn test_setup_coupled_inductors_validation() {
@@ -262,6 +271,7 @@ fn test_setup_coupled_inductors_validation() {
 ///
 /// **Characterization**
 /// - A reference to a missing inductor must be reported.
+///
 /// Tags: [contract,models,boundary]
 #[test]
 fn test_setup_coupled_inductors_missing_inductors() {
@@ -287,6 +297,7 @@ fn test_setup_coupled_inductors_missing_inductors() {
 ///
 /// **Characterization**
 /// - Self-coupling must be rejected with a specific message.
+///
 /// Tags: [contract,models,boundary]
 #[test]
 fn test_setup_coupled_inductors_self_coupling() {
@@ -312,6 +323,7 @@ fn test_setup_coupled_inductors_self_coupling() {
 ///
 /// **Characterization**
 /// - Valid setup returns no errors and wires all node indices.
+///
 /// Tags: [contract,models]
 #[test]
 fn test_setup_coupled_inductors_successful() {
@@ -347,6 +359,7 @@ fn test_setup_coupled_inductors_successful() {
 ///
 /// **Characterization**
 /// - Checks only the entry counts (16/16/16), not values; a wrong-but-sized stamp passes.
+///
 /// Tags: [contract,models,fragile]
 #[test]
 fn test_coupled_inductors_mna_contributions() {
@@ -403,6 +416,12 @@ fn assert_close(got: f64, want: f64, what: &str) {
 /// - `src/models/coupled_inductors/reactive.rs` - `determinant`,
 ///   `conductance_matrix`, `stamp_conductance_block`
 ///   (kills the arithmetic replacements and the sign deletions)
+///
+/// **Characterization**
+/// - Catches wrong coupled-inductor transient blocks; independent
+///   (dt/K)*[[L2,-M],[-M,L1]] oracle with tolerance.
+///
+/// Tags: [contract,models,numerical]
 #[test]
 fn test_coupled_transient_triples_exact() {
     let bundle = coupled(2e-3, 4e-3, 1e-3);
@@ -447,6 +466,11 @@ fn test_coupled_transient_triples_exact() {
 ///   `CoupledInductorsBundle::get_ac_triples`
 ///   (kills the arithmetic replacements and the sign deletions in both
 ///   blocks)
+///
+/// **Characterization**
+/// - Catches wrong AC admittance blocks; independent -j/(wK) oracle.
+///
+/// Tags: [contract,models,numerical]
 #[test]
 fn test_coupled_ac_triples_exact() {
     let bundle = coupled(2e-3, 4e-3, 1e-3);
@@ -497,6 +521,12 @@ fn test_coupled_ac_triples_exact() {
 ///   `CoupledInductorsBundle::get_pairs`
 ///   (kills the arithmetic replacements in the trapezoidal voltage terms and
 ///   the sign deletions)
+///
+/// **Characterization**
+/// - Catches wrong trapezoidal history terms or signs; independent
+///   companion-current formula.
+///
+/// Tags: [contract,models,numerical]
 #[test]
 fn test_coupled_pairs_exact() {
     let mut bundle = coupled(2e-3, 4e-3, 1e-3);
@@ -532,6 +562,11 @@ fn test_coupled_pairs_exact() {
 /// - `src/models/coupled_inductors/reactive.rs` -
 ///   `CoupledInductorsBundle::get_pairs`
 ///   (kills the single-node arm sign deletions)
+///
+/// **Characterization**
+/// - Catches wrong single-node stamping; exact pair array.
+///
+/// Tags: [invariant,models,boundary]
 #[test]
 fn test_coupled_pairs_partial_connection() {
     let mut bundle = coupled(2e-3, 4e-3, 1e-3);
@@ -559,6 +594,12 @@ fn test_coupled_pairs_partial_connection() {
 /// - `src/models/coupled_inductors/reactive.rs` -
 ///   `CoupledInductorsBundle::get_ac_triples`
 ///   (kills `freq < 0` -> `==`/`<=` and both `||` -> `&&` guards)
+///
+/// **Characterization**
+/// - Catches stamps produced for negative/zero frequency or a singular
+///   coupling; guards in all companion paths.
+///
+/// Tags: [invariant,models,boundary]
 #[test]
 fn test_coupled_ac_degenerate_is_empty() {
     let bundle = coupled(2e-3, 4e-3, 1e-3);

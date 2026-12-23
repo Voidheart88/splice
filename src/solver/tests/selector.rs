@@ -12,6 +12,7 @@ use crate::solver::SolverSelector;
 /// **Characterization**
 /// - Catches changed recommendation strings; exact equality for three
 ///   sizes, but not at the class boundaries (see the boundaries test).
+///
 /// Tags: [contract,selector,boundary]
 #[test]
 fn test_solver_recommendation() {
@@ -41,6 +42,7 @@ fn test_solver_recommendation() {
 /// **Characterization**
 /// - Catches a solver flip on a chain pattern; the oracle is the
 ///   measured heuristic choice, so it is coupled to the thresholds.
+///
 /// Tags: [contract,selector,fragile]
 #[test]
 fn test_choose_chain_selects_splice() {
@@ -66,6 +68,7 @@ fn test_choose_chain_selects_splice() {
 ///
 /// **Characterization**
 /// - Catches a solver flip on a dense pattern; heuristic-coupled.
+///
 /// Tags: [contract,selector,fragile]
 #[test]
 fn test_choose_dense_selects_klu() {
@@ -84,6 +87,7 @@ fn test_choose_dense_selects_klu() {
 ///
 /// **Characterization**
 /// - Catches a solver flip on a 2D mesh; heuristic-coupled.
+///
 /// Tags: [contract,selector,fragile]
 #[test]
 fn test_choose_mesh_selects_klu() {
@@ -118,6 +122,7 @@ fn test_choose_mesh_selects_klu() {
 /// **Characterization**
 /// - Weak oracle: accepts either solver variant, so it only proves the
 ///   circuit pattern resolves to something concrete.
+///
 /// Tags: [integration,selector,fragile]
 #[test]
 fn test_for_simulation_reads_the_pattern() {
@@ -149,6 +154,7 @@ fn test_for_simulation_reads_the_pattern() {
 /// **Characterization**
 /// - Catches an off-by-one in the size classes; exact values at 9/10 and
 ///   99/100.
+///
 /// Tags: [contract,selector,boundary]
 #[test]
 fn test_solver_recommendation_boundaries() {

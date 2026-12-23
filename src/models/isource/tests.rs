@@ -16,6 +16,7 @@ fn create_variable(name: &str, unit: Unit, idx: usize) -> Variable {
 ///
 /// **Characterization**
 /// - Catches wrong constructor fields; asserts name, value and pair count.
+///
 /// Tags: [contract,models,boundary]
 #[test]
 fn test_new_isource_bundle() {
@@ -46,6 +47,7 @@ fn test_new_isource_bundle() {
 /// **Characterization**
 /// - Only the name is asserted - a strict subset of
 ///   test_new_isource_bundle.
+///
 /// Tags: [contract,models,fragile]
 #[test]
 fn test_name() {
@@ -74,6 +76,7 @@ fn test_name() {
 /// **Characterization**
 /// - Catches wrong current direction or node order; asserts the exact
 ///   (-5 at node0, +5 at node1) entries.
+///
 /// Tags: [contract,models,numerical]
 #[test]
 fn test_pairs_with_both_nodes() {
@@ -102,6 +105,7 @@ fn test_pairs_with_both_nodes() {
 ///
 /// **Characterization**
 /// - Count-only oracle for the single-node case; entry content unchecked.
+///
 /// Tags: [invariant,models,boundary]
 #[test]
 fn test_pairs_with_one_node() {
@@ -128,6 +132,7 @@ fn test_pairs_with_one_node() {
 ///
 /// **Characterization**
 /// - Catches a contribution from a floating source; count-0 oracle.
+///
 /// Tags: [invariant,models,boundary]
 #[test]
 fn test_pairs_with_no_nodes() {
@@ -139,4 +144,67 @@ fn test_pairs_with_no_nodes() {
 
     // Then: it contains 0 entries (no contributions)
     assert_eq!(pairs.len(), 0);
+}
+
+/// [ISourceBundle] the single-node pair keeps the KCL sign
+///
+/// **Given** a 5 A source with only node0 connected, then only node1
+/// **When** `pairs` is generated
+/// **Then** node0 gets -5 A and node1 gets +5 A
+///
+/// **Mutation coverage**
+/// - `src/models/isource/constant.rs` - `ISourceBundle::pairs`
+///   (kills the `-` deletion on the node0 arm)
+///
+/// **Characterization**
+/// - Catches a dropped KCL sign on the single-node arms; exact pairs.
+///
+/// Tags: [contract,models,numerical]
+#[test]
+fn test_pairs_single_node_signs() {
+    let node0_only = ISourceBundle::new(
+        Arc::from("I1"),
+        Some(create_variable("n", Unit::Volt, 0)),
+        None,
+        5.0,
+    );
+    assert_eq!(node0_only.pairs().as_slice(), &[(0, -5.0)]);
+
+    let node1_only = ISourceBundle::new(
+        Arc::from("I1"),
+        None,
+        Some(create_variable("n", Unit::Volt, 1)),
+        5.0,
+    );
+    assert_eq!(node1_only.pairs().as_slice(), &[(1, 5.0)]);
+}
+
+/// [SerdeISource] processing creates a current source with both terminals
+///
+/// **Given** a SerdeISource "I1" between "a" and "b" with 5 A
+/// **When** it is processed into an element
+/// **Then** the source carries the name and value, with two variables
+///
+/// **Characterization**
+/// - Coverage test for the serde conversion; exact name/value oracle.
+#[test]
+fn test_serde_isource_process() {
+    use crate::frontends::serde::ProcessSerdeElement;
+    let serde_isource = crate::models::isource::serde::SerdeISource {
+        name: "I1".to_string(),
+        node0: "a".to_string(),
+        node1: "b".to_string(),
+        value: 5.0,
+    };
+    let mut variables = Vec::new();
+    let mut var_map = std::collections::HashMap::new();
+    let element = serde_isource.process(&mut variables, &mut var_map);
+    match element {
+        Element::ISource(source) => {
+            assert_eq!(&*source.name(), "I1");
+            assert_eq!(source.value, 5.0);
+        }
+        other => panic!("expected isource, got {other:?}"),
+    }
+    assert_eq!(variables.len(), 2);
 }

@@ -45,6 +45,7 @@ fn assert_channel(v_ov: f64, v_ds: f64, kp: f64, lambda: f64) {
 /// **Characterization**
 /// - The expected soft-clamp formula is re-implemented in the test, so it
 /// - mirrors production math rather than an external oracle.
+///
 /// Tags: [mirror,models,numerical]
 #[test]
 fn channel_equation_matches_soft_clamp() {
@@ -69,6 +70,7 @@ fn channel_equation_matches_soft_clamp() {
 ///
 /// **Characterization**
 /// - Cutoff tuple is exact, but the forward expectation calls the same channel_equation it composes.
+///
 /// Tags: [mirror,models,boundary]
 #[test]
 fn level1_is_cutoff_at_zero_and_matches_channel() {
@@ -106,6 +108,7 @@ fn level1_is_cutoff_at_zero_and_matches_channel() {
 ///
 /// **Characterization**
 /// - g_mb is hand-computed, but i/gm/gds expectations come from production channel_equation.
+///
 /// Tags: [mirror,models,boundary]
 #[test]
 fn level2_adds_body_transconductance() {
@@ -151,6 +154,7 @@ fn level2_adds_body_transconductance() {
 ///
 /// **Characterization**
 /// - Same composition style: expected channel values call production channel_equation, g_mb is hand-derived.
+///
 /// Tags: [mirror,models,numerical]
 #[test]
 fn level3_applies_mobility_and_velocity_saturation() {
@@ -255,6 +259,7 @@ fn assert_pairs_exact(mos: &Mos0Bundle, eval: &MosEvaluation, previous: [f64; 4]
 /// **Characterization**
 /// - Companion assembly is re-derived in the test using production helpers
 /// - (pnjlim, limited_exp); exact but implementation-coupled.
+///
 /// Tags: [mirror,models,numerical]
 #[test]
 fn pairs_from_assembles_exactly() {

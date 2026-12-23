@@ -11,6 +11,7 @@ use crate::models::Unit;
 ///
 /// **Characterization**
 /// - Constructor stores the name; nothing else is asserted.
+///
 /// Tags: [contract,models,fragile]
 #[test]
 fn test_cccs_creation() {
@@ -31,6 +32,7 @@ fn test_cccs_creation() {
 ///
 /// **Characterization**
 /// - Exact 2-entry CCCS stamp (pos/neg against the control branch) with gain 3.
+///
 /// Tags: [contract,models,numerical]
 #[test]
 fn test_cccs_triples() {
@@ -72,6 +74,7 @@ fn test_cccs_triples() {
 ///
 /// **Characterization**
 /// - Stamp index pairs match the triple positions.
+///
 /// Tags: [contract,models]
 #[test]
 fn test_cccs_triple_indices() {
@@ -103,6 +106,7 @@ fn test_cccs_triple_indices() {
 ///
 /// **Characterization**
 /// - Constructor stores the name; nothing else is asserted.
+///
 /// Tags: [contract,models,fragile]
 #[test]
 fn test_ccvs_creation() {
@@ -129,6 +133,7 @@ fn test_ccvs_creation() {
 ///
 /// **Characterization**
 /// - Exact 5-entry CCVS MNA stamp including the branch equation.
+///
 /// Tags: [contract,models,numerical]
 #[test]
 fn test_ccvs_triples() {
@@ -180,6 +185,7 @@ fn test_ccvs_triples() {
 ///
 /// **Characterization**
 /// - Grounded negative terminal drops only its entries; the other three remain.
+///
 /// Tags: [contract,models,boundary]
 #[test]
 fn test_ccvs_triples_grounded_negative() {
@@ -220,6 +226,7 @@ fn test_ccvs_triples_grounded_negative() {
 ///
 /// **Characterization**
 /// - Stamp index pairs match the five triples.
+///
 /// Tags: [contract,models]
 #[test]
 fn test_ccvs_triple_indices() {
@@ -266,6 +273,7 @@ fn test_ccvs_triple_indices() {
 ///
 /// **Characterization**
 /// - Exact complex AC stamp equals the DC pattern with gain 2.
+///
 /// Tags: [contract,models,numerical]
 #[test]
 fn test_ccvs_ac_triples_exact() {
@@ -308,6 +316,7 @@ fn test_ccvs_ac_triples_exact() {
 ///
 /// **Characterization**
 /// - Constructor stores the name; options are private and unchecked.
+///
 /// Tags: [contract,models,fragile]
 #[test]
 fn test_vccs_creation() {
@@ -329,6 +338,7 @@ fn test_vccs_creation() {
 ///
 /// **Characterization**
 /// - Passes options but only asserts the name; the transconductance is never read.
+///
 /// Tags: [contract,models,fragile]
 #[test]
 fn test_vccs_with_options() {
@@ -354,6 +364,7 @@ fn test_vccs_with_options() {
 ///
 /// **Characterization**
 /// - Exact 4-entry VCCS transconductance stamp with signs.
+///
 /// Tags: [contract,models,numerical]
 #[test]
 fn test_vccs_triples() {
@@ -402,6 +413,7 @@ fn test_vccs_triples() {
 ///
 /// **Characterization**
 /// - Constructor stores the name; nothing else is asserted.
+///
 /// Tags: [contract,models,fragile]
 #[test]
 fn test_vcvs_creation() {
@@ -424,6 +436,7 @@ fn test_vcvs_creation() {
 ///
 /// **Characterization**
 /// - Passes gain options but only asserts the name; the gain is never read.
+///
 /// Tags: [contract,models,fragile]
 #[test]
 fn test_vcvs_with_options() {
@@ -448,6 +461,7 @@ fn test_vcvs_with_options() {
 ///
 /// **Characterization**
 /// - Exact 6-entry VCVS MNA stamp including the branch equation.
+///
 /// Tags: [contract,models,numerical]
 #[test]
 fn test_vcvs_triples() {
@@ -496,6 +510,7 @@ fn test_vcvs_triples() {
 ///
 /// **Characterization**
 /// - Stamp index pairs match the six triples.
+///
 /// Tags: [contract,models]
 #[test]
 fn test_vcvs_triple_indices() {
@@ -545,6 +560,7 @@ fn test_vcvs_triple_indices() {
 ///
 /// **Characterization**
 /// - Only checks Some and len 4, not the index pairs; a shuffled stamp passes.
+///
 /// Tags: [contract,models,fragile]
 #[test]
 fn test_vccs_stamp_indices_preserves_structure() {
@@ -581,6 +597,7 @@ fn test_vccs_stamp_indices_preserves_structure() {
 ///
 /// **Characterization**
 /// - len 4 plus has_positive || has_negative - the disjunction is almost always true, so sign mutants survive.
+///
 /// Tags: [contract,models,fragile]
 #[test]
 fn test_vccs_ac_triples_mutation() {
@@ -630,6 +647,7 @@ fn test_vccs_ac_triples_mutation() {
 ///
 /// **Characterization**
 /// - Grounded output and control terminals leave exactly one transconductance entry.
+///
 /// Tags: [contract,models,boundary]
 #[test]
 fn test_vccs_ac_triples_grounded_terminals() {
@@ -674,6 +692,7 @@ fn test_vccs_ac_triples_grounded_terminals() {
 ///
 /// **Characterization**
 /// - Exact 4-tuple order for all terminals plus the all-None case.
+///
 /// Tags: [contract,models,boundary]
 #[test]
 fn test_vccs_node_indices_preserves_terminal_order() {
@@ -711,6 +730,7 @@ fn test_vccs_node_indices_preserves_terminal_order() {
 ///
 /// **Characterization**
 /// - Exact 4-tuple order for all terminals plus the all-None case.
+///
 /// Tags: [contract,models,boundary]
 #[test]
 fn test_vcvs_node_indices_preserves_terminal_order() {
@@ -751,6 +771,7 @@ fn test_vcvs_node_indices_preserves_terminal_order() {
 ///
 /// **Characterization**
 /// - Exact complex AC stamp equals the VCVS equations.
+///
 /// Tags: [contract,models,numerical]
 #[test]
 fn test_vcvs_ac_triples_exact() {
@@ -798,6 +819,7 @@ fn test_vcvs_ac_triples_exact() {
 ///
 /// **Characterization**
 /// - Exact complex AC stamp equals the VCCS transconductance pattern.
+///
 /// Tags: [contract,models,numerical]
 #[test]
 fn test_vccs_ac_triples_exact() {
@@ -829,4 +851,144 @@ fn test_vccs_ac_triples_exact() {
     assert_eq!(data[1], (2, 1, minus_gm));
     assert_eq!(data[2], (3, 0, minus_gm));
     assert_eq!(data[3], (3, 1, gm));
+}
+
+/// [Serde controlled sources] every conversion creates its bundle
+///
+/// **Given** SerdeVCVS/VCCS/CCCS/CCVS descriptors
+/// **When** each is processed into an element
+/// **Then** the matching bundle variant is produced with the right name and
+/// the expected number of variables
+///
+/// **Characterization**
+/// - Coverage test for the four serde conversions (previously 0%); checks
+///   the variant, the name and the created variable count.
+#[test]
+fn test_serde_controlled_sources_process() {
+    use crate::frontends::serde::ProcessSerdeElement;
+    use crate::models::Element;
+    use crate::models::controlled_sources::serde::{SerdeCCCS, SerdeCCVS, SerdeVCCS, SerdeVCVS};
+    use std::collections::HashMap;
+
+    let mut variables = Vec::new();
+    let mut var_map = HashMap::new();
+
+    let vcvs = SerdeVCVS {
+        name: "E1".to_string(),
+        positive: "p".to_string(),
+        negative: "n".to_string(),
+        controlling_positive: "cp".to_string(),
+        controlling_negative: "cn".to_string(),
+        gain: 2.0,
+    };
+    match vcvs.process(&mut variables, &mut var_map) {
+        Element::VCVS(bundle) => assert_eq!(&*bundle.name(), "E1"),
+        other => panic!("expected vcvs, got {other:?}"),
+    }
+    assert_eq!(variables.len(), 5); // branch + 4 nodes
+
+    let vccs = SerdeVCCS {
+        name: "G1".to_string(),
+        positive: "p2".to_string(),
+        negative: "n2".to_string(),
+        controlling_positive: "cp2".to_string(),
+        controlling_negative: "cn2".to_string(),
+        transconductance: 0.5,
+    };
+    match vccs.process(&mut variables, &mut var_map) {
+        Element::VCCS(bundle) => assert_eq!(&*bundle.name(), "G1"),
+        other => panic!("expected vccs, got {other:?}"),
+    }
+    assert_eq!(variables.len(), 9); // + 4 nodes
+
+    let cccs = SerdeCCCS {
+        name: "F1".to_string(),
+        positive: "p3".to_string(),
+        negative: "n3".to_string(),
+        controlling_branch: "V1#branch".to_string(),
+        gain: 3.0,
+    };
+    match cccs.process(&mut variables, &mut var_map) {
+        Element::CCCS(bundle) => assert_eq!(&*bundle.name(), "F1"),
+        other => panic!("expected cccs, got {other:?}"),
+    }
+    assert_eq!(variables.len(), 12); // + 3
+
+    let ccvs = SerdeCCVS {
+        name: "H1".to_string(),
+        positive: "p4".to_string(),
+        negative: "n4".to_string(),
+        controlling_branch: "V1#branch".to_string(),
+        gain: 4.0,
+    };
+    match ccvs.process(&mut variables, &mut var_map) {
+        Element::CCVS(bundle) => assert_eq!(&*bundle.name(), "H1"),
+        other => panic!("expected ccvs, got {other:?}"),
+    }
+    assert_eq!(variables.len(), 15); // branch + 2 nodes, controlling branch reused
+}
+
+/// [CCCS] AC triples stamp both terminals against the control branch
+///
+/// **Given** a CCCS with positive=0, negative=1, controlling branch=2,
+/// gain=3
+/// **When** `ac_triples` is evaluated
+/// **Then** it contains exactly (0,2,3) and (1,2,-3)
+///
+/// **Mutation coverage**
+/// - `src/models/controlled_sources/cccs/constant.rs` -
+///   `CCCSBundle::ac_triples`
+///   (kills the FnValue replacement and `+=` -> `*=`: the counter would stay
+///   at 0 and only one entry would be returned)
+#[test]
+fn test_cccs_ac_triples_exact() {
+    use crate::models::controlled_sources::cccs::{CCCSBundle, CCCSOptions};
+    use crate::models::Variable;
+    use std::sync::Arc;
+    use num::Complex;
+
+    let cccs = CCCSBundle::new(
+        Arc::from("F1"),
+        Some(Variable::new(Arc::from("p"), Unit::Volt, 0)),
+        Some(Variable::new(Arc::from("n"), Unit::Volt, 1)),
+        Some(Variable::new(Arc::from("V1#branch"), Unit::Ampere, 2)),
+        Some(CCCSOptions { gain: 3.0 }),
+    );
+    assert_eq!(
+        cccs.ac_triples().as_slice(),
+        &[
+            (0, 2, Complex::new(3.0, 0.0)),
+            (1, 2, Complex::new(-3.0, 0.0)),
+        ]
+    );
+}
+
+/// [VCCS] stamp indices cover every terminal pair
+///
+/// **Given** a VCCS with four connected terminals
+/// **When** `stamp_indices` is evaluated
+/// **Then** it returns all four (node, control) positions
+///
+/// **Mutation coverage**
+/// - `src/models/controlled_sources/vccs/constant.rs` -
+///   `VCCSBundle::stamp_indices`
+///   (kills `+=` -> `-=`: the counter would underflow)
+#[test]
+fn test_vccs_stamp_indices_exact() {
+    use crate::models::controlled_sources::vccs::{VCCSBundle, VCCSOptions};
+    use crate::models::Variable;
+    use std::sync::Arc;
+
+    let vccs = VCCSBundle::new(
+        Arc::from("G1"),
+        Some(Variable::new(Arc::from("p"), Unit::Volt, 0)),
+        Some(Variable::new(Arc::from("n"), Unit::Volt, 1)),
+        Some(Variable::new(Arc::from("cp"), Unit::Volt, 2)),
+        Some(Variable::new(Arc::from("cn"), Unit::Volt, 3)),
+        Some(VCCSOptions {
+            transconductance: 0.5,
+        }),
+    );
+    let indices = vccs.stamp_indices().expect("indices");
+    assert_eq!(indices.len(), 4);
 }

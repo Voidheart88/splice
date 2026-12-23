@@ -20,6 +20,7 @@ use std::sync::Arc;
 ///
 /// **Characterization**
 /// - Constructor: name and gate/drain/source indices.
+///
 /// Tags: [contract,models]
 #[test]
 fn test_mosfet_creation() {
@@ -56,6 +57,7 @@ fn test_mosfet_creation() {
 ///
 /// **Characterization**
 /// - Calls Mos0Options::default() and asserts nothing - cannot fail unless it panics.
+///
 /// Tags: [tautology,models]
 #[test]
 fn test_mosfet_default_options() {
@@ -80,6 +82,7 @@ fn test_mosfet_default_options() {
 ///
 /// **Characterization**
 /// - Only the name is asserted; options passed in are never read back.
+///
 /// Tags: [contract,models,fragile]
 #[test]
 fn test_mosfet_custom_options() {
@@ -110,6 +113,7 @@ fn test_mosfet_custom_options() {
 ///
 /// **Characterization**
 /// - At zero bias every stamped conductance must stay below 1e-4; a loose bound, not an exact value.
+///
 /// Tags: [contract,models,numerical]
 #[test]
 fn test_mosfet_triples_basic() {
@@ -155,6 +159,7 @@ fn test_mosfet_triples_basic() {
 ///
 /// **Characterization**
 /// - At zero bias every RHS current must stay below 1e-4; loose bound.
+///
 /// Tags: [contract,models,numerical]
 #[test]
 fn test_mosfet_pairs_basic() {
@@ -200,6 +205,7 @@ fn test_mosfet_pairs_basic() {
 ///
 /// **Characterization**
 /// - Above threshold: KCL sums to zero and the channel conducts.
+///
 /// Tags: [invariant,models,numerical]
 #[test]
 fn test_mosfet_above_threshold() {
@@ -278,6 +284,7 @@ fn test_mosfet_above_threshold() {
 ///
 /// **Characterization**
 /// - Only checks stamp_indices().is_some(); contents are never asserted.
+///
 /// Tags: [contract,models,fragile]
 #[test]
 fn test_mosfet_stamp_indices() {
@@ -316,6 +323,7 @@ fn test_mosfet_stamp_indices() {
 ///
 /// **Characterization**
 /// - Partial connection: missing drain reports None and at least one current is non-zero.
+///
 /// Tags: [contract,models,boundary]
 #[test]
 fn test_mosfet_partial_connections() {
@@ -360,6 +368,7 @@ fn test_mosfet_partial_connections() {
 ///
 /// **Characterization**
 /// - Extreme negative gate: all currents must be finite (no NaN/inf).
+///
 /// Tags: [invariant,models,numerical]
 #[test]
 fn test_mosfet_numerical_stability() {
@@ -400,6 +409,7 @@ fn test_mosfet_numerical_stability() {
 ///
 /// **Characterization**
 /// - Saturation bias: significant drain current and KCL.
+///
 /// Tags: [invariant,models,numerical]
 #[test]
 fn test_mosfet_saturation_region() {
@@ -466,6 +476,7 @@ fn test_mosfet_saturation_region() {
 ///
 /// **Characterization**
 /// - Linear-region bias: significant drain current and KCL.
+///
 /// Tags: [invariant,models,numerical]
 #[test]
 fn test_mosfet_linear_region() {
@@ -531,6 +542,7 @@ fn test_mosfet_linear_region() {
 ///
 /// **Characterization**
 /// - Subthreshold: drain current stays below 1e-4.
+///
 /// Tags: [contract,models,numerical]
 #[test]
 fn test_mosfet_subthreshold() {
@@ -582,6 +594,7 @@ fn test_mosfet_subthreshold() {
 ///
 /// **Characterization**
 /// - Despite the name it only checks KCL in both configurations, not current symmetry.
+///
 /// Tags: [invariant,models,fragile]
 #[test]
 fn test_mosfet_symmetry() {
@@ -669,6 +682,7 @@ fn test_mosfet_symmetry() {
 ///
 /// **Characterization**
 /// - Exact jwC susceptance entries including the accumulated gate diagonal.
+///
 /// Tags: [contract,models,numerical]
 #[test]
 fn test_mos0_ac_susceptance_triples() {
@@ -718,6 +732,7 @@ fn test_mos0_ac_susceptance_triples() {
 /// **Characterization**
 /// - TRAN adds exactly 4 triples and 2 history pairs; expected values
 /// - reuse production coefficient helpers.
+///
 /// Tags: [contract,models,numerical]
 #[test]
 fn test_mos0_capacitance_companion_only_in_transient() {
@@ -777,6 +792,7 @@ fn test_mos0_capacitance_companion_only_in_transient() {
 ///
 /// **Characterization**
 /// - Strong oracle: analytic MOS Jacobian vs central differences at 3 bias points incl. PMOS.
+///
 /// Tags: [invariant,models,numerical]
 #[test]
 fn test_mos0_jacobian_matches_numeric_derivative() {
@@ -876,6 +892,7 @@ fn check_mos_jacobian(mos: &Mos0Bundle, x: [Numeric; 4]) {
 ///
 /// **Characterization**
 /// - Meyer split of Cox*W*L in cutoff/triode/saturation; TRAN stamp merely larger than DC.
+///
 /// Tags: [contract,models,numerical]
 #[test]
 fn test_mos0_tox_intrinsic_capacitances() {
@@ -935,6 +952,7 @@ fn test_mos0_tox_intrinsic_capacitances() {
 ///
 /// **Characterization**
 /// - pnjlim must change companion currents for a large step; only difference is checked.
+///
 /// Tags: [invariant,models,boundary]
 #[test]
 fn test_mos0_pnjlim_engages() {
@@ -982,6 +1000,7 @@ fn mos0_with(options: Mos0Options) -> Mos0Bundle {
 ///
 /// **Characterization**
 /// - effective_kp = KP*W/(L-2*LD) checked against the hand formula.
+///
 /// Tags: [contract,models,numerical]
 #[test]
 fn test_mos0_effective_kp_exact() {
@@ -1010,6 +1029,7 @@ fn test_mos0_effective_kp_exact() {
 ///
 /// **Characterization**
 /// - new_full stores all six fields exactly.
+///
 /// Tags: [contract,models]
 #[test]
 fn test_mos0_new_full_stores_fields() {
@@ -1034,6 +1054,7 @@ fn test_mos0_new_full_stores_fields() {
 ///
 /// **Characterization**
 /// - Channel sign is +1 for N and -1 for P.
+///
 /// Tags: [contract,models]
 #[test]
 fn test_channel_sign() {
@@ -1069,6 +1090,7 @@ fn assert_caps_close(got: (f64, f64, f64, f64, f64), want: (f64, f64, f64, f64, 
 ///
 /// **Characterization**
 /// - Meyer-model capacitances across saturation, triode and cutoff against hand values.
+///
 /// Tags: [contract,models,numerical]
 #[test]
 fn test_mos0_capacitances_regions() {
@@ -1135,6 +1157,7 @@ fn test_mos0_capacitances_regions() {
 ///
 /// **Characterization**
 /// - gm/gds/gmb/c_gs against square-law values incl. body effect and weak-inversion fallback.
+///
 /// Tags: [contract,models,numerical]
 #[test]
 fn test_mos0_ac_params_exact() {
@@ -1200,6 +1223,7 @@ fn test_mos0_ac_params_exact() {
 ///
 /// **Characterization**
 /// - model_name set/get and bulk accessor for present and absent bulk.
+///
 /// Tags: [contract,models]
 #[test]
 fn test_mos0_model_name_and_bulk_accessors() {
@@ -1231,6 +1255,7 @@ fn test_mos0_model_name_and_bulk_accessors() {
 ///
 /// **Characterization**
 /// - Junction clamp at 0.9*PB, body-effect threshold and the v_ds region boundaries.
+///
 /// Tags: [contract,models,boundary]
 #[test]
 fn test_mos0_capacitance_boundaries() {
@@ -1285,6 +1310,7 @@ fn test_mos0_capacitance_boundaries() {
 ///
 /// **Characterization**
 /// - gds branches: gm/100 without LAMBDA, lambda*id with it, 1e-6 at v_ds=0.
+///
 /// Tags: [contract,models,boundary]
 #[test]
 fn test_mos0_gds_branches() {
@@ -1325,6 +1351,7 @@ fn test_mos0_gds_branches() {
 ///
 /// **Characterization**
 /// - Exact fallback AC stamp (gm=gds=1e-6) when no AC mode is stored.
+///
 /// Tags: [contract,models,numerical]
 #[test]
 fn test_mos0_ac_triples_fallback() {
@@ -1358,6 +1385,7 @@ fn test_mos0_ac_triples_fallback() {
 ///
 /// **Characterization**
 /// - Triode: c_gs = c_gate/2 and c_bd from the junction formula.
+///
 /// Tags: [contract,models,numerical]
 #[test]
 fn test_mos0_ac_params_triode_junctions() {
@@ -1389,4 +1417,37 @@ fn test_mos0_ac_params_triode_junctions() {
         "c_bd = {} vs {expected_cbd}",
         params.c_bd
     );
+}
+
+/// [SerdeMos0] processing creates a MOSFET with all terminals
+///
+/// **Given** a SerdeMos0 "M1" with gate, drain and source names
+/// **When** it is processed into an element
+/// **Then** the terminals have indices 0, 1, 2 and three variables exist
+///
+/// **Characterization**
+/// - Coverage test for the serde conversion; exact terminal indices.
+#[test]
+fn test_serde_mos0_process() {
+    use crate::models::Element;
+    use crate::frontends::serde::ProcessSerdeElement;
+    let serde_mos = crate::models::mosfet::serde::SerdeMos0 {
+        name: "M1".to_string(),
+        gate: "g".to_string(),
+        drain: "d".to_string(),
+        source: "s".to_string(),
+    };
+    let mut variables = Vec::new();
+    let mut var_map = std::collections::HashMap::new();
+    let element = serde_mos.process(&mut variables, &mut var_map);
+    match element {
+        Element::Mos0(mos) => {
+            assert_eq!(&*mos.name(), "M1");
+            assert_eq!(mos.g_idx(), Some(0));
+            assert_eq!(mos.d_idx(), Some(1));
+            assert_eq!(mos.s_idx(), Some(2));
+        }
+        other => panic!("expected mos0, got {other:?}"),
+    }
+    assert_eq!(variables.len(), 3);
 }

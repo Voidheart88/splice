@@ -35,6 +35,7 @@ fn capacitor() -> Element {
 /// **Characterization**
 /// - Pins the capability table for six element families against literal kinds;
 ///   catches a wrong Nonlinear/Reactive classification per stamp family.
+///
 /// Tags: [contract,models]
 #[test]
 fn test_model_kind_table() {
@@ -94,6 +95,7 @@ fn test_model_kind_table() {
 /// **Characterization**
 /// - Checks both sides of the validation rule: a reactive stamp rejected as
 ///   Linear and accepted as LinearReactive; catches a permissive or inverted check.
+///
 /// Tags: [contract,models,boundary]
 #[test]
 fn test_validate_model_kind_rejects_missing_reactive() {
@@ -124,6 +126,7 @@ fn test_validate_model_kind_rejects_missing_reactive() {
 /// **Characterization**
 /// - End-to-end parse-and-resolve check with a per-element kind vector; assumes
 ///   netlist element order (index 0..3), so it is coupled to frontend ordering.
+///
 /// Tags: [contract,pipeline,fragile]
 #[test]
 fn test_resolution_fills_kinds() {

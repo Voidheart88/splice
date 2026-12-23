@@ -13,6 +13,7 @@ use crate::sim::options::{IntegrationMethodEnum, SimulationOption};
 /// **Characterization**
 /// - Only proves the YAML file deserializes; the discard binding checks
 ///   no field values, so wrong parse results pass. Smoke-level oracle.
+///
 /// Tags: [contract,frontend,fragile]
 #[test]
 fn process_minimal() {
@@ -34,6 +35,7 @@ fn process_minimal() {
 /// **Characterization**
 /// - Same smoke limit as process_minimal: deserialization success only,
 ///   no content assertions on the full fixture.
+///
 /// Tags: [contract,frontend,fragile]
 #[test]
 fn process_full() {
@@ -59,6 +61,7 @@ fn process_full() {
 /// **Characterization**
 /// - Catches a dropped autotune field; the oracle asserts the exact
 ///   produced variant.
+///
 /// Tags: [contract,serde,boundary]
 #[test]
 fn serde_option_autotune() {
@@ -97,6 +100,7 @@ fn integration_option(method: &str) -> SerdeOption {
 /// **Characterization**
 /// - Catches the removed Forward Euler silently mapping to a default;
 ///   the oracle checks the error kind and that the method is named.
+///
 /// Tags: [regression,serde,boundary]
 #[test]
 fn forward_euler_integration_is_rejected() {
@@ -140,6 +144,7 @@ fn assert_integration_alias(name: &str, expected: IntegrationMethodEnum) {
 /// **Characterization**
 /// - Catches a deleted or replaced alias arm; each documented alias is
 ///   asserted against its exact variant.
+///
 /// Tags: [contract,serde,boundary]
 #[test]
 fn integration_method_names_map_to_variants() {

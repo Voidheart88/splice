@@ -278,3 +278,6 @@ fn visit_component(start: usize, reverse: &[Vec<usize>], component: &mut [usize]
         });
     }
 }
+
+#[cfg(test)]
+mod tests;

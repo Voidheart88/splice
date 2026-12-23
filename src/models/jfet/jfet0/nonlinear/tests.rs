@@ -37,6 +37,12 @@ fn assert_close(got: f64, want: f64, what: &str) {
 /// - `src/models/jfet/jfet0/nonlinear.rs` -
 ///   `Jfet0Bundle::channel_current_with_conductances`
 ///   (kills the arithmetic replacements and the region boundary variants)
+///
+/// **Characterization**
+/// - Catches wrong triode/saturation current or conductances; the
+///   oracle recomputes the Shichman-Hodges formulas independently.
+///
+/// Tags: [contract,models,numerical]
 #[test]
 fn channel_current_is_exact() {
     let jfet = jfet_with(JfetOptions::default());
@@ -75,6 +81,11 @@ fn channel_current_is_exact() {
 /// - `src/models/jfet/jfet0/nonlinear.rs` - `Jfet0Bundle::gate_diode_current`,
 ///   `Jfet0Bundle::gate_diode_conductance`
 ///   (kills the arithmetic replacements and the FnValue replacement)
+///
+/// **Characterization**
+/// - Catches wrong gate diode exponential; independent formula oracle.
+///
+/// Tags: [contract,models,numerical]
 #[test]
 fn gate_diode_is_exact() {
     let jfet = jfet_with(JfetOptions {
@@ -102,6 +113,12 @@ fn gate_diode_is_exact() {
 /// - `src/models/jfet/jfet0/nonlinear.rs` - `Jfet0Bundle::pairs_from`
 ///   (kills the arithmetic and sign replacements in the channel and gate
 ///   companion currents)
+///
+/// **Characterization**
+/// - Catches companion-current assembly errors, but the expectation is
+///   re-derived with production helpers (implementation-coupled).
+///
+/// Tags: [mirror,models,numerical]
 #[test]
 fn pairs_from_assembles_exactly() {
     let jfet = jfet_with(JfetOptions::default());
@@ -146,6 +163,12 @@ fn pairs_from_assembles_exactly() {
 /// **Mutation coverage**
 /// - `src/models/jfet/jfet0/nonlinear.rs` - `Jfet0Bundle::evaluate_at`
 ///   (kills the `-` arithmetic replacements on the junction voltages)
+///
+/// **Characterization**
+/// - Catches wrong junction voltages or field mixups; expected values
+///   are recomputed with the same production helpers.
+///
+/// Tags: [mirror,models,numerical]
 #[test]
 fn evaluate_at_matches_independent_formula() {
     let jfet = jfet_with(JfetOptions {
@@ -206,6 +229,12 @@ fn evaluate_at_matches_independent_formula() {
 ///   `Jfet0Bundle::drain_source_stamp`,
 ///   `Jfet0Bundle::gate_source_stamp`, `Jfet0Bundle::triples_from`
 ///   (kills every arithmetic replacement and the arm FnValue replacements)
+///
+/// **Characterization**
+/// - Catches a wrong stamp in any terminal configuration; asserts the
+///   full Jacobian rows for all seven arms.
+///
+/// Tags: [contract,models,numerical]
 #[test]
 fn stamp_arms_are_exact() {
     let x_vec = [0.1, 0.4, 0.2];
@@ -307,6 +336,11 @@ fn stamp_arms_are_exact() {
 /// - `src/models/jfet/jfet0/nonlinear.rs` -
 ///   `Jfet0Bundle::channel_current_with_conductances`
 ///   (kills `>` -> `>=`: at v_ds = 0 the triode branch would return zero)
+///
+/// **Characterization**
+/// - Catches a triode branch taken at v_ds = 0; exact saturation tuple.
+///
+/// Tags: [invariant,models,boundary]
 #[test]
 fn zero_v_ds_is_saturation() {
     let jfet = jfet_with(JfetOptions::default());
@@ -330,6 +364,12 @@ fn zero_v_ds_is_saturation() {
 /// - `src/models/jfet/jfet0/nonlinear.rs` - `Jfet0Bundle::small_signal_params`
 ///   (kills the FnValue replacement and `-` -> `+`/`/` on the capacitance
 ///   arguments)
+///
+/// **Characterization**
+/// - Catches dropped fields or wrong capacitance arguments; the
+///   expected evaluation comes from the same production code.
+///
+/// Tags: [mirror,models,numerical]
 #[test]
 fn small_signal_params_fields_are_exact() {
     let jfet = jfet_with(JfetOptions {
@@ -361,6 +401,11 @@ fn small_signal_params_fields_are_exact() {
 /// - `src/models/jfet/jfet0/nonlinear.rs` - `Jfet0Bundle::ac_params`
 ///   (kills the FnValue replacement and the `*`/`/` replacements in
 ///   `KB * temp / ELE_CHRG`)
+///
+/// **Characterization**
+/// - Catches a wrong k*T/q scale; independent vt computation.
+///
+/// Tags: [contract,models,numerical]
 #[test]
 fn ac_params_uses_thermal_voltage() {
     let jfet = jfet_with(JfetOptions::default());

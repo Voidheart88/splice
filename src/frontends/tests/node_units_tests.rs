@@ -9,6 +9,7 @@ use crate::models::Unit;
 ///
 /// **Characterization**
 /// - Catches a dropped .node_units directive; asserts each node's unit.
+///
 /// Tags: [contract,frontend,boundary]
 #[test]
 fn test_node_units_parsing() {
@@ -55,6 +56,7 @@ R1 1 2 100
 ///
 /// **Characterization**
 /// - Catches unit mixups; exact Volt/Volt/Ampere per node.
+///
 /// Tags: [contract,frontend,boundary]
 #[test]
 fn test_node_units_multiple_units() {
@@ -111,6 +113,7 @@ I1 0 3 0.01
 /// **Characterization**
 /// - Catches an unknown unit being accepted; asserts only is_err,
 ///   not the error kind.
+///
 /// Tags: [contract,frontend,fragile]
 #[test]
 fn test_node_units_unknown_unit() {
@@ -137,6 +140,7 @@ V1 0 1 5
 /// **Characterization**
 /// - Catches a non-existent node being accepted silently; asserts
 ///   only is_err, not the error kind.
+///
 /// Tags: [contract,frontend,fragile]
 #[test]
 fn test_node_units_nonexistent_node() {

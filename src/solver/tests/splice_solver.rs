@@ -25,6 +25,7 @@ fn build_csc(n: usize, entries: &[(usize, usize)]) -> (Vec<usize>, Vec<usize>) {
 ///
 /// **Characterization**
 /// - AMD order must be a permutation of 0..n; arrow-matrix pattern.
+///
 /// Tags: [invariant,solver]
 #[test]
 fn amd_ordering_is_valid_permutation() {
@@ -71,6 +72,7 @@ fn amd_ordering_is_valid_permutation() {
 ///
 /// **Characterization**
 /// - The degree-4 hub must not be eliminated first.
+///
 /// Tags: [invariant,solver]
 #[test]
 fn amd_ordering_delays_dense_hub() {
@@ -113,6 +115,7 @@ fn amd_ordering_delays_dense_hub() {
 /// **Characterization**
 /// - Asserts only positive fill and the dense worst-case bound; it never
 /// - compares with natural ordering despite the name.
+///
 /// Tags: [invariant,solver,fragile]
 #[test]
 fn amd_ordering_fill_bound_is_bounded() {
@@ -154,6 +157,7 @@ fn amd_ordering_fill_bound_is_bounded() {
 ///
 /// **Characterization**
 /// - Elimination-tree parents are valid indices greater than the child (acyclic forest).
+///
 /// Tags: [invariant,solver]
 #[test]
 fn elimination_tree_is_well_formed() {
@@ -192,6 +196,7 @@ fn elimination_tree_is_well_formed() {
 ///
 /// **Characterization**
 /// - Only checks the solution length is 3; values are not asserted.
+///
 /// Tags: [contract,solver,fragile]
 #[test]
 fn init_solver() {
@@ -232,6 +237,7 @@ fn init_solver() {
 ///
 /// **Characterization**
 /// - Known 2x2 system solved to [1,1] within 1e-12.
+///
 /// Tags: [contract,solver,numerical]
 #[test]
 fn solve_small() {
@@ -281,6 +287,7 @@ fn solve_small() {
 ///
 /// **Characterization**
 /// - Second known system solved to [2,1] within 1e-12.
+///
 /// Tags: [contract,solver,numerical]
 #[test]
 fn solve_small_2() {
@@ -332,6 +339,7 @@ fn solve_small_2() {
 ///
 /// **Characterization**
 /// - Numeric refactorization with a reused structure must equal a fresh full factorization.
+///
 /// Tags: [invariant,solver,numerical]
 #[test]
 fn refactorizes_with_reused_structure() {
@@ -401,6 +409,7 @@ fn refactorizes_with_reused_structure() {
 /// **Characterization**
 /// - Zero reused pivot must fall back to full pivoting and still solve [3,2];
 /// - a third solve reuses the rebuilt structure.
+///
 /// Tags: [contract,solver,numerical]
 #[test]
 fn refactor_falls_back_when_reused_pivot_fails() {
@@ -450,6 +459,7 @@ fn refactor_falls_back_when_reused_pivot_fails() {
 ///
 /// **Characterization**
 /// - Singular inconsistent system: accepts an error or non-finite values, rejects a finite bogus answer.
+///
 /// Tags: [contract,solver,boundary]
 #[test]
 fn solve_no_solution() {
@@ -495,6 +505,7 @@ fn solve_no_solution() {
 ///
 /// **Characterization**
 /// - Re-solving identical inputs reproduces the same solution.
+///
 /// Tags: [invariant,solver]
 #[test]
 fn insert_after_solve() {
@@ -537,6 +548,7 @@ fn insert_after_solve() {
 ///
 /// **Characterization**
 /// - Duplicate insert at (0,0) accumulates and changes the solution.
+///
 /// Tags: [contract,solver,numerical]
 #[test]
 fn insert_after_solve2() {
@@ -580,6 +592,7 @@ fn insert_after_solve2() {
 ///
 /// **Characterization**
 /// - Modify then restore: the third solution equals the first.
+///
 /// Tags: [invariant,solver]
 #[test]
 fn insert_after_solve3() {
@@ -634,6 +647,7 @@ fn insert_after_solve3() {
 ///
 /// **Characterization**
 /// - Random 10x10 system checked against the known x_true within abs/rel tolerances.
+///
 /// Tags: [contract,solver,numerical]
 #[test]
 pub fn splice_solve() {
@@ -700,6 +714,7 @@ pub fn splice_solve() {
 ///
 /// **Characterization**
 /// - After reset it only checks the solve length; the values are never asserted.
+///
 /// Tags: [contract,solver,fragile]
 #[test]
 fn test_splice_solver_reset_clears_matrix() {
@@ -736,6 +751,7 @@ fn test_splice_solver_reset_clears_matrix() {
 ///
 /// **Characterization**
 /// - Identity then 3x identity: both solutions exact, verifying state reset.
+///
 /// Tags: [contract,solver,numerical]
 #[test]
 fn splice_solver_resets() {
@@ -775,6 +791,7 @@ fn splice_solver_resets() {
 ///
 /// **Characterization**
 /// - Complex solve with zero imaginary parts returns [1,1] exactly.
+///
 /// Tags: [contract,solver,numerical]
 #[test]
 fn solve_complex_small_wo_imag() {
@@ -820,6 +837,7 @@ fn solve_complex_small_wo_imag() {
 ///
 /// **Characterization**
 /// - Complex solve with imaginary parts returns [0, 1-i] exactly.
+///
 /// Tags: [contract,solver,numerical]
 #[test]
 fn solve_complex_small_with_imag() {
@@ -864,6 +882,7 @@ fn solve_complex_small_with_imag() {
 ///
 /// **Characterization**
 /// - Complex identity then 3x identity: exact reset behavior.
+///
 /// Tags: [contract,solver,numerical]
 #[test]
 fn splice_solver_cplx_resets() {
@@ -921,6 +940,7 @@ fn splice_solver_cplx_resets() {
 ///
 /// **Characterization**
 /// - Ill-conditioned system: relative error below 1e-20 proves refinement ran; raw solve is 9.44e-16.
+///
 /// Tags: [invariant,solver,numerical]
 #[test]
 fn refinement_improves_an_ill_conditioned_solve() {
@@ -978,6 +998,7 @@ fn refinement_improves_an_ill_conditioned_solve() {
 ///
 /// **Characterization**
 /// - After clear/reset, solve must error or return zeros; a re-stamped system then solves to [1,1].
+///
 /// Tags: [contract,solver,boundary]
 #[test]
 fn test_splice_solver_clear_values_and_reset() {

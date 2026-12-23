@@ -213,3 +213,6 @@ fn column_etree(n: usize, columns: &[Vec<usize>]) -> Vec<usize> {
         })
         .collect()
 }
+
+#[cfg(test)]
+mod tests;

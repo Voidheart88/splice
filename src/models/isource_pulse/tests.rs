@@ -13,6 +13,7 @@ use super::*;
 ///
 /// **Characterization**
 /// - Only the name is asserted; pulse parameters are unchecked.
+///
 /// Tags: [contract,models,fragile]
 #[test]
 fn test_isource_pulse_creation() {
@@ -43,6 +44,7 @@ fn test_isource_pulse_creation() {
 ///
 /// **Characterization**
 /// - Catches wrong DC KCL entries; exact (-2, +2) oracle.
+///
 /// Tags: [contract,models,numerical]
 #[test]
 fn test_isource_pulse_pairs() {
@@ -82,6 +84,7 @@ fn test_isource_pulse_pairs() {
 ///
 /// **Characterization**
 /// - Catches a wrong pre-delay value; probes three times below delay.
+///
 /// Tags: [contract,models,boundary]
 #[test]
 fn test_isource_pulse_before_delay() {
@@ -111,6 +114,7 @@ fn test_isource_pulse_before_delay() {
 ///
 /// **Characterization**
 /// - Catches a wrong rise interpolation; exact mid-rise and end values.
+///
 /// Tags: [contract,models,numerical]
 #[test]
 fn test_isource_pulse_during_rise() {
@@ -142,6 +146,7 @@ fn test_isource_pulse_during_rise() {
 ///
 /// **Characterization**
 /// - Catches a wrong flat-top value; probes the plateau incl. its end.
+///
 /// Tags: [contract,models,boundary]
 #[test]
 fn test_isource_pulse_during_pulse() {
@@ -173,6 +178,7 @@ fn test_isource_pulse_during_pulse() {
 ///
 /// **Characterization**
 /// - Catches a wrong fall interpolation; exact mid-fall and end values.
+///
 /// Tags: [contract,models,numerical]
 #[test]
 fn test_isource_pulse_during_fall() {
@@ -205,6 +211,7 @@ fn test_isource_pulse_during_fall() {
 ///
 /// **Characterization**
 /// - Catches a pulse that does not return to the initial value.
+///
 /// Tags: [contract,models,boundary]
 #[test]
 fn test_isource_pulse_after_pulse() {
@@ -233,6 +240,7 @@ fn test_isource_pulse_after_pulse() {
 ///
 /// **Characterization**
 /// - Catches a wrong period wrap; probes three consecutive periods.
+///
 /// Tags: [contract,models,boundary]
 #[test]
 fn test_isource_pulse_periodic() {
@@ -270,6 +278,7 @@ fn test_isource_pulse_periodic() {
 ///
 /// **Characterization**
 /// - Catches off-by-one boundaries for a square wave (zero rise/fall).
+///
 /// Tags: [contract,models,boundary]
 #[test]
 fn test_isource_pulse_zero_rise_fall() {
@@ -295,4 +304,186 @@ fn test_isource_pulse_zero_rise_fall() {
 
     // After pulse (instant fall at t=3)
     assert_eq!(isource.current_at_time(3.0), 0.0);
+}
+
+/// [ISourcePulseBundle] the pulse waveform is exact at every region
+///
+/// **Given** a single (period=0) pulse with initial=2, pulsed=10, delay=1,
+/// rise=0.3, width=0.5, fall=0.4 - values chosen so no two terms coincide
+/// **When** current is evaluated before the delay, mid-rise, at the flat
+/// top, mid-fall and after the pulse
+/// **Then** it follows the piecewise-linear waveform exactly
+///
+/// **Mutation coverage**
+/// - `src/models/isource_pulse/reactive.rs` -
+///   `ISourcePulseBundle::current_at_time`
+///   (kills the `/` -> `%`/`*` and `-` -> `+` replacements in the rise/fall
+///   interpolation and the non-periodic delay arithmetic)
+///
+/// **Characterization**
+/// - Catches wrong pulse interpolation or region boundaries; values
+///   chosen so no two terms coincide, on the single-pulse path.
+///
+/// Tags: [contract,models,numerical]
+#[test]
+fn test_isource_pulse_waveform_exact() {
+    let isource = ISourcePulseBundle::builder("I1".into())
+        .initial_value(2.0)
+        .pulsed_value(10.0)
+        .delay_time(1.0)
+        .rise_time(0.3)
+        .fall_time(0.4)
+        .pulse_width(0.5)
+        .period(0.0)
+        .build();
+
+    // Before the delay (non-periodic path).
+    assert_eq!(isource.current_at_time(0.5), 2.0);
+    // Mid-rise: slope = 0.15/0.3 = 0.5 -> 2 + 8*0.5.
+    assert!((isource.current_at_time(1.15) - 6.0).abs() < 1e-12);
+    // Flat top.
+    assert_eq!(isource.current_at_time(1.5), 10.0);
+    // Mid-fall: progress = (1.0-0.8)/0.4 = 0.5 -> 10 - 8*0.5.
+    assert!((isource.current_at_time(2.0) - 6.0).abs() < 1e-12);
+    // After the pulse.
+    assert_eq!(isource.current_at_time(2.5), 2.0);
+}
+
+/// [ISourcePulseBundle] a zero rise time jumps at the delay boundary
+///
+/// **Given** a single pulse with rise=0, initial=2, pulsed=10, delay=1
+/// **When** current is evaluated exactly at the delay
+/// **Then** it is already the pulsed value
+///
+/// **Mutation coverage**
+/// - `src/models/isource_pulse/reactive.rs` -
+///   `ISourcePulseBundle::current_at_time`
+///   (kills `time < delay` -> `time <= delay` on the non-periodic path)
+///
+/// **Characterization**
+/// - Catches an off-by-one at the delay with zero rise.
+///
+/// Tags: [invariant,models,boundary]
+#[test]
+fn test_isource_pulse_zero_rise_boundary() {
+    let isource = ISourcePulseBundle::builder("I1".into())
+        .initial_value(2.0)
+        .pulsed_value(10.0)
+        .delay_time(1.0)
+        .rise_time(0.0)
+        .fall_time(0.4)
+        .pulse_width(0.5)
+        .period(0.0)
+        .build();
+    assert_eq!(isource.current_at_time(1.0), 10.0);
+}
+
+/// [ISourcePulseBundle] pairs_at_time stamps the time-dependent value
+///
+/// **Given** a pulse with initial=2 on nodes (0,1), then on node 0 only
+/// **When** `pairs_at_time(None)` is evaluated
+/// **Then** the entries are [-2, +2], then [-2]
+///
+/// **Mutation coverage**
+/// - `src/models/isource_pulse/reactive.rs` -
+///   `ISourcePulseBundle::pairs_at_time`
+///   (kills the Pairs FnValue replacement and the `-` deletions on the node0 arms)
+///
+/// **Characterization**
+/// - Catches wrong time-dependent stamp signs; exact pair arrays.
+///
+/// Tags: [contract,models,numerical]
+#[test]
+fn test_isource_pulse_pairs_at_time_signs() {
+    let both = ISourcePulseBundle::builder("I1".into())
+        .nodes(
+            Some(Variable::new("1".into(), Unit::Ampere, 0)),
+            Some(Variable::new("2".into(), Unit::Ampere, 1)),
+        )
+        .initial_value(2.0)
+        .pulsed_value(5.0)
+        .delay_time(1.0)
+        .rise_time(0.1)
+        .fall_time(0.1)
+        .pulse_width(2.0)
+        .period(10.0)
+        .build();
+    assert_eq!(both.pairs_at_time(None).as_slice(), &[(0, -2.0), (1, 2.0)]);
+
+    let single = ISourcePulseBundle::builder("I1".into())
+        .nodes(Some(Variable::new("1".into(), Unit::Ampere, 0)), None)
+        .initial_value(2.0)
+        .pulsed_value(5.0)
+        .delay_time(1.0)
+        .rise_time(0.1)
+        .fall_time(0.1)
+        .pulse_width(2.0)
+        .period(10.0)
+        .build();
+    assert_eq!(single.pairs_at_time(None).as_slice(), &[(0, -2.0)]);
+}
+
+/// [ISourcePulseBundle] the constant single-node pair keeps the KCL sign
+///
+/// **Given** a pulse source with initial=2 on node 0 only
+/// **When** `pairs` is generated
+/// **Then** node 0 gets -2 A
+///
+/// **Mutation coverage**
+/// - `src/models/isource_pulse/constant.rs` - `ISourcePulseBundle::pairs`
+///   (kills the `-` deletion on the node0 arm)
+#[test]
+fn test_isource_pulse_pairs_single_node_sign() {
+    let source = ISourcePulseBundle::builder("I1".into())
+        .nodes(Some(Variable::new("1".into(), Unit::Ampere, 0)), None)
+        .initial_value(2.0)
+        .pulsed_value(5.0)
+        .delay_time(1.0)
+        .rise_time(0.1)
+        .fall_time(0.1)
+        .pulse_width(2.0)
+        .period(10.0)
+        .build();
+    assert_eq!(source.pairs().as_slice(), &[(0, -2.0)]);
+}
+
+/// [SerdeISourcePulse] processing carries every waveform parameter
+///
+/// **Given** a SerdeISourcePulse with distinct waveform values
+/// **When** it is processed into an element
+/// **Then** every pulse parameter is stored on the bundle
+///
+/// **Characterization**
+/// - Coverage test for the serde conversion; exact parameter oracle.
+#[test]
+fn test_serde_isource_pulse_process() {
+    use crate::frontends::serde::ProcessSerdeElement;
+    let serde_source = crate::models::isource_pulse::serde::SerdeISourcePulse {
+        name: "I1".to_string(),
+        node0: "a".to_string(),
+        node1: "b".to_string(),
+        initial_value: 1.0,
+        pulsed_value: 2.0,
+        delay_time: 3.0,
+        rise_time: 4.0,
+        fall_time: 5.0,
+        pulse_width: 6.0,
+        period: 7.0,
+    };
+    let mut variables = Vec::new();
+    let mut var_map = std::collections::HashMap::new();
+    let element = serde_source.process(&mut variables, &mut var_map);
+    match element {
+        Element::ISourcePulse(source) => {
+            assert_eq!(source.initial_value, 1.0);
+            assert_eq!(source.pulsed_value, 2.0);
+            assert_eq!(source.delay_time, 3.0);
+            assert_eq!(source.rise_time, 4.0);
+            assert_eq!(source.fall_time, 5.0);
+            assert_eq!(source.pulse_width, 6.0);
+            assert_eq!(source.period, 7.0);
+        }
+        other => panic!("expected isource pulse, got {other:?}"),
+    }
+    assert_eq!(variables.len(), 2);
 }

@@ -56,6 +56,7 @@ fn loaded_and_run(server: &mut McpServer) {
 ///
 /// **Characterization**
 /// - Handshake echoes the requested version, advertises tools and names the server.
+///
 /// Tags: [contract,mcp]
 #[test]
 fn test_initialize_handshake() {
@@ -85,6 +86,7 @@ fn test_initialize_handshake() {
 ///
 /// **Characterization**
 /// - A notification without id must produce no response.
+///
 /// Tags: [contract,mcp]
 #[test]
 fn test_notification_gets_no_response() {
@@ -107,6 +109,7 @@ fn test_notification_gets_no_response() {
 ///
 /// **Characterization**
 /// - Non-JSON input must map to JSON-RPC parse error -32700.
+///
 /// Tags: [contract,mcp,boundary]
 #[test]
 fn test_invalid_json_returns_parse_error() {
@@ -129,6 +132,7 @@ fn test_invalid_json_returns_parse_error() {
 ///
 /// **Characterization**
 /// - Unknown method must be -32601 and the request id is preserved.
+///
 /// Tags: [contract,mcp,boundary]
 #[test]
 fn test_unknown_method_is_an_error() {
@@ -154,6 +158,7 @@ fn test_unknown_method_is_an_error() {
 ///
 /// **Characterization**
 /// - Pins the five tool names and requires an input schema for each.
+///
 /// Tags: [contract,mcp]
 #[test]
 fn test_tools_list() {
@@ -195,6 +200,7 @@ fn test_tools_list() {
 /// **Characterization**
 /// - End-to-end load/run/slice/plot: checks state columns and point
 /// - count, CSV rows and PNG magic; strong integration oracle.
+///
 /// Tags: [contract,mcp,integration]
 #[test]
 fn test_session_flow() {
@@ -247,6 +253,7 @@ fn test_session_flow() {
 ///
 /// **Characterization**
 /// - Reloading must reset status to loaded and clear analyses.
+///
 /// Tags: [contract,mcp]
 #[test]
 fn test_load_clears_previous_state() {
@@ -272,6 +279,7 @@ fn test_load_clears_previous_state() {
 ///
 /// **Characterization**
 /// - Running without a circuit must be a tool error asking for load_circuit.
+///
 /// Tags: [contract,mcp,boundary]
 #[test]
 fn test_run_without_circuit_is_a_tool_error() {
@@ -294,6 +302,7 @@ fn test_run_without_circuit_is_a_tool_error() {
 ///
 /// **Characterization**
 /// - Unparsable netlist must be a tool error whose message mentions parsing.
+///
 /// Tags: [contract,mcp,boundary]
 #[test]
 fn test_load_invalid_netlist_is_a_tool_error() {
@@ -324,6 +333,7 @@ fn test_load_invalid_netlist_is_a_tool_error() {
 ///
 /// **Characterization**
 /// - Unknown tool must be JSON-RPC invalid-params -32602, not a tool error.
+///
 /// Tags: [contract,mcp,boundary]
 #[test]
 fn test_unknown_tool_is_a_protocol_error() {
@@ -345,6 +355,7 @@ fn test_unknown_tool_is_a_protocol_error() {
 ///
 /// **Characterization**
 /// - Unknown column error must name the request and list available columns.
+///
 /// Tags: [contract,mcp]
 #[test]
 fn test_slice_unknown_column_lists_columns() {
@@ -374,6 +385,7 @@ fn test_slice_unknown_column_lists_columns() {
 ///
 /// **Characterization**
 /// - Whole-table slice must include the sweep and every variable column, limited to two rows.
+///
 /// Tags: [contract,mcp]
 #[test]
 fn test_slice_whole_table() {

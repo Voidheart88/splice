@@ -28,6 +28,7 @@ fn assert_close(got: Numeric, want: Numeric, what: &str) {
 /// **Characterization**
 /// - Uses explicit values and the textbook recombination formulas as oracle,
 /// - not the production helpers; catches arithmetic mutations.
+///
 /// Tags: [contract,models,numerical]
 #[test]
 fn leakage_formulas_are_exact() {
@@ -61,6 +62,7 @@ fn leakage_formulas_are_exact() {
 /// **Characterization**
 /// - Derives expected pairs by calling the same production helpers, so it is
 /// - self-referential; only the None -> (0,0) case is independently meaningful.
+///
 /// Tags: [mirror,models]
 #[test]
 fn leakage_pairs_need_options() {
@@ -97,6 +99,7 @@ fn leakage_pairs_need_options() {
 /// **Characterization**
 /// - Hand-computed hybrid-pi values (gm, gpi, go, c_be, c_bc) from explicit
 /// - device parameters; the junction helper duplicates production math.
+///
 /// Tags: [contract,models,numerical]
 #[test]
 fn ac_params_are_exact() {
@@ -161,6 +164,7 @@ fn ac_params_are_exact() {
 /// **Characterization**
 /// - Exact jwC stamp table including the accumulated shared diagonal;
 /// - independent of the implementation's summation order.
+///
 /// Tags: [contract,models,numerical]
 #[test]
 fn ac_reactive_triples_are_exact() {

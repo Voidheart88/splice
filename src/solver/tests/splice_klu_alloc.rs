@@ -31,6 +31,7 @@ fn solve_once(solver: &mut SpliceKluSolver) {
 ///
 /// **Characterization**
 /// - Warm KLU solve must make zero heap allocations; real resource invariant.
+///
 /// Tags: [resource,solver]
 #[test]
 fn test_klu_warm_solve_does_not_allocate() {

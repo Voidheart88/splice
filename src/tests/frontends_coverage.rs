@@ -24,6 +24,7 @@ use tempfile::TempDir;
 ///
 /// **Characterization**
 /// - Only asserts Ok, not which frontend was selected; a wrong match arm still passes.
+///
 /// Tags: [contract,frontend,fragile]
 #[test]
 fn test_try_from_path_yml_extension() {
@@ -67,6 +68,7 @@ fn test_try_from_path_yml_extension() {
 ///
 /// **Characterization**
 /// - Only asserts Ok, not which frontend was selected; a wrong match arm still passes.
+///
 /// Tags: [contract,frontend,fragile]
 #[test]
 fn test_try_from_path_yaml_extension() {
@@ -108,6 +110,7 @@ fn test_try_from_path_yaml_extension() {
 ///
 /// **Characterization**
 /// - Only asserts Ok, not which frontend was selected; a wrong match arm still passes.
+///
 /// Tags: [contract,frontend,fragile]
 #[test]
 fn test_try_from_path_json_extension() {
@@ -148,6 +151,7 @@ fn test_try_from_path_json_extension() {
 ///
 /// **Characterization**
 /// - Only asserts Ok, not which frontend was selected; a wrong match arm still passes.
+///
 /// Tags: [contract,frontend,fragile]
 #[test]
 fn test_try_from_path_kicad_sch_extension() {
@@ -192,6 +196,7 @@ fn test_try_from_path_kicad_sch_extension() {
 ///
 /// **Characterization**
 /// - Only asserts Ok, not which frontend was selected; a wrong match arm still passes.
+///
 /// Tags: [contract,frontend,fragile]
 #[test]
 fn test_try_from_path_cir_extension() {
@@ -235,6 +240,7 @@ fn test_try_from_path_cir_extension() {
 ///
 /// **Characterization**
 /// - Only asserts Ok, not which frontend was selected; a wrong match arm still passes.
+///
 /// Tags: [contract,frontend,fragile]
 #[test]
 fn test_try_from_path_lib_extension() {
@@ -278,6 +284,7 @@ fn test_try_from_path_lib_extension() {
 ///
 /// **Characterization**
 /// - Only asserts Ok, not which frontend was selected; a wrong match arm still passes.
+///
 /// Tags: [contract,frontend,fragile]
 #[test]
 fn test_try_from_path_sp_extension() {
@@ -317,6 +324,7 @@ fn test_try_from_path_sp_extension() {
 ///
 /// **Characterization**
 /// - Only asserts Ok, not which frontend was selected; a wrong match arm still passes.
+///
 /// Tags: [contract,frontend,fragile]
 #[test]
 fn test_try_from_path_net_extension() {
@@ -361,6 +369,7 @@ fn test_try_from_path_net_extension() {
 ///
 /// **Characterization**
 /// - Unknown extension must return FrontendNotFound specifically.
+///
 /// Tags: [contract,frontend,boundary]
 #[test]
 fn test_try_from_path_unknown_extension() {
@@ -403,6 +412,7 @@ fn test_try_from_path_unknown_extension() {
 ///
 /// **Characterization**
 /// - No extension must return FrontendNotFound specifically.
+///
 /// Tags: [contract,frontend,boundary]
 #[test]
 fn test_try_from_path_no_extension() {

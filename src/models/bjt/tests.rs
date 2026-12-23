@@ -23,6 +23,7 @@ fn var(name: &str, idx: usize) -> Variable {
 ///
 /// **Characterization**
 /// - Constructor: name, terminal indices and default options.
+///
 /// Tags: [contract,models]
 #[test]
 fn test_bjt0_new_and_properties() {
@@ -56,6 +57,7 @@ fn test_bjt0_new_and_properties() {
 ///
 /// **Characterization**
 /// - Custom options, name and terminal indices are all read back.
+///
 /// Tags: [contract,models]
 #[test]
 fn test_bjt1_basic_properties() {
@@ -98,6 +100,7 @@ fn test_bjt1_basic_properties() {
 ///
 /// **Characterization**
 /// - Only counts the 9 Jacobian entries; a wrong 9-entry stamp passes.
+///
 /// Tags: [contract,models,fragile]
 #[test]
 fn test_bjt0_triples_structure() {
@@ -127,6 +130,7 @@ fn test_bjt0_triples_structure() {
 ///
 /// **Characterization**
 /// - Comparative physics: Early raises Ic, IKF lowers it, ISE raises Ib, and KCL sums to zero.
+///
 /// Tags: [invariant,models,numerical]
 #[test]
 fn test_bjt1_base_charge_effects() {
@@ -207,6 +211,7 @@ fn test_bjt1_base_charge_effects() {
 ///
 /// **Characterization**
 /// - Strong oracle: analytic Gummel-Poon Jacobian vs central differences.
+///
 /// Tags: [invariant,models,numerical]
 #[test]
 fn test_bjt1_jacobian_matches_numeric_derivative() {
@@ -271,6 +276,7 @@ fn assert_jacobian_entry(row: usize, col: usize, analytic: Numeric, numeric: Num
 ///
 /// **Characterization**
 /// - NPN/PNP symmetry: equal magnitude, opposite sign at mirrored bias.
+///
 /// Tags: [invariant,models,numerical]
 #[test]
 fn test_bjt1_pnp_polarity() {
@@ -311,6 +317,7 @@ fn test_bjt1_pnp_polarity() {
 ///
 /// **Characterization**
 /// - gm/gpi/go against ic/UT, ib/UT and ic/VA; VA is the production default 100.
+///
 /// Tags: [contract,models,numerical]
 #[test]
 fn test_bjt0_small_signal_params() {
@@ -350,6 +357,7 @@ fn test_bjt0_small_signal_params() {
 ///
 /// **Characterization**
 /// - Counts 12 AC entries and checks the AC-mode toggle; values are not asserted.
+///
 /// Tags: [contract,models,fragile]
 #[test]
 fn test_bjt0_ac_mode_triples() {
@@ -394,6 +402,7 @@ fn test_bjt0_ac_mode_triples() {
 ///
 /// **Characterization**
 /// - AC mode is off for a freshly created BJT.
+///
 /// Tags: [contract,models]
 #[test]
 fn test_bjt0_default_not_ac_mode() {
@@ -467,6 +476,7 @@ fn bjt_all() -> Bjt0Bundle {
 ///
 /// **Characterization**
 /// - Exact Ebers-Moll Jacobian entries against hand-derived derivatives.
+///
 /// Tags: [contract,models,numerical]
 #[test]
 fn test_bjt0_triples_exact_all_terminals() {
@@ -529,6 +539,7 @@ fn test_bjt0_triples_exact_all_terminals() {
 ///
 /// **Characterization**
 /// - Reduced 3x3 blocks with grounded terminals checked against the same formulas.
+///
 /// Tags: [contract,models,numerical]
 #[test]
 fn test_bjt0_triples_exact_grounded_terminals() {
@@ -616,6 +627,7 @@ fn test_bjt0_triples_exact_grounded_terminals() {
 ///
 /// **Characterization**
 /// - Degenerate cases: single terminal gives a summed diagonal, no terminals gives empty.
+///
 /// Tags: [contract,models,boundary]
 #[test]
 fn test_bjt0_triples_degenerate_terminals() {
@@ -659,6 +671,7 @@ fn test_bjt0_triples_degenerate_terminals() {
 ///
 /// **Characterization**
 /// - Exact hybrid-pi AC stamps for full, base-collector and base-emitter configurations.
+///
 /// Tags: [contract,models,numerical]
 #[test]
 fn test_bjt0_ac_mode_exact_stamps() {
@@ -746,6 +759,7 @@ fn test_bjt0_ac_mode_exact_stamps() {
 ///
 /// **Characterization**
 /// - Exact NR companion RHS entries for the full device plus reduced and empty cases.
+///
 /// Tags: [contract,models,numerical]
 #[test]
 fn test_bjt0_pairs_exact_all_terminals() {
@@ -850,6 +864,7 @@ fn test_bjt0_pairs_exact_all_terminals() {
 ///
 /// **Characterization**
 /// - Early voltage 0 must fall back to go = 1e-6.
+///
 /// Tags: [contract,models,boundary]
 #[test]
 fn test_bjt0_small_signal_params_zero_early_voltage() {
@@ -881,6 +896,7 @@ fn test_bjt0_small_signal_params_zero_early_voltage() {
 ///
 /// **Characterization**
 /// - Exact stamp index lists for every terminal configuration, including None.
+///
 /// Tags: [contract,models]
 #[test]
 fn test_bjt0_stamp_indices_all_configurations() {
@@ -972,6 +988,7 @@ fn test_bjt0_stamp_indices_all_configurations() {
 ///
 /// **Characterization**
 /// - Exact jwC susceptance entries including the accumulated base diagonal.
+///
 /// Tags: [contract,models,numerical]
 #[test]
 fn test_bjt0_ac_susceptance_triples() {
@@ -1017,6 +1034,7 @@ fn test_bjt0_ac_susceptance_triples() {
 ///
 /// **Characterization**
 /// - pnjlim must change the Jacobian for a large step; only difference is checked.
+///
 /// Tags: [invariant,models,boundary]
 #[test]
 fn test_bjt0_pnjlim_engages() {
@@ -1050,6 +1068,7 @@ fn test_bjt0_pnjlim_engages() {
 ///
 /// **Characterization**
 /// - pnjlim must change the terminal currents for a large step; only difference is checked.
+///
 /// Tags: [invariant,models,boundary]
 #[test]
 fn test_bjt1_pnjlim_engages() {
@@ -1070,4 +1089,67 @@ fn test_bjt1_pnjlim_engages() {
 
     // Then: the limited terminal currents differ
     assert_ne!(unlimited.0, limited.0);
+}
+
+/// [SerdeBjt] processing creates the BJT with all terminals
+///
+/// **Given** a SerdeBjt0 with options and a SerdeBjt1 without
+/// **When** both are processed into elements
+/// **Then** the terminals are mapped in order and the BJT0 option values
+/// are carried over
+///
+/// **Characterization**
+/// - Coverage test for the BJT serde conversions; exact terminal indices
+///   and mapped option fields.
+#[test]
+fn test_serde_bjt_process() {
+    use crate::models::Element;
+    use crate::frontends::serde::ProcessSerdeElement;
+    use crate::models::bjt::serde::{Bjt0OptionsSerde, SerdeBjt0, SerdeBjt1};
+    use std::collections::HashMap;
+
+    let serde_bjt0 = SerdeBjt0 {
+        name: "Q1".to_string(),
+        base: "b".to_string(),
+        collector: "c".to_string(),
+        emitter: "e".to_string(),
+        options: Some(Bjt0OptionsSerde {
+            is: 2e-14,
+            n: 1.1,
+            beta: 120.0,
+            early_voltage: 90.0,
+        }),
+    };
+    let mut variables = Vec::new();
+    let mut var_map = HashMap::new();
+    let element = serde_bjt0.process(&mut variables, &mut var_map);
+    match element {
+        Element::Bjt0(bjt) => {
+            assert_eq!(bjt.b_idx(), Some(0));
+            assert_eq!(bjt.c_idx(), Some(1));
+            assert_eq!(bjt.e_idx(), Some(2));
+            assert_eq!(bjt.options().is, 2e-14);
+            assert_eq!(bjt.options().beta, 120.0);
+            assert_eq!(bjt.options().early_voltage, 90.0);
+        }
+        other => panic!("expected bjt0, got {other:?}"),
+    }
+    assert_eq!(variables.len(), 3);
+
+    let serde_bjt1 = SerdeBjt1 {
+        name: "Q2".to_string(),
+        base: "b".to_string(),
+        collector: "c".to_string(),
+        emitter: "e".to_string(),
+        options: None,
+    };
+    let element = serde_bjt1.process(&mut variables, &mut var_map);
+    match element {
+        Element::Bjt1(bjt) => {
+            assert_eq!(bjt.b_idx(), Some(0));
+            assert_eq!(bjt.c_idx(), Some(1));
+            assert_eq!(bjt.e_idx(), Some(2));
+        }
+        other => panic!("expected bjt1, got {other:?}"),
+    }
 }

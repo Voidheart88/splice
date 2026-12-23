@@ -19,6 +19,7 @@ fn be(delta_t: Numeric) -> CompanionCoeffs {
 ///
 /// **Characterization**
 /// - Only the name is asserted; no behavior is checked.
+///
 /// Tags: [contract,models,fragile]
 #[test]
 fn test_integrator_creation() {
@@ -41,6 +42,7 @@ fn test_integrator_creation() {
 ///
 /// **Characterization**
 /// - Catches a dropped gain in the constructor; exact value.
+///
 /// Tags: [contract,models,boundary]
 #[test]
 fn test_integrator_with_gain() {
@@ -63,6 +65,7 @@ fn test_integrator_with_gain() {
 ///
 /// **Characterization**
 /// - Catches initial condition not seeding previous_output; exact values.
+///
 /// Tags: [contract,models,boundary]
 #[test]
 fn test_integrator_initial_condition() {
@@ -82,6 +85,7 @@ fn test_integrator_initial_condition() {
 ///
 /// **Characterization**
 /// - Catches swapped or lost terminal indices; exact Option values.
+///
 /// Tags: [contract,models,boundary]
 #[test]
 fn test_integrator_input_output_idx() {
@@ -107,6 +111,7 @@ fn test_integrator_input_output_idx() {
 ///
 /// **Characterization**
 /// - Count-only oracle for the stamp pattern; entry contents unchecked.
+///
 /// Tags: [invariant,models,boundary]
 #[test]
 fn test_integrator_stamp_indices() {
@@ -135,6 +140,7 @@ fn test_integrator_stamp_indices() {
 ///
 /// **Characterization**
 /// - Catches a wrong integrator equation; exact output and -dt*gain entries.
+///
 /// Tags: [contract,models,numerical]
 #[test]
 fn test_integrator_triples() {
@@ -170,6 +176,7 @@ fn test_integrator_triples() {
 ///
 /// **Characterization**
 /// - Catches gain not scaling the input coefficient; exact -dt*gain.
+///
 /// Tags: [contract,models,numerical]
 #[test]
 fn test_integrator_triples_with_gain() {
@@ -206,6 +213,7 @@ fn test_integrator_triples_with_gain() {
 ///
 /// **Characterization**
 /// - Catches a stamp at DC analysis, where the integrator has no dt.
+///
 /// Tags: [invariant,models,boundary]
 #[test]
 fn test_integrator_triples_no_delta_t() {
@@ -232,6 +240,7 @@ fn test_integrator_triples_no_delta_t() {
 ///
 /// **Characterization**
 /// - Catches a stamp without an input terminal.
+///
 /// Tags: [invariant,models,boundary]
 #[test]
 fn test_integrator_triples_missing_input() {
@@ -265,6 +274,7 @@ fn test_integrator_triples_missing_input() {
 ///
 /// **Characterization**
 /// - Catches a stamp without an output equation.
+///
 /// Tags: [invariant,models,boundary]
 #[test]
 fn test_integrator_triples_missing_output() {
@@ -298,6 +308,7 @@ fn test_integrator_triples_missing_output() {
 ///
 /// **Characterization**
 /// - Catches a wrong RHS history term; exact previous_output entry.
+///
 /// Tags: [contract,models,numerical]
 #[test]
 fn test_integrator_pairs() {
@@ -335,6 +346,7 @@ fn test_integrator_pairs() {
 ///
 /// **Characterization**
 /// - Catches a RHS entry without an output node.
+///
 /// Tags: [invariant,models,boundary]
 #[test]
 fn test_integrator_pairs_no_output() {
@@ -361,6 +373,7 @@ fn test_integrator_pairs_no_output() {
 /// **Characterization**
 /// - Catches a wrong index lookup when recording the solved output; exact
 ///   before/after values.
+///
 /// Tags: [contract,models,boundary]
 #[test]
 fn test_integrator_update_previous_output() {
@@ -391,6 +404,7 @@ fn test_integrator_update_previous_output() {
 ///
 /// **Characterization**
 /// - Catches reset not restoring the initial condition; exact values.
+///
 /// Tags: [contract,models,boundary]
 #[test]
 fn test_integrator_reset() {
@@ -428,6 +442,7 @@ fn test_integrator_reset() {
 /// **Characterization**
 /// - Catches a wrong H(jw) = gain/(jw) stamp; exact real/imag entries
 ///   against the analytic value.
+///
 /// Tags: [contract,models,numerical]
 #[test]
 fn test_integrator_ac_triples() {
@@ -467,6 +482,7 @@ fn test_integrator_ac_triples() {
 ///
 /// **Characterization**
 /// - Catches a degenerate DC stamp where 1/(jw) is unbounded.
+///
 /// Tags: [invariant,models,boundary]
 #[test]
 fn test_integrator_ac_triples_dc_returns_empty() {
@@ -488,6 +504,7 @@ fn test_integrator_ac_triples_dc_returns_empty() {
 /// **Characterization**
 /// - Catches a wrong per-step recurrence over ten steps; asserts the ramp
 ///   against the analytic integral.
+///
 /// Tags: [contract,models,numerical]
 #[test]
 fn test_integrator_simulation_step() {
@@ -529,4 +546,140 @@ fn test_integrator_simulation_step() {
     });
 
     // Then: output follows ramp: 0.1, 0.2, 0.3, ... (∫1dt = t)
+}
+
+/// [SerdeIntegrator] processing creates an integrator with both terminals
+///
+/// **Given** a SerdeIntegrator "INT1" from "in" to "out" with gain 2 and
+/// initial condition 5
+/// **When** it is processed into an element
+/// **Then** the integrator carries both values and two variables were created
+///
+/// **Characterization**
+/// - Coverage test for the serde conversion; exact value oracle.
+#[test]
+fn test_serde_integrator_process() {
+    use crate::frontends::serde::ProcessSerdeElement;
+    let serde_integrator = crate::models::integrator::serde::SerdeIntegrator {
+        name: "INT1".to_string(),
+        input: "in".to_string(),
+        output: "out".to_string(),
+        gain: 2.0,
+        initial_condition: 5.0,
+    };
+    let mut variables = Vec::new();
+    let mut var_map = std::collections::HashMap::new();
+    let element = serde_integrator.process(&mut variables, &mut var_map);
+    match element {
+        Element::Integrator(integrator) => {
+            assert_eq!(integrator.gain(), 2.0);
+            assert_eq!(integrator.initial_condition(), 5.0);
+        }
+        other => panic!("expected integrator, got {other:?}"),
+    }
+    assert_eq!(variables.len(), 2);
+}
+
+/// [IntegratorBundle] the trapezoidal input term is exact
+///
+/// **Given** gain=2, previous_input=3 and trapezoidal coefficients at
+/// dt=0.002
+/// **When** `trapezoidal_input_term` is evaluated
+/// **Then** it is w*(dt/2)*gain*previous_input
+///
+/// **Mutation coverage**
+/// - `src/models/integrator/mod.rs` - `IntegratorBundle::trapezoidal_input_term`
+///   (kills the `*` and `/` arithmetic replacements)
+#[test]
+fn test_integrator_trapezoidal_input_term_exact() {
+    let mut integrator = IntegratorBundle::new(
+        "INT1".into(),
+        Some(Variable::new("in".into(), Unit::Volt, 0)),
+        Some(Variable::new("out".into(), Unit::Volt, 1)),
+        2.0,
+        0.0,
+    );
+    integrator.update_previous_output(&[3.0, 0.0]);
+    assert_eq!(integrator.previous_input(), 3.0);
+
+    let coeffs =
+        CompanionCoeffs::for_method(&IntegrationMethodEnum::Trapezoidal, 0.002);
+    let expected =
+        coeffs.trapezoidal_weight() * (coeffs.dt() / 2.0) * 2.0 * 3.0;
+    let got = integrator.trapezoidal_input_term(&coeffs);
+    assert!((got - expected).abs() < 1e-15, "{got} vs {expected}");
+}
+
+/// [IntegratorBundle] the previous values update only for in-range indices
+///
+/// **Given** an integrator with output at index 1 and input at index 0
+/// **When** `update_previous_output` is called with a valid vector, then an
+/// empty one
+/// **Then** the values and history update once and are unchanged (no panic)
+/// afterwards
+///
+/// **Mutation coverage**
+/// - `src/models/integrator/mod.rs` -
+///   `IntegratorBundle::update_previous_output`,
+///   `IntegratorBundle::output_history`
+///   (kills `<` -> `<=`/`==`/`>` on both index guards and the history
+///   FnValue replacements)
+#[test]
+fn test_integrator_update_previous_output_bounds() {
+    let mut integrator = IntegratorBundle::new(
+        "INT1".into(),
+        Some(Variable::new("in".into(), Unit::Volt, 0)),
+        Some(Variable::new("out".into(), Unit::Volt, 1)),
+        1.0,
+        5.0,
+    );
+    integrator.update_previous_output(&[2.0, 7.5]);
+    assert_eq!(integrator.previous_input(), 2.0);
+    assert_eq!(integrator.previous_output(), 7.5);
+    assert_eq!(integrator.output_history()[0], 7.5);
+
+    integrator.update_previous_output(&[]);
+    assert_eq!(integrator.previous_input(), 2.0);
+    assert_eq!(integrator.previous_output(), 7.5);
+
+    // Output index equal to the length is out of range (strict <).
+    integrator.update_previous_output(&[9.0]);
+    assert_eq!(integrator.previous_output(), 7.5);
+}
+
+/// [IntegratorBundle] trapezoidal triples and pairs are exact
+///
+/// **Given** gain=2, previous_input=3 and trapezoidal coefficients at
+/// dt=0.001 (a0 = 2)
+/// **When** `triples` and `pairs` are evaluated
+/// **Then** the input coefficient is -dt/a0*gain and the pairs carry the
+/// history plus the trapezoidal input term
+///
+/// **Mutation coverage**
+/// - `src/models/integrator/reactive.rs` - `IntegratorBundle::triples`,
+///   `IntegratorBundle::pairs`
+///   (kills `dt/a0` arithmetic - a0 = 2 makes `/` distinct from `*`/`%` -
+///   and the trapezoidal match guard)
+#[test]
+fn test_integrator_triples_and_pairs_trapezoidal() {
+    let mut integrator = IntegratorBundle::new(
+        "INT1".into(),
+        Some(Variable::new("in".into(), Unit::Volt, 0)),
+        Some(Variable::new("out".into(), Unit::Volt, 1)),
+        2.0,
+        0.0,
+    );
+    integrator.update_previous_output(&[3.0, 0.0]);
+    let coeffs =
+        CompanionCoeffs::for_method(&IntegrationMethodEnum::Trapezoidal, 0.001);
+
+    let triples = integrator.triples(&coeffs);
+    let expected_off = -coeffs.dt() / coeffs.a0() * 2.0;
+    assert_eq!(triples.data()[1], (1, 0, expected_off));
+
+    let pairs = integrator.pairs(&coeffs);
+    let history = coeffs.bdf_history_current(integrator.output_history());
+    let input_term =
+        coeffs.trapezoidal_weight() * (coeffs.dt() / 2.0) * 2.0 * 3.0;
+    assert_eq!(pairs.data(), [(1, history), (0, input_term)]);
 }

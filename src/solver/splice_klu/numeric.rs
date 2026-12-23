@@ -707,3 +707,6 @@ fn factor_chain_column<T: Scalar>(
         .for_each(|&row| workspace.row_panels[row].push(j));
     true
 }
+
+#[cfg(test)]
+mod tests;

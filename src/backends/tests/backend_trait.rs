@@ -20,6 +20,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 ///
 /// **Characterization**
 /// - Io error conversion must keep the message in the IoError variant.
+///
 /// Tags: [contract,backend]
 #[test]
 fn test_backend_error_from_io_error_preserves_message() {
@@ -72,6 +73,7 @@ fn test_var(name: &str, unit: Unit, index: usize) -> Variable {
 /// **Characterization**
 /// - Checks a file appears with content for OP output; the binary payload is
 /// - not decoded, so only the plumbing is covered.
+///
 /// Tags: [contract,backend,integration]
 #[test]
 fn test_backend_output_op_analysis() {
@@ -124,6 +126,7 @@ fn test_backend_output_op_analysis() {
 ///
 /// **Characterization**
 /// - Same as OP: file existence and a size floor, not the encoded time points.
+///
 /// Tags: [contract,backend,integration]
 #[test]
 fn test_backend_output_tran_analysis() {
@@ -177,6 +180,7 @@ fn test_backend_output_tran_analysis() {
 ///
 /// **Characterization**
 /// - File existence and size floor; the AC frequencies are not decoded.
+///
 /// Tags: [contract,backend,integration]
 #[test]
 fn test_backend_output_ac_analysis() {
@@ -230,6 +234,7 @@ fn test_backend_output_ac_analysis() {
 ///
 /// **Characterization**
 /// - File existence and size floor; the DC sweep metadata is not decoded.
+///
 /// Tags: [contract,backend,integration]
 #[test]
 fn test_backend_output_dc_analysis() {
@@ -284,6 +289,7 @@ fn test_backend_output_dc_analysis() {
 ///
 /// **Characterization**
 /// - Empty results must return Ok without writing; boundary case, but Ok alone is a weak oracle.
+///
 /// Tags: [contract,backend,boundary]
 #[test]
 fn test_backend_output_empty_results() {
@@ -318,6 +324,7 @@ fn test_backend_output_empty_results() {
 ///
 /// **Characterization**
 /// - Requires one file per analysis type, catching a loop that stops after the first result.
+///
 /// Tags: [contract,backend,integration]
 #[test]
 fn test_backend_output_multiple_analyses() {
@@ -372,6 +379,7 @@ fn test_backend_output_multiple_analyses() {
 ///
 /// **Characterization**
 /// - Decodes the file header: SPLC magic, version and OP type; a real format contract, not just existence.
+///
 /// Tags: [contract,backend]
 #[test]
 fn test_backend_output_writes_actual_data() {
@@ -424,6 +432,7 @@ fn test_backend_output_writes_actual_data() {
 /// **Characterization**
 /// - Despite its name it calls output_data directly, so propagation through
 /// - output() is never tested; only the error return is checked.
+///
 /// Tags: [contract,backend,fragile]
 #[test]
 fn test_backend_output_propagates_errors() {
@@ -459,6 +468,7 @@ fn test_backend_output_propagates_errors() {
 ///
 /// **Characterization**
 /// - From<io::Error> must yield IoError carrying the message.
+///
 /// Tags: [contract,backend]
 #[test]
 fn test_backend_error_from_io_error() {
@@ -489,6 +499,7 @@ fn test_backend_error_from_io_error() {
 ///
 /// **Characterization**
 /// - From<DrawingAreaErrorKind> must yield PlotError; variant mapping only.
+///
 /// Tags: [contract,backend]
 #[test]
 fn test_backend_error_from_plot_error() {
@@ -520,6 +531,7 @@ fn test_backend_error_from_plot_error() {
 ///
 /// **Characterization**
 /// - From<rmp encode error> must yield MessagePackEncodeError with the message.
+///
 /// Tags: [contract,backend]
 #[test]
 fn test_backend_error_from_msgpack_error() {

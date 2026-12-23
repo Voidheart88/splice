@@ -27,6 +27,7 @@ use crate::spot::UT;
 ///
 /// **Characterization**
 /// - Node names from Element constructors must resolve so V(in) is exactly 5 V.
+///
 /// Tags: [regression,frontend,numerical]
 #[test]
 fn test_api_simulate_with_constructed_elements() {
@@ -57,6 +58,7 @@ fn test_api_simulate_with_constructed_elements() {
 ///
 /// **Characterization**
 /// - Both constructor node names appear as variables, in order.
+///
 /// Tags: [regression,frontend]
 #[test]
 fn test_resistor_constructor_nodes_resolved() {
@@ -84,6 +86,7 @@ fn test_resistor_constructor_nodes_resolved() {
 ///
 /// **Characterization**
 /// - Branch and node variables appear for a constructed source, in order.
+///
 /// Tags: [regression,frontend]
 #[test]
 fn test_vsource_constructor_nodes_resolved() {
@@ -115,6 +118,7 @@ fn test_vsource_constructor_nodes_resolved() {
 ///
 /// **Characterization**
 /// - Wiring check: BJT is nonlinear and yields indices, triples and pairs; values unchecked.
+///
 /// Tags: [regression,models]
 #[test]
 fn test_bjt_nonlinear_stamping_wired() {
@@ -151,6 +155,7 @@ fn test_bjt_nonlinear_stamping_wired() {
 ///
 /// **Characterization**
 /// - BJT OP converges with finite voltages and V(b) ~ 0.7 V.
+///
 /// Tags: [regression,models,numerical]
 #[test]
 fn test_bjt_spice_simulation() {
@@ -192,6 +197,7 @@ Q1 c b 0 QMOD
 ///
 /// **Characterization**
 /// - Zener clamps to 4.9-5.3 V and the branch current matches Ohm's law across R1.
+///
 /// Tags: [regression,models,numerical]
 #[test]
 fn test_zener_diode_breakdown_clamps() {
@@ -250,6 +256,7 @@ D1 0 2 DZENER
 ///
 /// **Characterization**
 /// - Reverse-biased diode AC: flat at 1 kHz and rolled off below 0.85 at 100 MHz.
+///
 /// Tags: [regression,models,numerical]
 #[test]
 fn test_reverse_diode_ac_rolloff() {
@@ -322,6 +329,7 @@ fn ac_node_magnitude(values: &[(usize, ComplexNumeric)], idx: usize) -> f64 {
 ///
 /// **Characterization**
 /// - Wiring check only: constant triples and time-variant pairs are non-empty.
+///
 /// Tags: [regression,models]
 #[test]
 fn test_vsource_pulse_is_wired_through_element() {
@@ -377,6 +385,7 @@ fn test_vsource_pulse_is_wired_through_element() {
 ///
 /// **Characterization**
 /// - VCVS gain: V(out) = 2 * V(in) = 10 V.
+///
 /// Tags: [regression,models,numerical]
 #[test]
 fn test_vcvs_gain_simulation() {
@@ -417,6 +426,7 @@ R1 out 0 1000.0
 ///
 /// **Characterization**
 /// - Floating CCVS output: exact -0.5/+0.5 split and -1 V differential.
+///
 /// Tags: [regression,models,numerical]
 #[test]
 fn test_ccvs_gain_simulation() {
@@ -463,6 +473,7 @@ R3 mid 0 1000.0
 ///
 /// **Characterization**
 /// - Grounded CCVS output: V(out) = gain * I(V1) = -1 V.
+///
 /// Tags: [regression,models,numerical]
 #[test]
 fn test_ccvs_grounded_terminal_simulation() {
@@ -501,6 +512,7 @@ R2 out 0 1000.0
 ///
 /// **Characterization**
 /// - Mutual inductance equals k*sqrt(L1*L2) after preparation.
+///
 /// Tags: [regression,models,numerical]
 #[test]
 fn test_coupled_inductors_mutual_inductance() {
@@ -548,6 +560,7 @@ R1 2 0 1000
 ///
 /// **Characterization**
 /// - RL step response reaches ~10 V at steady state.
+///
 /// Tags: [regression,models,numerical]
 #[test]
 fn test_rl_transient_steady_state() {
@@ -585,6 +598,7 @@ R1 2 0 10
 ///
 /// **Characterization**
 /// - Only asserts the final voltage is finite; any sensible result passes.
+///
 /// Tags: [regression,models,fragile]
 #[test]
 fn test_backward_euler_tran_finite() {
@@ -615,6 +629,7 @@ C1 2 0 0.000001
 ///
 /// **Characterization**
 /// - Asserts the capacitor voltage is in (0, 5.5]; a weak charging bound.
+///
 /// Tags: [regression,models,fragile]
 #[test]
 fn test_trapezoidal_consistency() {
@@ -650,6 +665,7 @@ C1 2 0 0.000001
 ///
 /// **Characterization**
 /// - Despite the name only the default BDF run is checked, and only for finiteness.
+///
 /// Tags: [regression,models,fragile]
 #[test]
 fn test_gear_bdf_order_matters() {
@@ -689,6 +705,7 @@ C1 2 0 0.000001
 ///
 /// **Characterization**
 /// - OP after an AC run must equal a fresh OP run within 1e-9.
+///
 /// Tags: [regression,simulation,numerical]
 #[test]
 fn test_ac_linearization_does_not_leak() {
@@ -737,6 +754,7 @@ D1 out 0 DMOD
 ///
 /// **Characterization**
 /// - Inductor AC divider phase and magnitude match the analytic values.
+///
 /// Tags: [regression,models,numerical]
 #[test]
 fn test_inductor_ac_admittance_sign() {
@@ -794,6 +812,7 @@ L1 2 0 0.001
 ///
 /// **Characterization**
 /// - Diode AC produces results with all-finite complex values; magnitudes unchecked.
+///
 /// Tags: [regression,models]
 #[test]
 fn test_ac_with_nonlinear_device() {
@@ -841,6 +860,7 @@ D1 in 0
 ///
 /// **Characterization**
 /// - SPICE polarity: V(in) = +5 V for V1 in 0 5.
+///
 /// Tags: [regression,models,numerical]
 #[test]
 fn test_vsource_polarity() {
@@ -876,6 +896,7 @@ V1 in 0 5.0
 ///
 /// **Characterization**
 /// - Ground node must not become a variable in the prepared simulation.
+///
 /// Tags: [regression,frontend]
 #[test]
 fn test_controlled_source_ground_handling() {
@@ -915,6 +936,7 @@ R1 out 0 1000
 ///
 /// **Characterization**
 /// - SI suffix table (k, u, n, meg, m) for R, C and L checked exactly.
+///
 /// Tags: [regression,frontend,numerical]
 #[test]
 fn test_spice_si_suffixes() {
@@ -960,6 +982,7 @@ fn test_spice_si_suffixes() {
 ///
 /// **Characterization**
 /// - Triples data() returns the full padded array with zero fill.
+///
 /// Tags: [regression,models]
 #[test]
 fn test_triples_data_padding() {
@@ -994,6 +1017,7 @@ fn test_triples_data_padding() {
 ///
 /// **Characterization**
 /// - Contradicting ideal sources must surface a solver error.
+///
 /// Tags: [regression,solver,numerical]
 #[test]
 fn test_faer_solver_singular_matrix() {
@@ -1032,6 +1056,7 @@ R1 1 0 1000
 ///
 /// **Characterization**
 /// - Nested DC sweep: exact outer-major 3x3 grid with applied voltages per step.
+///
 /// Tags: [regression,solver,numerical]
 #[test]
 fn test_dc_sweep_two_sources() {
@@ -1098,6 +1123,7 @@ R1 1 2 1000
 ///
 /// **Characterization**
 /// - Fractional step 0.25 gives five sweep points; a multiply would give fewer.
+///
 /// Tags: [regression,solver,numerical]
 #[test]
 fn test_dc_sweep_fractional_step() {
@@ -1128,6 +1154,7 @@ R1 1 0 1000
 ///
 /// **Characterization**
 /// - DC sweep metadata (parameter and values) reaches the backend output.
+///
 /// Tags: [regression,backend]
 #[test]
 fn test_dc_output_has_sweep_metadata() {
@@ -1174,6 +1201,7 @@ R1 1 0 1000
 ///
 /// **Characterization**
 /// - Frontend-to-OP path yields non-empty results with non-empty variables.
+///
 /// Tags: [regression,frontend]
 #[test]
 fn test_frontend_simulation_path() {
@@ -1207,6 +1235,7 @@ R1 1 0 1000.0
 ///
 /// **Characterization**
 /// - YAML fixture parses, prepares and runs; only non-empty results are checked.
+///
 /// Tags: [regression,frontend,fragile]
 #[test]
 fn test_yaml_frontend() {
@@ -1298,6 +1327,7 @@ fn verify_ac_values_finite(
 ///
 /// **Characterization**
 /// - Ignored due to a known Newton limit cycle; when enabled it pins V(2) ~ 0.48 V.
+///
 /// Tags: [regression,models,needs-oracle]
 #[test]
 #[ignore = "BJT Newton limit cycle: derivative inconsistency not yet isolated"]

@@ -30,6 +30,7 @@ fn parse(netlist: &str) -> Simulation {
 ///
 /// **Characterization**
 /// - Regression for blank-line handling in real ngspice decks; asserts both elements and the .op command survive.
+///
 /// Tags: [regression,frontend]
 #[test]
 fn ngspice_blank_lines_between_directives() {
@@ -59,6 +60,7 @@ R1 1 2 1000
 ///
 /// **Characterization**
 /// - Regression for the silent DC keyword; checks value=5 and no AC component.
+///
 /// Tags: [regression,frontend]
 #[test]
 fn ngspice_vsource_dc_keyword() {
@@ -79,6 +81,7 @@ fn ngspice_vsource_dc_keyword() {
 ///
 /// **Characterization**
 /// - Regression for pure-AC sources; DC must default to 0 while AC stays 1.
+///
 /// Tags: [regression,frontend]
 #[test]
 fn ngspice_vsource_pure_ac() {
@@ -99,6 +102,7 @@ fn ngspice_vsource_pure_ac() {
 ///
 /// **Characterization**
 /// - Regression for combined DC and AC specs; both values must be preserved.
+///
 /// Tags: [regression,frontend]
 #[test]
 fn ngspice_vsource_dc_and_ac() {
@@ -119,6 +123,7 @@ fn ngspice_vsource_dc_and_ac() {
 ///
 /// **Characterization**
 /// - Regression for the ngspice .ac order (type points fstart fend); compares the full command value.
+///
 /// Tags: [regression,frontend]
 #[test]
 fn ngspice_ac_standard_order() {
@@ -139,6 +144,7 @@ fn ngspice_ac_standard_order() {
 ///
 /// **Characterization**
 /// - Regression for V(node) output syntax; the target must resolve to node 2, not the literal.
+///
 /// Tags: [regression,frontend]
 #[test]
 fn ngspice_out_voltage_function() {
@@ -171,6 +177,7 @@ fn ngspice_out_voltage_function() {
 /// - Regression for the pair-stream bug with D-prefixed model names;
 /// - checks IS/N/BV/IBV. The IS oracle reuses the production temperature
 /// - helper, so that factor is not independently verified.
+///
 /// Tags: [regression,frontend,fragile]
 #[test]
 fn ngspice_diode_model_resolution() {

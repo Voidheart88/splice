@@ -263,7 +263,7 @@ impl<SO: Solver> Simulator<SO> {
 
         // Profiling: report Newton-Raphson statistics when requested
         #[cfg(feature = "profiling")]
-        if std::env::var("SPLICE_PROFILE_NEWTON").is_ok() {
+        if std::env::var("SPLICE_PROFILE_NEWTON").is_ok() { // FIXME: Since its behind a feature Gate, the env is redundant
             let profile = get_profile();
             if profile.iterations > 0 {
                 profile.print_report("Nonlinear OP Analysis");

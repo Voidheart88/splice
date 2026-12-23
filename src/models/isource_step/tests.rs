@@ -13,6 +13,7 @@ use super::*;
 ///
 /// **Characterization**
 /// - Only the name is asserted; parameters are unchecked.
+///
 /// Tags: [contract,models,fragile]
 #[test]
 fn test_isource_step_creation() {
@@ -35,6 +36,7 @@ fn test_isource_step_creation() {
 ///
 /// **Characterization**
 /// - Catches wrong initial-value KCL entries; exact (-2, +2) oracle.
+///
 /// Tags: [contract,models,numerical]
 #[test]
 fn test_isource_step_pairs() {
@@ -82,6 +84,7 @@ fn test_isource_step_pairs() {
 /// **Characterization**
 /// - Catches a wrong delay boundary; probes before, exactly at and
 ///   after the delay with exact equality.
+///
 /// Tags: [contract,models,boundary]
 #[test]
 fn test_isource_step_current_at_time() {
@@ -106,4 +109,102 @@ fn test_isource_step_current_at_time() {
     assert_eq!(isource.current_at_time(10.0), 5.0);
     assert_eq!(isource.current_at_time(15.0), 5.0);
     assert_eq!(isource.current_at_time(100.0), 5.0);
+}
+
+/// [ISourceStepBundle] pairs_at_time stamps the level at the given time
+///
+/// **Given** a step with initial=2, final=8, delay=5 on nodes (0,1), then
+/// on node 0 only
+/// **When** `pairs_at_time` is evaluated before and after the delay
+/// **Then** the entries are [-2, +2] before and [-8, +8] after, [-2] for the
+/// single-node case
+///
+/// **Mutation coverage**
+/// - `src/models/isource_step/reactive.rs` -
+///   `ISourceStepBundle::pairs_at_time`
+///   (kills the Pairs FnValue replacement and both `-` deletions)
+///
+/// **Characterization**
+/// - Catches wrong level selection or stamp signs; exact arrays before
+///   and after the delay.
+///
+/// Tags: [contract,models,numerical]
+#[test]
+fn test_isource_step_pairs_at_time_signs() {
+    let both = ISourceStepBundle::new(
+        "I1".into(),
+        Some(Variable::new("1".into(), Unit::Ampere, 0)),
+        Some(Variable::new("2".into(), Unit::Ampere, 1)),
+        2.0,
+        8.0,
+        5.0,
+    );
+    assert_eq!(both.pairs_at_time(None).as_slice(), &[(0, -2.0), (1, 2.0)]);
+    assert_eq!(both.pairs_at_time(Some(&6.0)).as_slice(), &[(0, -8.0), (1, 8.0)]);
+
+    let single = ISourceStepBundle::new(
+        "I1".into(),
+        Some(Variable::new("1".into(), Unit::Ampere, 0)),
+        None,
+        2.0,
+        8.0,
+        5.0,
+    );
+    assert_eq!(single.pairs_at_time(None).as_slice(), &[(0, -2.0)]);
+}
+
+/// [ISourceStepBundle] the constant single-node pair keeps the KCL sign
+///
+/// **Given** a step source with initial=2 on node 0 only
+/// **When** `pairs` is generated
+/// **Then** node 0 gets -2 A
+///
+/// **Mutation coverage**
+/// - `src/models/isource_step/constant.rs` - `ISourceStepBundle::pairs`
+///   (kills the `-` deletion on the node0 arm)
+#[test]
+fn test_isource_step_pairs_single_node_sign() {
+    let source = ISourceStepBundle::new(
+        "I1".into(),
+        Some(Variable::new("1".into(), Unit::Ampere, 0)),
+        None,
+        2.0,
+        8.0,
+        5.0,
+    );
+    assert_eq!(source.pairs().as_slice(), &[(0, -2.0)]);
+}
+
+/// [SerdeISourceStep] processing creates a step source with both terminals
+///
+/// **Given** a SerdeISourceStep "I1" between "a" and "b" with 2/8 A and 5 s
+/// **When** it is processed into an element
+/// **Then** the levels and delay are carried over
+///
+/// **Characterization**
+/// - Coverage test for the serde conversion; exact parameter oracle.
+#[test]
+fn test_serde_isource_step_process() {
+    use crate::frontends::serde::ProcessSerdeElement;
+    let serde_source = crate::models::isource_step::serde::SerdeISourceStep {
+        name: "I1".to_string(),
+        node0: "a".to_string(),
+        node1: "b".to_string(),
+        initial_value: 2.0,
+        final_value: 8.0,
+        delay_time: 5.0,
+    };
+    let mut variables = Vec::new();
+    let mut var_map = std::collections::HashMap::new();
+    let element = serde_source.process(&mut variables, &mut var_map);
+    match element {
+        Element::ISourceStep(source) => {
+            assert_eq!(&*source.name(), "I1");
+            assert_eq!(source.initial_value, 2.0);
+            assert_eq!(source.final_value, 8.0);
+            assert_eq!(source.delay_time, 5.0);
+        }
+        other => panic!("expected isource step, got {other:?}"),
+    }
+    assert_eq!(variables.len(), 2);
 }

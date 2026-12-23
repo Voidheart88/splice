@@ -29,6 +29,7 @@ fn cleanup_dir(path: &str) {
 ///
 /// **Characterization**
 /// - Constructor stores the given output dir and prefix.
+///
 /// Tags: [contract,backend]
 #[test]
 fn test_raw_backend_creation() {
@@ -48,6 +49,7 @@ fn test_raw_backend_creation() {
 ///
 /// **Characterization**
 /// - Asserts the documented default directory and prefix.
+///
 /// Tags: [contract,backend]
 #[test]
 fn test_raw_backend_default() {
@@ -68,6 +70,7 @@ fn test_raw_backend_default() {
 /// **Characterization**
 /// - Writes a real file and checks it exists and is non-empty; the binary
 /// - content is not parsed, so format errors pass.
+///
 /// Tags: [contract,backend,integration]
 #[test]
 fn test_raw_backend_op() {
@@ -111,6 +114,7 @@ fn test_raw_backend_op() {
 ///
 /// **Characterization**
 /// - Same as OP: file existence only, DC metadata encoding is not verified.
+///
 /// Tags: [contract,backend,integration]
 #[test]
 fn test_raw_backend_dc() {
@@ -150,6 +154,7 @@ fn test_raw_backend_dc() {
 ///
 /// **Characterization**
 /// - File existence only; the AC frequency metadata is not round-tripped.
+///
 /// Tags: [contract,backend,integration]
 #[test]
 fn test_raw_backend_ac() {
@@ -185,6 +190,7 @@ fn test_raw_backend_ac() {
 ///
 /// **Characterization**
 /// - File existence only; the TRAN time points are not round-tripped.
+///
 /// Tags: [contract,backend,integration]
 #[test]
 fn test_raw_backend_tran() {
@@ -220,6 +226,7 @@ fn test_raw_backend_tran() {
 ///
 /// **Characterization**
 /// - Matches ValidationError and its message, not just any error.
+///
 /// Tags: [contract,backend,boundary]
 #[test]
 fn test_raw_backend_unknown_analysis_type() {
@@ -251,6 +258,7 @@ fn test_raw_backend_unknown_analysis_type() {
 ///
 /// **Characterization**
 /// - Empty OP data still writes a file; boundary behavior of the writer.
+///
 /// Tags: [contract,backend,boundary]
 #[test]
 fn test_raw_backend_empty_data() {
@@ -278,6 +286,7 @@ fn test_raw_backend_empty_data() {
 ///
 /// **Characterization**
 /// - Nested output directory must be created before writing; real filesystem check.
+///
 /// Tags: [contract,backend,integration]
 #[test]
 fn test_raw_backend_creates_directory() {

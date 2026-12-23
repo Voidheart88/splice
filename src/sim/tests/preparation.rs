@@ -31,6 +31,7 @@ fn empty_simulation(options: Vec<SimulationOption>) -> Simulation {
 /// **Characterization**
 /// - Asserts preparation of an empty simulation adds no options; catches
 ///   suggestions being injected when autotune was not requested.
+///
 /// Tags: [contract,pipeline]
 #[test]
 fn test_prepare_simulation_without_autotune() {
@@ -58,6 +59,7 @@ fn test_prepare_simulation_without_autotune() {
 /// **Characterization**
 /// - Asserts autotune both adds suggestions and strips itself; catches a
 ///   dropped retain or an early return before suggestions are prepended.
+///
 /// Tags: [contract,pipeline]
 #[test]
 fn test_prepare_simulation_with_autotune() {
@@ -92,6 +94,7 @@ fn test_prepare_simulation_with_autotune() {
 /// **Characterization**
 /// - Checks ordering semantics: the explicit method must be the last one, so
 ///   appended (not prepended) suggestions would fail; does not check values.
+///
 /// Tags: [contract,pipeline]
 #[test]
 fn test_explicit_options_win_over_autotune() {

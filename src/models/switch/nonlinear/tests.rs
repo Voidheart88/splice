@@ -59,6 +59,12 @@ fn expected_transition(v: f64, gon: f64, goff: f64, v_low: f64, v_high: f64) -> 
 /// - `src/models/switch/nonlinear.rs` - `SwBundle::switch_conductance`
 ///   (kills the `1/ron` replacement, the interpolation arithmetic,
 ///   `log_gon - log_goff` and the `vh == 0` boundary variants)
+///
+/// **Characterization**
+/// - Catches wrong VCR conductance scaling or interpolation; the
+///   expected value recomputes the log interpolation.
+///
+/// Tags: [contract,models,numerical]
 #[test]
 fn sw_conductance_regions() {
     let switch = sw(2.0, 1e12, 1.0, 0.5);
@@ -89,6 +95,11 @@ fn sw_conductance_regions() {
 /// **Mutation coverage**
 /// - `src/models/switch/nonlinear.rs` - `CswBundle::switch_conductance`
 ///   (kills the arithmetic replacements and the boundary variants)
+///
+/// **Characterization**
+/// - Same oracle for the current-controlled switch.
+///
+/// Tags: [contract,models,numerical]
 #[test]
 fn csw_conductance_regions() {
     let switch = csw(2.0, 1e12, 1.0, 0.5);
@@ -118,6 +129,12 @@ fn csw_conductance_regions() {
 ///   `SwBundle::triples`, `SwBundle::pairs`, `SwBundle::nonlinear_stamps`
 ///   (kills the `-` deletion on the off-diagonals, the `v_cp - v_cn` sign and
 ///   the Pairs/Triples FnValue replacements)
+///
+/// **Characterization**
+/// - Catches wrong conductance matrix signs or a broken control
+///   voltage; exact stamp array.
+///
+/// Tags: [contract,models,numerical]
 #[test]
 fn sw_stamps_are_exact() {
     let switch = sw(2.0, 1e12, 1.0, 0.5);
@@ -145,6 +162,11 @@ fn sw_stamps_are_exact() {
 ///   `CswBundle::triples`, `CswBundle::pairs`, `CswBundle::nonlinear_stamps`
 ///   (kills the `-` deletion on the off-diagonals and the Pairs/Triples
 ///   FnValue replacements)
+///
+/// **Characterization**
+/// - Exact stamp array for the current-controlled switch.
+///
+/// Tags: [contract,models,numerical]
 #[test]
 fn csw_stamps_are_exact() {
     let switch = csw(2.0, 1e12, 1.0, 0.5);

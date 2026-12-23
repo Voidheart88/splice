@@ -7,6 +7,7 @@ use crate::solver::Solver;
 ///
 /// **Characterization**
 /// - Known SPD system with x=[1,1,1] returns the exact solution.
+///
 /// Tags: [contract,solver,numerical]
 #[test]
 fn test_klu_solves_resistive_system() {
@@ -42,6 +43,7 @@ fn test_klu_solves_resistive_system() {
 ///
 /// **Characterization**
 /// - Zero diagonal forces a row swap; x=[2,1] verifies it.
+///
 /// Tags: [contract,solver,numerical]
 #[test]
 fn test_klu_pivots_on_zero_diagonal() {
@@ -69,6 +71,7 @@ fn test_klu_pivots_on_zero_diagonal() {
 ///
 /// **Characterization**
 /// - 100-node tridiagonal compared with faer within 1e-9; cross-backend oracle.
+///
 /// Tags: [invariant,solver,numerical]
 #[test]
 fn test_klu_matches_faer_on_tridiagonal() {
@@ -109,6 +112,7 @@ fn test_klu_matches_faer_on_tridiagonal() {
 ///
 /// **Characterization**
 /// - Complex 2x2 with known x=[1,i] solved exactly.
+///
 /// Tags: [contract,solver,numerical]
 #[test]
 fn test_klu_solves_complex_system() {
@@ -208,6 +212,7 @@ fn tridiagonal_setup(n: usize) -> Setup {
 ///
 /// **Characterization**
 /// - Every pivot threshold factors and still yields x=1; robustness across tau.
+///
 /// Tags: [invariant,solver,numerical]
 #[test]
 fn test_tau_sweep_solutions_agree() {
@@ -235,6 +240,7 @@ fn test_tau_sweep_solutions_agree() {
 ///
 /// **Characterization**
 /// - Refactorizing the same matrix into the same storage reproduces the solution.
+///
 /// Tags: [invariant,solver,numerical]
 #[test]
 fn test_refactorization_replays_the_pivots() {
@@ -264,6 +270,7 @@ fn test_refactorization_replays_the_pivots() {
 ///
 /// **Characterization**
 /// - Diode-like MNA with a huge conductance: residual of A x - b is tiny.
+///
 /// Tags: [invariant,solver,numerical]
 #[test]
 fn test_klu_stiff_conductance() {
@@ -313,6 +320,7 @@ fn test_klu_stiff_conductance() {
 ///
 /// **Characterization**
 /// - Two disconnected 2x2 blocks solve independently to all ones.
+///
 /// Tags: [contract,solver,numerical]
 #[test]
 fn test_klu_solves_disconnected_blocks() {
@@ -346,6 +354,7 @@ fn test_klu_solves_disconnected_blocks() {
 ///
 /// **Characterization**
 /// - 1000 unknowns: residual norm below 1e-9.
+///
 /// Tags: [invariant,solver,numerical]
 #[test]
 fn test_klu_residual_at_scale() {

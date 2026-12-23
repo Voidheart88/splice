@@ -28,6 +28,7 @@ use tempfile::NamedTempFile;
 /// **Characterization**
 /// - Builds the error variant by hand and inspects it; the production
 /// - to_backend_error is never called.
+///
 /// Tags: [tautology,backend]
 #[test]
 fn test_to_backend_error_conversion() {
@@ -65,6 +66,7 @@ fn test_to_backend_error_conversion() {
 ///
 /// **Characterization**
 /// - Accepts both Ok and Err, so it cannot fail; only proves the call does not panic.
+///
 /// Tags: [tautology,pipeline]
 #[test]
 fn test_initialize_logging_success() {
@@ -103,6 +105,7 @@ fn test_initialize_logging_success() {
 ///
 /// **Characterization**
 /// - Accepts both Ok and Err, so it cannot fail; no assertion on the frontend.
+///
 /// Tags: [tautology,frontend]
 #[test]
 fn test_select_frontend_with_nonexistent_file() {
@@ -138,6 +141,7 @@ fn test_select_frontend_with_nonexistent_file() {
 ///
 /// **Characterization**
 /// - Invalid YAML must be rejected; real error-path check.
+///
 /// Tags: [contract,frontend,boundary]
 #[test]
 fn test_serde_frontend_fails_with_invalid_yaml() {
@@ -174,6 +178,7 @@ fn test_serde_frontend_fails_with_invalid_yaml() {
 ///
 /// **Characterization**
 /// - Valid YAML must parse and produce a simulation; only success is asserted.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn test_serde_frontend_succeeds_with_valid_yaml() {
@@ -239,6 +244,7 @@ simulations:
 ///
 /// **Characterization**
 /// - Accepts Ok or Err for every solver, so it cannot fail; no error is required.
+///
 /// Tags: [tautology,simulation]
 #[test]
 fn test_simulation_with_floating_node() {
@@ -285,6 +291,7 @@ C1 1 2 1u
 ///
 /// **Characterization**
 /// - Valid circuit must solve and produce a non-empty OP.
+///
 /// Tags: [contract,simulation]
 #[test]
 fn test_simulation_succeeds_with_valid_circuit() {
@@ -346,6 +353,7 @@ fn run_simulation(mut simulation: Simulation, solver: Solvers) -> Result<Sim, Si
 ///
 /// **Characterization**
 /// - Binds a std TcpListener; exercises the standard library, not Splice code.
+///
 /// Tags: [tautology,network]
 #[test]
 fn test_network_backend_fails_with_invalid_address() {
@@ -374,6 +382,7 @@ fn test_network_backend_fails_with_invalid_address() {
 ///
 /// **Characterization**
 /// - Constructs each backend and asserts nothing; cannot fail unless it panics.
+///
 /// Tags: [tautology,backend]
 #[test]
 fn test_backend_creation_succeeds() {
@@ -404,6 +413,7 @@ fn test_backend_creation_succeeds() {
 ///
 /// **Characterization**
 /// - Compares enum values with themselves and each other; derived equality makes this near-tautological.
+///
 /// Tags: [tautology,frontend]
 #[test]
 fn test_frontends_equality() {
@@ -422,6 +432,7 @@ fn test_frontends_equality() {
 ///
 /// **Characterization**
 /// - Compares enum values with themselves and each other; derived equality makes this near-tautological.
+///
 /// Tags: [tautology,backend]
 #[test]
 fn test_backends_equality() {
@@ -448,6 +459,7 @@ fn test_backends_equality() {
 ///
 /// **Characterization**
 /// - Exhaustive match with empty arms and no assertions; only proves the variants exist.
+///
 /// Tags: [tautology,dispatch]
 #[test]
 fn test_all_solver_variants() {
@@ -499,6 +511,7 @@ fn test_all_solver_variants() {
 ///
 /// **Characterization**
 /// - Exhaustive match with empty arms and no assertions; only proves the variants exist.
+///
 /// Tags: [tautology,dispatch]
 #[test]
 fn test_all_frontend_variants() {
@@ -546,6 +559,7 @@ fn test_all_frontend_variants() {
 ///
 /// **Characterization**
 /// - Exhaustive match with empty arms and no assertions; only proves the variants exist.
+///
 /// Tags: [tautology,dispatch]
 #[test]
 fn test_all_backend_variants() {
@@ -587,6 +601,7 @@ use clap::Parser;
 ///
 /// **Characterization**
 /// - Real results: non-empty OP with at least one non-zero value.
+///
 /// Tags: [contract,simulation,numerical]
 #[test]
 fn test_simulation_try_from_returns_real_results() {
@@ -646,6 +661,7 @@ V1 in 0 5
 ///
 /// **Characterization**
 /// - CLI parsing maps frontend, backend, path, subcommand, solver and verbosity correctly.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn test_main_pipeline_components() {

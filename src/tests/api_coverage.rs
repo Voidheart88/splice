@@ -28,6 +28,7 @@ use crate::solver::FaerSolver;
 ///
 /// **Characterization**
 /// - Voltage divider: V(out) must be ~2.5 V and not the 0.0 default.
+///
 /// Tags: [contract,results,numerical]
 #[test]
 fn test_voltage_returns_correct_value() {
@@ -78,6 +79,7 @@ V1 in 0 5
 ///
 /// **Characterization**
 /// - Unknown node must return None.
+///
 /// Tags: [contract,results,boundary]
 #[test]
 fn test_voltage_returns_none_for_nonexistent_node() {
@@ -117,6 +119,7 @@ V1 in 0 5
 ///
 /// **Characterization**
 /// - Accepts both Some(~0) and None, so it cannot fail; the ground case is unconstrained.
+///
 /// Tags: [tautology,results,boundary]
 #[test]
 fn test_voltage_for_ground_node() {
@@ -166,6 +169,7 @@ V1 in 0 5
 ///
 /// **Characterization**
 /// - The 5 mA check is skipped when current() returns None, so a broken current path can still pass.
+///
 /// Tags: [contract,results,fragile]
 #[test]
 fn test_current_returns_correct_value() {
@@ -214,6 +218,7 @@ V1 in 0 5
 ///
 /// **Characterization**
 /// - Unknown element must return None.
+///
 /// Tags: [contract,results,boundary]
 #[test]
 fn test_current_returns_none_for_invalid_element() {
@@ -260,6 +265,7 @@ V1 in 0 5
 ///
 /// **Characterization**
 /// - Multiple points, finite values, monotonic time and plausible voltage range.
+///
 /// Tags: [contract,results,numerical]
 #[test]
 fn test_transient_returns_values() {
@@ -347,6 +353,7 @@ V1 in 0 5
 ///
 /// **Characterization**
 /// - No transient analysis must return None.
+///
 /// Tags: [contract,results,boundary]
 #[test]
 fn test_transient_returns_none_without_tran_analysis() {
@@ -393,6 +400,7 @@ V1 in 0 5
 ///
 /// **Characterization**
 /// - Non-empty AC points, finite complex values, sweep range and plausible magnitude.
+///
 /// Tags: [contract,results,numerical]
 #[test]
 fn test_ac_returns_values() {
@@ -471,6 +479,7 @@ V1 in 0 0 AC 1
 ///
 /// **Characterization**
 /// - No AC analysis must return None.
+///
 /// Tags: [contract,results,boundary]
 #[test]
 fn test_ac_returns_none_without_ac_analysis() {
@@ -517,6 +526,7 @@ V1 in 0 5
 ///
 /// **Characterization**
 /// - Six DC points and V(out) = i*0.5 V, matching the divider formula.
+///
 /// Tags: [contract,results,numerical]
 #[test]
 fn test_dc_returns_values() {
@@ -582,6 +592,7 @@ V1 in 0 0
 ///
 /// **Characterization**
 /// - No DC sweep must return None.
+///
 /// Tags: [contract,results,boundary]
 #[test]
 fn test_dc_returns_none_without_dc_analysis() {
@@ -627,6 +638,7 @@ V1 in 0 5
 ///
 /// **Characterization**
 /// - Accepts Ok or Err for a floating node, so it cannot fail.
+///
 /// Tags: [tautology,results]
 #[test]
 fn test_simulate_fails_with_floating_node() {
@@ -671,6 +683,7 @@ C1 1 2 1u
 ///
 /// **Characterization**
 /// - Ok is accepted with only a non-empty check; Err must look descriptive. Weak either way.
+///
 /// Tags: [contract,results,fragile]
 #[test]
 fn test_simulate_convergence_error_handling() {
@@ -722,6 +735,7 @@ D1 1 0
 ///
 /// **Characterization**
 /// - Valid circuit: V(in) must be ~5 V through the public API.
+///
 /// Tags: [contract,results,numerical]
 #[test]
 fn test_simulate_error_type() {
@@ -770,6 +784,7 @@ V1 in 0 5
 ///
 /// **Characterization**
 /// - On the expected Ok path nothing is asserted; only a non-descriptive Err would fail.
+///
 /// Tags: [contract,results,fragile]
 #[test]
 fn test_simulate_error_classification() {
@@ -831,6 +846,7 @@ V1 in 0 5
 ///
 /// **Characterization**
 /// - Three-node divider: V1 > V2 > V3 > 0, an ordering oracle rather than exact values.
+///
 /// Tags: [contract,results,numerical]
 #[test]
 fn test_find_op_value_through_voltage() {
@@ -886,6 +902,7 @@ R3 3 0 1000
 ///
 /// **Characterization**
 /// - Negative cases are exact (None for FAKE/fake); the I(V1) value is only checked if present.
+///
 /// Tags: [contract,results,fragile]
 #[test]
 fn test_is_current_var_identifies_correctly() {
@@ -959,6 +976,7 @@ V1 in 0 5
 ///
 /// **Characterization**
 /// - Transient for two nodes: V(1) constant 5 V and V(2) charging above 4 V.
+///
 /// Tags: [contract,results,numerical]
 #[test]
 fn test_find_var_value_through_transient() {
@@ -1028,6 +1046,7 @@ use std::sync::Arc;
 ///
 /// **Characterization**
 /// - A fresh Schematic has no elements.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn test_schematic_new() {
@@ -1050,6 +1069,7 @@ fn test_schematic_new() {
 ///
 /// **Characterization**
 /// - Adding one element returns Ok and increments the count.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn test_schematic_add_element() {
@@ -1076,6 +1096,7 @@ fn test_schematic_add_element() {
 ///
 /// **Characterization**
 /// - Duplicate names must yield DuplicateElement with the offending name.
+///
 /// Tags: [contract,frontend,boundary]
 #[test]
 fn test_schematic_duplicate_element() {
@@ -1103,6 +1124,7 @@ fn test_schematic_duplicate_element() {
 ///
 /// **Characterization**
 /// - A fresh SimOptions has empty commands, options and output nodes.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn test_sim_options_new() {
@@ -1127,6 +1149,7 @@ fn test_sim_options_new() {
 ///
 /// **Characterization**
 /// - op() adds exactly one Op command.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn test_sim_options_op() {
@@ -1154,6 +1177,7 @@ fn test_sim_options_op() {
 ///
 /// **Characterization**
 /// - tran() adds one Tran command; its parameters are not checked.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn test_sim_options_tran() {
@@ -1181,6 +1205,7 @@ fn test_sim_options_tran() {
 ///
 /// **Characterization**
 /// - ac() adds one Ac command; its parameters are not checked.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn test_sim_options_ac() {
@@ -1204,6 +1229,7 @@ fn test_sim_options_ac() {
 ///
 /// **Characterization**
 /// - dc() adds one Dc command; its parameters are not checked.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn test_sim_options_dc() {
@@ -1231,6 +1257,7 @@ fn test_sim_options_dc() {
 ///
 /// **Characterization**
 /// - output_node() appends the given name.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn test_sim_options_output_node() {
@@ -1255,6 +1282,7 @@ fn test_sim_options_output_node() {
 ///
 /// **Characterization**
 /// - output_nodes() appends all three names.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn test_sim_options_output_nodes() {
@@ -1278,6 +1306,7 @@ fn test_sim_options_output_nodes() {
 ///
 /// **Characterization**
 /// - Chaining accumulates two commands and one output node.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn test_sim_options_fluent_interface() {
@@ -1298,6 +1327,7 @@ fn test_sim_options_fluent_interface() {
 ///
 /// **Characterization**
 /// - Each error variant renders its documented message.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn test_schematic_error_display() {
@@ -1319,6 +1349,7 @@ fn test_schematic_error_display() {
 ///
 /// **Characterization**
 /// - SchematicError converts into the SimError::Schematic variant.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn test_sim_error_from_schematic_error() {
@@ -1338,6 +1369,7 @@ fn test_sim_error_from_schematic_error() {
 ///
 /// **Characterization**
 /// - Convergence, configuration and solver messages are checked.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn test_sim_error_display() {
@@ -1381,6 +1413,7 @@ fn test_sim_error_display() {
 /// **Characterization**
 /// - Only asserts the preconditions on output_nodes; simulate() is never
 /// - called, so the claimed mutant is not exercised.
+///
 /// Tags: [tautology,frontend,needs-oracle]
 #[test]
 fn test_simulate_output_nodes_handling() {
@@ -1432,6 +1465,7 @@ fn test_simulate_output_nodes_handling() {
 ///
 /// **Characterization**
 /// - Each SimulatorError variant maps to the expected public SimError variant.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn test_simulate_error_conversion() {

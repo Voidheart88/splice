@@ -16,6 +16,7 @@ use crate::sim::PreparedSimulation;
 /// **Characterization**
 /// - Catches a broken OP solve through the RSparse backend; oracle is
 ///   V=10V / I=-1A from 10V across 10 ohm, with 1e-6 tolerance.
+///
 /// Tags: [contract,simulation,numerical]
 #[test]
 fn init_sim_rsparse() {
@@ -103,6 +104,7 @@ fn init_sim_rsparse() {
 /// **Characterization**
 /// - Same OP oracle as init_sim_rsparse for the Faer backend; catches
 ///   backend-specific assembly errors.
+///
 /// Tags: [contract,simulation,numerical]
 #[test]
 fn init_sim_faer() {
@@ -189,6 +191,7 @@ fn init_sim_faer() {
 ///
 /// **Characterization**
 /// - Same OP oracle for the Nalgebra backend.
+///
 /// Tags: [contract,simulation,numerical]
 #[test]
 fn init_sim_nalgebra() {
@@ -276,6 +279,7 @@ fn init_sim_nalgebra() {
 /// **Characterization**
 /// - Catches a sine source whose OP ignores the DC offset; independent
 ///   expected V=10V, I=-1A.
+///
 /// Tags: [contract,simulation,numerical]
 #[test]
 fn test_vsource_sin_op() {
@@ -374,6 +378,7 @@ fn test_vsource_sin_op() {
 /// **Characterization**
 /// - Catches a broken linear solve; oracle is the voltage divider (5V)
 ///   with a loose 0.1 tolerance.
+///
 /// Tags: [contract,simulation,numerical]
 #[test]
 fn test_linear_circuit_without_nonlinear_elements() {
@@ -458,6 +463,7 @@ fn test_linear_circuit_without_nonlinear_elements() {
 /// - Has a documented known limitation (does not converge after the
 ///   DiodeOptions refactor); the bounded 0.5..1.0V range is a weak oracle
 ///   and currently expected to fail if run.
+///
 /// Tags: [regression,simulation,fragile]
 #[test]
 fn test_initial_guess_diode_circuit() {
@@ -540,6 +546,7 @@ fn test_initial_guess_diode_circuit() {
 /// **Characterization**
 /// - Only asserts Ok for a trivially solvable circuit - a weak oracle
 ///   that any non-panicking solve satisfies.
+///
 /// Tags: [invariant,simulation,fragile]
 #[test]
 fn test_convergence_detection() {
@@ -603,6 +610,7 @@ fn test_convergence_detection() {
 /// **Characterization**
 /// - Asserts the divider output only; the claimed direct-solve path is
 ///   not observable from the result, so the path claim rests on the doc.
+///
 /// Tags: [contract,simulation,numerical]
 #[test]
 fn test_find_op_linear_circuit_takes_direct_solve_path() {
@@ -690,6 +698,7 @@ fn test_find_op_linear_circuit_takes_direct_solve_path() {
 /// **Characterization**
 /// - Documented known limitation (non-convergent after the DiodeOptions
 ///   refactor); bounded 0.5..1.0V oracle.
+///
 /// Tags: [regression,simulation,fragile]
 #[test]
 fn test_find_op_nonlinear_circuit_takes_newton_path() {
@@ -774,6 +783,7 @@ fn test_find_op_nonlinear_circuit_takes_newton_path() {
 /// **Characterization**
 /// - Catches a constant detection result; checks both the linear (false)
 ///   and diode (true) circuits.
+///
 /// Tags: [contract,simulation,boundary]
 #[test]
 fn test_has_nonlinear_elements_detection() {
@@ -869,6 +879,7 @@ fn test_has_nonlinear_elements_detection() {
 ///
 /// **Characterization**
 /// - Catches dropped or reordered pairing; exact positional oracle.
+///
 /// Tags: [contract,simulation,boundary]
 #[test]
 fn test_add_var_name_preserves_association() {
@@ -895,6 +906,7 @@ fn test_add_var_name_preserves_association() {
 /// **Characterization**
 /// - Catches a wrong tolerance comparison; probes identical, below and
 ///   above tolerance with RelTol pinned to 0.
+///
 /// Tags: [contract,simulation,boundary]
 #[test]
 fn test_has_converged_correctly_detects() {
@@ -977,6 +989,7 @@ fn test_has_converged_correctly_detects() {
 ///
 /// **Characterization**
 /// - Catches a wrong ground fallback or index lookup; exact values.
+///
 /// Tags: [contract,simulation,boundary]
 #[test]
 fn test_node_voltage_handles_ground() {
@@ -1011,6 +1024,7 @@ fn test_node_voltage_handles_ground() {
 /// **Characterization**
 /// - Catches a wrong name comparison or type check; positive, negative
 ///   and non-VSource cases.
+///
 /// Tags: [contract,simulation,boundary]
 #[test]
 fn test_is_vsource_with_name_matching() {
@@ -1065,6 +1079,7 @@ fn test_is_vsource_with_name_matching() {
 ///
 /// **Characterization**
 /// - Catches a dropped value extraction; asserts Some(12.5) and None.
+///
 /// Tags: [contract,simulation,boundary]
 #[test]
 fn test_get_vsource_value_extracts() {

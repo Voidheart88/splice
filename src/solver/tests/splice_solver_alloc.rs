@@ -18,6 +18,7 @@ use crate::spot::Numeric;
 ///
 /// **Characterization**
 /// - Banded solve: all-ones solution checked, then warm solve must allocate zero bytes.
+///
 /// Tags: [resource,solver,numerical]
 #[test]
 fn splice_solver_no_allocation_on_banded_system() {
@@ -87,6 +88,7 @@ fn splice_solver_no_allocation_on_banded_system() {
 ///
 /// **Characterization**
 /// - Fill-heavy random system: solution checked against x_true, then zero allocation.
+///
 /// Tags: [resource,solver,numerical]
 #[test]
 fn splice_solver_no_allocation_on_fill_heavy_system() {
@@ -159,6 +161,7 @@ fn splice_solver_no_allocation_on_fill_heavy_system() {
 ///
 /// **Characterization**
 /// - Refinement: warm error < 1e-20 proves it ran, then zero allocation.
+///
 /// Tags: [resource,solver,numerical]
 #[test]
 fn splice_solver_refinement_does_not_allocate() {

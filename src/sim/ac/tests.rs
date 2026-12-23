@@ -49,6 +49,7 @@ fn assert_bjt_params_close(got: &BJTACParams, want: &BJTACParams) {
 ///
 /// **Characterization**
 /// - Exact analytic sequences for linear, decade and octave sweeps.
+///
 /// Tags: [contract,solver,numerical]
 #[test]
 fn frequencies_per_mode() {
@@ -82,6 +83,7 @@ fn frequencies_per_mode() {
 ///
 /// **Characterization**
 /// - Only voltage-unit variables survive, with their values; branch and out-of-range entries dropped.
+///
 /// Tags: [contract,solver]
 #[test]
 fn op_voltages_keep_only_voltage_variables() {
@@ -109,6 +111,7 @@ fn op_voltages_keep_only_voltage_variables() {
 ///
 /// **Characterization**
 /// - Known node returns its value; missing node and None both fall back to 0.
+///
 /// Tags: [contract,solver,boundary]
 #[test]
 fn node_voltage_defaults_to_ground() {
@@ -132,6 +135,7 @@ fn node_voltage_defaults_to_ground() {
 ///
 /// **Characterization**
 /// - Bias is anode minus cathode; grounded anode-only reads the node, fully grounded yields None.
+///
 /// Tags: [contract,solver,numerical]
 #[test]
 fn diode_bias_voltage() {
@@ -180,6 +184,7 @@ fn diode_bias_voltage() {
 ///
 /// **Characterization**
 /// - v_be and v_ce from node voltages; base-only and fully grounded cases.
+///
 /// Tags: [contract,solver,numerical]
 #[test]
 fn bjt0_bias_voltages() {
@@ -233,6 +238,7 @@ fn bjt0_bias_voltages() {
 ///
 /// **Characterization**
 /// - v_be and v_bc from node voltages; base-only and fully grounded cases.
+///
 /// Tags: [contract,solver,numerical]
 #[test]
 fn bjt1_bias_voltages() {
@@ -271,6 +277,7 @@ fn bjt1_bias_voltages() {
 ///
 /// **Characterization**
 /// - v_gs and v_ds from node voltages; gate-only and fully grounded cases.
+///
 /// Tags: [contract,solver,numerical]
 #[test]
 fn mos_bias_voltages() {
@@ -323,6 +330,7 @@ fn mos_bias_voltages() {
 ///
 /// **Characterization**
 /// - Exact (v_g, v_d, v_s) tuple, missing terminals as 0 and grounded as None.
+///
 /// Tags: [contract,solver,numerical]
 #[test]
 fn jfet_bias_voltages() {
@@ -372,6 +380,7 @@ fn jfet_bias_voltages() {
 ///
 /// **Characterization**
 /// - Only checks that a parameter slot is Some for each device kind; values are not asserted.
+///
 /// Tags: [contract,solver,fragile]
 #[test]
 fn small_signal_extraction_fills_slots() {
@@ -454,6 +463,7 @@ fn small_signal_extraction_fills_slots() {
 /// **Characterization**
 /// - Derives the expected params by calling the same production ac_params;
 /// - only the bias extraction and vt arithmetic are independent.
+///
 /// Tags: [mirror,solver,fragile]
 #[test]
 fn bjt1_small_signal_uses_thermal_voltage() {
@@ -492,6 +502,7 @@ fn bjt1_small_signal_uses_thermal_voltage() {
 ///
 /// **Characterization**
 /// - Each nonlinear device must report AC mode after linearization; parameter values are not checked.
+///
 /// Tags: [contract,solver]
 #[test]
 fn linearization_sets_ac_mode() {

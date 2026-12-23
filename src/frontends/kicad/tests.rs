@@ -52,6 +52,7 @@ fn no_connect(component_ref: &str, pin: &str) -> KicadNoConnect {
 ///
 /// **Characterization**
 /// - Exact pair match: true for (R1,1), false for a wrong pin or component.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn is_no_connect_matches_exact_component_and_pin() {
@@ -74,6 +75,7 @@ fn is_no_connect_matches_exact_component_and_pin() {
 ///
 /// **Characterization**
 /// - One no-connect pin must not skip; both must. Catches && becoming ||.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn process_resistor_needs_both_pins_no_connect() {
@@ -132,6 +134,7 @@ fn process_resistor_needs_both_pins_no_connect() {
 ///
 /// **Characterization**
 /// - Same both-pins rule for capacitors.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn process_capacitor_needs_both_pins_no_connect() {
@@ -190,6 +193,7 @@ fn process_capacitor_needs_both_pins_no_connect() {
 ///
 /// **Characterization**
 /// - Same both-pins rule for inductors.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn process_inductor_needs_both_pins_no_connect() {
@@ -247,6 +251,7 @@ fn process_inductor_needs_both_pins_no_connect() {
 ///
 /// **Characterization**
 /// - Key is lowercased and value parsed, including surrounding spaces.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn parse_param_accepts_key_value() {
@@ -273,6 +278,7 @@ fn parse_param_accepts_key_value() {
 ///
 /// **Characterization**
 /// - Missing '=', two '=' and non-numeric value must all return None.
+///
 /// Tags: [contract,frontend,boundary]
 #[test]
 fn parse_param_rejects_malformed() {
@@ -294,6 +300,7 @@ fn parse_param_rejects_malformed() {
 ///
 /// **Characterization**
 /// - Bare model name yields None; a list keeps only valid pairs.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn parse_model_params_distinguishes_names_from_lists() {
@@ -312,6 +319,7 @@ fn parse_model_params_distinguishes_names_from_lists() {
 ///
 /// **Characterization**
 /// - Alias lookup hits bf; empty list falls back to the default.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn param_or_returns_value_or_default() {
@@ -332,6 +340,7 @@ fn param_or_returns_value_or_default() {
 ///
 /// **Characterization**
 /// - Hit returns Some; empty list returns None.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn param_or_opt_returns_value_or_none() {
@@ -353,6 +362,7 @@ fn param_or_opt_returns_value_or_none() {
 ///
 /// **Characterization**
 /// - Exact field assertions for overrides and defaults; a bare name keeps defaults.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn parse_bjt_model_reads_params_and_defaults() {
@@ -384,6 +394,7 @@ fn parse_bjt_model_reads_params_and_defaults() {
 ///
 /// **Characterization**
 /// - Exact field assertions for MOSFET overrides and defaults.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn parse_mosfet_model_reads_params_and_defaults() {
@@ -412,6 +423,7 @@ fn parse_mosfet_model_reads_params_and_defaults() {
 ///
 /// **Characterization**
 /// - Each known directive dispatches to its command; unknown and empty error.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn parse_spice_command_dispatches() {
@@ -447,6 +459,7 @@ fn parse_spice_command_dispatches() {
 ///
 /// **Characterization**
 /// - 3 parts parse to exact step/stop; 2 parts error - pins the length boundary.
+///
 /// Tags: [contract,frontend,boundary]
 #[test]
 fn parse_tran_command_boundary() {
@@ -472,6 +485,7 @@ fn parse_tran_command_boundary() {
 ///
 /// **Characterization**
 /// - 5 parts parse to exact values; 4 parts error.
+///
 /// Tags: [contract,frontend,boundary]
 #[test]
 fn parse_dc_command_boundary() {
@@ -497,6 +511,7 @@ fn parse_dc_command_boundary() {
 ///
 /// **Characterization**
 /// - dec/oct map to modes, unknown falls back to Lin; 4 parts error.
+///
 /// Tags: [contract,frontend,boundary]
 #[test]
 fn parse_ac_command_boundary_and_modes() {
@@ -522,6 +537,7 @@ fn parse_ac_command_boundary_and_modes() {
 ///
 /// **Characterization**
 /// - Property with an extra child still yields the first two strings.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn key_value_reads_two_strings() {
@@ -544,6 +560,7 @@ fn key_value_reads_two_strings() {
 ///
 /// **Characterization**
 /// - Pin with net yields (number, net); bare pin yields None.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn extract_pin_returns_number_and_net() {
@@ -569,6 +586,7 @@ fn extract_pin_returns_number_and_net() {
 ///
 /// **Characterization**
 /// - All pins of a symbol map to their nets.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn extract_pins_maps_every_pin() {
@@ -600,6 +618,7 @@ fn extract_pins_maps_every_pin() {
 ///
 /// **Characterization**
 /// - Shape is read when present and defaults to passive; both label kinds.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn labels_yield_name_and_shape() {
@@ -648,6 +667,7 @@ fn labels_yield_name_and_shape() {
 ///
 /// **Characterization**
 /// - Sheetname/Sheetfile and both pin forms are extracted exactly.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn sheet_yields_name_file_and_pins() {
@@ -683,6 +703,7 @@ fn sheet_yields_name_file_and_pins() {
 ///
 /// **Characterization**
 /// - 2-number and 3-number `at` both yield the first two coordinates.
+///
 /// Tags: [contract,frontend,boundary]
 #[test]
 fn parse_coords_reads_two_numbers() {
@@ -705,6 +726,7 @@ fn parse_coords_reads_two_numbers() {
 ///
 /// **Characterization**
 /// - Inner string child is returned.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn find_string_child_returns_first_string() {
@@ -728,6 +750,7 @@ fn find_string_child_returns_first_string() {
 ///
 /// **Characterization**
 /// - No-connect marker yields its component reference and pin.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn no_connect_yields_component_and_pin() {
@@ -756,6 +779,7 @@ fn no_connect_yields_component_and_pin() {
 ///
 /// **Characterization**
 /// - Entries are formatted as REF.PIN -> net for every pin.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn component_entries_format_reference_and_pin() {
@@ -785,6 +809,7 @@ fn component_entries_format_reference_and_pin() {
 ///
 /// **Characterization**
 /// - Labelled flag yields (PWR_VCC, VCC); unlabelled yields None.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn power_flag_entry_requires_label() {
@@ -811,6 +836,7 @@ fn power_flag_entry_requires_label() {
 ///
 /// **Characterization**
 /// - Every node of a net maps to REF.PIN -> net.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn net_entries_map_every_node() {
@@ -846,6 +872,7 @@ fn net_entries_map_every_node() {
 /// **Characterization**
 /// - Fixture-based counts for four section kinds; catches a flipped
 /// - partition but is coupled to fixture contents.
+///
 /// Tags: [contract,frontend,integration]
 #[test]
 fn parse_schematic_partitions_every_section() {
@@ -884,6 +911,7 @@ fn parse_schematic_partitions_every_section() {
 ///
 /// **Characterization**
 /// - Position and label are extracted from the power flag.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn power_flag_yields_position_and_label() {
@@ -911,6 +939,7 @@ fn power_flag_yields_position_and_label() {
 ///
 /// **Characterization**
 /// - Net name and both (ref, pin) nodes are extracted exactly.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn net_yields_name_and_nodes() {

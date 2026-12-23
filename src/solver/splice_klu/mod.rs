@@ -278,3 +278,6 @@ impl Solver for SpliceKluSolver {
         self.clear_values();
     }
 }
+
+#[cfg(test)]
+mod tests;

@@ -15,6 +15,7 @@ use super::*;
 ///
 /// **Characterization**
 /// - Exact count of permuted lower entries, including the fill term 3+2=5.
+///
 /// Tags: [contract,solver,numerical]
 #[test]
 fn lower_column_count_counts_below_diagonal() {
@@ -36,6 +37,7 @@ fn lower_column_count_counts_below_diagonal() {
 ///
 /// **Characterization**
 /// - Returns (1, 3): one lower entry and U bounded by nnz.
+///
 /// Tags: [contract,solver,numerical]
 #[test]
 fn column_counts_sums_lower_entries() {
@@ -57,6 +59,7 @@ fn column_counts_sums_lower_entries() {
 ///
 /// **Characterization**
 /// - Insert keeps the list sorted and ignores a duplicate.
+///
 /// Tags: [contract,solver]
 #[test]
 fn insert_sorted_keeps_sorted_unique() {
@@ -82,6 +85,7 @@ fn insert_sorted_keeps_sorted_unique() {
 ///
 /// **Characterization**
 /// - Neighbors returned, adjacency linked without self-loops, degrees recomputed from active nodes.
+///
 /// Tags: [contract,solver,numerical]
 #[test]
 fn amd_fill_step_links_neighbors() {

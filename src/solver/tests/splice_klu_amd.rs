@@ -14,6 +14,7 @@ fn is_permutation(perm: &[usize]) -> bool {
 ///
 /// **Characterization**
 /// - Star: result is a permutation and the center is eliminated last.
+///
 /// Tags: [invariant,solver]
 #[test]
 fn test_md_star_center_last() {
@@ -32,6 +33,7 @@ fn test_md_star_center_last() {
 ///
 /// **Characterization**
 /// - Path: result is a permutation and a degree-1 endpoint comes first.
+///
 /// Tags: [invariant,solver]
 #[test]
 fn test_md_path_endpoint_first() {
@@ -50,6 +52,7 @@ fn test_md_path_endpoint_first() {
 ///
 /// **Characterization**
 /// - No edges: ties keep index order, so the order is exactly [0,1,2,3].
+///
 /// Tags: [contract,solver,boundary]
 #[test]
 fn test_md_diagonal() {
@@ -67,6 +70,7 @@ fn test_md_diagonal() {
 ///
 /// **Characterization**
 /// - One valid permutation per BTF block; checks count and each permutation.
+///
 /// Tags: [invariant,solver]
 #[test]
 fn test_block_orderings_follow_the_blocks() {

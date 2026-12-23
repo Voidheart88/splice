@@ -8,6 +8,7 @@
 ///
 /// **Characterization**
 /// - Accepts both Ok and Err, so it cannot fail; only proves the call does not panic.
+///
 /// Tags: [tautology,pipeline]
 #[test]
 fn test_initialize_logging_calls_init() {
@@ -39,6 +40,7 @@ fn test_initialize_logging_calls_init() {
 ///
 /// **Characterization**
 /// - Exact default levels: terminal gets info, piped output gets error.
+///
 /// Tags: [contract,pipeline]
 #[test]
 fn test_default_level() {

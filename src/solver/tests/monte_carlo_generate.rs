@@ -28,6 +28,7 @@ use super::monte_carlo_common::{
 ///
 /// **Characterization**
 /// - Ignored generator: writes netlists; no assertion on the produced batch.
+///
 /// Tags: [resource,solver,needs-oracle]
 #[test]
 #[ignore = "manual batch generation - run with --release --ignored --nocapture"]

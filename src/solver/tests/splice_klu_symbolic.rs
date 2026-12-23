@@ -16,6 +16,7 @@ fn symbolic_of(pattern: &[Vec<usize>]) -> crate::solver::splice_klu::symbolic::S
 ///
 /// **Characterization**
 /// - Diagonal: counts [1,1,1], no etree parents, one supernode per column, nnz 3.
+///
 /// Tags: [contract,solver,numerical]
 #[test]
 fn test_symbolic_diagonal() {
@@ -36,6 +37,7 @@ fn test_symbolic_diagonal() {
 ///
 /// **Characterization**
 /// - Dense 2x2: etree parent chain, one panel with both rows, nnz 4 (L 3 + U 1).
+///
 /// Tags: [contract,solver,numerical]
 #[test]
 fn test_symbolic_dense_2x2() {
@@ -59,6 +61,7 @@ fn test_symbolic_dense_2x2() {
 ///
 /// **Characterization**
 /// - Two disconnected blocks stay separate width-2 panels, nnz 8.
+///
 /// Tags: [contract,solver,numerical]
 #[test]
 fn test_symbolic_two_dense_blocks() {

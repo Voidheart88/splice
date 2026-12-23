@@ -19,6 +19,7 @@ use crate::sim::simulation_result::VariableTable;
 /// **Characterization**
 /// - Catches a MessagePack round-trip that loses whole sections; only
 ///   lengths are compared, not the deserialized contents.
+///
 /// Tags: [invariant,network,boundary]
 #[test]
 fn test_network_frontend_basic() {
@@ -69,6 +70,7 @@ fn test_network_frontend_basic() {
 /// **Characterization**
 /// - Only asserts that serialization is non-empty - any output passes;
 ///   it catches panics, not wrong encoding.
+///
 /// Tags: [contract,network,fragile]
 #[test]
 fn test_network_backend_basic() {
@@ -97,6 +99,7 @@ fn test_network_backend_basic() {
 /// **Characterization**
 /// - Catches a broken JSON -> frontend -> simulation chain; asserts
 ///   section counts and one variable name.
+///
 /// Tags: [integration,network,frontend]
 #[test]
 fn test_network_integration() {
@@ -160,6 +163,7 @@ fn test_network_integration() {
 /// **Characterization**
 /// - Catches dropped or mis-mapped DC sweep parameters; exact source and
 ///   start/stop/step values.
+///
 /// Tags: [integration,network,numerical]
 #[test]
 fn test_network_dc_analysis() {
@@ -234,6 +238,7 @@ fn test_network_dc_analysis() {
 ///
 /// **Characterization**
 /// - Catches a wrong OP conversion; exact variant equality.
+///
 /// Tags: [contract,network,boundary]
 #[test]
 fn test_convert_simulation_command_op() {
@@ -254,6 +259,7 @@ fn test_convert_simulation_command_op() {
 ///
 /// **Characterization**
 /// - Catches mis-mapped DC fields; exact source and sweep values.
+///
 /// Tags: [contract,network,numerical]
 #[test]
 fn test_convert_simulation_command_dc() {

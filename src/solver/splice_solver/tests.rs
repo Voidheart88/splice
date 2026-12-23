@@ -18,6 +18,7 @@ use super::*;
 ///
 /// **Characterization**
 /// - Structure-only match: a changed value still matches, a reordered or colliding entry does not.
+///
 /// Tags: [contract,solver,numerical]
 #[test]
 fn pattern_cache_matches_last_structure() {

@@ -12,6 +12,7 @@ use crate::sim::simulation_result::VariableTable;
 ///
 /// **Characterization**
 /// - Checks analysis type and variable/point dimensions for OP output.
+///
 /// Tags: [contract,backend]
 #[test]
 fn test_prepare_op_output() {
@@ -39,6 +40,7 @@ fn test_prepare_op_output() {
 ///
 /// **Characterization**
 /// - Checks dimensions and that the TRAN metadata carries the input time points.
+///
 /// Tags: [contract,backend]
 #[test]
 fn test_prepare_tran_output() {
@@ -72,6 +74,7 @@ fn test_prepare_tran_output() {
 ///
 /// **Characterization**
 /// - Checks OutputData stores its fields and computes dimensions.
+///
 /// Tags: [contract,backend]
 #[test]
 fn test_output_data_structure() {

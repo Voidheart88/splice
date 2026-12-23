@@ -97,6 +97,7 @@ const REPEATS: usize = 10;
 ///
 /// **Characterization**
 /// - Guards the counting allocator itself: a Vec allocation must be seen, so hot-loop zero checks are meaningful.
+///
 /// Tags: [resource,simulation]
 #[test]
 fn test_allocation_counter_detects_allocations() {
@@ -122,6 +123,7 @@ fn test_allocation_counter_detects_allocations() {
 ///
 /// **Characterization**
 /// - Repeated nonlinear stamping after warm-up must make zero allocations.
+///
 /// Tags: [resource,models]
 #[test]
 fn test_element_stamping_does_not_allocate() {
@@ -166,6 +168,7 @@ fn test_element_stamping_does_not_allocate() {
 ///
 /// **Characterization**
 /// - Repeated OP assembly into one buffer must make zero allocations.
+///
 /// Tags: [resource,simulation]
 #[test]
 fn test_system_assembly_does_not_allocate() {
@@ -211,6 +214,7 @@ D1 out 0 DMOD
 ///
 /// **Characterization**
 /// - Asserts only the OP-solve byte volume is under 5 MB; the other numbers are printed.
+///
 /// Tags: [resource,solver]
 #[test]
 fn test_solver_allocation_report() {
@@ -276,6 +280,7 @@ D1 out 0 DMOD
 ///
 /// **Characterization**
 /// - Prints allocations per backend and asserts nothing - a report, not a check.
+///
 /// Tags: [resource,solver,needs-oracle]
 #[test]
 fn test_solver_allocation_report_by_backend() {
@@ -323,6 +328,7 @@ D1 out 0 DMOD
 ///
 /// **Characterization**
 /// - Prints transient allocation numbers and asserts nothing - a report, not a check.
+///
 /// Tags: [resource,simulation,needs-oracle]
 #[test]
 fn test_tran_allocation_report() {
@@ -448,6 +454,7 @@ impl Solver for MockSolver {
 ///
 /// **Characterization**
 /// - Pins the exact 110-assembly trial sequence and the honest non-convergence, and requires zero allocations.
+///
 /// Tags: [resource,newton,numerical]
 #[test]
 fn test_newton_loop_does_not_allocate() {

@@ -27,6 +27,7 @@ use std::collections::HashMap;
 /// **Characterization**
 /// - Pins the exact JSON wire format for Out; an independent literal oracle
 ///   catches tag or field renames in serialization.
+///
 /// Tags: [contract,serde]
 #[test]
 fn test_serialize_out() {
@@ -49,6 +50,7 @@ fn test_serialize_out() {
 /// **Characterization**
 /// - Pins exact JSON for the unit and GearBDF variants; independent literals
 ///   catch tag or field renames in the enum's serialization.
+///
 /// Tags: [contract,serde]
 #[test]
 fn test_serialize_integration_method() {
@@ -84,6 +86,7 @@ fn test_serialize_integration_method() {
 /// **Characterization**
 /// - Checks the convergence predicate against a hand-computed tolerance bound
 ///   at magnitude ~100; catches RelTol being ignored or misapplied.
+///
 /// Tags: [contract,solver,boundary]
 #[test]
 fn test_reltol_option_affects_convergence() {
@@ -138,6 +141,7 @@ fn test_reltol_option_affects_convergence() {
 /// **Characterization**
 /// - Asserts the configured MaxIter surfaces in resolved settings; catches the
 ///   option being dropped or shadowed by the default.
+///
 /// Tags: [contract,solver]
 #[test]
 fn test_maxiter_option_is_read() {
@@ -169,6 +173,7 @@ fn test_maxiter_option_is_read() {
 /// **Characterization**
 /// - Both runs use GMin=1e-12 and the ideal source pins the node, so this only
 ///   proves default equals explicit; it cannot detect a wrong GMin.
+///
 /// Tags: [tautology,simulation,needs-oracle]
 #[test]
 fn test_gmin_option_affects_simulation() {
@@ -259,6 +264,7 @@ fn test_gmin_option_affects_simulation() {
 /// **Characterization**
 /// - The ideal source fixes the node at 10 V, so the range assertions pass even
 ///   if RShunt is ignored; the option's effect is never observed.
+///
 /// Tags: [tautology,simulation,needs-oracle]
 #[test]
 fn test_rshunt_option_affects_simulation() {
@@ -353,6 +359,7 @@ fn test_rshunt_option_affects_simulation() {
 /// **Characterization**
 /// - Asserts both methods charge the RC node past 9 V; physically meaningful
 ///   but unable to distinguish BackwardEuler from GearBDF behavior.
+///
 /// Tags: [invariant,simulation,fragile]
 #[test]
 fn test_integration_method_option_affects_simulation() {
@@ -461,6 +468,7 @@ fn test_integration_method_option_affects_simulation() {
 /// **Characterization**
 /// - Asserts the documented default method and that a transient still runs;
 ///   catches a changed default or a broken transient path.
+///
 /// Tags: [contract,solver]
 #[test]
 fn test_settings_integration_returns_default_backward_euler() {
@@ -563,6 +571,7 @@ fn test_settings_integration_returns_default_backward_euler() {
 /// **Characterization**
 /// - Never asserts the setting is GearBDF; only that the transient produced
 ///   time points, which holds for any method, so it cannot fail if ignored.
+///
 /// Tags: [tautology,simulation,needs-oracle]
 #[test]
 fn test_settings_integration_returns_explicit_gear_bdf() {
@@ -639,6 +648,7 @@ fn test_settings_integration_returns_explicit_gear_bdf() {
 /// **Characterization**
 /// - The ideal source pins the node near 10 V for any GMin, so a wrong default
 ///   would still pass; no sensitivity to the value under test.
+///
 /// Tags: [tautology,simulation,needs-oracle]
 #[test]
 fn test_settings_gmin_returns_default_value() {
@@ -718,6 +728,7 @@ fn test_settings_gmin_returns_default_value() {
 /// **Characterization**
 /// - Only asserts the node voltage is finite; an ignored or wrong GMin
 ///   satisfies this too, so no wiring error is caught.
+///
 /// Tags: [tautology,simulation]
 #[test]
 fn test_settings_gmin_returns_explicit_value() {
@@ -801,6 +812,7 @@ fn test_settings_gmin_returns_explicit_value() {
 /// **Characterization**
 /// - The source fixes the node at 10 V, so the tight window passes for any
 ///   RShunt; the default is never actually observed.
+///
 /// Tags: [tautology,simulation,needs-oracle]
 #[test]
 fn test_settings_rshunt_returns_default_value() {
@@ -878,6 +890,7 @@ fn test_settings_rshunt_returns_default_value() {
 /// **Characterization**
 /// - The ideal source dominates, so 9-10.1 V holds even if RShunt is ignored;
 ///   the explicit value is not observable in this circuit.
+///
 /// Tags: [tautology,simulation,needs-oracle]
 #[test]
 fn test_settings_rshunt_returns_explicit_value() {
@@ -958,6 +971,7 @@ fn test_settings_rshunt_returns_explicit_value() {
 /// **Characterization**
 /// - Asserts the capacitor charges past 5 V with the default method; catches
 ///   a broken default or missing transient time points.
+///
 /// Tags: [invariant,simulation]
 #[test]
 fn test_settings_integration_default_backward_euler() {
@@ -1034,6 +1048,7 @@ fn test_settings_integration_default_backward_euler() {
 /// **Characterization**
 /// - Only checks that more than one time point exists; that holds for any
 ///   integration method, including one where the option is ignored.
+///
 /// Tags: [tautology,simulation]
 #[test]
 fn test_settings_integration_explicit_gear_bdf_order_3() {
@@ -1103,6 +1118,7 @@ fn test_settings_integration_explicit_gear_bdf_order_3() {
 /// **Characterization**
 /// - Asserts finite and positive voltage from an ideal 10 V source; a wrong or
 ///   ignored GMin still passes, so the default is not verified.
+///
 /// Tags: [tautology,simulation]
 #[test]
 fn test_settings_gmin_default_value_affects_simulation() {
@@ -1178,6 +1194,7 @@ fn test_settings_gmin_default_value_affects_simulation() {
 /// **Characterization**
 /// - Only `is_finite()` on a source-driven node; cannot distinguish the
 ///   explicit GMin from the default or from no GMin at all.
+///
 /// Tags: [tautology,simulation]
 #[test]
 fn test_settings_gmin_explicit_value_affects_simulation() {
@@ -1255,6 +1272,7 @@ fn test_settings_gmin_explicit_value_affects_simulation() {
 /// **Characterization**
 /// - Only `is_finite()`; the ideal source guarantees it regardless of RShunt,
 ///   so the default value is never observed.
+///
 /// Tags: [tautology,simulation]
 #[test]
 fn test_settings_rshunt_default_value_affects_simulation() {
@@ -1329,6 +1347,7 @@ fn test_settings_rshunt_default_value_affects_simulation() {
 /// **Characterization**
 /// - Uses V = I * (RShunt || R1) ~= 1 V as an independent oracle; would fail by
 ///   ~1000x if RShunt were ignored. Genuine option-wiring coverage.
+///
 /// Tags: [contract,solver]
 #[test]
 fn test_settings_rshunt_explicit_value_affects_simulation() {
@@ -1402,6 +1421,7 @@ fn test_settings_rshunt_explicit_value_affects_simulation() {
 /// **Characterization**
 /// - Pins exact JSON for four tolerance options; independent literals catch
 ///   tag or field renames in their serialization.
+///
 /// Tags: [contract,serde]
 #[test]
 fn test_serialize_tolerance_options() {
@@ -1437,6 +1457,7 @@ fn test_serialize_tolerance_options() {
 /// **Characterization**
 /// - Enumerates the documented name for orders 1-6 plus the fallback for 7;
 ///   catches a deleted match arm or a wrong default name.
+///
 /// Tags: [contract,solver,boundary]
 #[test]
 fn test_bdf_integration_method_names() {
@@ -1465,6 +1486,7 @@ fn test_bdf_integration_method_names() {
 /// **Characterization**
 /// - Checks every field against hand-set values, including last-wins for
 ///   MaxIter; catches dropped arms or substituted fields.
+///
 /// Tags: [contract,solver]
 #[test]
 fn test_simulation_options_from_option_list() {
@@ -1504,6 +1526,7 @@ fn test_simulation_options_from_option_list() {
 /// **Characterization**
 /// - Compares defaults to the same constants the implementation uses, so it is
 ///   partly self-referential; still catches a field wired to the wrong option kind.
+///
 /// Tags: [contract,solver]
 #[test]
 fn test_simulation_options_defaults() {
@@ -1530,6 +1553,7 @@ fn test_simulation_options_defaults() {
 /// **Characterization**
 /// - Checks the Celsius-to-Kelvin conversion against the shared offset
 ///   constant; a missing conversion would fail.
+///
 /// Tags: [contract,models,numerical]
 #[test]
 fn test_temp_option_converts_to_kelvin() {
@@ -1551,6 +1575,7 @@ fn test_temp_option_converts_to_kelvin() {
 /// **Characterization**
 /// - Independent physics oracle: the hot diode must drop >0.1 V less; a Temp
 ///   option that is ignored would leave the two runs equal and fail.
+///
 /// Tags: [contract,models,numerical]
 #[test]
 fn test_temp_option_changes_diode_solution() {

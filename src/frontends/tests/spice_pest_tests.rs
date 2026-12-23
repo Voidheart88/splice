@@ -18,6 +18,7 @@ use super::super::spice::*;
 ///
 /// **Characterization**
 /// - Parses one resistor and compares the whole bundle (nodes, value) to an independently built expected value.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn parse_resistor1() {
@@ -62,6 +63,7 @@ fn parse_resistor1() {
 ///
 /// **Characterization**
 /// - Two resistors compared field-by-field plus variable names; catches node-ordering mistakes.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn parse_resistor2() {
@@ -115,6 +117,7 @@ fn parse_resistor2() {
 ///
 /// **Characterization**
 /// - Whole VSourceBundle equality plus branch/node variable names.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn parse_vsource1() {
@@ -161,6 +164,7 @@ fn parse_vsource1() {
 ///
 /// **Characterization**
 /// - Two sources compared to expected bundles and variable table; catches branch index errors.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn parse_vsource2() {
@@ -224,6 +228,7 @@ fn parse_vsource2() {
 ///
 /// **Characterization**
 /// - Mixed V and R netlist compared to expected bundles and variable count.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn parse_vr() {
@@ -280,6 +285,7 @@ fn parse_vr() {
 ///
 /// **Characterization**
 /// - Expects a panic on malformed input, but does not check the panic source, so any unrelated panic passes.
+///
 /// Tags: [contract,frontend,fragile]
 #[test]
 #[should_panic]
@@ -307,6 +313,7 @@ fn parse_wrong1() {
 ///
 /// **Characterization**
 /// - Single diode compared as a whole bundle plus node variable.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn parse_diode1() {
@@ -351,6 +358,7 @@ fn parse_diode1() {
 ///
 /// **Characterization**
 /// - Two diodes compared as bundles plus variable names.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn parse_diode2() {
@@ -406,6 +414,7 @@ fn parse_diode2() {
 ///
 /// **Characterization**
 /// - Regression netlist: only counts of variables, elements and commands are asserted; the debug print is unchecked.
+///
 /// Tags: [regression,frontend]
 #[test]
 fn parse_regression1() {
@@ -438,6 +447,7 @@ fn parse_regression1() {
 ///
 /// **Characterization**
 /// - Current source compared as a whole bundle plus node variable.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn parse_isource1() {
@@ -482,6 +492,7 @@ fn parse_isource1() {
 ///
 /// **Characterization**
 /// - Current source and resistor compared to expected bundles; checks one variable only.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn parse_isource2() {
@@ -540,6 +551,7 @@ fn parse_isource2() {
 ///
 /// **Characterization**
 /// - .include must pull in the referenced file; both elements are compared to expected bundles.
+///
 /// Tags: [contract,frontend,integration]
 #[test]
 fn parse_with_include() {
@@ -604,6 +616,7 @@ fn parse_with_include() {
 ///
 /// **Characterization**
 /// - AC sweep: variables, element names and the exact AcSweep command (Lin mode).
+///
 /// Tags: [contract,frontend]
 #[test]
 fn parse_ac() {
@@ -648,6 +661,7 @@ fn parse_ac() {
 ///
 /// **Characterization**
 /// - Same shape for the Lin variant; the mode is the only thing distinguishing it.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn parse_ac_lin() {
@@ -692,6 +706,7 @@ fn parse_ac_lin() {
 ///
 /// **Characterization**
 /// - Same shape for the Dec variant; asserts ACMode::Dec.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn parse_ac_dec() {
@@ -736,6 +751,7 @@ fn parse_ac_dec() {
 ///
 /// **Characterization**
 /// - Same shape for the Oct variant; asserts ACMode::Oct.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn parse_ac_oct() {
@@ -780,6 +796,7 @@ fn parse_ac_oct() {
 ///
 /// **Characterization**
 /// - Checks the VSource carries the AC amplitude (full bundle equality) plus the AC command.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn parse_vsource_ac_option() {
@@ -834,6 +851,7 @@ fn parse_vsource_ac_option() {
 ///
 /// **Characterization**
 /// - Single-source DC sweep: variables, names and exact Dc command parameters.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn parse_dc_single() {
@@ -878,6 +896,7 @@ fn parse_dc_single() {
 ///
 /// **Characterization**
 /// - Nested DC sweep: exact Dc command with the secondary source tuple.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn parse_dc_double() {
@@ -935,6 +954,7 @@ fn parse_dc_double() {
 ///
 /// **Characterization**
 /// - Checks variable table, element names and DC command, but the MOSFET element's own parameters are never asserted.
+///
 /// Tags: [contract,frontend,fragile]
 #[test]
 fn parse_mosfet() {
@@ -983,6 +1003,7 @@ fn parse_mosfet() {
 ///
 /// **Characterization**
 /// - Only requires the file to parse; nothing is asserted on the resulting options.
+///
 /// Tags: [tautology,frontend,needs-oracle]
 #[test]
 fn parse_out1() {
@@ -1010,6 +1031,7 @@ fn parse_out1() {
 ///
 /// **Characterization**
 /// - Smoke test: parse must not error; all parsed values are printed and never checked.
+///
 /// Tags: [tautology,frontend,needs-oracle]
 #[test]
 fn parse_minimal_circuit() {
@@ -1042,6 +1064,7 @@ fn parse_minimal_circuit() {
 ///
 /// **Characterization**
 /// - Smoke test: parse must not error; transient command content is only printed.
+///
 /// Tags: [tautology,frontend,needs-oracle]
 #[test]
 fn parse_minimal_tran() {
@@ -1074,6 +1097,7 @@ fn parse_minimal_tran() {
 ///
 /// **Characterization**
 /// - Smoke test: parse must not error; gain element content is only printed.
+///
 /// Tags: [tautology,frontend,needs-oracle]
 #[test]
 fn parse_gain() {
@@ -1106,6 +1130,7 @@ fn parse_gain() {
 ///
 /// **Characterization**
 /// - Smoke test: parse must not error; sine source content is only printed.
+///
 /// Tags: [tautology,frontend,needs-oracle]
 #[test]
 fn parse_sine() {
@@ -1143,6 +1168,7 @@ fn parse_sine() {
 ///
 /// **Characterization**
 /// - Asserts the exact option vector for bare autotune and autotune=0; catches flag inversion.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn parse_options_autotune() {
@@ -1173,6 +1199,7 @@ fn parse_options_autotune() {
 ///
 /// **Characterization**
 /// - Boundary check that a trailing .end is ignored: element and command counts stay correct.
+///
 /// Tags: [contract,frontend,boundary]
 #[test]
 fn parse_trailing_end_directive() {
@@ -1180,4 +1207,48 @@ fn parse_trailing_end_directive() {
     let simulation = SpiceFrontend::parse_spice_code(code).expect("parse");
     assert_eq!(simulation.elements.len(), 2);
     assert_eq!(simulation.commands.len(), 1);
+}
+
+/// Every SPICE element rule dispatches to its model
+///
+/// **Given** a deck containing one element of each dispatching kind
+/// **When** the SPICE frontend parses it
+/// **Then** every element becomes its expected model variant
+///
+/// **Mutation coverage**
+/// - `src/frontends/spice.rs` - `SpiceFrontend::process_element`
+///   (kills the `ELE_VSOURCE_SIN`, `ELE_VSOURCE_PULSE`, `ELE_BJT`,
+///   `ELE_VCCS` and `ELE_CCCS` match-arm deletions: a deleted arm makes the
+///   whole deck fail to parse)
+#[test]
+fn all_spice_element_kinds_are_dispatched() {
+    use crate::models::Element;
+
+    let netlist = "* dispatch circuit\nV1 n1 0 5\n\
+                   V2 n2 0 SINE 0 10 100 0\n\
+                   V3 n3 0 PULSE 0 5 0 1u 1u 5u 10u\n\
+                   I1 n5 0 0.01\n\
+                   R1 n1 n5 1000\n\
+                   D1 n6 0 DMOD\n\
+                   Q1 n8 n1 0 QNPN\n\
+                   M1 n7 n1 n20 n21 NMOSMOD\n\
+                   G1 n17 0 n1 0 0.001\n\
+                   F1 n18 0 V1 2.0\n\
+                   .model DMOD D (is=1e-14 n=1)\n\
+                   .model NMOSMOD NMOS (vto=1.0 kp=100u)\n\
+                   .model QNPN NPN (bf=100)\n\
+                   .op\n";
+    let simulation = crate::frontends::create_simulation_from_spice(netlist).expect("parse");
+
+    let has = |predicate: fn(&Element) -> bool| simulation.elements.iter().any(predicate);
+    assert!(has(|element| matches!(element, Element::VSource(_))), "V");
+    assert!(has(|element| matches!(element, Element::VSourceSin(_))), "SINE");
+    assert!(has(|element| matches!(element, Element::VSourcePulse(_))), "PULSE");
+    assert!(has(|element| matches!(element, Element::ISource(_))), "I");
+    assert!(has(|element| matches!(element, Element::Resistor(_))), "R");
+    assert!(has(|element| matches!(element, Element::Diode(_))), "D");
+    assert!(has(|element| matches!(element, Element::Bjt0(_))), "Q");
+    assert!(has(|element| matches!(element, Element::Mos0(_))), "M");
+    assert!(has(|element| matches!(element, Element::VCCS(_))), "G");
+    assert!(has(|element| matches!(element, Element::CCCS(_))), "F");
 }

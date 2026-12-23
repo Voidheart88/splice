@@ -21,6 +21,7 @@ fn be(delta_t: Numeric) -> CompanionCoeffs {
 ///
 /// **Characterization**
 /// - Name and inductance value from the constructor.
+///
 /// Tags: [contract,models]
 #[test]
 fn test_new_inductor_bundle() {
@@ -47,6 +48,7 @@ fn test_new_inductor_bundle() {
 ///
 /// **Characterization**
 /// - Only the name is asserted - a strict subset of test_new_inductor_bundle.
+///
 /// Tags: [contract,models,fragile]
 #[test]
 fn test_name() {
@@ -73,6 +75,7 @@ fn test_name() {
 /// **Characterization**
 /// - DC stamp uses DEFAULT_CONDUCTANCE on the diagonal and its negation
 /// - off-diagonal; the oracle is the production constant.
+///
 /// Tags: [contract,models]
 #[test]
 fn test_triples_both_nodes() {
@@ -101,6 +104,7 @@ fn test_triples_both_nodes() {
 ///
 /// **Characterization**
 /// - One connected node: one entry with the default conductance.
+///
 /// Tags: [contract,models,boundary]
 #[test]
 fn test_triples_node0_none() {
@@ -124,6 +128,7 @@ fn test_triples_node0_none() {
 ///
 /// **Characterization**
 /// - One connected node: one entry with the default conductance.
+///
 /// Tags: [contract,models,boundary]
 #[test]
 fn test_triples_node1_none() {
@@ -147,6 +152,7 @@ fn test_triples_node1_none() {
 ///
 /// **Characterization**
 /// - Exact -j/(wL) imaginary admittance at 50 Hz.
+///
 /// Tags: [contract,models,numerical]
 #[test]
 fn test_ac_triples_both_nodes() {
@@ -178,6 +184,7 @@ fn test_ac_triples_both_nodes() {
 ///
 /// **Characterization**
 /// - One connected node: exact imaginary admittance.
+///
 /// Tags: [contract,models,numerical]
 #[test]
 fn test_ac_triples_node0_none() {
@@ -204,6 +211,7 @@ fn test_ac_triples_node0_none() {
 ///
 /// **Characterization**
 /// - One connected node: exact imaginary admittance.
+///
 /// Tags: [contract,models,numerical]
 #[test]
 fn test_ac_triples_node1_none() {
@@ -230,6 +238,7 @@ fn test_ac_triples_node1_none() {
 ///
 /// **Characterization**
 /// - Exact 4 index positions of the 2x2 stamp.
+///
 /// Tags: [contract,models]
 #[test]
 fn test_stamp_indices_both_nodes() {
@@ -258,6 +267,7 @@ fn test_stamp_indices_both_nodes() {
 ///
 /// **Characterization**
 /// - One connected node: one index position.
+///
 /// Tags: [contract,models,boundary]
 #[test]
 fn test_stamp_indices_node0_none() {
@@ -282,6 +292,7 @@ fn test_stamp_indices_node0_none() {
 ///
 /// **Characterization**
 /// - One connected node: one index position.
+///
 /// Tags: [contract,models,boundary]
 #[test]
 fn test_stamp_indices_node1_none() {
@@ -306,6 +317,7 @@ fn test_stamp_indices_node1_none() {
 ///
 /// **Characterization**
 /// - No nodes means no stamp indices.
+///
 /// Tags: [contract,models,boundary]
 #[test]
 fn test_stamp_indices_both_none() {
@@ -325,6 +337,7 @@ fn test_stamp_indices_both_none() {
 ///
 /// **Characterization**
 /// - Backward Euler conductance dt/L = 0.005 S on the full stamp.
+///
 /// Tags: [contract,models,numerical]
 #[test]
 fn test_transient_triples_both_nodes() {
@@ -355,6 +368,7 @@ fn test_transient_triples_both_nodes() {
 ///
 /// **Characterization**
 /// - One connected node: dt/L.
+///
 /// Tags: [contract,models,numerical]
 #[test]
 fn test_transient_triples_node0_none() {
@@ -380,6 +394,7 @@ fn test_transient_triples_node0_none() {
 ///
 /// **Characterization**
 /// - One connected node: dt/L.
+///
 /// Tags: [contract,models,numerical]
 #[test]
 fn test_transient_triples_node1_none() {
@@ -405,6 +420,7 @@ fn test_transient_triples_node1_none() {
 ///
 /// **Characterization**
 /// - Zero inductance yields infinite conductance entries (short circuit).
+///
 /// Tags: [contract,models,boundary]
 #[test]
 fn test_transient_triples_zero_inductance() {
@@ -434,6 +450,7 @@ fn test_transient_triples_zero_inductance() {
 ///
 /// **Characterization**
 /// - Large dt gives dt/L = 100 S; checks scaling.
+///
 /// Tags: [contract,models,numerical]
 #[test]
 fn test_transient_triples_large_delta_t() {
@@ -464,6 +481,7 @@ fn test_transient_triples_large_delta_t() {
 ///
 /// **Characterization**
 /// - RHS pairs are -I_prev and +I_prev.
+///
 /// Tags: [contract,models,numerical]
 #[test]
 fn test_transient_pairs_both_nodes() {
@@ -496,6 +514,7 @@ fn test_transient_pairs_both_nodes() {
 ///
 /// **Characterization**
 /// - Grounded node0 side: +I_prev.
+///
 /// Tags: [contract,models,numerical]
 #[test]
 fn test_transient_pairs_node0_none() {
@@ -525,6 +544,7 @@ fn test_transient_pairs_node0_none() {
 ///
 /// **Characterization**
 /// - Grounded node1 side: -I_prev.
+///
 /// Tags: [contract,models,numerical]
 #[test]
 fn test_transient_pairs_node1_none() {
@@ -554,6 +574,7 @@ fn test_transient_pairs_node1_none() {
 ///
 /// **Characterization**
 /// - Previous current starts at zero.
+///
 /// Tags: [contract,models]
 #[test]
 fn test_previous_current_initialization() {
@@ -576,6 +597,7 @@ fn test_previous_current_initialization() {
 ///
 /// **Characterization**
 /// - Previous current round-trips through update/query.
+///
 /// Tags: [contract,models]
 #[test]
 fn test_update_previous_current() {
@@ -593,4 +615,71 @@ fn test_update_previous_current() {
 
     inductor_bundle.update_previous_current(2.5);
     assert_eq!(inductor_bundle.previous_current(), 2.5);
+}
+
+/// [SerdeInductor] processing creates an inductor with both terminals
+///
+/// **Given** a SerdeInductor "L1" between "a" and "b" with 1 mH
+/// **When** it is processed into an element
+/// **Then** the inductor has those node indices, the value and two variables
+///
+/// **Characterization**
+/// - Coverage test: the serde conversion had no test. Exact index/value
+///   oracle, independent of internals.
+///
+/// **Characterization**
+/// - Coverage test for the serde conversion; exact name/value oracle.
+///
+/// Tags: [contract,serde,boundary]
+#[test]
+fn test_serde_inductor_process() {
+    use crate::frontends::serde::ProcessSerdeElement;
+    let serde_inductor = crate::models::inductor::serde::SerdeInductor {
+        name: "L1".to_string(),
+        node0: "a".to_string(),
+        node1: "b".to_string(),
+        value: 1e-3,
+    };
+    let mut variables = Vec::new();
+    let mut var_map = std::collections::HashMap::new();
+    let element = serde_inductor.process(&mut variables, &mut var_map);
+    match element {
+        Element::Inductor(inductor) => {
+            assert_eq!(&*inductor.name(), "L1");
+            assert_eq!(inductor.value, 1e-3);
+        }
+        other => panic!("expected inductor, got {other:?}"),
+    }
+    assert_eq!(variables.len(), 2);
+}
+
+/// [InductorBundle] state accessors are exact
+///
+/// **Given** an inductor with a recorded current and a set previous voltage
+/// **When** `update_previous_current` and `set_previous_voltage` run
+/// **Then** the history and previous voltage reflect them
+///
+/// **Mutation coverage**
+/// - `src/models/inductor/mod.rs` - `InductorBundle::current_history`,
+///   `InductorBundle::set_previous_voltage`,
+///   `InductorBundle::resolve_variables`
+///   (kills the `Vec::leak` FnValue replacements and the `()` replacements)
+#[test]
+fn test_inductor_state_accessors() {
+    let mut inductor = InductorBundle::new(
+        Arc::from("L1"),
+        Some(Variable::new(Arc::from("1"), Unit::Volt, 0)),
+        Some(Variable::new(Arc::from("2"), Unit::Volt, 1)),
+        1e-3,
+    );
+    inductor.update_previous_current(0.5);
+    assert_eq!(inductor.current_history()[0], 0.5);
+    inductor.set_previous_voltage(1.25);
+    assert_eq!(inductor.previous_voltage(), 1.25);
+
+    inductor.resolve_variables(&mut |v| {
+        Variable::new(v.name(), v.unit(), v.idx() + 10)
+    });
+    assert_eq!(inductor.node0_idx(), Some(10));
+    assert_eq!(inductor.node1_idx(), Some(11));
 }

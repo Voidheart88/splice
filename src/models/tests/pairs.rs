@@ -8,6 +8,7 @@ use crate::{models::Pairs, spot::Numeric};
 ///
 /// **Characterization**
 /// - len and is_empty on a two-entry Pairs.
+///
 /// Tags: [contract,models]
 #[test]
 fn test_pairs_creation() {
@@ -27,6 +28,7 @@ fn test_pairs_creation() {
 ///
 /// **Characterization**
 /// - Index operator returns the stored tuples in order.
+///
 /// Tags: [contract,models]
 #[test]
 fn test_pairs_indexing() {
@@ -46,6 +48,7 @@ fn test_pairs_indexing() {
 ///
 /// **Characterization**
 /// - Out-of-bounds read panics with the exact message.
+///
 /// Tags: [contract,models,boundary]
 #[test]
 #[should_panic(expected = "Index 2 out of bounds")]
@@ -65,6 +68,7 @@ fn test_pairs_index_out_of_bounds() {
 ///
 /// **Characterization**
 /// - Iterator yields entries in order and then None.
+///
 /// Tags: [contract,models]
 #[test]
 fn test_pairs_iteration() {
@@ -88,6 +92,7 @@ fn test_pairs_iteration() {
 ///
 /// **Characterization**
 /// - size_hint reports the exact remaining size.
+///
 /// Tags: [contract,models]
 #[test]
 fn test_pairs_size_hint() {
@@ -107,6 +112,7 @@ fn test_pairs_size_hint() {
 ///
 /// **Characterization**
 /// - ExactSizeIterator::len reports two.
+///
 /// Tags: [contract,models]
 #[test]
 fn test_pairs_exact_size() {
@@ -126,6 +132,7 @@ fn test_pairs_exact_size() {
 ///
 /// **Characterization**
 /// - Empty data: len 0, is_empty and zero iteration.
+///
 /// Tags: [contract,models,boundary]
 #[test]
 fn test_pairs_empty() {
@@ -146,6 +153,7 @@ fn test_pairs_empty() {
 ///
 /// **Characterization**
 /// - Only asserts len == 2 - a subset of test_pairs_creation.
+///
 /// Tags: [contract,models,fragile]
 #[test]
 fn test_pairs_capacity() {
@@ -164,6 +172,7 @@ fn test_pairs_capacity() {
 ///
 /// **Characterization**
 /// - Construction beyond capacity panics with the exact message.
+///
 /// Tags: [contract,models,boundary]
 #[test]
 #[should_panic(expected = "Initial data length exceeds the capacity N")]
@@ -182,6 +191,7 @@ fn test_pairs_capacity_exceeded() {
 ///
 /// **Characterization**
 /// - as_slice exposes only the valid entries, not the padding.
+///
 /// Tags: [contract,models]
 #[test]
 fn test_pairs_as_slice() {
@@ -204,6 +214,7 @@ fn test_pairs_as_slice() {
 ///
 /// **Characterization**
 /// - IndexMut writes through to the stored entry.
+///
 /// Tags: [contract,models]
 #[test]
 fn test_pairs_index_mut() {
@@ -225,6 +236,7 @@ fn test_pairs_index_mut() {
 ///
 /// **Characterization**
 /// - Out-of-bounds write panics with the length in the message.
+///
 /// Tags: [contract,models,boundary]
 #[test]
 #[should_panic(expected = "Index 1 out of bounds for Pairs with length 1")]
@@ -251,6 +263,7 @@ fn test_pairs_index_mut_out_of_bounds() {
 ///
 /// **Characterization**
 /// - size_hint and len count down after consuming one entry.
+///
 /// Tags: [contract,models]
 #[test]
 fn test_pairs_size_hint_counts_down() {
@@ -276,6 +289,7 @@ fn test_pairs_size_hint_counts_down() {
 ///
 /// **Characterization**
 /// - data() returns the entry followed by zero padding.
+///
 /// Tags: [contract,models]
 #[test]
 fn test_pairs_data_padding() {

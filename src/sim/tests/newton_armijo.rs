@@ -18,6 +18,7 @@ use crate::spot::{ComplexNumeric, Numeric};
 /// **Characterization**
 /// - Catches changed line-search defaults; the oracle is literal tuning
 ///   constants, so it is coupled to the current parameter choice.
+///
 /// Tags: [contract,newton,boundary]
 #[test]
 fn test_armijo_parameters_default() {
@@ -41,6 +42,7 @@ fn test_armijo_parameters_default() {
 /// **Characterization**
 /// - Catches a constructor dropping beta/rho; alpha_min and
 ///   max_backtrack are stored but never asserted.
+///
 /// Tags: [contract,newton,fragile]
 #[test]
 fn test_armijo_parameters_custom() {
@@ -148,6 +150,7 @@ fn solve<const VALUE: u8>(
 /// - Catches a removed zero-direction guard; the mock solver makes the
 ///   oracle independent of the linear algebra and pins the reported
 ///   iteration and tolerance.
+///
 /// Tags: [invariant,newton,boundary]
 #[test]
 fn test_zero_direction_guard_fails_at_reached_iteration() {
@@ -175,6 +178,7 @@ fn test_zero_direction_guard_fails_at_reached_iteration() {
 /// **Characterization**
 /// - Catches a zero direction being reported as failure at a true
 ///   solution; independent of internals via the mock solver.
+///
 /// Tags: [invariant,newton,boundary]
 #[test]
 fn test_zero_direction_guard_returns_converged_point() {
@@ -207,6 +211,7 @@ fn test_zero_direction_guard_returns_converged_point() {
 /// - Catches a fallback that applies a rejected trial; the pinned
 ///   iteration 3 mirrors the internal line-search structure, so the
 ///   oracle is implementation-coupled.
+///
 /// Tags: [invariant,newton,fragile]
 #[test]
 fn test_non_improving_direction_fails_the_line_search() {
@@ -316,6 +321,7 @@ impl<const VALUE: u8> Solver for RecordingSolver<VALUE> {
 /// - Catches an accumulating damping shift, a wrong ladder or a dropped
 ///   x factor; the oracle checks structural invariants (exact prefix,
 ///   shift = lambda*max_diag*x) but pins the solve call order 2+1+4.
+///
 /// Tags: [invariant,newton,numerical]
 #[test]
 fn test_damping_ladder_retries_from_the_undamped_system() {

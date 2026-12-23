@@ -45,6 +45,7 @@ fn simulate(simulation: Simulation) -> SimulationResults {
 /// **Characterization**
 /// - Runs every corpus netlist end-to-end and requires at least one result;
 /// - a failure names the file. Broad but shallow.
+///
 /// Tags: [contract,integration]
 #[test]
 fn test_netlist_corpus_end_to_end() {
@@ -76,6 +77,7 @@ fn test_netlist_corpus_end_to_end() {
 /// **Characterization**
 /// - Pins documented failures: each known-failing netlist must still error;
 /// - it starts failing when a bug is fixed, as intended.
+///
 /// Tags: [regression,integration]
 #[test]
 #[ignore = "known bugs: run with --ignored to see the documented failures"]
@@ -111,6 +113,7 @@ fn test_known_failing_netlists() {
 ///
 /// **Characterization**
 /// - ngspice dialect decks (inline plus corpus) must parse and yield at least one result.
+///
 /// Tags: [contract,integration]
 #[test]
 fn test_ngspice_frontend_end_to_end() {

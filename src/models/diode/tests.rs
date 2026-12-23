@@ -16,6 +16,7 @@ use crate::spot::TEMP_NOMINAL;
 ///
 /// **Characterization**
 /// - Constructor: name, 4 triples, 2 pairs and default options.
+///
 /// Tags: [contract,models]
 #[test]
 fn test_new_diode_bundle() {
@@ -47,6 +48,7 @@ fn test_new_diode_bundle() {
 ///
 /// **Characterization**
 /// - Only the name is asserted - a strict subset of test_new_diode_bundle.
+///
 /// Tags: [contract,models,fragile]
 #[test]
 fn test_name() {
@@ -75,6 +77,7 @@ fn test_name() {
 ///
 /// **Characterization**
 /// - Counts the 2x2 triples (4) only; a wrong but 4-entry stamp passes.
+///
 /// Tags: [contract,models,fragile]
 #[test]
 fn test_triples() {
@@ -99,6 +102,7 @@ fn test_triples() {
 ///
 /// **Characterization**
 /// - Counts the RHS pairs (2) only; values are not checked.
+///
 /// Tags: [contract,models]
 #[test]
 fn test_pairs() {
@@ -124,6 +128,7 @@ fn test_pairs() {
 ///
 /// **Characterization**
 /// - Cathode grounded: exactly one pair for the connected node.
+///
 /// Tags: [contract,models,boundary]
 #[test]
 fn test_pairs2() {
@@ -149,6 +154,7 @@ fn test_pairs2() {
 ///
 /// **Characterization**
 /// - Anode grounded: exactly one pair for the connected node.
+///
 /// Tags: [contract,models,boundary]
 #[test]
 fn test_pairs3() {
@@ -174,6 +180,7 @@ fn test_pairs3() {
 ///
 /// **Characterization**
 /// - Past BV: breakdown current magnitude > 0.1 mA and terminal stamps antisymmetric.
+///
 /// Tags: [contract,models,numerical]
 #[test]
 fn test_breakdown_current() {
@@ -218,6 +225,7 @@ fn test_breakdown_current() {
 ///
 /// **Characterization**
 /// - Below BV: breakdown conduction stays under 10 mA (bounded, not zero).
+///
 /// Tags: [contract,models,numerical]
 #[test]
 fn test_no_breakdown_below_threshold() {
@@ -262,6 +270,7 @@ fn test_no_breakdown_below_threshold() {
 ///
 /// **Characterization**
 /// - Past BV: junction conductance magnitude above 1 uS.
+///
 /// Tags: [contract,models,numerical]
 #[test]
 fn test_breakdown_conductance() {
@@ -308,6 +317,7 @@ fn test_breakdown_conductance() {
 ///
 /// **Characterization**
 /// - Model BV/IBV/N applied; the IS expectation reuses the production temperature helper.
+///
 /// Tags: [contract,models,fragile]
 #[test]
 fn test_model_resolution_with_breakdown() {
@@ -356,6 +366,7 @@ fn test_model_resolution_with_breakdown() {
 ///
 /// **Characterization**
 /// - External ngspice reference: identity at nominal T and ~2.9908 at TNOM=20 C.
+///
 /// Tags: [contract,models,numerical]
 #[test]
 fn temperature_factor_matches_ngspice_reference() {
@@ -384,6 +395,7 @@ fn temperature_factor_matches_ngspice_reference() {
 ///
 /// **Characterization**
 /// - External ngspice reference values for VJ/CJO scaling, plus identity at nominal T.
+///
 /// Tags: [contract,models,numerical]
 #[test]
 fn junction_temperature_scaling_matches_ngspice_reference() {
@@ -406,6 +418,7 @@ fn junction_temperature_scaling_matches_ngspice_reference() {
 ///
 /// **Characterization**
 /// - Recombination current at 0.5 V exceeds 1 uA.
+///
 /// Tags: [contract,models,numerical]
 #[test]
 fn test_recombination_current() {
@@ -451,6 +464,7 @@ fn test_recombination_current() {
 ///
 /// **Characterization**
 /// - Recombination conductance at 0.5 V exceeds 1 uS.
+///
 /// Tags: [contract,models,numerical]
 #[test]
 fn test_recombination_conductance() {
@@ -497,6 +511,7 @@ fn test_recombination_conductance() {
 ///
 /// **Characterization**
 /// - ISR/NR from the model card land in the bundle.
+///
 /// Tags: [contract,models]
 #[test]
 fn test_model_resolution_with_recombination() {
@@ -538,6 +553,7 @@ fn test_model_resolution_with_recombination() {
 /// **Characterization**
 /// - TRAN adds exactly 4 triples and 2 history pairs over DC; expected
 /// - entries reuse production coefficient helpers.
+///
 /// Tags: [contract,models,numerical]
 #[test]
 fn test_capacitance_companion_only_in_transient() {
@@ -595,6 +611,7 @@ fn test_capacitance_companion_only_in_transient() {
 ///
 /// **Characterization**
 /// - pnjlim must change both Jacobian and current for a large step; only difference is checked.
+///
 /// Tags: [invariant,models,boundary]
 #[test]
 fn test_pnjlim_engages_on_large_junction_step() {
@@ -634,6 +651,7 @@ fn test_pnjlim_engages_on_large_junction_step() {
 ///
 /// **Characterization**
 /// - Depletion formula below FC*VJ and linearized form at/above it, including the exact boundary.
+///
 /// Tags: [contract,models,numerical]
 #[test]
 fn test_junction_capacitance_regions() {
@@ -681,6 +699,7 @@ fn test_junction_capacitance_regions() {
 ///
 /// **Characterization**
 /// - Diffusion capacitance equals TT*dI/dV and is zero at/below 0 V.
+///
 /// Tags: [contract,models,numerical]
 #[test]
 fn test_diffusion_capacitance() {
@@ -717,6 +736,7 @@ fn test_diffusion_capacitance() {
 ///
 /// **Characterization**
 /// - Exact AC conductance stamps, jwC susceptance and clearing behavior.
+///
 /// Tags: [contract,models,numerical]
 #[test]
 fn test_ac_mode_stamps() {
@@ -770,6 +790,7 @@ fn test_ac_mode_stamps() {
 ///
 /// **Characterization**
 /// - Terminal indices exact; ac_params checked against hand-computed g and c.
+///
 /// Tags: [contract,models,numerical]
 #[test]
 fn test_indices_and_ac_params_exact() {
@@ -825,6 +846,7 @@ fn test_indices_and_ac_params_exact() {
 ///
 /// **Characterization**
 /// - Identity at T=Tnom and the full temperature formula below it.
+///
 /// Tags: [contract,models,numerical]
 #[test]
 fn test_is_temperature_factor() {
@@ -837,4 +859,40 @@ fn test_is_temperature_factor() {
     let expected = (((t_ratio - 1.0) * 1.11 / (2.0 * vt)) + (3.0 / 2.0) * t_ratio.ln()).exp();
     let got = is_temperature_factor(temp, 2.0, 1.11, 3.0, tnom);
     assert!((got - expected).abs() < expected * 1e-12, "{got} vs {expected}");
+}
+
+/// [SerdeDiode] processing creates a diode with both terminals
+///
+/// **Given** a SerdeDiode naming anode "a" and cathode "k"
+/// **When** it is processed into an element
+/// **Then** the diode has those node indices and two variables were created
+///
+/// **Characterization**
+/// - Coverage test: the serde conversion had no test at all. It catches a
+///   dropped terminal or name, with an exact index oracle.
+///
+/// **Characterization**
+/// - Coverage test for the serde conversion; exact name/index oracle.
+///
+/// Tags: [contract,serde,boundary]
+#[test]
+fn test_serde_diode_process() {
+    use crate::frontends::serde::ProcessSerdeElement;
+    let serde_diode = crate::models::diode::serde::SerdeDiode {
+        name: "D1".to_string(),
+        anode: "a".to_string(),
+        cathode: "k".to_string(),
+    };
+    let mut variables = Vec::new();
+    let mut var_map = std::collections::HashMap::new();
+    let element = serde_diode.process(&mut variables, &mut var_map);
+    match element {
+        Element::Diode(diode) => {
+            assert_eq!(&*diode.name(), "D1");
+            assert_eq!(diode.a_idx(), Some(0));
+            assert_eq!(diode.c_idx(), Some(1));
+        }
+        other => panic!("expected diode, got {other:?}"),
+    }
+    assert_eq!(variables.len(), 2);
 }

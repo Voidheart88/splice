@@ -18,6 +18,7 @@ use num::Complex;
 /// - Catches a changed serde tag or value formatting for OP results;
 ///   the oracle is a substring check of the JSON text, coupled to the
 ///   serializer's exact formatting rather than a round-trip.
+///
 /// Tags: [contract,serialization,fragile]
 #[test]
 fn test_serialize_op() {
@@ -41,6 +42,7 @@ fn test_serialize_op() {
 /// **Characterization**
 /// - Catches a changed DC serde tag or dropped sweep value; substring
 ///   oracle on JSON text, not a round-trip.
+///
 /// Tags: [contract,serialization,fragile]
 #[test]
 fn test_serialize_dc() {
@@ -70,6 +72,7 @@ fn test_serialize_dc() {
 /// **Characterization**
 /// - Catches a changed transient serde tag or dropped time point;
 ///   substring oracle on JSON text, not a round-trip.
+///
 /// Tags: [contract,serialization,fragile]
 #[test]
 fn test_serialize_tran() {
@@ -93,6 +96,7 @@ fn test_serialize_tran() {
 /// **Characterization**
 /// - Catches a changed AC serde tag or dropped frequency; substring
 ///   oracle, and only the frequency (not the complex value) is checked.
+///
 /// Tags: [contract,serialization,fragile]
 #[test]
 fn test_serialize_ac() {
@@ -121,6 +125,7 @@ fn test_serialize_ac() {
 /// **Characterization**
 /// - Catches constant len/is_empty returns; the oracle compares the
 ///   empty and two-entry cases directly and is independent of internals.
+///
 /// Tags: [invariant,results,boundary]
 #[test]
 fn test_variable_table_len_and_is_empty() {
@@ -150,6 +155,7 @@ fn test_variable_table_len_and_is_empty() {
 /// **Characterization**
 /// - Catches a conversion that drops analyses; the oracle checks only
 ///   the count, not the preserved contents.
+///
 /// Tags: [contract,results,boundary]
 #[test]
 fn test_simulation_results_from_vec_keeps_results() {

@@ -20,6 +20,7 @@ use crate::sim::PreparedSimulation;
 /// **Characterization**
 /// - Pins the current heuristic polarity (node1 = -5 V) and index layout; the
 ///   doc block claims the opposite sign, so the oracle is implementation-coupled.
+///
 /// Tags: [mirror,newton,fragile]
 #[test]
 fn test_generate_initial_guess_vsource() {
@@ -90,6 +91,7 @@ fn test_generate_initial_guess_vsource() {
 /// **Characterization**
 /// - Asserts the anode guess equals the hardcoded 0.4 V heuristic; mirrors the
 ///   production constant rather than independent domain truth.
+///
 /// Tags: [mirror,newton]
 #[test]
 fn test_generate_initial_guess_diode() {
@@ -167,6 +169,7 @@ fn test_generate_initial_guess_diode() {
 /// **Characterization**
 /// - Asserts base=0.4 V and emitter/collector=0 for the heuristic; the 0.7 V
 ///   claim in the doc block is not what is checked.
+///
 /// Tags: [mirror,newton,fragile]
 #[test]
 fn test_generate_initial_guess_bjt() {
@@ -231,6 +234,7 @@ fn test_generate_initial_guess_bjt() {
 /// **Characterization**
 /// - Unit-level check of the sign convention (node0=+12, node1=-12); it
 ///   re-implements the same arithmetic as production, not an external reference.
+///
 /// Tags: [mirror,newton]
 #[test]
 fn test_guess_vsource_value() {
@@ -279,6 +283,7 @@ fn test_guess_vsource_value() {
 /// **Characterization**
 /// - Recomputes DIO_GUESS/2 inside the test and checks both nodes; mirrors the
 ///   production split rather than an independent reference.
+///
 /// Tags: [mirror,newton]
 #[test]
 fn test_guess_diode_voltage_both_nodes() {
@@ -320,6 +325,7 @@ fn test_guess_diode_voltage_both_nodes() {
 /// **Characterization**
 /// - Checks the anode-only arm returns the full 0.4 V constant; mirrors the
 ///   branch's production value with no independent oracle.
+///
 /// Tags: [mirror,newton]
 #[test]
 fn test_guess_diode_voltage_anode_only() {
@@ -359,6 +365,7 @@ fn test_guess_diode_voltage_anode_only() {
 /// **Characterization**
 /// - Checks the cathode-only arm returns -0.2 V; mirrors the branch's
 ///   production value with no independent oracle.
+///
 /// Tags: [mirror,newton]
 #[test]
 fn test_guess_diode_voltage_cathode_only() {

@@ -477,3 +477,6 @@ impl ProcessSerdeElement for SerdeCoupledInductors {
         Element::CoupledInductors(coupled_inductors)
     }
 }
+
+#[cfg(test)]
+mod tests;

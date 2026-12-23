@@ -19,6 +19,7 @@ fn variable(name: &str) -> OutputVariable {
 /// **Characterization**
 /// - Catches constructor fields being dropped or swapped; exact string
 ///   equality on both stored values.
+///
 /// Tags: [contract,backend,boundary]
 #[test]
 fn test_html_backend_creation() {
@@ -38,6 +39,7 @@ fn test_html_backend_creation() {
 ///
 /// **Characterization**
 /// - Catches changed defaults; exact equality on both fields.
+///
 /// Tags: [contract,backend,boundary]
 #[test]
 fn test_html_backend_default() {
@@ -58,6 +60,7 @@ fn test_html_backend_default() {
 /// **Characterization**
 /// - Catches an empty-data write failure or a missing plot script; oracle
 ///   is a substring of the produced file.
+///
 /// Tags: [contract,backend,boundary]
 #[test]
 fn test_html_backend_empty_data() {
@@ -82,6 +85,7 @@ fn test_html_backend_empty_data() {
 /// **Characterization**
 /// - Catches a non-interactive report or a lost table row; the oracle is
 ///   a set of exact substrings, so it is coupled to the HTML formatting.
+///
 /// Tags: [contract,backend,numerical]
 #[test]
 fn test_html_report_is_interactive() {
@@ -116,6 +120,7 @@ fn test_html_report_is_interactive() {
 /// **Characterization**
 /// - Catches wrong rounding or column order; exact full-row string with
 ///   six decimals.
+///
 /// Tags: [contract,backend,numerical]
 #[test]
 fn test_table_rows_formatting() {
@@ -143,6 +148,7 @@ fn test_table_rows_formatting() {
 ///
 /// **Characterization**
 /// - Catches a wrong report filename; exact path equality.
+///
 /// Tags: [contract,backend,boundary]
 #[test]
 fn test_report_path() {

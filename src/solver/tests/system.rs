@@ -12,6 +12,7 @@ use crate::solver::{FaerSolver, Solver};
 /// **Characterization**
 /// - Catches a wrong residual computation; the oracle evaluates the exact
 ///   solution of the stated system independently.
+///
 /// Tags: [invariant,linear-system,numerical]
 #[test]
 fn test_linear_system_residual_exact_solution() {
@@ -40,6 +41,7 @@ fn test_linear_system_residual_exact_solution() {
 /// **Characterization**
 /// - Catches a wrong residual sign or scale; exact 0 and 2 oracles from
 ///   the 1x1 system 2x = 4.
+///
 /// Tags: [contract,linear-system,numerical]
 #[test]
 fn test_linear_system_residual_wrong_solution() {
@@ -62,6 +64,7 @@ fn test_linear_system_residual_wrong_solution() {
 /// **Characterization**
 /// - Catches truncate keeping too much or too little; exact prefix entries
 ///   asserted after mark/truncate.
+///
 /// Tags: [invariant,linear-system,boundary]
 #[test]
 fn test_linear_system_mark_truncate() {
@@ -94,6 +97,7 @@ fn test_linear_system_mark_truncate() {
 /// **Characterization**
 /// - Catches a broken typestate handoff or solve; the 1x1 solution is
 ///   exact and independent of solver internals.
+///
 /// Tags: [integration,solver,numerical]
 #[test]
 fn test_solver_state_solves_after_pattern() {

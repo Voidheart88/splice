@@ -14,6 +14,7 @@ use std::sync::Arc;
 ///
 /// **Characterization**
 /// - Measures the -3 dB cutoff against the analytic 1/(2*pi*R*C) = 159.15 Hz, within 2%.
+///
 /// Tags: [contract,simulation,numerical]
 #[test]
 fn test_ac_rc_cutoff_frequency() {

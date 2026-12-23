@@ -166,9 +166,11 @@ survivors - `mutants.out/outcomes.json` keeps just the last run's rows.
 | `src/models/jfet/**/*.rs` | 2026-12-22 | 220 | 9 | 53 | **96.1%** | 80% - ✅ closed (9 equivalents: sign products, pnjlim args, continuous boundaries) |
 | `src/models/switch/*.rs` | 2026-12-22 | 87 | 0 | 54 | **100%** | 80% - ✅ closed |
 | `src/models/coupled_inductors/**/*.rs` | 2026-12-22 | 79 | 2 | 20 | **97.5%** | 80% - ✅ closed (2 equivalents: redundant determinant guard, shadowed frequency boundary) |
+| `src/models/controlled_sources/**/*.rs` | 2026-12-22 | 148 | 0 | 210 | **100%** | 80% - ✅ closed |
 | `src/models/vsource_pulse/*.rs` | 2026-12-22 | 58 | 0 | 29 | **100%** | 80% - ✅ closed (already covered) |
 | `src/solver/` non-KLU (faer, faer_sparse, nalgebra, rsparse, selector, pipeline, system) | 2026-12-21/22 | 223 | 9 | ~10 | **~96%** | 85% - ✅ closed (9 unobservable survivors allowlisted, 1 timeout) |
 | `src/solver/splice_solver/*.rs` | 2026-12-22 | 179 | 17 | 12 | **91.3%** | 85% - ✅ closed (LU-internal gaps documented as deferred) |
+| `src/solver/splice_klu/*.rs` | 2026-12-22/23 | 505 | 8 | 7 | **98.4%** | 85% - ✅ closed (8 equivalents/masked by refinement) |
 | `src/models/diode/*.rs` | 2026-12-22 | 288 | 12 | 66 | **96.0%** | 80% - ✅ closed (1 equivalent allowlisted; the rest are deferred hot-loop internals) |
 
 

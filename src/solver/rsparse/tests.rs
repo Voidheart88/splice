@@ -14,6 +14,7 @@ use super::*;
 ///
 /// **Characterization**
 /// - Complex (2+3i) at (1,1) expands to the exact real 2x2 block with -3 on the lower-left.
+///
 /// Tags: [contract,solver,numerical]
 #[test]
 fn complex_entry_expands_to_four_reals() {
@@ -35,6 +36,7 @@ fn complex_entry_expands_to_four_reals() {
 ///
 /// **Characterization**
 /// - Cache maps each (row, col) to its sorted a_entries position.
+///
 /// Tags: [contract,solver]
 #[test]
 fn entry_cache_maps_positions() {
@@ -67,6 +69,7 @@ fn entry_cache_maps_positions() {
 ///
 /// **Characterization**
 /// - An entry with row == vars must be skipped without panicking; cache stays 4 long.
+///
 /// Tags: [contract,solver,boundary]
 #[test]
 fn entry_cache_ignores_out_of_range_entries() {
@@ -92,6 +95,7 @@ fn entry_cache_ignores_out_of_range_entries() {
 ///
 /// **Characterization**
 /// - After growing the entry list, nzmax must match the entry count.
+///
 /// Tags: [contract,solver]
 #[test]
 fn fast_update_rebuilds_on_growth() {
@@ -114,6 +118,7 @@ fn fast_update_rebuilds_on_growth() {
 ///
 /// **Characterization**
 /// - Only checks Ok(Some(_)); the symbolic object's contents are not verified.
+///
 /// Tags: [contract,solver,fragile]
 #[test]
 fn symbolic_factorization_returns_some() {
@@ -141,6 +146,7 @@ fn symbolic_factorization_returns_some() {
 ///
 /// **Characterization**
 /// - Exact CSC pointer array including a repeated pointer for the empty column 1.
+///
 /// Tags: [contract,solver,numerical]
 #[test]
 fn build_from_entries_fills_column_gaps() {
@@ -166,6 +172,7 @@ fn build_from_entries_fills_column_gaps() {
 ///
 /// **Characterization**
 /// - Complex matrix is 6x6 for 3 variables and the pointer array fills empty columns.
+///
 /// Tags: [contract,solver,numerical]
 #[test]
 fn cplx_structure_covers_empty_columns() {

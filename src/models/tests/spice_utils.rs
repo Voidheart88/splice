@@ -12,6 +12,7 @@ use crate::models::spice_utils::{
 ///
 /// **Characterization**
 /// - Plain numeric strings parse to their values.
+///
 /// Tags: [contract,models]
 #[test]
 fn test_parse_spice_value_plain() {
@@ -30,6 +31,7 @@ fn test_parse_spice_value_plain() {
 ///
 /// **Characterization**
 /// - k and K both scale by 1000.
+///
 /// Tags: [contract,models]
 #[test]
 fn test_parse_spice_value_kilo() {
@@ -49,6 +51,7 @@ fn test_parse_spice_value_kilo() {
 ///
 /// **Characterization**
 /// - SPICE semantics: M is milli, meg is mega; checked explicitly.
+///
 /// Tags: [contract,models,numerical]
 #[test]
 fn test_parse_spice_value_milli_mega() {
@@ -68,6 +71,7 @@ fn test_parse_spice_value_milli_mega() {
 ///
 /// **Characterization**
 /// - Only is_some() for u and n; the actual scaled values are not asserted.
+///
 /// Tags: [contract,models,fragile]
 #[test]
 fn test_parse_spice_value_micro() {
@@ -86,6 +90,7 @@ fn test_parse_spice_value_micro() {
 ///
 /// **Characterization**
 /// - p scales by 1e-12.
+///
 /// Tags: [contract,models,numerical]
 #[test]
 fn test_parse_spice_value_pico() {
@@ -103,6 +108,7 @@ fn test_parse_spice_value_pico() {
 ///
 /// **Characterization**
 /// - Empty and non-numeric return None; a trailing unknown letter is ignored (10x -> 10).
+///
 /// Tags: [contract,models,boundary]
 #[test]
 fn test_parse_spice_value_invalid() {
@@ -122,6 +128,7 @@ fn test_parse_spice_value_invalid() {
 ///
 /// **Characterization**
 /// - Valid input parses, invalid falls back to the given default.
+///
 /// Tags: [contract,models]
 #[test]
 fn test_parse_spice_value_or_default() {
@@ -141,6 +148,7 @@ fn test_parse_spice_value_or_default() {
 ///
 /// **Characterization**
 /// - Exact token count: Ok on match, Err on mismatch.
+///
 /// Tags: [contract,models]
 #[test]
 fn test_validate_token_count() {
@@ -159,6 +167,7 @@ fn test_validate_token_count() {
 ///
 /// **Characterization**
 /// - Minimum token count: Ok when above, Err when below.
+///
 /// Tags: [contract,models]
 #[test]
 fn test_validate_min_token_count() {
@@ -177,6 +186,7 @@ fn test_validate_min_token_count() {
 ///
 /// **Characterization**
 /// - Unit letters after the scale factor are dropped (1uF, 10kOhm, 5V, 1e3V).
+///
 /// Tags: [contract,models]
 #[test]
 fn test_parse_spice_value_with_unit_letters() {
@@ -206,6 +216,7 @@ fn assert_value(input: &str, expected: f64) {
 ///
 /// **Characterization**
 /// - RKM notation table; the scale letter is the decimal point (4K7, 2m5, R47...).
+///
 /// Tags: [contract,models,numerical]
 #[test]
 fn test_parse_spice_value_rkm() {

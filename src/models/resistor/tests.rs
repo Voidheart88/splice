@@ -16,6 +16,7 @@ fn create_variable(name: &str, unit: Unit, idx: usize) -> Variable {
 ///
 /// **Characterization**
 /// - Catches wrong constructor fields; asserts name, triples count (4) and value.
+///
 /// Tags: [contract,models]
 #[test]
 fn test_new_resistor_bundle() {
@@ -45,6 +46,7 @@ fn test_new_resistor_bundle() {
 ///
 /// **Characterization**
 /// - Only the name is asserted - a strict subset of test_new_resistor_bundle.
+///
 /// Tags: [contract,models,fragile]
 #[test]
 fn test_name() {
@@ -69,6 +71,7 @@ fn test_name() {
 /// **Characterization**
 /// - Checks the exact conductance matrix (0.1 S diagonal, -0.1 S off-diagonal)
 ///   against the 1/R formula; independent oracle for the resistor stamp.
+///
 /// Tags: [contract,models,numerical]
 #[test]
 fn test_triples() {
@@ -86,4 +89,42 @@ fn test_triples() {
         resistor_bundle.triples(),
         Triples::new(&[(0, 0, 0.1), (1, 1, 0.1), (0, 1, -0.1), (1, 0, -0.1),])
     );
+}
+
+/// [SerdeResistor] processing creates a resistor with both terminals
+///
+/// **Given** a SerdeResistor "R1" between "a" and "b" with 1000 ohm
+/// **When** it is processed into an element
+/// **Then** the resistor has those node indices, the value and two variables
+///
+/// **Characterization**
+/// - Coverage test: the serde conversion had no test. Exact index/value
+///   oracle, independent of internals.
+///
+/// **Characterization**
+/// - Coverage test for the serde conversion; exact index/value oracle.
+///
+/// Tags: [contract,serde,boundary]
+#[test]
+fn test_serde_resistor_process() {
+    use crate::frontends::serde::ProcessSerdeElement;
+    let serde_resistor = crate::models::resistor::serde::SerdeResistor {
+        name: "R1".to_string(),
+        node0: "a".to_string(),
+        node1: "b".to_string(),
+        value: 1000.0,
+    };
+    let mut variables = Vec::new();
+    let mut var_map = std::collections::HashMap::new();
+    let element = serde_resistor.process(&mut variables, &mut var_map);
+    match element {
+        Element::Resistor(resistor) => {
+            assert_eq!(&*resistor.name(), "R1");
+            assert_eq!(resistor.node0_idx(), Some(0));
+            assert_eq!(resistor.node1_idx(), Some(1));
+            assert_eq!(resistor.value(), 1000.0);
+        }
+        other => panic!("expected resistor, got {other:?}"),
+    }
+    assert_eq!(variables.len(), 2);
 }

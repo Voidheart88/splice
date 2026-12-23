@@ -9,6 +9,7 @@ use crate::spot::*;
 ///
 /// **Characterization**
 /// - Constructor dimensions: rows, cols and b length are all 3.
+///
 /// Tags: [contract,solver]
 #[test]
 fn init_solver() {
@@ -50,6 +51,7 @@ fn init_solver() {
 ///
 /// **Characterization**
 /// - Known 2x2 system solved exactly to [1,1].
+///
 /// Tags: [contract,solver,numerical]
 #[test]
 fn solve_small() {
@@ -85,6 +87,7 @@ fn solve_small() {
 ///
 /// **Characterization**
 /// - Second known system solved to [2,1] within 1e-9.
+///
 /// Tags: [contract,solver,numerical]
 #[test]
 fn solve_small_2() {
@@ -132,6 +135,7 @@ fn solve_small_2() {
 ///
 /// **Characterization**
 /// - should_panic on an inconsistent singular system: passes only if solve errors or returns non-finite.
+///
 /// Tags: [contract,solver,boundary]
 #[test]
 #[should_panic]
@@ -174,6 +178,7 @@ fn solve_no_solution() {
 ///
 /// **Characterization**
 /// - should_panic on a dependent system: passes only if solve errors or returns non-finite.
+///
 /// Tags: [contract,solver,boundary]
 #[test]
 #[should_panic]
@@ -216,6 +221,7 @@ fn solve_infinite_solutions_dependent() {
 ///
 /// **Characterization**
 /// - Complex solve with zero imaginary parts returns [1,1] exactly.
+///
 /// Tags: [contract,solver,numerical]
 #[test]
 fn solve_complex_small_wo_imag() {
@@ -259,6 +265,7 @@ fn solve_complex_small_wo_imag() {
 ///
 /// **Characterization**
 /// - Re-solving identical inputs reproduces the same solution.
+///
 /// Tags: [invariant,solver]
 #[test]
 fn insert_after_solve() {
@@ -297,6 +304,7 @@ fn insert_after_solve() {
 ///
 /// **Characterization**
 /// - Duplicate insert at (0,0) accumulates and changes the solution.
+///
 /// Tags: [contract,solver,numerical]
 #[test]
 fn insert_after_solve2() {
@@ -337,6 +345,7 @@ fn insert_after_solve2() {
 ///
 /// **Characterization**
 /// - Modify then restore: the third solution equals the first.
+///
 /// Tags: [invariant,solver]
 #[test]
 fn insert_after_solve3() {
@@ -388,6 +397,7 @@ fn insert_after_solve3() {
 ///
 /// **Characterization**
 /// - Random 10x10 system checked against the known x_true within abs/rel tolerances.
+///
 /// Tags: [contract,solver,numerical]
 #[test]
 pub fn faer_solve() {
@@ -441,6 +451,7 @@ pub fn faer_solve() {
 ///
 /// **Characterization**
 /// - reset() empties the triplet list while keeping the b length.
+///
 /// Tags: [contract,solver]
 #[test]
 fn test_faer_sparse_solver_reset_clears_matrix() {
@@ -478,6 +489,7 @@ fn test_faer_sparse_solver_reset_clears_matrix() {
 ///
 /// **Characterization**
 /// - After clear_values, solve must error or return zeros - never the old [1,1].
+///
 /// Tags: [contract,solver,boundary]
 #[test]
 fn test_faer_sparse_clear_values_zeroes() {
@@ -509,6 +521,7 @@ fn test_faer_sparse_clear_values_zeroes() {
 ///
 /// **Characterization**
 /// - Off-pattern stamps force a rebuild and the exact [1,1] solution.
+///
 /// Tags: [contract,solver,numerical]
 #[test]
 fn test_faer_sparse_solve_rebuilds_outside_pattern() {
@@ -532,6 +545,7 @@ fn test_faer_sparse_solve_rebuilds_outside_pattern() {
 ///
 /// **Characterization**
 /// - Off-pattern complex stamps force a rebuild and the exact [1,1] solution.
+///
 /// Tags: [contract,solver,numerical]
 #[test]
 fn test_faer_sparse_solve_cplx_rebuilds_outside_pattern() {

@@ -13,6 +13,7 @@ use crate::spot::Numeric;
 ///
 /// **Characterization**
 /// - Parses one resistor fixture and checks name, 10k value and two nodes.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn test_kicad_parse_resistor() {
@@ -51,6 +52,7 @@ fn test_kicad_parse_resistor() {
 ///
 /// **Characterization**
 /// - Two resistors checked by name and value plus node count; catches dropped elements.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn test_kicad_parse_multiple_resistors() {
@@ -99,6 +101,7 @@ fn test_kicad_parse_multiple_resistors() {
 ///
 /// **Characterization**
 /// - Invalid extension must be rejected before any file access.
+///
 /// Tags: [contract,frontend,boundary]
 #[test]
 fn test_kicad_invalid_extension() {
@@ -117,6 +120,7 @@ fn test_kicad_invalid_extension() {
 ///
 /// **Characterization**
 /// - Nonexistent path must be rejected; checks only that an error occurs.
+///
 /// Tags: [contract,frontend,boundary]
 #[test]
 fn test_kicad_file_not_found() {
@@ -135,6 +139,7 @@ fn test_kicad_file_not_found() {
 ///
 /// **Characterization**
 /// - RC fixture: R and C values plus node count; catches a mis-wired component.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn test_kicad_parse_rc_circuit() {
@@ -182,6 +187,7 @@ fn test_kicad_parse_rc_circuit() {
 ///
 /// **Characterization**
 /// - RLC fixture: all three values within 1e-6 relative and four nodes.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn test_kicad_parse_rlc_circuit() {
@@ -245,6 +251,7 @@ fn test_kicad_parse_rlc_circuit() {
 ///
 /// **Characterization**
 /// - Checks element values and node/branch variable count; the branch_idx < usize::MAX assertion is nearly vacuous.
+///
 /// Tags: [contract,frontend,fragile]
 #[test]
 fn test_kicad_parse_voltage_divider() {
@@ -310,6 +317,7 @@ fn test_kicad_parse_voltage_divider() {
 ///
 /// **Characterization**
 /// - Resistor value and node count are checked, but the current source's value is never asserted (only its presence).
+///
 /// Tags: [contract,frontend,fragile]
 #[test]
 fn test_kicad_parse_current_source() {
@@ -363,6 +371,7 @@ fn test_kicad_parse_current_source() {
 ///
 /// **Characterization**
 /// - Table of suffix values (k, n, u, meg, p, f) against independently known factors; good unit-conversion oracle.
+///
 /// Tags: [contract,frontend,numerical]
 #[test]
 fn test_kicad_value_parsing_with_suffixes() {
@@ -428,6 +437,7 @@ fn test_kicad_value_parsing_with_suffixes() {
 ///
 /// **Characterization**
 /// - BJT fixture: terminals present and beta within 1.0 of 100; other parameters unchecked.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn test_kicad_parse_bjt_amplifier() {
@@ -470,6 +480,7 @@ fn test_kicad_parse_bjt_amplifier() {
 ///
 /// **Characterization**
 /// - MOSFET fixture: gate/drain/source present; element parameters are not asserted.
+///
 /// Tags: [contract,frontend,fragile]
 #[test]
 fn test_kicad_parse_mosfet_switch() {
@@ -514,6 +525,7 @@ fn test_kicad_parse_mosfet_switch() {
 ///
 /// **Characterization**
 /// - VCVS: terminals present and gain exactly 2 within 1e-6.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn test_kicad_parse_vcvs() {
@@ -555,6 +567,7 @@ fn test_kicad_parse_vcvs() {
 ///
 /// **Characterization**
 /// - VCCS: terminals present and transconductance 1e-3 within 1e-9.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn test_kicad_parse_vccs() {
@@ -596,6 +609,7 @@ fn test_kicad_parse_vccs() {
 ///
 /// **Characterization**
 /// - CCCS: terminals, controlling branch and gain 2.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn test_kicad_parse_cccs() {
@@ -636,6 +650,7 @@ fn test_kicad_parse_cccs() {
 ///
 /// **Characterization**
 /// - CCVS: terminals, controlling branch and gain 100.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn test_kicad_parse_ccvs() {
@@ -676,6 +691,7 @@ fn test_kicad_parse_ccvs() {
 ///
 /// **Characterization**
 /// - All four controlled sources in one deck, each matched by name and gain.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn test_kicad_parse_controlled_source_demo() {
@@ -731,6 +747,7 @@ fn test_kicad_parse_controlled_source_demo() {
 ///
 /// **Characterization**
 /// - RLC filter: source presence, two resistors, L and C values.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn test_kicad_parse_rlc_filter() {
@@ -784,6 +801,7 @@ fn test_kicad_parse_rlc_filter() {
 ///
 /// **Characterization**
 /// - Op-amp modeled as VCVS: gain 100000 within 1.0.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn test_kicad_parse_op_amp() {
@@ -821,6 +839,7 @@ fn test_kicad_parse_op_amp() {
 ///
 /// **Characterization**
 /// - Global-label fixture: element values and the 3-nodes-plus-branch variable count.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn test_kicad_parse_global_labels() {
@@ -895,6 +914,7 @@ fn test_kicad_parse_global_labels() {
 ///
 /// **Characterization**
 /// - Hierarchical sheet: parent elements only (child not recursed), 4 nodes + branch.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn test_kicad_parse_hierarchical_sheet() {
@@ -961,6 +981,7 @@ fn test_kicad_parse_hierarchical_sheet() {
 ///
 /// **Characterization**
 /// - Verifies PWR/GND/SIGNAL merge into single nodes by name and total variable count.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn test_kicad_global_label_connects_nets() {
@@ -1016,6 +1037,7 @@ fn test_kicad_global_label_connects_nets() {
 ///
 /// **Characterization**
 /// - Power symbols: component values plus VCC/GND/OUT node names.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn test_kicad_parse_power_symbols() {
@@ -1086,6 +1108,7 @@ fn test_kicad_parse_power_symbols() {
 ///
 /// **Characterization**
 /// - No-connect fixture: R1/R2 present and expected nets remain.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn test_kicad_parse_no_connect_markers() {
@@ -1155,6 +1178,7 @@ fn test_kicad_parse_no_connect_markers() {
 ///
 /// **Characterization**
 /// - Only asserts non-empty elements and variables after parsing; weak smoke check for no-connect handling.
+///
 /// Tags: [contract,frontend,fragile]
 #[test]
 fn test_kicad_no_connect_prevents_warnings() {
@@ -1191,6 +1215,7 @@ fn test_kicad_no_connect_prevents_warnings() {
 /// - Property sweep over every fixture: elements named and all stamp indices
 /// - inside the variable space; catches dropped elements or bad indices.
 /// - Depends on the fixture set on disk.
+///
 /// Tags: [invariant,frontend,integration]
 #[test]
 fn test_kicad_all_fixtures_parse() {
@@ -1245,6 +1270,7 @@ fn assert_kicad_fixture(path: &std::path::Path) {
 ///
 /// **Characterization**
 /// - Three SPICE_DIRECTIVE properties must produce Dc, Ac and Op commands with exact parameters in order.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn test_kicad_parse_spice_directives() {

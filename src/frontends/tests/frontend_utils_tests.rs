@@ -14,6 +14,7 @@ use crate::models::resistor::ResistorBundle;
 ///
 /// **Characterization**
 /// - Positive case: unique names must be accepted.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn test_validate_unique_elements() {
@@ -36,6 +37,7 @@ fn test_validate_unique_elements() {
 ///
 /// **Characterization**
 /// - Negative case: a duplicate name must be rejected; pairs with the positive test.
+///
 /// Tags: [contract,frontend]
 #[test]
 fn test_validate_duplicate_elements() {

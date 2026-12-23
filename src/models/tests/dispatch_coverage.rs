@@ -37,6 +37,7 @@ fn tr(delta_t: Numeric) -> CompanionCoeffs {
 ///
 /// **Characterization**
 /// - Display of Volt must be exactly "V".
+///
 /// Tags: [contract,models]
 #[test]
 fn test_unit_display_volt() {
@@ -53,6 +54,7 @@ fn test_unit_display_volt() {
 ///
 /// **Characterization**
 /// - Display of Ampere must be exactly "A".
+///
 /// Tags: [contract,models]
 #[test]
 fn test_unit_display_ampere() {
@@ -69,6 +71,7 @@ fn test_unit_display_ampere() {
 ///
 /// **Characterization**
 /// - Display of the unitless variant is a single space (odd but documented).
+///
 /// Tags: [contract,models,boundary]
 #[test]
 fn test_unit_display_none() {
@@ -90,6 +93,7 @@ fn test_unit_display_none() {
 ///
 /// **Characterization**
 /// - Only checks Some from dispatch, not the stamped values; catches a deleted arm.
+///
 /// Tags: [contract,dispatch,fragile]
 #[test]
 fn test_get_time_variant_triples_trapezoidal_inductor() {
@@ -117,6 +121,7 @@ fn test_get_time_variant_triples_trapezoidal_inductor() {
 ///
 /// **Characterization**
 /// - Only checks Some from dispatch, not the stamped values; catches a deleted arm.
+///
 /// Tags: [contract,dispatch,fragile]
 #[test]
 fn test_get_time_variant_triples_trapezoidal_coupled_inductors() {
@@ -142,6 +147,7 @@ fn test_get_time_variant_triples_trapezoidal_coupled_inductors() {
 ///
 /// **Characterization**
 /// - Only checks Some from dispatch, not the stamped values; catches a deleted arm.
+///
 /// Tags: [contract,dispatch,fragile]
 #[test]
 fn test_get_time_variant_triples_trapezoidal_integrator() {
@@ -174,6 +180,7 @@ fn test_get_time_variant_triples_trapezoidal_integrator() {
 ///
 /// **Characterization**
 /// - Only checks Some from dispatch, not the pair values; catches a deleted arm.
+///
 /// Tags: [contract,dispatch,fragile]
 #[test]
 fn test_get_time_variant_pairs_vsource_pulse() {
@@ -208,6 +215,7 @@ fn test_get_time_variant_pairs_vsource_pulse() {
 ///
 /// **Characterization**
 /// - Only checks Some from dispatch, not the pair values; catches a deleted arm.
+///
 /// Tags: [contract,dispatch,fragile]
 #[test]
 fn test_get_time_variant_pairs_isource_sin() {
@@ -238,6 +246,7 @@ fn test_get_time_variant_pairs_isource_sin() {
 ///
 /// **Characterization**
 /// - Only checks Some from dispatch, not the pair values; catches a deleted arm.
+///
 /// Tags: [contract,dispatch,fragile]
 #[test]
 fn test_get_time_variant_pairs_isource_step() {
@@ -267,6 +276,7 @@ fn test_get_time_variant_pairs_isource_step() {
 ///
 /// **Characterization**
 /// - Only checks Some from dispatch, not the pair values; catches a deleted arm.
+///
 /// Tags: [contract,dispatch,fragile]
 #[test]
 fn test_get_time_variant_pairs_isource_pulse() {
@@ -300,6 +310,7 @@ fn test_get_time_variant_pairs_isource_pulse() {
 ///
 /// **Characterization**
 /// - Only checks Some from dispatch, not the pair values; catches a deleted arm.
+///
 /// Tags: [contract,dispatch,fragile]
 #[test]
 fn test_get_time_variant_pairs_coupled_inductors() {
@@ -324,6 +335,7 @@ fn test_get_time_variant_pairs_coupled_inductors() {
 ///
 /// **Characterization**
 /// - VCVS must not contribute time-variant pairs.
+///
 /// Tags: [contract,dispatch]
 #[test]
 fn test_get_time_variant_pairs_vcvs_returns_none() {
@@ -352,6 +364,7 @@ fn test_get_time_variant_pairs_vcvs_returns_none() {
 ///
 /// **Characterization**
 /// - VCCS must not contribute time-variant pairs.
+///
 /// Tags: [contract,dispatch]
 #[test]
 fn test_get_time_variant_pairs_vccs_returns_none() {
@@ -380,6 +393,7 @@ fn test_get_time_variant_pairs_vccs_returns_none() {
 ///
 /// **Characterization**
 /// - CCCS must not contribute time-variant pairs.
+///
 /// Tags: [contract,dispatch]
 #[test]
 fn test_get_time_variant_pairs_cccs_returns_none() {
@@ -406,6 +420,7 @@ fn test_get_time_variant_pairs_cccs_returns_none() {
 ///
 /// **Characterization**
 /// - CCVS must not contribute time-variant pairs.
+///
 /// Tags: [contract,dispatch]
 #[test]
 fn test_get_time_variant_pairs_ccvs_returns_none() {
@@ -437,6 +452,7 @@ fn test_get_time_variant_pairs_ccvs_returns_none() {
 ///
 /// **Characterization**
 /// - Only checks Some under BDF2, not the pair values.
+///
 /// Tags: [contract,dispatch,fragile]
 #[test]
 fn test_get_time_variant_pairs_bdf_vsource_sin() {
@@ -468,6 +484,7 @@ fn test_get_time_variant_pairs_bdf_vsource_sin() {
 ///
 /// **Characterization**
 /// - Only checks Some under BDF2, not the pair values.
+///
 /// Tags: [contract,dispatch,fragile]
 #[test]
 fn test_get_time_variant_pairs_bdf_vsource_pulse() {
@@ -502,6 +519,7 @@ fn test_get_time_variant_pairs_bdf_vsource_pulse() {
 ///
 /// **Characterization**
 /// - Only checks Some under BDF2, not the pair values.
+///
 /// Tags: [contract,dispatch,fragile]
 #[test]
 fn test_get_time_variant_pairs_bdf_isource_sin() {
@@ -532,6 +550,7 @@ fn test_get_time_variant_pairs_bdf_isource_sin() {
 ///
 /// **Characterization**
 /// - Only checks Some under BDF2, not the pair values.
+///
 /// Tags: [contract,dispatch,fragile]
 #[test]
 fn test_get_time_variant_pairs_bdf_isource_step() {
@@ -561,6 +580,7 @@ fn test_get_time_variant_pairs_bdf_isource_step() {
 ///
 /// **Characterization**
 /// - Only checks Some under BDF2, not the pair values.
+///
 /// Tags: [contract,dispatch,fragile]
 #[test]
 fn test_get_time_variant_pairs_bdf_isource_pulse() {
@@ -593,6 +613,7 @@ fn test_get_time_variant_pairs_bdf_isource_pulse() {
 ///
 /// **Characterization**
 /// - Only checks Some under BDF2, not the pair values.
+///
 /// Tags: [contract,dispatch,fragile]
 #[test]
 fn test_get_time_variant_pairs_bdf_inductor() {
@@ -620,6 +641,7 @@ fn test_get_time_variant_pairs_bdf_inductor() {
 ///
 /// **Characterization**
 /// - Only checks Some under BDF2, not the pair values.
+///
 /// Tags: [contract,dispatch,fragile]
 #[test]
 fn test_get_time_variant_pairs_bdf_coupled_inductors() {
@@ -644,6 +666,7 @@ fn test_get_time_variant_pairs_bdf_coupled_inductors() {
 ///
 /// **Characterization**
 /// - VCVS must not contribute time-variant pairs under BDF2.
+///
 /// Tags: [contract,dispatch]
 #[test]
 fn test_get_time_variant_pairs_bdf_vcvs_returns_none() {
@@ -672,6 +695,7 @@ fn test_get_time_variant_pairs_bdf_vcvs_returns_none() {
 ///
 /// **Characterization**
 /// - VCCS must not contribute time-variant pairs under BDF2.
+///
 /// Tags: [contract,dispatch]
 #[test]
 fn test_get_time_variant_pairs_bdf_vccs_returns_none() {
@@ -700,6 +724,7 @@ fn test_get_time_variant_pairs_bdf_vccs_returns_none() {
 ///
 /// **Characterization**
 /// - CCCS must not contribute time-variant pairs under BDF2.
+///
 /// Tags: [contract,dispatch]
 #[test]
 fn test_get_time_variant_pairs_bdf_cccs_returns_none() {
@@ -726,6 +751,7 @@ fn test_get_time_variant_pairs_bdf_cccs_returns_none() {
 ///
 /// **Characterization**
 /// - CCVS must not contribute time-variant pairs under BDF2.
+///
 /// Tags: [contract,dispatch]
 #[test]
 fn test_get_time_variant_pairs_bdf_ccvs_returns_none() {
@@ -756,6 +782,7 @@ fn test_get_time_variant_pairs_bdf_ccvs_returns_none() {
 ///
 /// **Characterization**
 /// - Only checks Some under trapezoidal, not the pair values.
+///
 /// Tags: [contract,dispatch,fragile]
 #[test]
 fn test_get_time_variant_pairs_trapezoidal_returns_some() {
@@ -783,6 +810,7 @@ fn test_get_time_variant_pairs_trapezoidal_returns_some() {
 ///
 /// **Characterization**
 /// - Only checks Some under trapezoidal, not the pair values.
+///
 /// Tags: [contract,dispatch,fragile]
 #[test]
 fn test_get_time_variant_pairs_trapezoidal_vsource_sin() {
@@ -814,6 +842,7 @@ fn test_get_time_variant_pairs_trapezoidal_vsource_sin() {
 ///
 /// **Characterization**
 /// - Only checks Some under trapezoidal, not the pair values.
+///
 /// Tags: [contract,dispatch,fragile]
 #[test]
 fn test_get_time_variant_pairs_trapezoidal_vsource_step() {
@@ -844,6 +873,7 @@ fn test_get_time_variant_pairs_trapezoidal_vsource_step() {
 ///
 /// **Characterization**
 /// - Only checks Some under trapezoidal, not the pair values.
+///
 /// Tags: [contract,dispatch,fragile]
 #[test]
 fn test_get_time_variant_pairs_trapezoidal_vsource_pulse() {
@@ -878,6 +908,7 @@ fn test_get_time_variant_pairs_trapezoidal_vsource_pulse() {
 ///
 /// **Characterization**
 /// - Only checks Some under trapezoidal, not the pair values.
+///
 /// Tags: [contract,dispatch,fragile]
 #[test]
 fn test_get_time_variant_pairs_trapezoidal_isource_sin() {
@@ -908,6 +939,7 @@ fn test_get_time_variant_pairs_trapezoidal_isource_sin() {
 ///
 /// **Characterization**
 /// - Only checks Some under trapezoidal, not the pair values.
+///
 /// Tags: [contract,dispatch,fragile]
 #[test]
 fn test_get_time_variant_pairs_trapezoidal_isource_step() {
@@ -937,6 +969,7 @@ fn test_get_time_variant_pairs_trapezoidal_isource_step() {
 ///
 /// **Characterization**
 /// - Only checks Some under trapezoidal, not the pair values.
+///
 /// Tags: [contract,dispatch,fragile]
 #[test]
 fn test_get_time_variant_pairs_trapezoidal_isource_pulse() {
@@ -969,6 +1002,7 @@ fn test_get_time_variant_pairs_trapezoidal_isource_pulse() {
 ///
 /// **Characterization**
 /// - Only checks Some under trapezoidal, not the pair values.
+///
 /// Tags: [contract,dispatch,fragile]
 #[test]
 fn test_get_time_variant_pairs_trapezoidal_capacitor() {
@@ -995,6 +1029,7 @@ fn test_get_time_variant_pairs_trapezoidal_capacitor() {
 ///
 /// **Characterization**
 /// - Only checks Some under trapezoidal, not the pair values.
+///
 /// Tags: [contract,dispatch,fragile]
 #[test]
 fn test_get_time_variant_pairs_trapezoidal_inductor() {
@@ -1022,6 +1057,7 @@ fn test_get_time_variant_pairs_trapezoidal_inductor() {
 ///
 /// **Characterization**
 /// - Only checks Some under trapezoidal, not the pair values.
+///
 /// Tags: [contract,dispatch,fragile]
 #[test]
 fn test_get_time_variant_pairs_trapezoidal_coupled_inductors() {
@@ -1046,6 +1082,7 @@ fn test_get_time_variant_pairs_trapezoidal_coupled_inductors() {
 ///
 /// **Characterization**
 /// - VCVS must not contribute pairs under trapezoidal.
+///
 /// Tags: [contract,dispatch]
 #[test]
 fn test_get_time_variant_pairs_trapezoidal_vcvs_returns_none() {
@@ -1074,6 +1111,7 @@ fn test_get_time_variant_pairs_trapezoidal_vcvs_returns_none() {
 ///
 /// **Characterization**
 /// - VCCS must not contribute pairs under trapezoidal.
+///
 /// Tags: [contract,dispatch]
 #[test]
 fn test_get_time_variant_pairs_trapezoidal_vccs_returns_none() {
@@ -1102,6 +1140,7 @@ fn test_get_time_variant_pairs_trapezoidal_vccs_returns_none() {
 ///
 /// **Characterization**
 /// - CCCS must not contribute pairs under trapezoidal.
+///
 /// Tags: [contract,dispatch]
 #[test]
 fn test_get_time_variant_pairs_trapezoidal_cccs_returns_none() {
@@ -1128,6 +1167,7 @@ fn test_get_time_variant_pairs_trapezoidal_cccs_returns_none() {
 ///
 /// **Characterization**
 /// - CCVS must not contribute pairs under trapezoidal.
+///
 /// Tags: [contract,dispatch]
 #[test]
 fn test_get_time_variant_pairs_trapezoidal_ccvs_returns_none() {
@@ -1158,6 +1198,7 @@ fn test_get_time_variant_pairs_trapezoidal_ccvs_returns_none() {
 ///
 /// **Characterization**
 /// - Only checks Some from dispatch, not the triple values.
+///
 /// Tags: [contract,dispatch,fragile]
 #[test]
 fn test_get_nonlinear_triples_diode() {
@@ -1187,6 +1228,7 @@ fn test_get_nonlinear_triples_diode() {
 ///
 /// **Characterization**
 /// - Only checks Some from dispatch, not the triple values.
+///
 /// Tags: [contract,dispatch,fragile]
 #[test]
 fn test_get_nonlinear_triples_mos0() {
@@ -1217,6 +1259,7 @@ fn test_get_nonlinear_triples_mos0() {
 ///
 /// **Characterization**
 /// - Only checks Some from dispatch, not the triple values.
+///
 /// Tags: [contract,dispatch,fragile]
 #[test]
 fn test_get_nonlinear_triples_bjt1() {
@@ -1245,6 +1288,7 @@ fn test_get_nonlinear_triples_bjt1() {
 ///
 /// **Characterization**
 /// - VCVS must not contribute nonlinear triples.
+///
 /// Tags: [contract,dispatch]
 #[test]
 fn test_get_nonlinear_triples_vcvs_returns_none() {
@@ -1273,6 +1317,7 @@ fn test_get_nonlinear_triples_vcvs_returns_none() {
 ///
 /// **Characterization**
 /// - VCCS must not contribute nonlinear triples.
+///
 /// Tags: [contract,dispatch]
 #[test]
 fn test_get_nonlinear_triples_vccs_returns_none() {
@@ -1301,6 +1346,7 @@ fn test_get_nonlinear_triples_vccs_returns_none() {
 ///
 /// **Characterization**
 /// - CCCS must not contribute nonlinear triples.
+///
 /// Tags: [contract,dispatch]
 #[test]
 fn test_get_nonlinear_triples_cccs_returns_none() {
@@ -1327,6 +1373,7 @@ fn test_get_nonlinear_triples_cccs_returns_none() {
 ///
 /// **Characterization**
 /// - CCVS must not contribute nonlinear triples.
+///
 /// Tags: [contract,dispatch]
 #[test]
 fn test_get_nonlinear_triples_ccvs_returns_none() {
@@ -1357,6 +1404,7 @@ fn test_get_nonlinear_triples_ccvs_returns_none() {
 ///
 /// **Characterization**
 /// - Only checks Some from dispatch, not the pair values.
+///
 /// Tags: [contract,dispatch,fragile]
 #[test]
 fn test_get_nonlinear_pairs_diode() {
@@ -1386,6 +1434,7 @@ fn test_get_nonlinear_pairs_diode() {
 ///
 /// **Characterization**
 /// - Only checks Some from dispatch, not the pair values.
+///
 /// Tags: [contract,dispatch,fragile]
 #[test]
 fn test_get_nonlinear_pairs_mos0() {
@@ -1416,6 +1465,7 @@ fn test_get_nonlinear_pairs_mos0() {
 ///
 /// **Characterization**
 /// - Only checks Some from dispatch, not the pair values.
+///
 /// Tags: [contract,dispatch,fragile]
 #[test]
 fn test_get_nonlinear_pairs_bjt1() {
@@ -1443,6 +1493,7 @@ fn test_get_nonlinear_pairs_bjt1() {
 ///
 /// **Characterization**
 /// - VCVS must not contribute nonlinear pairs.
+///
 /// Tags: [contract,dispatch]
 #[test]
 fn test_get_nonlinear_pairs_vcvs_returns_none() {
@@ -1470,6 +1521,7 @@ fn test_get_nonlinear_pairs_vcvs_returns_none() {
 ///
 /// **Characterization**
 /// - VCCS must not contribute nonlinear pairs.
+///
 /// Tags: [contract,dispatch]
 #[test]
 fn test_get_nonlinear_pairs_vccs_returns_none() {
@@ -1497,6 +1549,7 @@ fn test_get_nonlinear_pairs_vccs_returns_none() {
 ///
 /// **Characterization**
 /// - CCCS must not contribute nonlinear pairs.
+///
 /// Tags: [contract,dispatch]
 #[test]
 fn test_get_nonlinear_pairs_cccs_returns_none() {
@@ -1522,6 +1575,7 @@ fn test_get_nonlinear_pairs_cccs_returns_none() {
 ///
 /// **Characterization**
 /// - CCVS must not contribute nonlinear pairs.
+///
 /// Tags: [contract,dispatch]
 #[test]
 fn test_get_nonlinear_pairs_ccvs_returns_none() {
@@ -1551,6 +1605,7 @@ fn test_get_nonlinear_pairs_ccvs_returns_none() {
 ///
 /// **Characterization**
 /// - Resistor, capacitor and voltage source must report non-nonlinear.
+///
 /// Tags: [contract,dispatch]
 #[test]
 fn test_is_nonlinear_returns_false_for_linear() {
@@ -1597,6 +1652,7 @@ fn test_is_nonlinear_returns_false_for_linear() {
 ///
 /// **Characterization**
 /// - Only checks Some; the index contents are not asserted.
+///
 /// Tags: [contract,dispatch,fragile]
 #[test]
 fn test_get_stamp_indices_returns_some() {
@@ -1621,6 +1677,7 @@ fn test_get_stamp_indices_returns_some() {
 ///
 /// **Characterization**
 /// - Some with at least two index entries for a two-terminal resistor.
+///
 /// Tags: [contract,dispatch]
 #[test]
 fn test_get_stamp_indices_to_vec() {
@@ -1651,6 +1708,7 @@ fn test_get_stamp_indices_to_vec() {
 ///
 /// **Characterization**
 /// - Only checks Some; the index contents are not asserted.
+///
 /// Tags: [contract,dispatch,fragile]
 #[test]
 fn test_get_cplx_stamp_indices_returns_some() {
@@ -1675,6 +1733,7 @@ fn test_get_cplx_stamp_indices_returns_some() {
 ///
 /// **Characterization**
 /// - Some with at least two complex index entries.
+///
 /// Tags: [contract,dispatch]
 #[test]
 fn test_get_cplx_stamp_indices_to_vec() {
@@ -1706,6 +1765,7 @@ fn test_get_cplx_stamp_indices_to_vec() {
 ///
 /// **Characterization**
 /// - k=1.5 must be rejected with the documented message.
+///
 /// Tags: [contract,models,boundary]
 #[test]
 fn test_validate_coupled_inductor_invalid_coupling() {
@@ -1742,6 +1802,7 @@ fn test_validate_coupled_inductor_invalid_coupling() {
 ///
 /// **Characterization**
 /// - An inductor without nodes must be reported by name.
+///
 /// Tags: [contract,models,boundary]
 #[test]
 fn test_validate_inductor_connections_no_nodes() {
@@ -1773,6 +1834,7 @@ fn test_validate_inductor_connections_no_nodes() {
 /// **Characterization**
 /// - Defines a local copy of the predicate and tests that copy - exercises
 /// - no production code, so it cannot catch a real bug.
+///
 /// Tags: [tautology,dispatch]
 #[test]
 fn test_has_valid_connections_with_one_node() {
@@ -1794,6 +1856,7 @@ fn test_has_valid_connections_with_one_node() {
 ///
 /// **Characterization**
 /// - Tests a locally defined copy of the predicate, not production code.
+///
 /// Tags: [tautology,dispatch]
 #[test]
 fn test_has_valid_connections_with_no_nodes() {
@@ -1818,6 +1881,7 @@ fn test_has_valid_connections_with_no_nodes() {
 ///
 /// **Characterization**
 /// - Some non-empty and the first triple has the expected output row/input column.
+///
 /// Tags: [contract,dispatch,numerical]
 #[test]
 fn test_get_constant_triples_gain_strong() {
@@ -1850,6 +1914,7 @@ fn test_get_constant_triples_gain_strong() {
 ///
 /// **Characterization**
 /// - Only checks Some non-empty; weights and indices are not asserted.
+///
 /// Tags: [contract,dispatch,fragile]
 #[test]
 fn test_get_constant_triples_summer_strong() {
@@ -1878,6 +1943,7 @@ fn test_get_constant_triples_summer_strong() {
 ///
 /// **Characterization**
 /// - Only checks Some non-empty; transconductance entries are not asserted.
+///
 /// Tags: [contract,dispatch,fragile]
 #[test]
 fn test_get_constant_triples_vccs_strong() {
@@ -1911,6 +1977,7 @@ fn test_get_constant_triples_vccs_strong() {
 ///
 /// **Characterization**
 /// - Only checks Some non-empty; gain entries are not asserted.
+///
 /// Tags: [contract,dispatch,fragile]
 #[test]
 fn test_get_constant_triples_cccs_strong() {
@@ -1940,6 +2007,7 @@ fn test_get_constant_triples_cccs_strong() {
 ///
 /// **Characterization**
 /// - Only checks Some non-empty; branch entries are not asserted.
+///
 /// Tags: [contract,dispatch,fragile]
 #[test]
 fn test_get_constant_triples_ccvs_strong() {
@@ -1971,6 +2039,7 @@ fn test_get_constant_triples_ccvs_strong() {
 ///
 /// **Characterization**
 /// - Exact two RHS pairs (1, -5) and (2, 5) with sign and magnitude checked.
+///
 /// Tags: [contract,dispatch,numerical]
 #[test]
 fn test_get_constant_pairs_isource_strong() {
@@ -2003,6 +2072,7 @@ fn test_get_constant_pairs_isource_strong() {
 ///
 /// **Characterization**
 /// - Time-dependent sources must not emit a constant pair.
+///
 /// Tags: [contract,dispatch]
 #[test]
 fn test_get_constant_pairs_isource_pulse_strong() {
@@ -2036,6 +2106,7 @@ fn test_get_constant_pairs_isource_pulse_strong() {
 ///
 /// **Characterization**
 /// - Exactly four time-variant triples for one inductor.
+///
 /// Tags: [contract,dispatch]
 #[test]
 fn test_get_time_variant_triples_inductor_strong() {
@@ -2065,6 +2136,7 @@ fn test_get_time_variant_triples_inductor_strong() {
 ///
 /// **Characterization**
 /// - Exactly sixteen triples for the full 2x2 coupling.
+///
 /// Tags: [contract,dispatch]
 #[test]
 fn test_get_time_variant_triples_coupled_inductors_strong() {
@@ -2094,6 +2166,7 @@ fn test_get_time_variant_triples_coupled_inductors_strong() {
 /// **Characterization**
 /// - Exactly two real stamps - the fixed-capacity padding must not leak
 /// - phantom (0,0) entries.
+///
 /// Tags: [contract,dispatch]
 #[test]
 fn test_get_time_variant_triples_integrator_strong() {
@@ -2126,6 +2199,7 @@ fn test_get_time_variant_triples_integrator_strong() {
 ///
 /// **Characterization**
 /// - Some non-empty and the first AC entry is non-zero; other values unchecked.
+///
 /// Tags: [contract,dispatch,fragile]
 #[test]
 fn test_numeric_triples_to_complex_conversion_strong() {
@@ -2158,6 +2232,7 @@ fn test_numeric_triples_to_complex_conversion_strong() {
 ///
 /// **Characterization**
 /// - Some non-empty; values are not checked.
+///
 /// Tags: [contract,dispatch,fragile]
 #[test]
 fn test_get_nonlinear_triples_diode_strong() {
@@ -2188,6 +2263,7 @@ fn test_get_nonlinear_triples_diode_strong() {
 ///
 /// **Characterization**
 /// - Some non-empty; values are not checked.
+///
 /// Tags: [contract,dispatch,fragile]
 #[test]
 fn test_get_nonlinear_pairs_diode_strong() {
@@ -2218,6 +2294,7 @@ fn test_get_nonlinear_pairs_diode_strong() {
 ///
 /// **Characterization**
 /// - Negative k must be rejected with the documented message.
+///
 /// Tags: [contract,models,boundary]
 #[test]
 fn test_validate_coupling_factor_logic() {
@@ -2267,6 +2344,7 @@ fn test_validate_coupling_factor_logic() {
 ///
 /// **Characterization**
 /// - Integrator must not contribute time-variant pairs under backward Euler.
+///
 /// Tags: [contract,dispatch]
 #[test]
 fn test_get_time_variant_pairs_integrator_returns_none() {
@@ -2298,6 +2376,7 @@ fn test_get_time_variant_pairs_integrator_returns_none() {
 ///
 /// **Characterization**
 /// - Integrator must not contribute time-variant pairs under BDF2.
+///
 /// Tags: [contract,dispatch]
 #[test]
 fn test_get_time_variant_pairs_bdf_integrator_returns_none() {
@@ -2329,6 +2408,7 @@ fn test_get_time_variant_pairs_bdf_integrator_returns_none() {
 ///
 /// **Characterization**
 /// - Integrator must not contribute time-variant pairs under trapezoidal.
+///
 /// Tags: [contract,dispatch]
 #[test]
 fn test_get_time_variant_pairs_trapezoidal_integrator_returns_none() {
@@ -2360,6 +2440,7 @@ fn test_get_time_variant_pairs_trapezoidal_integrator_returns_none() {
 ///
 /// **Characterization**
 /// - Some non-empty; values are not checked.
+///
 /// Tags: [contract,dispatch,fragile]
 #[test]
 fn test_get_nonlinear_triples_mos0_strong() {
@@ -2392,6 +2473,7 @@ fn test_get_nonlinear_triples_mos0_strong() {
 ///
 /// **Characterization**
 /// - Some non-empty; values are not checked.
+///
 /// Tags: [contract,dispatch,fragile]
 #[test]
 fn test_get_nonlinear_pairs_mos0_strong() {
@@ -2424,6 +2506,7 @@ fn test_get_nonlinear_pairs_mos0_strong() {
 ///
 /// **Characterization**
 /// - Some non-empty; values are not checked.
+///
 /// Tags: [contract,dispatch,fragile]
 #[test]
 fn test_get_nonlinear_triples_bjt1_strong() {
@@ -2455,6 +2538,7 @@ fn test_get_nonlinear_triples_bjt1_strong() {
 ///
 /// **Characterization**
 /// - Some non-empty; values are not checked.
+///
 /// Tags: [contract,dispatch,fragile]
 #[test]
 fn test_get_nonlinear_pairs_bjt1_strong() {
@@ -2488,6 +2572,7 @@ fn test_get_nonlinear_pairs_bjt1_strong() {
 /// **Characterization**
 /// - Both disconnected inductors must be reported, pinning && against ||
 /// - in the setup guard.
+///
 /// Tags: [contract,models,boundary]
 #[test]
 fn test_validate_coupled_inductor_both_invalid_should_not_setup() {

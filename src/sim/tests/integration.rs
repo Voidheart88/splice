@@ -22,6 +22,7 @@ use crate::spot::DEFAULT_CONDUCTANCE;
 /// - Catches wrong Backward-Euler conductance/history scaling; the oracle
 ///   is independent textbook formulas (C/dt, dt/L), but it relies on exact
 ///   `assert_eq!` floats with no tolerance note.
+///
 /// Tags: [contract,integration,numerical]
 #[test]
 fn test_companion_coeffs_backward_euler() {
@@ -54,6 +55,7 @@ fn test_companion_coeffs_backward_euler() {
 /// **Characterization**
 /// - Catches wrong 2C/dt and dt/(2L) scaling and a dropped
 ///   previous-current/voltage term; independent formulas, exact equality.
+///
 /// Tags: [contract,integration,numerical]
 #[test]
 fn test_companion_coeffs_trapezoidal() {
@@ -81,6 +83,7 @@ fn test_companion_coeffs_trapezoidal() {
 /// **Characterization**
 /// - Catches a wrong BDF2 leading coefficient or history weights; the
 ///   oracle recomputes the two-step formula independently.
+///
 /// Tags: [contract,integration,numerical]
 #[test]
 fn test_companion_coeffs_bdf2() {
@@ -107,6 +110,7 @@ fn test_companion_coeffs_bdf2() {
 /// - Catches broken DC limits (capacitor open, inductor short); the
 ///   oracle is the physical limit, including the L-independent short
 ///   that guards the documented singular-matrix issue.
+///
 /// Tags: [invariant,integration,boundary]
 #[test]
 fn test_companion_coeffs_dc() {
@@ -135,6 +139,7 @@ fn test_companion_coeffs_dc() {
 /// - Weak oracle: only asserts positivity for every method, which any
 ///   non-zero wrong scaling satisfies. It catches sign/zero regressions,
 ///   not wrong coefficients; coupled to `for_method`'s dispatch.
+///
 /// Tags: [invariant,integration,fragile]
 #[test]
 fn test_companion_coeffs_all_methods() {
@@ -203,6 +208,7 @@ fn assert_bdf_coefficients(order: usize, a0: f64, tail: &[f64]) {
 /// - Catches wrong BDF3-BDF6 coefficient tables via the exact leading
 ///   coefficient and every history weight; oracle recomputes the tables
 ///   independently with a 1e-12 relative tolerance.
+///
 /// Tags: [contract,integration,numerical]
 #[test]
 fn test_companion_coeffs_bdf3_to_bdf6() {

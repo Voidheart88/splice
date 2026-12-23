@@ -17,6 +17,7 @@ use super::*;
 /// **Characterization**
 /// - Exact gm/gds stamp table for known parameters; catches sign deletions
 /// - on the off-diagonals.
+///
 /// Tags: [contract,models,numerical]
 #[test]
 fn ac_triples_numeric_stamps_exact() {

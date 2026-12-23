@@ -123,3 +123,6 @@ pub fn block_orderings(btf: &Btf, columns: &[Vec<usize>]) -> Vec<Vec<usize>> {
         .map(|block| minimum_degree_order(block.len(), block))
         .collect()
 }
+
+#[cfg(test)]
+mod tests;
