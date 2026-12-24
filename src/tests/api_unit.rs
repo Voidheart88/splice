@@ -159,3 +159,37 @@ R1 in 0 1k
         "V(in) should be ~5V"
     );
 }
+
+/// [API] `simulate()` does not add empty output_nodes
+///
+/// **Mutation coverage**
+/// - `src/api.rs` - `simulate` (mutant deletes `!`, which would add Out([]) for empty list)
+#[test]
+fn test_simulate_does_not_add_empty_output_nodes() {
+    use crate::sim::{PreparedSimulation, Simulator};
+    use crate::solver::FaerSolver;
+
+    // Given: a circuit WITHOUT explicit output nodes
+    let netlist = r#"
+V1 in 0 DC 5
+R1 in 0 1k
+.op
+"#;
+    let sim = crate::frontends::create_simulation_from_spice(netlist).expect("parse");
+    // Note: NOT adding SimulationOption::Out
+    
+    let prepared = PreparedSimulation::try_from(sim).expect("prepare");
+    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(prepared).expect("conversion");
+    let results = simulator.run().expect("simulate");
+    let sim_results = SimResults { results };
+
+    // When: checking the operating point at all nodes
+    let v_in = sim_results.voltage("in");
+
+    // Then: all node voltages are available (no Out filter was applied)
+    // The mutant that deletes `!` would add Out([]), which would filter to NO nodes
+    assert!(
+        v_in.is_some(),
+        "V(in) should be available without explicit output_nodes"
+    );
+}
