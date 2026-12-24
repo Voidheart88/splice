@@ -2,6 +2,7 @@
 
 pub mod api_coverage;
 pub mod api_kill;
+pub mod api_unit;
 pub mod cli_coverage;
 pub mod e2e;
 pub mod frontends_coverage;

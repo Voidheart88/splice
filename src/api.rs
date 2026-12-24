@@ -388,8 +388,9 @@ impl SimResults {
     fn is_current_var(var: &Variable, element: &str) -> bool {
         let prefix_i = format!("I({})", element);
         let prefix_i_lower = format!("i({})", element);
+        let branch_suffix = format!("{}#branch", element);
         let name = var.name();
-        name.starts_with(&prefix_i) || name.starts_with(&prefix_i_lower)
+        name.starts_with(&prefix_i) || name.starts_with(&prefix_i_lower) || name.as_ref() == branch_suffix
     }
 
     /// Find an op result value matching a predicate on the variable name
@@ -452,6 +453,12 @@ impl SimResults {
             let var = variables.get(*idx)?;
             predicate(var).then_some(*value)
         })
+    }
+
+    /// Test helper for mutation testing - exposes is_current_var
+    #[cfg(test)]
+    pub(crate) fn is_current_var_for_test(var: &Variable, element: &str) -> bool {
+        Self::is_current_var(var, element)
     }
 }
 
