@@ -19,6 +19,7 @@ dirty source tree.
 from __future__ import annotations
 
 import argparse
+import shutil
 import subprocess
 import sys
 import time
@@ -41,6 +42,29 @@ BATCHES: dict[str, list[str]] = {
 OUTPUT_ROOT = "mutants.out"
 
 
+def clean_output_dir(path: Path) -> None:
+    """Remove output dir with retries for Windows file locking."""
+    import random
+    
+    if not path.exists():
+        return
+    
+    # Windows file locking can cause transient failures.
+    # Retry with exponential backoff and force deletion.
+    max_retries = 5
+    for attempt in range(max_retries):
+        try:
+            shutil.rmtree(path)
+            return
+        except PermissionError as e:
+            if attempt == max_retries - 1:
+                print(f"Warning: Could not remove {path}: {e}", file=sys.stderr)
+                return
+            # Wait with jitter to let other processes release locks
+            delay = 0.5 * (2 ** attempt) + random.uniform(0, 0.5)
+            time.sleep(delay)
+
+
 def run_batch(name: str, files: list[str], jobs: int, extra: list[str], dry_run: bool) -> int:
     """Runs one scoped cargo-mutants batch; returns its exit code."""
     command = [
@@ -58,7 +82,9 @@ def run_batch(name: str, files: list[str], jobs: int, extra: list[str], dry_run:
     print(f"\n=== batch {name}: {' '.join(command)}", flush=True)
     if dry_run:
         return 0
-    Path(OUTPUT_ROOT).mkdir(parents=True, exist_ok=True)
+    output_path = Path(OUTPUT_ROOT) / name
+    clean_output_dir(output_path)  # Clean before running to avoid lock conflicts
+    output_path.parent.mkdir(parents=True, exist_ok=True)
     started = time.time()
     code = subprocess.call(command)
     print(f"=== batch {name} finished in {time.time() - started:.0f}s (exit {code})", flush=True)
