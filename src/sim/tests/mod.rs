@@ -24,6 +24,7 @@ mod initial_guess;
 mod integration;
 mod model_kind;
 mod newton_armijo;
+mod newton_armijo_kill;
 mod op;
 mod options;
 mod pipeline;
