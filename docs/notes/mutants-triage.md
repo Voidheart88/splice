@@ -686,6 +686,25 @@ exclude_globs = [
 
 ---
 
+## Untestable Mutants (Behaviorally Equivalent)
+
+### api.rs:583 - `simulate` output_nodes empty check
+
+**Location:** `src/api.rs:583`  
+**Mutant:** delete `!` in `if !options.output_nodes.is_empty()`  
+**Effect:** Changes condition to `if options.output_nodes.is_empty()`, adding `Out([])` when list is empty.
+
+**Why untestable:** The `SimulationOption::Out` option is stored in `settings.out` but never actually enforced to filter results. The `prepare_output` function in `src/backends/pipeline.rs` outputs ALL variables regardless of the `out` setting. Therefore:
+- Adding `Out([])` stores `settings.out = Some([])` but doesn't filter any output
+- The mutant produces identical simulation results to the original code
+- No test can distinguish mutant from original
+
+**Action:** Exclude this specific mutant or implement the actual `Out` filtering behavior (larger feature).
+
+**Decision:** ⚠️ Document as untestable; exclude via line-specific pattern.
+
+---
+
 ## Next Steps
 
 1. **Apply exclusions** (P0): Update `.cargo/mutants.toml` and verify score improves to ~71%.

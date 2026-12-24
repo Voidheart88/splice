@@ -20,6 +20,13 @@ test_workspace = false
 timeout_multiplier = 2.0
 minimum_test_timeout = 30
 
+# Exclude specific untestable mutants by regex pattern.
+# Document each exclusion in docs/notes/mutants-triage.md under "Untestable Mutants".
+exclude_re = [
+    # api.rs:583 - Out([]) filtering is not implemented, mutant is behaviorally equivalent
+    "src/api.rs:583:.*delete ! in simulate",
+]
+
 # Source files whose mutants should never be generated.
 exclude_globs = [
     # Feature-gated benchmark helpers: not compiled by default tests
