@@ -8,3 +8,4 @@ mod pest_parser_tests;
 mod spice_pest_tests;
 mod subcircuit_tests;
 mod yaml_tests;
+mod spice_kill;

@@ -5,3 +5,4 @@
 mod backend_trait;
 mod pipeline;
 mod writers_kill;
+mod plot_kill;

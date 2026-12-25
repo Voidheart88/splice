@@ -12,13 +12,14 @@ Usage:
     python scripts/mutants_batch.py --all --jobs 2
 
 Each batch writes its cargo-mutants output (logs, outcomes) to
-``mutants.out/<batch>``. Run ``cargo fmt`` first: cargo-mutants refuses a
-dirty source tree.
+``mutants.out/<batch>``. Cargo-mutants 27.1.0 has no dirty-tree check, but
+commit before a scored run anyway so ``outcomes.json`` is reproducible.
 """
 
 from __future__ import annotations
 
 import argparse
+import os
 import shutil
 import subprocess
 import sys
@@ -65,8 +66,30 @@ def clean_output_dir(path: Path) -> None:
             time.sleep(delay)
 
 
+def expand_files(paths: list[str]) -> list[str]:
+    """Expands directory paths into their .rs files.
+
+    cargo-mutants' ``-f`` flag matches files only; a directory argument
+    silently matches nothing (seen with ``klu``/``mos0`` batches that
+    reported "No mutants found under the active filters"). Expanding
+    directories here keeps the batch definitions readable and correct.
+    """
+    expanded: list[str] = []
+    for p in paths:
+        if Path(p).is_dir():
+            for root, dirs, files in os.walk(p):
+                dirs[:] = [d for d in dirs if d != "target"]
+                expanded.extend(
+                    str(Path(root) / f) for f in sorted(files) if f.endswith(".rs")
+                )
+        else:
+            expanded.append(p)
+    return expanded
+
+
 def run_batch(name: str, files: list[str], jobs: int, extra: list[str], dry_run: bool) -> int:
     """Runs one scoped cargo-mutants batch; returns its exit code."""
+    files = expand_files(files)
     command = [
         "cargo",
         "mutants",

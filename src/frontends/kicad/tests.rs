@@ -1,5 +1,5 @@
 //! Unit tests for the KiCad frontend internals.
-
+//FIXME: this belongs to the tests folder of frontends
 use super::*;
 use crate::models::mosfet::ChannelType;
 use crate::sim::commands::{ACMode, SimulationCommand};
