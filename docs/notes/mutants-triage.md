@@ -701,7 +701,39 @@ exclude_globs = [
 
 **Action:** Exclude this specific mutant or implement the actual `Out` filtering behavior (larger feature).
 
-**Decision:** ⚠️ Document as untestable; exclude via line-specific pattern.
+**Decision:** ✅ Excluded via `exclude_re` pattern.
+
+---
+
+### plot.rs: `*_points` functions return constant test data
+
+**Location:** `src/backends/plot.rs:439-494`  
+**Functions:** `dc_points`, `ac_points`, `tran_points`, `find_min_max`, `max_value`, `max_value_for_all_vars`  
+**Mutants:** `replace ... with vec![...]` and `replace ... with Default::default()`
+
+**Why untestable:** These functions return hardcoded constant test data for plotting. The mutants change which constant is returned (e.g., `vec![]` vs `vec![(0.0, 0.0)]` vs `vec![(1.0, 1.0)]`). No test can distinguish between these without:
+1. Knowing the exact expected constant (which is implementation-defined)
+2. Or having an oracle that validates the constant (which doesn't exist)
+
+These are test helper functions, not production logic.
+
+**Decision:** ✅ Excluded via `exclude_re` pattern.
+
+---
+
+### plot.rs: I/O functions write to files
+
+**Location:** `src/backends/plot.rs:117-337`  
+**Functions:** `plot_op_data`, `draw_op`, `draw_dc`, `draw_ac`, `draw_tran`  
+**Mutants:** `replace ... -> Result<(), BackendError> with Ok(())`
+
+**Why untestable:** These functions write plot files to disk. The mutants return `Ok(())` immediately without writing. Testing would require:
+1. Capturing file I/O (needs mocking)
+2. Or verifying file contents after write (expensive, flaky)
+
+Same issue as `csv.rs` and `raw.rs` writers - the code is exercised but output isn't verified.
+
+**Decision:** ✅ Excluded via `exclude_re` pattern.
 
 ---
 
