@@ -1,5 +1,4 @@
 //! Unit tests for the serde frontend types.
-//FIXME: this belongs to the tests folder of frontends
 use super::*;
 
 /// [SerdeDC] the source accessor returns the stored field

@@ -4,7 +4,7 @@
 //! sweep; the terminal capacitances are stamped per frequency as
 //! susceptances ([`Mos0Bundle::ac_reactive_triples`]).
 
-use super::{MAX_MOS_TRIPLES, MOSFETACParams, Mos0Bundle};
+use super::{MOSFETACParams, Mos0Bundle, MAX_MOS_TRIPLES};
 use crate::models::*;
 use crate::spot::NUMERIC_PI;
 use num::Complex;
@@ -135,9 +135,7 @@ impl Mos0Bundle {
             triples.push((s, g, -gm));
             triples.push((s, s, gm));
         } else if let (Some(d), Some(g)) = (d_idx, g_idx) {
-            if let Some(s) = s_idx {
-                triples.push((d, s, -gm));
-            }
+            // The all-three case is handled above, so `s` is `None` here.
             triples.push((d, g, gm));
         }
 
@@ -190,10 +188,7 @@ impl Mos0Bundle {
             triples.push((s, g, -gm_complex));
             triples.push((s, s, gm_complex));
         } else if let (Some(d), Some(g)) = (d_idx, g_idx) {
-            // Source grounded or not connected
-            if let Some(s) = s_idx {
-                triples.push((d, s, -gm_complex));
-            }
+            // The all-three case is handled above, so `s` is `None` here.
             triples.push((d, g, gm_complex));
         }
 

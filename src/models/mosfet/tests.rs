@@ -717,10 +717,22 @@ fn test_mos0_ac_susceptance_triples() {
         entries.contains(&(0, 0, cgs + cgd)),
         "gate diagonal (Cgs + Cgd): {entries:?}"
     );
-    assert!(entries.contains(&(2, 2, cgs)), "Cgs on the source: {entries:?}");
-    assert!(entries.contains(&(0, 2, -cgs)), "Cgs gate-source: {entries:?}");
-    assert!(entries.contains(&(1, 1, cgd)), "Cgd on the drain: {entries:?}");
-    assert!(entries.contains(&(0, 1, -cgd)), "Cgd gate-drain: {entries:?}");
+    assert!(
+        entries.contains(&(2, 2, cgs)),
+        "Cgs on the source: {entries:?}"
+    );
+    assert!(
+        entries.contains(&(0, 2, -cgs)),
+        "Cgs gate-source: {entries:?}"
+    );
+    assert!(
+        entries.contains(&(1, 1, cgd)),
+        "Cgd on the drain: {entries:?}"
+    );
+    assert!(
+        entries.contains(&(0, 1, -cgd)),
+        "Cgd gate-drain: {entries:?}"
+    );
 }
 
 /// [Mos0Bundle] The capacitance companion stamps only outside the DC point
@@ -764,18 +776,16 @@ fn test_mos0_capacitance_companion_only_in_transient() {
     assert_eq!(tran_triples.len(), dc_triples.len() + 4, "C/dt triples");
     assert_eq!(tran_pairs.len(), dc_pairs.len() + 2, "history pairs");
 
-    let cbd = mos.capacitances(x[0], x[0] - x[1], x[3] - x[1], x[3] - x[2]).3;
+    let cbd = mos
+        .capacitances(x[0], x[0] - x[1], x[3] - x[1], x[3] - x[2])
+        .3;
     let g = coeffs.capacitor_conductance(cbd);
     let entries = tran_triples.as_slice();
     assert!(
         entries.contains(&(1, 1, g)) && entries.contains(&(3, 3, g)),
         "conductance on drain and bulk: {entries:?}"
     );
-    let i_hist = coeffs.capacitor_history_current(
-        cbd,
-        &[previous[3] - previous[1]],
-        0.0,
-    );
+    let i_hist = coeffs.capacitor_history_current(cbd, &[previous[3] - previous[1]], 0.0);
     let pairs = tran_pairs.as_slice();
     assert!(
         pairs.contains(&(3, i_hist)) && pairs.contains(&(1, -i_hist)),
@@ -927,7 +937,10 @@ fn test_mos0_tox_intrinsic_capacitances() {
 
     // Saturation (vgs=3, vds=2.5 > overdrive) - pinched off at the drain
     let (cgs, cgd, cgb, _, _) = mos.capacitances(3.0, 0.5, 0.0, 0.0);
-    assert!((cgs - 2.0 * c_gate / 3.0).abs() < 1e-18, "saturation: cgs={cgs}");
+    assert!(
+        (cgs - 2.0 * c_gate / 3.0).abs() < 1e-18,
+        "saturation: cgs={cgs}"
+    );
     assert!(cgd == 0.0 && cgb == 0.0, "saturation: cgd={cgd} cgb={cgb}");
 
     // And: the transient stamp carries the capacitance as C/dt
@@ -1013,7 +1026,10 @@ fn test_mos0_effective_kp_exact() {
     };
     let expected = 1e-4 * 100e-6 / (100e-6 - 2.0 * 10e-6);
     let got = options.effective_kp();
-    assert!((got - expected).abs() < expected * 1e-12, "{got} vs {expected}");
+    assert!(
+        (got - expected).abs() < expected * 1e-12,
+        "{got} vs {expected}"
+    );
 }
 
 /// [Mos0Options] new_full stores every parameter
@@ -1276,7 +1292,10 @@ fn test_mos0_capacitance_boundaries() {
     // Clamped junction: v_bd = 0.8 > 0.9*PB = 0.72
     let (_, _, _, cbd, _) = mos.capacitances(3.0, -2.0, 0.8, 0.0);
     let expected = 2e-12 / (1.0f64 - 0.72 / 0.8).powf(0.5);
-    assert!((cbd - expected).abs() < expected * 1e-12, "{cbd} vs {expected}");
+    assert!(
+        (cbd - expected).abs() < expected * 1e-12,
+        "{cbd} vs {expected}"
+    );
 
     // Body effect at the threshold: GAMMA=0.5, Vbs=0.2 -> vth = 0.935,
     // v_gs = 0.95 is just above it; a wrong threshold flips to cutoff.
@@ -1286,7 +1305,10 @@ fn test_mos0_capacitance_boundaries() {
     });
     let (cgs, _, _, _, _) = with_gamma.capacitances(0.95, -2.0, -5.0, 0.2);
     let expected = 2.0 * c_gate / 3.0;
-    assert!((cgs - expected).abs() < c_gate * 1e-12, "{cgs} vs {expected}");
+    assert!(
+        (cgs - expected).abs() < c_gate * 1e-12,
+        "{cgs} vs {expected}"
+    );
 
     // v_ds = 0 exactly: saturation (the triode check needs v_ds > 0).
     let (cgs, cgd, _, _, _) = mos.capacitances(3.0, 3.0, -5.0, 0.0);
@@ -1429,8 +1451,8 @@ fn test_mos0_ac_params_triode_junctions() {
 /// - Coverage test for the serde conversion; exact terminal indices.
 #[test]
 fn test_serde_mos0_process() {
-    use crate::models::Element;
     use crate::frontends::serde::ProcessSerdeElement;
+    use crate::models::Element;
     let serde_mos = crate::models::mosfet::serde::SerdeMos0 {
         name: "M1".to_string(),
         gate: "g".to_string(),
@@ -1450,4 +1472,135 @@ fn test_serde_mos0_process() {
         other => panic!("expected mos0, got {other:?}"),
     }
     assert_eq!(variables.len(), 3);
+}
+
+/// [Mos0Bundle] resolve_model applies model-card overrides and polarity
+///
+/// **Given** a PMOS model card carrying core, geometry and capacitance
+/// parameters, and an N-channel card without them
+/// **When** `resolve_model` resolves the registry entries
+/// **Then** the channel polarity follows the model type and every named
+/// parameter lands on the options
+///
+/// **Mutation coverage**
+/// - `src/models/mosfet/mos0/mod.rs` - `Mos0Bundle::resolve_model`
+///   (kills the no-op body replacement, the inverted PMOS comparison and
+///   the parameter-override copies)
+///
+/// Tags: [contract,models]
+#[test]
+fn test_mos0_resolve_model_overrides() {
+    use crate::frontends::spice::{ModelParams, ModelType};
+    use std::collections::HashMap;
+
+    let card = |model_type: ModelType, params: &[(&str, f64)]| ModelParams {
+        model_type,
+        params: params
+            .iter()
+            .map(|(k, v)| (k.to_string(), *v))
+            .collect::<HashMap<_, _>>(),
+    };
+
+    // Full PMOS card: polarity flip plus every override.
+    let mut mos = mos0_with(Mos0Options::default());
+    mos.set_model_name(Some(Arc::from("pmod")));
+    let mut registry = HashMap::new();
+    registry.insert(
+        "pmod".to_string(),
+        card(
+            ModelType::Pmos,
+            &[
+                ("vto", 0.8),
+                ("kp", 2e-4),
+                ("lambda", 0.01),
+                ("level", 3.0),
+                ("l", 2e-6),
+                ("w", 5e-6),
+                ("gamma", 0.4),
+                ("phi", 0.7),
+                ("tox", 9e-9),
+                ("cgso", 2e-12),
+                ("cgdo", 3e-12),
+                ("cgbo", 5e-12),
+                ("cbd", 7e-12),
+                ("cbs", 11e-12),
+                ("pb", 0.75),
+                ("mj", 0.4),
+                ("is", 1e-13),
+            ],
+        ),
+    );
+    mos.resolve_model(&registry);
+    let o = mos.options();
+    assert_eq!(o.channel, ChannelType::PChannel);
+    assert_eq!(o.vt0, 0.8);
+    assert_eq!(o.kp, 2e-4);
+    assert_eq!(o.lambda, Some(0.01));
+    assert_eq!(o.level, 3.0);
+    assert_eq!(o.length, 2e-6);
+    assert_eq!(o.width, 5e-6);
+    assert_eq!(o.gamma, Some(0.4));
+    assert_eq!(o.phi, 0.7);
+    assert_eq!(o.tox, Some(9e-9));
+    assert_eq!(o.cgso, Some(2e-12));
+    assert_eq!(o.cgdo, Some(3e-12));
+    assert_eq!(o.cgbo, Some(5e-12));
+    assert_eq!(o.cbd, Some(7e-12));
+    assert_eq!(o.cbs, Some(11e-12));
+    assert_eq!(o.pb, 0.75);
+    assert_eq!(o.mj, 0.4);
+    assert_eq!(o.is, Some(1e-13));
+
+    // N-channel card: polarity stays N, KP stays (no derivation).
+    let mut mos = mos0_with(Mos0Options::default());
+    mos.set_model_name(Some(Arc::from("nmod")));
+    let mut registry = HashMap::new();
+    registry.insert("nmod".to_string(), card(ModelType::Nmos, &[("vto", 0.6)]));
+    mos.resolve_model(&registry);
+    assert_eq!(mos.options().channel, ChannelType::NChannel);
+    assert_eq!(mos.options().vt0, 0.6);
+}
+
+/// [Mos0Bundle] resolve_model derives KP and GAMMA from process data
+///
+/// **Given** TOX with UO (but no KP), and TOX with NSUB (but no GAMMA)
+/// **When** `resolve_model` resolves the cards
+/// **Then** KP = UO·1e-4·(EPS_OX/TOX) and
+/// GAMMA = sqrt(2·q·EPS_SI·NSUB·1e6)/cox as ngspice derives them
+///
+/// **Mutation coverage**
+/// - `src/models/mosfet/mos0/mod.rs` - `Mos0Bundle::resolve_model`
+///   (kills the process-parameter arithmetic mutants)
+///
+/// Tags: [contract,models,numerical]
+#[test]
+fn test_mos0_resolve_model_derives_process_params() {
+    use crate::frontends::spice::{ModelParams, ModelType};
+    use crate::spot::{ELE_CHRG, EPS_OX, EPS_SI};
+    use std::collections::HashMap;
+
+    let card = |params: &[(&str, f64)]| ModelParams {
+        model_type: ModelType::Nmos,
+        params: params
+            .iter()
+            .map(|(k, v)| (k.to_string(), *v))
+            .collect::<HashMap<_, _>>(),
+    };
+
+    // KP from TOX + UO.
+    let tox = 1e-8;
+    let uo = 25.0;
+    let mut mos = mos0_with(Mos0Options::default());
+    mos.set_model_name(Some(Arc::from("proc")));
+    let mut registry = HashMap::new();
+    registry.insert(
+        "proc".to_string(),
+        card(&[("tox", tox), ("uo", uo), ("nsub", 1e16)]),
+    );
+    mos.resolve_model(&registry);
+    let cox = EPS_OX / tox;
+    assert_eq!(mos.options().kp, uo * 1e-4 * cox);
+    // GAMMA derivation needs an absent GAMMA card; NSUB was given.
+    let want_gamma = (2.0 * ELE_CHRG * EPS_SI * 1e16 * 1e6).sqrt() / cox;
+    assert_eq!(mos.options().gamma, Some(want_gamma));
 }

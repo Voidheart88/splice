@@ -48,4 +48,22 @@ src/solver/splice_klu/numeric.rs::factorize_into
 # the panel decomposition; the numeric factorization is rebuilt independently
 # and solves return exact values (same class as the rsparse try_init entry).
 src/solver/splice_klu/symbolic.rs::analyze
+# Equivalent: `v * sign` with sign = ±1 is indistinguishable from `v / sign`
+# (exact in IEEE-754), and the is = 0 guard variants only differ where both
+# junctions are disabled and every junction term is exactly zero.
+src/models/mosfet/mos0/nonlinear.rs::Mos0Bundle::pairs_from
+# Equivalent: `× sign` products (sign = ±1) - `*` and `/` are exactly equal.
+src/models/mosfet/mos0/nonlinear.rs::Mos0Bundle::level1_current
+src/models/mosfet/mos0/nonlinear.rs::Mos0Bundle::level2_current
+src/models/mosfet/mos0/nonlinear.rs::Mos0Bundle::level3_current
+src/models/mosfet/mos0/nonlinear.rs::Mos0Bundle::capacitances
+src/models/mosfet/mos0/nonlinear.rs::Mos0Bundle::intrinsic_capacitances
+# Equivalent: the rds = 0 boundary yields factor 1, identical to the
+# unfactored path, so `>` vs `>=` in the filter is unobservable.
+src/models/mosfet/mos0/nonlinear.rs::Mos0Bundle::evaluate
+# Equivalent: the `is >= 0` guard variant conducts only with is = 0, where
+# the junction conductance is exactly zero either way.
+src/models/mosfet/mos0/nonlinear.rs::Mos0Bundle::triples_from
+# Equivalent: the fallback `gmb` field is never read by this function.
+src/models/mosfet/mos0/reactive.rs::Mos0Bundle::ac_triples
 

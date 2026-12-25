@@ -1,5 +1,4 @@
 //! Unit tests for the SPICE frontend internals.
-//FIXME: this belongs to the tests folder of frontends
 use super::*;
 
 /// [SpiceFrontend] subcircuit nodes map onto the instance

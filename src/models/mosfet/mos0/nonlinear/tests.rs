@@ -24,7 +24,12 @@ fn assert_channel(v_ov: f64, v_ds: f64, kp: f64, lambda: f64) {
     let d_vdse_d_ov = delta_prime.mul_add(sigma.mul_add(u, -softplus), 1.0 - sigma);
     let want_gm = kp * ((v_ov - v_ds_eff).mul_add(d_vdse_d_ov, v_ds_eff)) * clm;
 
-    let close = |got: f64, want: f64| assert!((got - want).abs() <= 1e-13 * want.abs().max(1e-15), "{got} vs {want} (v_ov={v_ov}, v_ds={v_ds})");
+    let close = |got: f64, want: f64| {
+        assert!(
+            (got - want).abs() <= 1e-13 * want.abs().max(1e-15),
+            "{got} vs {want} (v_ov={v_ov}, v_ds={v_ds})"
+        )
+    };
     close(i_ds, want_i);
     close(g_ds, want_gds);
     close(g_m, want_gm);
@@ -213,12 +218,12 @@ fn assert_pairs_exact(mos: &Mos0Bundle, eval: &MosEvaluation, previous: [f64; 4]
     };
     let (i_bd, g_bd) = junction(v_bd_j);
     let (i_bs, g_bs) = junction(v_bs_j);
-    let ieq_bd = i_bd - g_bd * v_bd_j;
-    let ieq_bs = i_bs - g_bs * v_bs_j;
+    let ieq_bd = Numeric::mul_add(g_bd, -v_bd_j, i_bd);
+    let ieq_bs = Numeric::mul_add(g_bs, -v_bs_j, i_bs);
     let g_s = eval.g_ds + eval.g_m + eval.g_mb;
-    let channel_term = eval.g_m * eval.g_voltage + eval.g_ds * eval.d_voltage;
-    let bulk_term = eval.g_mb * eval.b_voltage + channel_term;
-    let i_ds_eq = eval.i_ds - (g_s * -eval.s_voltage + bulk_term);
+    let channel_term = eval.g_m.mul_add(eval.g_voltage, eval.g_ds * eval.d_voltage);
+    let bulk_term = eval.g_mb.mul_add(eval.b_voltage, channel_term);
+    let i_ds_eq = eval.i_ds - g_s.mul_add(-eval.s_voltage, bulk_term);
     let expected = [
         (1, -i_ds_eq + ieq_bd),
         (2, i_ds_eq + ieq_bs),
@@ -227,20 +232,17 @@ fn assert_pairs_exact(mos: &Mos0Bundle, eval: &MosEvaluation, previous: [f64; 4]
     ];
     let entries = pairs.as_slice();
     assert_eq!(entries.len(), expected.len());
-    entries
-        .iter()
-        .zip(expected.iter())
-        .for_each(|(got, want)| {
-            assert_eq!(got.0, want.0, "node order");
-            assert!(
-                (got.1 - want.1).abs() <= 1e-12 * want.1.abs().max(1e-16),
-                "v_bd={} v_bs={}: {} vs {}",
-                eval.v_bd,
-                eval.v_bs,
-                got.1,
-                want.1
-            );
-        });
+    entries.iter().zip(expected.iter()).for_each(|(got, want)| {
+        assert_eq!(got.0, want.0, "node order");
+        assert!(
+            (got.1 - want.1).abs() <= 1e-12 * want.1.abs().max(1e-16),
+            "v_bd={} v_bs={}: {} vs {}",
+            eval.v_bd,
+            eval.v_bs,
+            got.1,
+            want.1
+        );
+    });
 }
 
 /// [Mos0Bundle] the companion current stamps assemble exactly
@@ -290,13 +292,34 @@ fn pairs_from_assembles_exactly() {
     };
     let previous = [0.1, 0.6, 0.2, 1.0];
     let cases = [
-        (base.clone(), previous),
+        (base, previous),
         // Above the critical voltage: pnjlim clamps against the previous value.
-        (MosEvaluation { v_bd: 1.0, v_bs: 1.0, ..base.clone() }, previous),
+        (
+            MosEvaluation {
+                v_bd: 1.0,
+                v_bs: 1.0,
+                ..base
+            },
+            previous,
+        ),
         // Small forward: still conducts, but below any clamp.
-        (MosEvaluation { v_bd: 0.05, v_bs: 0.05, ..base.clone() }, previous),
+        (
+            MosEvaluation {
+                v_bd: 0.05,
+                v_bs: 0.05,
+                ..base
+            },
+            previous,
+        ),
         // Reverse beyond -5*vt: the junctions must stay at zero.
-        (MosEvaluation { v_bd: -0.2, v_bs: -0.2, ..base }, previous),
+        (
+            MosEvaluation {
+                v_bd: -0.2,
+                v_bs: -0.2,
+                ..base
+            },
+            previous,
+        ),
     ];
     cases
         .iter()
@@ -324,4 +347,398 @@ fn pairs_from_assembles_exactly() {
         ..base
     };
     assert_pairs_exact(&mos, &at_limit, [0.0, v, v, 2.0 * v], 1e-14);
+}
+
+/// Build a four-terminal N-channel bundle with the given options.
+fn eval_bundle(level: f64, gamma: Option<f64>, rds: Option<f64>) -> Mos0Bundle {
+    Mos0Bundle::new(
+        Arc::from("M1"),
+        Some(Variable::new(Arc::from("G"), Unit::Volt, 0)),
+        Some(Variable::new(Arc::from("D"), Unit::Volt, 1)),
+        Some(Variable::new(Arc::from("S"), Unit::Volt, 2)),
+        Some(Variable::new(Arc::from("B"), Unit::Volt, 3)),
+        Some(Mos0Options {
+            level,
+            kp: 2e-4,
+            vt0: 0.7,
+            lambda: Some(0.02),
+            gamma,
+            phi: 0.6,
+            rds,
+            ..Mos0Options::default()
+        }),
+    )
+}
+
+/// [Mos0Bundle] evaluate wires node voltages, body effect and series
+/// resistance exactly
+///
+/// **Given** a bias point with a non-grounded source and bulk
+/// **When** `evaluate` runs at the solution vector
+/// **Then** every junction voltage equals its node difference and the
+/// channel triple matches the level function scaled by the rds factor
+///
+/// **Mutation coverage**
+/// - `src/models/mosfet/mos0/nonlinear.rs` - `Mos0Bundle::evaluate`
+///   (kills the node-difference sign mutants, the body-effect arithmetic,
+///   the rds filter comparison and the series-resistance scaling)
+///
+/// **Characterization**
+/// - The channel triple is re-derived with the production level functions;
+///   exact but implementation-coupled. The rds=0 case documents why the
+///   `>` vs `>=` filter mutant is equivalent (factor 1 either way).
+///
+/// Tags: [mirror,models,numerical]
+#[test]
+fn evaluate_wires_voltages_body_and_rds_exactly() {
+    let x = [2.0_f64, 3.0, 0.5, 0.8];
+
+    // Body effect: Vth = VTO + GAMMA·(sqrt(PHI - V_BS) - sqrt(PHI)).
+    let mos = eval_bundle(1.0, Some(0.5), Some(1e3));
+    let vth = 0.5f64.mul_add((0.6_f64 - 0.3).sqrt() - 0.6_f64.sqrt(), 0.7);
+    let v_gs_eff = 1.5 - vth;
+    let (i, g, gm, gmb) = mos.level1_current(v_gs_eff, 2.5, 2e-4, 0.02);
+    let f = 1.0 / (1e3_f64).mul_add(g, 1.0);
+
+    let ev = mos.evaluate(&x);
+    assert_eq!(ev.v_gs, 2.0 - 0.5);
+    assert_eq!(ev.v_bs, 0.8 - 0.5);
+    assert_eq!(ev.v_gd, 2.0 - 3.0);
+    assert_eq!(ev.v_bd, 0.8 - 3.0);
+    let close = |got: f64, want: f64| {
+        assert!(
+            (got - want).abs() <= 1e-12 * want.abs().max(1e-18),
+            "{got} vs {want}"
+        );
+    };
+    close(ev.i_ds, i * f);
+    close(ev.g_ds, g * f);
+    close(ev.g_m, gm * f);
+    close(ev.g_mb, gmb);
+
+    // LEVEL dispatch: deleting a match arm falls back to level 1.
+    let mos2 = eval_bundle(2.0, Some(0.5), None);
+    let want2 = mos2.level2_current(v_gs_eff, 2.5, 0.3, 2e-4, 0.02, &mos2.options().clone());
+    let ev2 = mos2.evaluate(&x);
+    close(ev2.i_ds, want2.0);
+    close(ev2.g_ds, want2.1);
+    close(ev2.g_m, want2.2);
+
+    let mos3 = eval_bundle(3.0, Some(0.5), None);
+    let want3 = mos3.level3_current(v_gs_eff, 2.5, 0.3, 2e-4, 0.02, &mos3.options().clone());
+    let ev3 = mos3.evaluate(&x);
+    close(ev3.i_ds, want3.0);
+    close(ev3.g_ds, want3.1);
+    close(ev3.g_m, want3.2);
+
+    // rds = 0 scales by exactly 1: identical to the unfactored path.
+    let mos = eval_bundle(1.0, None, Some(0.0));
+    let plain = eval_bundle(1.0, None, None);
+    let got = mos.evaluate(&x);
+    let want = plain.evaluate(&x);
+    close(got.i_ds, want.i_ds);
+    close(got.g_ds, want.g_ds);
+    close(got.g_m, want.g_m);
+}
+
+/// [Mos0Bundle] triples_from assembles the Jacobian exactly
+///
+/// **Given** hand-built evaluations with a forward, a deep-reverse, a
+/// boundary and a disabled bulk junction
+/// **When** `triples_from` runs with the DC coefficients
+/// **Then** every stamped entry matches the hand-assembled channel and
+/// junction blocks in order
+///
+/// **Mutation coverage**
+/// - `src/models/mosfet/mos0/nonlinear.rs` - `Mos0Bundle::triples_from`
+///   (kills the channel-stamp sign/sum mutants, the junction guard
+///   variants and the junction conductance arithmetic)
+///
+/// **Characterization**
+/// - The junction conductance is re-derived with the production
+///   `limited_exp_with_derivative`; exact but implementation-coupled.
+///
+/// Tags: [mirror,models,numerical]
+#[test]
+fn triples_from_stamps_exact() {
+    let mos = Mos0Bundle::new(
+        Arc::from("M1"),
+        Some(Variable::new(Arc::from("G"), Unit::Volt, 0)),
+        Some(Variable::new(Arc::from("D"), Unit::Volt, 1)),
+        Some(Variable::new(Arc::from("S"), Unit::Volt, 2)),
+        Some(Variable::new(Arc::from("B"), Unit::Volt, 3)),
+        Some(Mos0Options {
+            is: Some(1e-14),
+            ..Mos0Options::default()
+        }),
+    );
+    let base = MosEvaluation {
+        g_voltage: 2.0,
+        s_voltage: 0.5,
+        d_voltage: 3.0,
+        b_voltage: -1.0,
+        v_gs: 1.5,
+        v_bs: 0.7,
+        v_gd: 1.0,
+        v_bd: 0.45,
+        i_ds: 1e-3,
+        g_ds: 2e-4,
+        g_m: 3e-4,
+        g_mb: 4e-4,
+    };
+    let vt = 0.02585;
+    let is = 1e-14;
+    // Same guard semantics as production: conducts while positive `is` and
+    // above the -5·vt conduction limit.
+    let jg = |v: f64| {
+        if is > 0.0 && v > -5.0 * vt {
+            let (_, derivative) = limited_exp_with_derivative(v / vt);
+            (is / vt) * derivative
+        } else {
+            0.0
+        }
+    };
+
+    let check = |eval: &MosEvaluation| {
+        let g_bd = jg(eval.v_bd);
+        let g_bs = jg(eval.v_bs);
+        let t = mos.triples_from(eval, &CompanionCoeffs::dc(), vt);
+        assert_eq!(
+            t.as_slice(),
+            &[
+                (1, 1, 2e-4),
+                (1, 0, 3e-4),
+                (1, 3, 4e-4),
+                (1, 2, -2e-4 - 3e-4 - 4e-4),
+                (2, 1, -2e-4),
+                (2, 2, 2e-4 + 3e-4 + 4e-4),
+                (2, 0, -3e-4),
+                (2, 3, -4e-4),
+                (1, 1, g_bd),
+                (3, 3, g_bd),
+                (1, 3, -g_bd),
+                (3, 1, -g_bd),
+                (2, 2, g_bs),
+                (3, 3, g_bs),
+                (2, 3, -g_bs),
+                (3, 2, -g_bs),
+            ]
+        );
+    };
+
+    // Forward junctions: both conduct.
+    check(&base);
+    // Deep reverse: below the -5·vt limit, the junctions stay closed
+    // (kills the `||` guard mutant and the `<` comparison mutant).
+    check(&MosEvaluation {
+        v_bd: -1.0,
+        v_bs: -1.0,
+        ..base
+    });
+    // Exactly at the conduction limit: still closed
+    // (kills the `==` and `>=` comparison mutants).
+    let v = -5.0 * vt;
+    check(&MosEvaluation {
+        v_bd: v,
+        v_bs: v,
+        ..base
+    });
+    // is = 0: every junction term is exactly zero.
+    let no_is = Mos0Bundle::new(
+        Arc::from("M2"),
+        Some(Variable::new(Arc::from("G"), Unit::Volt, 0)),
+        Some(Variable::new(Arc::from("D"), Unit::Volt, 1)),
+        Some(Variable::new(Arc::from("S"), Unit::Volt, 2)),
+        Some(Variable::new(Arc::from("B"), Unit::Volt, 3)),
+        Some(Mos0Options {
+            is: Some(0.0),
+            ..Mos0Options::default()
+        }),
+    );
+    let g_bd = 0.0;
+    let g_bs = 0.0;
+    assert_eq!(
+        no_is
+            .triples_from(&base, &CompanionCoeffs::dc(), vt)
+            .as_slice(),
+        &[
+            (1, 1, 2e-4),
+            (1, 0, 3e-4),
+            (1, 3, 4e-4),
+            (1, 2, -2e-4 - 3e-4 - 4e-4),
+            (2, 1, -2e-4),
+            (2, 2, 2e-4 + 3e-4 + 4e-4),
+            (2, 0, -3e-4),
+            (2, 3, -4e-4),
+            (1, 1, g_bd),
+            (3, 3, g_bd),
+            (1, 3, -g_bd),
+            (3, 1, -g_bd),
+            (2, 2, g_bs),
+            (3, 3, g_bs),
+            (2, 3, -g_bs),
+            (3, 2, -g_bs),
+        ]
+    );
+}
+
+/// [Mos0Bundle] transient stamps carry capacitance admittances and history
+///
+/// **Given** overlap and junction capacitances and trapezoidal coefficients
+/// **When** `triples_from` and `pairs_from` run outside the DC operating
+/// point
+/// **Then** each capacitance is stamped as a four-entry admittance and the
+/// companion currents carry the history terms
+///
+/// **Mutation coverage**
+/// - `src/models/mosfet/mos0/nonlinear.rs` - `push_capacitance`,
+///   `push_history`, `Mos0Bundle::pairs_from`
+///   (kills the off-diagonal sign deletion in the capacitance stamp and
+///   the history-entry counter mutant)
+///
+/// **Characterization**
+/// - Capacitances and history currents are re-derived with the production
+///   `capacitances` and `CompanionCoeffs`; the assembly (order, signs,
+///   entry count) is hand-written.
+///
+/// Tags: [mirror,models,numerical]
+#[test]
+fn transient_stamps_carry_capacitances_exactly() {
+    let mos = Mos0Bundle::new(
+        Arc::from("M1"),
+        Some(Variable::new(Arc::from("G"), Unit::Volt, 0)),
+        Some(Variable::new(Arc::from("D"), Unit::Volt, 1)),
+        Some(Variable::new(Arc::from("S"), Unit::Volt, 2)),
+        Some(Variable::new(Arc::from("B"), Unit::Volt, 3)),
+        Some(Mos0Options {
+            is: Some(1e-14),
+            cgso: Some(2e-12),
+            cgdo: Some(3e-12),
+            cgbo: Some(5e-12),
+            cbd: Some(7e-12),
+            cbs: Some(11e-12),
+            pb: 0.7,
+            mj: 0.5,
+            ..Mos0Options::default()
+        }),
+    );
+    let eval = MosEvaluation {
+        g_voltage: 2.0,
+        s_voltage: 0.5,
+        d_voltage: 3.0,
+        b_voltage: -1.0,
+        v_gs: 1.5,
+        v_bs: 0.7,
+        v_gd: 1.0,
+        v_bd: 0.45,
+        i_ds: 1e-3,
+        g_ds: 2e-4,
+        g_m: 3e-4,
+        g_mb: 4e-4,
+    };
+    let vt = 0.02585;
+    let coeffs = CompanionCoeffs::for_method(
+        &crate::sim::options::IntegrationMethodEnum::Trapezoidal,
+        1e-9,
+    );
+
+    // Admittances: g·C with g = a0/Δt = 1e9; junction caps from the bias.
+    let (cgs, cgd, cgb, cbd, cbs) = mos.capacitances(1.5, 1.0, 0.45, 0.7);
+    let a = coeffs.capacitor_conductance(cgs);
+    let b = coeffs.capacitor_conductance(cgd);
+    let c = coeffs.capacitor_conductance(cgb);
+    let d = coeffs.capacitor_conductance(cbd);
+    let e = coeffs.capacitor_conductance(cbs);
+    let g_bd = {
+        let (_, derivative) = limited_exp_with_derivative(0.45 / vt);
+        (1e-14 / vt) * derivative
+    };
+    let g_bs = {
+        let (_, derivative) = limited_exp_with_derivative(0.7 / vt);
+        (1e-14 / vt) * derivative
+    };
+
+    let t = mos.triples_from(&eval, &coeffs, vt);
+    assert_eq!(
+        t.as_slice(),
+        &[
+            (1, 1, 2e-4),
+            (1, 0, 3e-4),
+            (1, 3, 4e-4),
+            (1, 2, -2e-4 - 3e-4 - 4e-4),
+            (2, 1, -2e-4),
+            (2, 2, 2e-4 + 3e-4 + 4e-4),
+            (2, 0, -3e-4),
+            (2, 3, -4e-4),
+            (1, 1, g_bd),
+            (3, 3, g_bd),
+            (1, 3, -g_bd),
+            (3, 1, -g_bd),
+            (2, 2, g_bs),
+            (3, 3, g_bs),
+            (2, 3, -g_bs),
+            (3, 2, -g_bs),
+            (0, 0, a),
+            (2, 2, a),
+            (0, 2, -a),
+            (2, 0, -a),
+            (0, 0, b),
+            (1, 1, b),
+            (0, 1, -b),
+            (1, 0, -b),
+            (0, 0, c),
+            (3, 3, c),
+            (0, 3, -c),
+            (3, 0, -c),
+            (3, 3, d),
+            (1, 1, d),
+            (3, 1, -d),
+            (1, 3, -d),
+            (3, 3, e),
+            (2, 2, e),
+            (3, 2, -e),
+            (2, 3, -e),
+        ]
+    );
+
+    // Companion currents: the DC part plus one history pair per capacitance.
+    let previous = [0.1, 0.6, 0.2, 1.0];
+    let history = |cap: f64, dv: f64| coeffs.capacitor_history_current(cap, &[dv], 0.0);
+    let ih_gs = history(cgs, 0.1 - 0.2);
+    let ih_gd = history(cgd, 0.1 - 0.6);
+    let ih_gb = history(cgb, 0.1 - 1.0);
+    let ih_bd = history(cbd, 1.0 - 0.6);
+    let ih_bs = history(cbs, 1.0 - 0.2);
+    let ieq = |v: f64| {
+        let (e_value, derivative) = limited_exp_with_derivative(v / vt);
+        let i = 1e-14 * (e_value - 1.0);
+        let g = (1e-14 / vt) * derivative;
+        Numeric::mul_add(g, -v, i)
+    };
+    let g_s: f64 = 2e-4 + 3e-4 + 4e-4;
+    let channel_term = 3e-4_f64.mul_add(2.0, 2e-4 * 3.0);
+    let bulk_term = 4e-4_f64.mul_add(-1.0, channel_term);
+    let i_ds_eq = 1e-3 - g_s.mul_add(-0.5, bulk_term);
+    let ieq_bd = ieq(0.45);
+    let ieq_bs = ieq(0.7);
+    let p = mos.pairs_from(&eval, vt, &coeffs, &previous);
+    assert_eq!(
+        p.as_slice(),
+        &[
+            (1, -i_ds_eq + ieq_bd),
+            (2, i_ds_eq + ieq_bs),
+            (0, 0.0),
+            (3, -(ieq_bd + ieq_bs)),
+            (0, ih_gs),
+            (2, -ih_gs),
+            (0, ih_gd),
+            (1, -ih_gd),
+            (0, ih_gb),
+            (3, -ih_gb),
+            (3, ih_bd),
+            (1, -ih_bd),
+            (3, ih_bs),
+            (2, -ih_bs),
+        ]
+    );
 }

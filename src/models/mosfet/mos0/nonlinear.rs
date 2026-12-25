@@ -42,15 +42,11 @@ fn junction_capacitance(v_junction: Numeric, cj0: Numeric, pb: Numeric, mj: Nume
         return 0.0;
     }
 
-    // Limit voltage to avoid singularity
+    // Limit voltage to avoid singularity. `v_limited <= 0.9·pb` keeps the
+    // factor >= 0.1, so no near-breakdown cap is reachable.
     let v_limited = v_junction.min(pb * 0.9);
     let factor = 1.0 - v_limited / pb;
-    if factor <= 0.01 {
-        // Near breakdown, cap at maximum
-        cj0 / 0.01_f64.powf(mj)
-    } else {
-        cj0 / factor.powf(mj)
-    }
+    cj0 / factor.powf(mj)
 }
 
 /// MOSFET overlap capacitance (gate-source/drain).
