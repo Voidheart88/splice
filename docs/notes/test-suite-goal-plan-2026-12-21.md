@@ -171,6 +171,7 @@ survivors - `mutants.out/outcomes.json` keeps just the last run's rows.
 | `src/solver/` non-KLU (faer, faer_sparse, nalgebra, rsparse, selector, pipeline, system) | 2026-12-21/22 | 223 | 9 | ~10 | **~96%** | 85% - ✅ closed (9 unobservable survivors allowlisted, 1 timeout) |
 | `src/solver/splice_solver/*.rs` | 2026-12-22 | 179 | 17 | 12 | **91.3%** | 85% - ✅ closed (LU-internal gaps documented as deferred) |
 | `src/solver/splice_klu/*.rs` | 2026-12-22/23 | 505 | 8 | 7 | **98.4%** | 85% - ✅ closed (8 equivalents/masked by refinement) |
+| `src/solver/splice_klu/*.rs` (re-run after evidence loss) | 2026-12-25 | 496 | 8 | 7 (+30 timeout) | **98.4%** | 85% - ✅ re-confirmed; the 8 survivors allowlisted with reasons (`mutation-allowlist.txt`) |
 | `src/models/diode/*.rs` | 2026-12-22 | 288 | 12 | 66 | **96.0%** | 80% - ✅ closed (1 equivalent allowlisted; the rest are deferred hot-loop internals) |
 
 

@@ -129,6 +129,23 @@ batches - no threshold changes.
 
 **Done when:** check-thresholds passes with the new `outcomes.json` files.
 
+## Progress log
+
+- **2026-12-25 (klu re-run)** - clean run restored after the evidence loss:
+  541 mutants, **496 caught / 8 missed / 7 unviable / 30 timeout = 98.4%**
+  (gate 85% - ✅ re-confirmed). The 8 survivors are the historical
+  equivalents: 3 in `solve` (masked by the one-step iterative refinement, a
+  fixed-point corrector), 1 in `minimum_degree_order` (extra no-op loop
+  pass), 1 in `factorize_into` (falls back to an equally valid pivot
+  choice), 3 in `analyze` (panel decomposition only). All four functions
+  allowlisted with reasons in `mutation-allowlist.txt`; score recorded in
+  the parent plan's per-module table; `check-docs` green for the batch
+  (also fixed 8 malformed docstrings in `newton_armijo_kill.rs`).
+
+- **2026-12-25 (mos0 baseline)** - clean run launched on the untouched
+  tree (489 mutants) so the dead-branch drag stays visible as evidence
+  before the deletion.
+
 ## Acceptance criteria (definition of done)
 
 - [ ] Clean-run scores for both batches recorded in

@@ -31,4 +31,21 @@ src/solver/selector.rs::SolverSelector::choose
 # Untestable: needs a complex solution with exactly one non-finite component;
 # complex division yields both or neither deterministically.
 src/solver/faer_sparse.rs::<impl Solver for FaerSparseSolver>::solve_cplx
+# Masked by iterative refinement: the one-step refinement in `solve` is a
+# fixed-point corrector - any first-stage corruption e yields residual -A*e
+# and correction -e, recovering A^-1*b exactly; mutating the correction
+# accumulation itself shifts the result only by ~2*eps, within tolerance.
+src/solver/splice_klu/mod.rs::<impl Solver for SpliceKluSolver>::solve
+# Equivalent: the `<=` loop boundary adds one extra pass that can only pop
+# stale or absent heap entries (all n nodes are eliminated by then) and
+# break - a no-op.
+src/solver/splice_klu/amd.rs::minimum_degree_order
+# Equivalent for results: the inverted replay filter falls back to threshold
+# pivoting - a different but equally valid pivot choice; the LU stays exact
+# and solves return exact values (same class as the rsparse symbolic entries).
+src/solver/splice_klu/numeric.rs::factorize_into
+# Equivalent for results: the supernode-merge boundary mutations only change
+# the panel decomposition; the numeric factorization is rebuilt independently
+# and solves return exact values (same class as the rsparse try_init entry).
+src/solver/splice_klu/symbolic.rs::analyze
 

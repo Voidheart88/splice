@@ -10,9 +10,10 @@ use crate::frontends::create_simulation_from_spice;
 /// [Newton-Armijo] Nonlinear circuit converges with default settings
 ///
 /// **Mutation coverage**
-/// Kills mutants in `BestTrial::consider`, `backtrack_trials`, `complete_attempt`,
-/// `accepts_trial`, `record_attempt`, `finish_accepted` by requiring correct
-/// Newton-Raphson convergence behavior.
+/// - `src/sim/newton_armijo.rs` - `BestTrial::consider`, `backtrack_trials`,
+///   `complete_attempt`, `accepts_trial`, `record_attempt`, `finish_accepted`
+///   (kills arithmetic and control mutants in the trial bookkeeping by
+///   requiring correct Newton-Raphson convergence)
 #[test]
 fn test_newton_converges_nonlinear_circuit() {
     // Given: a nonlinear circuit (diode rectifier)
@@ -48,8 +49,9 @@ V1 in 0 DC 5
 /// [Newton-Armijo] Circuit with difficult convergence uses damping
 ///
 /// **Mutation coverage**
-/// Kills mutants in `damping`, `damped_attempt`, `stamp_damping`,
-/// `zero_direction` by requiring correct damping behavior.
+/// - `src/sim/newton_armijo.rs` - `damping`, `damped_attempt`, `stamp_damping`,
+///   `zero_direction` (kills damping arithmetic mutants by requiring correct
+///   damping behavior on a nonlinear circuit)
 #[test]
 fn test_newton_uses_damping_for_difficult_circuit() {
     // Given: a circuit with a diode (nonlinear, may need damping)
@@ -78,7 +80,8 @@ V1 in 0 DC 5
 /// [Newton-Armijo] Step norm is computed correctly for convergence check
 ///
 /// **Mutation coverage**
-/// Kills mutants in `step_norm` by requiring correct convergence detection.
+/// - `src/sim/newton_armijo.rs` - `step_norm` (kills norm arithmetic mutants
+///   by requiring correct convergence detection)
 #[test]
 fn test_newton_detects_convergence() {
     // Given: a simple linear circuit (should converge in 1-2 iterations)
@@ -104,8 +107,8 @@ V1 in 0 DC 5
 /// [Newton-Armijo] Fallback trial accepts marginal improvements
 ///
 /// **Mutation coverage**
-/// Kills mutants in `fallback_trial`, `accepts_trial` by requiring
-/// correct acceptance of marginal steps.
+/// - `src/sim/newton_armijo.rs` - `fallback_trial`, `accepts_trial` (kills
+///   acceptance-logic mutants by requiring marginal steps to be accepted)
 #[test]
 fn test_newton_accepts_marginal_improvement() {
     // Given: a circuit at edge of convergence
@@ -134,8 +137,9 @@ V1 in 0 DC 0.6
 /// [Newton-Armijo] Zero direction guard prevents infinite loops
 ///
 /// **Mutation coverage**
-/// Kills mutants in `zero_direction`, `zero_direction_guard` by requiring
-/// correct detection of zero Newton step.
+/// - `src/sim/newton_armijo.rs` - `zero_direction`, `zero_direction_guard`
+///   (kills zero-step detection mutants by requiring the guard to prevent
+///   infinite loops)
 #[test]
 fn test_newton_handles_zero_direction() {
     // Given: a circuit that should converge to a fixed point
@@ -162,7 +166,8 @@ V1 in 0 DC 5
 /// [Newton-Armijo] Jacobian check validates descent direction
 ///
 /// **Mutation coverage**
-/// Kills mutants in `check_jacobian` by requiring correct Jacobian validation.
+/// - `src/sim/newton_armijo.rs` - `check_jacobian` (kills validation mutants
+///   by requiring the Jacobian descent check to pass on a linear circuit)
 #[test]
 fn test_newton_validates_jacobian() {
     // Given: a circuit with valid Jacobian
@@ -189,7 +194,8 @@ V1 in 0 DC 5
 /// [Newton-Armijo] Profile timing is tracked
 ///
 /// **Mutation coverage**
-/// Kills mutants in `update_profile` by requiring profile updates.
+/// - `src/sim/newton_armijo.rs` - `update_profile` (kills profile-tracking
+///   mutants by exercising the profile update code path)
 #[test]
 fn test_newton_tracks_profile() {
     // Given: a circuit to simulate
@@ -213,7 +219,8 @@ V1 in 0 DC 5
 /// [Newton-Armijo] Limited change prevents divergence
 ///
 /// **Mutation coverage**
-/// Kills mutants in `limited_change` by requiring bounded voltage changes.
+/// - `src/sim/newton_armijo.rs` - `limited_change` (kills step-limiting
+///   mutants by requiring bounded voltage changes to still converge)
 #[test]
 fn test_newton_limits_voltage_change() {
     // Given: a circuit with potential for large voltage swings
