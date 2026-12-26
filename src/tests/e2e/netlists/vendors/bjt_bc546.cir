@@ -1,0 +1,10 @@
+* BC546B validation: biased CE stage, OP and AC gain
+.include bc546.lib
+VCC 4 0 12
+RC 4 3 1k
+RB 2 1 10k
+VB 1 0 DC 0.8 AC 1
+Q1 3 2 0 BC546B
+.op
+.ac dec 10 1 100meg
+.end

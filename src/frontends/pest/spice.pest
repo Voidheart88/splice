@@ -50,8 +50,9 @@ DIRECTIVE_NODE_UNITS = {
 
 // A number with an optional scale factor and unit tail. The tail may mix
 // letters and digits (RKM notation: `4K7`, `2m5`, `R47`); the scale meaning
-// is resolved by `parse_spice_value`.
-VALUE = { ("+" | "-")? ~ ASCII_DIGIT+ ~ ("." ~ ASCII_DIGIT+)? ~ (^"e" ~ ("+" | "-")? ~ ASCII_DIGIT+)? ~ SUFFIX? ~ (ASCII_ALPHA | ASCII_DIGIT)* }
+// is resolved by `parse_spice_value`. A leading-dot form (`.5`, `.1u`) is
+// accepted like in ngspice.
+VALUE = { ("+" | "-")? ~ (ASCII_DIGIT+ ~ ("." ~ ASCII_DIGIT+)? | "." ~ ASCII_DIGIT+) ~ (^"e" ~ ("+" | "-")? ~ ASCII_DIGIT+)? ~ SUFFIX? ~ (ASCII_ALPHA | ASCII_DIGIT)* }
 SUFFIX = { ^"meg" | ^"mil" | ^"g" | ^"t" | ^"k" | ^"m" | ^"u" | ^"µ" | ^"n" | ^"p" | ^"f" }
 
 // AC option for voltage sources
@@ -119,16 +120,16 @@ VSOURCE_AC_ONLY = { ^"ac" ~ WHITE_SPACE+ ~ VALUE }
 
 
 // Nachher:
+// Both argument forms parse: `SIN 0 3 100 0` (space separated, unchanged)
+// and `SIN(0 3 100, 0)` / `SIN (0 3 100)` (parenthesized, comma or space
+// separated) - the classic SPICE / ngspice vendor form. The pairs are
+// identical: the parens and commas are silent.
 ELE_VSOURCE_SIN = {
-    ^"v" 
-    ~ ELEMENT_NAME ~ WHITE_SPACE+ 
+    ^"v"
+    ~ ELEMENT_NAME ~ WHITE_SPACE+
     ~ NODE ~ WHITE_SPACE+ // 1 Node
     ~ NODE ~ WHITE_SPACE+ // 2 Node
-    ~ (^"SINE" | ^"SIN") ~ WHITE_SPACE+ // Sine Modifier
-    ~ VALUE ~ WHITE_SPACE+ // DC Offset
-    ~ VALUE ~ WHITE_SPACE+ // Amplitude
-    ~ VALUE                // Frequency
-    ~ (WHITE_SPACE+ ~ VALUE)? // Optional Phase
+    ~ (^"SINE" | ^"SIN") ~ _SIN_TAIL
 }
 
 // -------------------------------------------------------------------------------------------------
@@ -137,14 +138,11 @@ ELE_VSOURCE_SIN = {
 // (initial_value, final_value, step_time)
 // -------------------------------------------------------------------------------------------------
 ELE_VSOURCE_STEP = {
-    ^"v" 
-    ~ ELEMENT_NAME ~ WHITE_SPACE+ 
+    ^"v"
+    ~ ELEMENT_NAME ~ WHITE_SPACE+
     ~ NODE ~ WHITE_SPACE+ // 1 Node
     ~ NODE ~ WHITE_SPACE+ // 2 Node
-    ~ ^"STEP" ~ WHITE_SPACE+ // Step Modifier
-    ~ VALUE ~ WHITE_SPACE+ // Initial Value
-    ~ VALUE ~ WHITE_SPACE+ // Final Value
-    ~ VALUE                // Step Time
+    ~ ^"STEP" ~ _STEP_TAIL
 }
 
 // -------------------------------------------------------------------------------------------------
@@ -153,18 +151,11 @@ ELE_VSOURCE_STEP = {
 // (initial, pulsed, delay, rise, fall, width, period)
 // -------------------------------------------------------------------------------------------------
 ELE_VSOURCE_PULSE = {
-    ^"v" 
-    ~ ELEMENT_NAME ~ WHITE_SPACE+ 
+    ^"v"
+    ~ ELEMENT_NAME ~ WHITE_SPACE+
     ~ NODE ~ WHITE_SPACE+ // 1 Node
     ~ NODE ~ WHITE_SPACE+ // 2 Node
-    ~ ^"PULSE" ~ WHITE_SPACE+ // Pulse Modifier
-    ~ VALUE ~ WHITE_SPACE+ // V1: Initial value
-    ~ VALUE ~ WHITE_SPACE+ // V2: Pulsed value
-    ~ VALUE ~ WHITE_SPACE+ // TD: Delay time
-    ~ VALUE ~ WHITE_SPACE+ // TR: Rise time
-    ~ VALUE ~ WHITE_SPACE+ // TF: Fall time
-    ~ VALUE ~ WHITE_SPACE+ // PW: Pulse width
-    ~ VALUE                // PER: Period
+    ~ ^"PULSE" ~ _PULSE_TAIL
 }
 
 // -------------------------------------------------------------------------------------------------
@@ -177,11 +168,7 @@ ELE_ISOURCE_SIN = {
     ~ ELEMENT_NAME ~ WHITE_SPACE+
     ~ NODE ~ WHITE_SPACE+ // 1 Node
     ~ NODE ~ WHITE_SPACE+ // 2 Node
-    ~ (^"SINE" | ^"SIN") ~ WHITE_SPACE+ // Sine Modifier
-    ~ VALUE ~ WHITE_SPACE+ // DC Offset
-    ~ VALUE ~ WHITE_SPACE+ // Amplitude
-    ~ VALUE                // Frequency
-    ~ (WHITE_SPACE+ ~ VALUE)? // Optional Phase
+    ~ (^"SINE" | ^"SIN") ~ _SIN_TAIL
 }
 
 // -------------------------------------------------------------------------------------------------
@@ -205,10 +192,7 @@ ELE_ISOURCE_STEP = {
     ~ ELEMENT_NAME ~ WHITE_SPACE+
     ~ NODE ~ WHITE_SPACE+
     ~ NODE ~ WHITE_SPACE+
-    ~ ^"STEP" ~ WHITE_SPACE+ // Step Modifier
-    ~ VALUE ~ WHITE_SPACE+ // Initial Value
-    ~ VALUE ~ WHITE_SPACE+ // Final Value
-    ~ VALUE                // Delay Time
+    ~ ^"STEP" ~ _STEP_TAIL
 }
 
 // -------------------------------------------------------------------------------------------------
@@ -221,15 +205,29 @@ ELE_ISOURCE_PULSE = {
     ~ ELEMENT_NAME ~ WHITE_SPACE+
     ~ NODE ~ WHITE_SPACE+ // 1 Node
     ~ NODE ~ WHITE_SPACE+ // 2 Node
-    ~ ^"PULSE" ~ WHITE_SPACE+ // Pulse Modifier
-    ~ VALUE ~ WHITE_SPACE+ // I1: Initial value
-    ~ VALUE ~ WHITE_SPACE+ // I2: Pulsed value
-    ~ VALUE ~ WHITE_SPACE+ // TD: Delay time
-    ~ VALUE ~ WHITE_SPACE+ // TR: Rise time
-    ~ VALUE ~ WHITE_SPACE+ // TF: Fall time
-    ~ VALUE ~ WHITE_SPACE+ // PW: Pulse width
-    ~ VALUE                // PER: Period
+    ~ ^"PULSE" ~ _PULSE_TAIL
 }
+
+// Waveform argument tails: the space-separated form (byte-identical to the
+// previous inline rules) and the parenthesized classic form with comma or
+// space separators. All wrapper rules are silent - the VALUE pairs surface
+// unchanged, so the element processors read them positionally as before.
+_SIN_TAIL = _{
+    WHITE_SPACE* ~ "(" ~ WHITE_SPACE* ~ VALUE ~ _SEP ~ VALUE ~ _SEP ~ VALUE ~ (_SEP ~ VALUE)? ~ WHITE_SPACE* ~ ")"
+  | WHITE_SPACE+ ~ VALUE ~ WHITE_SPACE+ ~ VALUE ~ WHITE_SPACE+ ~ VALUE ~ (WHITE_SPACE+ ~ VALUE)?
+}
+_STEP_TAIL = _{
+    WHITE_SPACE* ~ "(" ~ WHITE_SPACE* ~ VALUE ~ _SEP ~ VALUE ~ _SEP ~ VALUE ~ WHITE_SPACE* ~ ")"
+  | WHITE_SPACE+ ~ VALUE ~ WHITE_SPACE+ ~ VALUE ~ WHITE_SPACE+ ~ VALUE
+}
+_PULSE_TAIL = _{
+    WHITE_SPACE* ~ "(" ~ WHITE_SPACE* ~ _PULSE_VALUES ~ WHITE_SPACE* ~ ")"
+  | WHITE_SPACE+ ~ _PULSE_VALUES
+}
+_PULSE_VALUES = _{
+    VALUE ~ _SEP ~ VALUE ~ _SEP ~ VALUE ~ _SEP ~ VALUE ~ _SEP ~ VALUE ~ _SEP ~ VALUE ~ _SEP ~ VALUE
+}
+_SEP = _{ WHITE_SPACE+ | WHITE_SPACE* ~ "," ~ WHITE_SPACE* }
 
 // -------------------------------------------------------------------------------------------------
 // Resistor, Capacitor, Inductor – simple R C L
@@ -408,7 +406,9 @@ CMD_AC_OPTION = { ^"lin" | ^"dec" | ^"oct" }
 CMD_TRAN = { ^".tran" ~ WHITE_SPACE+ ~ VALUE ~ WHITE_SPACE+ ~ VALUE }
 
 // Misc commands
-CMD_INCLUDE = { ^".include" ~ WHITE_SPACE+ ~ (ASCII_ALPHANUMERIC | ".")+ }
+// The path also accepts `_ - / \ : ~` so real file names parse
+// (`vendor_lib.lib`, `libs/diode.lib`, `C:\models\diode.lib`).
+CMD_INCLUDE = { ^".include" ~ WHITE_SPACE+ ~ (ASCII_ALPHANUMERIC | "." | "_" | "-" | "/" | "\\" | ":" | "~")+ }
 CMD_OUT     = { ^".out" ~ WHITE_SPACE+ ~ OUT_TARGET ~ ((WHITE_SPACE+ ~ OUT_TARGET)+ | WHITE_SPACE*) }
 
 // One output target: a bare node name or the voltage-function form V(node).
@@ -479,7 +479,15 @@ MODEL_PARAM = {
     // SWITCH parameters
     | MODEL_PAR_RON | MODEL_PAR_ROFF | MODEL_PAR_VON | MODEL_PAR_VOFF
     | MODEL_PAR_VT | MODEL_PAR_VH | MODEL_PAR_ION | MODEL_PAR_IOFF
+    // Unknown parameters: stored in the bag, ignored by the resolvers -
+    // ngspice behavior (warn and continue). Must stay LAST so the named
+    // rules above keep matching their parameters.
+    | MODEL_PAR_GENERIC
 }
+// The catch-all arm also accepts `_` in parameter names (vendor models
+// use e.g. `XTB`, `XCJC`, switch models `IT`/`IH`).
+MODEL_PAR_GENERIC = { PARAM_NAME ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
+PARAM_NAME = { (ASCII_ALPHANUMERIC | "_")+ }
 MODEL_PAR_IS = { ^"is" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
 MODEL_PAR_N = { ^"n" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
 MODEL_PAR_BV = { ^"bv" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }

@@ -1,0 +1,5 @@
+* Parenthesized waveform syntax: vendor-style PULSE(...) with commas
+V1 1 0 PULSE(0, 5, 1u, 100n, 100n, 4u, 8u)
+R1 1 0 1k
+.tran 20n 10u
+.end

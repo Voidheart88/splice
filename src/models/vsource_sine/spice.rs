@@ -6,6 +6,7 @@ use crate::frontends::FrontendError;
 use crate::frontends::get_variable;
 use crate::frontends::spice::ProcessSpiceElement;
 use crate::frontends::spice::Rule;
+use crate::models::spice_utils::parse_spice_value;
 use crate::models::{Element, Unit, VSourceSinBundle, Variable};
 use crate::spot::Numeric;
 
@@ -42,7 +43,9 @@ impl ProcessSpiceElement for VSourceSinBundle {
             .as_span();
         let node1_str = &ele[node1.start() - offset..node1.end() - offset];
 
-        // Parse the 3 or 4 values (offset, amplitude, frequency, phase)
+        // Parse the 3 or 4 values (offset, amplitude, frequency, phase).
+        // SI suffixes allowed (`SIN 0 3 100k`) - the SI-aware parser is the
+        // one every other waveform source uses.
         let values: Vec<_> = inner.map(|pair| pair.as_str()).collect();
 
         // Ensure we have at least 3 values
@@ -52,31 +55,13 @@ impl ProcessSpiceElement for VSourceSinBundle {
             )));
         }
 
-        let dc_offset = values[0].parse::<Numeric>().map_err(|_| {
-            FrontendError::ParseError(format!(
-                "Invalid DC offset in sine voltage source '{name}': must be a number"
-            ))
-        })?;
-
-        let amplitude = values[1].parse::<Numeric>().map_err(|_| {
-            FrontendError::ParseError(format!(
-                "Invalid amplitude in sine voltage source '{name}': must be a number"
-            ))
-        })?;
-
-        let frequency = values[2].parse::<Numeric>().map_err(|_| {
-            FrontendError::ParseError(format!(
-                "Invalid frequency in sine voltage source '{name}': must be a number"
-            ))
-        })?;
+        let dc_offset = sine_value(values[0], "DC offset", name)?;
+        let amplitude = sine_value(values[1], "amplitude", name)?;
+        let frequency = sine_value(values[2], "frequency", name)?;
 
         // Optional phase value
-        let phase_error_msg =
-            format!("Invalid phase in sine voltage source '{name}': must be a number");
         let phase = match values.get(3) {
-            Some(phase_str) => phase_str
-                .parse::<Numeric>()
-                .map_err(|_| FrontendError::ParseError(phase_error_msg))?,
+            Some(phase_str) => sine_value(phase_str, "phase", name)?,
             None => 0.0, // Default value when not specified
         };
 
@@ -100,4 +85,14 @@ impl ProcessSpiceElement for VSourceSinBundle {
 
         Ok(Element::VSourceSin(vsource_sin))
     }
+}
+
+/// Parse one sine-source parameter with the SI-aware value parser
+/// (`100k`, `1e3` and `0.001` all read).
+fn sine_value(token: &str, what: &str, name: &str) -> Result<Numeric, FrontendError> {
+    parse_spice_value(token).ok_or_else(|| {
+        FrontendError::ParseError(format!(
+            "Invalid {what} in sine voltage source '{name}': must be a number"
+        ))
+    })
 }

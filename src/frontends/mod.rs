@@ -292,7 +292,15 @@ pub fn get_variable(
     variables: &mut Vec<Variable>,
     var_map: &mut HashMap<Arc<str>, usize>,
 ) -> Option<Variable> {
-    VariableBuilder::with_index(variables.len()).get_or_create(inp, unit, var_map, variables)
+    // SPICE ground alias: `gnd` in any case is node 0 (ngspice compatible).
+    // KiCad keeps its own net names, so the alias lives here and not in
+    // the shared variable builder.
+    let node = if inp.eq_ignore_ascii_case("gnd") {
+        "0"
+    } else {
+        inp
+    };
+    VariableBuilder::with_index(variables.len()).get_or_create(node, unit, var_map, variables)
 }
 
 /// Public function to create a Simulation from SPICE code for benchmarking

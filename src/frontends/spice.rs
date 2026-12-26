@@ -168,7 +168,8 @@ impl SpiceFrontend {
         spice_code: &str,
         pth: &str,
     ) -> Result<Simulation, FrontendError> {
-        let parse_result = SpiceParser::parse(Rule::SPICE, spice_code)?
+        let deck = Self::join_continuations(spice_code)?;
+        let parse_result = SpiceParser::parse(Rule::SPICE, &deck)?
             .next()
             .ok_or_else(|| FrontendError::ParseError("unexpected file end".into()))?;
 
@@ -294,7 +295,8 @@ impl SpiceFrontend {
         let empty_error = || {
             FrontendError::ParseError(format!("Empty parse result for included file '{path_str}'"))
         };
-        let parse_result = SpiceParser::parse(Rule::SPICE, &circuit_string)
+        let joined = Self::join_continuations(&circuit_string)?;
+        let parse_result = SpiceParser::parse(Rule::SPICE, &joined)
             .map_err(|e| {
                 FrontendError::ParseError(format!("Parse error in included file '{path_str}': {e}"))
             })?
@@ -774,6 +776,23 @@ impl SpiceFrontend {
         parse_spice_value(val_str.trim()).unwrap_or(1.0)
     }
 
+    /// Joins `+` continuation lines into their previous statement before
+    /// the pest parse (classic SPICE multi-line element and `.model` cards,
+    /// e.g. the vendor model libraries).
+    ///
+    /// ngspice semantics: the text after the `+` (leading whitespace
+    /// stripped) is appended to the previous non-blank statement with a
+    /// single space; a continuation of a comment line is ignored, and a
+    /// continuation without a previous statement is a parse error.
+    fn join_continuations(deck: &str) -> Result<String, FrontendError> {
+        let mut joined: Vec<String> = Vec::new();
+        let mut last_was_comment = false;
+        deck.lines().try_for_each(|line| {
+            join_continuation_line(line, &mut joined, &mut last_was_comment)
+        })?;
+        Ok(joined.join("\n"))
+    }
+
     /// Create (or fetch) the branch current variable of a voltage source.
     fn create_branch_variable(&self, name: &str, state: &mut SpiceState) -> Variable {
         let name_arc = Arc::from(name);
@@ -1032,6 +1051,40 @@ impl From<pest::error::Error<Rule>> for FrontendError {
 fn parse_ac_value(value_str: &str, label: &str) -> Result<Numeric, FrontendError> {
     parse_spice_value(value_str)
         .ok_or_else(|| FrontendError::ParseError(format!("Invalid {label} value: {value_str}")))
+}
+
+/// Join one physical line into the statement list: `+` lines continue the
+/// previous statement, comment continuations are dropped, everything else
+/// starts a new line.
+fn join_continuation_line(
+    line: &str,
+    joined: &mut Vec<String>,
+    last_was_comment: &mut bool,
+) -> Result<(), FrontendError> {
+    let trimmed = line.trim_start();
+    if let Some(rest) = trimmed.strip_prefix('+') {
+        if *last_was_comment {
+            trace!("continuation of a comment ignored: '{line}'");
+            return Ok(());
+        }
+        if joined.is_empty() {
+            return Err(FrontendError::ParseError(format!(
+                "Continuation line without a previous statement: '{line}'"
+            )));
+        }
+        let text = rest.trim();
+        if !text.is_empty() {
+            let previous = joined.last_mut().expect("checked non-empty");
+            previous.push(' ');
+            previous.push_str(text);
+        }
+        return Ok(());
+    }
+    if !trimmed.is_empty() {
+        *last_was_comment = trimmed.starts_with('*');
+    }
+    joined.push(line.to_string());
+    Ok(())
 }
 
 /// Parse an AC mode keyword pair (`lin` / `dec` / `oct`).

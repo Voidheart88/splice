@@ -1,0 +1,8 @@
+* 2N7000 validation: switching transient with a gate pulse
+.include 2n7000.lib
+VDD 3 0 15
+VG 1 0 PULSE 0 5 1u 100n 100n 4u 8u
+RD 3 2 220
+M1 2 1 0 0 2N7000
+.tran 20n 10u
+.end

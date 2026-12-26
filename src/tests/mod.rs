@@ -10,3 +10,4 @@ pub mod lib_coverage;
 pub mod ngspice_compare;
 pub mod regression;
 pub mod runner;
+pub mod vendor_models;

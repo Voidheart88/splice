@@ -1,0 +1,6 @@
+* gnd ground alias (ngspice maps gnd to node 0)
+V1 1 gnd 5
+R1 1 2 1k
+R2 2 gnd 2k
+.op
+.end

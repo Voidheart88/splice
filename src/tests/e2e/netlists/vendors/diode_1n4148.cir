@@ -1,0 +1,9 @@
+* 1N4148 validation: OP, DC sweep and AC around a 0.7 V bias
+.include 1n4148.lib
+V1 1 0 DC 0.7 AC 1
+R1 1 2 1k
+D1 2 0 1N4148
+.op
+.dc V1 -2 2 0.05
+.ac dec 10 1k 100meg
+.end

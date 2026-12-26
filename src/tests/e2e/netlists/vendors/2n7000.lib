@@ -1,0 +1,6 @@
+* ON Semiconductor / Fairchild 2N7000 N-channel MOSFET (datasheet model).
+* Vendor-derived; loaded unmodified.
+.model 2N7000 NMOS(Level=3 VTO=1.6 KP=0.13 Gamma=1.39 Phi=0.717
++ Lambda=6.9m Tox=34n Nsub=5.77E15 Uo=699 L=2u W=2u LD=2.3E-8
++ IS=2.052E-13 N=1 Cbd=37.9p Pb=0.8 Mj=0.36 Cgso=9.027E-11 Cgdo=2.995E-11
++ Fc=0.5)

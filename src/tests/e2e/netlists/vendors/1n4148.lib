@@ -1,0 +1,4 @@
+* Philips 1N4148 small-signal diode (widely circulated datasheet model).
+* Vendor-derived; loaded unmodified.
+.model 1N4148 D(IS=2.52n RS=0.568 N=1.752 CJO=4p M=0.4 TT=20n VJ=0.75
++ BV=100 IBV=100u EG=1.11 XTI=3)

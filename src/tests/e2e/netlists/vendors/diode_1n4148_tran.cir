@@ -1,0 +1,7 @@
+* 1N4148 validation: half-wave rectifier transient (junction + diffusion cap)
+.include 1n4148.lib
+V1 1 0 SIN 0 3 100000
+R1 1 2 1k
+D1 2 0 1N4148
+.tran 20n 30u
+.end

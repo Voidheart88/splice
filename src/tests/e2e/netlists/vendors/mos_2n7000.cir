@@ -1,0 +1,9 @@
+* 2N7000 validation: OP and DC transfer through a 220 ohm drain resistor
+.include 2n7000.lib
+VDD 3 0 15
+VG 1 0 0
+RD 3 2 220
+M1 2 1 0 0 2N7000
+.op
+.dc VG 0 5 0.1
+.end
