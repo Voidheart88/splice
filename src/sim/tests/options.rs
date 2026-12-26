@@ -1336,22 +1336,24 @@ fn test_settings_rshunt_default_value_affects_simulation() {
 
 /// Get RShunt - Explicit Value Test
 ///
-/// **Given** a Simulator with explicit RShunt option set to 1e3 Ω
+/// **Given** a Simulator with a floating node and explicit RShunt of 1e3 Ω
 /// **When** OP simulation runs
-/// **Then** simulation uses explicit RShunt value 1e3 Ω
+/// **Then** the floating node is shunted with the explicit RShunt value
 ///
 /// **Mutation coverage**
 /// - `src/sim/mod.rs` — `Simulator::settings.rshunt`
 ///   (line 192: kills match arm; verifies explicit value extraction)
 ///
 /// **Characterization**
-/// - Uses V = I * (RShunt || R1) ~= 1 V as an independent oracle; would fail by
-///   ~1000x if RShunt were ignored. Genuine option-wiring coverage.
+/// - Uses V = I * RShunt = 1 V as an independent oracle; would fail by
+///   ~1000x if RShunt were ignored. The node is floating (current source
+///   only), so it is exactly the row the shunt guards.
 ///
 /// Tags: [contract,solver]
 #[test]
 fn test_settings_rshunt_explicit_value_affects_simulation() {
-    // Given: circuit with current source and explicit RShunt
+    // Given: a floating node fed by a current source (no other element
+    // stamps it, so only the RShunt conductance gives the row a diagonal)
     let node_1 = Variable::new(Arc::from("1"), Unit::Volt, 0);
 
     // Current source injecting 1 mA into node 1 from ground
@@ -1362,18 +1364,10 @@ fn test_settings_rshunt_explicit_value_affects_simulation() {
         0.001,                // 1 mA
     ));
 
-    // Large resistor to ground (1 MΩ) so RShunt dominates
-    let resistor = Element::Resistor(ResistorBundle::new(
-        Arc::from("R1"),
-        Some(node_1.clone()),
-        None, // to ground
-        1e6,  // 1 MΩ
-    ));
-
-    let elements = vec![isource, resistor];
+    let elements = vec![isource];
     let variables = vec![node_1];
 
-    let explicit_rshunt = 1e3; // 1 kΩ - much smaller than R1, dominates voltage
+    let explicit_rshunt = 1e3; // 1 kΩ
 
     let sim = Simulation {
         subcircuits: vec![],
@@ -1400,8 +1394,8 @@ fn test_settings_rshunt_explicit_value_affects_simulation() {
                 .find(|(v, _)| v.name() == Arc::from("1"))
                 .map(|(_, val)| *val)
                 .unwrap_or(0.0);
-            // With I=1mA, RShunt=1kΩ || R1=1MΩ ≈ 1kΩ: V = I * R ≈ 1V
-            // Without RShunt: V would be ~1000V (I * R1)
+            // With I=1mA and the floating node shunted by RShunt=1kΩ:
+            // V = I * RShunt = 1V (GMIN adds an irrelevant 1e-12 S)
             assert!(
                 v1 > 0.8 && v1 < 1.2,
                 "RShunt should set node voltage to ~1V (I*RShunt), got {}V",

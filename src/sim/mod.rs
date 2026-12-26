@@ -187,6 +187,9 @@ pub struct Simulator<SO: Solver> {
     vars: Vec<Variable>,
     /// The solver backend, with its sparsity pattern initialized.
     pub(crate) solver: SolverState<SO, PatternReady>,
+    /// Scratch for the floating-node detection in `add_gmin_rshunt`, sized
+    /// once at construction so the repeated assemblies stay allocation-free.
+    floating_scratch: std::cell::RefCell<Vec<bool>>,
 }
 
 impl<SO: Solver> Simulator<SO> {
@@ -261,9 +264,10 @@ impl<SO: Solver> Simulator<SO> {
             Err(error) => return Err(error),
         };
 
-        // Profiling: report Newton-Raphson statistics when requested
+        // Profiling builds report the Newton-Raphson statistics of every
+        // operating point; without the feature this block does not exist.
         #[cfg(feature = "profiling")]
-        if std::env::var("SPLICE_PROFILE_NEWTON").is_ok() {
+        {
             let profile = get_profile();
             if profile.iterations > 0 {
                 profile.print_report("Nonlinear OP Analysis");
@@ -540,8 +544,26 @@ impl<SO: Solver> Simulator<SO> {
             .for_each(|pairs| Self::stamp_entries(system, pairs.as_slice(), &stamp));
     }
 
-    /// Adds GMIN and RSHUNT conductances from every node to ground
-    /// This prevents singular matrices in circuits with floating nodes
+    /// Marks every row that has a nonzero constant-stamp diagonal as
+    /// connected in the [`Self::floating_scratch`] buffer.
+    fn mark_connected_diagonals(&self, system: &LinearSystem) {
+        let mut floating = self.floating_scratch.borrow_mut();
+        floating.fill(true);
+        system.a().iter().for_each(|&(row, col, value)| {
+            if row == col && value != Numeric::zero() {
+                floating[row] = false;
+            }
+        });
+    }
+
+    /// Adds GMIN and RSHUNT conductances from floating nodes to ground.
+    ///
+    /// A voltage row whose constant-stamp diagonal is zero has no galvanic
+    /// path to ground, so its row would be singular without a shunt. Rows
+    /// that elements already stamped keep their exact values: GMIN/RSHUNT
+    /// are a singular-matrix guard, not a parasitic load on every node
+    /// (matching ngspice, where RSHUNT is the node shunt and GMIN lives in
+    /// the junction stamps).
     fn add_gmin_rshunt(&self, system: &mut LinearSystem) {
         let gmin = self.settings.gmin;
         let rshunt = self.settings.rshunt;
@@ -549,7 +571,7 @@ impl<SO: Solver> Simulator<SO> {
         // Convert RSHUNT to conductance (G = 1/R)
         let gshunt = if rshunt > 0.0 { 1.0 / rshunt } else { 0.0 };
 
-        // Total conductance to add from each node to ground
+        // Total conductance to add from each floating node to ground
         let g_total = gmin + gshunt;
 
         // Skip if both are zero
@@ -557,14 +579,18 @@ impl<SO: Solver> Simulator<SO> {
             return;
         }
 
-        // Add conductance from each node to ground (node 0).
-        // Only node (voltage) variables get a shunt - branch current
-        // unknowns must not be regularized, otherwise genuinely singular
-        // circuits (e.g. two parallel ideal voltage sources) solve to
-        // numerical garbage instead of reporting MatrixNonInvertible.
-        // Ground itself is never a variable, so no index needs to be skipped.
+        // Rows with a nonzero constant diagonal are connected; only the
+        // rest are floating. Branch current unknowns must not be
+        // regularized, otherwise genuinely singular circuits (e.g. two
+        // parallel ideal voltage sources) solve to numerical garbage
+        // instead of reporting MatrixNonInvertible. Ground itself is never
+        // a variable, so no index needs to be skipped.
+        self.mark_connected_diagonals(system);
+        let floating = self.floating_scratch.borrow();
+
         (0..self.vars.len())
             .filter(|&idx| self.vars[idx].unit() == Unit::Volt)
+            .filter(|&idx| floating[idx])
             .for_each(|idx| {
                 system.stamp_a((idx, idx, g_total));
             });
@@ -865,6 +891,7 @@ impl<SO: Solver> TryFrom<PreparedSimulation> for Simulator<SO> {
             .flatten()
             .collect();
         let solver = SolverState::new(backend).with_pattern(a_mat, cplx_a_mat)?;
+        let vars_len = variables.len();
 
         Ok(Self {
             elements,
@@ -873,6 +900,7 @@ impl<SO: Solver> TryFrom<PreparedSimulation> for Simulator<SO> {
             settings,
             solver,
             vars: variables,
+            floating_scratch: std::cell::RefCell::new(vec![true; vars_len]),
         })
     }
 }

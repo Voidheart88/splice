@@ -3,8 +3,9 @@
 use std::sync::Arc;
 
 use super::*;
-use crate::models::DiodeBundle;
+use crate::models::{CapacitorBundle, DiodeBundle};
 use crate::sim::PreparedSimulation;
+use crate::sim::options::defaults;
 
 /// Build Constant A Matrix - Has Non-Empty Entries Test
 ///
@@ -472,112 +473,89 @@ fn test_add_gmin_rshunt_skips_when_both_zero() {
     );
 }
 
-/// Add GMIN RSHUNT - Modifies Matrix Diagonal Test
+/// Add GMIN RSHUNT - shunts only floating nodes
 ///
-/// **Given** a circuit matrix before and after add_gmin_rshunt
-/// **When** called with gmin=1e-12, rshunt=1e12
-/// **Then** matrix diagonal entries are modified
+/// **Given** a circuit with connected voltage rows and one floating row
+/// **When** the constant system is assembled with GMIN/RSHUNT
+/// **Then** the floating row carries the shunt conductance, the connected
+/// rows keep their exact element stamps and the solve pulls the floating
+/// node to ground
 ///
 /// **Mutation coverage**
 /// - `src/sim/mod.rs` — `Simulator::add_gmin_rshunt`
-///   (kills function replacement, arithmetic mutations; verifies diagonal modification)
+///   (kills function replacement, arithmetic mutations, filter removals)
 ///
 /// **Characterization**
-/// - Differential oracle: the solution must change when GMin/RShunt are added;
-///   a no-op add_gmin_rshunt gives diff=0 and fails. The 1e-15 threshold is fragile.
+/// - Direct stamp inspection: node 3 hangs only on C1 (open in DC), so its
+///   constant diagonal is zero and it gains `gmin + 1/rshunt`; nodes 1-2 are
+///   connected through R1 and must not be shunted.
 ///
 /// Tags: [invariant,simulation,numerical]
 #[test]
-fn test_add_gmin_rshunt_modifies_matrix() {
-    // Given: simple circuit
+fn test_add_gmin_rshunt_shunts_only_floating_nodes() {
+    // Given: R1 connects nodes 1-2; node 3 hangs only on C1 (open in DC)
     let node_1 = Variable::new(Arc::from("1"), Unit::Volt, 1);
     let node_2 = Variable::new(Arc::from("2"), Unit::Volt, 2);
+    let node_3 = Variable::new(Arc::from("3"), Unit::Volt, 3);
     let branch_1 = Variable::new(Arc::from("V1#branch"), Unit::Ampere, 0);
-
-    let vsource = Element::VSource(VSourceBundle::new(
-        Arc::from("V1"),
-        branch_1.clone(),
-        None,
-        Some(node_1.clone()),
-        10.0,
-        None,
-    ));
-
-    let resistor = Element::Resistor(ResistorBundle::new(
-        Arc::from("R1"),
-        Some(node_1.clone()),
-        Some(node_2.clone()),
-        1000.0,
-    ));
-
-    let elements = vec![vsource, resistor];
-    let variables = vec![branch_1, node_1, node_2];
 
     let sim = Simulation {
         subcircuits: vec![],
         models: HashMap::new(),
         commands: vec![SimulationCommand::Op],
         options: vec![],
-        elements,
-        variables,
+        elements: vec![
+            Element::VSource(VSourceBundle::new(
+                Arc::from("V1"),
+                branch_1.clone(),
+                None,
+                Some(node_1.clone()),
+                10.0,
+                None,
+            )),
+            Element::Resistor(ResistorBundle::new(
+                Arc::from("R1"),
+                Some(node_1.clone()),
+                Some(node_2.clone()),
+                1000.0,
+            )),
+            Element::Capacitor(CapacitorBundle::new(
+                Arc::from("C1"),
+                Some(node_2.clone()),
+                Some(node_3.clone()),
+                1e-6,
+            )),
+        ],
+        variables: vec![branch_1, node_1, node_2, node_3],
     };
 
     let mut simulator: Simulator<FaerSolver> =
         Simulator::try_from(PreparedSimulation::try_from(sim).expect("prepare"))
             .expect("conversion");
 
-    // Build matrix without GMIN/RSHUNT first (temporarily set to zero)
-    let sim_no_gmin = Simulation {
-        subcircuits: vec![],
-        models: HashMap::new(),
-        commands: vec![SimulationCommand::Op],
-        options: vec![SimulationOption::GMin(0.0), SimulationOption::RShunt(0.0)],
-        elements: vec![
-            Element::VSource(VSourceBundle::new(
-                Arc::from("V1"),
-                Variable::new(Arc::from("V1#branch"), Unit::Ampere, 0),
-                None,
-                Some(Variable::new(Arc::from("1"), Unit::Volt, 1)),
-                10.0,
-                None,
-            )),
-            Element::Resistor(ResistorBundle::new(
-                Arc::from("R1"),
-                Some(Variable::new(Arc::from("1"), Unit::Volt, 1)),
-                Some(Variable::new(Arc::from("2"), Unit::Volt, 2)),
-                1000.0,
-            )),
-        ],
-        variables: vec![
-            Variable::new(Arc::from("V1#branch"), Unit::Ampere, 0),
-            Variable::new(Arc::from("1"), Unit::Volt, 1),
-            Variable::new(Arc::from("2"), Unit::Volt, 2),
-        ],
-    };
-    let mut simulator_no_gmin: Simulator<FaerSolver> =
-        Simulator::try_from(PreparedSimulation::try_from(sim_no_gmin).expect("prepare"))
-            .expect("conversion");
-    let system_no_gmin = simulator_no_gmin.assemble_constant();
-    let sol_no_gmin = simulator_no_gmin
-        .solver
-        .solve(&system_no_gmin)
-        .expect("solve");
-
-    // Now with default GMIN/RSHUNT
+    // When: the constant system assembles with the default GMIN/RSHUNT
     let system = simulator.assemble_constant();
-    let sol_with_gmin = simulator.solver.solve(&system).expect("solve");
 
-    // Then: solutions should differ slightly due to GMIN/RSHUNT conductances
-    let diff: Numeric = sol_no_gmin
-        .iter()
-        .zip(sol_with_gmin.iter())
-        .map(|(&a, &b)| (a - b).abs())
-        .sum();
-
-    // GMIN is small but should still cause a detectable difference
+    // Then: the floating row (node 3) carries exactly the shunt conductance
+    let g_shunt = defaults::GMIN + 1.0 / defaults::RSHUNT;
     assert!(
-        diff > 1e-15,
-        "GMIN/RSHUNT should modify matrix (diff={})",
-        diff
+        system
+            .a()
+            .iter()
+            .any(|&(r, c, v)| r == 3 && c == 3 && v == g_shunt),
+        "floating node must receive the GMIN/RSHUNT shunt"
     );
+
+    // And: connected rows keep their exact element stamps (R1 gives 1e-3 S)
+    assert!(
+        !system
+            .a()
+            .iter()
+            .any(|&(r, _, v)| (r == 1 || r == 2) && v == g_shunt),
+        "connected rows must not receive a shunt"
+    );
+
+    // And: the solve succeeds and pulls the floating node to ground
+    let solution = simulator.solver.solve(&system).expect("solve");
+    assert_eq!(solution[3], 0.0, "floating node must be pulled to ground");
 }
