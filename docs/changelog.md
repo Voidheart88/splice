@@ -2,7 +2,7 @@
 
 All notable changes to Splice will be documented in this file.
 
-## [Unreleased]
+## [0.9.1] - 2026-12-26
 
 ### Changed
 - **GMIN/RSHUNT shunt only floating nodes**: `add_gmin_rshunt` adds the node-to-ground conductance only to voltage rows whose constant-stamp diagonal is zero (no galvanic path to ground); connected rows keep their exact element stamps. With the default `RSHUNT = 1e9` this removes a ~1e-9 S parasitic load from every connected node (matching ngspice, where RSHUNT is the node shunt and GMIN lives in the junction stamps). Results of well-connected circuits shift by up to ~1e-6 relative.
