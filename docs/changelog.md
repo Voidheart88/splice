@@ -2,6 +2,14 @@
 
 All notable changes to Splice will be documented in this file.
 
+## [Unreleased]
+
+### Fixed
+- **Switch AC analysis**: the AC stamp of a voltage/current-controlled switch (`S`/`W`) is now the conductance frozen at the operating point (`SwACParams`-style, like the other nonlinear devices). Previously the switch was evaluated at an empty solution vector - ignoring the operating-point state and, worse, **panicking** (index out of bounds) for any switch with indexed control terminals, so AC analysis crashed on every deck containing a switch.
+- **STEP source SI suffixes**: the step voltage source's values go through the SI-aware value parser, so `V1 1 0 STEP 0 5 1u` parses (the pulse source already did).
+- **Current-source STEP/PULSE/SIN grammar**: `Ixxx n+ n- STEP ...`, `Ixxx n+ n- PULSE ...` and `Ixxx n+ n- SIN ...` are now part of the SPICE grammar (the parser implementations existed but were unreachable), with voltage-unit node variables.
+- Diode doc note: the transient diffusion companion (`TT`) was already stamped via `total_capacitance` - the "TT only in AC" backlog note was stale.
+
 ## [0.9.2] - 2026-12-26
 
 ### Removed

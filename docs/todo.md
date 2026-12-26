@@ -274,18 +274,21 @@ Only the open items; landed behaviour is in `changelog.md`.
 - **Resistor**: none.
 - **Capacitor / Inductor / CoupledInductors / Integrator**: none - reactive
   companions complete.
-- **Voltage/current sources**: SI suffixes are rejected inside the STEP/PULSE
-  time fields (`1u`), while other values accept them; `ISource` STEP/PULSE
-  are not in the SPICE grammar (only serde builds them).
-- **Diode**: `RS`, `IKF` unapplied; `TT` only in the AC susceptance (no
-  transient diffusion companion); `KF`/`AF` wait for noise.
+- **Voltage/current sources**: none - the STEP/PULSE fields accept SI
+  suffixes on every source kind and the I-source STEP/PULSE/SIN grammar
+  rules landed (2026-12-26).
+- **Diode**: `RS`, `IKF` unapplied; `KF`/`AF` wait for noise. (The former
+  "TT only in AC" note was stale: the transient companion stamps
+  `total_capacitance`, which includes the TT diffusion term.)
 - **BJT0**: the stored-only parameters above; `TR`; `CJS`.
 - **BJT1**: no junction capacitances; its reactive AC part is empty.
 - **MOS0**: `TOX`/`NSUB`/`UO`/`LD`/`RDS` unapplied; intrinsic caps need `TOX`;
   LEVEL 2/3 refinements.
 - **JFET0**: `IKF`/`BR`/`NRS`/`NRD` unapplied.
-- **Switch (Sw/Csw)**: the AC stamp evaluates the switch at an empty solution
-  vector (`triples(&[])`), so the operating-point state is lost in AC.
+- **Switch (Sw/Csw)**: none - the AC stamp uses the conductance frozen at
+  the operating point since 2026-12-26 (it previously evaluated the switch
+  at an empty solution vector, which both ignored the OP state and panicked
+  on any switch with indexed control terminals).
 
 ## MOS0 accuracy track (planned 2026-12-18)
 
