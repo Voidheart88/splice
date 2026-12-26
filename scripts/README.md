@@ -16,6 +16,7 @@ exercised recently - check before relying on it. Last reviewed 2026-12-16.
 | `monte_carlo_plot.py` | Renders the Monte Carlo solver benchmark (`runs.csv` from `SPLICE_MC_REPORT_DIR`): 3D (n, e/n, time) view by default, or `--convergence` for the X/Y map with green/red convergence coding; HTML to `reports/` | active |
 | `ngspice_correctness.py` | Correctness suite vs ngspice as golden reference (OP + transient), compares node voltages; aligns ngspice defaults (27 C, rshunt) | active |
 | `mos_ngspice_compare.py` | MOS accuracy vs ngspice per corpus deck and analysis (OP/DC/AC/TRAN), tolerance 1e-3 relative + 1e-6 absolute; needs a built binary and ngspice | active |
+| `vendor_ngspice_reference.py` | Vendor-model validation: generates committed ngspice `.ref` files per vendor deck/analysis and verifies Splice against them (`--verify`, no ngspice needed); deviations recorded as `known_deviation` bounds | active |
 | `mutants_report.py` | Reports on cargo-mutants results; `check-docs` verifies every allowlist entry has a reason, `check-thresholds` enforces per-module score floors against an outcomes file | active |
 | `mutants_batch.py` | Runs cargo-mutants in small scoped batches: one module set at a time, capped jobs, per-batch output under `mutants.out/` for stop-and-resume on slow machines | active |
 | `plot_comparison.py` | Runtime/accuracy plots vs ngspice, writes SVG to `reports/` | unverified |

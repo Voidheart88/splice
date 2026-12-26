@@ -19,7 +19,7 @@ is indexed and pruned - stale notes move to [`archive/`](archive/).
 5. Never commit generated artifacts (plots, reports, netlists) here -
    outputs go to `reports/` (gitignored).
 
-## Active notes (last reviewed 2026-12-18)
+## Active notes (last reviewed 2026-12-26)
 
 | Note | Purpose | Status |
 |---|---|---|
@@ -40,7 +40,7 @@ is indexed and pruned - stale notes move to [`archive/`](archive/).
 | `missed-mutants.md` | Mutation survivors report | record |
 | `mutation-allowlist.txt` | Allowlist consumed by `scripts/mutants_report.py` | active |
 | `klu-mos0-mutation-goal-2026-12-25.md` | klu + mos0 mutation coverage restored after the batch-runner `-f` directory bug and closed at their tier gates (98.4% / 93.0%) | record |
-| `parser-compliance-2026-12-26.md` | Netlist-frontend compliance audit vs classic SPICE and ngspice: probe results, gap list (paren waveforms, continuations, instance params, `{expr}` evaluation, CSW IT/IH) | active |
+| `parser-compliance-2026-12-26.md` | Netlist-frontend compliance audit vs classic SPICE and ngspice: probe results, gap list. Fixed 2026-12-26 (v0.9.4): continuations, include paths, V-source SIN SI suffixes, unknown model params, parenthesized PULSE/SIN/STEP, leading-dot numbers, gnd alias; remaining: instance params, missing elements/directives, `EXP/PWL/SFFM`, `{expr}` | active |
 
 ## Archive
 

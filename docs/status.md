@@ -1,7 +1,7 @@
 # Splice Project Status
 
 **Last Updated:** December 26, 2026
-**Version:** 0.9.3
+**Version:** 0.9.4
 
 ## Project Overview
 
@@ -29,6 +29,13 @@ high-performance simulation of analog and mixed-signal circuits.
 
 ### Inputs and outputs
 - Frontends: SPICE netlist, ngspice, KiCad schematic, YAML/JSON
+- SPICE parser is ngspice-compliant on the classic syntax: `+` continuation
+  lines, realistic `.include` paths, parenthesized waveforms
+  (`PULSE(...)`/`SIN(...)`/`STEP(...)`), unknown model parameters (warn and
+  continue), leading-dot numbers, `gnd` ground alias, SI-suffixed waveform
+  values
+- Vendor-model validation: the 1N4148, BC546B and 2N7000 datasheet models
+  load pristine and are compared against committed ngspice references
 - Backends: CSV, SVG plot, HTML (interactive Plotly), raw binary
 - MCP server: `splice mcp` (stdio JSON-RPC) exposing the session as agent tools
 
@@ -40,7 +47,7 @@ high-performance simulation of analog and mixed-signal circuits.
 
 | Metric | Value |
 |--------|-------|
-| Tests | 1225 unit (passing; 10 ignored manual/perf) + 1 integration + 11 doc tests (15 ignored) |
+| Tests | 1244 unit (passing; 10 ignored manual/perf) + 1 integration + 11 doc tests (15 ignored) |
 | Line coverage | 80.87% (`cargo llvm-cov`, 2026-12-21; target 90%) |
 | Mutation score | Per-module tiers in `docs/notes/test-suite-goal-plan-2026-12-21.md`; closed modules 91-100% (klu 98.4%, mos0 93.0%, survivors allowlisted) |
 | Element variants | 26 `Element` variants |

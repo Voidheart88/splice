@@ -1,7 +1,7 @@
 # ToDos
 
 **Last Updated:** 2026-12-26
-**Status:** v0.9.3 released (switch AC crash fix, STEP SI suffixes, I-source STEP/PULSE/SIN grammar)
+**Status:** v0.9.4 released (parser compliance fixes, vendor model validation)
 
 ## ✅ Code Organisation: DONE (2026-12-03)
 
@@ -252,9 +252,31 @@ accessors, defaults and serde do not count).
   transient, MOS capacitance (<10% goals).
 
 ### Open: validation
-- [ ] Load vendor model files (1N4148, BC546, 2N7000).
-- [ ] Compare DC/TRAN/AC results against ngspice references in CI.
-- [ ] Verify defaults against ngspice and test parameter boundaries.
+- [x] Load vendor model files (1N4148, BC546, 2N7000) - DONE (2026-12-26):
+  vendor-derived libraries and validation decks under
+  `src/tests/e2e/netlists/vendors/` (`.include`d, loaded by the spice
+  frontend), probed by `test_vendor_model_files_load` (registry contents +
+  vendor spot values + applied-vs-stored report). The libraries are in
+  pristine vendor form since the parser fixes landed (2026-12-26): `+`
+  continuations, `XCJC`/`XTB` and SI-suffixed values all parse.
+- [x] Compare DC/TRAN/AC results against ngspice references in CI - DONE
+  (2026-12-26): `scripts/vendor_ngspice_reference.py` generates one
+  ngspice `.ref` file per deck/analysis (OP/DC/AC on Splice's axis, TRAN
+  as ngspice's native trace); `test_vendor_decks_match_ngspice_references`
+  compares in-process against the committed references with the MOS
+  tolerance, so it runs without ngspice. Nodes above tolerance carry a
+  `known_deviation` bound in the file - today's model gaps pinned:
+  1N4148 DC 0.8 mV / TRAN 1.3 mV (RS unapplied), BC546B OP 95 mV/1.67 V
+  and AC gain (RB/RE/RC unapplied), 2N7000 DC 1.9 V / TRAN 14.9 V
+  (LEVEL=3 region/threshold handling - consistent with the MOS accuracy
+  track). Re-run the script to regenerate after a model fix.
+- [x] Verify defaults against ngspice and test parameter boundaries - DONE
+  (2026-12-26): `test_defaults_match_ngspice` checks the built-in defaults
+  against `showmod`-probed ngspice 45 defaults with a closed deviation
+  list (diode `cjo`/`vj`/`tt`, BJT0 `vaf`/`var`/`mjs`, MOS0 `vt0`/`kp`/
+  `phi`/`is`, JFET `pb`); `test_model_parameter_boundaries` runs ~65
+  boundary-parameter decks - no panics, finite results or clean errors
+  (errors are printed, not fixed).
 
 ### References
 
@@ -777,13 +799,18 @@ ngspice layer ∩ spice grammar.
 
 ### Spice parser vs classic SPICE
 
-- [ ] Parenthesized waveform forms `PULSE(...)`, `SIN(...)`, `EXP(...)`,
-  `PWL(...)`, `SFFM(...)` - the canonical ngspice/vendor form - are
-  rejected (space-separated works). Highest-impact gap; needs a careful
-  grammar change (the pest `Rule`-change lesson applies).
-- [ ] `+` continuation lines are rejected in the spice frontend (the
-  ngspice layer handles them; classic decks continue long M/`.model`
-  lines).
+- [ ] Parenthesized waveform forms `EXP(...)`, `PWL(...)`, `SFFM(...)` -
+  need new source models first (model parity, not syntax). The
+  parenthesized forms of the existing sources landed (2026-12-26):
+  `PULSE(...)`, `SIN(...)`, `STEP(...)` accept attached/detached parens
+  and comma or space separators (V- and I-sources), with pairwise
+  equality tests against the space form (`spice_syntax.rs`,
+  `waveform_paren.cir` corpus deck).
+- [x] `+` continuation lines - DONE (2026-12-26): `SpiceFrontend`
+  pre-joins them before the pest parse, in the deck and in `.include`
+  files, with ngspice semantics (comment continuations dropped, missing
+  previous statement is a parse error). The vendor libraries load in
+  their original multi-line form.
 - [ ] Instance parameters: M `W=`/`L=`, D/Q/J area factor,
   `R1 1 2 RMOD 1k` (element + model name), C/L `IC=`.
 - [ ] Missing elements: `B` behavioral, `E/G` `POLY(n)` and
@@ -792,8 +819,26 @@ ngspice layer ∩ spice grammar.
   `.four`, `.print/.plot`, `.tf`, `.noise`, `.pz`, `.sens`, `.measure`,
   `.temp`, `.global`; `.options` beyond gmin/rshunt/autotune (reltol/
   abstol/temp/maxiter/method exist only in the ngspice layer).
-- [ ] `.5` leading-dot numbers rejected (`VALUE` needs a digit first).
-- [ ] `gnd` ground alias not mapped to node 0 (singular matrix today).
+- [x] `.5` leading-dot numbers - DONE (2026-12-26): the `VALUE` rule
+  accepts a leading dot (`.5`, `.1u`); locked by a unit test and the
+  `leading_dot.cir` corpus deck (ngspice-compared).
+- [x] `gnd` ground alias - DONE (2026-12-26): `gnd` in any case maps to
+  node 0 in `frontends::get_variable` (ngspice compatible; KiCad keeps
+  its net names - the mapping is not in the shared variable builder).
+  Locked by a unit test and the `gnd_alias.cir` corpus deck.
+- [x] `.include` paths reject `_` - DONE (2026-12-26): the path charset
+  now accepts `_ - / \ : ~` (real file names, subdirectories, absolute
+  Windows paths); locked by a unit test.
+- [x] `MODEL_PARAM` allowlist misses real model parameters - DONE
+  (2026-12-26): a catch-all `MODEL_PAR_GENERIC` rule sits at the END of
+  the alternation, so unknown parameters (`XCJC`, `XTB`, CSW `IT`/`IH`,
+  ...) land in the bag and are ignored by the resolvers (ngspice
+  warn-and-continue); the named rules keep matching their parameters
+  unchanged. The pristine BC546B card (with `XCJC`/`XTB`) loads.
+- [x] V-source `SIN` frequency parses as a plain f64 - DONE (2026-12-26):
+  all four sine values go through the SI-aware parser (`SIN 0 3 100k`
+  works); the other waveform sources already used it. Locked by a
+  pairwise-equality test (`100k` vs `100000`).
 
 ### ngspice frontend
 
@@ -808,10 +853,10 @@ ngspice layer ∩ spice grammar.
 - [ ] `${name}` substitution is dead code - the `$` inline-comment
   stripper removes `${name}` before substitution; doc comment claims
   support, tests only cover `{name}`. Decide: support or delete.
-- [ ] `.model ... CSW (it=... ih=...)` rejected: the grammar allowlist
-  has `ION/IOFF` but not `IT/IH`, which `CswBundle::resolve_model`
-  reads - the current-controlled switch threshold cannot be set from a
-  netlist (the resolve maps `vt`/`vh` instead).
+- [x] `.model ... CSW (it=... ih=...)` - DONE (2026-12-26): the catch-all
+  `MODEL_PAR_GENERIC` rule accepts `IT`/`IH` (and every other unknown
+  parameter), so `CswBundle::resolve_model` can read the
+  current-controlled switch threshold from a netlist.
 
 # Working again (fixed 2026-12-15):
 test/diode_ac_simple.cir and test/zener_diode_test.cir now simulate

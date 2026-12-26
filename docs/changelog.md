@@ -2,6 +2,21 @@
 
 All notable changes to Splice will be documented in this file.
 
+## [0.9.4] - 2026-12-26
+
+### Fixed
+- **`+` continuation lines**: the spice frontend pre-joins classic multi-line element and `.model` cards before parsing (in the deck and in `.include` files), with ngspice semantics - a continuation of a comment is dropped, a continuation without a previous statement is a parse error.
+- **`.include` paths**: the path grammar now accepts `_ - / \ : ~`, so real file names parse (`vendor_lib.lib`, `libs/diode.lib`, absolute Windows paths).
+- **Parenthesized waveform sources**: `PULSE(...)`, `SIN(...)` and `STEP(...)` accept the canonical vendor form (attached or detached parens, comma- or space-separated) for voltage and current sources; the space-separated form is unchanged.
+- **V-source SIN SI suffixes**: all four sine values go through the SI-aware value parser (`SIN 0 3 100k` works; the other waveform sources already did).
+- **Leading-dot numbers**: `.5` and `.1u` style values parse (ngspice-compatible).
+- **`gnd` ground alias**: `gnd` in any case maps to node 0 (ngspice-compatible; KiCad net names are unaffected).
+- **Unknown model parameters**: a catch-all grammar rule stores parameters outside the named allowlist (`XCJC`, `XTB`, switch `IT`/`IH`, ...) in the model bag where the resolvers ignore them - ngspice warn-and-continue behavior. The Philips BC546B card loads unmodified, and the current-controlled switch threshold can be set from a netlist.
+
+### Added
+- **Vendor model validation**: the 1N4148, BC546B and 2N7000 datasheet model libraries load pristine and are exercised by validation decks (`src/tests/e2e/netlists/vendors/`). `scripts/vendor_ngspice_reference.py` generates committed ngspice reference files per deck/analysis; `test_vendor_decks_match_ngspice_references` compares Splice in-process against them (CI-safe, no ngspice needed), with today's model gaps pinned as `known_deviation` bounds (diode `RS`, BJT `RB/RE/RC`, MOS LEVEL=3 region handling). Defaults are verified against ngspice (`showmod`) with a documented deviation list, and ~65 boundary-parameter decks must not panic.
+- New corpus decks: `waveform_paren.cir`, `leading_dot.cir`, `gnd_alias.cir` (ngspice-compared).
+
 ## [0.9.3] - 2026-12-26
 
 ### Fixed
