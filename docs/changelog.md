@@ -2,7 +2,7 @@
 
 All notable changes to Splice will be documented in this file.
 
-## [Unreleased]
+## [0.9.2] - 2026-12-26
 
 ### Removed
 - The env-var coupling of the solver test suite: the random-system tests draw

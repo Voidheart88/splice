@@ -1,7 +1,7 @@
 # ToDos
 
 **Last Updated:** 2026-12-26
-**Status:** v0.9.1 released (quick-win fixes: floating-node-only GMIN/RSHUNT, RSparse empty-pattern support, dead-code removal)
+**Status:** v0.9.2 released (deterministic solver test suite: shared seed, flaky logger retired)
 
 ## ✅ Code Organisation: DONE (2026-12-03)
 
