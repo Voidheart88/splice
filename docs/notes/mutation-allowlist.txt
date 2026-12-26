@@ -54,9 +54,13 @@ src/solver/splice_klu/symbolic.rs::analyze
 src/models/mosfet/mos0/nonlinear.rs::Mos0Bundle::pairs_from
 # Equivalent: `× sign` products (sign = ±1) - `*` and `/` are exactly equal.
 src/models/mosfet/mos0/nonlinear.rs::Mos0Bundle::level1_current
+# Equivalent: `× sign` products (sign = ±1) - `*` and `/` are exactly equal.
 src/models/mosfet/mos0/nonlinear.rs::Mos0Bundle::level2_current
+# Equivalent: `× sign` products (sign = ±1) - `*` and `/` are exactly equal.
 src/models/mosfet/mos0/nonlinear.rs::Mos0Bundle::level3_current
+# Equivalent: `× sign` products (sign = ±1) - `*` and `/` are exactly equal.
 src/models/mosfet/mos0/nonlinear.rs::Mos0Bundle::capacitances
+# Equivalent: `× sign` products (sign = ±1) - `*` and `/` are exactly equal.
 src/models/mosfet/mos0/nonlinear.rs::Mos0Bundle::intrinsic_capacitances
 # Equivalent: the rds = 0 boundary yields factor 1, identical to the
 # unfactored path, so `>` vs `>=` in the filter is unobservable; deleting

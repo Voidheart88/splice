@@ -173,6 +173,8 @@ survivors - `mutants.out/outcomes.json` keeps just the last run's rows.
 | `src/solver/splice_klu/*.rs` | 2026-12-22/23 | 505 | 8 | 7 | **98.4%** | 85% - ✅ closed (8 equivalents/masked by refinement) |
 | `src/solver/splice_klu/*.rs` (re-run after evidence loss) | 2026-12-25 | 496 | 8 | 7 (+30 timeout) | **98.4%** | 85% - ✅ re-confirmed; the 8 survivors allowlisted with reasons (`mutation-allowlist.txt`) |
 | `src/models/diode/*.rs` | 2026-12-22 | 288 | 12 | 66 | **96.0%** | 80% - ✅ closed (1 equivalent allowlisted; the rest are deferred hot-loop internals) |
+| `src/models/mosfet/mos0/` (baseline, evidence restored) | 2026-12-26 | 357 | 97 | 24 (+11 timeout) | **78.6%** | 80% - baseline before the kill tests; survivors drove the triage |
+| `src/models/mosfet/mos0/` (final, after kill tests + dead-code deletion) | 2026-12-26 | 426 | 32 | 24 (+2 timeout) | **93.0%** | 80% - ✅ closed; the 32 survivors are documented equivalents (`mutation-allowlist.txt`), 2 timeouts documented in `klu-mos0-mutation-goal-2026-12-25.md` |
 
 
 ## Open before merge (2026-12-23)
