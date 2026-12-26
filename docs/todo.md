@@ -1,7 +1,7 @@
 # ToDos
 
 **Last Updated:** 2026-12-26
-**Status:** v0.9.2 released (deterministic solver test suite: shared seed, flaky logger retired)
+**Status:** v0.9.3 released (switch AC crash fix, STEP SI suffixes, I-source STEP/PULSE/SIN grammar)
 
 ## ✅ Code Organisation: DONE (2026-12-03)
 

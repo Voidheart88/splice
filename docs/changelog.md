@@ -2,7 +2,7 @@
 
 All notable changes to Splice will be documented in this file.
 
-## [Unreleased]
+## [0.9.3] - 2026-12-26
 
 ### Fixed
 - **Switch AC analysis**: the AC stamp of a voltage/current-controlled switch (`S`/`W`) is now the conductance frozen at the operating point (`SwACParams`-style, like the other nonlinear devices). Previously the switch was evaluated at an empty solution vector - ignoring the operating-point state and, worse, **panicking** (index out of bounds) for any switch with indexed control terminals, so AC analysis crashed on every deck containing a switch.
