@@ -365,21 +365,19 @@ all in place. Design and benchmarks: `notes/splice-klu-design.md`.
   `cargo test --release --lib splice_klu_bench -- --ignored --nocapture`.
   Either the ladder reaches the 10% bound or the documented deviation is
   accepted.
-- [ ] **rd-ladder-1k OP does not converge with splice-klu** (2026-12-19):
-  the Newton residual decays monotonically but stalls at ~0.46. The
-  structure is healthy (3 BTF blocks, 999 supernodes, 3012 stored entries)
-  and the kernel is exact on a 1000-node chain (residual < 1e-9) and on
-  disconnected blocks, so the lead is the rd-ladder's MNA/diode assembly
-  interacting with the solver. This is the blocker for the merge.
-- [ ] **Monte Carlo non-convergence** (2026-12-19): with
-  `SPLICE_MC_RUN_SEED=16398103458263137754`, splice-klu fails to converge
-  ("did not converge after 1000 steps", abstol 1e-6) on the nonlinear
-  circuits n=358 e/n=1.38 (seed 16398103458263137499) and n=229 e/n=2.98
-  (seed 16398103458263136475), where SpliceSolver converges. Reproduce with
-  `SPLICE_MC_RUN_SEED=16398103458263137754 SPLICE_MC_REPORT_DIR=reports/monte-carlo
-  cargo test --release --lib monte_carlo_generate -- --ignored --nocapture`
-  followed by the same command for `monte_carlo_bench`; the logged rows land
-  in `reports/monte-carlo/failures.csv`.
+- [x] **rd-ladder-1k OP does not converge with splice-klu** - FIXED
+  (verified 2026-12-26): `rd-ladder-1k.cir -s splice-klu` converges; the
+  Newton convergence work (honest line search, LM damping, iterative
+  refinement) landed after this item was written and resolved it.
+- [ ] **Monte Carlo non-convergence** - NARROWED (verified 2026-12-26): of
+  the two 2026-12-19 splice-klu failures, the n=358 e/n=1.38 circuit
+  (seed 16398103458263137499) now converges; the n=229 e/n=2.98 circuit
+  (seed 16398103458263136475) still fails with splice-klu only
+  ("did not converge after 1000 steps", abstol 1e-6; SpliceSolver
+  converges). Reproduce: `random_netlist(16398103458263136475,
+  Class::Nonlinear, 229, 682)` from `monte_carlo_common.rs` (netlists also
+  under `reports/mc-repro/`). Ties into the backend-retry-asymmetry item
+  below.
 
 ## Backend robustness & selection (2026-12-20)
 
@@ -615,13 +613,10 @@ Further relocated markers (2026-12-15):
   guess; diode_simple_test.cir (151 points) went 2138 -> 606 iterations
   (max per point 50 -> 6). A cold 4-node diode OP measures 5-6 iterations
   via `SPLICE_PROFILE_NEWTON`.
-- [ ] **Supernodal LU (KLU-style) for SpliceSolver** - group columns into
-  dense supernodes and use BLAS-2/3 panels instead of the column-by-column
-  GP kernel. Could land as a separate solver variant so both stay
-  comparable. Expect modest gains on very sparse ladders (1-3 nnz/column,
-  few supernodes) and large gains on circuits with dense fill clusters
-  (supply/ground rails). Partial pivoting needs threshold pivoting within
-  the panel.
+- [x] **Supernodal LU (KLU-style) for SpliceSolver** - DONE (v0.9.0): landed
+  as the separate `splice-klu` solver (BTF, supernodal symbolic, threshold
+  pivoting, zero-allocation warm solve) so both stay comparable; design and
+  benchmarks in `docs/notes/splice-klu-design.md`.
 - [x] **Fused assembly (element -> CSC slot direct writes)** - EVALUATED
   2026-12-17, deferred: after the base/delta split (f6bbed6) the remaining
   assembly is ~5-8% of runtime at best; a true one-pass fusion would need
@@ -740,7 +735,9 @@ the directory).
   covered: `src/sim` (everything except `ac.rs` and `newton_armijo.rs`),
   `src/frontends` (everything except kicad and spice), the HTML backend,
   `src/mcp` (everything except `session.rs`) and the crate root.
-- [ ] Fix no-assert tests (`src/frontends/tests/pest_parser_tests.rs`).
+- [x] Fix no-assert tests (`src/frontends/tests/pest_parser_tests.rs`) -
+  DONE (verified 2026-12-26): all 28 tests assert on the parsed `Rule`
+  kinds; closed without further work.
 - [ ] Wire `check-thresholds` + `check-docs` into `just check` (needs the
   protected justfile change; CI needs an outcomes artifact).
 - [x] Clippy gate - DONE (2026-12-26): `just check`'s clippy (all-targets,
