@@ -1,42 +1,3 @@
-use crate::solver::SolverSelector;
-
-/// Solver Recommendation Test
-///
-/// **Given** a SolverSelector
-/// **When** recommend_solver is called for sizes 5, 50, and 200
-/// **Then** recommendations match expected solver names:
-///   - Size 5: NalgebraSolver (best for very small circuits)
-///   - Size 50: FaerSparseSolver (best for small-medium circuits)
-///   - Size 200: FaerSparseSolver (best for large circuits)
-///
-/// **Characterization**
-/// - Catches changed recommendation strings; exact equality for three
-///   sizes, but not at the class boundaries (see the boundaries test).
-///
-/// Tags: [contract,selector,boundary]
-#[test]
-fn test_solver_recommendation() {
-    // Given: default selector
-    let selector = SolverSelector::new();
-
-    // When: recommendations requested for different sizes
-    // Then: correct solver names returned
-    assert_eq!(
-        selector.recommend_solver(5),
-        "NalgebraSolver (best for very small circuits)"
-    );
-
-    assert_eq!(
-        selector.recommend_solver(50),
-        "FaerSparseSolver (best for small-medium circuits)"
-    );
-
-    assert_eq!(
-        selector.recommend_solver(200),
-        "FaerSparseSolver (best for large circuits)"
-    );
-}
-
 /// [Auto] A near-pure width-1 chain selects the column solver
 ///
 /// **Characterization**
@@ -139,40 +100,4 @@ fn test_for_simulation_reads_the_pattern() {
 
     // Then: it resolves to a concrete solver
     assert!(matches!(choice, Solvers::Splice | Solvers::SpliceKlu));
-}
-
-/// Solver Recommendation Boundaries
-///
-/// **Given** a SolverSelector
-/// **When** recommend_solver is called at the boundaries 9, 10, 99 and 100
-/// **Then** the size classes switch exactly at 10 and 100 variables
-///
-/// **Mutation coverage**
-/// - `src/solver/selector.rs` - `SolverSelector::recommend_solver`
-///   (kills `<` -> `<=` on both thresholds)
-///
-/// **Characterization**
-/// - Catches an off-by-one in the size classes; exact values at 9/10 and
-///   99/100.
-///
-/// Tags: [contract,selector,boundary]
-#[test]
-fn test_solver_recommendation_boundaries() {
-    let selector = SolverSelector::new();
-    assert_eq!(
-        selector.recommend_solver(9),
-        "NalgebraSolver (best for very small circuits)"
-    );
-    assert_eq!(
-        selector.recommend_solver(10),
-        "FaerSparseSolver (best for small-medium circuits)"
-    );
-    assert_eq!(
-        selector.recommend_solver(99),
-        "FaerSparseSolver (best for small-medium circuits)"
-    );
-    assert_eq!(
-        selector.recommend_solver(100),
-        "FaerSparseSolver (best for large circuits)"
-    );
 }

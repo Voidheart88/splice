@@ -11,22 +11,6 @@ use super::Solvers;
 pub struct SolverSelector;
 
 impl SolverSelector {
-    /// Create a new solver selector
-    pub const fn new() -> Self {
-        Self
-    }
-
-    /// Get a size-based recommendation (human readable)
-    pub const fn recommend_solver(&self, vars: usize) -> &'static str {
-        if vars < 10 {
-            "NalgebraSolver (best for very small circuits)"
-        } else if vars < 100 {
-            "FaerSparseSolver (best for small-medium circuits)"
-        } else {
-            "FaerSparseSolver (best for large circuits)"
-        }
-    }
-
     /// Resolves [`Solvers::Auto`] from a circuit's MNA pattern.
     #[must_use]
     pub fn for_simulation(simulation: &Simulation) -> Solvers {

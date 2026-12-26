@@ -30,7 +30,7 @@ use crate::frontends::FrontendError;
 use crate::models::variable_utils::VariableBuilder;
 use crate::prelude::*;
 use crate::sim::commands::ACMode;
-use crate::solver::{FaerSparseSolver, SolverSelector};
+use crate::solver::FaerSparseSolver;
 use num::Complex;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -593,16 +593,6 @@ pub fn simulate(schematic: &Schematic, options: &SimOptions) -> Result<SimResult
 
     // Add simulation options
     simulation.options.extend(options.options.clone());
-
-    // Select solver automatically using the solver selector
-    let vars = simulation.variables.len();
-    let selector = SolverSelector::new();
-    let solver_type = selector.recommend_solver(vars);
-
-    // Log solver selection for debugging
-    if std::env::var("SPLICE_DEBUG_SOLVER").is_ok() {
-        eprintln!("Solver selection: {} vars -> {}", vars, solver_type);
-    }
 
     // Prepare the simulation (cross-element setup + autotune), then create
     // the simulator with the selected solver.
