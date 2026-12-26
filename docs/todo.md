@@ -531,12 +531,13 @@ These were inline FIXME/TODO comments in the source; `scripts/ci.py` now
 rejects new markers, so open work is tracked here instead. Relocated
 2026-12-26 (release gate):
 
-- [ ] **`SPLICE_DEBUG_SOLVER` print** (`src/api.rs`): the solver-selection
-  eprintln is env-gated on a cold path - make it a proper feature or `trace!`
-  logging, or throw it away.
-- [ ] **`SPLICE_PROFILE_NEWTON` redundancy** (`src/sim/mod.rs`): the env check
-  sits behind the `profiling` Cargo feature, so one of the two gates is
-  redundant - decide which one stays.
+- [x] **`SPLICE_DEBUG_SOLVER` print** (`src/api.rs`) - DONE (2026-12-26): the
+  eprintln gated a dead selection result (the API path always ran
+  `FaerSparseSolver`), so the block was thrown away along with the unused
+  `SolverSelector::recommend_solver` string stub and its two tests.
+- [x] **`SPLICE_PROFILE_NEWTON` redundancy** (`src/sim/mod.rs`) - DONE
+  (2026-12-26): the compile-time `profiling` feature is the only gate; with
+  the feature enabled every OP Newton report prints (no env var).
 - [ ] **Solver tests depend on env vars**: `SPLICE_TEST_SEED` (random-system
   tests) and `SPLICE_LOG_FLAKEY` (flaky-run logger) make test behavior
   environment-dependent; inject seeds/loggers explicitly instead. Also decide
@@ -544,10 +545,11 @@ rejects new markers, so open work is tracked here instead. Relocated
 
 Further relocated markers (2026-12-15):
 
-- [~] **Resumable Monte Carlo runs** - DONE: the CSVs are flushed per
+- [x] **Resumable Monte Carlo runs** - DONE: the CSVs are flushed per
   circuit, so a stop loses at most the circuit in flight (proved by two lost
-  six-hour runs on 2026-12-20). OPEN: skip netlists already recorded (by
-  seed) on start, so a resumed run does not re-test the completed ones.
+  six-hour runs on 2026-12-20), and the bench now skips seeds that both
+  solvers already recorded in `runs.csv`/`failures.csv` (2026-12-26), so a
+  resumed run re-tests only the circuit that was in flight.
 - [ ] **DeviceState for iteration memory** - idea: an explicit per-element
   state owned by the `Simulator` (`Vec<DeviceState>` sized in `try_init`, no
   hot-loop allocation) holding the previous junction voltages (for SPICE-style
@@ -587,8 +589,13 @@ Further relocated markers (2026-12-15):
   implementation (normalized base charge, Early effect, high-injection
   roll-off, leakage diodes, full analytic Jacobian validated against
   numerical differentiation).
-- [ ] **GMIN only for floating nodes** - `src/sim/mod.rs`: since GMIN exists
-  to prevent singular matrices, it could be added only to floating nodes.
+- [x] **GMIN only for floating nodes** - DONE (2026-12-26): `add_gmin_rshunt`
+  shunts only voltage rows whose constant-stamp diagonal is zero (true
+  floating nodes); connected rows keep their exact stamps. With the default
+  `RSHUNT = 1e9` this removes a ~1e-9 S parasitic from every connected node
+  (ngspice-style: RSHUNT is the node shunt, GMIN lives in the junction
+  stamps). The e2e corpus passes unchanged; the explicit-RShunt and
+  gmin-assembly tests were rewritten for the new contract.
 - [x] **Solver zeroing cost** - DONE (2026-12-18): the dense solver records
   the stamped positions and clears only those (O(nnz) instead of O(n^2) per
   solve). Measured on the rd-ladder-1k OP with `-s faer`: 15.51 s -> 15.16 s
@@ -612,7 +619,7 @@ Further relocated markers (2026-12-15):
   sweep points now warm-start from the previous solution instead of the cold
   guess; diode_simple_test.cir (151 points) went 2138 -> 606 iterations
   (max per point 50 -> 6). A cold 4-node diode OP measures 5-6 iterations
-  via `SPLICE_PROFILE_NEWTON`.
+  in profiling builds (the former `SPLICE_PROFILE_NEWTON` env var is gone).
 - [x] **Supernodal LU (KLU-style) for SpliceSolver** - DONE (v0.9.0): landed
   as the separate `splice-klu` solver (BTF, supernodal symbolic, threshold
   pivoting, zero-allocation warm solve) so both stay comparable; design and
@@ -686,21 +693,21 @@ instead of in the code:
   uses an explicit `match` on the optional inner sweep; the remaining
   `flat_map`/`map` nesting is the Cartesian product itself and has no
   allocation-free single-iterator equivalent.
-- [ ] **Silent integration-method fallback** -
-  `src/sim/integration/companion.rs`: the `_ => &BACKWARD_EULER` arm is
-  silent - it should at least warn the user.
-- [ ] **RSparse rejects empty complex pattern** (2026-12-21):
-  `src/solver/rsparse.rs:217` returns `MatrixNonInvertible` when
-  `cplx_a_matrix` is empty, so purely resistive circuits (OP/TRAN without
-  reactive elements) cannot use RSparse at all. Found while rewriting the
-  always-pass `solver/tests/error_cases.rs`. Either accept an empty complex
-  pattern or document RSparse as AC-only in the solver selector.
-- [ ] **KiCad BJT model IS default inconsistency** (2026-12-21):
-  `KicadFrontend::parse_bjt_model` falls back to `is = 1e-14` for a parameter
-  list without `is`, but returns `Bjt0Options::default()` (`is = 1e-16`) for a
-  bare model name - the same model gets different saturation currents
-  depending on how it is written. Found by the new kicad unit tests; align
-  the fallback with the model default (or vice versa).
+- [x] **Silent integration-method fallback** - DONE (2026-12-26): orders
+  outside 1-6 warn once per process (`method_coefficients`, via a `Once`
+  guard - the companion is built per timestep); orders 1-6 are exact BDF
+  coefficients, so only 0 and 7+ actually fall back.
+- [x] **RSparse rejects empty complex pattern** - DONE (2026-12-26): `try_init`
+  accepts an empty complex pattern (OP/TRAN never solve complex systems), so
+  circuits whose elements declare no AC stamps (e.g. current sources only)
+  run on RSparse; an AC solve on such a circuit fails in `solve_cplx`.
+  Pre-existing, separate limitation: a 1-variable real pattern (1x1 matrix)
+  hits a subtraction overflow inside rsparse 1.2.1's factorization, which the
+  `catch_unwind` guard reports as `MatrixNonInvertible`.
+- [x] **KiCad BJT model IS default inconsistency** - DONE (2026-12-26):
+  `parse_bjt_model` now falls back to `Bjt0Options::default().is` (1e-16) for
+  a parameter list without `is`, matching a bare model name; locked by a
+  test asserting both paths produce the same `is`.
 - [x] **newton_profiling necessity** - RESOLVED (2026-12-18): the module is
   production code, now behind the opt-in `profiling` feature so the default
   binary carries none of it.

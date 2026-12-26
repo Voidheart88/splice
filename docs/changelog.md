@@ -2,6 +2,23 @@
 
 All notable changes to Splice will be documented in this file.
 
+## [Unreleased]
+
+### Changed
+- **GMIN/RSHUNT shunt only floating nodes**: `add_gmin_rshunt` adds the node-to-ground conductance only to voltage rows whose constant-stamp diagonal is zero (no galvanic path to ground); connected rows keep their exact element stamps. With the default `RSHUNT = 1e9` this removes a ~1e-9 S parasitic load from every connected node (matching ngspice, where RSHUNT is the node shunt and GMIN lives in the junction stamps). Results of well-connected circuits shift by up to ~1e-6 relative.
+
+### Fixed
+- **RSparse accepts an empty complex pattern**: circuits whose elements declare no AC stamps (e.g. current sources only) can use `-s rsparse` for OP/TRAN; previously they were rejected upfront with `MatrixNonInvertible`. An AC solve on such a circuit still fails in `solve_cplx` (the empty structure cannot be factorized). A separate pre-existing limitation remains: a 1-variable real pattern hits an overflow inside rsparse 1.2.1 and is reported as `MatrixNonInvertible`.
+- **KiCad BJT `IS` default aligned**: a parameter list without `is` now falls back to `Bjt0Options::default().is` (1e-16), the same value a bare model name produces.
+- **Gear/BDF fallback warns**: an integration order outside 1-6 logs a once-per-process warning instead of silently using Backward Euler coefficients.
+
+### Removed
+- The dead `SPLICE_DEBUG_SOLVER` eprintln in `api::simulate` (it logged a selection result the API path never used) and the unused `SolverSelector::recommend_solver` string stub.
+- The redundant `SPLICE_PROFILE_NEWTON` env var: the compile-time `profiling` feature is the only gate, and profiling builds print every OP Newton report.
+
+### Added
+- **Resumable Monte Carlo benchmark**: `monte_carlo_bench` skips circuits whose seed both solvers already recorded in `runs.csv`/`failures.csv`, so an interrupted batch run resumes instead of re-testing everything.
+
 ## [0.9.0] - 2026-12-26
 
 ### Added
