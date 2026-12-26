@@ -2,6 +2,17 @@
 
 All notable changes to Splice will be documented in this file.
 
+## [Unreleased]
+
+### Removed
+- The env-var coupling of the solver test suite: the random-system tests draw
+  from one shared seed constant (`RANDOM_SYSTEM_SEED`), so runs are
+  deterministic and a failure reproduces by re-running the suite. The
+  flaky-solver failure logger (`SPLICE_LOG_FLAKEY`, `test-failures/`,
+  `scripts/reproduce_failure.py`) is retired - with fixed seeds it had no
+  purpose, and the Monte Carlo benchmark records random-failure seeds in
+  `failures.csv`.
+
 ## [0.9.1] - 2026-12-26
 
 ### Changed

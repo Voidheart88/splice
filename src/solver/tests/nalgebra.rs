@@ -280,18 +280,10 @@ fn insert_add_a_mat() {
 /// Tags: [contract,solver,numerical]
 #[test]
 pub fn nalgebra_solve() {
-    use super::flaky_test_logger::{FlakyTestLogger, validate_solver_result};
-
     const SIZE: usize = 10;
-    let logger = FlakyTestLogger::new();
 
-    // Given: a randomly generated solvable 10x10 system
+    // Given: a randomly generated solvable 10x10 system (shared test seed)
     let (a_mat, b_vec, x_vec) = generate_solvable_system(SIZE, 0.5);
-
-    // Log the seed being used for reproducibility
-    if let Ok(seed) = std::env::var("SPLICE_TEST_SEED") {
-        println!("Using random seed: {}", seed);
-    }
 
     let mut solver = NalgebraSolver::new(SIZE).expect("construction");
 
@@ -309,7 +301,7 @@ pub fn nalgebra_solve() {
     let solution = solver.solve().expect("solve");
 
     // Then: the solution should match the expected result
-    validate_solver_result(&logger, "nalgebra_solve", &a_mat, &b_vec, &x_vec, solution)
+    validate_solver_result(&x_vec, solution)
         .expect("Solver solution does not match expected result");
 }
 

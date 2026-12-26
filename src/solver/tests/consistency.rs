@@ -780,7 +780,7 @@ fn run_comparative_system(
 ) {
     use super::generate_solvable_system_seeded;
 
-    let (a_mat, b_vec, x_true) = generate_solvable_system_seeded(n, density, Some(seed));
+    let (a_mat, b_vec, x_true) = generate_solvable_system_seeded(n, density, seed);
     let pattern: Vec<(usize, usize)> = a_mat
         .iter()
         .enumerate()

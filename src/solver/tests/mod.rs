@@ -2,14 +2,12 @@ mod consistency;
 mod error_cases;
 mod faer;
 mod faer_sparse;
-mod flaky_test_logger;
 mod matrix_analysis;
 mod monte_carlo_bench;
 mod monte_carlo_common;
 mod monte_carlo_generate;
 mod nalgebra;
 mod pipeline;
-mod reproduced_failures;
 mod rsparse;
 mod selector;
 mod solver_stability_analysis;
@@ -27,7 +25,6 @@ use std::collections::HashMap;
 
 use num::{One, Zero};
 use rand::prelude::*;
-use rand::rng;
 use rand::rngs::StdRng;
 
 use crate::solver::FaerSolver;
@@ -36,24 +33,27 @@ use crate::solver::RSparseSolver;
 use crate::solver::Solver;
 use crate::spot::*;
 
-/// Generate a solvable linear system Ax = b with optional seed for reproducibility
+/// Shared seed of the random-system tests.
+///
+/// Every backend test draws the same system, so all solvers are compared on
+/// identical input and a failure reproduces by re-running the suite (the
+/// former `SPLICE_TEST_SEED` env var is gone; tests that want a different
+/// system call [`generate_solvable_system_seeded`] with their own seed).
+const RANDOM_SYSTEM_SEED: u64 = 0x5CEED;
+
+/// Generate a solvable linear system Ax = b from the shared test seed.
 pub fn generate_solvable_system(
     n: usize,
     density: Numeric,
 ) -> (Vec<Vec<Numeric>>, Vec<Numeric>, Vec<Numeric>) {
-    // Check for environment variable to use a specific seed
-    let seed = std::env::var("SPLICE_TEST_SEED")
-        .ok()
-        .and_then(|s| s.parse::<u64>().ok());
-
-    generate_solvable_system_seeded(n, density, seed)
+    generate_solvable_system_seeded(n, density, RANDOM_SYSTEM_SEED)
 }
 
 /// Generate a solvable linear system with a specific seed for reproducibility
 pub fn generate_solvable_system_seeded(
     n: usize,
     density: Numeric,
-    seed: Option<u64>,
+    seed: u64,
 ) -> (Vec<Vec<Numeric>>, Vec<Numeric>, Vec<Numeric>) {
     // Helper closure to generate system with any RNG
     fn generate_with_rng<R: Rng>(
@@ -90,11 +90,41 @@ pub fn generate_solvable_system_seeded(
         (a, b, x_true)
     }
 
-    // Use seeded or random RNG
-    seed.map_or_else(
-        || generate_with_rng(rng(), n, density),
-        |seed_val| generate_with_rng(StdRng::seed_from_u64(seed_val), n, density),
-    )
+    // Deterministic RNG from the seed
+    generate_with_rng(StdRng::seed_from_u64(seed), n, density)
+}
+
+/// Validates a solver solution against the exact expected vector.
+///
+/// Relaxed tolerances avoid failures from numerical precision: a component
+/// passes if EITHER the absolute (1e-12) or the relative (1e-10) tolerance
+/// is satisfied.
+///
+/// The systems are generated from [`RANDOM_SYSTEM_SEED`], so a failure
+/// reproduces by re-running the test - no failure capture needed.
+pub fn validate_solver_result(expected: &[Numeric], actual: &[Numeric]) -> Result<(), String> {
+    const ABS_TOLERANCE: Numeric = 1e-12;
+    const REL_TOLERANCE: Numeric = 1e-10;
+
+    // Find first failing index (if any)
+    let failure = actual
+        .iter()
+        .zip(expected.iter())
+        .enumerate()
+        .find(|(_, (sol, exp))| {
+            let abs_error = (**sol - **exp).abs();
+            let rel_error = abs_error / exp.abs().max(1e-15);
+            !(abs_error < ABS_TOLERANCE || rel_error < REL_TOLERANCE)
+        });
+
+    failure.map_or(Ok(()), |(idx, (sol, exp))| {
+        let abs_error = (*sol - *exp).abs();
+        let rel_error = abs_error / exp.abs().max(1e-15);
+        Err(format!(
+            "Index {}: expected {:.15e}, got {:.15e}, abs_error: {:.15e}, rel_error: {:.2e} (tolerances: abs={:.15e}, rel={:.15e})",
+            idx, exp, sol, abs_error, rel_error, ABS_TOLERANCE, REL_TOLERANCE
+        ))
+    })
 }
 
 /// Deterministic badly scaled system that exercises iterative refinement.

@@ -27,7 +27,6 @@ exercised recently - check before relying on it. Last reviewed 2026-12-16.
 | `analyze_public_api.py` | Lists all public API items of the crate | unverified |
 | `data_flow_analyzer.py` | Tracks the data-transformation flow through the codebase | unverified |
 | `generate_callgraph.py` | Generates a call graph from the Rust sources | unverified |
-| `reproduce_failure.py` | Replays a flaky-solver failure logged in `test-failures/` | unverified |
 
 ## ngspice correctness suite (golden-reference)
 

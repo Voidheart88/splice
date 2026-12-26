@@ -538,10 +538,17 @@ rejects new markers, so open work is tracked here instead. Relocated
 - [x] **`SPLICE_PROFILE_NEWTON` redundancy** (`src/sim/mod.rs`) - DONE
   (2026-12-26): the compile-time `profiling` feature is the only gate; with
   the feature enabled every OP Newton report prints (no env var).
-- [ ] **Solver tests depend on env vars**: `SPLICE_TEST_SEED` (random-system
-  tests) and `SPLICE_LOG_FLAKEY` (flaky-run logger) make test behavior
-  environment-dependent; inject seeds/loggers explicitly instead. Also decide
-  whether the flaky-solver logger still has a purpose.
+- [x] **Solver tests depend on env vars** - DONE (2026-12-26): the
+  random-system tests draw from one shared seed constant
+  (`RANDOM_SYSTEM_SEED = 0x5CEED`) so all backends see the same system and a
+  failure reproduces by re-running the suite; `SPLICE_TEST_SEED` is gone
+  (`generate_solvable_system_seeded` takes the seed explicitly for tests that
+  want their own system). The flaky-solver logger had no purpose left (fixed
+  seeds make failures deterministic by construction, and the Monte Carlo bench
+  is the random-failure recorder): `flaky_test_logger.rs`,
+  `reproduced_failures.rs` (never contained a single repro) and
+  `scripts/reproduce_failure.py` were deleted; the tolerance check survives as
+  a plain `validate_solver_result` helper.
 
 Further relocated markers (2026-12-15):
 
