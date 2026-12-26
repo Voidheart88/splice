@@ -764,6 +764,55 @@ the directory).
 - [x] `cargo fmt --check` drift - DONE (2026-12-26): repo-wide `cargo fmt`
   applied; `--check` is clean.
 
+## 🔤 Parser compliance (audited 2026-12-26)
+
+Audit of the two netlist frontends against classic SPICE (Berkeley) and
+ngspice syntax. Full report: `docs/notes/parser-compliance-2026-12-26.md`
+(probe harness: `reports/parser_audit/probe.py`, gitignored).
+
+Architecture: the ngspice frontend is a preprocessor (title, comments,
+continuations, `.control`, `.param`, `.options`) that delegates all
+elements and models to the spice grammar - ngspice compliance =
+ngspice layer ∩ spice grammar.
+
+### Spice parser vs classic SPICE
+
+- [ ] Parenthesized waveform forms `PULSE(...)`, `SIN(...)`, `EXP(...)`,
+  `PWL(...)`, `SFFM(...)` - the canonical ngspice/vendor form - are
+  rejected (space-separated works). Highest-impact gap; needs a careful
+  grammar change (the pest `Rule`-change lesson applies).
+- [ ] `+` continuation lines are rejected in the spice frontend (the
+  ngspice layer handles them; classic decks continue long M/`.model`
+  lines).
+- [ ] Instance parameters: M `W=`/`L=`, D/Q/J area factor,
+  `R1 1 2 RMOD 1k` (element + model name), C/L `IC=`.
+- [ ] Missing elements: `B` behavioral, `E/G` `POLY(n)` and
+  `VALUE={...}`, `T`/`O` transmission lines.
+- [ ] Missing directives: `.ic`, `.nodeset`, `.lib`, `.param`, `.func`,
+  `.four`, `.print/.plot`, `.tf`, `.noise`, `.pz`, `.sens`, `.measure`,
+  `.temp`, `.global`; `.options` beyond gmin/rshunt/autotune (reltol/
+  abstol/temp/maxiter/method exist only in the ngspice layer).
+- [ ] `.5` leading-dot numbers rejected (`VALUE` needs a digit first).
+- [ ] `gnd` ground alias not mapped to node 0 (singular matrix today).
+
+### ngspice frontend
+
+- [ ] `{expr}` expressions not evaluated (literal `{name}` substitution
+  only; `{rv*2}` hard-errors) - tracked in the Next Steps above.
+- [ ] `.temp` directive ignored while `.options temp=` works.
+- [ ] `.control` command language: only op/tran/ac/dc/option mapped;
+  `let/plot/print/meas/set/...` silently ignored (no output
+  manipulation).
+- [ ] `.step`, `.measure`, `.four`, `.func`, `.global`, `.if/.else`,
+  `.save` accepted silently without effect.
+- [ ] `${name}` substitution is dead code - the `$` inline-comment
+  stripper removes `${name}` before substitution; doc comment claims
+  support, tests only cover `{name}`. Decide: support or delete.
+- [ ] `.model ... CSW (it=... ih=...)` rejected: the grammar allowlist
+  has `ION/IOFF` but not `IT/IH`, which `CswBundle::resolve_model`
+  reads - the current-controlled switch threshold cannot be set from a
+  netlist (the resolve maps `vt`/`vh` instead).
+
 # Working again (fixed 2026-12-15):
 test/diode_ac_simple.cir and test/zener_diode_test.cir now simulate
 correctly; see the v0.6.12 changelog entry for the six fixes involved.
