@@ -285,28 +285,40 @@ fn nalgebra_solver_asymmetric_matrix() {
     test_asymmetric_matrix::<NalgebraSolver>();
 }
 
-/// [RSparse] `try_init` rejects an empty complex pattern
+/// [RSparse] `try_init` accepts an empty complex pattern
 ///
 /// **Given** an RSparseSolver and a real sparsity pattern with no complex entries
 /// **When** `try_init` is called
-/// **Then** it returns `MatrixNonInvertible`
+/// **Then** it succeeds: OP/TRAN never solve complex systems, so a circuit
+/// whose elements declare no AC stamps (e.g. current sources only) can use
+/// RSparse. An AC solve on such a circuit fails later in `solve_cplx`.
 ///
-/// This is a documented limitation, not singular-matrix handling: purely
-/// resistive circuits (empty complex pattern) cannot use RSparse at all.
-/// Tracked in `docs/todo.md` ("RSparse rejects empty complex pattern").
+/// This replaces the old documented limitation ("RSparse rejects empty
+/// complex pattern", `docs/todo.md`).
 ///
 /// **Characterization**
-/// - Empty complex pattern must be rejected with MatrixNonInvertible; documented limitation.
+/// - Empty complex pattern must be accepted with a usable real solver.
 ///
 /// Tags: [contract,solver,boundary]
 #[test]
-fn rsparse_try_init_requires_complex_pattern() {
+fn rsparse_try_init_accepts_empty_complex_pattern() {
     let mut solver = RSparseSolver::new(2).expect("construction");
     let indices = vec![(0, 0), (0, 1), (1, 0), (1, 1)];
-    assert_eq!(
-        solver.try_init(indices, vec![]),
-        Err(SolverError::MatrixNonInvertible)
-    );
+    solver
+        .try_init(indices, vec![])
+        .expect("empty complex pattern is accepted");
+
+    // And: the real solver still works after initializing without a complex
+    // pattern (A = [[1,2],[3,4]], b = [5,6] -> x = [-4, 4.5])
+    solver.insert_a(&(0, 0, 1.0));
+    solver.insert_a(&(0, 1, 2.0));
+    solver.insert_a(&(1, 0, 3.0));
+    solver.insert_a(&(1, 1, 4.0));
+    solver.insert_b(&(0, 5.0));
+    solver.insert_b(&(1, 6.0));
+    let solution = solver.solve().expect("real solve");
+    assert!((solution[0] - (-4.0)).abs() < 1e-9, "{}", solution[0]);
+    assert!((solution[1] - 4.5).abs() < 1e-9, "{}", solution[1]);
 }
 
 /// [RSparse] solves a well-formed asymmetric system exactly

@@ -213,8 +213,8 @@ impl Solver for RSparseSolver {
         a_matrix: Vec<(usize, usize)>,
         cplx_a_matrix: Vec<(usize, usize)>,
     ) -> Result<(), SolverError> {
-        // Validate input matrices
-        if a_matrix.is_empty() || cplx_a_matrix.is_empty() {
+        // Validate the real pattern: every circuit needs one.
+        if a_matrix.is_empty() {
             return Err(SolverError::MatrixNonInvertible);
         }
 
@@ -234,6 +234,13 @@ impl Solver for RSparseSolver {
             .into_iter()
             .for_each(|(row, col)| trpl.append(row, col, Numeric::zero()));
 
+        // The complex pattern may be empty: circuits whose elements declare
+        // no AC stamps (e.g. current sources only) still run OP/TRAN, which
+        // never touches a complex system. `solve_cplx` then fails on the
+        // empty structure instead of rejecting the circuit upfront.
+        if cplx_a_matrix.is_empty() {
+            return Ok(());
+        }
         let mut cplx_a_matrix = cplx_a_matrix;
         cplx_a_matrix.sort_unstable();
         cplx_a_matrix.dedup();

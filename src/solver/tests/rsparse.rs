@@ -920,28 +920,31 @@ fn cplx_solve_exact_2x2() {
     );
 }
 
-/// try_init rejects an empty pattern on either side
+/// try_init rejects an empty real pattern; an empty complex pattern is fine
 ///
-/// **Given** an empty real pattern, then an empty complex pattern
+/// **Given** an empty real pattern, then a real pattern with no complex entries
 /// **When** try_init is called
-/// **Then** both return MatrixNonInvertible
+/// **Then** the empty real pattern returns MatrixNonInvertible and the empty
+/// complex pattern is accepted (OP/TRAN never solve complex systems; an AC
+/// solve on such a circuit fails later in `solve_cplx`)
 ///
 /// **Characterization**
-/// - Empty real or complex pattern must return MatrixNonInvertible.
+/// - Empty real pattern must return MatrixNonInvertible; an empty complex
+///   pattern is a supported shape (circuits whose elements declare no AC
+///   stamps, e.g. current sources only).
 ///
 /// Tags: [contract,solver,boundary]
 #[test]
-fn try_init_rejects_empty_patterns() {
+fn try_init_accepts_empty_complex_pattern() {
     let mut solver = RSparseSolver::new(2).expect("construction");
     assert_eq!(
         solver.try_init(vec![], vec![(0, 0)]),
         Err(SolverError::MatrixNonInvertible)
     );
     let mut solver = RSparseSolver::new(2).expect("construction");
-    assert_eq!(
-        solver.try_init(vec![(0, 0)], vec![]),
-        Err(SolverError::MatrixNonInvertible)
-    );
+    solver
+        .try_init(vec![(0, 0)], vec![])
+        .expect("an empty complex pattern is accepted");
 }
 
 /// Complex 3x3 diagonal solve is exact
