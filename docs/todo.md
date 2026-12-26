@@ -705,23 +705,35 @@ instead of in the code:
 
 Goal plan with acceptance criteria: `docs/notes/test-suite-goal-plan-2026-12-21.md`.
 Baseline: 948 tests, mutation score 67.5% (Dec-8), target >= 80%.
+Per-module scores and evidence live in the goal plan's table; every closed
+module has survivors classified in `mutation-allowlist.txt` and outcomes in
+`mutants.out/<batch>/mutants.out/outcomes.json` (where the batch runner owns
+the directory).
 
-- [ ] Record the per-module mutation baseline on HEAD (module by module).
-- [ ] Apply the triage P0 exclusions to `.cargo/mutants.toml` with reasons.
-- [ ] Classify every survivor: kill test / delete dead code / allowlist equivalent.
-- [ ] Fix always-pass tests (`src/solver/tests/error_cases.rs`) and no-assert
-  tests (`src/frontends/tests/pest_parser_tests.rs`).
-- [ ] CI ratchet for per-module mutation thresholds + allowlist docs check.
-- [ ] Remaining mutation survivors (2026-12-23): `mos0` stamp assembly;
-  frontend `parse_option_value`/`node_var`/`cj0` arm/subckt `R` arm;
-  `backends/plot.rs` color/point/min-max accessors; csv/raw writer error
-  paths; `api.rs` option setters; `mcp/session.rs` accessors.
+- [x] Apply the triage P0 exclusions to `.cargo/mutants.toml` with reasons - DONE (api.rs:583, plot draw_*/color/min-max, csv/raw I/O, newton internals, parse_option_value).
+- [x] Close the `mos0` stamp-assembly cluster - DONE (2026-12-26): kill tests
+  for evaluate/triples_from/pairs_from + LEVEL dispatch, dead
+  `junction_capacitance` branch deleted, equivalents allowlisted; 78.6% -> 93.0%
+  (`klu-mos0-mutation-goal-2026-12-25.md`).
+- [x] Batch-runner bugs - DONE: directory args to `-f` silently matched
+  nothing (`expand_files()` fix, f1b8940); Windows file-lock retries (ea2fc85).
+- [x] Full-project `cargo mutants` run - EVALUATED 2026-12-26, stopped: at
+  `-j 6` the full-package test suite costs ~58 s/mutant (6x a lib-only batch),
+  projecting ~91 h for 5,643 mutants with ~5% spurious timeouts at the 30 s
+  auto timeout; four process kills by session restarts sealed it. Per-module
+  batches remain the path (see the goal plan's batch table).
+- [ ] Record the per-module mutation baseline for the modules not yet
+  covered: `src/sim` (everything except `ac.rs` and `newton_armijo.rs`),
+  `src/frontends` (everything except kicad and spice), the HTML backend,
+  `src/mcp` (everything except `session.rs`) and the crate root.
+- [ ] Fix no-assert tests (`src/frontends/tests/pest_parser_tests.rs`).
 - [ ] Wire `check-thresholds` + `check-docs` into `just check` (needs the
   protected justfile change; CI needs an outcomes artifact).
 - [ ] Clippy gate at HEAD is red: pre-existing `pub(crate)`-in-private-module
   and `suboptimal_flops` lints (`spot.rs`, `sim/mod.rs`, `frontends/mod.rs`,
   ...) plus `mul_add` hints in new test files.
-- [ ] `cargo fmt --check` drift: 226 diffs across the repo.
+- [ ] `cargo fmt --check` drift: pre-existing diffs across the repo (touched
+  files are formatted per commit).
 
 # Working again (fixed 2026-12-15):
 test/diode_ac_simple.cir and test/zener_diode_test.cir now simulate

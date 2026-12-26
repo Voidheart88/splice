@@ -39,6 +39,7 @@ is indexed and pruned - stale notes move to [`archive/`](archive/).
 | `mutants-triage.md` | Mutation-testing campaign triage | active |
 | `missed-mutants.md` | Mutation survivors report | record |
 | `mutation-allowlist.txt` | Allowlist consumed by `scripts/mutants_report.py` | active |
+| `klu-mos0-mutation-goal-2026-12-25.md` | klu + mos0 mutation coverage restored after the batch-runner `-f` directory bug and closed at their tier gates (98.4% / 93.0%) | record |
 
 ## Archive
 

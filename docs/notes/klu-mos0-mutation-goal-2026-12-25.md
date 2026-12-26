@@ -1,6 +1,6 @@
 # KLU & MOS0 Mutation Goal (2026-12-25)
 
-**Status:** active
+**Status:** closed (2026-12-26) - klu 98.4% (gate 85%), mos0 93.0% (gate 80%)
 **Parent plan:** `test-suite-goal-plan-2026-12-21.md` (phases, definitions, tier gates)
 **Baseline:** HEAD 2026-12-25, v0.8.0
 

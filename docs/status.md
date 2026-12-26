@@ -1,6 +1,6 @@
 # Splice Project Status
 
-**Last Updated:** December 18, 2026
+**Last Updated:** December 26, 2026
 **Version:** 0.8.0
 
 ## Project Overview
@@ -40,8 +40,9 @@ high-performance simulation of analog and mixed-signal circuits.
 
 | Metric | Value |
 |--------|-------|
-| Tests | 941 unit (931 passing + 10 ignored manual/perf) + 1 integration + 11 doc tests |
+| Tests | 1225 unit (passing; 10 ignored manual/perf) + 1 integration + 11 doc tests (15 ignored) |
 | Line coverage | 80.87% (`cargo llvm-cov`, 2026-12-21; target 90%) |
+| Mutation score | Per-module tiers in `docs/notes/test-suite-goal-plan-2026-12-21.md`; closed modules 91-100% (klu 98.4%, mos0 93.0%, survivors allowlisted) |
 | Element variants | 26 `Element` variants |
 | Frontends | 4 (SPICE, ngspice, KiCad, YAML/JSON) |
 | Solver backends | 5 (Splice, Faer, FaerSparse, Nalgebra, RSparse) |
