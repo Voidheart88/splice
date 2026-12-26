@@ -11,7 +11,7 @@
 //! Run with
 //! `cargo test --release --lib monte_carlo_bench -- --ignored --nocapture`.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 use std::time::Instant;
 
@@ -266,6 +266,50 @@ fn print_failure(failure: &Failure) {
     );
 }
 
+/// Records one CSV row's `(seed, solver)` pair if it names a bench solver.
+fn record_row(
+    covered: &mut BTreeMap<u64, BTreeSet<&'static str>>,
+    bench_solvers: &[&'static str],
+    line: &str,
+) {
+    // `class,nodes,edges,e_per_n,seed,solver,...` - split from the left
+    // only: the trailing error field is quoted and may itself contain
+    // commas.
+    let fields: Vec<&str> = line.split(',').collect();
+    if fields.len() < 6 {
+        return;
+    }
+    let Ok(seed) = fields[4].parse::<u64>() else {
+        return;
+    };
+    if let Some(&solver) = bench_solvers.iter().find(|&&s| s == fields[5]) {
+        covered.entry(seed).or_default().insert(solver);
+    }
+}
+
+/// Seeds already fully recorded in the report CSVs, with the solver names
+/// that have a run or failure row.
+///
+/// A circuit counts as recorded once every bench solver appears for its seed
+/// in `runs.csv` or `failures.csv` - both are flushed per circuit, so a
+/// resumed run can skip everything completed before the interruption.
+fn recorded_seeds(dir: &str) -> BTreeMap<u64, BTreeSet<&'static str>> {
+    let bench_solvers = [Solvers::Splice.name(), Solvers::SpliceKlu.name()];
+    let mut covered: BTreeMap<u64, BTreeSet<&'static str>> = BTreeMap::new();
+    ["runs.csv", "failures.csv"]
+        .iter()
+        .filter_map(|name| std::fs::read_to_string(Path::new(dir).join(name)).ok())
+        .flat_map(|contents| {
+            contents
+                .lines()
+                .skip(1)
+                .map(str::to_string)
+                .collect::<Vec<_>>()
+        })
+        .for_each(|line| record_row(&mut covered, &bench_solvers, &line));
+    covered
+}
+
 /// [Bench] Monte Carlo comparison of the solvers over a generated batch
 ///
 /// **Given** a batch of random circuits written by `monte_carlo_generate`
@@ -275,6 +319,8 @@ fn print_failure(failure: &Failure) {
 ///
 /// **Characterization**
 /// - Ignored benchmark: prints timings and writes CSVs; no assertion, so it cannot fail.
+/// - Resume: circuits whose seed is already fully recorded in the report
+///   CSVs (every bench solver has a run or failure row) are skipped.
 ///
 /// Tags: [resource,solver,needs-oracle]
 #[test]
@@ -288,13 +334,23 @@ fn monte_carlo_bench() {
         println!("no netlists in {input_dir} - run monte_carlo_generate first");
         return;
     }
+    let recorded = recorded_seeds(&report_dir);
 
     let mut wins: BTreeMap<&'static str, usize> = BTreeMap::new();
+    let mut skipped = 0usize;
     println!(
         "{:<10} {:>4} {:>6} {:>12} {:>12} {:>7}",
         "class", "n", "e/n", "splice ms", "splice-klu ms", "ratio"
     );
     batch.iter().for_each(|entry| {
+        // Resume: skip circuits every bench solver already recorded.
+        let complete = recorded.get(&entry.seed).is_some_and(|covered| {
+            covered.contains(Solvers::Splice.name()) && covered.contains(Solvers::SpliceKlu.name())
+        });
+        if complete {
+            skipped += 1;
+            return;
+        }
         let mut runs: Vec<Run> = Vec::new();
         let mut failures: Vec<Failure> = Vec::new();
         let winner = report_config(entry, &mut runs, &mut failures);
@@ -306,6 +362,9 @@ fn monte_carlo_bench() {
         write_failures(&report_dir, &failures);
     });
     println!("wins: {wins:?}");
+    if skipped > 0 {
+        println!("skipped {skipped} already recorded circuits (resume)");
+    }
 }
 
 /// Append rows to `name` in `dir`, writing `header` only for a new file.
