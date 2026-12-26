@@ -59,11 +59,17 @@ src/models/mosfet/mos0/nonlinear.rs::Mos0Bundle::level3_current
 src/models/mosfet/mos0/nonlinear.rs::Mos0Bundle::capacitances
 src/models/mosfet/mos0/nonlinear.rs::Mos0Bundle::intrinsic_capacitances
 # Equivalent: the rds = 0 boundary yields factor 1, identical to the
-# unfactored path, so `>` vs `>=` in the filter is unobservable.
+# unfactored path, so `>` vs `>=` in the filter is unobservable; deleting
+# the `1 =>` match arm falls through to the identical `_ =>` arm.
 src/models/mosfet/mos0/nonlinear.rs::Mos0Bundle::evaluate
 # Equivalent: the `is >= 0` guard variant conducts only with is = 0, where
-# the junction conductance is exactly zero either way.
+# the junction conductance is exactly zero either way; the `v_bd * sign` /
+# `v_bs * sign` products are `× sign` equivalents (sign = ±1).
 src/models/mosfet/mos0/nonlinear.rs::Mos0Bundle::triples_from
+# Equivalent: the only call site passes width = 1.0, so `cg * width` and
+# `cg / width` are exactly equal (the `*` -> `/` mutant shows as a timeout,
+# which is unscored).
+src/models/mosfet/mos0/nonlinear.rs::overlap_capacitance
 # Equivalent: the fallback `gmb` field is never read by this function.
 src/models/mosfet/mos0/reactive.rs::Mos0Bundle::ac_triples
 

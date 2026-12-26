@@ -417,19 +417,46 @@ fn evaluate_wires_voltages_body_and_rds_exactly() {
     close(ev.g_mb, gmb);
 
     // LEVEL dispatch: deleting a match arm falls back to level 1.
+    // LEVEL 2 differs from level 1 only in the body transconductance.
     let mos2 = eval_bundle(2.0, Some(0.5), None);
     let want2 = mos2.level2_current(v_gs_eff, 2.5, 0.3, 2e-4, 0.02, &mos2.options().clone());
     let ev2 = mos2.evaluate(&x);
     close(ev2.i_ds, want2.0);
     close(ev2.g_ds, want2.1);
     close(ev2.g_m, want2.2);
+    close(ev2.g_mb, want2.3);
 
-    let mos3 = eval_bundle(3.0, Some(0.5), None);
+    // LEVEL 3 with THETA/DELTA set also differs in the channel triple.
+    let mos3 = Mos0Bundle::new(
+        Arc::from("M3"),
+        Some(Variable::new(Arc::from("G"), Unit::Volt, 0)),
+        Some(Variable::new(Arc::from("D"), Unit::Volt, 1)),
+        Some(Variable::new(Arc::from("S"), Unit::Volt, 2)),
+        Some(Variable::new(Arc::from("B"), Unit::Volt, 3)),
+        Some(Mos0Options {
+            level: 3.0,
+            kp: 2e-4,
+            vt0: 0.7,
+            lambda: Some(0.02),
+            gamma: Some(0.5),
+            phi: 0.6,
+            theta: Some(0.1),
+            delta: Some(2.0),
+            ..Mos0Options::default()
+        }),
+    );
     let want3 = mos3.level3_current(v_gs_eff, 2.5, 0.3, 2e-4, 0.02, &mos3.options().clone());
     let ev3 = mos3.evaluate(&x);
     close(ev3.i_ds, want3.0);
     close(ev3.g_ds, want3.1);
     close(ev3.g_m, want3.2);
+    close(ev3.g_mb, want3.3);
+    // The THETA/DELTA parameters must make level 3 observable against level 1.
+    let flat1 = eval_bundle(1.0, Some(0.5), None).evaluate(&x);
+    assert!(
+        (ev3.i_ds - flat1.i_ds).abs() > 1e-12 || (ev3.g_mb - flat1.g_mb).abs() > 1e-12,
+        "level 3 degenerated to level 1 - the arm-deletion mutant would survive"
+    );
 
     // rds = 0 scales by exactly 1: identical to the unfactored path.
     let mos = eval_bundle(1.0, None, Some(0.0));
@@ -528,6 +555,13 @@ fn triples_from_stamps_exact() {
 
     // Forward junctions: both conduct.
     check(&base);
+    // Small forward (below the +5vt flip of the `delete -` threshold
+    // mutant): still conducts.
+    check(&MosEvaluation {
+        v_bd: 0.05,
+        v_bs: 0.05,
+        ..base
+    });
     // Deep reverse: below the -5·vt limit, the junctions stay closed
     // (kills the `||` guard mutant and the `<` comparison mutant).
     check(&MosEvaluation {
@@ -739,6 +773,49 @@ fn transient_stamps_carry_capacitances_exactly() {
             (1, -ih_bd),
             (3, ih_bs),
             (2, -ih_bs),
+        ]
+    );
+
+    // Unconnected bulk: the (g, b), (b, d) and (b, s) capacitances take the
+    // single-terminal history branch, and the bulk companion disappears.
+    let mos_nb = Mos0Bundle::new(
+        Arc::from("M2"),
+        Some(Variable::new(Arc::from("G"), Unit::Volt, 0)),
+        Some(Variable::new(Arc::from("D"), Unit::Volt, 1)),
+        Some(Variable::new(Arc::from("S"), Unit::Volt, 2)),
+        None,
+        Some(Mos0Options {
+            is: Some(1e-14),
+            cgso: Some(2e-12),
+            cgdo: Some(3e-12),
+            cgbo: Some(5e-12),
+            cbd: Some(7e-12),
+            cbs: Some(11e-12),
+            pb: 0.7,
+            mj: 0.5,
+            ..Mos0Options::default()
+        }),
+    );
+    let (cgs_nb, cgd_nb, cgb_nb, cbd_nb, cbs_nb) = mos_nb.capacitances(1.5, 1.0, 0.45, 0.7);
+    let ih_gs_nb = coeffs.capacitor_history_current(cgs_nb, &[0.1 - 0.2], 0.0);
+    let ih_gd_nb = coeffs.capacitor_history_current(cgd_nb, &[0.1 - 0.6], 0.0);
+    let ih_gb_nb = coeffs.capacitor_history_current(cgb_nb, &[0.1], 0.0);
+    let ih_bd_nb = coeffs.capacitor_history_current(cbd_nb, &[-0.6], 0.0);
+    let ih_bs_nb = coeffs.capacitor_history_current(cbs_nb, &[-0.2], 0.0);
+    let p_nb = mos_nb.pairs_from(&eval, vt, &coeffs, &previous);
+    assert_eq!(
+        p_nb.as_slice(),
+        &[
+            (1, -i_ds_eq),
+            (2, i_ds_eq),
+            (0, 0.0),
+            (0, ih_gs_nb),
+            (2, -ih_gs_nb),
+            (0, ih_gd_nb),
+            (1, -ih_gd_nb),
+            (0, ih_gb_nb),
+            (1, ih_bd_nb),
+            (2, ih_bs_nb),
         ]
     );
 }
