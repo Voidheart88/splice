@@ -344,7 +344,10 @@ fn param_or_returns_value_or_default() {
 #[test]
 fn param_or_opt_returns_value_or_none() {
     let params = [("lambda".to_string(), 0.02)];
-    assert_eq!(KicadFrontend::param_or_opt(&params, &["lambda"]), Some(0.02));
+    assert_eq!(
+        KicadFrontend::param_or_opt(&params, &["lambda"]),
+        Some(0.02)
+    );
     assert_eq!(KicadFrontend::param_or_opt(&[], &["lambda"]), None);
 }
 
@@ -644,9 +647,13 @@ fn labels_yield_name_and_shape() {
     assert_eq!(parsed.name, "TO_CHILD");
     assert_eq!(parsed.shape, "output");
 
-    let hier_no_shape =
-        parse_rule(Rule::hierarchical_label, "(hierarchical_label \"X\" (at 0 0))");
-    let parsed = frontend.parse_hierarchical_label(hier_no_shape).expect("parse");
+    let hier_no_shape = parse_rule(
+        Rule::hierarchical_label,
+        "(hierarchical_label \"X\" (at 0 0))",
+    );
+    let parsed = frontend
+        .parse_hierarchical_label(hier_no_shape)
+        .expect("parse");
     assert_eq!(parsed.name, "X");
     assert_eq!(parsed.shape, "passive");
 }

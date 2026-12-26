@@ -142,7 +142,10 @@ fn test_vsource_stamp_signs() {
         5.0,
         None,
     );
-    assert_eq!(node1_only.triples().as_slice(), &[(0, 1, -1.0), (1, 0, -1.0)]);
+    assert_eq!(
+        node1_only.triples().as_slice(),
+        &[(0, 1, -1.0), (1, 0, -1.0)]
+    );
 
     let node0_only = VSourceBundle::new(
         Arc::from("V1"),

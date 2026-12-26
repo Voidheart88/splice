@@ -188,7 +188,12 @@ fn test_ngspice_control_ac_dc() {
     assert!(
         simulation
             .commands
-            .contains(&SimulationCommand::Ac(AcSweep::new(1.0, 1e6, 60, ACMode::Dec)))
+            .contains(&SimulationCommand::Ac(AcSweep::new(
+                1.0,
+                1e6,
+                60,
+                ACMode::Dec
+            )))
     );
     match &simulation.commands[1] {
         SimulationCommand::Dc(source, start, stop, step, second) => {
@@ -220,14 +225,18 @@ fn test_ngspice_ac_points_per_decade() {
     let oct = parse("* title\nV1 1 0 1\nR1 1 0 1k\n.ac oct 4 1 8\n");
 
     // When/Then: the step counts cover the whole span
-    assert!(
-        dec.commands
-            .contains(&SimulationCommand::Ac(AcSweep::new(100.0, 10e3, 20, ACMode::Dec)))
-    );
-    assert!(
-        oct.commands
-            .contains(&SimulationCommand::Ac(AcSweep::new(1.0, 8.0, 12, ACMode::Oct)))
-    );
+    assert!(dec.commands.contains(&SimulationCommand::Ac(AcSweep::new(
+        100.0,
+        10e3,
+        20,
+        ACMode::Dec
+    ))));
+    assert!(oct.commands.contains(&SimulationCommand::Ac(AcSweep::new(
+        1.0,
+        8.0,
+        12,
+        ACMode::Oct
+    ))));
 }
 
 /// Test that control analyses are not duplicated

@@ -65,12 +65,7 @@ fn insert_sorted_keeps_order_and_uniqueness() {
 ///   clique insertion: the fill row must be added exactly once)
 #[test]
 fn elimination_patterns_exact_fill() {
-    let permuted = vec![
-        vec![0, 1, 2],
-        vec![0, 1, 2, 3],
-        vec![0, 2],
-        vec![0, 3],
-    ];
+    let permuted = vec![vec![0, 1, 2], vec![0, 1, 2, 3], vec![0, 2], vec![0, 3]];
     assert_eq!(
         elimination_patterns(4, &permuted),
         (
@@ -184,7 +179,13 @@ fn analyze_banded_block_stays_fundamental() {
 fn analyze_dense_chain_merges() {
     let n = 6;
     let pattern: Vec<Vec<usize>> = (0..n)
-        .map(|k| if k + 1 < n { (k..n).collect() } else { vec![0, k] })
+        .map(|k| {
+            if k + 1 < n {
+                (k..n).collect()
+            } else {
+                vec![0, k]
+            }
+        })
         .collect();
     let symbolic = symbolic_of(&pattern);
     assert_eq!(symbolic.supernodes.len(), 1);
@@ -207,12 +208,7 @@ fn analyze_dense_chain_merges() {
 ///   local index 1 must map to global 2)
 #[test]
 fn analyze_offsets_second_block() {
-    let pattern = vec![
-        vec![0],
-        vec![1, 2, 3],
-        vec![1, 2, 3],
-        vec![1, 2, 3],
-    ];
+    let pattern = vec![vec![0], vec![1, 2, 3], vec![1, 2, 3], vec![1, 2, 3]];
     let symbolic = symbolic_of(&pattern);
     assert_eq!(symbolic.col_perm, vec![0, 1, 2, 3]);
     assert_eq!(symbolic.row_perm, vec![0, 1, 2, 3]);
@@ -261,13 +257,7 @@ fn supernode_width_and_entries() {
 ///   the test is on the block size 3, not on end + start = 5)
 #[test]
 fn analyze_forced_dense_uses_block_size() {
-    let pattern = vec![
-        vec![0],
-        vec![1],
-        vec![2, 3],
-        vec![2, 3, 4],
-        vec![3, 4],
-    ];
+    let pattern = vec![vec![0], vec![1], vec![2, 3], vec![2, 3, 4], vec![3, 4]];
     let symbolic = symbolic_of(&pattern);
     assert_eq!(symbolic.supernodes.len(), 3);
     assert_eq!(symbolic.supernodes[2].columns, (2, 5));

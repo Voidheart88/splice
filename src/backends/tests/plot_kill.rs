@@ -1,10 +1,10 @@
+use crate::backends::pipeline::OutputVariable;
 /// Kill tests for plot backend survivors.
 ///
 /// These tests target mutation survivors in `src/backends/plot.rs` that
 /// were not killed by the initial test suite. Each test is designed to
 /// trigger a specific mutant failure mode.
-use crate::backends::{PlotBackend, OutputData, Backend};
-use crate::backends::pipeline::OutputVariable;
+use crate::backends::{Backend, OutputData, PlotBackend};
 
 /// [Backend-plot] plot_op_data performs actual plotting via output_data
 ///
@@ -78,12 +78,7 @@ fn test_draw_op_handles_empty_data_with_or() {
 fn test_draw_op_handles_empty_data() {
     // Given: a plot backend with empty data
     let backend = PlotBackend::new("test_output".to_string(), "circuit1".to_string());
-    let data = OutputData::new(
-        "op".to_string(),
-        vec![],
-        vec![],
-        Default::default(),
-    );
+    let data = OutputData::new("op".to_string(), vec![], vec![], Default::default());
     // When: output_data is called with OP analysis type and empty data
     let result = backend.output_data(data);
     // Then: the function should return Ok(()) for empty data

@@ -1,7 +1,7 @@
 mod constant;
 
-pub(crate) mod serde;
-pub(crate) mod spice;
+pub mod serde;
+pub mod spice;
 
 use super::*;
 use crate::spot::*;
@@ -47,10 +47,6 @@ impl GainBundle {
     pub fn name(&self) -> Arc<str> {
         self.name.clone()
     }
-
-
-
-
 
     /// Returns the index of the input variable.
     pub fn input_idx(&self) -> Option<usize> {

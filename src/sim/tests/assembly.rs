@@ -200,7 +200,12 @@ fn test_build_ac_a_mat_has_complex_entries() {
     let sim = Simulation {
         subcircuits: vec![],
         models: HashMap::new(),
-        commands: vec![SimulationCommand::Ac(AcSweep::new(100.0, 100.0, 1, ACMode::Lin))],
+        commands: vec![SimulationCommand::Ac(AcSweep::new(
+            100.0,
+            100.0,
+            1,
+            ACMode::Lin,
+        ))],
         options: vec![],
         elements,
         variables,

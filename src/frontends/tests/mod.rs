@@ -5,7 +5,7 @@ mod ngspice_syntax;
 mod ngspice_tests;
 mod node_units_tests;
 mod pest_parser_tests;
+mod spice_kill;
 mod spice_pest_tests;
 mod subcircuit_tests;
 mod yaml_tests;
-mod spice_kill;

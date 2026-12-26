@@ -45,7 +45,7 @@ fn conductance_triples_are_symmetric() {
 fn breakdown_current_exact() {
     assert_eq!(breakdown_current(-4.9, 5.0, 1e-3, 0.05), 0.0);
     assert_eq!(breakdown_current(-5.0, 5.0, 1e-3, 0.05), 0.0);
-    let expected = -1e-3 * ((0.1f64 / 0.05).exp() - 1.0);
+    let expected = -1e-3 * (0.1f64 / 0.05).exp_m1();
     let got = breakdown_current(-5.1, 5.0, 1e-3, 0.05);
     assert!(
         (got - expected).abs() < expected.abs() * 1e-12,
@@ -73,7 +73,10 @@ fn breakdown_conductance_exact() {
     assert_eq!(breakdown_conductance(-5.0, 5.0, 1e-3, 0.05), 0.0);
     let expected = (1e-3 / 0.05) * (0.1f64 / 0.05).exp();
     let got = breakdown_conductance(-5.1, 5.0, 1e-3, 0.05);
-    assert!((got - expected).abs() < expected * 1e-12, "{got} vs {expected}");
+    assert!(
+        (got - expected).abs() < expected * 1e-12,
+        "{got} vs {expected}"
+    );
 }
 
 /// [Diode] recombination current is exact
@@ -94,9 +97,12 @@ fn breakdown_conductance_exact() {
 #[test]
 fn recombination_current_exact() {
     let (v, isr, nr, vt): (f64, f64, f64, f64) = (0.1, 1e-9, 2.0, 0.025);
-    let expected = isr * ((v / (nr * vt)).exp() - 1.0);
+    let expected = isr * (v / (nr * vt)).exp_m1();
     let got = recombination_current(v, isr, nr, vt);
-    assert!((got - expected).abs() < expected * 1e-12, "{got} vs {expected}");
+    assert!(
+        (got - expected).abs() < expected * 1e-12,
+        "{got} vs {expected}"
+    );
 }
 
 /// [Diode] recombination conductance is exact
@@ -119,5 +125,8 @@ fn recombination_conductance_exact() {
     let (v, isr, nr, vt): (f64, f64, f64, f64) = (0.1, 1e-9, 2.0, 0.025);
     let expected = (isr * (v / (nr * vt)).exp()) / (nr * vt);
     let got = recombination_conductance(v, isr, nr, vt);
-    assert!((got - expected).abs() < expected * 1e-12, "{got} vs {expected}");
+    assert!(
+        (got - expected).abs() < expected * 1e-12,
+        "{got} vs {expected}"
+    );
 }

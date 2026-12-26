@@ -140,7 +140,10 @@ fn test_isource_step_pairs_at_time_signs() {
         5.0,
     );
     assert_eq!(both.pairs_at_time(None).as_slice(), &[(0, -2.0), (1, 2.0)]);
-    assert_eq!(both.pairs_at_time(Some(&6.0)).as_slice(), &[(0, -8.0), (1, 8.0)]);
+    assert_eq!(
+        both.pairs_at_time(Some(&6.0)).as_slice(),
+        &[(0, -8.0), (1, 8.0)]
+    );
 
     let single = ISourceStepBundle::new(
         "I1".into(),

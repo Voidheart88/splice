@@ -20,15 +20,15 @@ pub const NUMERIC_PI: Numeric = std::f64::consts::PI;
 
 /// Autotune timestep divisor (fraction of smallest time constant)
 #[doc(hidden)]
-pub(crate) const AUTOTUNE_TIMESTEP_DIVISOR: Numeric = 20.0;
+pub const AUTOTUNE_TIMESTEP_DIVISOR: Numeric = 20.0;
 
 /// Autotune wide frequency ratio threshold for decade sweep
 #[doc(hidden)]
-pub(crate) const AUTOTUNE_WIDE_FREQ_RATIO: Numeric = 100.0;
+pub const AUTOTUNE_WIDE_FREQ_RATIO: Numeric = 100.0;
 
 /// Minimum junction voltage threshold for BJT Ebers-Moll overflow guard
 #[doc(hidden)]
-pub(crate) const BJT_MIN_JUNCTION_VOLTAGE: Numeric = -100.0;
+pub const BJT_MIN_JUNCTION_VOLTAGE: Numeric = -100.0;
 
 /// Exponent clamp keeping junction exponentials finite.
 ///
@@ -117,46 +117,46 @@ pub const DEFAULT_MAXITER: usize = MAXITER;
 
 /// Constants for adaptive timestep control
 #[doc(hidden)]
-pub(crate) const ADAPTIVE_MIN_TIMESTEP: Numeric = 1e-9;
+pub const ADAPTIVE_MIN_TIMESTEP: Numeric = 1e-9;
 #[doc(hidden)]
-pub(crate) const ADAPTIVE_MAX_TIMESTEP: Numeric = 1e-3;
+pub const ADAPTIVE_MAX_TIMESTEP: Numeric = 1e-3;
 #[doc(hidden)]
-pub(crate) const ADAPTIVE_INITIAL_TIMESTEP: Numeric = 1e-6;
+pub const ADAPTIVE_INITIAL_TIMESTEP: Numeric = 1e-6;
 #[doc(hidden)]
-pub(crate) const ADAPTIVE_TOLERANCE: Numeric = 1e-4;
+pub const ADAPTIVE_TOLERANCE: Numeric = 1e-4;
 #[doc(hidden)]
-pub(crate) const ADAPTIVE_SAFETY_FACTOR: Numeric = 0.9;
+pub const ADAPTIVE_SAFETY_FACTOR: Numeric = 0.9;
 #[doc(hidden)]
-pub(crate) const ADAPTIVE_MAX_GROWTH_FACTOR: Numeric = 2.0;
+pub const ADAPTIVE_MAX_GROWTH_FACTOR: Numeric = 2.0;
 #[doc(hidden)]
-pub(crate) const ADAPTIVE_MIN_GROWTH_FACTOR: Numeric = 0.5;
+pub const ADAPTIVE_MIN_GROWTH_FACTOR: Numeric = 0.5;
 
 /// Starting shunt conductance of the gmin-stepping fallback.
 #[doc(hidden)]
-pub(crate) const GMIN_STEP_START: Numeric = 1e-3;
+pub const GMIN_STEP_START: Numeric = 1e-3;
 
 /// Factor by which gmin stepping lowers the shunt conductance per step.
 #[doc(hidden)]
-pub(crate) const GMIN_STEP_FACTOR: Numeric = 10.0;
+pub const GMIN_STEP_FACTOR: Numeric = 10.0;
 
 /// Maximum Newton solves of the gmin-stepping fallback.
 #[doc(hidden)]
-pub(crate) const GMIN_STEP_BUDGET: usize = 30;
+pub const GMIN_STEP_BUDGET: usize = 30;
 
 /// Timestep halvings allowed when a transient Newton solve fails.
 #[doc(hidden)]
-pub(crate) const TRAN_STEP_RETRIES: usize = 5;
+pub const TRAN_STEP_RETRIES: usize = 5;
 
 /// Factor a failed transient step is shrunk by before retrying.
 #[doc(hidden)]
-pub(crate) const TRAN_STEP_SHRINK: Numeric = 0.5;
+pub const TRAN_STEP_SHRINK: Numeric = 0.5;
 
 /// Pivot-magnitude threshold below which a column counts as singular.
 ///
 /// Compared against the partial-pivot magnitude; a column whose largest
 /// entry falls below this value makes the matrix numerically non-invertible.
 #[doc(hidden)]
-pub(crate) const PIVOT_MAGNITUDE_FLOOR: Numeric = 1e-300;
+pub const PIVOT_MAGNITUDE_FLOOR: Numeric = 1e-300;
 
 /// Sum of relative changes between two vectors.
 ///

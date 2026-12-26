@@ -2,8 +2,8 @@
 ///
 /// The stamps are grouped by contribution: [`constant`] holds the DC pair
 /// and the AC excitation, [`reactive`] the time-dependent source value.
-pub(crate) mod serde;
-pub(crate) mod spice;
+pub mod serde;
+pub mod spice;
 
 mod constant;
 mod reactive;
@@ -56,9 +56,6 @@ impl ISourceSinBundle {
     pub fn name(&self) -> Arc<str> {
         self.name.clone()
     }
-
-
-
 }
 
 impl ISourceSinBuilder {

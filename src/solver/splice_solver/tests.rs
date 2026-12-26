@@ -22,8 +22,7 @@ use super::*;
 /// Tags: [contract,solver,numerical]
 #[test]
 fn pattern_cache_matches_last_structure() {
-    let mut pattern =
-        SparsePattern::<f64>::build(2, [(0, 0), (0, 1), (1, 0), (1, 1)].into_iter());
+    let mut pattern = SparsePattern::<f64>::build(2, [(0, 0), (0, 1), (1, 0), (1, 1)].into_iter());
     pattern.refresh(&[(1, 0, 1.0)]);
     // Same structure with a different value: cached path applies.
     assert!(pattern.matches_last(&[(1, 0, 5.0)]));

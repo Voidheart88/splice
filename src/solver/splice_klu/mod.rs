@@ -167,7 +167,10 @@ impl Solver for SpliceKluSolver {
             return Err(SolverError::MatrixNonInvertible);
         }
         self.assemble_real();
-        let symbolic = self.symbolic.as_ref().ok_or(SolverError::MatrixNonInvertible)?;
+        let symbolic = self
+            .symbolic
+            .as_ref()
+            .ok_or(SolverError::MatrixNonInvertible)?;
         let factor = self
             .real_factor
             .as_mut()
@@ -230,7 +233,10 @@ impl Solver for SpliceKluSolver {
             return Err(SolverError::MatrixNonInvertible);
         }
         self.assemble_cplx();
-        let symbolic = self.symbolic.as_ref().ok_or(SolverError::MatrixNonInvertible)?;
+        let symbolic = self
+            .symbolic
+            .as_ref()
+            .ok_or(SolverError::MatrixNonInvertible)?;
         let factor = self
             .cplx_factor
             .as_mut()

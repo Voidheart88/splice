@@ -51,12 +51,7 @@ fn solve_accumulates_duplicate_rhs_entries() {
 ///   the wrong residual sign doubles the error)
 #[test]
 fn solve_refines_towards_the_exact_solution() {
-    let entries = [
-        (0usize, 0usize, 4.0),
-        (0, 1, 1.0),
-        (1, 0, 2.0),
-        (1, 1, 3.0),
-    ];
+    let entries = [(0usize, 0usize, 4.0), (0, 1, 1.0), (1, 0, 2.0), (1, 1, 3.0)];
     let b = [(0usize, 1.0), (1, 2.0)];
     let x = solve_real(2, &entries, &b).expect("solve");
     x.iter()
@@ -84,7 +79,10 @@ fn clear_values_empties_after_solve() {
     solver.insert_a(&(1, 1, 3.0));
     solver.insert_b(&(0, 2.0));
     solver.insert_b(&(1, 3.0));
-    assert_eq!(solver.solve().expect("first solve").to_vec(), vec![1.0, 1.0]);
+    assert_eq!(
+        solver.solve().expect("first solve").to_vec(),
+        vec![1.0, 1.0]
+    );
     assert!(solver.solve().is_err(), "the second solve has no entries");
 }
 
@@ -124,12 +122,7 @@ fn reset_clears_pending_entries() {
 ///   scatter)
 #[test]
 fn assemble_real_sorts_by_row() {
-    let entries = [
-        (1usize, 0usize, 1.0),
-        (0, 0, 2.0),
-        (1, 1, 2.0),
-        (0, 1, 1.0),
-    ];
+    let entries = [(1usize, 0usize, 1.0), (0, 0, 2.0), (1, 1, 2.0), (0, 1, 1.0)];
     let b = [(0usize, 3.0), (1, 3.0)];
     let x = solve_real(2, &entries, &b).expect("solve");
     assert_eq!(x, vec![1.0, 1.0]);
@@ -157,5 +150,8 @@ fn solve_cplx_accumulates_duplicate_rhs_entries() {
     solver.insert_cplx_b(&(0, ComplexNumeric::new(0.0, 1.0)));
     solver.insert_cplx_b(&(1, ComplexNumeric::new(3.0, 0.0)));
     let x = solver.solve_cplx().expect("solve").to_vec();
-    assert_eq!(x, vec![ComplexNumeric::new(1.0, 0.0), ComplexNumeric::new(1.0, 0.0)]);
+    assert_eq!(
+        x,
+        vec![ComplexNumeric::new(1.0, 0.0), ComplexNumeric::new(1.0, 0.0)]
+    );
 }

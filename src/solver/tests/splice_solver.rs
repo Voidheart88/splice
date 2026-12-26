@@ -1,6 +1,7 @@
 use crate::solver::splice_solver::symbolic::SymbolicAnalysis;
 use crate::solver::{
-    Solver, SpliceSolver, tests::{generate_solvable_system, ill_conditioned_system},
+    Solver, SpliceSolver,
+    tests::{generate_solvable_system, ill_conditioned_system},
 };
 use crate::spot::*;
 
@@ -1003,9 +1004,7 @@ fn refinement_improves_an_ill_conditioned_solve() {
 #[test]
 fn test_splice_solver_clear_values_and_reset() {
     let mut solver = SpliceSolver::new(2).expect("construction");
-    solver
-        .try_init(vec![(0, 0), (1, 1)], vec![])
-        .expect("init");
+    solver.try_init(vec![(0, 0), (1, 1)], vec![]).expect("init");
     solver.insert_a(&(0, 0, 1.0));
     solver.insert_a(&(1, 1, 1.0));
     solver.insert_b(&(0, 1.0));

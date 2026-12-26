@@ -51,13 +51,13 @@ fn channel_current_is_exact() {
     let overdrive = v_gs_eff - vto_eff;
 
     let v_ds_eff = 0.3; // triode
-    let i_base = beta * (overdrive * v_ds_eff - v_ds_eff * v_ds_eff / 2.0);
+    let i_base = beta * f64::mul_add(overdrive, v_ds_eff, -(v_ds_eff * v_ds_eff / 2.0));
     let clm = lambda.mul_add(v_ds_eff, 1.0);
     let got = jfet.channel_current_with_conductances(v_gs_eff, v_ds_eff, beta, lambda, vto_eff);
     assert_close(got.0, i_base * clm, "triode i");
     assert_close(
         got.1,
-        (i_base * lambda + beta * (overdrive - v_ds_eff) * clm).max(1e-12),
+        f64::mul_add(beta * (overdrive - v_ds_eff), clm, i_base * lambda).max(1e-12),
         "triode g_ds",
     );
     assert_close(got.2, beta * v_ds_eff * clm, "triode g_m");
@@ -134,9 +134,9 @@ fn pairs_from_assembles_exactly() {
         i_gate_s: 2e-9,
         g_gate_s: 2e-8,
     };
-    let ieq_channel = 1e-3 - 2e-4 * 0.2 - 3e-4 * 0.5;
-    let ieq_gate_d = 1e-9 - 1e-8 * -0.3;
-    let ieq_gate_s = 2e-9 - 2e-8 * 0.5;
+    let ieq_channel = 3e-4f64.mul_add(-0.5, 2e-4f64.mul_add(-0.2, 1e-3));
+    let ieq_gate_d = 1e-8f64.mul_add(0.3, 1e-9);
+    let ieq_gate_s = 2e-8f64.mul_add(-0.5, 2e-9);
     let expected = [
         (1, ieq_gate_d - ieq_channel),
         (0, -ieq_gate_d - ieq_gate_s),

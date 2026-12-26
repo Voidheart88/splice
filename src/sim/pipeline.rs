@@ -83,4 +83,3 @@ fn run_sim_pipeline<T: Solver + 'static>(
     let output = SolverOutput::from_results(results);
     Ok(vec![output])
 }
-

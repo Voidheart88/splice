@@ -169,12 +169,14 @@ impl Bjt1Bundle {
         if let Some(params) = &self.ac_mode {
             return self.ac_triples(params);
         }
-        self.nonlinear_stamps(x_vec, UT, &CompanionCoeffs::dc(), x_vec).0
+        self.nonlinear_stamps(x_vec, UT, &CompanionCoeffs::dc(), x_vec)
+            .0
     }
 
     /// Returns the Newton-Raphson RHS companion currents (Gummel-Poon).
     pub fn pairs(&self, x_vec: &[Numeric]) -> Pairs<Numeric, 3> {
-        self.nonlinear_stamps(x_vec, UT, &CompanionCoeffs::dc(), x_vec).1
+        self.nonlinear_stamps(x_vec, UT, &CompanionCoeffs::dc(), x_vec)
+            .1
     }
 
     /// Returns the indices for the triples representing matrix A.

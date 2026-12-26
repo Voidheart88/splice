@@ -6,7 +6,7 @@ use crate::frontends::spice::SpiceFrontend;
 use crate::models::model_kind::ModelKind;
 use crate::models::{
     Bjt0Bundle, CapacitorBundle, DiodeBundle, Element, InductorBundle, ResistorBundle, Unit,
-    Variable, VSourceBundle,
+    VSourceBundle, Variable,
 };
 use crate::sim::{PreparedSimulation, Simulator, SimulatorError};
 use crate::solver::FaerSolver;
@@ -112,8 +112,7 @@ fn test_validate_model_kind_rejects_missing_reactive() {
 
     // And: the correct classification is accepted
     assert!(
-        Simulator::<FaerSolver>::validate_model_kind(&capacitor, ModelKind::LinearReactive)
-            .is_ok()
+        Simulator::<FaerSolver>::validate_model_kind(&capacitor, ModelKind::LinearReactive).is_ok()
     );
 }
 
@@ -131,7 +130,8 @@ fn test_validate_model_kind_rejects_missing_reactive() {
 #[test]
 fn test_resolution_fills_kinds() {
     // Given: a mixed netlist
-    let code = "V1 1 0 1\nR1 1 2 1k\nC1 2 0 1u\nD1 2 0 DM\n.model DM D (IS=1e-14)\n.ac dec 1 10 100\n";
+    let code =
+        "V1 1 0 1\nR1 1 2 1k\nC1 2 0 1u\nD1 2 0 DM\n.model DM D (IS=1e-14)\n.ac dec 1 10 100\n";
     let simulation = SpiceFrontend::parse_spice_code(code).expect("parse");
 
     // When: the simulator is built

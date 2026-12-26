@@ -56,5 +56,8 @@ fn damping_starts_at_zero_and_grows() {
     assert_eq!(damping(0), 0.0);
     assert_eq!(damping(1), DAMPING_INITIAL);
     assert_eq!(damping(2), DAMPING_INITIAL * DAMPING_FACTOR);
-    assert!(damping(3) > damping(2), "damping grows with the retry count");
+    assert!(
+        damping(3) > damping(2),
+        "damping grows with the retry count"
+    );
 }

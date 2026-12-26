@@ -1,9 +1,9 @@
-pub(crate) mod frontend_utils;
-pub(crate) mod kicad;
-pub(crate) mod ngspice;
+pub mod frontend_utils;
+pub mod kicad;
+pub mod ngspice;
 pub mod serde;
-pub(crate) mod spice;
-pub(crate) mod spice_parser_helpers;
+pub mod spice;
+pub mod spice_parser_helpers;
 
 pub use frontend_utils::validate_unique_elements;
 
@@ -19,8 +19,8 @@ use crate::cli::Cli;
 use crate::cli::CliError::NoPathGiven;
 use crate::error::SpliceError;
 use crate::frontends::spice::{ModelParams, SubCircuit};
-use crate::models::*;
 use crate::models::variable_utils::VariableBuilder;
+use crate::models::*;
 use crate::sim::commands::SimulationCommand;
 use crate::sim::options::SimulationOption;
 use crate::solver::Solvers;
@@ -286,7 +286,7 @@ impl TryFrom<&Cli> for Box<dyn Frontend> {
 ///
 /// * `Some(Variable)` - If `inp` is not "0" (The Reference-Node), returns the found or newly created variable.
 /// * `None` - If `inp` is "0" (The Reference-Node), returns `None` because the Variable isnt needed.
-pub(crate) fn get_variable(
+pub fn get_variable(
     inp: &str,
     unit: Unit,
     variables: &mut Vec<Variable>,

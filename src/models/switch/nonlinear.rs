@@ -4,10 +4,10 @@
 //! so it depends on the solution and is evaluated per Newton iteration.
 
 use super::{CswBundle, SwBundle};
-use crate::models::terminal_utils::match_two_terminal;
-use crate::models::triples::Triples;
 use crate::models::pairs::Pairs;
+use crate::models::terminal_utils::match_two_terminal;
 use crate::models::triples::StampIndices;
+use crate::models::triples::Triples;
 use crate::sim::integration::CompanionCoeffs;
 use crate::spot::*;
 use num::Zero;

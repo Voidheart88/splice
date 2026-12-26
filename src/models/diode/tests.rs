@@ -575,8 +575,7 @@ fn test_capacitance_companion_only_in_transient() {
 
     // When: the stamps are built in TRAN and in DC
     let (tran_triples, tran_pairs) = diode.nonlinear_stamps(&x, UT, &coeffs, &previous);
-    let (dc_triples, dc_pairs) =
-        diode.nonlinear_stamps(&x, UT, &CompanionCoeffs::dc(), &previous);
+    let (dc_triples, dc_pairs) = diode.nonlinear_stamps(&x, UT, &CompanionCoeffs::dc(), &previous);
 
     // Then: TRAN adds the C/dt companion, DC adds nothing
     assert_eq!(tran_triples.len(), dc_triples.len() + 4, "C/dt triples");
@@ -584,8 +583,7 @@ fn test_capacitance_companion_only_in_transient() {
 
     let capacitance = total_capacitance(x[0] - x[1], diode.options(), UT);
     let g = coeffs.capacitor_conductance(capacitance);
-    let i_hist =
-        coeffs.capacitor_history_current(capacitance, &[previous[0] - previous[1]], 0.0);
+    let i_hist = coeffs.capacitor_history_current(capacitance, &[previous[0] - previous[1]], 0.0);
     let entries = tran_triples.as_slice();
     assert!(
         entries.contains(&(0, 0, g)) && entries.contains(&(1, 1, g)),
@@ -628,8 +626,7 @@ fn test_pnjlim_engages_on_large_junction_step() {
 
     // When: evaluated unlimited (previous == x) and limited (previous 0.6 V)
     let unlimited = diode.nonlinear_stamps(&x, crate::spot::UT, &coeffs, &x);
-    let limited =
-        diode.nonlinear_stamps(&x, crate::spot::UT, &coeffs, &[0.6, 0.0]);
+    let limited = diode.nonlinear_stamps(&x, crate::spot::UT, &coeffs, &[0.6, 0.0]);
 
     // Then: the limited Jacobian and current differ
     assert_ne!(unlimited.0.as_slice(), limited.0.as_slice());
@@ -665,9 +662,12 @@ fn test_junction_capacitance_regions() {
     let vt = 0.02585;
 
     let reverse: f64 = -0.7;
-    let expected = 2e-12 / (1.0 - reverse / 0.7).powf(0.5);
+    let expected = 2e-12 / (1.0 - reverse / 0.7).sqrt();
     let got = total_capacitance(reverse, &options, vt);
-    assert!((got - expected).abs() < expected * 1e-12, "{got} vs {expected}");
+    assert!(
+        (got - expected).abs() < expected * 1e-12,
+        "{got} vs {expected}"
+    );
 
     let forward = 0.5;
     let fc: f64 = 0.5;
@@ -676,14 +676,20 @@ fn test_junction_capacitance_regions() {
     let v_ratio = forward / 0.7;
     let expected = cjo_fc * 0.5f64.mul_add(-v_ratio, fc_factor * (1.0 + 0.5));
     let got = total_capacitance(forward, &options, vt);
-    assert!((got - expected).abs() < expected * 1e-12, "{got} vs {expected}");
+    assert!(
+        (got - expected).abs() < expected * 1e-12,
+        "{got} vs {expected}"
+    );
 
     // v_ratio == FC exactly: the linearized region applies (strict <).
     let at_fc = 0.35;
     let v_ratio = at_fc / 0.7;
     let expected = cjo_fc * 0.5f64.mul_add(-v_ratio, fc_factor * (1.0 + 0.5));
     let got = total_capacitance(at_fc, &options, vt);
-    assert!((got - expected).abs() < expected * 1e-12, "{got} vs {expected}");
+    assert!(
+        (got - expected).abs() < expected * 1e-12,
+        "{got} vs {expected}"
+    );
 }
 
 /// Diffusion capacitance matches TT * dI/dV
@@ -715,7 +721,10 @@ fn test_diffusion_capacitance() {
     let v: f64 = 0.02;
     let expected = 1e-8 * (1e-14 * (v / (2.0 * vt)).exp()) / (2.0 * vt);
     let got = total_capacitance(v, &options, vt);
-    assert!((got - expected).abs() < expected * 1e-12, "{got} vs {expected}");
+    assert!(
+        (got - expected).abs() < expected * 1e-12,
+        "{got} vs {expected}"
+    );
 
     assert_eq!(total_capacitance(0.0, &options, vt), 0.0);
     assert_eq!(total_capacitance(-0.2, &options, vt), 0.0);
@@ -825,12 +834,18 @@ fn test_indices_and_ac_params_exact() {
     let temp = 300.0;
     let vt = KB * temp / ELE_CHRG;
     let v: f64 = 0.3;
-    let i_d = options.is * ((v / (options.n * vt)).exp() - 1.0);
+    let i_d = options.is * (v / (options.n * vt)).exp_m1();
     let expected_g = i_d / vt;
     let expected_c = options.cjo / (1.0 - v / options.vj).powf(options.m);
     let (g, c) = diode.ac_params(v, temp);
-    assert!((g - expected_g).abs() < expected_g * 1e-12, "g: {g} vs {expected_g}");
-    assert!((c - expected_c).abs() < expected_c * 1e-12, "c: {c} vs {expected_c}");
+    assert!(
+        (g - expected_g).abs() < expected_g * 1e-12,
+        "g: {g} vs {expected_g}"
+    );
+    assert!(
+        (c - expected_c).abs() < expected_c * 1e-12,
+        "c: {c} vs {expected_c}"
+    );
 }
 
 /// Is-temperature factor is exact
@@ -856,9 +871,12 @@ fn test_is_temperature_factor() {
     let tnom = 300.0;
     let t_ratio = temp / tnom;
     let vt = KB * temp / ELE_CHRG;
-    let expected = (((t_ratio - 1.0) * 1.11 / (2.0 * vt)) + (3.0 / 2.0) * t_ratio.ln()).exp();
+    let expected = f64::mul_add(3.0 / 2.0, t_ratio.ln(), (t_ratio - 1.0) * 1.11 / (2.0 * vt)).exp();
     let got = is_temperature_factor(temp, 2.0, 1.11, 3.0, tnom);
-    assert!((got - expected).abs() < expected * 1e-12, "{got} vs {expected}");
+    assert!(
+        (got - expected).abs() < expected * 1e-12,
+        "{got} vs {expected}"
+    );
 }
 
 /// [SerdeDiode] processing creates a diode with both terminals

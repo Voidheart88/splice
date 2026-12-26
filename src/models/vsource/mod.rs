@@ -4,7 +4,7 @@
 /// The stamps are grouped by contribution in [`constant`] - a voltage source
 /// has no reactive or nonlinear part.
 pub mod serde;
-pub(crate) mod spice;
+pub mod spice;
 
 mod constant;
 

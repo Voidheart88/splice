@@ -2,8 +2,8 @@
 ///
 /// The stamps are grouped by contribution: [`constant`] holds the MNA
 /// structure and the AC excitation, [`reactive`] the pulse waveform.
-pub(crate) mod serde;
-pub(crate) mod spice;
+pub mod serde;
+pub mod spice;
 
 mod constant;
 mod reactive;
@@ -91,16 +91,10 @@ impl VSourcePulseBundle {
         self.node1.as_ref().map(|v| v.idx())
     }
 
-
     /// Returns the AC value for small-signal analysis.
     pub const fn ac_value(&self) -> Option<Numeric> {
         self.ac_value
     }
-
-
-
-
-
 }
 
 impl VSourcePulseBuilder {

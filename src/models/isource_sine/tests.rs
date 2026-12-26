@@ -146,10 +146,19 @@ fn test_isource_sin_pairs_at_time_exact() {
         .frequency(10.0)
         .phase(90.0)
         .build();
-    let expected = 1.0 + 2.0 * (2.0 * std::f64::consts::PI * 10.0 * 0.1 + std::f64::consts::FRAC_PI_2).sin();
+    let expected = 2.0f64.mul_add(
+        (2.0 * std::f64::consts::PI * 10.0)
+            .mul_add(0.1, std::f64::consts::FRAC_PI_2)
+            .sin(),
+        1.0,
+    );
     let got = isource.pairs_at_time(Some(&0.1));
     assert_eq!(got.as_slice()[0].0, 0);
-    assert!((got.as_slice()[0].1 - (-expected)).abs() < 1e-12, "{} vs {expected}", got.as_slice()[0].1);
+    assert!(
+        (got.as_slice()[0].1 - (-expected)).abs() < 1e-12,
+        "{} vs {expected}",
+        got.as_slice()[0].1
+    );
     assert!((got.as_slice()[1].1 - expected).abs() < 1e-12);
 }
 
@@ -174,7 +183,10 @@ fn test_isource_sin_single_node_signs() {
         .build();
     assert_eq!(source.pairs().as_slice(), &[(0, -5.0)]);
     source.ac_value = Some(3.0);
-    assert_eq!(source.ac_pairs().as_slice()[0], (0, num::Complex::new(-3.0, 0.0)));
+    assert_eq!(
+        source.ac_pairs().as_slice()[0],
+        (0, num::Complex::new(-3.0, 0.0))
+    );
 }
 
 /// [ISourceSinBundle] pairs_at_time single-node arm keeps the KCL sign
@@ -197,9 +209,12 @@ fn test_isource_sin_pairs_at_time_single_node() {
         .frequency(10.0)
         .phase(90.0)
         .build();
-    let expected = 1.0
-        + 2.0
-            * (2.0 * std::f64::consts::PI * 10.0 * 0.1 + std::f64::consts::FRAC_PI_2).sin();
+    let expected = 2.0f64.mul_add(
+        (2.0 * std::f64::consts::PI * 10.0)
+            .mul_add(0.1, std::f64::consts::FRAC_PI_2)
+            .sin(),
+        1.0,
+    );
     let got = single.pairs_at_time(Some(&0.1));
     assert_eq!(got.as_slice()[0].0, 0);
     assert!((got.as_slice()[0].1 - (-expected)).abs() < 1e-12);

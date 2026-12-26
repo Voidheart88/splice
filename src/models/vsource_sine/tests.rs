@@ -202,10 +202,7 @@ fn test_vsource_sin_stamps_and_accessors() {
     let ac = source.ac_triples();
     assert_eq!(ac.as_slice()[2].2.re, -1.0);
     assert_eq!(ac.as_slice()[3].2.re, -1.0);
-    assert_eq!(
-        source.ac_pairs().as_slice(),
-        &[(4, Complex::new(2.0, 0.0))]
-    );
+    assert_eq!(source.ac_pairs().as_slice(), &[(4, Complex::new(2.0, 0.0))]);
 
     source.set_voltage(7.5);
     assert_eq!(source.pairs(None).as_slice()[0].1, 7.5);

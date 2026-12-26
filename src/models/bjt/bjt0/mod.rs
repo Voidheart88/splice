@@ -215,9 +215,8 @@ impl BjtCompanion {
         ];
 
         // Chain rule for the node voltages: v_be = Vb - Ve, v_bc = Vb - Vc.
-        let g: [[Numeric; 3]; 3] = std::array::from_fn(|row| {
-            [d_be[row] + d_bc[row], -d_bc[row], -d_be[row]]
-        });
+        let g: [[Numeric; 3]; 3] =
+            std::array::from_fn(|row| [d_be[row] + d_bc[row], -d_bc[row], -d_be[row]]);
         // Ieq = I - G·v, with G·v = d_be·v_be + d_bc·v_bc per row.
         let ieq = std::array::from_fn(|row| {
             (-d_bc[row]).mul_add(v_bc, (-d_be[row]).mul_add(v_be, current[row]))
@@ -325,9 +324,6 @@ impl Bjt0Bundle {
     pub fn name(&self) -> Arc<str> {
         self.name.clone()
     }
-
-
-
 
     /// Returns the model name if a `.model` directive was found
     pub const fn model_name(&self) -> Option<&Arc<str>> {
@@ -468,14 +464,6 @@ impl Bjt0Bundle {
             }
         }
     }
-
-
-
-
-
-
-
-
 
     pub fn b_idx(&self) -> Option<usize> {
         self.base.as_ref().map(|v| v.idx())

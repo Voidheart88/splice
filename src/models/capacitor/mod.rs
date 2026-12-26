@@ -4,7 +4,7 @@
 /// The stamps are grouped by contribution in [`reactive`] - a capacitor has no
 /// constant or nonlinear part.
 pub mod serde;
-pub(crate) mod spice;
+pub mod spice;
 
 mod reactive;
 

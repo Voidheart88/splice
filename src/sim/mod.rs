@@ -77,13 +77,13 @@
 //! - [`docs/integration.md`](../../docs/integration.md) - Integration method comparison
 //! - [`crate::models`] - Circuit element definitions
 
-pub(crate) mod commands;
+pub mod commands;
 // `pub` (not `pub(crate)`): the external benchmarks build
 // `SimulationOption`/`IntegrationMethodEnum` through this module
 // (documented in docs/notes/architecture.md, Tier 2).
 pub mod integration;
-pub(crate) mod newton_armijo;
-pub(crate) mod newton_profiling;
+pub mod newton_armijo;
+pub mod newton_profiling;
 // `pub`: re-exported at `sim::SimulationOption` for the public API and
 // the external benchmarks.
 pub mod options;
@@ -94,7 +94,7 @@ pub mod preparation;
 pub mod simulation_result;
 
 mod ac;
-pub(crate) mod autotune;
+pub mod autotune;
 mod dc;
 mod op;
 mod tran;
@@ -263,7 +263,7 @@ impl<SO: Solver> Simulator<SO> {
 
         // Profiling: report Newton-Raphson statistics when requested
         #[cfg(feature = "profiling")]
-        if std::env::var("SPLICE_PROFILE_NEWTON").is_ok() { // FIXME: Since its behind a feature Gate, the env is redundant
+        if std::env::var("SPLICE_PROFILE_NEWTON").is_ok() {
             let profile = get_profile();
             if profile.iterations > 0 {
                 profile.print_report("Nonlinear OP Analysis");
@@ -295,18 +295,20 @@ impl<SO: Solver> Simulator<SO> {
 
         while attempts < GMIN_STEP_BUDGET {
             attempts += 1;
-            if let Some(solution) = self.gmin_attempt(armijo, &x, next) {
-                x = solution;
-                last_good = next;
-                log::info!("gmin stepping: gmin={next:e} converged");
-                if next <= target { break; }
-                step = GMIN_STEP_FACTOR;
-                next = (next / step).max(target);
-            } else {
+            let Some(solution) = self.gmin_attempt(armijo, &x, next) else {
                 step *= 2.0;
                 next = (last_good / step).max(target);
                 log::info!("gmin stepping: gmin={next:e} retry (step factor {step})");
+                continue;
+            };
+            x = solution;
+            last_good = next;
+            log::info!("gmin stepping: gmin={next:e} converged");
+            if next <= target {
+                break;
             }
+            step = GMIN_STEP_FACTOR;
+            next = (next / step).max(target);
         }
         self.settings.gmin = target;
 
@@ -469,20 +471,12 @@ impl<SO: Solver> Simulator<SO> {
     /// [`Self::stamp_ac_reactive`], so the base is assembled once per sweep.
     pub(crate) fn assemble_ac_into(&self, system: &mut LinearSystem) {
         system.reset(self.vars.len());
-        self.stamp_triples(
-            system,
-            Element::get_ac_constant_triples,
-            |sys, t| {
-                sys.stamp_cplx_a(t);
-            },
-        );
-        self.stamp_pairs(
-            system,
-            Element::get_ac_pairs,
-            |sys, p| {
-                sys.stamp_cplx_b(p);
-            },
-        );
+        self.stamp_triples(system, Element::get_ac_constant_triples, |sys, t| {
+            sys.stamp_cplx_a(t);
+        });
+        self.stamp_pairs(system, Element::get_ac_pairs, |sys, p| {
+            sys.stamp_cplx_b(p);
+        });
     }
 
     /// Stamp the reactive AC entries of one frequency on top of the base.
@@ -902,7 +896,7 @@ const fn get_vsource_value(element: &mut Element) -> Option<Numeric> {
 /// Small-signal parameters extracted from nonlinear devices
 /// Uses index-based lookup instead of string-keyed HashMap for better performance.
 /// The index corresponds to the element's position in the simulator's elements vector.
-pub(crate) struct SmallSignalParams {
+pub struct SmallSignalParams {
     pub(crate) diode_g: Vec<Numeric>,
     pub(crate) diode_c: Vec<Numeric>, // Junction + diffusion capacitance
     pub(crate) bjt_params: Vec<BJTACParams>,
@@ -978,4 +972,4 @@ impl Default for SmallSignalParams {
 }
 
 #[cfg(test)]
-pub(crate) mod tests;
+pub mod tests;

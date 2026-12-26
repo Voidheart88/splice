@@ -4,7 +4,7 @@
 //! sweep; the terminal capacitances are stamped per frequency as
 //! susceptances ([`Mos0Bundle::ac_reactive_triples`]).
 
-use super::{MOSFETACParams, Mos0Bundle, MAX_MOS_TRIPLES};
+use super::{MAX_MOS_TRIPLES, MOSFETACParams, Mos0Bundle};
 use crate::models::*;
 use crate::spot::NUMERIC_PI;
 use num::Complex;

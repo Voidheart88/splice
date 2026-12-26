@@ -1,6 +1,6 @@
 /// The `ISourceStep` Module. This module encapsulates everything regarding a step current source bundle.
-pub(crate) mod serde;
-pub(crate) mod spice;
+pub mod serde;
+pub mod spice;
 
 mod constant;
 mod reactive;
@@ -57,9 +57,6 @@ impl ISourceStepBundle {
     pub fn name(&self) -> Arc<str> {
         self.name.clone()
     }
-
-
-
 }
 
 #[cfg(test)]

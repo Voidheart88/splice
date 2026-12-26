@@ -104,9 +104,11 @@ pub fn analyze(n: usize, columns: &[Vec<usize>], btf: &Btf, orderings: &[Vec<usi
     // exactly the one of k+1 plus the first row k+1. Tiny BTF blocks are
     // always one dense panel (their dense LU is cheapest as a block).
     let mut block_end = vec![n; n];
-    btf.blocks
-        .iter()
-        .for_each(|&(start, end)| block_end[start..end].iter_mut().for_each(|value| *value = end));
+    btf.blocks.iter().for_each(|&(start, end)| {
+        block_end[start..end]
+            .iter_mut()
+            .for_each(|value| *value = end)
+    });
     let mut supernodes = Vec::new();
     let mut start = 0;
     while start < n {

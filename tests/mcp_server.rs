@@ -45,7 +45,8 @@ fn run_session(requests: &[Value]) -> Vec<Value> {
 ///
 /// **Characterization**
 /// - Spawns the real binary and speaks JSON-RPC over stdio; checks four
-/// - responses (none for the notification), the server name and a CSV slice.
+///   responses (none for the notification), the server name and a CSV slice.
+///
 /// Tags: [contract,mcp,integration]
 #[test]
 fn mcp_stdio_session_round_trip() {

@@ -1,6 +1,6 @@
 /// The `ISourcePulse` Module. This module encapsulates everything regarding a pulse current source bundle.
-pub(crate) mod serde;
-pub(crate) mod spice;
+pub mod serde;
+pub mod spice;
 
 mod constant;
 mod reactive;
@@ -127,10 +127,7 @@ impl ISourcePulseBuilder {
     }
 }
 
-impl ISourcePulseBundle {
-
-
-}
+impl ISourcePulseBundle {}
 
 #[cfg(test)]
 mod tests;

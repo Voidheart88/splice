@@ -4,8 +4,8 @@
 /// The stamps are grouped by contribution: [`nonlinear`] holds the
 /// solution-dependent junction stamps, [`reactive`] the frequency-dependent
 /// small-signal capacitance.
-pub(crate) mod serde;
-pub(crate) mod spice;
+pub mod serde;
+pub mod spice;
 
 mod nonlinear;
 mod reactive;
@@ -260,7 +260,7 @@ impl DiodeBundle {
 /// with `Vt(T) = k·T/q`. At the 27 C SPICE default temperature the factor is
 /// exactly 1; below the nominal temperature it shrinks (e.g. ~0.334 at 20 C
 /// for the default `N=1, EG=1.11, XTI=3` - parameters are specified at 27 C).
-pub(crate) fn is_temperature_factor(
+pub fn is_temperature_factor(
     temp: Numeric,
     n: Numeric,
     eg: Numeric,
@@ -281,7 +281,7 @@ pub(crate) fn is_temperature_factor(
 /// `CJO` are rescaled from the nominal temperature `tnom` to the analysis
 /// temperature `temp`, using a temperature-dependent silicon bandgap.
 /// Returns the scaled `(vj, cjo)`.
-pub(crate) fn junction_temperature_scaling(
+pub fn junction_temperature_scaling(
     temp: Numeric,
     vj: Numeric,
     cjo: Numeric,

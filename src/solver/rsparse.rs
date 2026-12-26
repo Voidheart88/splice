@@ -529,7 +529,6 @@ impl RSparseSolver {
     pub fn sprs(&self) -> &Sprs<Numeric> {
         &self.sprs
     }
-
 }
 
 #[cfg(test)]

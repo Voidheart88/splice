@@ -9,7 +9,11 @@ fn statement_kind(directive: Pair<Rule>) -> Rule {
     let statement = directive.into_inner().next().expect("directive content");
     let kind = statement.as_rule();
     if matches!(kind, Rule::ELEMENT | Rule::COMMAND) {
-        statement.into_inner().next().expect("statement kind").as_rule()
+        statement
+            .into_inner()
+            .next()
+            .expect("statement kind")
+            .as_rule()
     } else {
         kind
     }
@@ -271,7 +275,10 @@ fn process_with_suffix2() {
 /// Tags: [contract,frontend]
 #[test]
 fn process_node() {
-    assert_eq!(parse_kinds("R1 INPUT OUTPUT 10e3"), vec![Rule::ELE_RESISTOR]);
+    assert_eq!(
+        parse_kinds("R1 INPUT OUTPUT 10e3"),
+        vec![Rule::ELE_RESISTOR]
+    );
 }
 
 /// Test parsing multiple SPICE statements on separate lines
@@ -355,7 +362,10 @@ fn process_diode_regression1() {
 /// Tags: [contract,frontend]
 #[test]
 fn process_include() {
-    assert_eq!(parse_kinds(".include included.cir"), vec![Rule::CMD_INCLUDE]);
+    assert_eq!(
+        parse_kinds(".include included.cir"),
+        vec![Rule::CMD_INCLUDE]
+    );
 }
 
 /// Test parsing voltage source with AC parameter

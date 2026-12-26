@@ -2,8 +2,7 @@
 
 use std::sync::Arc;
 
-use crate::api::{Element, SimOptions, Schematic, SimResults, simulate};
-use crate::models::resistor::ResistorBundle;
+use crate::api::SimResults;
 use crate::models::{Unit, Variable};
 
 /// [API] `is_current_var` matches `I(...)`, `i(...)`, and `#branch` patterns
@@ -137,8 +136,11 @@ R1 in 0 1k
 .op
 "#;
     let mut sim = crate::frontends::create_simulation_from_spice(netlist).expect("parse");
-    sim.options.push(crate::sim::options::SimulationOption::Out(vec![Arc::from("in")]));
-    
+    sim.options
+        .push(crate::sim::options::SimulationOption::Out(vec![Arc::from(
+            "in",
+        )]));
+
     let prepared = PreparedSimulation::try_from(sim).expect("prepare");
     let mut simulator: Simulator<FaerSolver> = Simulator::try_from(prepared).expect("conversion");
     let results = simulator.run().expect("simulate");
@@ -150,14 +152,8 @@ R1 in 0 1k
     // Then: the requested node is available
     // The mutant that deletes `!` would add Out([]) when output_nodes is empty,
     // which changes behavior. This test ensures output_nodes actually works.
-    assert!(
-        v_in.is_some(),
-        "output node 'in' should be in results"
-    );
-    assert!(
-        (v_in.unwrap() - 5.0).abs() < 0.1,
-        "V(in) should be ~5V"
-    );
+    assert!(v_in.is_some(), "output node 'in' should be in results");
+    assert!((v_in.unwrap() - 5.0).abs() < 0.1, "V(in) should be ~5V");
 }
 
 /// [API] `simulate()` does not add empty output_nodes
@@ -177,7 +173,7 @@ R1 in 0 1k
 "#;
     let sim = crate::frontends::create_simulation_from_spice(netlist).expect("parse");
     // Note: NOT adding SimulationOption::Out
-    
+
     let prepared = PreparedSimulation::try_from(sim).expect("prepare");
     let mut simulator: Simulator<FaerSolver> = Simulator::try_from(prepared).expect("conversion");
     let results = simulator.run().expect("simulate");

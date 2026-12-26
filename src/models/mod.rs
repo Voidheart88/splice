@@ -142,7 +142,7 @@ pub mod summer;
 pub mod switch;
 pub mod terminal_utils;
 pub mod triples;
-pub(crate) mod variable_utils;
+pub mod variable_utils;
 pub mod vsource;
 pub mod vsource_pulse;
 pub mod vsource_sine;
@@ -158,6 +158,8 @@ use crate::sim::integration::CompanionCoeffs;
 use crate::spot::*;
 use serde::Serialize;
 
+pub use self::bjt::Bjt0Bundle;
+pub use self::bjt::Bjt1Bundle;
 pub use self::capacitor::CapacitorBundle;
 pub use self::controlled_sources::{CCCSBundle, CCVSBundle, VCCSBundle, VCVSBundle};
 pub use self::coupled_inductors::CoupledInductorsBundle;
@@ -170,20 +172,18 @@ pub use self::isource::ISourceBundle;
 pub use self::isource_pulse::ISourcePulseBundle;
 pub use self::isource_sine::ISourceSinBundle;
 pub use self::isource_step::ISourceStepBundle;
+pub use self::jfet::Jfet0Bundle;
+pub use self::model_kind::ModelKind;
 pub use self::mosfet::Mos0Bundle;
 pub use self::pairs::Pairs;
-pub use self::model_kind::ModelKind;
 pub use self::resistor::ResistorBundle;
 pub use self::summer::SummerBundle;
+pub use self::switch::{CswBundle, SwBundle};
 pub use self::triples::{StampIndices, Triples};
 pub use self::vsource::VSourceBundle;
 pub use self::vsource_pulse::VSourcePulseBundle;
 pub use self::vsource_sine::VSourceSinBundle;
 pub use self::vsource_step::VSourceStepBundle;
-pub use self::bjt::Bjt0Bundle;
-pub use self::bjt::Bjt1Bundle;
-pub use self::jfet::Jfet0Bundle;
-pub use self::switch::{CswBundle, SwBundle};
 
 /// An Enum representing the Unit of the Value - Necessary for parsing and display.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize)]
@@ -328,14 +328,11 @@ impl Element {
             | Self::ISourceStep(_)
             | Self::ISourcePulse(_) => ModelKind::LinearReactive,
             // Stamps that depend on the solution.
-            | Self::Bjt1(_)
-            | Self::Sw(_)
-            | Self::Csw(_) => ModelKind::Nonlinear,
+            Self::Bjt1(_) | Self::Sw(_) | Self::Csw(_) => ModelKind::Nonlinear,
             // Solution-dependent and frequency-dependent (junction capacitance).
-            Self::Bjt0(_)
-            | Self::Mos0(_)
-            | Self::Jfet0(_)
-            | Self::Diode(_) => ModelKind::NonlinearReactive,
+            Self::Bjt0(_) | Self::Mos0(_) | Self::Jfet0(_) | Self::Diode(_) => {
+                ModelKind::NonlinearReactive
+            }
         }
     }
 }
@@ -349,7 +346,7 @@ const EXP_ARG_LIMIT: Numeric = 40.0;
 /// A flat clamp would remove the gradient exactly when a junction is driven
 /// hard forward, stalling Newton; the linear extension stays continuous and
 /// monotonic with a finite derivative.
-pub(crate) fn limited_exp_with_derivative(arg: Numeric) -> (Numeric, Numeric) {
+pub fn limited_exp_with_derivative(arg: Numeric) -> (Numeric, Numeric) {
     if arg > EXP_ARG_LIMIT {
         let e = Numeric::exp(EXP_ARG_LIMIT);
         (e.mul_add(arg - EXP_ARG_LIMIT, e), e)
@@ -360,7 +357,7 @@ pub(crate) fn limited_exp_with_derivative(arg: Numeric) -> (Numeric, Numeric) {
 }
 
 /// Junction exponential with linear extension beyond [`EXP_ARG_LIMIT`].
-pub(crate) fn limited_exp(arg: Numeric) -> Numeric {
+pub fn limited_exp(arg: Numeric) -> Numeric {
     limited_exp_with_derivative(arg).0
 }
 
@@ -375,7 +372,7 @@ pub(crate) fn limited_exp(arg: Numeric) -> Numeric {
 /// - `vt·ln(v_new/vt)` when starting from a non-positive voltage,
 ///
 /// with `vcrit = vt·ln(vt/(√2·is))` the junction's critical voltage.
-pub(crate) fn pnjlim(v_new: Numeric, v_old: Numeric, vt: Numeric, is: Numeric) -> Numeric {
+pub fn pnjlim(v_new: Numeric, v_old: Numeric, vt: Numeric, is: Numeric) -> Numeric {
     let sqrt_two = Numeric::from(2.0).sqrt();
     let vcrit = vt * (vt / (sqrt_two * is)).ln();
     if v_new <= vcrit || (v_new - v_old).abs() <= Numeric::from(2.0) * vt {
@@ -474,7 +471,7 @@ macro_rules! element_dispatch {
 /// Both parts come from a single model evaluation, so work shared between the
 /// Jacobian and the companion currents is done only once.
 #[derive(Debug, Clone, PartialEq)]
-pub(crate) struct Stamps {
+pub struct Stamps {
     triples: Triples<Numeric, MAX_STAMP_TRIPLES>,
     pairs: Pairs<Numeric, MAX_STAMP_PAIRS>,
 }
@@ -617,21 +614,21 @@ impl Element {
         previous: &[Numeric],
     ) -> Option<Stamps> {
         match self {
-            Self::Diode(ele) => {
-                Some(Stamps::new(ele.nonlinear_stamps(x_vec, vt, coeffs, previous)))
-            }
-            Self::Mos0(ele) => {
-                Some(Stamps::new(ele.nonlinear_stamps(x_vec, vt, coeffs, previous)))
-            }
-            Self::Bjt0(ele) => {
-                Some(Stamps::new(ele.nonlinear_stamps(x_vec, vt, coeffs, previous)))
-            }
-            Self::Bjt1(ele) => {
-                Some(Stamps::new(ele.nonlinear_stamps(x_vec, vt, coeffs, previous)))
-            }
-            Self::Jfet0(ele) => {
-                Some(Stamps::new(ele.nonlinear_stamps(x_vec, vt, coeffs, previous)))
-            }
+            Self::Diode(ele) => Some(Stamps::new(
+                ele.nonlinear_stamps(x_vec, vt, coeffs, previous),
+            )),
+            Self::Mos0(ele) => Some(Stamps::new(
+                ele.nonlinear_stamps(x_vec, vt, coeffs, previous),
+            )),
+            Self::Bjt0(ele) => Some(Stamps::new(
+                ele.nonlinear_stamps(x_vec, vt, coeffs, previous),
+            )),
+            Self::Bjt1(ele) => Some(Stamps::new(
+                ele.nonlinear_stamps(x_vec, vt, coeffs, previous),
+            )),
+            Self::Jfet0(ele) => Some(Stamps::new(
+                ele.nonlinear_stamps(x_vec, vt, coeffs, previous),
+            )),
             Self::Sw(ele) => Some(Stamps::new(ele.nonlinear_stamps(x_vec, coeffs, previous))),
             Self::Csw(ele) => Some(Stamps::new(ele.nonlinear_stamps(x_vec, coeffs, previous))),
             _ => None,

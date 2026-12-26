@@ -390,7 +390,9 @@ impl SimResults {
         let prefix_i_lower = format!("i({})", element);
         let branch_suffix = format!("{}#branch", element);
         let name = var.name();
-        name.starts_with(&prefix_i) || name.starts_with(&prefix_i_lower) || name.as_ref() == branch_suffix
+        name.starts_with(&prefix_i)
+            || name.starts_with(&prefix_i_lower)
+            || name.as_ref() == branch_suffix
     }
 
     /// Find an op result value matching a predicate on the variable name
@@ -598,7 +600,7 @@ pub fn simulate(schematic: &Schematic, options: &SimOptions) -> Result<SimResult
     let solver_type = selector.recommend_solver(vars);
 
     // Log solver selection for debugging
-    if std::env::var("SPLICE_DEBUG_SOLVER").is_ok() { // FIXME: This should be a feature, or thrown away, when its not in a hot loop, make it trace!()
+    if std::env::var("SPLICE_DEBUG_SOLVER").is_ok() {
         eprintln!("Solver selection: {} vars -> {}", vars, solver_type);
     }
 

@@ -58,15 +58,21 @@ fn frequencies_per_mode() {
 
     let dec = generate_frequencies(&AcSweep::new(2.0, 200.0, 2, ACMode::Dec));
     let expected_dec = [2.0, 20.0, 200.0];
-    dec.iter()
-        .zip(expected_dec.iter())
-        .for_each(|(got, want)| assert!((got - want).abs() < 1e-9 * want.max(1.0), "dec: {got} vs {want}"));
+    dec.iter().zip(expected_dec.iter()).for_each(|(got, want)| {
+        assert!(
+            (got - want).abs() < 1e-9 * want.max(1.0),
+            "dec: {got} vs {want}"
+        )
+    });
 
     let oct = generate_frequencies(&AcSweep::new(2.0, 8.0, 2, ACMode::Oct));
     let expected_oct = [2.0, 4.0, 8.0];
-    oct.iter()
-        .zip(expected_oct.iter())
-        .for_each(|(got, want)| assert!((got - want).abs() < 1e-9 * want.max(1.0), "oct: {got} vs {want}"));
+    oct.iter().zip(expected_oct.iter()).for_each(|(got, want)| {
+        assert!(
+            (got - want).abs() < 1e-9 * want.max(1.0),
+            "oct: {got} vs {want}"
+        )
+    });
 }
 
 /// [AC analysis] OP voltages keep only voltage variables
@@ -350,7 +356,7 @@ fn jfet_bias_voltages() {
     let gate_only = Jfet0Bundle {
         drain: None,
         source: None,
-        ..jfet.clone()
+        ..jfet
     };
     assert_eq!(jfet_bias(&gate_only, &voltages), Some((1.0, 0.0, 0.0)));
 
@@ -402,13 +408,7 @@ fn small_signal_extraction_fills_slots() {
         None,
     );
     let mut params = SmallSignalParams::new();
-    process_element_for_small_signal(
-        &Element::Bjt0(bjt),
-        &voltages,
-        &mut params,
-        0,
-        TEST_TEMP,
-    );
+    process_element_for_small_signal(&Element::Bjt0(bjt), &voltages, &mut params, 0, TEST_TEMP);
     assert!(params.get_bjt_params(0).is_some(), "BJT0 params");
 
     let mos = Mos0Bundle::new(
@@ -420,13 +420,7 @@ fn small_signal_extraction_fills_slots() {
         Some(Mos0Options::default()),
     );
     let mut params = SmallSignalParams::new();
-    process_element_for_small_signal(
-        &Element::Mos0(mos),
-        &voltages,
-        &mut params,
-        0,
-        TEST_TEMP,
-    );
+    process_element_for_small_signal(&Element::Mos0(mos), &voltages, &mut params, 0, TEST_TEMP);
     assert!(params.get_mos_params(0).is_some(), "MOS0 params");
 
     let jfet = Jfet0Bundle {
@@ -440,13 +434,7 @@ fn small_signal_extraction_fills_slots() {
         ac_mode: None,
     };
     let mut params = SmallSignalParams::new();
-    process_element_for_small_signal(
-        &Element::Jfet0(jfet),
-        &voltages,
-        &mut params,
-        0,
-        TEST_TEMP,
-    );
+    process_element_for_small_signal(&Element::Jfet0(jfet), &voltages, &mut params, 0, TEST_TEMP);
     assert!(params.get_jfet_params(0).is_some(), "JFET0 params");
 }
 

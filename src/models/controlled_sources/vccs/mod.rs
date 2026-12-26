@@ -68,8 +68,6 @@ impl VCCSBundle {
         self.name.clone()
     }
 
-
-
     /// Returns the node indices for the VCCS
     pub fn node_indices(&self) -> (Option<usize>, Option<usize>, Option<usize>, Option<usize>) {
         (
@@ -79,7 +77,6 @@ impl VCCSBundle {
             self.controlling_negative.as_ref().map(|v| v.idx()),
         )
     }
-
 
     /// Returns the positive output node
     pub fn positive(&self) -> Option<Variable> {

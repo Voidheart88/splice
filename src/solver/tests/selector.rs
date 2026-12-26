@@ -131,8 +131,8 @@ fn test_for_simulation_reads_the_pattern() {
     use crate::solver::selector::SolverSelector;
 
     // Given: a parsed RC netlist
-    let simulation = create_simulation_from_spice("V1 1 0 5\nR1 1 2 1k\nC1 2 0 1u\n.op\n")
-        .expect("parse");
+    let simulation =
+        create_simulation_from_spice("V1 1 0 5\nR1 1 2 1k\nC1 2 0 1u\n.op\n").expect("parse");
 
     // When: the automatic choice runs
     let choice = SolverSelector::for_simulation(&simulation);

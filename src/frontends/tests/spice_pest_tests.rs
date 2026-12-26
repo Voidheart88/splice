@@ -1242,8 +1242,14 @@ fn all_spice_element_kinds_are_dispatched() {
 
     let has = |predicate: fn(&Element) -> bool| simulation.elements.iter().any(predicate);
     assert!(has(|element| matches!(element, Element::VSource(_))), "V");
-    assert!(has(|element| matches!(element, Element::VSourceSin(_))), "SINE");
-    assert!(has(|element| matches!(element, Element::VSourcePulse(_))), "PULSE");
+    assert!(
+        has(|element| matches!(element, Element::VSourceSin(_))),
+        "SINE"
+    );
+    assert!(
+        has(|element| matches!(element, Element::VSourcePulse(_))),
+        "PULSE"
+    );
     assert!(has(|element| matches!(element, Element::ISource(_))), "I");
     assert!(has(|element| matches!(element, Element::Resistor(_))), "R");
     assert!(has(|element| matches!(element, Element::Diode(_))), "D");

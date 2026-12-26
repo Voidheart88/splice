@@ -435,9 +435,7 @@ impl SpliceSolver {
             .map(|value| value * value)
             .sum::<Numeric>()
             .sqrt();
-        if !residual_norm.is_finite()
-            || residual_norm <= NUMERIC_EPSILON * rhs_norm.max(1.0)
-        {
+        if !residual_norm.is_finite() || residual_norm <= NUMERIC_EPSILON * rhs_norm.max(1.0) {
             return;
         }
 
@@ -478,10 +476,7 @@ impl SpliceSolver {
     /// Triangular solves of the factorized system for the RHS in
     /// `workspace.x`: `L·y = P·rhs`, `U·z = y`, leaving `z` in
     /// `workspace.x` (permuted column order).
-    fn triangular_solve(
-        numeric: &NumericFactorization<Numeric>,
-        workspace: &mut NumericWorkspace,
-    ) {
+    fn triangular_solve(numeric: &NumericFactorization<Numeric>, workspace: &mut NumericWorkspace) {
         lsolve(
             &numeric.lower,
             &numeric.pinv,

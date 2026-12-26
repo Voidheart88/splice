@@ -3,8 +3,8 @@
 ///
 /// The stamps are grouped by contribution in [`constant`] - a current source
 /// has no reactive or nonlinear part.
-pub(crate) mod serde;
-pub(crate) mod spice;
+pub mod serde;
+pub mod spice;
 
 mod constant;
 

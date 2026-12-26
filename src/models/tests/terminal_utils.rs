@@ -1,8 +1,6 @@
 //! Tests for terminal utility functions
 
-use crate::models::terminal_utils::{
-    match_three_terminal, match_two_terminal,
-};
+use crate::models::terminal_utils::{match_three_terminal, match_two_terminal};
 
 /// Test match_two_terminal with both terminals present
 ///

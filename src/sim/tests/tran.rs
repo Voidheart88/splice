@@ -664,7 +664,7 @@ fn test_adaptive_timestep_detection() {
 ///
 /// **Characterization**
 ///   - Catches a broken BDF2 companion in transient; bounded initial and
-///   final voltages.
+///     final voltages.
 ///
 /// Tags: [contract,simulation,numerical]
 #[test]
@@ -1573,7 +1573,7 @@ fn test_update_inductor_currents_stores() {
 #[test]
 fn test_tox_gate_capacitance_sets_the_transient_time_constant() {
     use crate::models::Mos0Bundle;
-use crate::models::mosfet::Mos0Options;
+    use crate::models::mosfet::Mos0Options;
 
     // Given: a gate-oxide MOSFET in cutoff, driven through RG
     let commands = vec![SimulationCommand::Tran(2e-6, 20e-6)];

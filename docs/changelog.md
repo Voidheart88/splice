@@ -2,13 +2,20 @@
 
 All notable changes to Splice will be documented in this file.
 
-## [Unreleased]
+## [0.9.0] - 2026-12-26
 
 ### Added
 - **`splice-klu`**: a second, fully independent sparse LU solver (KLU-style) - BTF preprocessing (Hopcroft-Karp transversal, Dulmage-Mendelsohn blocks, dense panels for tiny blocks), per-block minimum-degree ordering, exact supernodal symbolic analysis with fundamental supernodes, left-looking dense panels with threshold partial pivoting (`tau = 1e-3`) and pivot replay, iterative refinement, real and complex systems, and zero allocations per warm solve. Selectable with `-s splice-klu`; `SpliceSolver` stays the reference and default.
+- **Junction limiting (`pnjlim`)** for every exponential junction family (diode, BJT0/1 base-emitter/collector, JFET gates, MOS bulk junctions): SPICE-style `vcrit` limiting using the previous Newton iterate.
+- **gmin stepping**: automatic OP-only node-shunt homotopy fallback (1e-3 down to gmin, warm start, smaller-step retry, 30-solve budget) when the plain Newton stalls.
+- **Transient step shrinking**: a failed transient Newton halves the step up to five times before aborting.
+- **Automatic solver selection**: `Solvers::Auto` is the default (`-s auto`); the selector logs circuit statistics (variables, supernodes, stored entries, mean width, nnz/column) and picks the backend.
+- **Newton diagnostics** behind the `profiling` feature: per-iteration residual trace with the residual-argmax variable, accepted-step and linear-solve accuracy trace, Jacobian consistency probe.
+- **Test suite quality campaign**: per-module mutation scores with tier gates (closed modules 91-100%: `splice-klu` 98.4%, `mos0` 93.0%, diode 96.0%, BJT1 96.3%, JFET 96.1%, KLU solver design notes in `docs/notes/test-suite-goal-plan-2026-12-21.md`), documented equivalents allowlist (`docs/notes/mutation-allowlist.txt`) and tooling (`scripts/mutants_batch.py`, `scripts/mutants_report.py check-docs`/`check-thresholds`); 948 -> 1229 unit tests with kill tests across models, solvers, frontends and MCP.
 
 ### Fixed
 - **Newton convergence**: the line search never applies a non-improving step, a failed direction retries with Levenberg-Marquardt damping, and `SpliceSolver` gains one-step iterative refinement (matching `splice-klu`). Convergence corpus at the 20k cap: 24 -> 41 of 50 pairs converge.
+- **Quality gates green at release**: clippy nursery clean across all targets, `ci.py src` at zero findings (inline FIXME/TODO markers relocated to `docs/todo.md`), repo-wide `cargo fmt --check` clean.
 
 ### Performance
 - `splice-klu` against `SpliceSolver` (release, warm solves): 5-6x faster on the fill-heavy mesh, 1.11x faster on the rd-ladder circuit; ~26% slower on a pure tridiagonal chain (documented in `docs/notes/splice-klu-design.md`).

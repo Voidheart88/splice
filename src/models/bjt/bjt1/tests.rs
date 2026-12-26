@@ -118,7 +118,7 @@ fn leakage_pair_is_exact() {
     let (v, is_leak, emission, vt): (f64, f64, f64, f64) = (0.1, 1e-9, 2.0, 0.025);
     let exp_v = (v / (emission * vt)).exp();
     let (current, conductance) = leakage(v, Some(is_leak), emission, vt);
-    assert!((current - is_leak * (exp_v - 1.0)).abs() < 1e-12 * is_leak * exp_v);
+    assert!(f64::mul_add(is_leak, -(exp_v - 1.0), current).abs() < 1e-12 * is_leak * exp_v);
     assert!((conductance - is_leak * exp_v / (emission * vt)).abs() < 1e-9 * is_leak * exp_v);
     assert_eq!(leakage(v, None, emission, vt), (0.0, 0.0));
 }
@@ -231,28 +231,28 @@ fn evaluate_matches_gummel_poon() {
     let q1 = 1.0 / (1.0 - v_bc / o.va - v_be / o.var).max(NUMERIC_EPSILON);
     let ikf = o.ikf.expect("IKF");
     let ikr = o.ikr.expect("IKR");
-    let q2 = (o.is / ikr) * (e_bc - 1.0) + o.is / ikf * (e_be - 1.0);
-    let sqrt_term = (1.0 + 4.0 * q2).max(1.0).sqrt();
+    let q2 = (o.is / ikf).mul_add(e_be - 1.0, (o.is / ikr) * (e_bc - 1.0));
+    let sqrt_term = 4.0f64.mul_add(q2, 1.0).max(1.0).sqrt();
     let qb = q1 * (sqrt_term + 1.0) * 0.5;
     let dq1_dvbe = q1 * q1 / o.var;
     let dq1_dvbc = q1 * q1 / o.va;
     let dq2_dvbe = o.is / ikf * e_be / vt_f;
     let dq2_dvbc = o.is / ikr * e_bc / vt_r;
-    let dqb_dvbe = q1 / sqrt_term * dq2_dvbe + (sqrt_term + 1.0) * 0.5 * dq1_dvbe;
-    let dqb_dvbc = q1 / sqrt_term * dq2_dvbc + (sqrt_term + 1.0) * 0.5 * dq1_dvbc;
+    let dqb_dvbe = ((sqrt_term + 1.0) * 0.5).mul_add(dq1_dvbe, q1 / sqrt_term * dq2_dvbe);
+    let dqb_dvbc = ((sqrt_term + 1.0) * 0.5).mul_add(dq1_dvbc, q1 / sqrt_term * dq2_dvbc);
     let e_diff = e_be - e_bc;
     let i_cc = o.is / qb * e_diff;
-    let d_icc_dvbe = o.is * ((e_diff / (qb * qb)) * (-dqb_dvbe) + e_be / vt_f / qb);
-    let d_icc_dvbc = o.is * ((e_diff / (qb * qb)) * (-dqb_dvbc) + (-e_bc / vt_r / qb));
+    let d_icc_dvbe = o.is * (e_diff / (qb * qb)).mul_add(-dqb_dvbe, e_be / vt_f / qb);
+    let d_icc_dvbc = o.is * (e_diff / (qb * qb)).mul_add(-dqb_dvbc, -e_bc / vt_r / qb);
     let i_be = o.is / o.beta * (e_be - 1.0);
     let i_bc = o.is / o.br * (e_bc - 1.0);
     let g_be = o.is / o.beta * e_be / vt_f;
     let g_bc = o.is / o.br * e_bc / vt_r;
     let ise = o.ise.expect("ISE");
     let isc = o.isc.expect("ISC");
-    let i_le_be = ise * ((v_be / (o.ne * vt)).exp() - 1.0);
+    let i_le_be = ise * (v_be / (o.ne * vt)).exp_m1();
     let g_le_be = ise * (v_be / (o.ne * vt)).exp() / (o.ne * vt);
-    let i_le_bc = isc * ((v_bc / (o.nc * vt)).exp() - 1.0);
+    let i_le_bc = isc * (v_bc / (o.nc * vt)).exp_m1();
     let g_le_bc = isc * (v_bc / (o.nc * vt)).exp() / (o.nc * vt);
 
     let got = bjt.evaluate(v_be, v_bc, vt);
@@ -297,7 +297,8 @@ fn nonlinear_stamps_map_the_jacobian() {
 
     let triples = bjt.triples(&x_vec);
     assert_eq!(triples.len(), 9);
-    let positions: Vec<(usize, usize)> = triples.as_slice().iter().map(|&(r, c, _)| (r, c)).collect();
+    let positions: Vec<(usize, usize)> =
+        triples.as_slice().iter().map(|&(r, c, _)| (r, c)).collect();
     terminals.iter().for_each(|&row| {
         terminals.iter().for_each(|&col| {
             assert!(positions.contains(&(row, col)), "missing ({row}, {col})");

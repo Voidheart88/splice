@@ -92,9 +92,6 @@ impl CCVSBundle {
     pub const fn options(&self) -> &CCVSOptions {
         &self.options
     }
-
-
-
 }
 
 impl ProcessSpiceElement for CCVSBundle {

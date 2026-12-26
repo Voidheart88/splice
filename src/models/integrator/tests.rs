@@ -602,10 +602,8 @@ fn test_integrator_trapezoidal_input_term_exact() {
     integrator.update_previous_output(&[3.0, 0.0]);
     assert_eq!(integrator.previous_input(), 3.0);
 
-    let coeffs =
-        CompanionCoeffs::for_method(&IntegrationMethodEnum::Trapezoidal, 0.002);
-    let expected =
-        coeffs.trapezoidal_weight() * (coeffs.dt() / 2.0) * 2.0 * 3.0;
+    let coeffs = CompanionCoeffs::for_method(&IntegrationMethodEnum::Trapezoidal, 0.002);
+    let expected = coeffs.trapezoidal_weight() * (coeffs.dt() / 2.0) * 2.0 * 3.0;
     let got = integrator.trapezoidal_input_term(&coeffs);
     assert!((got - expected).abs() < 1e-15, "{got} vs {expected}");
 }
@@ -670,8 +668,7 @@ fn test_integrator_triples_and_pairs_trapezoidal() {
         0.0,
     );
     integrator.update_previous_output(&[3.0, 0.0]);
-    let coeffs =
-        CompanionCoeffs::for_method(&IntegrationMethodEnum::Trapezoidal, 0.001);
+    let coeffs = CompanionCoeffs::for_method(&IntegrationMethodEnum::Trapezoidal, 0.001);
 
     let triples = integrator.triples(&coeffs);
     let expected_off = -coeffs.dt() / coeffs.a0() * 2.0;
@@ -679,7 +676,6 @@ fn test_integrator_triples_and_pairs_trapezoidal() {
 
     let pairs = integrator.pairs(&coeffs);
     let history = coeffs.bdf_history_current(integrator.output_history());
-    let input_term =
-        coeffs.trapezoidal_weight() * (coeffs.dt() / 2.0) * 2.0 * 3.0;
+    let input_term = coeffs.trapezoidal_weight() * (coeffs.dt() / 2.0) * 2.0 * 3.0;
     assert_eq!(pairs.data(), [(1, history), (0, input_term)]);
 }

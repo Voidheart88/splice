@@ -5,8 +5,8 @@ use crate::sim::integration::CompanionCoeffs;
 use crate::sim::options::IntegrationMethodEnum;
 use crate::spot::Numeric;
 use crate::{Element, Variable};
-use num::Zero;
 use num::Complex;
+use num::Zero;
 use std::sync::Arc;
 
 /// Backward Euler companion coefficients for a timestep.
@@ -426,7 +426,7 @@ fn assert_close(got: f64, want: f64, what: &str) {
 fn test_coupled_transient_triples_exact() {
     let bundle = coupled(2e-3, 4e-3, 1e-3);
     let coeffs = CompanionCoeffs::for_method(&IntegrationMethodEnum::BackwardEuler, 1e-3);
-    let k = 2e-3 * 4e-3 - 1e-3 * 1e-3;
+    let k = 1e-3f64.mul_add(-1e-3, 2e-3 * 4e-3);
     let scale = 1e-3 / k;
     let (g11, g22, g12) = (scale * 4e-3, scale * 2e-3, -(scale * 1e-3));
     let expected = [
@@ -449,10 +449,13 @@ fn test_coupled_transient_triples_exact() {
     ];
     let got = bundle.get_time_variant_triples(&coeffs);
     assert_eq!(got.len(), expected.len());
-    got.as_slice().iter().zip(expected.iter()).for_each(|(g, w)| {
-        assert_eq!((g.0, g.1), (w.0, w.1), "position");
-        assert_close(g.2, w.2, "conductance");
-    });
+    got.as_slice()
+        .iter()
+        .zip(expected.iter())
+        .for_each(|(g, w)| {
+            assert_eq!((g.0, g.1), (w.0, w.1), "position");
+            assert_close(g.2, w.2, "conductance");
+        });
 }
 
 /// [CoupledInductors] the AC admittance block is exact
@@ -475,7 +478,7 @@ fn test_coupled_transient_triples_exact() {
 fn test_coupled_ac_triples_exact() {
     let bundle = coupled(2e-3, 4e-3, 1e-3);
     let freq = 1e3;
-    let k = 2e-3 * 4e-3 - 1e-3 * 1e-3;
+    let k = 1e-3f64.mul_add(-1e-3, 2e-3 * 4e-3);
     let omega = 2.0 * std::f64::consts::PI * freq;
     let scale = -1.0 / (omega * k);
     let y11 = Complex::new(0.0, scale * 4e-3);
@@ -501,11 +504,14 @@ fn test_coupled_ac_triples_exact() {
     ];
     let got = bundle.get_ac_triples(freq);
     assert_eq!(got.len(), expected.len());
-    got.as_slice().iter().zip(expected.iter()).for_each(|(g, w)| {
-        assert_eq!((g.0, g.1), (w.0, w.1), "position");
-        assert_close(g.2.re, w.2.re, "re");
-        assert_close(g.2.im, w.2.im, "im");
-    });
+    got.as_slice()
+        .iter()
+        .zip(expected.iter())
+        .for_each(|(g, w)| {
+            assert_eq!((g.0, g.1), (w.0, w.1), "position");
+            assert_close(g.2.re, w.2.re, "re");
+            assert_close(g.2.im, w.2.im, "im");
+        });
 }
 
 /// [CoupledInductors] the RHS history currents are exact
@@ -536,20 +542,23 @@ fn test_coupled_pairs_exact() {
     assert!(!bundle.is_nonlinear());
 
     let coeffs = CompanionCoeffs::for_method(&IntegrationMethodEnum::Trapezoidal, 1e-3);
-    let k = 2e-3 * 4e-3 - 1e-3 * 1e-3;
+    let k = 1e-3f64.mul_add(-1e-3, 2e-3 * 4e-3);
     let scale = (1e-3 / 2.0) / k;
     let (g11, g22, g12) = (scale * 4e-3, scale * 2e-3, -(scale * 1e-3));
-    let v1 = g11 * 0.25 + g12 * -0.1;
-    let v2 = g12 * 0.25 + g22 * -0.1;
+    let v1 = f64::mul_add(g12, -0.1, g11 * 0.25);
+    let v2 = f64::mul_add(g22, -0.1, g12 * 0.25);
     let (i1, i2) = (v1 + 0.5, v2 + 0.3);
 
     let got = bundle.get_pairs(&coeffs);
     let expected = [(0, -i1), (1, i1), (2, -i2), (3, i2)];
     assert_eq!(got.len(), expected.len());
-    got.as_slice().iter().zip(expected.iter()).for_each(|(g, w)| {
-        assert_eq!(g.0, w.0);
-        assert_close(g.1, w.1, "pair");
-    });
+    got.as_slice()
+        .iter()
+        .zip(expected.iter())
+        .for_each(|(g, w)| {
+            assert_eq!(g.0, w.0);
+            assert_close(g.1, w.1, "pair");
+        });
 }
 
 /// [CoupledInductors] a partially connected pair stamps only its entries
@@ -574,11 +583,11 @@ fn test_coupled_pairs_partial_connection() {
     bundle.current_history1 = vec![0.5];
     bundle.current_history2 = vec![0.3];
     let coeffs = CompanionCoeffs::for_method(&IntegrationMethodEnum::BackwardEuler, 1e-3);
-    let k = 2e-3 * 4e-3 - 1e-3 * 1e-3;
+    let k = 1e-3f64.mul_add(-1e-3, 2e-3 * 4e-3);
     let scale = 1e-3 / k;
     let (g11, g22, g12) = (scale * 4e-3, scale * 2e-3, -(scale * 1e-3));
-    let v1 = g11 * 0.0 + g12 * 0.0;
-    let v2 = g12 * 0.0 + g22 * 0.0;
+    let v1 = f64::mul_add(g12, 0.0, g11 * 0.0);
+    let v2 = f64::mul_add(g22, 0.0, g12 * 0.0);
     let (i1, i2) = (v1 + 0.5, v2 + 0.3);
     let got = bundle.get_pairs(&coeffs);
     assert_eq!(got.as_slice(), &[(0, -i1), (2, -i2)]);

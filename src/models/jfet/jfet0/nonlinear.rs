@@ -35,9 +35,8 @@ impl Jfet0Bundle {
     ///
     /// `vt` is the thermal voltage `k·T/q`.
     fn evaluate(&self, x_vec: &[Numeric], previous: &[Numeric], vt: Numeric) -> JfetEvaluation {
-        let at = |idx: Option<usize>, values: &[Numeric]| {
-            idx.map_or_else(Numeric::zero, |i| values[i])
-        };
+        let at =
+            |idx: Option<usize>, values: &[Numeric]| idx.map_or_else(Numeric::zero, |i| values[i]);
         let (d, g, s) = (
             at(self.d_idx(), x_vec),
             at(self.g_idx(), x_vec),
@@ -135,9 +134,7 @@ impl Jfet0Bundle {
         let (v_gs, v_ds, v_gd) = (eval.v_gs, eval.v_ds, eval.v_gd);
 
         // Channel: Ieq = i_ds - g_ds*v_ds - g_m*v_gs.
-        let ieq_channel = eval
-            .g_m
-            .mul_add(-v_gs, eval.g_ds.mul_add(-v_ds, eval.i_ds));
+        let ieq_channel = eval.g_m.mul_add(-v_gs, eval.g_ds.mul_add(-v_ds, eval.i_ds));
         // Gate diodes: Ieq = i_gate - g_gate*v_junction.
         let ieq_gate_d = eval.g_gate_d.mul_add(-v_gd, eval.i_gate_d);
         let ieq_gate_s = eval.g_gate_s.mul_add(-v_gs, eval.i_gate_s);
@@ -315,11 +312,7 @@ impl Jfet0Bundle {
         let (i_base, g_ds_base, g_m_base) = if v_ds_eff < v_ds_sat && v_ds_eff > 0.0 {
             // Triode region
             let i_base = beta * v_gs_overdrive.mul_add(v_ds_eff, -(v_ds_eff * v_ds_eff / 2.0));
-            (
-                i_base,
-                beta * (v_gs_overdrive - v_ds_eff),
-                beta * v_ds_eff,
-            )
+            (i_base, beta * (v_gs_overdrive - v_ds_eff), beta * v_ds_eff)
         } else {
             // Saturation region
             let i_base = beta / 2.0 * v_gs_overdrive * v_gs_overdrive;

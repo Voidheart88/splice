@@ -6,8 +6,8 @@
 //! yet (tracked in `docs/todo.md`).
 
 use super::Bjt1Bundle;
-use crate::models::bjt::BJTACParams;
 use crate::models::Triples;
+use crate::models::bjt::BJTACParams;
 use crate::spot::Numeric;
 
 impl Bjt1Bundle {

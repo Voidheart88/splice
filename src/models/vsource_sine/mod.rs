@@ -3,8 +3,8 @@
 /// The stamps are grouped by contribution: [`constant`] holds the MNA
 /// structure and the AC excitation, [`reactive`] the time-dependent source
 /// value.
-pub(crate) mod serde;
-pub(crate) mod spice;
+pub mod serde;
+pub mod spice;
 
 mod constant;
 mod reactive;

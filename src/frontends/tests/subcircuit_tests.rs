@@ -444,8 +444,7 @@ X1 1 2 BLK
 .model NMOSMOD NMOS (vto=1.0 kp=100u)
 .op
 ";
-    let simulation =
-        crate::frontends::create_simulation_from_spice(netlist).expect("parse");
+    let simulation = crate::frontends::create_simulation_from_spice(netlist).expect("parse");
     let has = |predicate: fn(&Element) -> bool| simulation.elements.iter().any(predicate);
     assert!(has(|element| matches!(element, Element::Resistor(_))), "R");
     assert!(has(|element| matches!(element, Element::VSource(_))), "V");

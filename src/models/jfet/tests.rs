@@ -550,7 +550,7 @@ fn test_jfet_ac_stamps_exact() {
         c_gate_d: 2e-12,
         c_gate_s: 1e-12,
     };
-    jfet.set_ac_mode(params.clone());
+    jfet.set_ac_mode(params);
 
     let real = |v: f64| Complex::new(v, 0.0);
     assert_eq!(
@@ -626,9 +626,12 @@ fn test_jfet_spice_model_name_is_kept() {
         "J1 1 2 3 JMOD\n.model JMOD NJF (beta=1e-3)\n.op\n",
     )
     .expect("parse");
-    let model_name = simulation.elements.iter().find_map(|element| match element {
-        Element::Jfet0(jfet) => Some(jfet.model_name.clone()),
-        _ => None,
-    });
+    let model_name = simulation
+        .elements
+        .iter()
+        .find_map(|element| match element {
+            Element::Jfet0(jfet) => Some(jfet.model_name.clone()),
+            _ => None,
+        });
     assert_eq!(model_name, Some(Some(Arc::from("JMOD"))));
 }

@@ -67,9 +67,6 @@ impl CCCSBundle {
     pub const fn options(&self) -> &CCCSOptions {
         &self.options
     }
-
-
-
 }
 
 impl ProcessSpiceElement for CCCSBundle {

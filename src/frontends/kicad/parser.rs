@@ -451,7 +451,9 @@ impl KicadFrontend {
         let npoints = parts[2].parse::<usize>().unwrap_or(10);
         let fstart = parts[3].parse::<Numeric>().unwrap_or(1.0);
         let fstop = parts[4].parse::<Numeric>().unwrap_or(1e6);
-        Ok(SimulationCommand::Ac(AcSweep::new(fstart, fstop, npoints, mode)))
+        Ok(SimulationCommand::Ac(AcSweep::new(
+            fstart, fstop, npoints, mode,
+        )))
     }
     pub(super) fn build_net_map(schematic: &KicadSchematic) -> HashMap<String, String> {
         // Log hierarchical sheet information for debugging

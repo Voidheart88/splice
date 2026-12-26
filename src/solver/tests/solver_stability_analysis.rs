@@ -49,7 +49,7 @@ struct StabilityConfig {
 
 impl Default for StabilityConfig {
     fn default() -> Self {
-        let iterations = std::env::var("SPLICE_STABILITY_ITERATIONS") 
+        let iterations = std::env::var("SPLICE_STABILITY_ITERATIONS")
             .ok()
             .and_then(|s| s.parse::<usize>().ok())
             .unwrap_or(1000); // Increased default to 1000

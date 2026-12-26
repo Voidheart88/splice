@@ -289,7 +289,7 @@ pub fn nalgebra_solve() {
     let (a_mat, b_vec, x_vec) = generate_solvable_system(SIZE, 0.5);
 
     // Log the seed being used for reproducibility
-    if let Ok(seed) = std::env::var("SPLICE_TEST_SEED") { // FIXME: Tests should be independent of ENV Vars
+    if let Ok(seed) = std::env::var("SPLICE_TEST_SEED") {
         println!("Using random seed: {}", seed);
     }
 

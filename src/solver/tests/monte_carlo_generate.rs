@@ -50,21 +50,15 @@ fn monte_carlo_generate() {
     let density_min = env_param("SPLICE_MC_DENSITY_MIN", 1.0f64);
     let density_max = env_param("SPLICE_MC_DENSITY_MAX", 6.0f64);
     let run_seed = env_param("SPLICE_MC_RUN_SEED", rand::rng().random::<u64>());
-    let dir = std::env::var("SPLICE_MC_REPORT_DIR")
-        .unwrap_or_else(|_| "reports/monte-carlo".to_string());
+    let dir =
+        std::env::var("SPLICE_MC_REPORT_DIR").unwrap_or_else(|_| "reports/monte-carlo".to_string());
     let dir = std::path::Path::new(&dir);
 
     println!("run seed: {run_seed} (set SPLICE_MC_RUN_SEED to reproduce)");
     let mut rng = StdRng::seed_from_u64(run_seed);
     classes.iter().zip(counts).for_each(|(&class, count)| {
         (0..count).for_each(|sample| {
-            let config = random_config(
-                &mut rng,
-                nodes_min,
-                nodes_max,
-                density_min,
-                density_max,
-            );
+            let config = random_config(&mut rng, nodes_min, nodes_max, density_min, density_max);
             // Unique topology seed per (run, class, sample).
             let seed = run_seed ^ ((sample as u64) << 8) ^ (class as u64);
             let netlist = random_netlist(seed, class, config.nodes, config.edges);

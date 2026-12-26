@@ -908,8 +908,16 @@ fn cplx_solve_exact_2x2() {
     solver.insert_cplx_b(&(0, ComplexNumeric::new(5.0, 0.0)));
     solver.insert_cplx_b(&(1, ComplexNumeric::new(6.0, 0.0)));
     let solution = solver.solve_cplx().expect("solve");
-    assert!((solution[0] - ComplexNumeric::new(-4.0, 0.0)).norm() < 1e-9, "{:?}", solution[0]);
-    assert!((solution[1] - ComplexNumeric::new(4.5, 0.0)).norm() < 1e-9, "{:?}", solution[1]);
+    assert!(
+        (solution[0] - ComplexNumeric::new(-4.0, 0.0)).norm() < 1e-9,
+        "{:?}",
+        solution[0]
+    );
+    assert!(
+        (solution[1] - ComplexNumeric::new(4.5, 0.0)).norm() < 1e-9,
+        "{:?}",
+        solution[1]
+    );
 }
 
 /// try_init rejects an empty pattern on either side

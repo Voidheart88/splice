@@ -143,7 +143,8 @@ impl<T> Workspace<T> {
         T: Copy,
     {
         self.permuted.clear();
-        self.permuted.extend(perm.iter().map(|&index| values[index]));
+        self.permuted
+            .extend(perm.iter().map(|&index| values[index]));
         values.copy_from_slice(&self.permuted);
     }
 
@@ -184,84 +185,87 @@ pub fn factorize_into<T: Scalar>(
     workspace.row_panels.iter_mut().for_each(Vec::clear);
     workspace.mark.fill(usize::MAX);
 
-    symbolic
-        .supernodes
-        .iter()
-        .enumerate()
-        .all(|(j, sn)| {
-            let (start, end) = sn.columns;
-            let width = end - start;
-            let rows = &sn.rows;
-            let m = rows.len();
+    symbolic.supernodes.iter().enumerate().all(|(j, sn)| {
+        let (start, end) = sn.columns;
+        let width = end - start;
+        let rows = &sn.rows;
+        let m = rows.len();
 
-            // Updates of the earlier panels sharing a row (collected once).
-            workspace.updates.clear();
-            rows.iter()
-                .for_each(|&row| workspace.collect_updates(row, j));
-            workspace.updates.sort_unstable();
+        // Updates of the earlier panels sharing a row (collected once).
+        workspace.updates.clear();
+        rows.iter()
+            .for_each(|&row| workspace.collect_updates(row, j));
+        workspace.updates.sort_unstable();
 
-            // Chain-like columns (one column, updated only by one-column
-            // panels) take the scalar kernel.
-            if width == 1 && workspace.updates.iter().all(|&k| is_one_column(symbolic, k)) {
-                return factor_chain_column(j, symbolic, columns, out, workspace, tau);
-            }
+        // Chain-like columns (one column, updated only by one-column
+        // panels) take the scalar kernel.
+        if width == 1
+            && workspace
+                .updates
+                .iter()
+                .all(|&k| is_one_column(symbolic, k))
+        {
+            return factor_chain_column(j, symbolic, columns, out, workspace, tau);
+        }
 
-            rows.iter()
-                .enumerate()
-                .for_each(|(i, &row)| workspace.position[row] = i);
+        rows.iter()
+            .enumerate()
+            .for_each(|(i, &row)| workspace.position[row] = i);
 
-            // Scatter the matrix column block.
-            workspace.panel.clear();
-            workspace.panel.resize(m * width, T::default());
-            scatter_block(
-                &mut workspace.panel,
-                width,
-                &workspace.position,
-                columns,
-                (start, end),
-            );
+        // Scatter the matrix column block.
+        workspace.panel.clear();
+        workspace.panel.resize(m * width, T::default());
+        scatter_block(
+            &mut workspace.panel,
+            width,
+            &workspace.position,
+            columns,
+            (start, end),
+        );
 
-            // Updates of the earlier panels sharing a row with this one, in
-            // increasing order (the order guarantees the triangular solve
-            // sees finished columns).
-            let mut index = 0;
-            while index < workspace.updates.len() {
-                let k = workspace.updates[index];
-                apply_update(symbolic, &out.values, &out.offsets, k, j, workspace, width);
-                index += 1;
-            }
+        // Updates of the earlier panels sharing a row with this one, in
+        // increasing order (the order guarantees the triangular solve
+        // sees finished columns).
+        let mut index = 0;
+        while index < workspace.updates.len() {
+            let k = workspace.updates[index];
+            apply_update(symbolic, &out.values, &out.offsets, k, j, workspace, width);
+            index += 1;
+        }
 
-            // Diagonal block LU with threshold partial pivoting.
-            let preferred = out
-                .pivots
-                .get(j)
-                .map(Vec::as_slice)
-                .filter(|pivots| !pivots.is_empty());
-            workspace.chosen.clear();
-            let factored = if width == 1 {
-                // One-column fast path: no diagonal table, scalar pivot.
-                let diag = rows.partition_point(|&row| row < start);
-                let replayed = preferred.and_then(<[usize]>::first).copied();
-                factor_single_column(workspace, m, diag, &mut out.pinv, tau, replayed)
-            } else {
-                workspace.diagonal.clear();
-                workspace.diagonal.extend(diagonal_positions(rows, start, end));
-                pivot_and_eliminate(workspace, width, &mut out.pinv, tau, preferred)
-            };
-            if !factored {
-                return false;
-            }
+        // Diagonal block LU with threshold partial pivoting.
+        let preferred = out
+            .pivots
+            .get(j)
+            .map(Vec::as_slice)
+            .filter(|pivots| !pivots.is_empty());
+        workspace.chosen.clear();
+        let factored = if width == 1 {
+            // One-column fast path: no diagonal table, scalar pivot.
+            let diag = rows.partition_point(|&row| row < start);
+            let replayed = preferred.and_then(<[usize]>::first).copied();
+            factor_single_column(workspace, m, diag, &mut out.pinv, tau, replayed)
+        } else {
+            workspace.diagonal.clear();
+            workspace
+                .diagonal
+                .extend(diagonal_positions(rows, start, end));
+            pivot_and_eliminate(workspace, width, &mut out.pinv, tau, preferred)
+        };
+        if !factored {
+            return false;
+        }
 
-            out.values.extend_from_slice(&workspace.panel);
-            out.offsets.push(out.values.len());
-            let pivots = &mut out.pivots[j];
-            pivots.clear();
-            pivots.extend_from_slice(&workspace.chosen);
-            // Register the panel for the updates of later supernodes.
-            rows.iter()
-                .for_each(|&row| workspace.row_panels[row].push(j));
-            true
-        })
+        out.values.extend_from_slice(&workspace.panel);
+        out.offsets.push(out.values.len());
+        let pivots = &mut out.pivots[j];
+        pivots.clear();
+        pivots.extend_from_slice(&workspace.chosen);
+        // Register the panel for the updates of later supernodes.
+        rows.iter()
+            .for_each(|&row| workspace.row_panels[row].push(j));
+        true
+    })
 }
 
 /// Adds the matrix column block `[start, end)` into the dense panel.
@@ -402,7 +406,11 @@ fn update_from_column<T: Scalar>(
 }
 
 /// Positions of the diagonal columns `[start, end)` within the sorted rows.
-fn diagonal_positions(rows: &[usize], start: usize, end: usize) -> impl Iterator<Item = usize> + '_ {
+fn diagonal_positions(
+    rows: &[usize],
+    start: usize,
+    end: usize,
+) -> impl Iterator<Item = usize> + '_ {
     (start..end).map(move |col| rows.partition_point(|&row| row < col))
 }
 
@@ -419,9 +427,7 @@ fn factor_single_column<T: Scalar>(
 ) -> bool {
     let panel = &mut workspace.panel;
     let max_row = (start..m)
-        .max_by(|&a, &b| {
-            magnitude(panel, 1, a, 0).total_cmp(&magnitude(panel, 1, b, 0))
-        })
+        .max_by(|&a, &b| magnitude(panel, 1, a, 0).total_cmp(&magnitude(panel, 1, b, 0)))
         .unwrap_or(start);
     let max = magnitude(panel, 1, max_row, 0);
     // Replay a cached pivot when it is still stable, else take the maximum.
@@ -480,9 +486,7 @@ fn factor_column<T: Scalar>(
 ) -> Option<usize> {
     let m = panel.len() / width.max(1);
     let max_row = (start..m)
-        .max_by(|&a, &b| {
-            magnitude(panel, width, a, k).total_cmp(&magnitude(panel, width, b, k))
-        })
+        .max_by(|&a, &b| magnitude(panel, width, a, k).total_cmp(&magnitude(panel, width, b, k)))
         .unwrap_or(start);
     let max = magnitude(panel, width, max_row, k);
     // Replay a cached pivot when it is still stable, else take the maximum.
@@ -533,21 +537,17 @@ fn forward_substitution<T: Scalar>(
     offsets: &[usize],
     b: &mut [T],
 ) {
-    symbolic
-        .supernodes
-        .iter()
-        .enumerate()
-        .for_each(|(j, sn)| {
-            let panel = &values[offsets[j]..offsets[j + 1]];
-            let (start, end) = sn.columns;
-            let rows = &sn.rows;
-            let width = end - start;
-            (0..width).for_each(|k| {
-                let value = b[start + k];
-                let pivot = rows.partition_point(|&row| row < start + k);
-                apply_l_column(panel, b, width, rows, pivot, k, value);
-            });
+    symbolic.supernodes.iter().enumerate().for_each(|(j, sn)| {
+        let panel = &values[offsets[j]..offsets[j + 1]];
+        let (start, end) = sn.columns;
+        let rows = &sn.rows;
+        let width = end - start;
+        (0..width).for_each(|k| {
+            let value = b[start + k];
+            let pivot = rows.partition_point(|&row| row < start + k);
+            apply_l_column(panel, b, width, rows, pivot, k, value);
         });
+    });
 }
 
 /// Applies one column of `L` below its pivot to the right-hand side.
@@ -675,7 +675,11 @@ fn factor_chain_column<T: Scalar>(
     // Pivot among the rows from the diagonal down.
     let diag = rows.partition_point(|&row| row < start);
     let best = (diag..m)
-        .max_by(|&a, &b| chain[rows[a]].magnitude().total_cmp(&chain[rows[b]].magnitude()))
+        .max_by(|&a, &b| {
+            chain[rows[a]]
+                .magnitude()
+                .total_cmp(&chain[rows[b]].magnitude())
+        })
         .unwrap_or(diag);
     let max = chain[rows[best]].magnitude();
     let pivot_row = if chain[rows[diag]].magnitude() < tau * max {

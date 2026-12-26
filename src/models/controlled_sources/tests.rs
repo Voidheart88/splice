@@ -942,10 +942,10 @@ fn test_serde_controlled_sources_process() {
 ///   at 0 and only one entry would be returned)
 #[test]
 fn test_cccs_ac_triples_exact() {
-    use crate::models::controlled_sources::cccs::{CCCSBundle, CCCSOptions};
     use crate::models::Variable;
-    use std::sync::Arc;
+    use crate::models::controlled_sources::cccs::{CCCSBundle, CCCSOptions};
     use num::Complex;
+    use std::sync::Arc;
 
     let cccs = CCCSBundle::new(
         Arc::from("F1"),
@@ -975,8 +975,8 @@ fn test_cccs_ac_triples_exact() {
 ///   (kills `+=` -> `-=`: the counter would underflow)
 #[test]
 fn test_vccs_stamp_indices_exact() {
-    use crate::models::controlled_sources::vccs::{VCCSBundle, VCCSOptions};
     use crate::models::Variable;
+    use crate::models::controlled_sources::vccs::{VCCSBundle, VCCSOptions};
     use std::sync::Arc;
 
     let vccs = VCCSBundle::new(

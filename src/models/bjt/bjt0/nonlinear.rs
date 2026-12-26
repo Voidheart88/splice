@@ -15,9 +15,8 @@ impl Bjt0Bundle {
         use num::Zero;
 
         let sign = self.value.transistor_type.sign();
-        let node = |idx: Option<usize>, values: &[Numeric]| {
-            idx.map_or_else(Numeric::zero, |i| values[i])
-        };
+        let node =
+            |idx: Option<usize>, values: &[Numeric]| idx.map_or_else(Numeric::zero, |i| values[i]);
         let (v_base, v_collector, v_emitter) = (
             node(self.b_idx(), x_vec),
             node(self.c_idx(), x_vec),

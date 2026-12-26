@@ -31,8 +31,8 @@ use super::newton_profiling::NewtonProfile;
 use super::newton_profiling::Timer;
 use crate::sim::Simulator;
 use crate::sim::SimulatorError;
-use crate::solver::Solver;
 use crate::sim::integration::CompanionCoeffs;
+use crate::solver::Solver;
 use crate::solver::system::LinearSystem;
 use crate::spot::{ELE_CHRG, KB, Numeric};
 
@@ -445,8 +445,15 @@ impl NewtonArmijo {
         // First the plain Newton direction, then Levenberg-Marquardt damped
         // retries with growing λ.
         let run_attempt = |attempt: usize| {
-            self.damped_attempt(simulator, x, workspace, &mut context, attempt, build_matrices)
-                .finish()
+            self.damped_attempt(
+                simulator,
+                x,
+                workspace,
+                &mut context,
+                attempt,
+                build_matrices,
+            )
+            .finish()
         };
         (0..=MAX_DAMPING_RETRIES)
             .find_map(run_attempt)
@@ -501,11 +508,7 @@ impl NewtonArmijo {
 
     /// Restore the undamped system and stamp the damping of the current
     /// attempt on it.
-    fn damped_system(
-        workspace: &mut NewtonWorkspace,
-        x: &[Numeric],
-        context: &AttemptContext<'_>,
-    ) {
+    fn damped_system(workspace: &mut NewtonWorkspace, x: &[Numeric], context: &AttemptContext<'_>) {
         workspace.system.copy_from(&workspace.undamped);
         stamp_damping(
             &mut workspace.system,
@@ -565,7 +568,14 @@ impl NewtonArmijo {
         } else if attempt < MAX_DAMPING_RETRIES {
             return AttemptOutcome::Retry;
         }
-        self.complete_attempt(simulator, x, workspace, context, line_search, build_matrices)
+        self.complete_attempt(
+            simulator,
+            x,
+            workspace,
+            context,
+            line_search,
+            build_matrices,
+        )
     }
 
     /// Record the attempt that ended the iteration and route its outcome: a
@@ -773,12 +783,7 @@ impl NewtonArmijo {
             let actual = workspace
                 .system
                 .residual_norm_with_scratch(&workspace.trial, &mut workspace.residual);
-            super::newton_profiling::record_jacobian_check(
-                eps,
-                residual_norm,
-                predicted,
-                actual,
-            );
+            super::newton_profiling::record_jacobian_check(eps, residual_norm, predicted, actual);
         });
     }
 

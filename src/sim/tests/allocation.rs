@@ -480,13 +480,11 @@ D1 out 0 DMOD
     // Counts assembly calls without allocating, so the measured region stays
     // heap-free.
     let builds = Cell::new(0usize);
-    let build = |sim: &Simulator<MockSolver>,
-                 x: &[Numeric],
-                 _: &[Numeric],
-                 system: &mut LinearSystem| {
-        builds.set(builds.get() + 1);
-        sim.assemble_op_into(x, system);
-    };
+    let build =
+        |sim: &Simulator<MockSolver>, x: &[Numeric], _: &[Numeric], system: &mut LinearSystem| {
+            builds.set(builds.get() + 1);
+            sim.assemble_op_into(x, system);
+        };
 
     // Warm-up: a full run grows the workspace and system capacities once.
     let x = simulator.generate_initial_guess();
@@ -504,7 +502,10 @@ D1 out 0 DMOD
     assert!(
         matches!(
             measured,
-            Some(Err(SimulatorError::NonConvergentMaxIter { max_iter: 3, .. }))
+            Some(Err(SimulatorError::NonConvergentMaxIter {
+                max_iter: 3,
+                ..
+            }))
         ),
         "expected the honest fallback at iteration 3, got {measured:?}"
     );

@@ -169,8 +169,10 @@ fn test_bjt1_base_charge_effects() {
         ikf: Some(1e-3),
         ..Default::default()
     });
-    let (i_high_inj, _, _) = high_injection.terminal_model(&[0.75, 5.0, 0.0], &[0.75, 5.0, 0.0], UT);
-    let (i_low_inj, _, _) = make(Bjt1Options::default()).terminal_model(&[0.75, 5.0, 0.0], &[0.75, 5.0, 0.0], UT);
+    let (i_high_inj, _, _) =
+        high_injection.terminal_model(&[0.75, 5.0, 0.0], &[0.75, 5.0, 0.0], UT);
+    let (i_low_inj, _, _) =
+        make(Bjt1Options::default()).terminal_model(&[0.75, 5.0, 0.0], &[0.75, 5.0, 0.0], UT);
     assert!(
         i_high_inj[1] < i_low_inj[1],
         "IKF roll-off should lower Ic: {} vs {}",
@@ -238,7 +240,8 @@ fn test_bjt1_jacobian_matches_numeric_derivative() {
             let mut minus = x;
             plus[col] += h;
             minus[col] -= h;
-            (bjt1.terminal_model(&plus, &plus, UT).0[row] - bjt1.terminal_model(&minus, &minus, UT).0[row])
+            (bjt1.terminal_model(&plus, &plus, UT).0[row]
+                - bjt1.terminal_model(&minus, &minus, UT).0[row])
                 / (2.0 * h)
         })
     });
@@ -679,11 +682,11 @@ fn test_bjt0_ac_mode_exact_stamps() {
     let (gm, gpi, go) = (0.04, 0.001, 0.0001);
     let mut bjt = bjt_all();
     bjt.set_ac_mode(BJTACParams {
-            gm,
-            gpi,
-            go,
-            ..BJTACParams::default()
-        });
+        gm,
+        gpi,
+        go,
+        ..BJTACParams::default()
+    });
 
     // When: stamped with all terminals
     let triples = bjt.triples(&[]);
@@ -709,11 +712,11 @@ fn test_bjt0_ac_mode_exact_stamps() {
         None,
     );
     bjt_bc.set_ac_mode(BJTACParams {
-            gm,
-            gpi,
-            go,
-            ..BJTACParams::default()
-        });
+        gm,
+        gpi,
+        go,
+        ..BJTACParams::default()
+    });
 
     // Then: the reduced block
     let triples = bjt_bc.triples(&[]);
@@ -732,11 +735,11 @@ fn test_bjt0_ac_mode_exact_stamps() {
         None,
     );
     bjt_be.set_ac_mode(BJTACParams {
-            gm,
-            gpi,
-            go,
-            ..BJTACParams::default()
-        });
+        gm,
+        gpi,
+        go,
+        ..BJTACParams::default()
+    });
 
     // Then: the base/emitter block
     let triples = bjt_be.triples(&[]);
@@ -835,7 +838,7 @@ fn test_bjt0_pairs_exact_all_terminals() {
         (g_be / beta).mul_add(v_be, (g_bc / br).mul_add(v_bc, -(i_be / beta + i_bc / br)));
     let emit_pair = (-(beta + 1.0) / beta * g_be).mul_add(
         v_be,
-        g_bc.mul_add(v_bc, -((- (beta + 1.0) / beta).mul_add(i_be, i_bc))),
+        g_bc.mul_add(v_bc, -((-(beta + 1.0) / beta).mul_add(i_be, i_bc))),
     );
 
     // When: the RHS is assembled (emitter index 2, collector grounded)
@@ -1019,10 +1022,22 @@ fn test_bjt0_ac_susceptance_triples() {
         entries.contains(&(0, 0, c_be + c_bc)),
         "base diagonal (Cbe + Cbc): {entries:?}"
     );
-    assert!(entries.contains(&(2, 2, c_be)), "Cbe on the emitter: {entries:?}");
-    assert!(entries.contains(&(0, 2, -c_be)), "Cbe base-emitter: {entries:?}");
-    assert!(entries.contains(&(1, 1, c_bc)), "Cbc on the collector: {entries:?}");
-    assert!(entries.contains(&(0, 1, -c_bc)), "Cbc base-collector: {entries:?}");
+    assert!(
+        entries.contains(&(2, 2, c_be)),
+        "Cbe on the emitter: {entries:?}"
+    );
+    assert!(
+        entries.contains(&(0, 2, -c_be)),
+        "Cbe base-emitter: {entries:?}"
+    );
+    assert!(
+        entries.contains(&(1, 1, c_bc)),
+        "Cbc on the collector: {entries:?}"
+    );
+    assert!(
+        entries.contains(&(0, 1, -c_bc)),
+        "Cbc base-collector: {entries:?}"
+    );
 }
 
 /// [Bjt0Bundle] pnjlim engages on a large forward base-emitter step
@@ -1103,8 +1118,8 @@ fn test_bjt1_pnjlim_engages() {
 ///   and mapped option fields.
 #[test]
 fn test_serde_bjt_process() {
-    use crate::models::Element;
     use crate::frontends::serde::ProcessSerdeElement;
+    use crate::models::Element;
     use crate::models::bjt::serde::{Bjt0OptionsSerde, SerdeBjt0, SerdeBjt1};
     use std::collections::HashMap;
 

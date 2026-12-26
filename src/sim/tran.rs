@@ -65,10 +65,7 @@ impl<SO: Solver> TranSimulation<SO> for Simulator<SO> {
 
         // Store the initial condition (t=0).
         let mut x_prev = x_op;
-        let mut results = vec![(
-            Numeric::zero(),
-            Self::add_var_name(x_prev.clone()),
-        )];
+        let mut results = vec![(Numeric::zero(), Self::add_var_name(x_prev.clone()))];
 
         let mut workspace = TranWorkspace::new(self.vars.len());
         // The constant part of the system never changes: assemble it once and

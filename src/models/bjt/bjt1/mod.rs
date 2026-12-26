@@ -168,8 +168,6 @@ impl Bjt1Bundle {
         self.emitter.as_ref().map(Variable::idx)
     }
 
-
-
     /// Physical terminal currents `[I_b, I_c, I_e]`, Jacobian
     /// `[[dI/dv_b, dI/dv_c, dI/dv_e]; 3]` and node voltages at `x_vec`.
     ///
@@ -199,8 +197,18 @@ impl Bjt1Bundle {
 
         // Limit the junction voltages against the previous iterate (pnjlim).
         let is = self.value.is;
-        let v_be = pnjlim((v_b - v_e) * sign, (p_b - p_e) * sign, self.value.n * vt, is);
-        let v_bc = pnjlim((v_b - v_c) * sign, (p_b - p_c) * sign, self.value.nr * vt, is);
+        let v_be = pnjlim(
+            (v_b - v_e) * sign,
+            (p_b - p_e) * sign,
+            self.value.n * vt,
+            is,
+        );
+        let v_bc = pnjlim(
+            (v_b - v_c) * sign,
+            (p_b - p_c) * sign,
+            self.value.nr * vt,
+            is,
+        );
         let gp = self.evaluate(v_be, v_bc, vt);
 
         let i_b = gp.i_b * sign;
@@ -221,14 +229,6 @@ impl Bjt1Bundle {
 
         ([i_b, i_c, i_e], jac, [v_b, v_c, v_e])
     }
-
-
-
-
-
-
-
-
 }
 
 /// Leakage diode current and conductance (zero without the parameter).

@@ -1,7 +1,7 @@
 //! Numeric factorization tests for the KLU-style solver.
 
-use crate::solver::SpliceKluSolver;
 use crate::solver::Solver;
+use crate::solver::SpliceKluSolver;
 
 /// [KLU] Solves a small resistive system
 ///
@@ -128,7 +128,9 @@ fn test_klu_solves_complex_system() {
     let mut solver = SpliceKluSolver::new(2).expect("solver");
     let pattern: Vec<(usize, usize)> = entries.iter().map(|&(row, col, _)| (row, col)).collect();
     solver.try_init(pattern, Vec::new()).expect("symbolic");
-    entries.iter().for_each(|&entry| solver.insert_cplx_a(&entry));
+    entries
+        .iter()
+        .for_each(|&entry| solver.insert_cplx_a(&entry));
     solver.insert_cplx_b(&(0, ComplexNumeric::new(1.0, 3.0)));
     solver.insert_cplx_b(&(1, ComplexNumeric::new(0.0, 1.0)));
 
@@ -203,8 +205,7 @@ fn tridiagonal_setup(n: usize) -> Setup {
             b[row] += if row == col { 4.0 } else { -1.0 };
         });
     });
-    let b_perm: Vec<crate::spot::Numeric> =
-        symbolic.row_perm.iter().map(|&row| b[row]).collect();
+    let b_perm: Vec<crate::spot::Numeric> = symbolic.row_perm.iter().map(|&row| b[row]).collect();
     (symbolic, columns, b_perm)
 }
 
@@ -250,12 +251,24 @@ fn test_refactorization_replays_the_pivots() {
     let (symbolic, columns, rhs) = tridiagonal_setup(6);
     let mut out = NumericLu::with_capacity(&symbolic);
     let mut workspace = Workspace::new(6);
-    assert!(factorize_into(&symbolic, &columns, 1e-3, &mut out, &mut workspace));
+    assert!(factorize_into(
+        &symbolic,
+        &columns,
+        1e-3,
+        &mut out,
+        &mut workspace
+    ));
     let mut first = rhs.clone();
     out.solve(&symbolic, &mut first, &mut workspace);
 
     // When: it is refactorized into the same storage (pivot replay)
-    assert!(factorize_into(&symbolic, &columns, 1e-3, &mut out, &mut workspace));
+    assert!(factorize_into(
+        &symbolic,
+        &columns,
+        1e-3,
+        &mut out,
+        &mut workspace
+    ));
     let mut second = rhs;
     out.solve(&symbolic, &mut second, &mut workspace);
 
@@ -300,6 +313,7 @@ fn test_klu_stiff_conductance() {
     let x = solver.solve().expect("solve").to_vec();
 
     // Then: the residual A x - b is tiny on every row
+    let expected_rhs = [5.0, 0.0, -0.5];
     let residual: Vec<Numeric> = [0usize, 1, 2]
         .iter()
         .map(|&row| {
@@ -308,7 +322,7 @@ fn test_klu_stiff_conductance() {
                 .filter(|&&(r, _, _)| r == row)
                 .map(|&(_, col, value)| value * x[col])
                 .sum::<Numeric>()
-                - if row == 0 { 5.0 } else if row == 2 { -0.5 } else { 0.0 }
+                - expected_rhs[row]
         })
         .collect();
     residual
@@ -368,7 +382,13 @@ fn test_klu_residual_at_scale() {
     // When: it is factorized and solved
     let mut out = NumericLu::with_capacity(&symbolic);
     let mut workspace = Workspace::new(n);
-    assert!(factorize_into(&symbolic, &columns, 1e-3, &mut out, &mut workspace));
+    assert!(factorize_into(
+        &symbolic,
+        &columns,
+        1e-3,
+        &mut out,
+        &mut workspace
+    ));
     let mut x = rhs.clone();
     out.solve(&symbolic, &mut x, &mut workspace);
 
@@ -377,10 +397,17 @@ fn test_klu_residual_at_scale() {
         .iter()
         .enumerate()
         .map(|(col, entries)| {
-            entries.iter().map(|&(row, value)| value * x[row]).sum::<Numeric>()
+            entries
+                .iter()
+                .map(|&(row, value)| value * x[row])
+                .sum::<Numeric>()
                 - rhs[col]
         })
         .collect();
-    let norm = residual.iter().map(|value| value * value).sum::<Numeric>().sqrt();
+    let norm = residual
+        .iter()
+        .map(|value| value * value)
+        .sum::<Numeric>()
+        .sqrt();
     assert!(norm < 1e-9, "residual norm {norm}");
 }

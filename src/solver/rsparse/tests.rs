@@ -123,7 +123,9 @@ fn fast_update_rebuilds_on_growth() {
 #[test]
 fn symbolic_factorization_returns_some() {
     let mut solver = RSparseSolver::new(2).expect("construction");
-    solver.try_init(vec![(0, 0), (1, 1)], vec![(0, 0)]).expect("init");
+    solver
+        .try_init(vec![(0, 0), (1, 1)], vec![(0, 0)])
+        .expect("init");
     solver.insert_a(&(0, 0, 1.0));
     solver.insert_a(&(1, 1, 1.0));
     solver.build_from_entries();

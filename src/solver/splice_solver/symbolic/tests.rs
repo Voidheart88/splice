@@ -44,7 +44,10 @@ fn column_counts_sums_lower_entries() {
     let col_ptr = [0, 1, 3];
     let row_idx = [0, 0, 1];
     let q = [1, 0];
-    assert_eq!(SymbolicAnalysis::column_counts(2, &col_ptr, &row_idx, &q), (1, 3));
+    assert_eq!(
+        SymbolicAnalysis::column_counts(2, &col_ptr, &row_idx, &q),
+        (1, 3)
+    );
 }
 
 /// [Symbolic] sorted insertion keeps the list sorted and unique

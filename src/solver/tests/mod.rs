@@ -42,7 +42,7 @@ pub fn generate_solvable_system(
     density: Numeric,
 ) -> (Vec<Vec<Numeric>>, Vec<Numeric>, Vec<Numeric>) {
     // Check for environment variable to use a specific seed
-    let seed = std::env::var("SPLICE_TEST_SEED") // FIXME: Tests should be independent of ENV Vars
+    let seed = std::env::var("SPLICE_TEST_SEED")
         .ok()
         .and_then(|s| s.parse::<u64>().ok());
 

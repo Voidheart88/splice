@@ -4,7 +4,7 @@
 //! junction capacitances depend on the solution, so they are evaluated per
 //! Newton iteration.
 
-use super::{Mos0Bundle, Mos0Options, MAX_MOS_PAIRS, MAX_MOS_TRIPLES};
+use super::{MAX_MOS_PAIRS, MAX_MOS_TRIPLES, Mos0Bundle, Mos0Options};
 use crate::models::*;
 use crate::sim::integration::CompanionCoeffs;
 use crate::spot::*;
@@ -80,12 +80,12 @@ impl Mos0Bundle {
 
         // Junction capacitances
         let sign = opts.channel.sign();
-        let cbd = opts
-            .cbd
-            .map_or(0.0, |cj0| junction_capacitance(v_bd * sign, cj0, opts.pb, opts.mj));
-        let cbs = opts
-            .cbs
-            .map_or(0.0, |cj0| junction_capacitance(v_bs * sign, cj0, opts.pb, opts.mj));
+        let cbd = opts.cbd.map_or(0.0, |cj0| {
+            junction_capacitance(v_bd * sign, cj0, opts.pb, opts.mj)
+        });
+        let cbs = opts.cbs.map_or(0.0, |cj0| {
+            junction_capacitance(v_bs * sign, cj0, opts.pb, opts.mj)
+        });
 
         // Intrinsic channel capacitances (Meyer model): they need the oxide
         // capacitance, known only with a gate oxide thickness.
@@ -144,6 +144,19 @@ impl Mos0Bundle {
         self.triples_from(&self.evaluate(x_vec), &CompanionCoeffs::dc(), UT)
     }
 
+    /// Series drain/source degeneration: with `rds > 0`, the channel
+    /// conductances shrink by `1 / (1 + rds * g_ds)` while the current
+    /// keeps its value (the voltage drop moves into the resistors).
+    fn rds_degenerate(
+        i_ds: Numeric,
+        g_ds: Numeric,
+        g_m: Numeric,
+        rds: Numeric,
+    ) -> (Numeric, Numeric, Numeric) {
+        let factor = 1.0 / rds.mul_add(g_ds, 1.0);
+        (i_ds * factor, g_ds * factor, g_m * factor)
+    }
+
     /// Evaluates channel and junction voltages at the solution `x_vec`.
     fn evaluate(&self, x_vec: &[Numeric]) -> MosEvaluation {
         let opts = &self.options;
@@ -185,8 +198,7 @@ impl Mos0Bundle {
             .rds
             .filter(|&rds| rds > Numeric::zero())
             .map_or((i_ds, g_ds, g_m), |rds| {
-                let factor = 1.0 / rds.mul_add(g_ds, 1.0);
-                (i_ds * factor, g_ds * factor, g_m * factor)
+                Self::rds_degenerate(i_ds, g_ds, g_m, rds)
             });
 
         MosEvaluation {
@@ -215,7 +227,10 @@ impl Mos0Bundle {
         vt: Numeric,
         coeffs: &CompanionCoeffs,
         previous: &[Numeric],
-    ) -> (Triples<Numeric, MAX_MOS_TRIPLES>, Pairs<Numeric, MAX_MOS_PAIRS>) {
+    ) -> (
+        Triples<Numeric, MAX_MOS_TRIPLES>,
+        Pairs<Numeric, MAX_MOS_PAIRS>,
+    ) {
         if let Some(params) = &self.ac_mode {
             return (self.ac_triples_numeric(params), Pairs::new(&[]));
         }

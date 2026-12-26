@@ -34,13 +34,21 @@ fn assert_close(got: Numeric, want: Numeric, what: &str) {
 fn leakage_formulas_are_exact() {
     let (v, ise, ne, vt): (f64, f64, f64, f64) = (0.5, 1e-9, 2.0, 0.025);
     let exp_v = (v / (ne * vt)).exp();
-    assert_close(be_leakage_current(v, ise, ne, vt), ise * (exp_v - 1.0), "be current");
+    assert_close(
+        be_leakage_current(v, ise, ne, vt),
+        ise * (exp_v - 1.0),
+        "be current",
+    );
     assert_close(
         be_leakage_conductance(v, ise, ne, vt),
         ise * exp_v / (ne * vt),
         "be conductance",
     );
-    assert_close(bc_leakage_current(v, ise, ne, vt), ise * (exp_v - 1.0), "bc current");
+    assert_close(
+        bc_leakage_current(v, ise, ne, vt),
+        ise * (exp_v - 1.0),
+        "bc current",
+    );
     assert_close(
         bc_leakage_conductance(v, ise, ne, vt),
         ise * exp_v / (ne * vt),
@@ -67,14 +75,22 @@ fn leakage_formulas_are_exact() {
 #[test]
 fn leakage_pairs_need_options() {
     let (current, conductance) = be_leakage(0.5, Some(1e-9), 2.0, 0.025);
-    assert_close(current, be_leakage_current(0.5, 1e-9, 2.0, 0.025), "be current");
+    assert_close(
+        current,
+        be_leakage_current(0.5, 1e-9, 2.0, 0.025),
+        "be current",
+    );
     assert_close(
         conductance,
         be_leakage_conductance(0.5, 1e-9, 2.0, 0.025),
         "be conductance",
     );
     let (current, conductance) = bc_leakage(0.5, Some(1e-9), 2.0, 0.025);
-    assert_close(current, bc_leakage_current(0.5, 1e-9, 2.0, 0.025), "bc current");
+    assert_close(
+        current,
+        bc_leakage_current(0.5, 1e-9, 2.0, 0.025),
+        "bc current",
+    );
     assert_close(
         conductance,
         bc_leakage_conductance(0.5, 1e-9, 2.0, 0.025),
@@ -130,7 +146,7 @@ fn ac_params_are_exact() {
 
     let vt = KB * temp / ELE_CHRG;
     let vte = options.n * vt;
-    let i_be = options.is * ((v_be / vte).min(MAX_JUNCTION_EXPONENT).exp() - 1.0);
+    let i_be = options.is * (v_be / vte).min(MAX_JUNCTION_EXPONENT).exp_m1();
     let i_c = options.beta * i_be;
     let i_b = i_be / options.beta;
     let gm = i_c / vt;
@@ -140,7 +156,7 @@ fn ac_params_are_exact() {
         let v_limited = v.min(vj * 0.9);
         cj0 / (1.0 - v_limited / vj).powf(m)
     };
-    let c_be = junction(2e-12, 0.75, 0.33, v_be) + 1e-9 * gm;
+    let c_be = 1e-9f64.mul_add(gm, junction(2e-12, 0.75, 0.33, v_be));
     let c_bc = junction(1e-12, 0.75, 0.33, v_be - v_ce);
 
     assert_close(got.gm, gm, "gm");

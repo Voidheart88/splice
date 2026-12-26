@@ -209,21 +209,24 @@ fn measure_config(
 ) -> (f64, f64) {
     let mut splice = Vec::new();
     let mut klu = Vec::new();
-    [(Solvers::Splice, &mut splice), (Solvers::SpliceKlu, &mut klu)]
-        .into_iter()
-        .for_each(|(solver, samples)| {
-            let times = time_solver(entry, solver, 2, failures);
-            runs.extend(times.iter().map(|&(time_ms, points)| Run {
-                class: entry.class,
-                nodes: entry.config.nodes,
-                edges: entry.config.edges,
-                seed: entry.seed,
-                solver,
-                time_ms,
-                points,
-            }));
-            samples.extend(times.iter().map(|&(time_ms, _)| time_ms));
-        });
+    [
+        (Solvers::Splice, &mut splice),
+        (Solvers::SpliceKlu, &mut klu),
+    ]
+    .into_iter()
+    .for_each(|(solver, samples)| {
+        let times = time_solver(entry, solver, 2, failures);
+        runs.extend(times.iter().map(|&(time_ms, points)| Run {
+            class: entry.class,
+            nodes: entry.config.nodes,
+            edges: entry.config.edges,
+            seed: entry.seed,
+            solver,
+            time_ms,
+            points,
+        }));
+        samples.extend(times.iter().map(|&(time_ms, _)| time_ms));
+    });
     (mean(&splice), mean(&klu))
 }
 
@@ -277,10 +280,9 @@ fn print_failure(failure: &Failure) {
 #[test]
 #[ignore = "manual benchmark - run with --release --ignored --nocapture"]
 fn monte_carlo_bench() {
-    let report_dir = std::env::var("SPLICE_MC_REPORT_DIR") 
-        .unwrap_or_else(|_| "reports/monte-carlo".to_string());
-    let input_dir =
-        std::env::var("SPLICE_MC_INPUT_DIR").unwrap_or_else(|_| report_dir.clone());
+    let report_dir =
+        std::env::var("SPLICE_MC_REPORT_DIR").unwrap_or_else(|_| "reports/monte-carlo".to_string());
+    let input_dir = std::env::var("SPLICE_MC_INPUT_DIR").unwrap_or_else(|_| report_dir.clone());
     let batch = load_batch(Path::new(&input_dir));
     if batch.is_empty() {
         println!("no netlists in {input_dir} - run monte_carlo_generate first");

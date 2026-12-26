@@ -86,7 +86,10 @@ fn insert_sorted_keeps_order_and_uniqueness() {
 fn block_orderings_diagonal() {
     let columns: Vec<Vec<usize>> = (0..3).map(|i| vec![i]).collect();
     let btf = crate::solver::splice_klu::btf::block_triangular_form(3, &columns);
-    assert_eq!(block_orderings(&btf, &columns), vec![vec![0], vec![0], vec![0]]);
+    assert_eq!(
+        block_orderings(&btf, &columns),
+        vec![vec![0], vec![0], vec![0]]
+    );
 }
 
 /// [AMD] Cross-block entries are ignored, same-block entries become edges
@@ -114,7 +117,10 @@ fn block_orderings_keeps_blocks_separate() {
     };
     // Block 1 local edges: 1-2 and 1-3 (from col1 -> rows 2, 3), 2-2 and
     // 3-3 are self entries. Degrees: 1 -> 2, 2 -> 1, 3 -> 1.
-    assert_eq!(block_orderings(&btf, &columns), vec![vec![0], vec![1, 0, 2]]);
+    assert_eq!(
+        block_orderings(&btf, &columns),
+        vec![vec![0], vec![1, 0, 2]]
+    );
 }
 
 /// [AMD] A stale heap entry is skipped, not eliminated twice
@@ -131,12 +137,6 @@ fn block_orderings_keeps_blocks_separate() {
 ///   accepts it and emits 1 twice)
 #[test]
 fn minimum_degree_skips_stale_entries() {
-    let adjacency = vec![
-        vec![1, 4],
-        vec![0, 3],
-        vec![3, 4],
-        vec![1, 2],
-        vec![0, 2],
-    ];
+    let adjacency = vec![vec![1, 4], vec![0, 3], vec![3, 4], vec![1, 2], vec![0, 2]];
     assert_eq!(minimum_degree_order(5, &adjacency), vec![0, 1, 2, 3, 4]);
 }

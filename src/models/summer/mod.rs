@@ -1,8 +1,8 @@
 mod constant;
 
 /// The Summer Module. This module encapsulates everything regarding a summing block.
-pub(crate) mod serde;
-pub(crate) mod spice;
+pub mod serde;
+pub mod spice;
 
 use super::*;
 use crate::spot::*;
@@ -71,10 +71,6 @@ impl SummerBundle {
         self.output.as_ref().map(|v| v.idx())
     }
 
-
-
-
-
     /// Returns the gains for each input.
     pub fn gains(&self) -> &[Numeric] {
         &self.gains
@@ -97,7 +93,6 @@ impl SummerBundle {
         self.gains.push(Numeric::one());
     }
 }
-
 
 #[cfg(test)]
 mod tests;

@@ -6,8 +6,8 @@ use crate::solver::{FaerSolver, NalgebraSolver, RSparseSolver, Solver, SolverErr
 /// Absolute residuals of `A x = b` for a 2x2 system.
 fn residual(a: [[f64; 2]; 2], x: [f64; 2], b: [f64; 2]) -> [f64; 2] {
     [
-        (a[0][0] * x[0] + a[0][1] * x[1] - b[0]).abs(),
-        (a[1][0] * x[0] + a[1][1] * x[1] - b[1]).abs(),
+        (a[0][1].mul_add(x[1], a[0][0] * x[0]) - b[0]).abs(),
+        (a[1][1].mul_add(x[1], a[1][0] * x[0]) - b[1]).abs(),
     ]
 }
 
@@ -156,11 +156,7 @@ where
     SolverT: Solver,
 {
     let mut solver = SolverT::new(2).expect("construction");
-    insert_2x2(
-        &mut solver,
-        [[scale, 0.0], [0.0, scale]],
-        [scale, scale],
-    );
+    insert_2x2(&mut solver, [[scale, 0.0], [0.0, scale]], [scale, scale]);
     let solution = solver.solve().expect("scaled identity is solvable");
     assert!(
         (solution[0] - 1.0).abs() < 1e-6,

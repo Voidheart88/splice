@@ -44,7 +44,7 @@ fn csw(ron: f64, roff: f64, vt: f64, vh: f64) -> CswBundle {
 /// The expected log-interpolated conductance in the transition band.
 fn expected_transition(v: f64, gon: f64, goff: f64, v_low: f64, v_high: f64) -> f64 {
     let t = (v - v_low) / (v_high - v_low);
-    (t * (gon.ln() - goff.ln()) + goff.ln()).exp().max(1e-15)
+    t.mul_add(gon.ln() - goff.ln(), goff.ln()).exp().max(1e-15)
 }
 
 /// [Switch] voltage-controlled conductance across the regions
@@ -77,7 +77,10 @@ fn sw_conductance_regions() {
     let wide = sw(2.0, 1e12, 1.0, 0.25);
     let expected = expected_transition(1.0, gon, goff, 0.75, 1.25);
     let got = wide.switch_conductance(1.0);
-    assert!((got - expected).abs() < expected * 1e-12, "{got} vs {expected}");
+    assert!(
+        (got - expected).abs() < expected * 1e-12,
+        "{got} vs {expected}"
+    );
 
     let sharp = sw(2.0, 1e12, 1.0, 0.0);
     assert_eq!(sharp.switch_conductance(2.0), gon);
@@ -110,7 +113,10 @@ fn csw_conductance_regions() {
     let wide = csw(2.0, 1e12, 1.0, 0.25);
     let expected = expected_transition(1.0, gon, goff, 0.75, 1.25);
     let got = wide.switch_conductance(1.0);
-    assert!((got - expected).abs() < expected * 1e-12, "{got} vs {expected}");
+    assert!(
+        (got - expected).abs() < expected * 1e-12,
+        "{got} vs {expected}"
+    );
 
     let sharp = csw(2.0, 1e12, 1.0, 0.0);
     assert_eq!(sharp.switch_conductance(2.0), gon);

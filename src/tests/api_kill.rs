@@ -1,6 +1,6 @@
 //! Targeted tests that kill surviving mutants of the public API.
 
-use crate::api::{Element, SimOptions, Schematic, simulate};
+use crate::api::{Element, Schematic, SimOptions, simulate};
 use crate::models::resistor::ResistorBundle;
 use crate::sim::commands::SimulationCommand;
 use crate::sim::options::SimulationOption;
@@ -17,7 +17,12 @@ fn test_option_setters_record_their_option() {
     let mut options = SimOptions::new();
 
     // When: every plain setter runs
-    options.reltol(0.25).abstol(0.5).temp(50.0).maxiter(7).autotune();
+    options
+        .reltol(0.25)
+        .abstol(0.5)
+        .temp(50.0)
+        .maxiter(7)
+        .autotune();
 
     // Then: each option is recorded exactly
     assert!(options.options.contains(&SimulationOption::RelTol(0.25)));
@@ -63,7 +68,10 @@ fn test_output_nodes_setter_records_the_nodes() {
     options.output_nodes(&["out", "in"]);
 
     // Then: the nodes are recorded
-    assert_eq!(options.output_nodes, vec![Arc::from("out"), Arc::from("in")]);
+    assert_eq!(
+        options.output_nodes,
+        vec![Arc::from("out"), Arc::from("in")]
+    );
 }
 
 /// [API] The nested DC setter records a two-source command
@@ -224,13 +232,15 @@ fn test_simulate_uses_output_nodes() {
     // Given: a complete circuit with a voltage source and explicit output nodes
     let sim = crate::frontends::create_simulation_from_spice("V1 in 0 DC 5\nR1 in 0 1k\n.op\n")
         .expect("parse");
-    
+
     // Add output nodes to the simulation before preparing
     let mut sim_with_output = sim;
-    sim_with_output.options.push(
-        crate::sim::options::SimulationOption::Out(vec![Arc::from("in")])
-    );
-    
+    sim_with_output
+        .options
+        .push(crate::sim::options::SimulationOption::Out(vec![Arc::from(
+            "in",
+        )]));
+
     let prepared = PreparedSimulation::try_from(sim_with_output).expect("prepare");
     let mut simulator: Simulator<FaerSolver> = Simulator::try_from(prepared).expect("conversion");
     let results = simulator.run().expect("simulate");
@@ -240,8 +250,5 @@ fn test_simulate_uses_output_nodes() {
     let v_in = sim_results.voltage("in");
 
     // Then: the requested node is available
-    assert!(
-        v_in.is_some(),
-        "output node 'in' should be in results"
-    );
+    assert!(v_in.is_some(), "output node 'in' should be in results");
 }

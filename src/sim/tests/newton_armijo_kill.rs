@@ -3,9 +3,9 @@
 //! These tests exercise the Newton-Armijo solver through the public Simulator API
 //! to kill mutants that would otherwise be untestable via private methods.
 
+use crate::frontends::create_simulation_from_spice;
 use crate::sim::{PreparedSimulation, Simulator};
 use crate::solver::FaerSolver;
-use crate::frontends::create_simulation_from_spice;
 
 /// [Newton-Armijo] Nonlinear circuit converges with default settings
 ///
@@ -27,17 +27,17 @@ V1 in 0 DC 5
     let sim = create_simulation_from_spice(netlist).expect("parse");
     let prepared = PreparedSimulation::try_from(sim).expect("prepare");
     let mut simulator: Simulator<FaerSolver> = Simulator::try_from(prepared).expect("conversion");
-    
+
     // When: running simulation
     let results = simulator.run();
-    
+
     // Then: simulation converges (mutants that break Newton would fail)
     assert!(
         results.is_ok(),
         "Nonlinear circuit should converge: {:?}",
         results.err()
     );
-    
+
     let results = results.unwrap();
     // Check that we got OP results
     assert!(
@@ -65,10 +65,10 @@ V1 in 0 DC 5
     let sim = create_simulation_from_spice(netlist).expect("parse");
     let prepared = PreparedSimulation::try_from(sim).expect("prepare");
     let mut simulator: Simulator<FaerSolver> = Simulator::try_from(prepared).expect("conversion");
-    
+
     // When: running simulation
     let results = simulator.run();
-    
+
     // Then: simulation converges (damping mutants would cause divergence)
     assert!(
         results.is_ok(),
@@ -93,10 +93,10 @@ V1 in 0 DC 5
     let sim = create_simulation_from_spice(netlist).expect("parse");
     let prepared = PreparedSimulation::try_from(sim).expect("prepare");
     let mut simulator: Simulator<FaerSolver> = Simulator::try_from(prepared).expect("conversion");
-    
+
     // When: running simulation
     let results = simulator.run().expect("simulate");
-    
+
     // Then: converges quickly and produces results
     assert!(
         !results.results.is_empty(),
@@ -122,10 +122,10 @@ V1 in 0 DC 0.6
     let sim = create_simulation_from_spice(netlist).expect("parse");
     let prepared = PreparedSimulation::try_from(sim).expect("prepare");
     let mut simulator: Simulator<FaerSolver> = Simulator::try_from(prepared).expect("conversion");
-    
+
     // When: running simulation
     let results = simulator.run();
-    
+
     // Then: converges even with marginal improvements
     assert!(
         results.is_ok(),
@@ -151,10 +151,10 @@ V1 in 0 DC 5
     let sim = create_simulation_from_spice(netlist).expect("parse");
     let prepared = PreparedSimulation::try_from(sim).expect("prepare");
     let mut simulator: Simulator<FaerSolver> = Simulator::try_from(prepared).expect("conversion");
-    
+
     // When: running simulation
     let results = simulator.run();
-    
+
     // Then: completes without infinite loop (zero direction mutants would hang)
     assert!(
         results.is_ok(),
@@ -180,10 +180,10 @@ V1 in 0 DC 5
     let sim = create_simulation_from_spice(netlist).expect("parse");
     let prepared = PreparedSimulation::try_from(sim).expect("prepare");
     let mut simulator: Simulator<FaerSolver> = Simulator::try_from(prepared).expect("conversion");
-    
+
     // When: running simulation
     let results = simulator.run().expect("simulate");
-    
+
     // Then: produces results
     assert!(
         !results.results.is_empty(),
@@ -207,13 +207,16 @@ V1 in 0 DC 5
     let sim = create_simulation_from_spice(netlist).expect("parse");
     let prepared = PreparedSimulation::try_from(sim).expect("prepare");
     let mut simulator: Simulator<FaerSolver> = Simulator::try_from(prepared).expect("conversion");
-    
+
     // When: running simulation
-    let _ = simulator.run();
-    
-    // Then: profile was updated (would be zero if update_profile mutant survived)
-    // Note: This is a weak test since profile is internal, but exercises the code path
-    assert!(true, "Profile update code path was exercised");
+    let results = simulator.run().expect("simulate");
+
+    // Then: the simulation itself must succeed; the profile internals are
+    // only observable behind the `profiling` feature (asserted there).
+    assert!(
+        !results.results.is_empty(),
+        "Profiled run should produce results"
+    );
 }
 
 /// [Newton-Armijo] Limited change prevents divergence
@@ -234,10 +237,10 @@ V1 in 0 DC 10
     let sim = create_simulation_from_spice(netlist).expect("parse");
     let prepared = PreparedSimulation::try_from(sim).expect("prepare");
     let mut simulator: Simulator<FaerSolver> = Simulator::try_from(prepared).expect("conversion");
-    
+
     // When: running simulation
     let results = simulator.run();
-    
+
     // Then: converges without divergence (limited_change mutants would diverge)
     assert!(
         results.is_ok(),

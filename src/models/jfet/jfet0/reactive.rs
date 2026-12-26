@@ -13,8 +13,8 @@ use num::Zero;
 /// Small-signal parameters for JFET AC analysis.
 #[derive(Debug, Clone, PartialEq, PartialOrd, Default)]
 pub struct JFETACParams {
-    pub gm: Numeric,      // Transconductance
-    pub gds: Numeric,     // Output conductance (drain-source)
+    pub gm: Numeric,       // Transconductance
+    pub gds: Numeric,      // Output conductance (drain-source)
     pub g_gate_d: Numeric, // Gate-drain junction conductance
     pub g_gate_s: Numeric, // Gate-source junction conductance
     pub c_gate_d: Numeric, // Gate-drain junction capacitance
@@ -35,8 +35,19 @@ impl Jfet0Bundle {
         let params = self.ac_mode.clone().unwrap_or_default();
         let mut entries = Vec::new();
         let (d, g, s) = (self.d_idx(), self.g_idx(), self.s_idx());
-        Self::push_admittance(&mut entries, d, s, Complex::new(params.gds, Numeric::zero()));
-        Self::push_transconductance(&mut entries, d, g, s, Complex::new(params.gm, Numeric::zero()));
+        Self::push_admittance(
+            &mut entries,
+            d,
+            s,
+            Complex::new(params.gds, Numeric::zero()),
+        );
+        Self::push_transconductance(
+            &mut entries,
+            d,
+            g,
+            s,
+            Complex::new(params.gm, Numeric::zero()),
+        );
         Self::push_admittance(
             &mut entries,
             g,
@@ -82,12 +93,9 @@ impl Jfet0Bundle {
         value: ComplexNumeric,
     ) {
         match (node_a, node_b) {
-            (Some(a), Some(b)) => entries.extend([
-                (a, a, value),
-                (b, b, value),
-                (a, b, -value),
-                (b, a, -value),
-            ]),
+            (Some(a), Some(b)) => {
+                entries.extend([(a, a, value), (b, b, value), (a, b, -value), (b, a, -value)])
+            }
             (Some(a), None) => entries.push((a, a, value)),
             (None, Some(b)) => entries.push((b, b, value)),
             (None, None) => {}

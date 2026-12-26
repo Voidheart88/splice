@@ -3,8 +3,8 @@
 ///
 /// The stamps are grouped by contribution in [`reactive`] - an inductor has
 /// no constant or nonlinear part.
-pub(crate) mod serde;
-pub(crate) mod spice;
+pub mod serde;
+pub mod spice;
 
 mod reactive;
 

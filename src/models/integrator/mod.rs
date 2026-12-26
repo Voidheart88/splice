@@ -1,8 +1,8 @@
 mod reactive;
 
 /// The Integrator Module. This module encapsulates everything regarding an integrator block.
-pub(crate) mod serde;
-pub(crate) mod spice;
+pub mod serde;
+pub mod spice;
 
 use super::*;
 use crate::sim::integration::{COMPANION_MAX_ORDER, CompanionCoeffs};
@@ -81,14 +81,10 @@ impl IntegratorBundle {
         self.output.as_ref().map(|v| v.idx())
     }
 
-
-
-
     /// Input history contribution of the trapezoidal rule.
     fn trapezoidal_input_term(&self, coeffs: &CompanionCoeffs) -> Numeric {
         coeffs.trapezoidal_weight() * (coeffs.dt() / NUMERIC_TWO) * self.gain * self.previous_input
     }
-
 
     /// Updates the previous output/input values for the next time step.
     ///

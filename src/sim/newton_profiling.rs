@@ -114,7 +114,10 @@ impl NewtonProfile {
             history.iter().copied().reduce(f64::min),
             history.last(),
         ) {
-            eprintln!("  Residual history:     {} iterations recorded", history.len());
+            eprintln!(
+                "  Residual history:     {} iterations recorded",
+                history.len()
+            );
             eprintln!("    First / min / last: {first:.3e} / {min:.3e} / {last:.3e}");
         }
         eprintln!("{}\n", "=".repeat(80));
@@ -150,18 +153,17 @@ pub fn record_residual(
     variables: &[Variable],
 ) {
     // Argmax of |r|: one pass, no allocation.
-    let (idx, magnitude) = residual_vector
-        .iter()
-        .copied()
-        .enumerate()
-        .fold((0, 0.0), |(best_idx, largest), (idx, value)| {
+    let (idx, magnitude) = residual_vector.iter().copied().enumerate().fold(
+        (0, 0.0),
+        |(best_idx, largest), (idx, value)| {
             let magnitude = value.abs();
             if magnitude > largest {
                 (idx, magnitude)
             } else {
                 (best_idx, largest)
             }
-        });
+        },
+    );
     let variable = variables.get(idx);
     let name = variable.map(Variable::name);
     let unit = variable.map_or(Unit::None, Variable::unit);
@@ -217,13 +219,7 @@ pub fn residual_history() -> Vec<f64> {
 
 /// No-op without the `profiling` feature.
 #[cfg(not(feature = "profiling"))]
-pub const fn record_residual(
-    _: usize,
-    _: Numeric,
-    _: &[Numeric],
-    _: &[Variable],
-) {
-}
+pub const fn record_residual(_: usize, _: Numeric, _: &[Numeric], _: &[Variable]) {}
 
 /// No-op without the `profiling` feature.
 #[cfg(not(feature = "profiling"))]

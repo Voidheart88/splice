@@ -1,8 +1,8 @@
 //! Zero-allocation proof for the KLU-style solver's warm solve.
 
 use crate::sim::tests::allocation::measure_allocations;
-use crate::solver::SpliceKluSolver;
 use crate::solver::Solver;
+use crate::solver::SpliceKluSolver;
 use crate::spot::Numeric;
 
 /// One full assembly of a fixed 3x3 system and its solve.

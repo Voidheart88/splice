@@ -677,9 +677,7 @@ fn test_inductor_state_accessors() {
     inductor.set_previous_voltage(1.25);
     assert_eq!(inductor.previous_voltage(), 1.25);
 
-    inductor.resolve_variables(&mut |v| {
-        Variable::new(v.name(), v.unit(), v.idx() + 10)
-    });
+    inductor.resolve_variables(&mut |v| Variable::new(v.name(), v.unit(), v.idx() + 10));
     assert_eq!(inductor.node0_idx(), Some(10));
     assert_eq!(inductor.node1_idx(), Some(11));
 }

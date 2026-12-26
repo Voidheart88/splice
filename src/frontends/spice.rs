@@ -34,8 +34,8 @@ use super::{
 use super::{Frontend, FrontendError, Simulation, validate_unique_elements};
 use crate::models::VSourceBundle;
 use crate::models::spice_utils::parse_spice_value;
-use crate::models::vsource_sine::VSourceSinBundle;
 use crate::models::vsource_pulse::VSourcePulseBundle;
+use crate::models::vsource_sine::VSourceSinBundle;
 use crate::models::vsource_step::VSourceStepBundle;
 use crate::sim::commands::{ACMode, AcSweep, SimulationCommand};
 use crate::sim::options::SimulationOption;
@@ -68,7 +68,6 @@ pub struct SubCircuit {
     pub nodes: Vec<Arc<str>>,
     pub elements: Vec<SubCircuitElement>,
 }
-
 
 /// Device family of a `.model` directive.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -422,7 +421,9 @@ impl SpiceFrontend {
             Self::ac_legacy_values(&mut values, fstart)?
         };
 
-        commands.push(SimulationCommand::Ac(AcSweep::new(fstart, fend, step, mode)));
+        commands.push(SimulationCommand::Ac(AcSweep::new(
+            fstart, fend, step, mode,
+        )));
         Ok(())
     }
 
@@ -822,9 +823,8 @@ impl SpiceFrontend {
                 FrontendError::ParseError(format!("Subcircuit '{subckt_name}' not found"))
             })?;
 
-        let map_node = |node: &str| -> String {
-            Self::map_subckt_node(&pins, conn_nodes, node, inst_name)
-        };
+        let map_node =
+            |node: &str| -> String { Self::map_subckt_node(&pins, conn_nodes, node, inst_name) };
 
         let instantiated = elements
             .iter()
@@ -926,10 +926,7 @@ impl SpiceFrontend {
         pins.iter()
             .position(|pin| pin.as_ref() == node)
             .and_then(|pos| conn_nodes.get(pos))
-            .map_or_else(
-                || format!("{inst_name}_{node}"),
-                |conn| (*conn).to_string(),
-            )
+            .map_or_else(|| format!("{inst_name}_{node}"), |conn| (*conn).to_string())
     }
 
     fn process_element(

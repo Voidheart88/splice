@@ -1024,7 +1024,7 @@ fn test_mos0_effective_kp_exact() {
         ld: Some(10e-6),
         ..Default::default()
     };
-    let expected = 1e-4 * 100e-6 / (100e-6 - 2.0 * 10e-6);
+    let expected = 1e-4 * 100e-6 / 2.0f64.mul_add(-10e-6, 100e-6);
     let got = options.effective_kp();
     assert!(
         (got - expected).abs() < expected * 1e-12,
@@ -1127,7 +1127,7 @@ fn test_mos0_capacitances_regions() {
     };
     let mos = mos0_with(options);
     let c_gate = EPS_OX / 1e-7 * 100e-6 * 100e-6;
-    let junction = |v: f64| 2e-12 / (1.0 - v.min(0.8 * 0.9) / 0.8).powf(0.5);
+    let junction = |v: f64| 2e-12 / (1.0 - v.min(0.8 * 0.9) / 0.8).sqrt();
 
     // Saturation: v_ds = 5 > v_ov = 2
     assert_caps_close(
@@ -1205,7 +1205,7 @@ fn test_mos0_ac_params_exact() {
     // Body effect: vth = VT0 + GAMMA*(sqrt(PHI - Vbs) - sqrt(PHI))
     let with_gamma = mos0_with(Mos0Options {
         gamma: Some(0.5),
-        ..base.clone()
+        ..base
     });
     let v_bs = 0.2;
     let vth = 0.5f64.mul_add((0.7f64 - v_bs).sqrt() - 0.7f64.sqrt(), 1.0);
@@ -1218,10 +1218,7 @@ fn test_mos0_ac_params_exact() {
 
     // Weak inversion: exactly at the 0.01 overdrive boundary gm falls back.
     // (vt0 = 0 and v_gs = 0.01 keep the subtraction exact in f64.)
-    let weak = mos0_with(Mos0Options {
-        vt0: 0.0,
-        ..base.clone()
-    });
+    let weak = mos0_with(Mos0Options { vt0: 0.0, ..base });
     let params = weak.ac_params(0.01, 5.0, 0.0);
     assert_eq!(params.gm, 1e-6);
 }
@@ -1291,7 +1288,7 @@ fn test_mos0_capacitance_boundaries() {
 
     // Clamped junction: v_bd = 0.8 > 0.9*PB = 0.72
     let (_, _, _, cbd, _) = mos.capacitances(3.0, -2.0, 0.8, 0.0);
-    let expected = 2e-12 / (1.0f64 - 0.72 / 0.8).powf(0.5);
+    let expected = 2e-12 / (1.0f64 - 0.72 / 0.8).sqrt();
     assert!(
         (cbd - expected).abs() < expected * 1e-12,
         "{cbd} vs {expected}"
@@ -1301,7 +1298,7 @@ fn test_mos0_capacitance_boundaries() {
     // v_gs = 0.95 is just above it; a wrong threshold flips to cutoff.
     let with_gamma = mos0_with(Mos0Options {
         gamma: Some(0.5),
-        ..options.clone()
+        ..options
     });
     let (cgs, _, _, _, _) = with_gamma.capacitances(0.95, -2.0, -5.0, 0.2);
     let expected = 2.0 * c_gate / 3.0;
@@ -1357,7 +1354,7 @@ fn test_mos0_gds_branches() {
     let forward = with_lambda.ac_params(3.0, 5.0, 0.0);
     let clm = 0.02f64.mul_add(5.0, 1.0);
     let i_d = 1e-4 / 2.0 * 2.0 * 2.0 * clm;
-    assert!((forward.gds - 0.02 * i_d).abs() < 1e-18);
+    assert!(0.02f64.mul_add(-i_d, forward.gds).abs() < 1e-18);
     assert_eq!(with_lambda.ac_params(3.0, 0.0, 0.0).gds, 1e-6);
 }
 
@@ -1433,7 +1430,7 @@ fn test_mos0_ac_params_triode_junctions() {
         "c_gs = {}",
         params.c_gs
     );
-    let expected_cbd = 2e-12 / (1.0f64 - (-0.5) / 0.8).powf(0.5);
+    let expected_cbd = 2e-12 / (1.0f64 - (-0.5) / 0.8).sqrt();
     assert!(
         (params.c_bd - expected_cbd).abs() < expected_cbd * 1e-9,
         "c_bd = {} vs {expected_cbd}",

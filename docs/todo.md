@@ -1,7 +1,7 @@
 # ToDos
 
-**Last Updated:** 2026-12-21
-**Status:** v0.7.0 released (MCP server + model typestate); the open backlog is below
+**Last Updated:** 2026-12-26
+**Status:** v0.9.0 released (splice-klu solver, Newton convergence fallbacks, junction limiting, solver auto-selection)
 
 ## ✅ Code Organisation: DONE (2026-12-03)
 
@@ -530,7 +530,21 @@ analysis method actually dispatches each stamp.
 ## ?? Code Quality Follow-ups (moved from inline markers)
 
 These were inline FIXME/TODO comments in the source; `scripts/ci.py` now
-rejects new markers, so open work is tracked here instead.
+rejects new markers, so open work is tracked here instead. Relocated
+2026-12-26 (release gate):
+
+- [ ] **`SPLICE_DEBUG_SOLVER` print** (`src/api.rs`): the solver-selection
+  eprintln is env-gated on a cold path - make it a proper feature or `trace!`
+  logging, or throw it away.
+- [ ] **`SPLICE_PROFILE_NEWTON` redundancy** (`src/sim/mod.rs`): the env check
+  sits behind the `profiling` Cargo feature, so one of the two gates is
+  redundant - decide which one stays.
+- [ ] **Solver tests depend on env vars**: `SPLICE_TEST_SEED` (random-system
+  tests) and `SPLICE_LOG_FLAKEY` (flaky-run logger) make test behavior
+  environment-dependent; inject seeds/loggers explicitly instead. Also decide
+  whether the flaky-solver logger still has a purpose.
+
+Further relocated markers (2026-12-15):
 
 - [~] **Resumable Monte Carlo runs** - DONE: the CSVs are flushed per
   circuit, so a stop loses at most the circuit in flight (proved by two lost
@@ -729,11 +743,12 @@ the directory).
 - [ ] Fix no-assert tests (`src/frontends/tests/pest_parser_tests.rs`).
 - [ ] Wire `check-thresholds` + `check-docs` into `just check` (needs the
   protected justfile change; CI needs an outcomes artifact).
-- [ ] Clippy gate at HEAD is red: pre-existing `pub(crate)`-in-private-module
-  and `suboptimal_flops` lints (`spot.rs`, `sim/mod.rs`, `frontends/mod.rs`,
-  ...) plus `mul_add` hints in new test files.
-- [ ] `cargo fmt --check` drift: pre-existing diffs across the repo (touched
-  files are formatted per commit).
+- [x] Clippy gate - DONE (2026-12-26): `just check`'s clippy (all-targets,
+  all-features, `-D warnings -D clippy::nursery`) is green; the pre-existing
+  debt (redundant `pub(crate)` in private modules, `mul_add`/`exp_m1` hints,
+  dead test fns, no-assert test) was fixed, mostly via `cargo clippy --fix`.
+- [x] `cargo fmt --check` drift - DONE (2026-12-26): repo-wide `cargo fmt`
+  applied; `--check` is clean.
 
 # Working again (fixed 2026-12-15):
 test/diode_ac_simple.cir and test/zener_diode_test.cir now simulate

@@ -78,7 +78,11 @@ impl<const VALUE: u8> Solver for ConstantSolver<VALUE> {
         })
     }
 
-    fn try_init(&mut self, _: Vec<(usize, usize)>, _: Vec<(usize, usize)>) -> Result<(), SolverError> {
+    fn try_init(
+        &mut self,
+        _: Vec<(usize, usize)>,
+        _: Vec<(usize, usize)>,
+    ) -> Result<(), SolverError> {
         Ok(())
     }
 
@@ -261,7 +265,11 @@ impl<const VALUE: u8> Solver for RecordingSolver<VALUE> {
         })
     }
 
-    fn try_init(&mut self, _: Vec<(usize, usize)>, _: Vec<(usize, usize)>) -> Result<(), SolverError> {
+    fn try_init(
+        &mut self,
+        _: Vec<(usize, usize)>,
+        _: Vec<(usize, usize)>,
+    ) -> Result<(), SolverError> {
         Ok(())
     }
 
@@ -383,8 +391,16 @@ fn test_damping_ladder_retries_from_the_undamped_system() {
         let shift = lambda * max_diag;
         // Each retry starts from the undamped system: the plain entries are an
         // exact prefix, so no shift accumulates across attempts.
-        assert_eq!(retry_a.len(), plain_a.len() + vars, "λ = {lambda}: a length");
-        assert_eq!(retry_b.len(), plain_b.len() + vars, "λ = {lambda}: b length");
+        assert_eq!(
+            retry_a.len(),
+            plain_a.len() + vars,
+            "λ = {lambda}: a length"
+        );
+        assert_eq!(
+            retry_b.len(),
+            plain_b.len() + vars,
+            "λ = {lambda}: b length"
+        );
         assert_eq!(
             &retry_a[..plain_a.len()],
             plain_a.as_slice(),

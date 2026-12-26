@@ -17,7 +17,12 @@ use super::{LoadedCircuit, command_name, parse_solver, select_index, solver_name
 fn test_command_names() {
     assert_eq!(command_name(&SimulationCommand::Op), "op");
     assert_eq!(
-        command_name(&SimulationCommand::Ac(AcSweep::new(10.0, 1e3, 5, ACMode::Dec))),
+        command_name(&SimulationCommand::Ac(AcSweep::new(
+            10.0,
+            1e3,
+            5,
+            ACMode::Dec
+        ))),
         "ac"
     );
     assert_eq!(command_name(&SimulationCommand::Tran(1e-6, 1e-3)), "tran");

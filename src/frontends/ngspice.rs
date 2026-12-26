@@ -479,7 +479,9 @@ fn parse_ac(args: &[&str]) -> Result<SimulationCommand, FrontendError> {
     let npoints = parse_arg(args, 1)? as usize;
     let fstart = parse_arg(args, 2)?;
     let fstop = parse_arg(args, 3)?;
-    Ok(SimulationCommand::Ac(AcSweep::new(fstart, fstop, npoints, mode)))
+    Ok(SimulationCommand::Ac(AcSweep::new(
+        fstart, fstop, npoints, mode,
+    )))
 }
 
 /// Converts an AC sweep to Splice's whole-sweep step count.

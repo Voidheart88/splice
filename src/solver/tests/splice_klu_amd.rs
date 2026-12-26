@@ -90,5 +90,7 @@ fn test_block_orderings_follow_the_blocks() {
 
     // Then: one permutation per block, each of the block's size
     assert_eq!(orderings.len(), btf.block_count());
-    orderings.iter().for_each(|order| assert!(is_permutation(order)));
+    orderings
+        .iter()
+        .for_each(|order| assert!(is_permutation(order)));
 }

@@ -2813,7 +2813,7 @@ dependencies = [
 
 [[package]]
 name = "splice"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "approx",
  "assert_float_eq",

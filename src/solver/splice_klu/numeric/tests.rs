@@ -2,8 +2,8 @@
 
 use super::*;
 
-use crate::spot::ComplexNumeric;
 use crate::solver::splice_klu::symbolic::Supernode;
+use crate::spot::ComplexNumeric;
 
 /// Symbolic structure with identity permutations and no etree.
 fn symbolic_with(n: usize, supernodes: Vec<((usize, usize), Vec<usize>)>) -> Symbolic {
@@ -34,7 +34,10 @@ fn magnitude_is_positive() {
     let panel = [-3.0, 4.0];
     assert_eq!(magnitude(&panel, 1, 0, 0), 3.0);
     assert_eq!(magnitude(&panel, 1, 1, 0), 4.0);
-    let complex = [ComplexNumeric::new(3.0, 4.0), ComplexNumeric::new(6.0, -8.0)];
+    let complex = [
+        ComplexNumeric::new(3.0, 4.0),
+        ComplexNumeric::new(6.0, -8.0),
+    ];
     assert_eq!(magnitude(&complex, 1, 0, 0), 5.0);
     assert_eq!(magnitude(&complex, 1, 1, 0), 10.0);
 }
@@ -166,7 +169,7 @@ fn with_capacity_preallocates() {
     let symbolic = symbolic_with(3, vec![((0, 1), vec![0, 1]), ((1, 3), vec![0, 1, 2])]);
     let factor: NumericLu<f64> = NumericLu::with_capacity(&symbolic);
     assert!(factor.values.capacity() >= symbolic.nnz());
-    assert!(factor.offsets.capacity() >= symbolic.supernodes.len() + 1);
+    assert!(factor.offsets.capacity() > symbolic.supernodes.len());
     assert!(factor.pinv.capacity() >= symbolic.parent.len());
     assert_eq!(factor.pivots.len(), 2);
     assert_eq!(factor.pivots[1].capacity(), 2);
@@ -188,7 +191,14 @@ fn factor_single_column_pivots_largest() {
     let mut workspace: Workspace<f64> = Workspace::new(4);
     workspace.panel = vec![2.0, 4.0, 8.0, 16.0];
     let mut pinv = vec![0, 1, 2, 3];
-    assert!(factor_single_column(&mut workspace, 4, 1, &mut pinv, 0.5, None));
+    assert!(factor_single_column(
+        &mut workspace,
+        4,
+        1,
+        &mut pinv,
+        0.5,
+        None
+    ));
     assert_eq!(workspace.panel, [2.0, 16.0, 0.5, 0.25]);
     assert_eq!(pinv, [0, 3, 2, 1]);
     assert_eq!(workspace.chosen, vec![3]);
@@ -222,12 +232,21 @@ fn factor_single_column_replays_stable_pivot() {
         (workspace.panel, workspace.chosen)
     };
     // (a) 10 >= 0.5 * 20: keep row 1, no swap, pivot 10.
-    assert_eq!(run(vec![9.0, 10.0, 20.0], 1), (vec![9.0, 10.0, 2.0], vec![1]));
+    assert_eq!(
+        run(vec![9.0, 10.0, 20.0], 1),
+        (vec![9.0, 10.0, 2.0], vec![1])
+    );
     // (b) 5 < 0.5 * 20: fall back to row 2 and swap.
-    assert_eq!(run(vec![9.0, 5.0, 20.0], 1), (vec![9.0, 20.0, 0.25], vec![2]));
+    assert_eq!(
+        run(vec![9.0, 5.0, 20.0], 1),
+        (vec![9.0, 20.0, 0.25], vec![2])
+    );
     // (c) row 0 is outside [start, m): fall back to row 2 even though its
     // magnitude is large.
-    assert_eq!(run(vec![15.0, 10.0, 20.0], 0), (vec![15.0, 20.0, 0.5], vec![2]));
+    assert_eq!(
+        run(vec![15.0, 10.0, 20.0], 0),
+        (vec![15.0, 20.0, 0.5], vec![2])
+    );
 }
 
 /// [Numeric] A zero pivot is reported, not divided by
@@ -244,7 +263,14 @@ fn factor_single_column_rejects_zero_pivot() {
     let mut workspace: Workspace<f64> = Workspace::new(3);
     workspace.panel = vec![1.0, 0.0, 0.0];
     let mut pinv = vec![0, 1, 2];
-    assert!(!factor_single_column(&mut workspace, 3, 1, &mut pinv, 0.5, None));
+    assert!(!factor_single_column(
+        &mut workspace,
+        3,
+        1,
+        &mut pinv,
+        0.5,
+        None
+    ));
     assert_eq!(pinv, [0, 2, 1]);
 }
 
@@ -278,10 +304,9 @@ fn factor_column_pivots_and_eliminates() {
 /// [1, 9, 4, 5, 0.5, 0.5], returning Some(2)
 ///
 /// **Mutation coverage**
-/// - `src/solver/splice_klu/numeric.rs` - `factor_column`
-///   (kills `start * width + k` -> `start + width + k` and -> `start / width
-///   + k`: the pivot lives at panel[1 * 2 + 0] = 4, not at panel[3] or
-///   panel[0])
+/// - `src/solver/splice_klu/numeric.rs` - `factor_column` (kills
+///   `start * width + k` -> `start + width + k` and -> `start / width + k`:
+///   the pivot lives at panel[1 * 2 + 0] = 4, not at panel[3] or panel[0])
 #[test]
 fn factor_column_start_offset() {
     let mut panel = [1.0, 9.0, 2.0, 3.0, 4.0, 5.0];
@@ -324,7 +349,17 @@ fn factor_column_replays_stable_pivot() {
     // (c) row 0 is outside [start, m): fall back to row 2.
     let (best, panel, pinv) = run([10.0, 3.0, 2.0, 7.0, 9.0, 11.0], 0);
     assert_eq!(best, Some(2));
-    assert_eq!(panel, [10.0, 3.0, 9.0, 11.0, 2.0 / 9.0, 7.0 - 2.0 / 9.0 * 11.0]);
+    assert_eq!(
+        panel,
+        [
+            10.0,
+            3.0,
+            9.0,
+            11.0,
+            2.0 / 9.0,
+            f64::mul_add(2.0 / 9.0, -11.0, 7.0)
+        ]
+    );
     assert_eq!(pinv, [0, 2, 1]);
 }
 
@@ -341,7 +376,10 @@ fn factor_column_replays_stable_pivot() {
 fn factor_column_rejects_zero_pivot() {
     let mut panel = [1.0, 2.0, 0.0, 0.0];
     let mut pinv = vec![0, 1];
-    assert_eq!(factor_column(&mut panel, 2, 1, 0, &mut pinv, 0.5, None), None);
+    assert_eq!(
+        factor_column(&mut panel, 2, 1, 0, &mut pinv, 0.5, None),
+        None
+    );
 }
 
 /// [Numeric] Scattering accumulates the matrix block into the panel
@@ -421,7 +459,15 @@ fn update_from_column_applies_and_skips() {
     position[1] = 0;
     position[2] = 1;
     let mut untouched = [1.0, 2.0, 3.0, 4.0];
-    update_from_column(&[5.0, 7.0, 11.0], &rows_k, 1, &rows_j, &position, &mut untouched, 2);
+    update_from_column(
+        &[5.0, 7.0, 11.0],
+        &rows_k,
+        1,
+        &rows_j,
+        &position,
+        &mut untouched,
+        2,
+    );
     assert_eq!(untouched, [1.0, 2.0, 3.0, 4.0]);
 }
 
@@ -440,11 +486,14 @@ fn update_from_column_applies_and_skips() {
 ///   every index/product mutation of the triangular solve and dense product)
 #[test]
 fn apply_update_dense_products() {
-    let symbolic = symbolic_with(8, vec![
-        ((0, 1), vec![0]),
-        ((1, 4), vec![0, 1, 2, 3, 4, 5, 6, 7]),
-        ((5, 7), vec![0, 1, 3, 4, 5, 6]),
-    ]);
+    let symbolic = symbolic_with(
+        8,
+        vec![
+            ((0, 1), vec![0]),
+            ((1, 4), vec![0, 1, 2, 3, 4, 5, 6, 7]),
+            ((5, 7), vec![0, 1, 3, 4, 5, 6]),
+        ],
+    );
     let stored: Vec<f64> = vec![
         0.0, // supernode 0
         // supernode 1: 8 rows x 3 columns
@@ -459,11 +508,16 @@ fn apply_update_dense_products() {
     ];
     let offsets = [0usize, 1, 25];
     let mut workspace: Workspace<f64> = Workspace::new(9);
-    workspace.panel = vec![1.0, 1.0, 2.0, 4.0, 3.0, 9.0, 5.0, 25.0, 7.0, 49.0, 11.0, 121.0];
+    workspace.panel = vec![
+        1.0, 1.0, 2.0, 4.0, 3.0, 9.0, 5.0, 25.0, 7.0, 49.0, 11.0, 121.0,
+    ];
     workspace.position = vec![usize::MAX; 9];
-    [0usize, 1, 3, 4, 5, 6].iter().enumerate().for_each(|(i, &row)| {
-        workspace.position[row] = i;
-    });
+    [0usize, 1, 3, 4, 5, 6]
+        .iter()
+        .enumerate()
+        .for_each(|(i, &row)| {
+            workspace.position[row] = i;
+        });
     workspace.position[2] = 6;
     workspace.position[7] = 6;
     apply_update(&symbolic, &stored, &offsets, 1, 2, &mut workspace, 2);
@@ -499,7 +553,13 @@ fn factorize_into_dense_panel() {
     ];
     let mut factor: NumericLu<f64> = NumericLu::with_capacity(&symbolic);
     let mut workspace: Workspace<f64> = Workspace::new(3);
-    assert!(factorize_into(&symbolic, &columns, 1e-3, &mut factor, &mut workspace));
+    assert!(factorize_into(
+        &symbolic,
+        &columns,
+        1e-3,
+        &mut factor,
+        &mut workspace
+    ));
     assert_eq!(factor.values, vec![2.0, 2.0, 1.0, 0.0, 6.0, 1.0, 0.5, 4.5]);
     assert_eq!(factor.offsets, vec![0, 2, 8]);
     assert_eq!(factor.pinv, vec![0, 1, 2]);
@@ -531,7 +591,13 @@ fn factorize_into_chain_columns() {
     ];
     let mut factor: NumericLu<f64> = NumericLu::with_capacity(&symbolic);
     let mut workspace: Workspace<f64> = Workspace::new(3);
-    assert!(factorize_into(&symbolic, &columns, 0.5, &mut factor, &mut workspace));
+    assert!(factorize_into(
+        &symbolic,
+        &columns,
+        0.5,
+        &mut factor,
+        &mut workspace
+    ));
     assert_eq!(factor.values, vec![4.0, 0.25, 5.0, 3.0, -1.0 / 12.0]);
     assert_eq!(factor.offsets, vec![0, 2, 5]);
     assert_eq!(factor.pinv, vec![1, 2, 0]);
@@ -561,10 +627,19 @@ fn factorize_into_chain_threshold() {
         let ok = factorize_into(&symbolic, &columns, 0.5, &mut factor, &mut workspace);
         (ok, factor.values, factor.pinv)
     };
-    assert_eq!(run(vec![(0, 0.2), (1, 3.0)]), (true, vec![3.0, 0.2 / 3.0], vec![1, 0]));
-    assert_eq!(run(vec![(0, 1.5), (1, 3.0)]), (true, vec![1.5, 2.0], vec![0, 1]));
+    assert_eq!(
+        run(vec![(0, 0.2), (1, 3.0)]),
+        (true, vec![3.0, 0.2 / 3.0], vec![1, 0])
+    );
+    assert_eq!(
+        run(vec![(0, 1.5), (1, 3.0)]),
+        (true, vec![1.5, 2.0], vec![0, 1])
+    );
     assert_eq!(run(vec![(0, 0.0), (1, 0.0)]), (false, vec![], vec![0, 1]));
-    assert_eq!(run(vec![(0, 2.0), (1, 3.0)]), (true, vec![2.0, 1.5], vec![0, 1]));
+    assert_eq!(
+        run(vec![(0, 2.0), (1, 3.0)]),
+        (true, vec![2.0, 1.5], vec![0, 1])
+    );
 }
 
 /// [Numeric] A one-column panel updated by a wide panel takes the dense path
@@ -590,7 +665,13 @@ fn factorize_into_one_column_panel_with_wide_update() {
     ];
     let mut factor: NumericLu<f64> = NumericLu::with_capacity(&symbolic);
     let mut workspace: Workspace<f64> = Workspace::new(3);
-    assert!(factorize_into(&symbolic, &columns, 0.5, &mut factor, &mut workspace));
+    assert!(factorize_into(
+        &symbolic,
+        &columns,
+        0.5,
+        &mut factor,
+        &mut workspace
+    ));
     assert_eq!(factor.values, vec![2.0, 6.0, 0.5, 2.0, 7.0, 8.0, 9.0]);
     assert_eq!(factor.offsets, vec![0, 4, 7]);
     assert_eq!(factor.pinv, vec![1, 0, 2]);
@@ -613,10 +694,10 @@ fn factorize_into_one_column_panel_with_wide_update() {
 ///   `<` partition bounds and every arithmetic mutation of the sweeps)
 #[test]
 fn forward_and_backward_substitution() {
-    let symbolic = symbolic_with(5, vec![
-        ((0, 2), vec![0, 1, 2, 3]),
-        ((2, 4), vec![1, 2, 3, 4]),
-    ]);
+    let symbolic = symbolic_with(
+        5,
+        vec![((0, 2), vec![0, 1, 2, 3]), ((2, 4), vec![1, 2, 3, 4])],
+    );
     let values = [
         1.0, 0.5, 2.0, 1.0, 3.0, 4.0, 5.0, 6.0, //
         1.0, 0.5, 0.5, 1.0, 2.0, 4.0, 4.0, 8.0,
@@ -666,5 +747,11 @@ fn factorize_into_singular_wide_panel() {
     let columns = vec![vec![(0usize, 1.0)], vec![(0, 0.0), (1, 0.0)]];
     let mut factor: NumericLu<f64> = NumericLu::with_capacity(&symbolic);
     let mut workspace: Workspace<f64> = Workspace::new(2);
-    assert!(!factorize_into(&symbolic, &columns, 1e-3, &mut factor, &mut workspace));
+    assert!(!factorize_into(
+        &symbolic,
+        &columns,
+        1e-3,
+        &mut factor,
+        &mut workspace
+    ));
 }

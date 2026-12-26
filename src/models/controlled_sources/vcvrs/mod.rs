@@ -75,9 +75,6 @@ impl VCVSBundle {
         self.branch.idx()
     }
 
-
-
-
     /// Returns the node indices for the VCVS
     pub fn node_indices(&self) -> (Option<usize>, Option<usize>, Option<usize>, Option<usize>) {
         (

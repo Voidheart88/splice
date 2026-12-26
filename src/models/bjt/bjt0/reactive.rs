@@ -64,8 +64,8 @@ impl Bjt0Bundle {
         let options = self.options();
         let vt = KB * temp / ELE_CHRG;
         let vte = options.n * vt;
-        let i_be = options.is
-            * (Numeric::exp((v_be / vte).min(MAX_JUNCTION_EXPONENT)) - Numeric::one());
+        let i_be =
+            options.is * (Numeric::exp((v_be / vte).min(MAX_JUNCTION_EXPONENT)) - Numeric::one());
         let i_c = options.beta * i_be;
         let i_b = i_be / options.beta;
         let params = self.small_signal_params(v_ce, i_c, i_b, vt);
@@ -152,7 +152,12 @@ fn accumulate(
 }
 
 /// Junction depletion capacitance at `v_junction` (0 without a zero-bias value).
-fn junction_capacitance(cj0: Option<Numeric>, vj: Numeric, m: Numeric, v_junction: Numeric) -> Numeric {
+fn junction_capacitance(
+    cj0: Option<Numeric>,
+    vj: Numeric,
+    m: Numeric,
+    v_junction: Numeric,
+) -> Numeric {
     cj0.map_or_else(Numeric::zero, |cj0| {
         let v_limited = v_junction.min(vj * 0.9);
         cj0 / Numeric::powf(1.0 - v_limited / vj, m)

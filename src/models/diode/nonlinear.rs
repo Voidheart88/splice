@@ -4,14 +4,13 @@
 //! evaluated per Newton iteration.
 
 use super::{DiodeBundle, total_capacitance};
-use crate::models::terminal_utils::match_two_terminal;
-use crate::models::pnjlim;
-use crate::models::{Pairs, StampIndices, Triples};
 use crate::models::limited_exp;
+use crate::models::pnjlim;
+use crate::models::terminal_utils::match_two_terminal;
+use crate::models::{Pairs, StampIndices, Triples};
 use crate::sim::integration::CompanionCoeffs;
 use crate::spot::{Numeric, UT};
 use num::{One, Zero};
-
 
 /// Symmetric conductance pattern between two terminals.
 fn conductance_triples(a: usize, c: usize, g: Numeric) -> Triples<Numeric, 4> {
@@ -291,7 +290,8 @@ impl DiodeBundle {
             return Triples::new(self.conductance_stamps(params.g).as_slice());
         }
 
-        self.nonlinear_stamps(x_vec, UT, &CompanionCoeffs::dc(), x_vec).0
+        self.nonlinear_stamps(x_vec, UT, &CompanionCoeffs::dc(), x_vec)
+            .0
     }
 
     /// Returns the (row, col) positions the diode stamps.
@@ -308,7 +308,8 @@ impl DiodeBundle {
 
     /// Returns a reference to the pairs representing vector b.
     pub fn pairs(&self, x_vec: &[Numeric]) -> Pairs<Numeric, 4> {
-        self.nonlinear_stamps(x_vec, UT, &CompanionCoeffs::dc(), x_vec).1
+        self.nonlinear_stamps(x_vec, UT, &CompanionCoeffs::dc(), x_vec)
+            .1
     }
 
     /// Compute small-signal conductance at operating point.

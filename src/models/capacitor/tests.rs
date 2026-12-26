@@ -675,9 +675,7 @@ fn test_capacitor_state_accessors() {
     capacitor.update_state(2.5, 0.1);
     assert_eq!(capacitor.voltage_history(), &[2.5]);
 
-    capacitor.resolve_variables(&mut |v| {
-        Variable::new(v.name(), v.unit(), v.idx() + 10)
-    });
+    capacitor.resolve_variables(&mut |v| Variable::new(v.name(), v.unit(), v.idx() + 10));
     assert_eq!(capacitor.node0_idx(), Some(10));
     assert_eq!(capacitor.node1_idx(), Some(11));
 }
