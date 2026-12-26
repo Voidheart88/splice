@@ -376,11 +376,16 @@ fn parse_bjt_model_reads_params_and_defaults() {
     assert_eq!(parsed.ikf, None);
 
     let defaulted = KicadFrontend::parse_bjt_model("Q2N2222");
-    // NOTE: a bare model name returns `Bjt0Options::default()` (is = 1e-16),
-    // while a parameter list missing `is` falls back to 1e-14 - an
-    // inconsistency tracked in docs/todo.md.
     assert_eq!(defaulted.beta, 100.0);
     assert!(matches!(defaulted.transistor_type, TransistorType::Npn));
+
+    // A parameter list missing `is` falls back to the same default as a bare
+    // model name (aligned 2026-12-26; both are `Bjt0Options::default()`).
+    let no_is = KicadFrontend::parse_bjt_model("beta=100");
+    assert_eq!(
+        no_is.is, defaulted.is,
+        "missing `is` must fall back to the model default"
+    );
 }
 
 /// [KicadFrontend] `parse_mosfet_model` reads parameters and defaults

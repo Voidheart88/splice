@@ -24,7 +24,7 @@ impl KicadFrontend {
             } else {
                 TransistorType::default()
             },
-            is: Self::param_or(&params, &["is"], 1e-14),
+            is: Self::param_or(&params, &["is"], Bjt0Options::default().is),
             n: Self::param_or(&params, &["n", "nf"], 1.0),
             beta: Self::param_or(&params, &["beta", "bf"], 100.0),
             early_voltage: Self::param_or(&params, &["va", "vaf"], 100.0),
