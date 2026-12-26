@@ -38,6 +38,20 @@ const fn bdf_coefficients(order: usize) -> &'static [Numeric] {
     }
 }
 
+/// Warns once per process when an out-of-range Gear order silently uses
+/// first-order coefficients (the companion is built per timestep, so an
+/// ungated warning would repeat for every step).
+static BDF_FALLBACK_WARN: std::sync::Once = std::sync::Once::new();
+
+/// Emits the once-per-process fallback warning for `order`.
+fn warn_bdf_fallback(order: usize) {
+    BDF_FALLBACK_WARN.call_once(|| {
+        log::warn!(
+            "Gear/BDF order {order} is unsupported (1-6) - falling back to Backward Euler coefficients"
+        );
+    });
+}
+
 /// Returns `(coefficients, capacitor current weight, inductor voltage weight)`.
 ///
 /// The weights activate the extra state terms of the trapezoidal rule:
@@ -47,6 +61,11 @@ fn method_coefficients(method: &IntegrationMethodEnum) -> (&'static [Numeric], N
         IntegrationMethodEnum::BackwardEuler => (&BACKWARD_EULER, Numeric::zero(), Numeric::zero()),
         IntegrationMethodEnum::Trapezoidal => (&TRAPEZOIDAL, 1.0, 1.0),
         IntegrationMethodEnum::GearBdf { order } => {
+            // Orders 1-6 are exact BDF coefficients (order 1 is Backward
+            // Euler); anything else silently falls back - say so once.
+            if !(1..=6).contains(order) {
+                warn_bdf_fallback(*order);
+            }
             (bdf_coefficients(*order), Numeric::zero(), Numeric::zero())
         }
     }
