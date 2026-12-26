@@ -28,8 +28,9 @@ use pest_derive::Parser;
 
 use super::{
     Bjt0Bundle, CCCSBundle, CCVSBundle, CapacitorBundle, CoupledInductorsBundle, CswBundle,
-    DiodeBundle, Element, GainBundle, ISourceBundle, InductorBundle, Jfet0Bundle, Mos0Bundle,
-    ResistorBundle, SwBundle, Unit, VCCSBundle, VCVSBundle, Variable, get_variable,
+    DiodeBundle, Element, GainBundle, ISourceBundle, ISourcePulseBundle, ISourceSinBundle,
+    ISourceStepBundle, InductorBundle, Jfet0Bundle, Mos0Bundle, ResistorBundle, SwBundle, Unit,
+    VCCSBundle, VCVSBundle, Variable, get_variable,
 };
 use super::{Frontend, FrontendError, Simulation, validate_unique_elements};
 use crate::models::VSourceBundle;
@@ -954,6 +955,15 @@ impl SpiceFrontend {
             }
             Rule::ELE_ISOURCE => {
                 ISourceBundle::process(element, &mut state.variables, &mut state.var_map)?
+            }
+            Rule::ELE_ISOURCE_STEP => {
+                ISourceStepBundle::process(element, &mut state.variables, &mut state.var_map)?
+            }
+            Rule::ELE_ISOURCE_PULSE => {
+                ISourcePulseBundle::process(element, &mut state.variables, &mut state.var_map)?
+            }
+            Rule::ELE_ISOURCE_SIN => {
+                ISourceSinBundle::process(element, &mut state.variables, &mut state.var_map)?
             }
             Rule::ELE_RESISTOR => {
                 ResistorBundle::process(element, &mut state.variables, &mut state.var_map)?

@@ -47,6 +47,50 @@ fn expected_transition(v: f64, gon: f64, goff: f64, v_low: f64, v_high: f64) -> 
     t.mul_add(gon.ln() - goff.ln(), goff.ln()).exp().max(1e-15)
 }
 
+/// [Switch] AC analysis uses the conductance frozen at the operating point
+///
+/// **Given** a switch with VT=1 (zero control voltage is OFF) whose AC mode
+/// was set from an operating point where the control voltage is ON
+/// **When** `ac_triples()` is evaluated
+/// **Then** the stamp carries the ON conductance, not the zero-control
+/// OFF conductance the old `triples(&[])` path produced
+///
+/// **Mutation coverage**
+/// - `src/models/switch/nonlinear.rs` - `SwBundle::ac_triples` /
+///   `CswBundle::ac_triples` (kills a deleted `ac_mode` read and the
+///   fallback replacement)
+///
+/// **Characterization**
+/// - Direct stamp inspection of the frozen conductance for Sw and Csw.
+///
+/// Tags: [contract,model,ac]
+#[test]
+fn ac_triples_use_the_frozen_operating_point_conductance() {
+    // Given: VT=1 -> zero control voltage evaluates OFF (1/ROFF)
+    let mut sw_on = sw(2.0, 1e12, 1.0, 0.0);
+    let mut csw_on = csw(2.0, 1e12, 1.0, 0.0);
+
+    // When: the operating point linearization freezes the ON conductance
+    sw_on.set_ac_mode(sw_on.ac_params(2.0));
+    csw_on.set_ac_mode(csw_on.ac_params(2.0));
+
+    // Then: the AC stamps carry GON = 1/RON on the main diagonal
+    let gon = 1.0 / 2.0;
+    let sw_triples = sw_on.ac_triples();
+    assert_eq!(sw_triples.as_slice()[0], (0, 0, gon));
+    assert_eq!(sw_triples.as_slice()[1], (0, 1, -gon));
+    let csw_triples = csw_on.ac_triples();
+    assert_eq!(csw_triples.as_slice()[0], (0, 0, gon));
+
+    // And: without an extracted operating point the zero-control fallback
+    // keeps the previous OFF behaviour
+    let fresh = sw(2.0, 1e12, 1.0, 0.0);
+    assert!(
+        (fresh.ac_triples().as_slice()[0].2 - 1e-12).abs() < 1e-18,
+        "fallback must keep the zero-control conductance"
+    );
+}
+
 /// [Switch] voltage-controlled conductance across the regions
 ///
 /// **Given** RON=2, ROFF=1e12, VT=1, VH=0.5, then a switch without hysteresis

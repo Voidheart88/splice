@@ -62,6 +62,9 @@ ELEMENT = {
     ELE_VSOURCE_SIN
   | ELE_VSOURCE
   | ELE_VSOURCE_PULSE
+  | ELE_ISOURCE_STEP
+  | ELE_ISOURCE_PULSE
+  | ELE_ISOURCE_SIN
   | ELE_ISOURCE
   | ELE_RESISTOR
   | ELE_DIODE
@@ -165,6 +168,23 @@ ELE_VSOURCE_PULSE = {
 }
 
 // -------------------------------------------------------------------------------------------------
+// Current source – sinusoidal
+// Syntax: I1 0 1 SIN(0 1m 100 0)
+// (dc_offset, amplitude, frequency, optional phase)
+// -------------------------------------------------------------------------------------------------
+ELE_ISOURCE_SIN = {
+    ^"i"
+    ~ ELEMENT_NAME ~ WHITE_SPACE+
+    ~ NODE ~ WHITE_SPACE+ // 1 Node
+    ~ NODE ~ WHITE_SPACE+ // 2 Node
+    ~ (^"SINE" | ^"SIN") ~ WHITE_SPACE+ // Sine Modifier
+    ~ VALUE ~ WHITE_SPACE+ // DC Offset
+    ~ VALUE ~ WHITE_SPACE+ // Amplitude
+    ~ VALUE                // Frequency
+    ~ (WHITE_SPACE+ ~ VALUE)? // Optional Phase
+}
+
+// -------------------------------------------------------------------------------------------------
 // Current source – DC/AC
 // -------------------------------------------------------------------------------------------------
 ELE_ISOURCE = {
@@ -173,6 +193,42 @@ ELE_ISOURCE = {
     ~ NODE ~ WHITE_SPACE+ 
     ~ NODE ~ WHITE_SPACE+ 
     ~ VALUE ~ (WHITE_SPACE+ ~ SOURCE_AC_OPTION)? ~ WHITE_SPACE*
+}
+
+// -------------------------------------------------------------------------------------------------
+// Current source – step function
+// Syntax: I1 0 1 STEP 0 10u 0.001
+// (initial_value, final_value, delay_time)
+// -------------------------------------------------------------------------------------------------
+ELE_ISOURCE_STEP = {
+    ^"i"
+    ~ ELEMENT_NAME ~ WHITE_SPACE+
+    ~ NODE ~ WHITE_SPACE+
+    ~ NODE ~ WHITE_SPACE+
+    ~ ^"STEP" ~ WHITE_SPACE+ // Step Modifier
+    ~ VALUE ~ WHITE_SPACE+ // Initial Value
+    ~ VALUE ~ WHITE_SPACE+ // Final Value
+    ~ VALUE                // Delay Time
+}
+
+// -------------------------------------------------------------------------------------------------
+// Current source – pulse function
+// Syntax: I1 0 1 PULSE(0 10u 1n 1n 1n 10u 20u)
+// (initial, pulsed, delay, rise, fall, width, period)
+// -------------------------------------------------------------------------------------------------
+ELE_ISOURCE_PULSE = {
+    ^"i"
+    ~ ELEMENT_NAME ~ WHITE_SPACE+
+    ~ NODE ~ WHITE_SPACE+ // 1 Node
+    ~ NODE ~ WHITE_SPACE+ // 2 Node
+    ~ ^"PULSE" ~ WHITE_SPACE+ // Pulse Modifier
+    ~ VALUE ~ WHITE_SPACE+ // I1: Initial value
+    ~ VALUE ~ WHITE_SPACE+ // I2: Pulsed value
+    ~ VALUE ~ WHITE_SPACE+ // TD: Delay time
+    ~ VALUE ~ WHITE_SPACE+ // TR: Rise time
+    ~ VALUE ~ WHITE_SPACE+ // TF: Fall time
+    ~ VALUE ~ WHITE_SPACE+ // PW: Pulse width
+    ~ VALUE                // PER: Period
 }
 
 // -------------------------------------------------------------------------------------------------

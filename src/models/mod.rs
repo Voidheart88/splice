@@ -697,8 +697,8 @@ impl Element {
             }
             Self::Bjt1(bjt) => Some(numeric_triples_to_complex(&bjt.triples(&[]))),
             Self::Jfet0(jfet) => Some(jfet.ac_triples()),
-            Self::Sw(sw) => Some(numeric_triples_to_complex(&sw.triples(&[]))),
-            Self::Csw(csw) => Some(numeric_triples_to_complex(&csw.triples(&[]))),
+            Self::Sw(sw) => Some(numeric_triples_to_complex(&sw.ac_triples())),
+            Self::Csw(csw) => Some(numeric_triples_to_complex(&csw.ac_triples())),
             Self::Resistor(res) => Some(triples_to_16(res.ac_triples())),
             Self::VSource(vsource) => Some(triples_to_16(vsource.ac_triples())),
             Self::VSourceSin(ele) => Some(triples_to_16(ele.ac_triples())),

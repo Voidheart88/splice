@@ -6,9 +6,19 @@ use crate::frontends::FrontendError;
 use crate::frontends::get_variable;
 use crate::frontends::spice::ProcessSpiceElement;
 use crate::frontends::spice::Rule;
+use crate::models::spice_utils::parse_spice_value;
 use crate::models::vsource_step::VSourceStepBundle;
 use crate::models::{Element, Unit, Variable};
 use crate::spot::Numeric;
+
+/// Parses one step-source value with SI suffix support (e.g. a `1u` step time).
+fn parse_step_value(raw: &str, name: &str, field: &str) -> Result<Numeric, FrontendError> {
+    parse_spice_value(raw).ok_or_else(|| {
+        FrontendError::ParseError(format!(
+            "Invalid {field} in step voltage source '{name}': must be a number"
+        ))
+    })
+}
 
 impl ProcessSpiceElement for VSourceStepBundle {
     fn process(
@@ -53,23 +63,12 @@ impl ProcessSpiceElement for VSourceStepBundle {
             )));
         }
 
-        let initial_value = values[0].parse::<Numeric>().map_err(|_| {
-            FrontendError::ParseError(format!(
-                "Invalid initial value in step voltage source '{name}': must be a number"
-            ))
-        })?;
+        // SI suffixes are valid on every field (e.g. a step time of `1u`)
+        let initial_value = parse_step_value(values[0], name, "initial value")?;
 
-        let final_value = values[1].parse::<Numeric>().map_err(|_| {
-            FrontendError::ParseError(format!(
-                "Invalid final value in step voltage source '{name}': must be a number"
-            ))
-        })?;
+        let final_value = parse_step_value(values[1], name, "final value")?;
 
-        let step_time = values[2].parse::<Numeric>().map_err(|_| {
-            FrontendError::ParseError(format!(
-                "Invalid step time in step voltage source '{name}': must be a number"
-            ))
-        })?;
+        let step_time = parse_step_value(values[2], name, "step time")?;
 
         let branch = Variable::new(
             Arc::from(format!("branch_{name}")),

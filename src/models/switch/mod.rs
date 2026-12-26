@@ -47,6 +47,10 @@ pub struct SwBundle {
     pub ctrl_n: Option<Variable>, // Negative control
     pub model_name: Option<Arc<str>>,
     pub options: SwitchOptions,
+    /// Conductance frozen at the operating point for AC analysis
+    /// (`SwACParams` equivalent: the switch is a pure conductance, so its
+    /// small-signal stamp is the OP conductance).
+    pub ac_mode: Option<Numeric>,
 }
 
 impl SwBundle {
@@ -59,6 +63,7 @@ impl SwBundle {
             ctrl_n: None,
             model_name,
             options,
+            ac_mode: None,
         }
     }
 
@@ -79,6 +84,7 @@ impl SwBundle {
             ctrl_n,
             model_name,
             options,
+            ac_mode: None,
         }
     }
 
@@ -146,6 +152,8 @@ pub struct CswBundle {
     pub control_branch_idx: Option<usize>, // Resolved MNA index of the control branch current
     pub model_name: Option<Arc<str>>,
     pub options: SwitchOptions,
+    /// Conductance frozen at the operating point for AC analysis.
+    pub ac_mode: Option<Numeric>,
 }
 
 impl CswBundle {
@@ -158,6 +166,7 @@ impl CswBundle {
             control_branch_idx: None,
             model_name,
             options,
+            ac_mode: None,
         }
     }
 
@@ -177,6 +186,7 @@ impl CswBundle {
             control_branch_idx: None,
             model_name,
             options,
+            ac_mode: None,
         }
     }
 

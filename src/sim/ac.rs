@@ -41,7 +41,7 @@ impl<SO: Solver> AcSimulation<SO> for Simulator<SO> {
         let op_voltages = extract_op_voltages_from_op_result(&op_result, &self.vars)?;
 
         // Extract small-signal parameters from nonlinear devices
-        let params = extract_small_signal_parameters(self, &op_voltages)?;
+        let params = extract_small_signal_parameters(self, &op_voltages, &op_result)?;
 
         // Linearization mutates the elements (AC mode). Restore the original
         // elements afterwards - even on error - so later analyses in the same
@@ -105,10 +105,25 @@ fn get_node_voltage(op_voltages: &HashMap<Arc<str>, Numeric>, node: Option<Arc<s
         .unwrap_or(0.0)
 }
 
+/// Current through an MNA branch row at the operating point.
+///
+/// The operating-point solution is index-keyed like the variable table; a
+/// missing index (should not happen for a resolved branch) reads as zero.
+fn op_branch_current(op_solution: &[(usize, Numeric)], branch_idx: Option<usize>) -> Numeric {
+    branch_idx
+        .and_then(|idx| {
+            op_solution
+                .iter()
+                .find_map(|&(i, v)| (i == idx).then_some(v))
+        })
+        .unwrap_or_else(Numeric::zero)
+}
+
 /// Extract small-signal parameters from all nonlinear devices at their operating point
 fn extract_small_signal_parameters<SO: Solver>(
     simulation: &Simulator<SO>,
     op_voltages: &HashMap<Arc<str>, Numeric>,
+    op_solution: &[(usize, Numeric)],
 ) -> Result<SmallSignalParams, SimulatorError> {
     let mut params = SmallSignalParams::new();
 
@@ -120,6 +135,7 @@ fn extract_small_signal_parameters<SO: Solver>(
             process_element_for_small_signal(
                 element,
                 op_voltages,
+                op_solution,
                 &mut params,
                 idx,
                 simulation.settings.temp,
@@ -133,6 +149,7 @@ fn extract_small_signal_parameters<SO: Solver>(
 fn process_element_for_small_signal(
     element: &Element,
     op_voltages: &HashMap<Arc<str>, Numeric>,
+    op_solution: &[(usize, Numeric)],
     params: &mut SmallSignalParams,
     idx: usize,
     temp: Numeric,
@@ -182,6 +199,28 @@ fn process_element_for_small_signal(
             };
             params.extend_to_capacity(idx);
             params.jfet_params[idx] = jfet.ac_params(v_g, v_d, v_s, temp);
+        }
+
+        Element::Sw(sw) => {
+            // A switch without terminals stamps nothing - nothing to freeze.
+            if sw.n1_idx().is_none() && sw.n2_idx().is_none() {
+                return;
+            }
+            let v_cp = get_node_voltage(op_voltages, sw.ctrl_p.as_ref().map(|v| v.name()));
+            let v_cn = get_node_voltage(op_voltages, sw.ctrl_n.as_ref().map(|v| v.name()));
+            params.extend_to_capacity(idx);
+            params.switch_g[idx] = Some(sw.ac_params(v_cp - v_cn));
+        }
+
+        Element::Csw(csw) => {
+            if csw.n1_idx().is_none() && csw.n2_idx().is_none() {
+                return;
+            }
+            // The control current lives on the controlling source's branch
+            // row, which carries Unit::Ampere and is not in the voltage map.
+            let i_ctrl = op_branch_current(op_solution, csw.control_branch_idx);
+            params.extend_to_capacity(idx);
+            params.switch_g[idx] = Some(csw.ac_params(i_ctrl));
         }
 
         _ => {} // Linear devices don't need linearization
@@ -309,6 +348,18 @@ fn linearize_element_for_ac(element: &mut Element, params: &SmallSignalParams, i
         Element::Jfet0(jfet) => {
             if let Some(p) = params.get_jfet_params(idx) {
                 jfet.set_ac_mode(p.clone());
+            }
+        }
+
+        Element::Sw(sw) => {
+            if let Some(g) = params.get_switch_g(idx) {
+                sw.set_ac_mode(g);
+            }
+        }
+
+        Element::Csw(csw) => {
+            if let Some(g) = params.get_switch_g(idx) {
+                csw.set_ac_mode(g);
             }
         }
 

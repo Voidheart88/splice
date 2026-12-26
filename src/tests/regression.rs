@@ -374,6 +374,117 @@ fn test_vsource_pulse_is_wired_through_element() {
 }
 
 // ============================================================================
+// ISource STEP/PULSE grammar + STEP SI suffixes (fixed 2026-12-26)
+// ============================================================================
+
+/// [Regression] ISource STEP is wired through the SPICE grammar
+///
+/// **Given** a deck with a step current source using SI-suffixed values
+/// **When** the transient runs to after the delay time
+/// **Then** the node voltage reflects the stepped current (V = -I·R for
+/// current flowing out of the node)
+///
+/// **Characterization**
+/// - Output-level: the grammar rule, the dispatch and the SI suffixes
+///   (`1m`, `1u`) must all work; the final value pins the amplitude.
+///
+/// Tags: [regression,frontend,numerical]
+#[test]
+fn test_isource_step_spice_grammar() {
+    // Given: step current source with SI suffixes, load resistor to ground
+    let netlist = r#"
+* isource step grammar
+I1 1 0 STEP 0 1m 1u
+R1 1 0 1k
+.tran 1n 5u
+"#;
+
+    // When: simulation runs
+    let sim = create_simulation_from_spice(netlist).expect("parse");
+    let sim = PreparedSimulation::try_from(sim).expect("prepare");
+    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).expect("conversion");
+    let results = simulator.run().expect("simulate");
+
+    // Then: after the 1 us delay the node sits at -1 mA * 1 kOhm
+    let v1 = get_tran_final_voltage(&results, "1").expect("node 1 should exist");
+    assert!(
+        (v1 - (-1.0)).abs() < 1e-6,
+        "V(1) should be -1 V after the step, got {v1}"
+    );
+}
+
+/// [Regression] ISource PULSE is wired through the SPICE grammar
+///
+/// **Given** a deck with a pulse current source (SI-suffixed timings) that is
+/// still ON at the end of the transient
+/// **When** the transient runs
+/// **Then** the node voltage reflects the pulsed current
+///
+/// **Characterization**
+/// - Output-level lock for the `ELE_ISOURCE_PULSE` grammar rule and the
+///   SI-suffixed time fields.
+///
+/// Tags: [regression,frontend,numerical]
+#[test]
+fn test_isource_pulse_spice_grammar() {
+    // Given: pulse current source ON at tstop (delay 1 us, width 10 us)
+    let netlist = r#"
+* isource pulse grammar
+I1 1 0 PULSE 0 1m 1u 1n 1n 10u 100u
+R1 1 0 1k
+.tran 1n 5u
+"#;
+
+    // When: simulation runs
+    let sim = create_simulation_from_spice(netlist).expect("parse");
+    let sim = PreparedSimulation::try_from(sim).expect("prepare");
+    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).expect("conversion");
+    let results = simulator.run().expect("simulate");
+
+    // Then: inside the pulse the node sits at -1 mA * 1 kOhm
+    let v1 = get_tran_final_voltage(&results, "1").expect("node 1 should exist");
+    assert!(
+        (v1 - (-1.0)).abs() < 1e-6,
+        "V(1) should be -1 V inside the pulse, got {v1}"
+    );
+}
+
+/// [Regression] VSource STEP accepts SI-suffixed time fields
+///
+/// **Given** a step voltage source with a `1u` step time
+/// **When** the transient runs past the step
+/// **Then** the node voltage equals the stepped value
+///
+/// **Characterization**
+/// - Output-level lock: the step-source values go through the SI-aware value
+///   parser (they previously used a plain f64 parse and rejected `1u`).
+///
+/// Tags: [regression,frontend,numerical]
+#[test]
+fn test_vsource_step_si_suffix() {
+    // Given: step voltage source with an SI-suffixed step time
+    let netlist = r#"
+* vsource step si suffix
+V1 1 0 STEP 0 5 1u
+R1 1 0 1k
+.tran 1n 5u
+"#;
+
+    // When: simulation runs
+    let sim = create_simulation_from_spice(netlist).expect("parse");
+    let sim = PreparedSimulation::try_from(sim).expect("prepare");
+    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).expect("conversion");
+    let results = simulator.run().expect("simulate");
+
+    // Then: after the 1 us step the node carries the stepped 5 V
+    let v1 = get_tran_final_voltage(&results, "1").expect("node 1 should exist");
+    assert!(
+        (v1 - 5.0).abs() < 1e-6,
+        "V(1) should be 5 V after the step, got {v1}"
+    );
+}
+
+// ============================================================================
 // CRITICAL: VCVS Mis-stamped
 // ============================================================================
 

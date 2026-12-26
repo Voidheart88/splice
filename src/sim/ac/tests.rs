@@ -408,7 +408,14 @@ fn small_signal_extraction_fills_slots() {
         None,
     );
     let mut params = SmallSignalParams::new();
-    process_element_for_small_signal(&Element::Bjt0(bjt), &voltages, &mut params, 0, TEST_TEMP);
+    process_element_for_small_signal(
+        &Element::Bjt0(bjt),
+        &voltages,
+        &[],
+        &mut params,
+        0,
+        TEST_TEMP,
+    );
     assert!(params.get_bjt_params(0).is_some(), "BJT0 params");
 
     let mos = Mos0Bundle::new(
@@ -420,7 +427,14 @@ fn small_signal_extraction_fills_slots() {
         Some(Mos0Options::default()),
     );
     let mut params = SmallSignalParams::new();
-    process_element_for_small_signal(&Element::Mos0(mos), &voltages, &mut params, 0, TEST_TEMP);
+    process_element_for_small_signal(
+        &Element::Mos0(mos),
+        &voltages,
+        &[],
+        &mut params,
+        0,
+        TEST_TEMP,
+    );
     assert!(params.get_mos_params(0).is_some(), "MOS0 params");
 
     let jfet = Jfet0Bundle {
@@ -434,7 +448,14 @@ fn small_signal_extraction_fills_slots() {
         ac_mode: None,
     };
     let mut params = SmallSignalParams::new();
-    process_element_for_small_signal(&Element::Jfet0(jfet), &voltages, &mut params, 0, TEST_TEMP);
+    process_element_for_small_signal(
+        &Element::Jfet0(jfet),
+        &voltages,
+        &[],
+        &mut params,
+        0,
+        TEST_TEMP,
+    );
     assert!(params.get_jfet_params(0).is_some(), "JFET0 params");
 }
 
@@ -467,6 +488,7 @@ fn bjt1_small_signal_uses_thermal_voltage() {
     process_element_for_small_signal(
         &Element::Bjt1(bjt.clone()),
         &voltages,
+        &[],
         &mut params,
         0,
         TEST_TEMP,
@@ -515,6 +537,7 @@ fn linearization_sets_ac_mode() {
     process_element_for_small_signal(
         &Element::Bjt0(bjt.clone()),
         &voltages,
+        &[],
         &mut params,
         0,
         TEST_TEMP,
@@ -538,6 +561,7 @@ fn linearization_sets_ac_mode() {
     process_element_for_small_signal(
         &Element::Mos0(mos.clone()),
         &voltages,
+        &[],
         &mut params,
         0,
         TEST_TEMP,
@@ -563,6 +587,7 @@ fn linearization_sets_ac_mode() {
     process_element_for_small_signal(
         &Element::Jfet0(jfet.clone()),
         &voltages,
+        &[],
         &mut params,
         0,
         TEST_TEMP,

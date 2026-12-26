@@ -29,8 +29,8 @@ impl ProcessSpiceElement for ISourceStepBundle {
         let delay_time = parser.parse_value("step current source", name, "delay_time")?;
 
         // Create node variables
-        let node0 = get_variable(node0_str, Unit::Ampere, variables, var_map);
-        let node1 = get_variable(node1_str, Unit::Ampere, variables, var_map);
+        let node0 = get_variable(node0_str, Unit::Volt, variables, var_map);
+        let node1 = get_variable(node1_str, Unit::Volt, variables, var_map);
 
         // Create the step current source
         let isource = Self::new(

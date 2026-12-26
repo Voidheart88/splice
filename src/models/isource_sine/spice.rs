@@ -31,8 +31,8 @@ impl ProcessSpiceElement for ISourceSinBundle {
             parser.parse_value_or_default("sinusoidal current source", name, "phase", 0.0)?;
 
         // Create node variables
-        let node0 = get_variable(node0_str, Unit::Ampere, variables, var_map);
-        let node1 = get_variable(node1_str, Unit::Ampere, variables, var_map);
+        let node0 = get_variable(node0_str, Unit::Volt, variables, var_map);
+        let node1 = get_variable(node1_str, Unit::Volt, variables, var_map);
 
         // Create the sinusoidal current source (ac_value not parsed from SPICE)
         let isource = Self::builder(Arc::from(name))

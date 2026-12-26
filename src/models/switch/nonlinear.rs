@@ -115,6 +115,39 @@ impl SwBundle {
     ) -> (Triples<Numeric, 4>, Pairs<Numeric, 2>) {
         (self.triples(x_vec), self.pairs())
     }
+
+    /// Small-signal parameter: the conductance at the control voltage `v_ctrl`.
+    pub fn ac_params(&self, v_ctrl: Numeric) -> Numeric {
+        self.switch_conductance(v_ctrl)
+    }
+
+    /// Freeze the conductance extracted at the operating point.
+    pub const fn set_ac_mode(&mut self, conductance: Numeric) {
+        self.ac_mode = Some(conductance);
+    }
+
+    /// Conductance triples for AC analysis: the OP-frozen conductance.
+    ///
+    /// Without an extracted operating point (direct calls outside the AC
+    /// flow) the zero-control conductance keeps the previous behaviour.
+    pub fn ac_triples(&self) -> Triples<Numeric, 4> {
+        let g = self
+            .ac_mode
+            .unwrap_or_else(|| self.switch_conductance(Numeric::zero()));
+        self.conductance_triples(g)
+    }
+
+    /// Conductance triples for a given conductance value.
+    fn conductance_triples(&self, g: Numeric) -> Triples<Numeric, 4> {
+        match_two_terminal(
+            self.n1_idx(),
+            self.n2_idx(),
+            |n1, n2| Triples::new(&[(n1, n1, g), (n1, n2, -g), (n2, n1, -g), (n2, n2, g)]),
+            |n1| Triples::new(&[(n1, n1, g)]),
+            |n2| Triples::new(&[(n2, n2, g)]),
+            || Triples::new(&[]),
+        )
+    }
 }
 
 impl CswBundle {
@@ -208,6 +241,39 @@ impl CswBundle {
         _: &[Numeric],
     ) -> (Triples<Numeric, 4>, Pairs<Numeric, 2>) {
         (self.triples(x_vec), self.pairs())
+    }
+
+    /// Small-signal parameter: the conductance at the control current `i_ctrl`.
+    pub fn ac_params(&self, i_ctrl: Numeric) -> Numeric {
+        self.switch_conductance(i_ctrl)
+    }
+
+    /// Freeze the conductance extracted at the operating point.
+    pub const fn set_ac_mode(&mut self, conductance: Numeric) {
+        self.ac_mode = Some(conductance);
+    }
+
+    /// Conductance triples for AC analysis: the OP-frozen conductance.
+    ///
+    /// Without an extracted operating point (direct calls outside the AC
+    /// flow) the zero-control conductance keeps the previous behaviour.
+    pub fn ac_triples(&self) -> Triples<Numeric, 4> {
+        let g = self
+            .ac_mode
+            .unwrap_or_else(|| self.switch_conductance(Numeric::zero()));
+        self.conductance_triples(g)
+    }
+
+    /// Conductance triples for a given conductance value.
+    fn conductance_triples(&self, g: Numeric) -> Triples<Numeric, 4> {
+        match_two_terminal(
+            self.n1_idx(),
+            self.n2_idx(),
+            |n1, n2| Triples::new(&[(n1, n1, g), (n1, n2, -g), (n2, n1, -g), (n2, n2, g)]),
+            |n1| Triples::new(&[(n1, n1, g)]),
+            |n2| Triples::new(&[(n2, n2, g)]),
+            || Triples::new(&[]),
+        )
     }
 }
 

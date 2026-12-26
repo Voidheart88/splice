@@ -930,6 +930,8 @@ pub struct SmallSignalParams {
     pub(crate) bjt_params: Vec<BJTACParams>,
     pub(crate) mos_params: Vec<MOSFETACParams>,
     pub(crate) jfet_params: Vec<JFETACParams>,
+    /// OP conductance per switch (Sw/Csw), `None` where not extracted.
+    pub(crate) switch_g: Vec<Option<Numeric>>,
 }
 
 impl SmallSignalParams {
@@ -940,6 +942,7 @@ impl SmallSignalParams {
             bjt_params: Vec::new(),
             mos_params: Vec::new(),
             jfet_params: Vec::new(),
+            switch_g: Vec::new(),
         }
     }
 
@@ -968,6 +971,11 @@ impl SmallSignalParams {
         self.jfet_params.get(idx)
     }
 
+    /// Get the OP conductance of a switch by index
+    pub(crate) fn get_switch_g(&self, idx: usize) -> Option<Numeric> {
+        self.switch_g.get(idx).copied().flatten()
+    }
+
     /// Extend vectors to accommodate a new element at the given index
     pub(crate) fn extend_to_capacity(&mut self, idx: usize) {
         let diode_g_len = self.diode_g.len();
@@ -989,6 +997,10 @@ impl SmallSignalParams {
         let jfet_len = self.jfet_params.len();
         if idx >= jfet_len {
             self.jfet_params.resize(idx + 1, JFETACParams::default());
+        }
+        let switch_len = self.switch_g.len();
+        if idx >= switch_len {
+            self.switch_g.resize(idx + 1, None);
         }
     }
 }
