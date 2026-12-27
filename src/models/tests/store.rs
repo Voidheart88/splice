@@ -51,10 +51,11 @@ R2 2 0 2k
 /// Store Collection Picks Only The Migrated Families
 ///
 /// **Given** a mixed element slice (resistors, a diode, a MOSFET, a BJT, a
-/// JFET, two switches, a source)
+/// JFET, two switches, three waveform sources, a source)
 /// **When** the store is collected from it
 /// **Then** the migrated families (resistors, diodes, MOSFETs, BJTs, JFETs,
-/// switches) enter their family arrays in deck order; the source stays out.
+/// switches, waveform sources) enter their family arrays in deck order;
+/// the plain source stays out.
 ///
 /// Tags: [contract,models]
 #[test]
@@ -69,6 +70,9 @@ Q1 2 1 0 QMOD
 J1 2 1 0 JMOD
 S1 2 0 1 0 SMOD
 W1 2 0 V1 WMOD
+VS 1 0 SIN 1 2 1k
+VST 2 0 STEP 0 5 1e-3
+VP 1 0 PULSE 0 3 0 1n 1n 2n 5n
 .model DMOD D (is=1e-14 n=1)
 .model MMOD NMOS (level=1 vto=1 kp=1m)
 .model QMOD NPN (bf=100 is=1e-16)
@@ -193,6 +197,45 @@ W1 2 0 V1 WMOD
         "the single Csw enters the Csw family"
     );
     assert_eq!(csw_pairs.len(), 1);
+
+    // The waveform sources also migrate: each has one device with node1
+    // grounded, so 2 branch-row triplets and 1 pair apiece.
+    let mut sin_triplets = Vec::new();
+    store.vsource_sins.constant_triplets(&mut sin_triplets);
+    let mut sin_pairs = Vec::new();
+    store.vsource_sins.time_variant_pairs(None, &mut sin_pairs);
+    assert_eq!(
+        sin_triplets.len(),
+        2,
+        "the single sinusoidal source enters its family"
+    );
+    assert_eq!(sin_pairs.len(), 1);
+
+    let mut step_triplets = Vec::new();
+    store.vsource_steps.constant_triplets(&mut step_triplets);
+    let mut step_pairs = Vec::new();
+    store
+        .vsource_steps
+        .time_variant_pairs(None, &mut step_pairs);
+    assert_eq!(
+        step_triplets.len(),
+        2,
+        "the single step source enters its family"
+    );
+    assert_eq!(step_pairs.len(), 1);
+
+    let mut pulse_triplets = Vec::new();
+    store.vsource_pulses.constant_triplets(&mut pulse_triplets);
+    let mut pulse_pairs = Vec::new();
+    store
+        .vsource_pulses
+        .time_variant_pairs(None, &mut pulse_pairs);
+    assert_eq!(
+        pulse_triplets.len(),
+        2,
+        "the single pulse source enters its family"
+    );
+    assert_eq!(pulse_pairs.len(), 1);
 }
 
 /// Diode Store Stamps Match The Bundle Stamps
@@ -709,6 +752,171 @@ fn csw_store_stamps_match_bundle_stamps() {
             "the switches stamp in both regimes"
         );
         assert_eq!(triplets, expected_triplets, "store vs bundle triplets");
+        assert_eq!(pairs, expected_pairs, "store vs bundle pairs");
+    });
+}
+
+/// Sin Source Store Stamps Match The Bundle Stamps
+///
+/// **Given** a deck with a sinusoidal voltage source collected into the
+/// store
+/// **When** the family and the bundle each emit their constant triplets and
+/// their time-variant pairs (DC offset and waveform value)
+/// **Then** the entries are exactly equal.
+///
+/// **Characterization**
+/// - Pins the store's stamp semantics against the original bundle path:
+///   the branch rows and the waveform value, at `None` and at a transient
+///   time. The branch index round-trip is pinned by the distinct voltages
+///   of the deck's variable table.
+///
+/// Tags: [contract,models]
+#[test]
+fn vsource_sin_store_stamps_match_bundle_stamps() {
+    let deck = "\
+V1 1 0 SIN 1 2 1k
+R1 1 0 1k
+.op
+.tran 1u 10u
+";
+    let simulation =
+        crate::frontends::spice::SpiceFrontend::parse_spice_code_at(deck, "").expect("parse");
+    let store = Elements::from_elements(&simulation.elements);
+
+    let mut triplets = Vec::new();
+    store.vsource_sins.constant_triplets(&mut triplets);
+    let mut expected_triplets = Vec::new();
+    simulation.elements.iter().for_each(|element| {
+        if let Element::VSourceSin(source) = element {
+            expected_triplets.extend_from_slice(source.triples().as_slice());
+        }
+    });
+    assert!(
+        !expected_triplets.is_empty(),
+        "the source stamps its branch rows"
+    );
+    assert_eq!(triplets, expected_triplets, "store vs bundle triplets");
+
+    let t_wave: Numeric = 3e-3;
+    let times: [Option<&Numeric>; 2] = [None, Some(&t_wave)];
+    times.iter().for_each(|time| {
+        let mut pairs = Vec::new();
+        store.vsource_sins.time_variant_pairs(*time, &mut pairs);
+        let mut expected_pairs = Vec::new();
+        simulation.elements.iter().for_each(|element| {
+            if let Element::VSourceSin(source) = element {
+                expected_pairs.extend_from_slice(source.pairs(*time).as_slice());
+            }
+        });
+        assert_eq!(pairs, expected_pairs, "store vs bundle pairs");
+    });
+}
+
+/// Step Source Store Stamps Match The Bundle Stamps
+///
+/// **Given** a deck with a step voltage source collected into the store
+/// **When** the family and the bundle each emit their constant triplets and
+/// their time-variant pairs (initial value and post-step value)
+/// **Then** the entries are exactly equal.
+///
+/// **Characterization**
+/// - Pins the store's stamp semantics against the original bundle path;
+///   the transient time lands after the step so the switched branch of the
+///   waveform is exercised.
+///
+/// Tags: [contract,models]
+#[test]
+fn vsource_step_store_stamps_match_bundle_stamps() {
+    let deck = "\
+V1 1 0 STEP 0 10 2e-3
+R1 1 0 1k
+.op
+.tran 1u 10u
+";
+    let simulation =
+        crate::frontends::spice::SpiceFrontend::parse_spice_code_at(deck, "").expect("parse");
+    let store = Elements::from_elements(&simulation.elements);
+
+    let mut triplets = Vec::new();
+    store.vsource_steps.constant_triplets(&mut triplets);
+    let mut expected_triplets = Vec::new();
+    simulation.elements.iter().for_each(|element| {
+        if let Element::VSourceStep(source) = element {
+            expected_triplets.extend_from_slice(source.triples().as_slice());
+        }
+    });
+    assert!(
+        !expected_triplets.is_empty(),
+        "the source stamps its branch rows"
+    );
+    assert_eq!(triplets, expected_triplets, "store vs bundle triplets");
+
+    let t_wave: Numeric = 3e-3;
+    let times: [Option<&Numeric>; 2] = [None, Some(&t_wave)];
+    times.iter().for_each(|time| {
+        let mut pairs = Vec::new();
+        store.vsource_steps.time_variant_pairs(*time, &mut pairs);
+        let mut expected_pairs = Vec::new();
+        simulation.elements.iter().for_each(|element| {
+            if let Element::VSourceStep(source) = element {
+                expected_pairs.extend_from_slice(source.pairs(*time).as_slice());
+            }
+        });
+        assert_eq!(pairs, expected_pairs, "store vs bundle pairs");
+    });
+}
+
+/// Pulse Source Store Stamps Match The Bundle Stamps
+///
+/// **Given** a deck with a periodic pulse voltage source collected into the
+/// store
+/// **When** the family and the bundle each emit their constant triplets and
+/// their time-variant pairs (initial value and a mid-period waveform value)
+/// **Then** the entries are exactly equal.
+///
+/// **Characterization**
+/// - Pins the store's stamp semantics against the original bundle path;
+///   the transient time lands mid-period so the periodic branch of the
+///   waveform is exercised.
+///
+/// Tags: [contract,models]
+#[test]
+fn vsource_pulse_store_stamps_match_bundle_stamps() {
+    let deck = "\
+V1 1 0 PULSE 0 3 0 1n 1n 2n 5n
+R1 1 0 1k
+.op
+.tran 1u 10u
+";
+    let simulation =
+        crate::frontends::spice::SpiceFrontend::parse_spice_code_at(deck, "").expect("parse");
+    let store = Elements::from_elements(&simulation.elements);
+
+    let mut triplets = Vec::new();
+    store.vsource_pulses.constant_triplets(&mut triplets);
+    let mut expected_triplets = Vec::new();
+    simulation.elements.iter().for_each(|element| {
+        if let Element::VSourcePulse(source) = element {
+            expected_triplets.extend_from_slice(source.triples().as_slice());
+        }
+    });
+    assert!(
+        !expected_triplets.is_empty(),
+        "the source stamps its branch rows"
+    );
+    assert_eq!(triplets, expected_triplets, "store vs bundle triplets");
+
+    let t_wave: Numeric = 1.5e-3;
+    let times: [Option<&Numeric>; 2] = [None, Some(&t_wave)];
+    times.iter().for_each(|time| {
+        let mut pairs = Vec::new();
+        store.vsource_pulses.time_variant_pairs(*time, &mut pairs);
+        let mut expected_pairs = Vec::new();
+        simulation.elements.iter().for_each(|element| {
+            if let Element::VSourcePulse(source) = element {
+                expected_pairs.extend_from_slice(source.pairs(*time).as_slice());
+            }
+        });
         assert_eq!(pairs, expected_pairs, "store vs bundle pairs");
     });
 }

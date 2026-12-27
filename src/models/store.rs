@@ -31,6 +31,10 @@ use crate::models::mosfet::mos0::nonlinear::nonlinear_stamps_for as mos_stamps;
 use crate::models::switch::SwitchOptions;
 use crate::models::switch::nonlinear::csw_nonlinear_stamps_for as csw_stamps;
 use crate::models::switch::nonlinear::sw_nonlinear_stamps_for as sw_stamps;
+use crate::models::terminal_utils::vsource_branch_triples;
+use crate::models::vsource_pulse::reactive::pulse_value;
+use crate::models::vsource_sine::reactive::sine_value;
+use crate::models::vsource_step::reactive::step_value;
 use crate::sim::integration::CompanionCoeffs;
 use crate::spot::Numeric;
 
@@ -475,6 +479,219 @@ impl CswFamily {
     }
 }
 
+/// The sinusoidal voltage source family: the branch current variable,
+/// `(node0, node1)`, the packed waveform parameters
+/// `[dc_offset, amplitude, frequency, phase]` and the name per source, in
+/// deck order. Serves the constant branch rows and the time-variant pairs
+/// (the DC offset without a time, the waveform with one); the AC excitation
+/// stays on the element vector (adapter era). The parameters are immutable
+/// after setup - the DC sweep mutates plain voltage sources only.
+#[derive(Debug, Clone, Default)]
+pub struct VSourceSinFamily {
+    /// The branch current variable per source (always present).
+    branch: Vec<NodeRef>,
+    /// `(node0, node1)` per source.
+    nodes: Vec<[NodeRef; 2]>,
+    /// `[dc_offset, amplitude, frequency, phase]` per source.
+    parameters: Vec<[Numeric; 4]>,
+    /// Element names (cold metadata).
+    names: Vec<Arc<str>>,
+}
+
+/// The step voltage source family: the branch current variable,
+/// `(node0, node1)`, the packed waveform parameters
+/// `[initial_value, final_value, step_time]` and the name per source, in
+/// deck order. Serves the constant branch rows and the time-variant pairs;
+/// the AC excitation stays on the element vector (adapter era).
+#[derive(Debug, Clone, Default)]
+pub struct VSourceStepFamily {
+    /// The branch current variable per source (always present).
+    branch: Vec<NodeRef>,
+    /// `(node0, node1)` per source.
+    nodes: Vec<[NodeRef; 2]>,
+    /// `[initial_value, final_value, step_time]` per source.
+    parameters: Vec<[Numeric; 3]>,
+    /// Element names (cold metadata).
+    names: Vec<Arc<str>>,
+}
+
+/// The pulse voltage source family: the branch current variable,
+/// `(node0, node1)`, the packed waveform parameters
+/// `[initial, pulsed, delay, rise, fall, width, period]` and the name per
+/// source, in deck order. Serves the constant branch rows and the
+/// time-variant pairs; the AC excitation stays on the element vector
+/// (adapter era).
+#[derive(Debug, Clone, Default)]
+pub struct VSourcePulseFamily {
+    /// The branch current variable per source (always present).
+    branch: Vec<NodeRef>,
+    /// `(node0, node1)` per source.
+    nodes: Vec<[NodeRef; 2]>,
+    /// `[initial, pulsed, delay, rise, fall, width, period]` per source.
+    parameters: Vec<[Numeric; 7]>,
+    /// Element names (cold metadata).
+    names: Vec<Arc<str>>,
+}
+
+impl VSourceSinFamily {
+    /// Appends one source from its bundle.
+    fn push(&mut self, element: &crate::models::VSourceSinBundle) {
+        self.branch.push(Some(node_ref(element.branch_idx())));
+        self.nodes.push([
+            element.node0_idx().map(node_ref),
+            element.node1_idx().map(node_ref),
+        ]);
+        self.parameters.push([
+            element.dc_offset(),
+            element.amplitude(),
+            element.frequency(),
+            element.phase(),
+        ]);
+        self.names.push(element.name());
+    }
+
+    /// Appends the constant branch-row triplets of every source to `out`:
+    /// the shared voltage-source MNA stamp.
+    pub(crate) fn constant_triplets(&self, out: &mut Vec<(usize, usize, Numeric)>) {
+        self.branch
+            .iter()
+            .zip(&self.nodes)
+            .for_each(|(&branch, &nodes)| {
+                let branch_ref = branch.map(|n| n.get() as usize - 1);
+                let branch_idx = branch_ref.expect("branch variable is always present");
+                let [node0, node1] = nodes.map(|node| node.map(|n| n.get() as usize - 1));
+                let triplets = vsource_branch_triples(branch_idx, node0, node1);
+                out.extend_from_slice(triplets.as_slice());
+            });
+    }
+
+    /// Appends the time-variant pairs of every source to `out`: the
+    /// waveform value at `time` (the DC offset without one) on the branch
+    /// row.
+    pub(crate) fn time_variant_pairs(
+        &self,
+        time: Option<&Numeric>,
+        out: &mut Vec<(usize, Numeric)>,
+    ) {
+        self.branch
+            .iter()
+            .zip(&self.parameters)
+            .for_each(|(&branch, parameters)| {
+                let branch_ref = branch.map(|n| n.get() as usize - 1);
+                let branch_idx = branch_ref.expect("branch variable is always present");
+                let [dc_offset, amplitude, frequency, phase] = *parameters;
+                let value = sine_value(dc_offset, amplitude, frequency, phase, time);
+                out.push((branch_idx, value));
+            });
+    }
+}
+
+impl VSourceStepFamily {
+    /// Appends one source from its bundle.
+    fn push(&mut self, element: &crate::models::VSourceStepBundle) {
+        self.branch.push(Some(node_ref(element.branch_idx())));
+        self.nodes.push([
+            element.node0_idx().map(node_ref),
+            element.node1_idx().map(node_ref),
+        ]);
+        self.parameters.push([
+            element.initial_value(),
+            element.final_value(),
+            element.step_time(),
+        ]);
+        self.names.push(element.name());
+    }
+
+    /// Appends the constant branch-row triplets of every source to `out`:
+    /// the shared voltage-source MNA stamp.
+    pub(crate) fn constant_triplets(&self, out: &mut Vec<(usize, usize, Numeric)>) {
+        self.branch
+            .iter()
+            .zip(&self.nodes)
+            .for_each(|(&branch, &nodes)| {
+                let branch_ref = branch.map(|n| n.get() as usize - 1);
+                let branch_idx = branch_ref.expect("branch variable is always present");
+                let [node0, node1] = nodes.map(|node| node.map(|n| n.get() as usize - 1));
+                let triplets = vsource_branch_triples(branch_idx, node0, node1);
+                out.extend_from_slice(triplets.as_slice());
+            });
+    }
+
+    /// Appends the time-variant pairs of every source to `out`: the
+    /// waveform value at `time` (the initial value without one) on the
+    /// branch row.
+    pub(crate) fn time_variant_pairs(
+        &self,
+        time: Option<&Numeric>,
+        out: &mut Vec<(usize, Numeric)>,
+    ) {
+        self.branch
+            .iter()
+            .zip(&self.parameters)
+            .for_each(|(&branch, parameters)| {
+                let branch_ref = branch.map(|n| n.get() as usize - 1);
+                let branch_idx = branch_ref.expect("branch variable is always present");
+                let [initial_value, final_value, step_time] = *parameters;
+                let value = step_value(initial_value, final_value, step_time, time);
+                out.push((branch_idx, value));
+            });
+    }
+}
+
+impl VSourcePulseFamily {
+    /// Appends one source from its bundle.
+    fn push(&mut self, element: &crate::models::VSourcePulseBundle) {
+        self.branch.push(Some(node_ref(element.branch_idx())));
+        self.nodes.push([
+            element.node0_idx().map(node_ref),
+            element.node1_idx().map(node_ref),
+        ]);
+        self.parameters.push([
+            element.initial_value(),
+            element.pulsed_value(),
+            element.delay_time(),
+            element.rise_time(),
+            element.fall_time(),
+            element.pulse_width(),
+            element.period(),
+        ]);
+        self.names.push(element.name());
+    }
+
+    /// Appends the constant branch-row triplets of every source to `out`:
+    /// the shared voltage-source MNA stamp.
+    pub(crate) fn constant_triplets(&self, out: &mut Vec<(usize, usize, Numeric)>) {
+        self.branch
+            .iter()
+            .zip(&self.nodes)
+            .for_each(|(&branch, &nodes)| {
+                let branch_ref = branch.map(|n| n.get() as usize - 1);
+                let branch_idx = branch_ref.expect("branch variable is always present");
+                let [node0, node1] = nodes.map(|node| node.map(|n| n.get() as usize - 1));
+                let triplets = vsource_branch_triples(branch_idx, node0, node1);
+                out.extend_from_slice(triplets.as_slice());
+            });
+    }
+
+    /// Appends the time-variant pairs of every source to `out`: the
+    /// waveform value at `time` (the initial value without one) on the
+    /// branch row.
+    pub(crate) fn time_variant_pairs(
+        &self,
+        time: Option<&Numeric>,
+        out: &mut Vec<(usize, Numeric)>,
+    ) {
+        self.branch
+            .iter()
+            .zip(&self.parameters)
+            .for_each(|(&branch, parameters)| {
+                let branch_ref = branch.map(|n| n.get() as usize - 1);
+                let branch_idx = branch_ref.expect("branch variable is always present");
+                out.push((branch_idx, pulse_value(*parameters, time)));
+            });
+    }
+}
+
 /// The per-family device store (Phase 1: growing family by family).
 #[derive(Debug, Clone, Default)]
 pub struct Elements {
@@ -494,6 +711,12 @@ pub struct Elements {
     pub(crate) sws: SwFamily,
     /// The current-controlled switch family.
     pub(crate) csws: CswFamily,
+    /// The sinusoidal voltage source family.
+    pub(crate) vsource_sins: VSourceSinFamily,
+    /// The step voltage source family.
+    pub(crate) vsource_steps: VSourceStepFamily,
+    /// The pulse voltage source family.
+    pub(crate) vsource_pulses: VSourcePulseFamily,
 }
 
 impl Elements {
@@ -526,6 +749,15 @@ impl Elements {
             }
             if let Element::Csw(csw) = element {
                 store.csws.push(csw);
+            }
+            if let Element::VSourceSin(source) = element {
+                store.vsource_sins.push(source);
+            }
+            if let Element::VSourceStep(source) = element {
+                store.vsource_steps.push(source);
+            }
+            if let Element::VSourcePulse(source) = element {
+                store.vsource_pulses.push(source);
             }
         });
         store

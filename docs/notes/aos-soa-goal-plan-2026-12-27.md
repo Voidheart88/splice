@@ -439,6 +439,57 @@ parameters, `pairs(time)` is a pure function; they contribute time-variant
 pairs plus the constant DC offset) and the `ModelKind::Linear` sources and
 controlled sources (constant stamps only, via the constant path).
 
+### Phase 1, commit 9 - waveform voltage source families (2026-12-27)
+
+`VSourceSinFamily` (packed `[Numeric; 4]` = dc_offset/amplitude/frequency/
+phase), `VSourceStepFamily` (`[Numeric; 3]` = initial/final/step_time) and
+`VSourcePulseFamily` (`[Numeric; 7]` = initial/pulsed/delay/rise/fall/
+width/period) join the store - each carries the branch NodeRef (always
+present), `(node0, node1)`, the packed waveform parameters and the name.
+The waveform value computations moved into data-taking free functions
+(`vsource_sine::reactive::sine_value`, `vsource_step::reactive::step_value`,
+`vsource_pulse::reactive::pulse_value`); the bundle methods delegate. The
+shared voltage-source branch-row MNA stamp - previously duplicated in the
+three bundles - moved into `terminal_utils::vsource_branch_triples`.
+
+Routing: `assemble_constant_into` stamps the resistors' and the three
+waveform families' branch rows from the store (one scratch buffer);
+`assemble_dc_into` and `stamp_time_variant` stamp the time-variant pairs
+(DC offset without a time, waveform with one) from the store; the constant
+walk skips `store_constant_family` (resistors + waveform sources) and the
+reactive walk skips `store_waveform_family`. The AC excitation stays on
+the element vector (adapter era).
+
+**VSource deferral**: the plain voltage source's value is mutated per
+point by the DC sweep (`set_vsource_voltage`) and restored afterwards - a
+store copy would go stale during the sweep. Migration needs a
+sweep-to-store sync (element position to family index) or the value inside
+the store; that decision belongs to the Phase 2 state-ownership design
+(together with the reactive families' histories). ISource (immutable
+value) and the controlled/gain/summer sources are unblocked - next commit.
+
+**Evidence-hygiene note**: the harness scripts run
+`target/release/splice.exe` without building it - the vendor/harness
+script runs of commits 3-7 used the diode-era binary (vacuous for those
+commits; the freshly built in-process suite - vendor reference test + e2e
+corpus - was the effective regression evidence). At this commit the
+release binary was rebuilt and both harnesses re-run against the current
+code: vendor references **9/9** (the whole migration chain R -> D -> M ->
+Q0 -> Q1 -> J -> Sw -> Csw -> waveform sources), MOS corpus harness **8/9**
+(only the pre-existing `mos_common_source_ac.cir` AC deviation - its value
+is identical to the stale-binary runs, confirming the migrations never
+touched the AC path). Process fix: build the release binary before the
+harness runs.
+
+Measured (release, 6 runs - the machine was bimodally noisy: assembly
+split ~45 us vs ~83-98 us, solve ~44 us vs ~68-78 us; the solver is
+untouched by this commit): rd-ladder-1k median **75.9 us** (45.2-98.2),
+mc475 median **32.2 us** (18.0-36.6) - both modes far below the D7
+threshold (151.9 us). Neither large deck carries a waveform source, so
+the migration is structural there. Regression nets: full suite (1256
+tests), vendor references 9/9 (current binary), MOS corpus harness 8/9,
+clippy nursery + ci.py clean.
+
 ## Phases
 
 ### Phase 0 - Baseline and sizing - DONE (2026-12-27)

@@ -19,7 +19,37 @@
 //! // builder.build();
 //! ```
 
-use num::Zero;
+use crate::models::triples::Triples;
+use crate::spot::Numeric;
+use num::{One, Zero};
+
+/// The MNA branch-row stamp of a voltage source: the branch equation
+/// `V(node0, node1) = value` with the branch current entering node0 and
+/// leaving node1. Shared by every voltage-source family (plain and
+/// waveform); a source with one node grounded stamps the matching pair.
+pub fn vsource_branch_triples(
+    branch: usize,
+    node0: Option<usize>,
+    node1: Option<usize>,
+) -> Triples<Numeric, 4> {
+    match (node0, node1) {
+        (Some(node0_idx), Some(node1_idx)) => Triples::new(&[
+            (branch, node0_idx, Numeric::one()),
+            (node0_idx, branch, Numeric::one()),
+            (branch, node1_idx, -Numeric::one()),
+            (node1_idx, branch, -Numeric::one()),
+        ]),
+        (Some(node0_idx), None) => Triples::new(&[
+            (branch, node0_idx, Numeric::one()),
+            (node0_idx, branch, Numeric::one()),
+        ]),
+        (None, Some(node1_idx)) => Triples::new(&[
+            (branch, node1_idx, Numeric::one()),
+            (node1_idx, branch, Numeric::one()),
+        ]),
+        (None, None) => Triples::new(&[]),
+    }
+}
 
 /// Match terminal configuration for a two-terminal device
 ///

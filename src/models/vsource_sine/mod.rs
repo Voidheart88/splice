@@ -6,8 +6,8 @@
 pub mod serde;
 pub mod spice;
 
-mod constant;
-mod reactive;
+pub mod constant;
+pub mod reactive;
 
 use super::*;
 use std::sync::Arc;
@@ -79,6 +79,26 @@ impl VSourceSinBundle {
     /// Sets the voltage of the sinusoidal voltage source.
     pub const fn set_voltage(&mut self, voltage: Numeric) {
         self.dc_offset = voltage;
+    }
+
+    /// The DC offset of the sinusoidal source.
+    pub const fn dc_offset(&self) -> Numeric {
+        self.dc_offset
+    }
+
+    /// The amplitude of the sinusoidal source.
+    pub const fn amplitude(&self) -> Numeric {
+        self.amplitude
+    }
+
+    /// The frequency of the sinusoidal source.
+    pub const fn frequency(&self) -> Numeric {
+        self.frequency
+    }
+
+    /// The phase of the sinusoidal source (radians).
+    pub const fn phase(&self) -> Numeric {
+        self.phase
     }
 }
 

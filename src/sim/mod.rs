@@ -352,16 +352,19 @@ impl<SO: Solver> Simulator<SO> {
         system.reset(self.vars.len());
         // Migrated families stamp from the store: contiguous per-family
         // arrays instead of the AoS walk.
-        let mut resistors = self.triplet_scratch.borrow_mut();
-        resistors.clear();
-        self.store.resistors.constant_triplets(&mut resistors);
-        system.stamp_a_entries(&resistors);
-        drop(resistors);
+        let mut triplets = self.triplet_scratch.borrow_mut();
+        triplets.clear();
+        self.store.resistors.constant_triplets(&mut triplets);
+        self.store.vsource_sins.constant_triplets(&mut triplets);
+        self.store.vsource_steps.constant_triplets(&mut triplets);
+        self.store.vsource_pulses.constant_triplets(&mut triplets);
+        system.stamp_a_entries(&triplets);
+        drop(triplets);
         self.elements
             .iter()
-            // Resistors are in the store; stamping them here again would
-            // double their conductance.
-            .filter(|element| !matches!(element, Element::Resistor(_)))
+            // The store families stamp above; stamping them here again
+            // would double their contribution.
+            .filter(|element| !store_constant_family(element))
             .filter_map(Element::get_constant_stamps)
             .for_each(|stamps| Self::stamp_stamps(system, &stamps));
         // Add GMIN and RSHUNT conductances to prevent floating nodes
@@ -379,9 +382,24 @@ impl<SO: Solver> Simulator<SO> {
     /// Assemble the DC operating-point system into `system`.
     pub(crate) fn assemble_dc_into(&self, system: &mut LinearSystem) {
         self.assemble_constant_into(system);
+        // The waveform sources stamp their DC value (time-variant pairs
+        // without a time) from the store; the reactive walk below skips
+        // them.
+        let mut pairs = self.pair_scratch.borrow_mut();
+        pairs.clear();
+        self.store.vsource_sins.time_variant_pairs(None, &mut pairs);
+        self.store
+            .vsource_steps
+            .time_variant_pairs(None, &mut pairs);
+        self.store
+            .vsource_pulses
+            .time_variant_pairs(None, &mut pairs);
+        system.stamp_b_entries(&pairs);
+        drop(pairs);
         // Capacitor/inductor DC behavior (open/short) and coupled-inductor DC stamps.
         let dc = CompanionCoeffs::dc();
         self.reactive_elements()
+            .filter(|element| !store_waveform_family(element))
             .filter_map(|ele| ele.get_time_variant_stamps(None, &dc))
             .for_each(|stamps| Self::stamp_stamps(system, &stamps));
     }
@@ -520,7 +538,23 @@ impl<SO: Solver> Simulator<SO> {
         time: &Numeric,
         system: &mut LinearSystem,
     ) {
+        // The waveform sources stamp their time-variant pairs from the
+        // store; the reactive walk below skips them.
+        let mut pairs = self.pair_scratch.borrow_mut();
+        pairs.clear();
+        self.store
+            .vsource_sins
+            .time_variant_pairs(Some(time), &mut pairs);
+        self.store
+            .vsource_steps
+            .time_variant_pairs(Some(time), &mut pairs);
+        self.store
+            .vsource_pulses
+            .time_variant_pairs(Some(time), &mut pairs);
+        system.stamp_b_entries(&pairs);
+        drop(pairs);
         self.reactive_elements()
+            .filter(|element| !store_waveform_family(element))
             .filter_map(|ele| ele.get_time_variant_stamps(Some(time), coeffs))
             .for_each(|stamps| Self::stamp_stamps(system, &stamps));
     }
@@ -993,6 +1027,28 @@ const fn store_stamp_family(element: &Element) -> bool {
             | Element::Jfet0(_)
             | Element::Sw(_)
             | Element::Csw(_)
+    )
+}
+
+/// The element families whose constant stamps come from the device store -
+/// skipped in the `Vec<Element>` walk of `assemble_constant_into`.
+const fn store_constant_family(element: &Element) -> bool {
+    matches!(
+        element,
+        Element::Resistor(_)
+            | Element::VSourceSin(_)
+            | Element::VSourceStep(_)
+            | Element::VSourcePulse(_)
+    )
+}
+
+/// The waveform source families whose time-variant pairs come from the
+/// device store - skipped in the reactive walks of `assemble_dc_into` and
+/// `stamp_time_variant`.
+const fn store_waveform_family(element: &Element) -> bool {
+    matches!(
+        element,
+        Element::VSourceSin(_) | Element::VSourceStep(_) | Element::VSourcePulse(_)
     )
 }
 
