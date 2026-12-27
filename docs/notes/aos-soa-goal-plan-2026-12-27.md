@@ -305,6 +305,35 @@ references 9/9 (BC546 op/ac through the store path), MOS corpus harness
 8/9 (the one failure is the pre-existing `mos_common_source_ac.cir` AC
 deviation - bit-identical), clippy nursery + ci.py clean.
 
+### Phase 1, commit 5 - Bjt1 family (2026-12-27)
+
+`Bjt1Family` (`[NodeRef; 3]` + options + names) joins the store; the
+family fields are now `bjt0s`/`bjt1s`. The Gummel-Poon evaluation moved
+into data-taking free functions (`models/bjt/bjt1/nonlinear.rs`:
+`terminal_model` + `evaluate` + the stamp builders;
+`nonlinear_stamps_for` is the store entry; the bundle methods delegate).
+Like BJT0, the BJT1 Newton stamps ignore the companion coefficients - the
+family API omits them. `terminal_model` stays as a `#[cfg(test)]` bundle
+seam (the tests characterize the physics through it; the lib paths call
+the free function). The spice frontend produces Bjt0 only - Bjt1 arrives
+via the serde/network path - so the store test hand-builds its elements
+(all-terminal NPN with leakage diodes + emitter-grounded PNP) and pins
+collection and stamp equivalence in DC and a transient regime. The stale
+header claim that `reactive.rs` does not exist is corrected.
+
+Measured (medians of 200, 3 runs, release):
+
+| Deck | Baseline | +BJT0 | +BJT1 | Delta vs baseline |
+|---|---|---|---|---|
+| `rd-ladder-1k.cir` assembly | 253.1 us | 83.4 us | **82.7 us** | **-67.3%** |
+| Monte Carlo `...475` assembly | 94.8 us | 28.4 us | **28.3 us** | **-70.1%** |
+| solve (rd-ladder / mc475) | 67.5 / 648.4 us | 68.6 / 647.4 us | 68.3 / 648.7 us | unchanged |
+
+No deck in the benchmark set carries a BJT1, so the migration is
+structural there; D7 stands. Regression nets: full suite (1250 tests),
+vendor references 9/9, MOS corpus harness 8/9 (the pre-existing deviation
+only - bit-identical), clippy nursery + ci.py clean.
+
 ## Phases
 
 ### Phase 0 - Baseline and sizing - DONE (2026-12-27)

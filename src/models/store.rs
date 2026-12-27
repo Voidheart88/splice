@@ -18,7 +18,9 @@ use std::sync::Arc;
 
 use crate::models::Element;
 use crate::models::bjt::Bjt0Options;
-use crate::models::bjt::bjt0::nonlinear::nonlinear_stamps_for as bjt_stamps;
+use crate::models::bjt::Bjt1Options;
+use crate::models::bjt::bjt0::nonlinear::nonlinear_stamps_for as bjt0_stamps;
+use crate::models::bjt::bjt1::nonlinear::nonlinear_stamps_for as bjt1_stamps;
 use crate::models::diode::DiodeOptions;
 use crate::models::diode::nonlinear::nonlinear_stamps_for as diode_nonlinear_stamps;
 use crate::models::mosfet::mos0::Mos0Options;
@@ -249,7 +251,60 @@ impl Bjt0Family {
             .for_each(|(&nodes, options)| {
                 // (base, collector, emitter) variable indices.
                 let terminals = nodes.map(|node| node.map(|n| n.get() as usize - 1));
-                let stamps = bjt_stamps(options, terminals, x_vec, vt, previous);
+                let stamps = bjt0_stamps(options, terminals, x_vec, vt, previous);
+                triplets.extend_from_slice(stamps.0.as_slice());
+                pairs.extend_from_slice(stamps.1.as_slice());
+            });
+    }
+}
+
+/// The Bjt1 (Gummel-Poon) family: `(base, collector, emitter)`, the packed
+/// post-setup model parameters and the name per device, in deck order.
+/// Serves the Newton hot path; the AC small-signal path stays on the element
+/// vector (adapter era) - it reads `ac_mode`, which the AC pass writes
+/// there. Like BJT0, the Newton stamps ignore the companion coefficients,
+/// so the family evaluates without them. The spice frontend produces Bjt0
+/// only; Bjt1 elements arrive via the serde/network path.
+#[derive(Debug, Clone, Default)]
+pub struct Bjt1Family {
+    /// `(base, collector, emitter)` per BJT.
+    nodes: Vec<[NodeRef; 3]>,
+    /// Model parameters after model resolution - final at store build time.
+    options: Vec<Bjt1Options>,
+    /// Element names (cold metadata).
+    names: Vec<Arc<str>>,
+}
+
+impl Bjt1Family {
+    /// Appends one BJT from its bundle.
+    fn push(&mut self, element: &crate::models::Bjt1Bundle) {
+        self.nodes.push([
+            element.b_idx().map(node_ref),
+            element.c_idx().map(node_ref),
+            element.e_idx().map(node_ref),
+        ]);
+        self.options.push(element.options().clone());
+        self.names.push(element.name());
+    }
+
+    /// Appends the Newton stamps of every BJT to the flat buffers: one
+    /// evaluation per device (the Gummel-Poon transport core plus the
+    /// leakage diodes).
+    pub(crate) fn nonlinear_stamps(
+        &self,
+        x_vec: &[Numeric],
+        vt: Numeric,
+        previous: &[Numeric],
+        triplets: &mut Vec<(usize, usize, Numeric)>,
+        pairs: &mut Vec<(usize, Numeric)>,
+    ) {
+        self.nodes
+            .iter()
+            .zip(&self.options)
+            .for_each(|(&nodes, options)| {
+                // (base, collector, emitter) variable indices.
+                let terminals = nodes.map(|node| node.map(|n| n.get() as usize - 1));
+                let stamps = bjt1_stamps(options, terminals, x_vec, vt, previous);
                 triplets.extend_from_slice(stamps.0.as_slice());
                 pairs.extend_from_slice(stamps.1.as_slice());
             });
@@ -265,8 +320,10 @@ pub struct Elements {
     pub(crate) diodes: DiodeFamily,
     /// The MOSFET family.
     pub(crate) mosfets: Mos0Family,
-    /// The BJT0 family.
-    pub(crate) bjts: Bjt0Family,
+    /// The Bjt0 (Ebers-Moll) family.
+    pub(crate) bjt0s: Bjt0Family,
+    /// The Bjt1 (Gummel-Poon) family.
+    pub(crate) bjt1s: Bjt1Family,
 }
 
 impl Elements {
@@ -286,7 +343,10 @@ impl Elements {
                 store.mosfets.push(mosfet);
             }
             if let Element::Bjt0(bjt) = element {
-                store.bjts.push(bjt);
+                store.bjt0s.push(bjt);
+            }
+            if let Element::Bjt1(bjt) = element {
+                store.bjt1s.push(bjt);
             }
         });
         store

@@ -1,6 +1,9 @@
 //! Store tests: the per-family SoA device store.
 
-use crate::models::{Element, Elements};
+use std::sync::Arc;
+
+use crate::models::bjt::{Bjt1Bundle, Bjt1Options, TransistorType};
+use crate::models::{Element, Elements, Unit, Variable};
 use crate::sim::integration::CompanionCoeffs;
 use crate::sim::options::IntegrationMethodEnum;
 use crate::spot::Numeric;
@@ -130,7 +133,7 @@ Q1 2 1 0 QMOD
     // product) and 2 pairs in DC.
     let mut bjt_triplets = Vec::new();
     let mut bjt_pairs = Vec::new();
-    store.bjts.nonlinear_stamps(
+    store.bjt0s.nonlinear_stamps(
         &x_vec,
         25.9e-3,
         &previous,
@@ -333,13 +336,94 @@ Q2 c b 0 QPNP
         let mut triplets = Vec::new();
         let mut pairs = Vec::new();
         store
-            .bjts
+            .bjt0s
             .nonlinear_stamps(&x_vec, vt, &previous, &mut triplets, &mut pairs);
 
         let mut expected_triplets = Vec::new();
         let mut expected_pairs = Vec::new();
         simulation.elements.iter().for_each(|element| {
             if let Element::Bjt0(bjt) = element {
+                let (triple, pair) = bjt.nonlinear_stamps(&x_vec, vt, coeffs, &previous);
+                expected_triplets.extend_from_slice(triple.as_slice());
+                expected_pairs.extend_from_slice(pair.as_slice());
+            }
+        });
+
+        assert!(
+            !expected_triplets.is_empty(),
+            "the BJTs stamp in both regimes"
+        );
+        assert_eq!(triplets, expected_triplets, "store vs bundle triplets");
+        assert_eq!(pairs, expected_pairs, "store vs bundle pairs");
+    });
+}
+
+/// BJT1 Store Stamps Match The Bundle Stamps
+///
+/// **Given** hand-built Gummel-Poon bundles (the spice frontend produces
+/// Bjt0; Bjt1 arrives via the serde/network path) - an all-terminal NPN
+/// with leakage diodes and an emitter-grounded PNP
+/// **When** the family and the bundles each emit their nonlinear stamps,
+/// in DC and in a transient regime
+/// **Then** the entries are exactly equal, concatenated in family order.
+///
+/// **Characterization**
+/// - Pins the store's stamp semantics against the original bundle path for
+///   the second BJT model, including the collection from a hand-built
+///   element slice. The BJT1 Newton stamps ignore the companion
+///   coefficients, so both regimes agree - the equivalence still pins the
+///   store wiring. The distinct node voltages catch any NodeRef index
+///   round-trip error.
+///
+/// Tags: [contract,models]
+#[test]
+fn bjt1_store_stamps_match_bundle_stamps() {
+    let npn = Bjt1Bundle::new(
+        Arc::from("Q1"),
+        Some(Variable::new(Arc::from("B"), Unit::Volt, 0)),
+        Some(Variable::new(Arc::from("C"), Unit::Volt, 1)),
+        Some(Variable::new(Arc::from("E"), Unit::Volt, 2)),
+        Some(Bjt1Options {
+            ise: Some(1e-15),
+            ..Bjt1Options::default()
+        }),
+    );
+    let pnp = Bjt1Bundle::new(
+        Arc::from("Q2"),
+        Some(Variable::new(Arc::from("B"), Unit::Volt, 3)),
+        None,
+        Some(Variable::new(Arc::from("E"), Unit::Volt, 1)),
+        Some(Bjt1Options {
+            transistor_type: TransistorType::Pnp,
+            ..Bjt1Options::default()
+        }),
+    );
+    let elements = vec![Element::Bjt1(npn), Element::Bjt1(pnp)];
+    let store = Elements::from_elements(&elements);
+
+    // Distinct node voltages: any NodeRef index round-trip error changes the
+    // evaluated stamps. The previous iterate differs from `x_vec` so the
+    // pnjlim limiting engages.
+    let x_vec: Vec<Numeric> = (0..4).map(|idx| 0.15f64.mul_add(idx as f64, 0.1)).collect();
+    let previous: Vec<Numeric> = (0..4)
+        .map(|idx| 0.07f64.mul_add(idx as f64, 0.02))
+        .collect();
+    let vt: Numeric = 25.9e-3;
+    let regimes = [
+        CompanionCoeffs::dc(),
+        CompanionCoeffs::for_method(&IntegrationMethodEnum::BackwardEuler, 1e-6),
+    ];
+    regimes.iter().for_each(|coeffs| {
+        let mut triplets = Vec::new();
+        let mut pairs = Vec::new();
+        store
+            .bjt1s
+            .nonlinear_stamps(&x_vec, vt, &previous, &mut triplets, &mut pairs);
+
+        let mut expected_triplets = Vec::new();
+        let mut expected_pairs = Vec::new();
+        elements.iter().for_each(|element| {
+            if let Element::Bjt1(bjt) = element {
                 let (triple, pair) = bjt.nonlinear_stamps(&x_vec, vt, coeffs, &previous);
                 expected_triplets.extend_from_slice(triple.as_slice());
                 expected_pairs.extend_from_slice(pair.as_slice());

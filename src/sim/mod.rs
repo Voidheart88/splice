@@ -478,10 +478,13 @@ impl<SO: Solver> Simulator<SO> {
         self.store
             .mosfets
             .nonlinear_stamps(x_vec, vt, coeffs, previous, &mut triplets, &mut pairs);
-        // BJT0's Newton stamps ignore the companion coefficients (its
-        // junction capacitances are stamped in the AC path only).
+        // BJT0/BJT1's Newton stamps ignore the companion coefficients
+        // (their junction capacitances are stamped in the AC path only).
         self.store
-            .bjts
+            .bjt0s
+            .nonlinear_stamps(x_vec, vt, previous, &mut triplets, &mut pairs);
+        self.store
+            .bjt1s
             .nonlinear_stamps(x_vec, vt, previous, &mut triplets, &mut pairs);
         system.stamp_a_entries(&triplets);
         system.stamp_b_entries(&pairs);
@@ -972,7 +975,7 @@ const fn get_vsource_value(element: &mut Element) -> Option<Numeric> {
 const fn store_stamp_family(element: &Element) -> bool {
     matches!(
         element,
-        Element::Diode(_) | Element::Mos0(_) | Element::Bjt0(_)
+        Element::Diode(_) | Element::Mos0(_) | Element::Bjt0(_) | Element::Bjt1(_)
     )
 }
 

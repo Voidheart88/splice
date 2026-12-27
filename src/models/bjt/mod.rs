@@ -1,10 +1,10 @@
 pub mod bjt0;
-mod bjt1;
+pub mod bjt1;
 pub mod serde;
 pub mod spice;
 
 pub use bjt0::{BJTACParams, Bjt0Bundle, Bjt0Options, TransistorType};
-pub use bjt1::Bjt1Bundle;
+pub use bjt1::{Bjt1Bundle, Bjt1Options};
 
 use crate::models::Triples;
 use crate::models::terminal_utils::match_three_terminal;
