@@ -1,5 +1,5 @@
 /// The MOSFET Module. Encapsulates MOSFET models and parsing.
-mod mos0;
+pub mod mos0;
 pub mod serde;
 pub mod spice;
 

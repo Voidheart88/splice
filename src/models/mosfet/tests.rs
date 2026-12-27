@@ -1100,7 +1100,7 @@ fn assert_caps_close(got: (f64, f64, f64, f64, f64), want: (f64, f64, f64, f64, 
 ///
 /// **Mutation coverage**
 /// - `src/models/mosfet/mos0/nonlinear.rs` - `junction_capacitance`,
-///   `overlap_capacitance`, `Mos0Bundle::intrinsic_capacitances`,
+///   `overlap_capacitance`, `intrinsic_capacitances`,
 ///   `Mos0Bundle::capacitances`
 ///   (kills the arithmetic and boundary replacements in all four)
 ///
@@ -1262,7 +1262,7 @@ fn test_mos0_model_name_and_bulk_accessors() {
 ///
 /// **Mutation coverage**
 /// - `src/models/mosfet/mos0/nonlinear.rs` - `junction_capacitance`,
-///   `Mos0Bundle::intrinsic_capacitances`
+///   `intrinsic_capacitances`
 ///   (kills `pb * 0.9` -> `pb + 0.9`, `phi - v_bs` arithmetic and `>`/`<` ->
 ///   `>=`/`<=` on the triode region)
 ///

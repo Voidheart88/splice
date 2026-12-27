@@ -46,10 +46,10 @@ R2 2 0 2k
 
 /// Store Collection Picks Only The Migrated Families
 ///
-/// **Given** a mixed element slice (resistors, a diode, a source)
+/// **Given** a mixed element slice (resistors, a diode, a MOSFET, a source)
 /// **When** the store is collected from it
-/// **Then** the migrated families (resistors, diodes) enter their family
-/// arrays in deck order; the source stays out.
+/// **Then** the migrated families (resistors, diodes, MOSFETs) enter their
+/// family arrays in deck order; the source stays out.
 ///
 /// Tags: [contract,models]
 #[test]
@@ -59,7 +59,9 @@ V1 1 0 5
 R1 1 2 1k
 R2 2 0 2k
 D1 2 0 DMOD
+M1 2 1 0 0 MMOD
 .model DMOD D (is=1e-14 n=1)
+.model MMOD NMOS (level=1 vto=1 kp=1m)
 .op
 ";
     let simulation =
@@ -99,6 +101,26 @@ D1 2 0 DMOD
         "the single diode enters the diode family"
     );
     assert_eq!(diode_pairs.len(), 1);
+
+    // The MOSFET also migrates: one device with gate+drain on nodes and
+    // source+bulk grounded stamps 2 triplets and 2 pairs in DC (the stamp
+    // counts depend only on the present terminals).
+    let mut mos_triplets = Vec::new();
+    let mut mos_pairs = Vec::new();
+    store.mosfets.nonlinear_stamps(
+        &x_vec,
+        25.9e-3,
+        &CompanionCoeffs::dc(),
+        &previous,
+        &mut mos_triplets,
+        &mut mos_pairs,
+    );
+    assert_eq!(
+        mos_triplets.len(),
+        2,
+        "the single MOSFET enters the MOSFET family"
+    );
+    assert_eq!(mos_pairs.len(), 2);
 }
 
 /// Diode Store Stamps Match The Bundle Stamps
@@ -161,6 +183,77 @@ D2 3 0 DMOD
             }
         });
 
+        assert_eq!(triplets, expected_triplets, "store vs bundle triplets");
+        assert_eq!(pairs, expected_pairs, "store vs bundle pairs");
+    });
+}
+
+/// MOSFET Store Stamps Match The Bundle Stamps
+///
+/// **Given** a deck with MOSFETs in different terminal configurations
+/// (bulk grounded, bulk tied to source, LEVEL 1 and LEVEL 2) collected into
+/// the store
+/// **When** the family and the bundles each emit their nonlinear stamps, in
+/// DC and in a transient regime with junction capacitances
+/// **Then** the entries are exactly equal, concatenated in family order.
+///
+/// **Characterization**
+/// - Pins the store's stamp semantics against the original bundle path:
+///   same entries, same per-element order, for both coefficient regimes.
+///   The distinct node voltages catch any NodeRef index round-trip error.
+///
+/// Tags: [contract,models]
+#[test]
+fn mos0_store_stamps_match_bundle_stamps() {
+    let deck = "\
+VDD vdd 0 10
+VIN in 0 5
+RG in g 1meg
+RD vdd d 2.2k
+M1 d g s 0 NMOS
+M2 d g s s PMOD2
+.model NMOS NMOS (LEVEL=1 VTO=1 KP=1m LAMBDA=0.01 IS=1e-14 CBD=1p CBS=1p)
+.model PMOD2 NMOS (LEVEL=2 VTO=1 KP=1m GAMMA=0.5 PHI=0.7)
+.op
+";
+    let simulation =
+        crate::frontends::spice::SpiceFrontend::parse_spice_code_at(deck, "").expect("parse");
+    let store = Elements::from_elements(&simulation.elements);
+
+    // Distinct node voltages: any NodeRef index round-trip error changes the
+    // evaluated stamps.
+    let x_vec: Vec<Numeric> = (0..simulation.variables.len())
+        .map(|idx| 0.15f64.mul_add(idx as f64, 0.1))
+        .collect();
+    let previous: Vec<Numeric> = (0..simulation.variables.len())
+        .map(|idx| 0.05f64.mul_add(idx as f64, 0.02))
+        .collect();
+    let vt: Numeric = 25.9e-3;
+    let regimes = [
+        CompanionCoeffs::dc(),
+        CompanionCoeffs::for_method(&IntegrationMethodEnum::BackwardEuler, 1e-6),
+    ];
+    regimes.iter().for_each(|coeffs| {
+        let mut triplets = Vec::new();
+        let mut pairs = Vec::new();
+        store
+            .mosfets
+            .nonlinear_stamps(&x_vec, vt, coeffs, &previous, &mut triplets, &mut pairs);
+
+        let mut expected_triplets = Vec::new();
+        let mut expected_pairs = Vec::new();
+        simulation.elements.iter().for_each(|element| {
+            if let Element::Mos0(mosfet) = element {
+                let (triple, pair) = mosfet.nonlinear_stamps(&x_vec, vt, coeffs, &previous);
+                expected_triplets.extend_from_slice(triple.as_slice());
+                expected_pairs.extend_from_slice(pair.as_slice());
+            }
+        });
+
+        assert!(
+            !expected_triplets.is_empty(),
+            "the MOSFETs stamp in both regimes"
+        );
         assert_eq!(triplets, expected_triplets, "store vs bundle triplets");
         assert_eq!(pairs, expected_pairs, "store vs bundle pairs");
     });

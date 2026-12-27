@@ -4,7 +4,7 @@
 //! body and junction stamps evaluated per Newton iteration, [`reactive`] the
 //! small-signal AC model.
 
-mod nonlinear;
+pub mod nonlinear;
 mod reactive;
 
 use std::sync::Arc;

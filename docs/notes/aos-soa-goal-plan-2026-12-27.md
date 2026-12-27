@@ -235,6 +235,43 @@ pre-existing deviation recorded in `docs/todo.md`: the
 unrelated by a stash/rebuild A/B (bit-identical with and without the diode
 family).
 
+### Phase 1, commit 3 - MOSFET family (2026-12-27)
+
+`Mos0Family` (`[NodeRef; 4]` = (gate, drain, source, bulk) + options +
+names) joins the store; the MOS evaluation moved out of the bundle into
+data-taking free functions (`models/mosfet/mos0/nonlinear.rs`:
+`nonlinear_stamps_for` over `evaluate`/`triples_from`/`pairs_from`/
+`capacitances`/the LEVEL currents - the bundle methods delegate, physics
+untouched). Design notes: the four terminal indices travel as one
+`[Option<usize>; 4]` argument (`clippy::too_many_arguments` caps at 7 and
+ci.py rejects allows); the redundant `opts` parameter of the LEVEL 2/3
+currents is gone; `mos0`/`nonlinear` open up as `pub` modules for the
+store's import path (crate-only, mirroring the diode chain).
+`stamp_nonlinear` stamps MOSFETs from the store through the same scratch
+buffers and skips `Element::Mos0` in the `Vec<Element>` walk; the AC
+small-signal path stays on the element vector (adapter era) - it reads
+`ac_mode`, which the AC pass writes there. Store tests pin stamp
+equivalence against the bundle path in DC and a transient (BackwardEuler)
+regime with a bulk-grounded and a bulk-tied-to-source device, LEVEL 1 and
+LEVEL 2.
+
+Measured (medians of 200, 3 runs, release):
+
+| Deck | Baseline | +Diodes | +MOSFETs | Delta vs baseline |
+|---|---|---|---|---|
+| `rd-ladder-1k.cir` assembly | 253.1 us | 84.5 us | **83.3 us** | **-67.1%** |
+| Monte Carlo `...475` assembly | 94.8 us | 28.8 us | **28.1 us** | **-70.4%** |
+| `mosfet_switch.cir` assembly | 0.80 us | 0.60 us | 0.60 us | -25% (noise band) |
+| solve (rd-ladder / mc475) | 67.5 / 648.4 us | 67.8 / 646.9 us | 68.2 / 647.6 us | unchanged |
+
+The two large decks carry no MOSFETs (mc475: 252 D + 430 R), so the MOS
+migration is structural there and the D7 numbers stand from the diode
+commit; the small MOS decks sit in the instrument's noise band.
+Regression nets: full suite (1248 tests), vendor references 9/9 (2N7000
+op/dc/tran), MOS corpus harness 8/9 (the one failure is the pre-existing
+`mos_common_source_ac.cir` AC deviation - splice values bit-identical
+before and after), clippy nursery + ci.py clean.
+
 ## Phases
 
 ### Phase 0 - Baseline and sizing - DONE (2026-12-27)

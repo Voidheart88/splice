@@ -475,12 +475,15 @@ impl<SO: Solver> Simulator<SO> {
         self.store
             .diodes
             .nonlinear_stamps(x_vec, vt, coeffs, previous, &mut triplets, &mut pairs);
+        self.store
+            .mosfets
+            .nonlinear_stamps(x_vec, vt, coeffs, previous, &mut triplets, &mut pairs);
         system.stamp_a_entries(&triplets);
         system.stamp_b_entries(&pairs);
         drop(triplets);
         drop(pairs);
         self.nonlinear_elements()
-            .filter(|element| !matches!(element, Element::Diode(_)))
+            .filter(|element| !matches!(element, Element::Diode(_) | Element::Mos0(_)))
             .filter_map(|ele| ele.get_nonlinear_stamps(x_vec, vt, coeffs, previous))
             .for_each(|stamps| Self::stamp_stamps(system, &stamps));
     }

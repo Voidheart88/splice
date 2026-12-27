@@ -18,7 +18,9 @@ use std::sync::Arc;
 
 use crate::models::Element;
 use crate::models::diode::DiodeOptions;
-use crate::models::diode::nonlinear::nonlinear_stamps_for;
+use crate::models::diode::nonlinear::nonlinear_stamps_for as diode_nonlinear_stamps;
+use crate::models::mosfet::mos0::Mos0Options;
+use crate::models::mosfet::mos0::nonlinear::nonlinear_stamps_for as mos_stamps;
 use crate::sim::integration::CompanionCoeffs;
 use crate::spot::Numeric;
 
@@ -137,7 +139,61 @@ impl DiodeFamily {
             .for_each(|(&nodes, options)| {
                 let a = nodes[0].map(|node| node.get() as usize - 1);
                 let c = nodes[1].map(|node| node.get() as usize - 1);
-                let stamps = nonlinear_stamps_for(a, c, options, x_vec, vt, coeffs, previous);
+                let stamps = diode_nonlinear_stamps(a, c, options, x_vec, vt, coeffs, previous);
+                triplets.extend_from_slice(stamps.0.as_slice());
+                pairs.extend_from_slice(stamps.1.as_slice());
+            });
+    }
+}
+
+/// The MOSFET family: `(gate, drain, source, bulk)`, the packed post-setup
+/// model parameters and the name per device, in deck order. Serves the
+/// Newton hot path (OP/DC/TRAN nonlinear stamps); the AC small-signal path
+/// stays on the element vector (adapter era) - it reads `ac_mode`, which the
+/// AC pass writes there.
+#[derive(Debug, Clone, Default)]
+pub struct Mos0Family {
+    /// `(gate, drain, source, bulk)` per MOSFET.
+    nodes: Vec<[NodeRef; 4]>,
+    /// Model parameters after model resolution and temperature scaling -
+    /// final at store build time.
+    options: Vec<Mos0Options>,
+    /// Element names (cold metadata).
+    names: Vec<Arc<str>>,
+}
+
+impl Mos0Family {
+    /// Appends one MOSFET from its bundle.
+    fn push(&mut self, element: &crate::models::Mos0Bundle) {
+        self.nodes.push([
+            element.g_idx().map(node_ref),
+            element.d_idx().map(node_ref),
+            element.s_idx().map(node_ref),
+            element.b_idx().map(node_ref),
+        ]);
+        self.options.push(element.options().clone());
+        self.names.push(element.name());
+    }
+
+    /// Appends the Newton stamps of every MOSFET to the flat buffers: one
+    /// evaluation per device (the LEVEL-dependent channel plus the body
+    /// junctions and the capacitance companions outside DC).
+    pub(crate) fn nonlinear_stamps(
+        &self,
+        x_vec: &[Numeric],
+        vt: Numeric,
+        coeffs: &CompanionCoeffs,
+        previous: &[Numeric],
+        triplets: &mut Vec<(usize, usize, Numeric)>,
+        pairs: &mut Vec<(usize, Numeric)>,
+    ) {
+        self.nodes
+            .iter()
+            .zip(&self.options)
+            .for_each(|(&nodes, options)| {
+                // (gate, drain, source, bulk) variable indices.
+                let terminals = nodes.map(|node| node.map(|n| n.get() as usize - 1));
+                let stamps = mos_stamps(options, terminals, x_vec, vt, coeffs, previous);
                 triplets.extend_from_slice(stamps.0.as_slice());
                 pairs.extend_from_slice(stamps.1.as_slice());
             });
@@ -151,6 +207,8 @@ pub struct Elements {
     pub(crate) resistors: ResistorFamily,
     /// The diode family.
     pub(crate) diodes: DiodeFamily,
+    /// The MOSFET family.
+    pub(crate) mosfets: Mos0Family,
 }
 
 impl Elements {
@@ -165,6 +223,9 @@ impl Elements {
             }
             if let Element::Diode(diode) = element {
                 store.diodes.push(diode);
+            }
+            if let Element::Mos0(mosfet) = element {
+                store.mosfets.push(mosfet);
             }
         });
         store
