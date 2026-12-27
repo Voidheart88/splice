@@ -54,8 +54,9 @@ R2 2 0 2k
 /// JFET, two switches, three voltage and three current waveform sources, a
 /// plain current source, four controlled sources, a plain source)
 /// **When** the store is collected from it
-/// **Then** the migrated families enter their family arrays in deck order;
-/// the plain voltage source stays out.
+/// **Then** the migrated families enter their family arrays in deck order
+/// (the plain voltage source included - its sweep-mutated value lives in
+/// the store).
 ///
 /// Tags: [contract,models]
 #[test]
@@ -293,6 +294,16 @@ H1 2 0 V1 10
     let mut ccvss = Vec::new();
     store.ccvss.constant_triplets(&mut ccvss);
     assert_eq!(ccvss.len(), 3, "the CCVS enters its family");
+
+    // The plain voltage source also migrates (the sweep-mutated value
+    // lives in the store): V1 has node1 grounded, so 2 branch-row triplets
+    // and 1 value pair.
+    let mut vsources = Vec::new();
+    store.vsources.constant_triplets(&mut vsources);
+    let mut vsource_pairs = Vec::new();
+    store.vsources.constant_pairs(&mut vsource_pairs);
+    assert_eq!(vsources.len(), 2, "the plain source enters its family");
+    assert_eq!(vsource_pairs.len(), 1);
 }
 
 /// Diode Store Stamps Match The Bundle Stamps
@@ -1386,4 +1397,54 @@ fn summer_store_stamps_match_bundle_stamps() {
         3,
         "the full summer stamps output plus both inputs"
     );
+}
+
+/// VSource Store Stamps Match The Bundle Stamps
+///
+/// **Given** a deck with voltage sources in the three connection states
+/// (node1 grounded, both nodes on nodes, node0 grounded - the polarized
+/// flip case) collected into the store
+/// **When** the family and the bundles each emit their constant triplets
+/// and value pairs
+/// **Then** the entries are exactly equal.
+///
+/// **Characterization**
+/// - Pins the store's stamp semantics against the original bundle path,
+///   including the polarized branch rows (the grounded-n+ case flips the
+///   sign, unlike the waveform sources' shared stamp).
+///
+/// Tags: [contract,models]
+#[test]
+fn vsource_store_stamps_match_bundle_stamps() {
+    let deck = "\
+V1 1 0 5
+V2 2 3 -3
+V3 0 2 7
+R1 1 2 1k
+.op
+";
+    let simulation =
+        crate::frontends::spice::SpiceFrontend::parse_spice_code_at(deck, "").expect("parse");
+    let store = Elements::from_elements(&simulation.elements);
+
+    let mut triplets = Vec::new();
+    store.vsources.constant_triplets(&mut triplets);
+    let mut expected_triplets = Vec::new();
+    let mut pairs = Vec::new();
+    let mut expected_pairs = Vec::new();
+    simulation.elements.iter().for_each(|element| {
+        if let Element::VSource(source) = element {
+            expected_triplets.extend_from_slice(source.triples().as_slice());
+            expected_pairs.extend_from_slice(source.pairs().as_slice());
+        }
+    });
+    assert_eq!(
+        expected_triplets.len(),
+        8,
+        "the three sources stamp 2 + 4 + 2 branch rows"
+    );
+    assert_eq!(triplets, expected_triplets, "store vs bundle triplets");
+
+    store.vsources.constant_pairs(&mut pairs);
+    assert_eq!(pairs, expected_pairs, "store vs bundle pairs");
 }

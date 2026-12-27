@@ -3,6 +3,11 @@
 //! Applies one or two nested source sweeps and solves the operating point
 //! for every grid point, warm-starting each point from the previous
 //! solution.
+//!
+//! The swept source value lives twice during the adapter era: in the
+//! element bundle (the initial guess and the sweep setup read it) and in
+//! the device store (the stamp path reads it). Every write - each grid
+//! point and the post-sweep restore - goes to both.
 
 use std::sync::Arc;
 
@@ -14,6 +19,15 @@ use crate::sim::is_vsource_with_name;
 use crate::sim::simulation_result::{DcResult, Sim};
 use crate::solver::Solver;
 use crate::spot::*;
+
+/// The swept voltage sources: the element index (the bundle write) and the
+/// store family index (the stamp-path read) of each.
+struct SweepSources {
+    first_idx: usize,
+    first_family: usize,
+    second_idx: Option<usize>,
+    second_family: Option<usize>,
+}
 
 /// Helper function to set voltage source voltage
 /// Extracted to reduce nesting depth in DC sweep
@@ -29,19 +43,6 @@ fn sweep_values(start: Numeric, stop: Numeric, step: Numeric) -> Vec<Numeric> {
     (0..=steps)
         .map(|i| (i as Numeric).mul_add(step, start))
         .collect()
-}
-
-/// Applies one sweep point to the circuit's voltage sources.
-const fn apply_sweep_point(
-    elements: &mut [Element],
-    first_idx: usize,
-    second_idx: Option<usize>,
-    values: (Numeric, Option<Numeric>),
-) {
-    set_vsource_voltage(&mut elements[first_idx], values.0);
-    if let (Some(idx2), Some(inner)) = (second_idx, values.1) {
-        set_vsource_voltage(&mut elements[idx2], inner);
-    }
 }
 
 /// Finds the element index of a voltage source by name.
@@ -82,20 +83,34 @@ pub(super) trait DcSimulation<SO: Solver> {
 }
 
 impl<SO: Solver> Simulator<SO> {
+    /// Applies one sweep point to the circuit's voltage sources: the
+    /// bundle and the store both carry the swept value (the dual write).
+    fn apply_sweep_point(&mut self, sources: &SweepSources, values: (Numeric, Option<Numeric>)) {
+        set_vsource_voltage(&mut self.elements[sources.first_idx], values.0);
+        self.store
+            .vsources
+            .set_value(sources.first_family, values.0);
+        if let (Some(idx), Some(family), Some(inner)) =
+            (sources.second_idx, sources.second_family, values.1)
+        {
+            set_vsource_voltage(&mut self.elements[idx], inner);
+            self.store.vsources.set_value(family, inner);
+        }
+    }
+
     /// Sets the sweep sources and solves the operating point for every grid
     /// point. `points` is outer-major and the source voltages are restored by
     /// the caller afterwards.
     fn sweep_dc_points(
         &mut self,
-        first_idx: usize,
-        second_idx: Option<usize>,
+        sources: &SweepSources,
         points: &[(Numeric, Option<Numeric>)],
     ) -> Result<Vec<Vec<(usize, Numeric)>>, SimulatorError> {
         let mut warm: Option<Vec<Numeric>> = None;
         points
             .iter()
             .map(|&(value1, value2)| {
-                apply_sweep_point(&mut self.elements, first_idx, second_idx, (value1, value2));
+                self.apply_sweep_point(sources, (value1, value2));
                 let solution = self.find_op_with_guess(warm.take())?;
                 warm = Some(solution.iter().map(|&(_, value)| value).collect());
                 Ok(solution)
@@ -114,17 +129,31 @@ impl<SO: Solver> DcSimulation<SO> for Simulator<SO> {
         optional: &Option<(Arc<str>, Numeric, Numeric, Numeric)>,
     ) -> Result<Sim, SimulatorError> {
         let first_idx = find_vsource_index(&self.elements, srcnam)?;
+        let first_family = self.store.vsources.index_of_name(srcnam);
+        let first_family = first_family.expect("the swept source is in the store");
         let voltage_0 = self
             .elements
             .get_mut(first_idx)
             .and_then(get_vsource_value)
             .expect("Element should be a VSource");
 
-        let second_idx = optional
+        let second = optional
             .as_ref()
-            .map(|(name, ..)| find_vsource_index(&self.elements, name))
+            .map(|(name, ..)| -> Result<(usize, usize), SimulatorError> {
+                let idx = find_vsource_index(&self.elements, name)?;
+                let family = self.store.vsources.index_of_name(name);
+                let family = family.expect("the swept source is in the store");
+                Ok((idx, family))
+            })
             .transpose()?;
-        let second_voltage_0 = second_idx
+        let sources = SweepSources {
+            first_idx,
+            first_family,
+            second_idx: second.map(|(idx, _)| idx),
+            second_family: second.map(|(_, family)| family),
+        };
+        let second_voltage_0 = sources
+            .second_idx
             .and_then(|idx| self.elements.get_mut(idx))
             .and_then(get_vsource_value);
 
@@ -135,13 +164,10 @@ impl<SO: Solver> DcSimulation<SO> for Simulator<SO> {
         let points = sweep_pairs(&outer_values, inner_values.as_deref());
 
         // Perform DC sweep: set voltages and solve operating point for each pair
-        let dc_results = self.sweep_dc_points(first_idx, second_idx, &points)?;
+        let dc_results = self.sweep_dc_points(&sources, &points)?;
 
-        // Reset source voltages after sweep
-        set_vsource_voltage(&mut self.elements[first_idx], voltage_0);
-        if let (Some(idx2), Some(value2)) = (second_idx, second_voltage_0) {
-            set_vsource_voltage(&mut self.elements[idx2], value2);
-        }
+        // Reset source voltages after sweep - the same dual-write path.
+        self.apply_sweep_point(&sources, (voltage_0, second_voltage_0));
 
         Ok(Sim::Dc(DcResult {
             parameter: srcnam.clone(),

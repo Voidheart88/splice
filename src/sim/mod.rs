@@ -355,6 +355,7 @@ impl<SO: Solver> Simulator<SO> {
         let mut triplets = self.triplet_scratch.borrow_mut();
         triplets.clear();
         self.store.resistors.constant_triplets(&mut triplets);
+        self.store.vsources.constant_triplets(&mut triplets);
         self.store.vsource_sins.constant_triplets(&mut triplets);
         self.store.vsource_steps.constant_triplets(&mut triplets);
         self.store.vsource_pulses.constant_triplets(&mut triplets);
@@ -366,10 +367,13 @@ impl<SO: Solver> Simulator<SO> {
         self.store.ccvss.constant_triplets(&mut triplets);
         system.stamp_a_entries(&triplets);
         drop(triplets);
-        // The current sources stamp their constant pairs from the store.
+        // The plain sources (current and voltage) stamp their constant
+        // pairs from the store; the voltage values are the sweep-written
+        // copies.
         let mut pairs = self.pair_scratch.borrow_mut();
         pairs.clear();
         self.store.isources.constant_pairs(&mut pairs);
+        self.store.vsources.constant_pairs(&mut pairs);
         system.stamp_b_entries(&pairs);
         drop(pairs);
         self.elements
@@ -1065,6 +1069,7 @@ const fn store_constant_family(element: &Element) -> bool {
         element,
         Element::Resistor(_)
             | Element::ISource(_)
+            | Element::VSource(_)
             | Element::VSourceSin(_)
             | Element::VSourceStep(_)
             | Element::VSourcePulse(_)

@@ -42,6 +42,8 @@ use crate::models::switch::nonlinear::csw_nonlinear_stamps_for as csw_stamps;
 use crate::models::switch::nonlinear::sw_nonlinear_stamps_for as sw_stamps;
 use crate::models::terminal_utils::isource_pairs;
 use crate::models::terminal_utils::vsource_branch_triples;
+use crate::models::vsource::constant::vsource_triples;
+use crate::models::vsource::constant::vsource_value_pair;
 use crate::models::vsource_pulse::reactive::pulse_value;
 use crate::models::vsource_sine::reactive::sine_value;
 use crate::models::vsource_step::reactive::step_value;
@@ -702,6 +704,80 @@ impl VSourcePulseFamily {
     }
 }
 
+/// The voltage source family: the branch current variable, `(node0, node1)`,
+/// the source value and the name per source, in deck order. Serves the
+/// constant branch rows and the value pair. The value is the family's only
+/// mutable state - the DC sweep writes it per point (dual-write with the
+/// bundle during the adapter era: the bundle stays the source for the
+/// initial guess and the sweep setup, the store for the stamp path); the
+/// AC excitation stays on the element vector (adapter era).
+#[derive(Debug, Clone, Default)]
+pub struct VSourceFamily {
+    /// The branch current variable per source (always present).
+    branch: Vec<NodeRef>,
+    /// `(node0, node1)` per source.
+    nodes: Vec<[NodeRef; 2]>,
+    /// Source value per source - mutable: the DC sweep writes it.
+    values: Vec<Numeric>,
+    /// Element names (cold metadata).
+    names: Vec<Arc<str>>,
+}
+
+impl VSourceFamily {
+    /// Appends one source from its bundle.
+    fn push(&mut self, element: &crate::models::VSourceBundle) {
+        self.branch.push(Some(node_ref(element.branch_idx())));
+        self.nodes.push([
+            element.node0_idx().map(node_ref),
+            element.node1_idx().map(node_ref),
+        ]);
+        self.values.push(element.value());
+        self.names.push(element.name());
+    }
+
+    /// The family index of the source with `name` - the element names are
+    /// unique per circuit, so the sweep finds its store slot by name.
+    pub(crate) fn index_of_name(&self, name: &str) -> Option<usize> {
+        self.names.iter().position(|stored| stored.as_ref() == name)
+    }
+
+    /// Writes the source value at `device` - the DC sweep's per-point write
+    /// (the bundle keeps a synced copy during the adapter era).
+    pub(crate) fn set_value(&mut self, device: usize, value: Numeric) {
+        self.values[device] = value;
+    }
+
+    /// Appends the constant branch-row triplets of every source to `out`:
+    /// the polarized voltage-source MNA stamp.
+    pub(crate) fn constant_triplets(&self, out: &mut Vec<(usize, usize, Numeric)>) {
+        self.branch
+            .iter()
+            .zip(&self.nodes)
+            .for_each(|(&branch, &nodes)| {
+                let branch_ref = branch.map(|n| n.get() as usize - 1);
+                let branch_idx = branch_ref.expect("branch variable is always present");
+                let [node0, node1] = nodes.map(|node| node.map(|n| n.get() as usize - 1));
+                let triplets = vsource_triples(branch_idx, node0, node1);
+                out.extend_from_slice(triplets.as_slice());
+            });
+    }
+
+    /// Appends the constant value pairs of every source to `out`: the
+    /// source value on its branch row, read from the current (sweep-written)
+    /// value.
+    pub(crate) fn constant_pairs(&self, out: &mut Vec<(usize, Numeric)>) {
+        self.branch
+            .iter()
+            .zip(&self.values)
+            .for_each(|(&branch, &value)| {
+                let branch_ref = branch.map(|n| n.get() as usize - 1);
+                let branch_idx = branch_ref.expect("branch variable is always present");
+                let pairs = vsource_value_pair(branch_idx, value);
+                out.extend_from_slice(pairs.as_slice());
+            });
+    }
+}
+
 /// The current source family: `(node0, node1)`, the value and the name per
 /// source, in deck order. Serves the constant pairs (the node injection of
 /// the source value); the value is immutable after setup - the DC sweep
@@ -1188,6 +1264,8 @@ pub struct Elements {
     pub(crate) vsource_steps: VSourceStepFamily,
     /// The pulse voltage source family.
     pub(crate) vsource_pulses: VSourcePulseFamily,
+    /// The voltage source family (the sweep-mutated value lives here).
+    pub(crate) vsources: VSourceFamily,
     /// The current source family.
     pub(crate) isources: ISourceFamily,
     /// The sinusoidal current source family.
@@ -1249,6 +1327,9 @@ impl Elements {
             }
             if let Element::VSourcePulse(source) = element {
                 store.vsource_pulses.push(source);
+            }
+            if let Element::VSource(source) = element {
+                store.vsources.push(source);
             }
             if let Element::ISource(source) = element {
                 store.isources.push(source);

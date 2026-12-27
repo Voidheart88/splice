@@ -561,6 +561,46 @@ reactive families - and the non-Newton paths (AC excitation, the
 precomputed stamp patterns, the CSV column-lock test, the zero-alloc
 Newton proof, mutation tiers, v0.10.0.
 
+### Phase 2, commit 1 - VSource state ownership and store migration (2026-12-27)
+
+Phase 2 opens with the first deferral. `VSourceFamily` (branch +
+`(node0, node1)` + values + names) joins the store; its `values` vector
+is the store's first mutable state - the DC sweep writes it per point
+(`set_value`), the stamp path reads it.
+
+**Dual-write during the adapter era**: the sweep writes the bundle (the
+initial guess and the sweep setup still read it) and the store (the stamp
+path) - `apply_sweep_point` became a `Simulator` method taking a
+`SweepSources` descriptor (element index + store family index per source,
+resolved by name - element names are unique), and the post-sweep restore
+reuses the same path, so the store never holds a stale value. The bundle
+stays the source for the remaining readers until `Vec<Element>` is
+deleted; the redirect then is mechanical.
+
+**Polarity quirk preserved**: the plain source's branch rows flip the sign
+when n+ is grounded (`V(0, n-) = -V(n-)`), unlike the waveform sources'
+shared `vsource_branch_triples` - the new `vsource::constant::vsource_triples`
+keeps the flip exactly, and the equivalence test pins all three connection
+states (2 + 4 + 2 branch rows, value pairs). `vsource_value_pair` is the
+branch-row right-hand side.
+
+Routing: `assemble_constant_into` stamps the VSource branch rows (triplet
+scratch) and value pairs (pair scratch); `store_constant_family` gained
+`VSource`. The `Vec<Element>` walk now serves only the reactive families
+and the non-Newton paths.
+
+Measured (release, 3 runs, quiet machine): rd-ladder-1k median
+**84.3 us** (84.0-84.5), mc475 median **28.8 us** - D7 holds with the
+same margin as Phase 1's tail; solve unchanged (67.4-67.7 us).
+Regression nets: full suite (1267 tests - the dc sweep tests pin the
+dual-write end-to-end), vendor references 9/9 (current binary, rebuilt
+first), MOS corpus harness 8/9 (the pre-existing deviation only -
+bit-identical), clippy nursery + ci.py clean.
+
+**Next**: the second deferral - the reactive families' per-timestep
+histories (Capacitor/Inductor/CoupledInductors/Integrator) move into the
+store the same way, then the frontend migration.
+
 ## Phases
 
 ### Phase 0 - Baseline and sizing - DONE (2026-12-27)
