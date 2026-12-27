@@ -21,8 +21,13 @@ use crate::models::bjt::Bjt0Options;
 use crate::models::bjt::Bjt1Options;
 use crate::models::bjt::bjt0::nonlinear::nonlinear_stamps_for as bjt0_stamps;
 use crate::models::bjt::bjt1::nonlinear::nonlinear_stamps_for as bjt1_stamps;
+use crate::models::controlled_sources::cccs::constant::cccs_triples;
+use crate::models::controlled_sources::ccvs::constant::ccvs_triples;
+use crate::models::controlled_sources::vccs::constant::vccs_triples;
+use crate::models::controlled_sources::vcvrs::constant::vcvs_triples;
 use crate::models::diode::DiodeOptions;
 use crate::models::diode::nonlinear::nonlinear_stamps_for as diode_nonlinear_stamps;
+use crate::models::gain::constant::gain_triples;
 use crate::models::isource_pulse::reactive::pulse_current_value;
 use crate::models::isource_sine::reactive::sine_current_value;
 use crate::models::isource_step::reactive::step_current_value;
@@ -31,6 +36,7 @@ use crate::models::jfet::JfetOptions;
 use crate::models::jfet::jfet0::nonlinear::nonlinear_stamps_for as jfet_stamps;
 use crate::models::mosfet::mos0::Mos0Options;
 use crate::models::mosfet::mos0::nonlinear::nonlinear_stamps_for as mos_stamps;
+use crate::models::summer::constant::summer_triples;
 use crate::models::switch::SwitchOptions;
 use crate::models::switch::nonlinear::csw_nonlinear_stamps_for as csw_stamps;
 use crate::models::switch::nonlinear::sw_nonlinear_stamps_for as sw_stamps;
@@ -890,6 +896,273 @@ impl ISourcePulseFamily {
     }
 }
 
+/// The gain family: `(input, output)`, the gain value and the name per
+/// block, in deck order. Serves the constant triplets (the single matrix
+/// entry `output = gain * input`); the AC stamps stay on the element vector
+/// (adapter era). Gain blocks arrive via the serde/network path.
+#[derive(Debug, Clone, Default)]
+pub struct GainFamily {
+    /// `(input, output)` per block.
+    nodes: Vec<[NodeRef; 2]>,
+    /// Gain value per block.
+    values: Vec<Numeric>,
+    /// Element names (cold metadata).
+    names: Vec<Arc<str>>,
+}
+
+/// The summer family: the output node, the `(node, gain)` input pairs (the
+/// inputs are always connected) and the name per block, in deck order.
+/// Serves the constant triplets (the output row
+/// `out - sum(gain[i] * in[i]) = 0`); the AC stamps stay on the element
+/// vector (adapter era). Summer blocks arrive via the serde/network path.
+/// The per-device input lists are vectors of pairs - the variable-length
+/// shape flattens with the Phase 2 stamp patterns.
+#[derive(Debug, Clone, Default)]
+pub struct SummerFamily {
+    /// The output node per block.
+    output: Vec<NodeRef>,
+    /// `(node, gain)` per input, per block.
+    inputs: Vec<Vec<(NodeRef, Numeric)>>,
+    /// Element names (cold metadata).
+    names: Vec<Arc<str>>,
+}
+
+/// The VCVS family: the branch current variable, `(positive, negative,
+/// ctrl_pos, ctrl_neg)`, the voltage gain and the name per source, in deck
+/// order. Serves the constant triplets (the KCL rows plus the branch
+/// equation); the AC stamps stay on the element vector (adapter era).
+#[derive(Debug, Clone, Default)]
+pub struct VCVSFamily {
+    /// The branch current variable per source (always present).
+    branch: Vec<NodeRef>,
+    /// `(positive, negative, ctrl_pos, ctrl_neg)` per source.
+    nodes: Vec<[NodeRef; 4]>,
+    /// Voltage gain per source.
+    gains: Vec<Numeric>,
+    /// Element names (cold metadata).
+    names: Vec<Arc<str>>,
+}
+
+/// The VCCS family: `(positive, negative, ctrl_pos, ctrl_neg)`, the
+/// transconductance and the name per source, in deck order. Serves the
+/// constant triplets (the transconductance entries); the AC stamps stay on
+/// the element vector (adapter era).
+#[derive(Debug, Clone, Default)]
+pub struct VCCSFamily {
+    /// `(positive, negative, ctrl_pos, ctrl_neg)` per source.
+    nodes: Vec<[NodeRef; 4]>,
+    /// Transconductance per source.
+    transconductances: Vec<Numeric>,
+    /// Element names (cold metadata).
+    names: Vec<Arc<str>>,
+}
+
+/// The CCCS family: `(positive, negative, ctrl)`, the current gain and the
+/// name per source, in deck order. Serves the constant triplets (the gain
+/// entries from the controlling branch); the AC stamps stay on the element
+/// vector (adapter era).
+#[derive(Debug, Clone, Default)]
+pub struct CCCSFamily {
+    /// `(positive, negative, ctrl)` per source.
+    nodes: Vec<[NodeRef; 3]>,
+    /// Current gain per source.
+    gains: Vec<Numeric>,
+    /// Element names (cold metadata).
+    names: Vec<Arc<str>>,
+}
+
+/// The CCVS family: the branch current variable, `(positive, negative,
+/// ctrl)`, the transresistance and the name per source, in deck order.
+/// Serves the constant triplets (the KCL rows plus the branch equation);
+/// the AC stamps stay on the element vector (adapter era).
+#[derive(Debug, Clone, Default)]
+pub struct CCVSFamily {
+    /// The branch current variable per source (always present).
+    branch: Vec<NodeRef>,
+    /// `(positive, negative, ctrl)` per source.
+    nodes: Vec<[NodeRef; 3]>,
+    /// Transresistance per source.
+    gains: Vec<Numeric>,
+    /// Element names (cold metadata).
+    names: Vec<Arc<str>>,
+}
+
+impl GainFamily {
+    /// Appends one block from its bundle.
+    fn push(&mut self, element: &crate::models::GainBundle) {
+        self.nodes.push([
+            element.input_idx().map(node_ref),
+            element.output_idx().map(node_ref),
+        ]);
+        self.values.push(element.value());
+        self.names.push(element.name());
+    }
+
+    /// Appends the constant triplets of every block to `out`.
+    pub(crate) fn constant_triplets(&self, out: &mut Vec<(usize, usize, Numeric)>) {
+        self.nodes
+            .iter()
+            .zip(&self.values)
+            .for_each(|(&nodes, &value)| {
+                let [input, output] = nodes.map(|node| node.map(|n| n.get() as usize - 1));
+                let triplets = gain_triples(input, output, value);
+                out.extend_from_slice(triplets.as_slice());
+            });
+    }
+}
+
+impl SummerFamily {
+    /// Appends one block from its bundle.
+    fn push(&mut self, element: &crate::models::SummerBundle) {
+        self.output.push(element.output_idx().map(node_ref));
+        self.inputs.push(
+            element
+                .input_indices()
+                .into_iter()
+                .zip(element.gains().iter())
+                .map(|(idx, &gain)| (Some(node_ref(idx)), gain))
+                .collect(),
+        );
+        self.names.push(element.name());
+    }
+
+    /// The `(node index, gain)` pairs of one block's inputs - the inputs
+    /// are always connected; the filter keeps the shape total.
+    fn input_pairs(inputs: &[(NodeRef, Numeric)]) -> Vec<(usize, Numeric)> {
+        inputs
+            .iter()
+            .map(|&(node, gain)| (node.map(|n| n.get() as usize - 1), gain))
+            .filter_map(|(node, gain)| Some((node?, gain)))
+            .collect()
+    }
+
+    /// Appends the constant triplets of every block to `out`.
+    pub(crate) fn constant_triplets(&self, out: &mut Vec<(usize, usize, Numeric)>) {
+        self.output
+            .iter()
+            .zip(&self.inputs)
+            .for_each(|(&output, inputs)| {
+                let output_idx = output.map(|node| node.get() as usize - 1);
+                let idx_inputs = Self::input_pairs(inputs);
+                let triplets = summer_triples(output_idx, &idx_inputs);
+                out.extend_from_slice(triplets.as_slice());
+            });
+    }
+}
+
+impl VCVSFamily {
+    /// Appends one source from its bundle.
+    fn push(&mut self, element: &crate::models::VCVSBundle) {
+        self.branch.push(Some(node_ref(element.branch_idx())));
+        let (positive, negative, ctrl_pos, ctrl_neg) = element.node_indices();
+        self.nodes.push([
+            positive.map(node_ref),
+            negative.map(node_ref),
+            ctrl_pos.map(node_ref),
+            ctrl_neg.map(node_ref),
+        ]);
+        self.gains.push(element.options().gain);
+        self.names.push(element.name());
+    }
+
+    /// Appends the constant triplets of every source to `out`.
+    pub(crate) fn constant_triplets(&self, out: &mut Vec<(usize, usize, Numeric)>) {
+        self.branch
+            .iter()
+            .zip(&self.nodes)
+            .zip(&self.gains)
+            .for_each(|((&branch, &nodes), &gain)| {
+                let branch_ref = branch.map(|node| node.get() as usize - 1);
+                let branch_idx = branch_ref.expect("branch variable is always present");
+                let [pos, neg, cp, cn] = nodes.map(|node| node.map(|n| n.get() as usize - 1));
+                let triplets = vcvs_triples(branch_idx, pos, neg, cp, cn, gain);
+                out.extend_from_slice(triplets.as_slice());
+            });
+    }
+}
+
+impl VCCSFamily {
+    /// Appends one source from its bundle.
+    fn push(&mut self, element: &crate::models::VCCSBundle) {
+        let (positive, negative, ctrl_pos, ctrl_neg) = element.node_indices();
+        self.nodes.push([
+            positive.map(node_ref),
+            negative.map(node_ref),
+            ctrl_pos.map(node_ref),
+            ctrl_neg.map(node_ref),
+        ]);
+        self.transconductances
+            .push(element.options().transconductance);
+        self.names.push(element.name());
+    }
+
+    /// Appends the constant triplets of every source to `out`.
+    pub(crate) fn constant_triplets(&self, out: &mut Vec<(usize, usize, Numeric)>) {
+        self.nodes
+            .iter()
+            .zip(&self.transconductances)
+            .for_each(|(&nodes, &gm)| {
+                let [pos, neg, cp, cn] = nodes.map(|node| node.map(|n| n.get() as usize - 1));
+                let triplets = vccs_triples(pos, neg, cp, cn, gm);
+                out.extend_from_slice(triplets.as_slice());
+            });
+    }
+}
+
+impl CCCSFamily {
+    /// Appends one source from its bundle.
+    fn push(&mut self, element: &crate::models::CCCSBundle) {
+        self.nodes.push([
+            element.positive().map(|v| v.idx()).map(node_ref),
+            element.negative().map(|v| v.idx()).map(node_ref),
+            element.controlling_branch().map(|v| v.idx()).map(node_ref),
+        ]);
+        self.gains.push(element.options().gain);
+        self.names.push(element.name());
+    }
+
+    /// Appends the constant triplets of every source to `out`.
+    pub(crate) fn constant_triplets(&self, out: &mut Vec<(usize, usize, Numeric)>) {
+        self.nodes
+            .iter()
+            .zip(&self.gains)
+            .for_each(|(&nodes, &gain)| {
+                let [pos, neg, ctrl] = nodes.map(|node| node.map(|n| n.get() as usize - 1));
+                let triplets = cccs_triples(pos, neg, ctrl, gain);
+                out.extend_from_slice(triplets.as_slice());
+            });
+    }
+}
+
+impl CCVSFamily {
+    /// Appends one source from its bundle.
+    fn push(&mut self, element: &crate::models::CCVSBundle) {
+        self.branch.push(Some(node_ref(element.branch_idx())));
+        self.nodes.push([
+            element.positive().map(|v| v.idx()).map(node_ref),
+            element.negative().map(|v| v.idx()).map(node_ref),
+            element.controlling_branch().map(|v| v.idx()).map(node_ref),
+        ]);
+        self.gains.push(element.options().gain);
+        self.names.push(element.name());
+    }
+
+    /// Appends the constant triplets of every source to `out`.
+    pub(crate) fn constant_triplets(&self, out: &mut Vec<(usize, usize, Numeric)>) {
+        self.branch
+            .iter()
+            .zip(&self.nodes)
+            .zip(&self.gains)
+            .for_each(|((&branch, &nodes), &gain)| {
+                let branch_ref = branch.map(|node| node.get() as usize - 1);
+                let branch_idx = branch_ref.expect("branch variable is always present");
+                let [pos, neg, ctrl] = nodes.map(|node| node.map(|n| n.get() as usize - 1));
+                let triplets = ccvs_triples(branch_idx, pos, neg, ctrl, gain);
+                out.extend_from_slice(triplets.as_slice());
+            });
+    }
+}
+
 /// The per-family device store (Phase 1: growing family by family).
 #[derive(Debug, Clone, Default)]
 pub struct Elements {
@@ -923,6 +1196,18 @@ pub struct Elements {
     pub(crate) isource_steps: ISourceStepFamily,
     /// The pulse current source family.
     pub(crate) isource_pulses: ISourcePulseFamily,
+    /// The gain block family.
+    pub(crate) gains: GainFamily,
+    /// The summer block family.
+    pub(crate) summers: SummerFamily,
+    /// The VCVS family.
+    pub(crate) vcvss: VCVSFamily,
+    /// The VCCS family.
+    pub(crate) vccss: VCCSFamily,
+    /// The CCCS family.
+    pub(crate) cccss: CCCSFamily,
+    /// The CCVS family.
+    pub(crate) ccvss: CCVSFamily,
 }
 
 impl Elements {
@@ -976,6 +1261,24 @@ impl Elements {
             }
             if let Element::ISourcePulse(source) = element {
                 store.isource_pulses.push(source);
+            }
+            if let Element::Gain(block) = element {
+                store.gains.push(block);
+            }
+            if let Element::Summer(block) = element {
+                store.summers.push(block);
+            }
+            if let Element::VCVS(source) = element {
+                store.vcvss.push(source);
+            }
+            if let Element::VCCS(source) = element {
+                store.vccss.push(source);
+            }
+            if let Element::CCCS(source) = element {
+                store.cccss.push(source);
+            }
+            if let Element::CCVS(source) = element {
+                store.ccvss.push(source);
             }
         });
         store

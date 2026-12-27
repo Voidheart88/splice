@@ -7,6 +7,36 @@ use super::CCCSBundle;
 use crate::models::*;
 use crate::spot::*;
 
+/// The CCCS MNA stamp: the gain entries from the controlling branch
+/// current into the output nodes.
+///
+/// Grounded terminals stamp independently: a grounded output terminal needs
+/// no equation row, and a missing controlling branch disables the element
+/// entirely.
+///
+/// Data-taking: the device store calls this per CCCS; the [`CCCSBundle`]
+/// method delegates to it.
+pub fn cccs_triples(
+    positive: Option<usize>,
+    negative: Option<usize>,
+    ctrl: Option<usize>,
+    gain: Numeric,
+) -> Triples<Numeric, 4> {
+    let mut data = [(0usize, 0usize, 0.0); 4];
+    let mut n = 0usize;
+
+    if let (Some(pos_idx), Some(ctrl_idx)) = (positive, ctrl) {
+        data[n] = (pos_idx, ctrl_idx, gain);
+        n += 1;
+    }
+    if let (Some(neg_idx), Some(ctrl_idx)) = (negative, ctrl) {
+        data[n] = (neg_idx, ctrl_idx, -gain);
+        n += 1;
+    }
+
+    Triples::new(&data[..n])
+}
+
 impl CCCSBundle {
     /// Returns the constant triples for the CCCS
     /// CCCS equation: I(out) = gain * I(control)
@@ -18,21 +48,12 @@ impl CCCSBundle {
     /// needs no equation row, and a missing controlling branch disables
     /// the element entirely.
     pub fn triples(&self) -> Triples<Numeric, 4> {
-        let gain = self.options.gain;
-        let ctrl = self.controlling_branch.as_ref().map(|v| v.idx());
-        let mut data = [(0usize, 0usize, 0.0); 4];
-        let mut n = 0usize;
-
-        if let (Some(pos_idx), Some(ctrl_idx)) = (self.positive.as_ref().map(|v| v.idx()), ctrl) {
-            data[n] = (pos_idx, ctrl_idx, gain);
-            n += 1;
-        }
-        if let (Some(neg_idx), Some(ctrl_idx)) = (self.negative.as_ref().map(|v| v.idx()), ctrl) {
-            data[n] = (neg_idx, ctrl_idx, -gain);
-            n += 1;
-        }
-
-        Triples::new(&data[..n])
+        cccs_triples(
+            self.positive().map(|v| v.idx()),
+            self.negative().map(|v| v.idx()),
+            self.controlling_branch().map(|v| v.idx()),
+            self.options.gain,
+        )
     }
 
     /// Returns the triple indices for the CCCS.

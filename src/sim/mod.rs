@@ -358,6 +358,12 @@ impl<SO: Solver> Simulator<SO> {
         self.store.vsource_sins.constant_triplets(&mut triplets);
         self.store.vsource_steps.constant_triplets(&mut triplets);
         self.store.vsource_pulses.constant_triplets(&mut triplets);
+        self.store.gains.constant_triplets(&mut triplets);
+        self.store.summers.constant_triplets(&mut triplets);
+        self.store.vcvss.constant_triplets(&mut triplets);
+        self.store.vccss.constant_triplets(&mut triplets);
+        self.store.cccss.constant_triplets(&mut triplets);
+        self.store.ccvss.constant_triplets(&mut triplets);
         system.stamp_a_entries(&triplets);
         drop(triplets);
         // The current sources stamp their constant pairs from the store.
@@ -1062,6 +1068,12 @@ const fn store_constant_family(element: &Element) -> bool {
             | Element::VSourceSin(_)
             | Element::VSourceStep(_)
             | Element::VSourcePulse(_)
+            | Element::Gain(_)
+            | Element::Summer(_)
+            | Element::VCVS(_)
+            | Element::VCCS(_)
+            | Element::CCCS(_)
+            | Element::CCVS(_)
     )
 }
 

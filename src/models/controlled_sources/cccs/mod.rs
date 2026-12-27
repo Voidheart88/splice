@@ -1,4 +1,4 @@
-mod constant;
+pub mod constant;
 
 // Current-Controlled Current Source (CCCS) - F source
 

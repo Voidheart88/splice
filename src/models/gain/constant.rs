@@ -7,20 +7,26 @@ use super::GainBundle;
 use crate::models::*;
 use crate::spot::*;
 
+/// The gain's MNA stamp: `output = gain * input` as a single matrix entry.
+///
+/// A gain without both terminals stamps nothing.
+pub fn gain_triples(
+    input: Option<usize>,
+    output: Option<usize>,
+    value: Numeric,
+) -> Triples<Numeric, 4> {
+    match (input, output) {
+        (Some(input_idx), Some(output_idx)) => Triples::new(&[(output_idx, input_idx, -value)]),
+        _ => Triples::new(&[]),
+    }
+}
+
 impl GainBundle {
     /// Returns the triples representing the matrix A for the gain.
     /// For a gain, the matrix A is typically a simple linear relationship:
     /// output = gain * input
     pub fn triples(&self) -> Triples<Numeric, 4> {
-        let input_idx = match self.input_idx() {
-            Some(idx) => idx,
-            None => return Triples::new(&[]),
-        };
-        let output_idx = match self.output_idx() {
-            Some(idx) => idx,
-            None => return Triples::new(&[]),
-        };
-        Triples::new(&[(output_idx, input_idx, -self.value)])
+        gain_triples(self.input_idx(), self.output_idx(), self.value)
     }
 
     /// Returns the indices for the triples in matrix A.

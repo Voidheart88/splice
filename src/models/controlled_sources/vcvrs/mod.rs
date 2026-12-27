@@ -1,4 +1,4 @@
-mod constant;
+pub mod constant;
 
 use crate::frontends::spice::{ProcessSpiceElement, Rule};
 use crate::models::Variable;

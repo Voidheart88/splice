@@ -1,4 +1,4 @@
-mod constant;
+pub mod constant;
 
 pub mod serde;
 pub mod spice;
@@ -56,6 +56,11 @@ impl GainBundle {
     /// Returns the index of the output variable.
     pub fn output_idx(&self) -> Option<usize> {
         self.output.as_ref().map(|v| v.idx())
+    }
+
+    /// Returns the gain value.
+    pub const fn value(&self) -> Numeric {
+        self.value
     }
 }
 

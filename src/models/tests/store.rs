@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use crate::models::bjt::{Bjt1Bundle, Bjt1Options, TransistorType};
 use crate::models::switch::{CswBundle, SwitchOptions};
-use crate::models::{Element, Elements, Unit, Variable};
+use crate::models::{Element, Elements, GainBundle, SummerBundle, Unit, Variable};
 use crate::sim::integration::CompanionCoeffs;
 use crate::sim::options::IntegrationMethodEnum;
 use crate::spot::Numeric;
@@ -52,7 +52,7 @@ R2 2 0 2k
 ///
 /// **Given** a mixed element slice (resistors, a diode, a MOSFET, a BJT, a
 /// JFET, two switches, three voltage and three current waveform sources, a
-/// plain current source, a plain source)
+/// plain current source, four controlled sources, a plain source)
 /// **When** the store is collected from it
 /// **Then** the migrated families enter their family arrays in deck order;
 /// the plain voltage source stays out.
@@ -77,6 +77,10 @@ I1 2 0 1m
 IS 1 0 SIN 1m 2m 1k
 IST 2 0 STEP 0 5m 1e-3
 IP 1 0 PULSE 0 3m 0 1n 1n 2n 5n
+E1 2 0 1 0 10
+G1 2 0 1 0 1m
+F1 2 0 V1 10
+H1 2 0 V1 10
 .model DMOD D (is=1e-14 n=1)
 .model MMOD NMOS (level=1 vto=1 kp=1m)
 .model QMOD NPN (bf=100 is=1e-16)
@@ -271,6 +275,24 @@ IP 1 0 PULSE 0 3m 0 1n 1n 2n 5n
         .isource_pulses
         .time_variant_pairs(None, &mut ipulse_pairs);
     assert_eq!(ipulse_pairs.len(), 1, "the pulse current source migrates");
+
+    // The controlled sources also migrate. E1/H1 stamp 3 triplets (the
+    // negative output node is grounded), G1/F1 stamp 1 each.
+    let mut vcvts = Vec::new();
+    store.vcvss.constant_triplets(&mut vcvts);
+    assert_eq!(vcvts.len(), 3, "the VCVS enters its family");
+
+    let mut vccss = Vec::new();
+    store.vccss.constant_triplets(&mut vccss);
+    assert_eq!(vccss.len(), 1, "the VCCS enters its family");
+
+    let mut cccss = Vec::new();
+    store.cccss.constant_triplets(&mut cccss);
+    assert_eq!(cccss.len(), 1, "the CCCS enters its family");
+
+    let mut ccvss = Vec::new();
+    store.ccvss.constant_triplets(&mut ccvss);
+    assert_eq!(ccvss.len(), 3, "the CCVS enters its family");
 }
 
 /// Diode Store Stamps Match The Bundle Stamps
@@ -1114,4 +1136,254 @@ R1 1 0 1k
         });
         assert_eq!(pairs, expected_pairs, "store vs bundle pairs");
     });
+}
+
+/// VCVS Store Stamps Match The Bundle Stamps
+///
+/// **Given** a deck with a voltage-controlled voltage source collected
+/// into the store
+/// **When** the family and the bundle each emit their constant triplets
+/// **Then** the entries are exactly equal.
+///
+/// **Characterization**
+/// - Pins the store's stamp semantics against the original bundle path:
+///   the KCL rows plus the branch equation, with the negative output node
+///   grounded.
+///
+/// Tags: [contract,models]
+#[test]
+fn vcvs_store_stamps_match_bundle_stamps() {
+    let deck = "\
+V1 in 0 5
+E1 out 0 in 0 10
+R1 out 0 1k
+.op
+";
+    let simulation =
+        crate::frontends::spice::SpiceFrontend::parse_spice_code_at(deck, "").expect("parse");
+    let store = Elements::from_elements(&simulation.elements);
+
+    let mut triplets = Vec::new();
+    store.vcvss.constant_triplets(&mut triplets);
+    let mut expected_triplets = Vec::new();
+    simulation.elements.iter().for_each(|element| {
+        if let Element::VCVS(source) = element {
+            expected_triplets.extend_from_slice(source.triples().as_slice());
+        }
+    });
+    assert!(
+        !expected_triplets.is_empty(),
+        "the VCVS stamps its KCL and branch rows"
+    );
+    assert_eq!(triplets, expected_triplets, "store vs bundle triplets");
+}
+
+/// VCCS Store Stamps Match The Bundle Stamps
+///
+/// **Given** a deck with a voltage-controlled current source collected
+/// into the store
+/// **When** the family and the bundle each emit their constant triplets
+/// **Then** the entries are exactly equal.
+///
+/// **Characterization**
+/// - Pins the store's stamp semantics against the original bundle path:
+///   the transconductance entries with the negative output node grounded.
+///
+/// Tags: [contract,models]
+#[test]
+fn vccs_store_stamps_match_bundle_stamps() {
+    let deck = "\
+V1 in 0 5
+G1 out 0 in 0 1m
+R1 out 0 1k
+.op
+";
+    let simulation =
+        crate::frontends::spice::SpiceFrontend::parse_spice_code_at(deck, "").expect("parse");
+    let store = Elements::from_elements(&simulation.elements);
+
+    let mut triplets = Vec::new();
+    store.vccss.constant_triplets(&mut triplets);
+    let mut expected_triplets = Vec::new();
+    simulation.elements.iter().for_each(|element| {
+        if let Element::VCCS(source) = element {
+            expected_triplets.extend_from_slice(source.triples().as_slice());
+        }
+    });
+    assert!(
+        !expected_triplets.is_empty(),
+        "the VCCS stamps its transconductance entries"
+    );
+    assert_eq!(triplets, expected_triplets, "store vs bundle triplets");
+}
+
+/// CCCS Store Stamps Match The Bundle Stamps
+///
+/// **Given** a deck with a current-controlled current source on a
+/// controlling voltage source, collected into the store
+/// **When** the family and the bundle each emit their constant triplets
+/// **Then** the entries are exactly equal.
+///
+/// **Characterization**
+/// - Pins the store's stamp semantics against the original bundle path:
+///   the gain entries from the controlling branch current, with the
+///   negative output node grounded.
+///
+/// Tags: [contract,models]
+#[test]
+fn cccs_store_stamps_match_bundle_stamps() {
+    let deck = "\
+V1 in 0 5
+F1 out 0 V1 10
+R1 out 0 1k
+.op
+";
+    let simulation =
+        crate::frontends::spice::SpiceFrontend::parse_spice_code_at(deck, "").expect("parse");
+    let store = Elements::from_elements(&simulation.elements);
+
+    let mut triplets = Vec::new();
+    store.cccss.constant_triplets(&mut triplets);
+    let mut expected_triplets = Vec::new();
+    simulation.elements.iter().for_each(|element| {
+        if let Element::CCCS(source) = element {
+            expected_triplets.extend_from_slice(source.triples().as_slice());
+        }
+    });
+    assert!(
+        !expected_triplets.is_empty(),
+        "the CCCS stamps its gain entries"
+    );
+    assert_eq!(triplets, expected_triplets, "store vs bundle triplets");
+}
+
+/// CCVS Store Stamps Match The Bundle Stamps
+///
+/// **Given** a deck with a current-controlled voltage source on a
+/// controlling voltage source, collected into the store
+/// **When** the family and the bundle each emit their constant triplets
+/// **Then** the entries are exactly equal.
+///
+/// **Characterization**
+/// - Pins the store's stamp semantics against the original bundle path:
+///   the KCL rows plus the branch equation with the controlling branch
+///   current, the negative output node grounded.
+///
+/// Tags: [contract,models]
+#[test]
+fn ccvs_store_stamps_match_bundle_stamps() {
+    let deck = "\
+V1 in 0 5
+H1 out 0 V1 10
+R1 out 0 1k
+.op
+";
+    let simulation =
+        crate::frontends::spice::SpiceFrontend::parse_spice_code_at(deck, "").expect("parse");
+    let store = Elements::from_elements(&simulation.elements);
+
+    let mut triplets = Vec::new();
+    store.ccvss.constant_triplets(&mut triplets);
+    let mut expected_triplets = Vec::new();
+    simulation.elements.iter().for_each(|element| {
+        if let Element::CCVS(source) = element {
+            expected_triplets.extend_from_slice(source.triples().as_slice());
+        }
+    });
+    assert!(
+        !expected_triplets.is_empty(),
+        "the CCVS stamps its KCL and branch rows"
+    );
+    assert_eq!(triplets, expected_triplets, "store vs bundle triplets");
+}
+
+/// Gain Store Stamps Match The Bundle Stamps
+///
+/// **Given** hand-built gain blocks (they arrive via the serde/network
+/// path - no deck syntax): one fully connected, one without an output
+/// **When** the family and the bundles each emit their constant triplets
+/// **Then** the entries are exactly equal and only the full block stamps.
+///
+/// **Characterization**
+/// - Pins the store's stamp semantics against the original bundle path and
+///   the collection from a hand-built element slice.
+///
+/// Tags: [contract,models]
+#[test]
+fn gain_store_stamps_match_bundle_stamps() {
+    let full = GainBundle::new(
+        Arc::from("G1"),
+        Some(Variable::new(Arc::from("in"), Unit::Volt, 0)),
+        Some(Variable::new(Arc::from("out"), Unit::Volt, 1)),
+        2.5,
+    );
+    let outputless = GainBundle::new(
+        Arc::from("G2"),
+        Some(Variable::new(Arc::from("in"), Unit::Volt, 0)),
+        None,
+        2.5,
+    );
+    let elements = vec![Element::Gain(full), Element::Gain(outputless)];
+    let store = Elements::from_elements(&elements);
+
+    let mut triplets = Vec::new();
+    store.gains.constant_triplets(&mut triplets);
+    let mut expected_triplets = Vec::new();
+    elements.iter().for_each(|element| {
+        if let Element::Gain(gain) = element {
+            expected_triplets.extend_from_slice(gain.triples().as_slice());
+        }
+    });
+    assert_eq!(triplets, expected_triplets, "store vs bundle triplets");
+    assert_eq!(triplets.len(), 1, "only the fully connected gain stamps");
+}
+
+/// Summer Store Stamps Match The Bundle Stamps
+///
+/// **Given** hand-built summer blocks (they arrive via the serde/network
+/// path - no deck syntax): one with an output and two weighted inputs, one
+/// without an output
+/// **When** the family and the bundles each emit their constant triplets
+/// **Then** the entries are exactly equal and only the full block stamps.
+///
+/// **Characterization**
+/// - Pins the store's stamp semantics against the original bundle path and
+///   the collection from a hand-built element slice; the variable-length
+///   input shape is exercised with two weighted inputs.
+///
+/// Tags: [contract,models]
+#[test]
+fn summer_store_stamps_match_bundle_stamps() {
+    let full = SummerBundle::new(
+        Arc::from("S1"),
+        vec![
+            Variable::new(Arc::from("a"), Unit::Volt, 0),
+            Variable::new(Arc::from("b"), Unit::Volt, 1),
+        ],
+        Some(Variable::new(Arc::from("out"), Unit::Volt, 2)),
+        Some(vec![2.0, 3.0]),
+    );
+    let outputless = SummerBundle::new(
+        Arc::from("S2"),
+        vec![Variable::new(Arc::from("a"), Unit::Volt, 0)],
+        None,
+        None,
+    );
+    let elements = vec![Element::Summer(full), Element::Summer(outputless)];
+    let store = Elements::from_elements(&elements);
+
+    let mut triplets = Vec::new();
+    store.summers.constant_triplets(&mut triplets);
+    let mut expected_triplets = Vec::new();
+    elements.iter().for_each(|element| {
+        if let Element::Summer(summer) = element {
+            expected_triplets.extend_from_slice(summer.triples().as_slice());
+        }
+    });
+    assert_eq!(triplets, expected_triplets, "store vs bundle triplets");
+    assert_eq!(
+        triplets.len(),
+        3,
+        "the full summer stamps output plus both inputs"
+    );
 }

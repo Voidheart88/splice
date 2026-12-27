@@ -523,9 +523,43 @@ there. Regression nets: full suite (1260 tests), vendor references 9/9
 8/9 (the pre-existing deviation only - bit-identical), clippy nursery +
 ci.py clean.
 
-**Phase 1 remainder**: the Gain/Summer/VCVS/VCCS/CCCS/CCVS constant-triple
-families (next commit); VSource and the reactive families stay deferred to
-Phase 2 (documented above).
+### Phase 1, commit 11 - controlled/gain/summer families; Phase 1 families complete (2026-12-27)
+
+The six constant-triple families join the store: `GainFamily` (input,
+output, value), `SummerFamily` (output + per-device `(node, gain)` input
+pairs - the variable-length shape documents the Phase 2 flattening),
+`VCVSFamily` (branch + 4 nodes + gain), `VCCSFamily` (4 nodes +
+transconductance), `CCCSFamily` (3 nodes + gain), `CCVSFamily` (branch + 3
+nodes + gain). The stamp shapes moved into data-taking free functions in
+each bundle's `constant.rs` (`gain_triples`, `summer_triples`,
+`vcvs_triples`, `vccs_triples`, `cccs_triples`, `ccvs_triples`; individual
+`Option<usize>` parameters - no tuple/array conversions, under the argument
+cap); the bundle `triples()` methods delegate. `GainBundle` gained a
+`value()` getter; the `constant` modules opened `pub` for the store import.
+
+Routing: `assemble_constant_into` stamps the ten constant families from
+the store (one scratch buffer); `store_constant_family` covers them all.
+Gain/Summer arrive via the serde/network path (no deck syntax) - their
+equivalence tests hand-build the elements; VCVS/VCCS/CCCS/CCVS are
+deck-produced (E/G/F/H) and use deck-based tests. The collection test
+covers E/G/F/H (3/1/1/3 triplets).
+
+Measured (release, 3 runs - bimodally noisy machine): rd-ladder-1k median
+**86.3 us** (84.9-106.8), mc475 median **18.1 us** (18.0-57.4) - both far
+below the D7 threshold (151.9 us); neither large deck carries these
+families. Regression nets: full suite (1266 tests), vendor references 9/9
+(current binary, rebuilt first), MOS corpus harness 8/9 (the pre-existing
+deviation only - bit-identical), clippy nursery + ci.py clean.
+
+**Phase 1 status: the family migration is complete** modulo the two
+documented Phase 2 deferrals (VSource's sweep-mutated value; the reactive
+families' per-timestep histories). Every other `Element` variant stamps
+from the store; the `Vec<Element>` walk now only serves VSource and the
+reactive families - and the non-Newton paths (AC excitation, the
+`ac_mode` mutation). Phase 2 picks up: frontend migration, adapter +
+`Vec<Element>` deletion, the state-ownership redesign for the deferrals,
+precomputed stamp patterns, the CSV column-lock test, the zero-alloc
+Newton proof, mutation tiers, v0.10.0.
 
 ## Phases
 
