@@ -3,7 +3,7 @@
 //! The junction current and conductance depend on the solution, so they are
 //! evaluated per Newton iteration.
 
-use super::{DiodeBundle, total_capacitance};
+use super::{DiodeBundle, DiodeOptions, total_capacitance};
 use crate::models::limited_exp;
 use crate::models::pnjlim;
 use crate::models::terminal_utils::match_two_terminal;
@@ -162,82 +162,9 @@ impl StampAccumulator {
 }
 
 impl DiodeBundle {
-    /// Diode terminal voltage `v_a - v_c` (missing node = ground).
-    fn junction_voltage(&self, x_vec: &[Numeric]) -> Numeric {
-        let a_voltage = self.a_idx().map_or_else(Numeric::zero, |idx| x_vec[idx]);
-        let c_voltage = self.c_idx().map_or_else(Numeric::zero, |idx| x_vec[idx]);
-        a_voltage - c_voltage
-    }
-
-    /// Diffusion + recombination + breakdown at the given junction voltage.
-    ///
-    /// `vt` is the thermal voltage `k·T/q` of the circuit temperature.
-    ///
-    /// Returns `(total_current, total_conductance)`.
-    fn evaluate(&self, v_diode: Numeric, vt: Numeric) -> (Numeric, Numeric) {
-        // Forward diffusion - Shockley equation (overflow-safe exponential)
-        let exp_v = limited_exp(v_diode / (self.value.n * vt));
-        let forward_current = self.value.is * (exp_v - Numeric::one());
-        let forward_cond = forward_current / (self.value.n * vt);
-
-        // Recombination (if ISR is specified)
-        let (recombination_current, recombination_cond) = self.value.isr.map_or_else(
-            || (Numeric::zero(), Numeric::zero()),
-            |isr| {
-                let i = recombination_current(v_diode, isr, self.value.nr, vt);
-                let g = recombination_conductance(v_diode, isr, self.value.nr, vt);
-                (i, g)
-            },
-        );
-
-        // Reverse breakdown (if parameters are specified)
-        let (breakdown_current, breakdown_cond) =
-            if let (Some(bv), Some(ibv)) = (self.value.bv, self.value.ibv) {
-                let n_vt = self.value.n * vt;
-                let i = breakdown_current(v_diode, bv, ibv, n_vt);
-                let g = breakdown_conductance(v_diode, bv, ibv, n_vt);
-                (i, g)
-            } else {
-                (Numeric::zero(), Numeric::zero())
-            };
-
-        (
-            forward_current + recombination_current + breakdown_current,
-            forward_cond + recombination_cond + breakdown_cond,
-        )
-    }
-
     /// Conductance stamps for a given total conductance.
     fn conductance_stamps(&self, total_cond: Numeric) -> Triples<Numeric, 4> {
-        match_two_terminal(
-            self.a_idx(),
-            self.c_idx(),
-            |a_idx, c_idx| conductance_triples(a_idx, c_idx, total_cond),
-            |a_idx| Triples::new(&[(a_idx, a_idx, total_cond)]),
-            |c_idx| Triples::new(&[(c_idx, c_idx, total_cond)]),
-            || Triples::new(&[]),
-        )
-    }
-
-    /// Newton companion-current stamps: `I_eq = I(v) - G(v)·v`, stamped as
-    /// `-I_eq` (the MNA row is `g·v = -I_eq`).
-    fn current_stamps(
-        &self,
-        v_diode: Numeric,
-        total_current: Numeric,
-        total_cond: Numeric,
-    ) -> Pairs<Numeric, 2> {
-        let ca = total_cond.mul_add(v_diode, -total_current);
-        let cc = total_cond.mul_add(-v_diode, total_current);
-
-        match_two_terminal(
-            self.a_idx(),
-            self.c_idx(),
-            |a_idx, c_idx| Pairs::new(&[(a_idx, ca), (c_idx, cc)]),
-            |a_idx| Pairs::new(&[(a_idx, ca)]),
-            |c_idx| Pairs::new(&[(c_idx, cc)]),
-            || Pairs::new(&[]),
-        )
+        conductance_stamps(self.a_idx(), self.c_idx(), total_cond)
     }
 
     /// Returns the Jacobian and companion-current stamps from one evaluation.
@@ -250,35 +177,15 @@ impl DiodeBundle {
         coeffs: &CompanionCoeffs,
         previous: &[Numeric],
     ) -> (Triples<Numeric, 8>, Pairs<Numeric, 4>) {
-        // Limit the junction voltage against the previous iterate so the
-        // exponential is not evaluated far beyond the knee (SPICE pnjlim).
-        let v_old = self.junction_voltage(previous);
-        let v_diode = pnjlim(
-            self.junction_voltage(x_vec),
-            v_old,
-            self.value.n * vt,
-            self.value.is,
-        );
-        let (total_current, total_cond) = self.evaluate(v_diode, vt);
-
-        let mut accumulator = StampAccumulator::default();
-        self.conductance_stamps(total_cond)
-            .as_slice()
-            .iter()
-            .for_each(|&entry| accumulator.push_triple(entry));
-        self.current_stamps(v_diode, total_current, total_cond)
-            .as_slice()
-            .iter()
-            .for_each(|&entry| accumulator.push_pair(entry));
-
-        // Outside the DC operating point the junction capacitance stamps its
-        // companion C/dt plus the history current of the previous solution.
-        if !coeffs.is_dc() {
-            let capacitance = total_capacitance(v_diode, self.options(), vt);
-            accumulator.push_capacitance(self.a_idx(), self.c_idx(), capacitance, coeffs, previous);
-        }
-
-        accumulator.into_stamps()
+        nonlinear_stamps_for(
+            self.a_idx(),
+            self.c_idx(),
+            &self.value,
+            x_vec,
+            vt,
+            coeffs,
+            previous,
+        )
     }
 
     /// Returns a reference to the triples representing matrix A.
@@ -335,6 +242,131 @@ impl DiodeBundle {
             self.value.is / vt
         }
     }
+}
+
+/// Diode terminal voltage `v_a - v_c` for the given terminal indices
+/// (missing node = ground).
+fn junction_voltage(a_idx: Option<usize>, c_idx: Option<usize>, x_vec: &[Numeric]) -> Numeric {
+    let a_voltage = a_idx.map_or_else(Numeric::zero, |idx| x_vec[idx]);
+    let c_voltage = c_idx.map_or_else(Numeric::zero, |idx| x_vec[idx]);
+    a_voltage - c_voltage
+}
+
+/// Diffusion + recombination + breakdown at the given junction voltage.
+///
+/// Returns `(total_current, total_conductance)`.
+fn evaluate(options: &DiodeOptions, v_diode: Numeric, vt: Numeric) -> (Numeric, Numeric) {
+    // Forward diffusion - Shockley equation (overflow-safe exponential)
+    let exp_v = limited_exp(v_diode / (options.n * vt));
+    let forward_current = options.is * (exp_v - Numeric::one());
+    let forward_cond = forward_current / (options.n * vt);
+
+    // Recombination (if ISR is specified)
+    let (recombination_current, recombination_cond) = options.isr.map_or_else(
+        || (Numeric::zero(), Numeric::zero()),
+        |isr| {
+            let i = recombination_current(v_diode, isr, options.nr, vt);
+            let g = recombination_conductance(v_diode, isr, options.nr, vt);
+            (i, g)
+        },
+    );
+
+    // Reverse breakdown (if parameters are specified)
+    let (breakdown_current, breakdown_cond) =
+        if let (Some(bv), Some(ibv)) = (options.bv, options.ibv) {
+            let n_vt = options.n * vt;
+            let i = breakdown_current(v_diode, bv, ibv, n_vt);
+            let g = breakdown_conductance(v_diode, bv, ibv, n_vt);
+            (i, g)
+        } else {
+            (Numeric::zero(), Numeric::zero())
+        };
+
+    (
+        forward_current + recombination_current + breakdown_current,
+        forward_cond + recombination_cond + breakdown_cond,
+    )
+}
+
+/// Conductance stamps for a given total conductance.
+fn conductance_stamps(
+    a_idx: Option<usize>,
+    c_idx: Option<usize>,
+    total_cond: Numeric,
+) -> Triples<Numeric, 4> {
+    match_two_terminal(
+        a_idx,
+        c_idx,
+        |a_idx, c_idx| conductance_triples(a_idx, c_idx, total_cond),
+        |a_idx| Triples::new(&[(a_idx, a_idx, total_cond)]),
+        |c_idx| Triples::new(&[(c_idx, c_idx, total_cond)]),
+        || Triples::new(&[]),
+    )
+}
+
+/// Newton companion-current stamps: `I_eq = I(v) - G(v)·v`, stamped as
+/// `-I_eq` (the MNA row is `g·v = -I_eq`).
+fn current_stamps(
+    a_idx: Option<usize>,
+    c_idx: Option<usize>,
+    v_diode: Numeric,
+    total_current: Numeric,
+    total_cond: Numeric,
+) -> Pairs<Numeric, 2> {
+    let ca = total_cond.mul_add(v_diode, -total_current);
+    let cc = total_cond.mul_add(-v_diode, total_current);
+
+    match_two_terminal(
+        a_idx,
+        c_idx,
+        |a_idx, c_idx| Pairs::new(&[(a_idx, ca), (c_idx, cc)]),
+        |a_idx| Pairs::new(&[(a_idx, ca)]),
+        |c_idx| Pairs::new(&[(c_idx, cc)]),
+        || Pairs::new(&[]),
+    )
+}
+
+/// The data-taking form of [`DiodeBundle::nonlinear_stamps`]: the Jacobian
+/// and companion-current stamps from one evaluation, for the given terminal
+/// indices and options. The device store calls this per diode.
+pub fn nonlinear_stamps_for(
+    a_idx: Option<usize>,
+    c_idx: Option<usize>,
+    options: &DiodeOptions,
+    x_vec: &[Numeric],
+    vt: Numeric,
+    coeffs: &CompanionCoeffs,
+    previous: &[Numeric],
+) -> (Triples<Numeric, 8>, Pairs<Numeric, 4>) {
+    // Limit the junction voltage against the previous iterate so the
+    // exponential is not evaluated far beyond the knee (SPICE pnjlim).
+    let v_old = junction_voltage(a_idx, c_idx, previous);
+    let v_diode = pnjlim(
+        junction_voltage(a_idx, c_idx, x_vec),
+        v_old,
+        options.n * vt,
+        options.is,
+    );
+    let (total_current, total_cond) = evaluate(options, v_diode, vt);
+
+    let mut accumulator = StampAccumulator::default();
+    conductance_stamps(a_idx, c_idx, total_cond)
+        .as_slice()
+        .iter()
+        .for_each(|&entry| accumulator.push_triple(entry));
+    current_stamps(a_idx, c_idx, v_diode, total_current, total_cond)
+        .as_slice()
+        .iter()
+        .for_each(|&entry| accumulator.push_pair(entry));
+
+    // Outside the DC operating point the junction capacitance stamps its
+    // companion C/dt plus the history current of the previous solution.
+    if !coeffs.is_dc() {
+        let capacitance = total_capacitance(v_diode, options, vt);
+        accumulator.push_capacitance(a_idx, c_idx, capacitance, coeffs, previous);
+    }
+
+    accumulator.into_stamps()
 }
 
 #[cfg(test)]

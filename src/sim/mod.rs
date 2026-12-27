@@ -197,7 +197,9 @@ pub struct Simulator<SO: Solver> {
     floating_scratch: std::cell::RefCell<Vec<bool>>,
     /// Reusable triplet buffer for the store families' stamps, so the
     /// repeated assemblies stay allocation-free.
-    stamp_scratch: std::cell::RefCell<Vec<(usize, usize, Numeric)>>,
+    triplet_scratch: std::cell::RefCell<Vec<(usize, usize, Numeric)>>,
+    /// Reusable right-hand-side buffer for the store families' stamps.
+    pair_scratch: std::cell::RefCell<Vec<(usize, Numeric)>>,
 }
 
 impl<SO: Solver> Simulator<SO> {
@@ -350,7 +352,7 @@ impl<SO: Solver> Simulator<SO> {
         system.reset(self.vars.len());
         // Migrated families stamp from the store: contiguous per-family
         // arrays instead of the AoS walk.
-        let mut resistors = self.stamp_scratch.borrow_mut();
+        let mut resistors = self.triplet_scratch.borrow_mut();
         resistors.clear();
         self.store.resistors.constant_triplets(&mut resistors);
         system.stamp_a_entries(&resistors);
@@ -464,7 +466,21 @@ impl<SO: Solver> Simulator<SO> {
         previous: &[Numeric],
     ) {
         let vt = KB * self.settings.temp / ELE_CHRG;
+        // Migrated families stamp from the store: contiguous per-family
+        // evaluation instead of the AoS walk.
+        let mut triplets = self.triplet_scratch.borrow_mut();
+        let mut pairs = self.pair_scratch.borrow_mut();
+        triplets.clear();
+        pairs.clear();
+        self.store
+            .diodes
+            .nonlinear_stamps(x_vec, vt, coeffs, previous, &mut triplets, &mut pairs);
+        system.stamp_a_entries(&triplets);
+        system.stamp_b_entries(&pairs);
+        drop(triplets);
+        drop(pairs);
         self.nonlinear_elements()
+            .filter(|element| !matches!(element, Element::Diode(_)))
             .filter_map(|ele| ele.get_nonlinear_stamps(x_vec, vt, coeffs, previous))
             .for_each(|stamps| Self::stamp_stamps(system, &stamps));
     }
@@ -921,7 +937,8 @@ impl<SO: Solver> TryFrom<PreparedSimulation> for Simulator<SO> {
             solver,
             vars: variables,
             floating_scratch: std::cell::RefCell::new(vec![true; vars_len]),
-            stamp_scratch: std::cell::RefCell::new(Vec::new()),
+            triplet_scratch: std::cell::RefCell::new(Vec::new()),
+            pair_scratch: std::cell::RefCell::new(Vec::new()),
         })
     }
 }

@@ -204,6 +204,37 @@ slots - the diode family is the next commit. Regression nets: full suite
 (1246 tests), vendor references 9/9, ngspice corpus decks all PASS,
 clippy nursery + ci.py clean.
 
+### Phase 1, commit 2 - diode family (2026-12-27)
+
+`DiodeFamily` (nodes/options/names) joins the store; the diode evaluation
+moved out of the bundle into data-taking free functions
+(`models/diode/nonlinear.rs`: `nonlinear_stamps_for` and helpers - the bundle
+methods delegate, physics untouched). `stamp_nonlinear` stamps diodes from
+the store through reusable triplet + pair scratch buffers and skips
+`Element::Diode` in the `Vec<Element>` walk. Adapter-era invariant holds:
+the store serves only the Newton path (OP/DC/TRAN); the AC small-signal path
+stays on the element vector and owns the `ac_mode` mutation, so no desync is
+possible. Store tests pin stamp equivalence against the bundle path in DC
+and a transient (BackwardEuler) regime, with distinct node voltages to catch
+index round-trip errors.
+
+Measured (medians of 200, 3 runs, release):
+
+| Deck | Baseline | +Resistors | +Diodes | Delta vs baseline |
+|---|---|---|---|---|
+| `rd-ladder-1k.cir` assembly | 253.1 us | 163.2 us | **84.5 us** | **-66.6%** |
+| Monte Carlo `...475` assembly | 94.8 us | 50.2 us | **28.8 us** | **-69.6%** |
+| solve (rd-ladder / mc475) | 67.5 / 648.4 us | 68.2 / 645.5 us | 67.8 / 646.9 us | unchanged |
+
+**D7 met**: rd-ladder-1k assembly 84.5 us <= 151.9 us (-40% threshold);
+solve unchanged; end-to-end OP iteration cost -52%. Regression nets: full
+suite (1247 tests), vendor references 9/9 (diode op/dc/ac/tran included),
+`diode_dc_test.cir` harness PASS, clippy nursery + ci.py clean. One
+pre-existing deviation recorded in `docs/todo.md`: the
+`mos_common_source_ac.cir` AC gain sits 0.2% above ngspice at f=10 - proven
+unrelated by a stash/rebuild A/B (bit-identical with and without the diode
+family).
+
 ## Phases
 
 ### Phase 0 - Baseline and sizing - DONE (2026-12-27)

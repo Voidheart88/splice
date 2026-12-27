@@ -17,12 +17,20 @@ use std::num::NonZeroU32;
 use std::sync::Arc;
 
 use crate::models::Element;
+use crate::models::diode::DiodeOptions;
+use crate::models::diode::nonlinear::nonlinear_stamps_for;
+use crate::sim::integration::CompanionCoeffs;
 use crate::spot::Numeric;
 
 /// A node reference in the store: [`None`] is ground (node "0"), `Some(n)`
 /// addresses the variable table at index `n.get() - 1`. 4 bytes (decision
 /// D2 of the goal plan).
 pub type NodeRef = Option<NonZeroU32>;
+
+/// The store reference payload for a variable-table index.
+const fn node_ref(idx: usize) -> NonZeroU32 {
+    NonZeroU32::new(idx as u32 + 1).expect("variable index fits a 32-bit store reference")
+}
 
 /// The resistor family: `(node0, node1)`, resistance and name per device,
 /// in deck order. Purely linear - the stamps never depend on the solution,
@@ -40,14 +48,10 @@ pub struct ResistorFamily {
 impl ResistorFamily {
     /// Appends one resistor from its bundle.
     fn push(&mut self, element: &crate::models::ResistorBundle) {
-        let to_ref = |idx: Option<usize>| {
-            let raw = idx?;
-            let reference = NonZeroU32::new(raw as u32 + 1)
-                .expect("variable index fits a 32-bit store reference");
-            Some(reference)
-        };
-        self.nodes
-            .push([to_ref(element.node0_idx()), to_ref(element.node1_idx())]);
+        self.nodes.push([
+            element.node0_idx().map(node_ref),
+            element.node1_idx().map(node_ref),
+        ]);
         self.values.push(element.value());
         self.names.push(element.name());
     }
@@ -90,11 +94,63 @@ impl ResistorFamily {
     }
 }
 
+/// The diode family: `(anode, cathode)`, the packed post-setup model
+/// parameters and the name per device, in deck order. Serves the Newton
+/// hot path (OP/DC/TRAN nonlinear stamps); the AC small-signal path stays
+/// on the element vector (adapter era) - it reads `ac_mode`, which the AC
+/// pass writes there.
+#[derive(Debug, Clone, Default)]
+pub struct DiodeFamily {
+    /// `(anode, cathode)` per diode.
+    nodes: Vec<[NodeRef; 2]>,
+    /// Model parameters after model resolution and temperature scaling -
+    /// final at store build time.
+    options: Vec<DiodeOptions>,
+    /// Element names (cold metadata).
+    names: Vec<Arc<str>>,
+}
+
+impl DiodeFamily {
+    /// Appends one diode from its bundle.
+    fn push(&mut self, element: &crate::models::DiodeBundle) {
+        self.nodes
+            .push([element.a_idx().map(node_ref), element.c_idx().map(node_ref)]);
+        self.options.push(element.options().clone());
+        self.names.push(element.name());
+    }
+
+    /// Appends the Newton stamps of every diode to the flat buffers: one
+    /// evaluation per device (Shockley + recombination + breakdown + the
+    /// junction-capacitance companion outside DC).
+    pub(crate) fn nonlinear_stamps(
+        &self,
+        x_vec: &[Numeric],
+        vt: Numeric,
+        coeffs: &CompanionCoeffs,
+        previous: &[Numeric],
+        triplets: &mut Vec<(usize, usize, Numeric)>,
+        pairs: &mut Vec<(usize, Numeric)>,
+    ) {
+        self.nodes
+            .iter()
+            .zip(&self.options)
+            .for_each(|(&nodes, options)| {
+                let a = nodes[0].map(|node| node.get() as usize - 1);
+                let c = nodes[1].map(|node| node.get() as usize - 1);
+                let stamps = nonlinear_stamps_for(a, c, options, x_vec, vt, coeffs, previous);
+                triplets.extend_from_slice(stamps.0.as_slice());
+                pairs.extend_from_slice(stamps.1.as_slice());
+            });
+    }
+}
+
 /// The per-family device store (Phase 1: growing family by family).
 #[derive(Debug, Clone, Default)]
 pub struct Elements {
     /// The resistor family.
     pub(crate) resistors: ResistorFamily,
+    /// The diode family.
+    pub(crate) diodes: DiodeFamily,
 }
 
 impl Elements {
@@ -106,6 +162,9 @@ impl Elements {
         elements.iter().for_each(|element| {
             if let Element::Resistor(resistor) = element {
                 store.resistors.push(resistor);
+            }
+            if let Element::Diode(diode) = element {
+                store.diodes.push(diode);
             }
         });
         store

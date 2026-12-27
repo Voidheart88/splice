@@ -7,7 +7,7 @@
 pub mod serde;
 pub mod spice;
 
-mod nonlinear;
+pub mod nonlinear;
 mod reactive;
 
 pub use reactive::total_capacitance;

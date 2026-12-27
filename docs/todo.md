@@ -1,6 +1,6 @@
 # ToDos
 
-**Last Updated:** 2026-12-26
+**Last Updated:** 2026-12-27
 **Status:** v0.9.4 released (parser compliance fixes, vendor model validation)
 
 ## ✅ Code Organisation: DONE (2026-12-03)
@@ -346,8 +346,14 @@ threshold. Open: the PMOS operating point now converges at the tight tolerance
 (the bulk junction companion signs were inconsistent and a step-converged
 Armijo trial skipped the residual check), but its value still differs from
 ngspice: V(d) 3.97 V vs 0.12 V, so the PMOS region/threshold handling is
-the remaining gap. The common-source AC gain matches (2.36084 V vs
-2.36073 V at 10 Hz - the missing CLM factor in `ac_params`).
+the remaining gap. The common-source AC gain matched at 10 Hz back then
+(2.36084 V vs 2.36073 V - the missing CLM factor in `ac_params`); as of
+2026-12-27 it sits outside the harness tolerance (splice 2.36536 vs
+ngspice 2.36073, abs_err 4.6e-3 > tol 2.4e-3 at f=10). Proven unrelated
+to the AoS->SoA store work by a stash/rebuild A/B (bit-identical values
+with and without the diode family) - the deviation predates it; the
+"corpus decks all PASS" note in the AoS->SoA progress log did not cover
+this deck.
 
 ### Phase 2 - intrinsic capacitances (TOX-based)
 - [x] `Cox = eps_ox/TOX`; intrinsic `Cgs`/`Cgd`/`Cgb` per region, routed
