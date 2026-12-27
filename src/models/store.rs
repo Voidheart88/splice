@@ -23,6 +23,9 @@ use crate::models::bjt::bjt0::nonlinear::nonlinear_stamps_for as bjt0_stamps;
 use crate::models::bjt::bjt1::nonlinear::nonlinear_stamps_for as bjt1_stamps;
 use crate::models::diode::DiodeOptions;
 use crate::models::diode::nonlinear::nonlinear_stamps_for as diode_nonlinear_stamps;
+use crate::models::isource_pulse::reactive::pulse_current_value;
+use crate::models::isource_sine::reactive::sine_current_value;
+use crate::models::isource_step::reactive::step_current_value;
 use crate::models::jfet::ChannelType;
 use crate::models::jfet::JfetOptions;
 use crate::models::jfet::jfet0::nonlinear::nonlinear_stamps_for as jfet_stamps;
@@ -31,6 +34,7 @@ use crate::models::mosfet::mos0::nonlinear::nonlinear_stamps_for as mos_stamps;
 use crate::models::switch::SwitchOptions;
 use crate::models::switch::nonlinear::csw_nonlinear_stamps_for as csw_stamps;
 use crate::models::switch::nonlinear::sw_nonlinear_stamps_for as sw_stamps;
+use crate::models::terminal_utils::isource_pairs;
 use crate::models::terminal_utils::vsource_branch_triples;
 use crate::models::vsource_pulse::reactive::pulse_value;
 use crate::models::vsource_sine::reactive::sine_value;
@@ -692,6 +696,200 @@ impl VSourcePulseFamily {
     }
 }
 
+/// The current source family: `(node0, node1)`, the value and the name per
+/// source, in deck order. Serves the constant pairs (the node injection of
+/// the source value); the value is immutable after setup - the DC sweep
+/// mutates voltage sources only.
+#[derive(Debug, Clone, Default)]
+pub struct ISourceFamily {
+    /// `(node0, node1)` per source.
+    nodes: Vec<[NodeRef; 2]>,
+    /// Source value in amperes per source.
+    values: Vec<Numeric>,
+    /// Element names (cold metadata).
+    names: Vec<Arc<str>>,
+}
+
+impl ISourceFamily {
+    /// Appends one source from its bundle.
+    fn push(&mut self, element: &crate::models::ISourceBundle) {
+        self.nodes.push([
+            element.node0_idx().map(node_ref),
+            element.node1_idx().map(node_ref),
+        ]);
+        self.values.push(element.value());
+        self.names.push(element.name());
+    }
+
+    /// Appends the constant pairs of every source to `out`: the node
+    /// injection of the source value.
+    pub(crate) fn constant_pairs(&self, out: &mut Vec<(usize, Numeric)>) {
+        self.nodes
+            .iter()
+            .zip(&self.values)
+            .for_each(|(&nodes, &value)| {
+                let [node0, node1] = nodes.map(|node| node.map(|n| n.get() as usize - 1));
+                let pairs = isource_pairs([node0, node1], value);
+                out.extend_from_slice(pairs.as_slice());
+            });
+    }
+}
+
+/// The sinusoidal current source family: `(node0, node1)`, the packed
+/// waveform parameters `[dc_offset, amplitude, frequency, phase]` and the
+/// name per source, in deck order. Serves the time-variant pairs (the DC
+/// offset without a time, the waveform with one); the AC excitation stays
+/// on the element vector (adapter era).
+#[derive(Debug, Clone, Default)]
+pub struct ISourceSinFamily {
+    /// `(node0, node1)` per source.
+    nodes: Vec<[NodeRef; 2]>,
+    /// `[dc_offset, amplitude, frequency, phase]` per source.
+    parameters: Vec<[Numeric; 4]>,
+    /// Element names (cold metadata).
+    names: Vec<Arc<str>>,
+}
+
+/// The step current source family: `(node0, node1)`, the packed waveform
+/// parameters `[initial_value, final_value, delay_time]` and the name per
+/// source, in deck order. Serves the time-variant pairs; the AC excitation
+/// stays on the element vector (adapter era).
+#[derive(Debug, Clone, Default)]
+pub struct ISourceStepFamily {
+    /// `(node0, node1)` per source.
+    nodes: Vec<[NodeRef; 2]>,
+    /// `[initial_value, final_value, delay_time]` per source.
+    parameters: Vec<[Numeric; 3]>,
+    /// Element names (cold metadata).
+    names: Vec<Arc<str>>,
+}
+
+/// The pulse current source family: `(node0, node1)`, the packed waveform
+/// parameters `[initial, pulsed, delay, rise, fall, width, period]` and the
+/// name per source, in deck order. Serves the time-variant pairs; the AC
+/// excitation stays on the element vector (adapter era).
+#[derive(Debug, Clone, Default)]
+pub struct ISourcePulseFamily {
+    /// `(node0, node1)` per source.
+    nodes: Vec<[NodeRef; 2]>,
+    /// `[initial, pulsed, delay, rise, fall, width, period]` per source.
+    parameters: Vec<[Numeric; 7]>,
+    /// Element names (cold metadata).
+    names: Vec<Arc<str>>,
+}
+
+impl ISourceSinFamily {
+    /// Appends one source from its bundle.
+    fn push(&mut self, element: &crate::models::ISourceSinBundle) {
+        self.nodes.push([
+            element.node0_idx().map(node_ref),
+            element.node1_idx().map(node_ref),
+        ]);
+        self.parameters.push([
+            element.dc_offset(),
+            element.amplitude(),
+            element.frequency(),
+            element.phase(),
+        ]);
+        self.names.push(element.name());
+    }
+
+    /// Appends the time-variant pairs of every source to `out`: the
+    /// waveform value at `time` (the DC offset without one) injected at the
+    /// nodes.
+    pub(crate) fn time_variant_pairs(
+        &self,
+        time: Option<&Numeric>,
+        out: &mut Vec<(usize, Numeric)>,
+    ) {
+        self.nodes
+            .iter()
+            .zip(&self.parameters)
+            .for_each(|(&nodes, parameters)| {
+                let [node0, node1] = nodes.map(|node| node.map(|n| n.get() as usize - 1));
+                let [dc_offset, amplitude, frequency, phase] = *parameters;
+                let value = sine_current_value(dc_offset, amplitude, frequency, phase, time);
+                let pairs = isource_pairs([node0, node1], value);
+                out.extend_from_slice(pairs.as_slice());
+            });
+    }
+}
+
+impl ISourceStepFamily {
+    /// Appends one source from its bundle.
+    fn push(&mut self, element: &crate::models::ISourceStepBundle) {
+        self.nodes.push([
+            element.node0_idx().map(node_ref),
+            element.node1_idx().map(node_ref),
+        ]);
+        self.parameters.push([
+            element.initial_value(),
+            element.final_value(),
+            element.delay_time(),
+        ]);
+        self.names.push(element.name());
+    }
+
+    /// Appends the time-variant pairs of every source to `out`: the
+    /// waveform value at `time` (the initial value without one) injected at
+    /// the nodes.
+    pub(crate) fn time_variant_pairs(
+        &self,
+        time: Option<&Numeric>,
+        out: &mut Vec<(usize, Numeric)>,
+    ) {
+        self.nodes
+            .iter()
+            .zip(&self.parameters)
+            .for_each(|(&nodes, parameters)| {
+                let [node0, node1] = nodes.map(|node| node.map(|n| n.get() as usize - 1));
+                let [initial_value, final_value, delay_time] = *parameters;
+                let value = step_current_value(initial_value, final_value, delay_time, time);
+                let pairs = isource_pairs([node0, node1], value);
+                out.extend_from_slice(pairs.as_slice());
+            });
+    }
+}
+
+impl ISourcePulseFamily {
+    /// Appends one source from its bundle.
+    fn push(&mut self, element: &crate::models::ISourcePulseBundle) {
+        self.nodes.push([
+            element.node0_idx().map(node_ref),
+            element.node1_idx().map(node_ref),
+        ]);
+        self.parameters.push([
+            element.initial_value(),
+            element.pulsed_value(),
+            element.delay_time(),
+            element.rise_time(),
+            element.fall_time(),
+            element.pulse_width(),
+            element.period(),
+        ]);
+        self.names.push(element.name());
+    }
+
+    /// Appends the time-variant pairs of every source to `out`: the
+    /// waveform value at `time` (the initial value without one) injected at
+    /// the nodes.
+    pub(crate) fn time_variant_pairs(
+        &self,
+        time: Option<&Numeric>,
+        out: &mut Vec<(usize, Numeric)>,
+    ) {
+        self.nodes
+            .iter()
+            .zip(&self.parameters)
+            .for_each(|(&nodes, parameters)| {
+                let [node0, node1] = nodes.map(|node| node.map(|n| n.get() as usize - 1));
+                let value = pulse_current_value(*parameters, time);
+                let pairs = isource_pairs([node0, node1], value);
+                out.extend_from_slice(pairs.as_slice());
+            });
+    }
+}
+
 /// The per-family device store (Phase 1: growing family by family).
 #[derive(Debug, Clone, Default)]
 pub struct Elements {
@@ -717,6 +915,14 @@ pub struct Elements {
     pub(crate) vsource_steps: VSourceStepFamily,
     /// The pulse voltage source family.
     pub(crate) vsource_pulses: VSourcePulseFamily,
+    /// The current source family.
+    pub(crate) isources: ISourceFamily,
+    /// The sinusoidal current source family.
+    pub(crate) isource_sins: ISourceSinFamily,
+    /// The step current source family.
+    pub(crate) isource_steps: ISourceStepFamily,
+    /// The pulse current source family.
+    pub(crate) isource_pulses: ISourcePulseFamily,
 }
 
 impl Elements {
@@ -758,6 +964,18 @@ impl Elements {
             }
             if let Element::VSourcePulse(source) = element {
                 store.vsource_pulses.push(source);
+            }
+            if let Element::ISource(source) = element {
+                store.isources.push(source);
+            }
+            if let Element::ISourceSin(source) = element {
+                store.isource_sins.push(source);
+            }
+            if let Element::ISourceStep(source) = element {
+                store.isource_steps.push(source);
+            }
+            if let Element::ISourcePulse(source) = element {
+                store.isource_pulses.push(source);
             }
         });
         store

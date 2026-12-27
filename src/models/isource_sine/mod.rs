@@ -6,7 +6,7 @@ pub mod serde;
 pub mod spice;
 
 mod constant;
-mod reactive;
+pub mod reactive;
 
 use super::*;
 use std::sync::Arc;
@@ -55,6 +55,36 @@ impl ISourceSinBundle {
     /// Returns the name of the sinusoidal current source.
     pub fn name(&self) -> Arc<str> {
         self.name.clone()
+    }
+
+    /// Returns the index of node0 if it exists.
+    pub fn node0_idx(&self) -> Option<usize> {
+        self.node0.as_ref().map(|v| v.idx())
+    }
+
+    /// Returns the index of node1 if it exists.
+    pub fn node1_idx(&self) -> Option<usize> {
+        self.node1.as_ref().map(|v| v.idx())
+    }
+
+    /// The DC offset of the sinusoidal source.
+    pub const fn dc_offset(&self) -> Numeric {
+        self.dc_offset
+    }
+
+    /// The amplitude of the sinusoidal source.
+    pub const fn amplitude(&self) -> Numeric {
+        self.amplitude
+    }
+
+    /// The frequency of the sinusoidal source.
+    pub const fn frequency(&self) -> Numeric {
+        self.frequency
+    }
+
+    /// The phase of the sinusoidal source (degrees).
+    pub const fn phase(&self) -> Numeric {
+        self.phase
     }
 }
 

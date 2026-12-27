@@ -490,6 +490,43 @@ the migration is structural there. Regression nets: full suite (1256
 tests), vendor references 9/9 (current binary), MOS corpus harness 8/9,
 clippy nursery + ci.py clean.
 
+### Phase 1, commit 10 - current source families (2026-12-27)
+
+`ISourceFamily` (nodes + value), `ISourceSinFamily` (`[Numeric; 4]`),
+`ISourceStepFamily` (`[Numeric; 3]`) and `ISourcePulseFamily`
+(`[Numeric; 7]`) join the store. The node injection - the `(node0, -value)`
+/ `(node1, +value)` pair shape shared by all four - moved into
+`terminal_utils::isource_pairs`; the waveform values into
+`isource_sine::reactive::sine_current_value` (phase in degrees, unlike the
+voltage sources), `isource_step::reactive::step_current_value` and
+`isource_pulse::reactive::pulse_current_value` (the current pulse keeps its
+own guarded waveform - the guards differ textually from the voltage
+pulse's, so no V/I sharing). The bundle methods delegate; the plain
+current source's value is immutable after setup (the DC sweep mutates
+voltage sources only), so all four satisfy the built-once invariant.
+
+Routing: `assemble_constant_into` stamps the plain sources' pairs from the
+store (pair scratch); `assemble_dc_into` and `stamp_time_variant` stamp
+the waveform sources' pairs (DC offset / waveform) from the store;
+`store_constant_family` and `store_waveform_family` extended accordingly.
+The AC excitation stays on the element vector (adapter era).
+
+Store tests: four equivalence tests (constant pairs; time-variant pairs at
+`None` and a post-step/post-delay time) + the collection test extended.
+
+Measured (release, 3 runs - the machine was bimodally noisy again):
+rd-ladder-1k median **44.9 us** (44.7-89.4), mc475 median **18.2 us**
+(17.9-29.2) - both modes far below the D7 threshold (151.9 us); neither
+large deck carries a current source, so the migration is structural
+there. Regression nets: full suite (1260 tests), vendor references 9/9
+(current binary, rebuilt first per the process fix), MOS corpus harness
+8/9 (the pre-existing deviation only - bit-identical), clippy nursery +
+ci.py clean.
+
+**Phase 1 remainder**: the Gain/Summer/VCVS/VCCS/CCCS/CCVS constant-triple
+families (next commit); VSource and the reactive families stay deferred to
+Phase 2 (documented above).
+
 ## Phases
 
 ### Phase 0 - Baseline and sizing - DONE (2026-12-27)

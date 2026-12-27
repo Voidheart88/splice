@@ -360,6 +360,12 @@ impl<SO: Solver> Simulator<SO> {
         self.store.vsource_pulses.constant_triplets(&mut triplets);
         system.stamp_a_entries(&triplets);
         drop(triplets);
+        // The current sources stamp their constant pairs from the store.
+        let mut pairs = self.pair_scratch.borrow_mut();
+        pairs.clear();
+        self.store.isources.constant_pairs(&mut pairs);
+        system.stamp_b_entries(&pairs);
+        drop(pairs);
         self.elements
             .iter()
             // The store families stamp above; stamping them here again
@@ -393,6 +399,13 @@ impl<SO: Solver> Simulator<SO> {
             .time_variant_pairs(None, &mut pairs);
         self.store
             .vsource_pulses
+            .time_variant_pairs(None, &mut pairs);
+        self.store.isource_sins.time_variant_pairs(None, &mut pairs);
+        self.store
+            .isource_steps
+            .time_variant_pairs(None, &mut pairs);
+        self.store
+            .isource_pulses
             .time_variant_pairs(None, &mut pairs);
         system.stamp_b_entries(&pairs);
         drop(pairs);
@@ -550,6 +563,15 @@ impl<SO: Solver> Simulator<SO> {
             .time_variant_pairs(Some(time), &mut pairs);
         self.store
             .vsource_pulses
+            .time_variant_pairs(Some(time), &mut pairs);
+        self.store
+            .isource_sins
+            .time_variant_pairs(Some(time), &mut pairs);
+        self.store
+            .isource_steps
+            .time_variant_pairs(Some(time), &mut pairs);
+        self.store
+            .isource_pulses
             .time_variant_pairs(Some(time), &mut pairs);
         system.stamp_b_entries(&pairs);
         drop(pairs);
@@ -1036,6 +1058,7 @@ const fn store_constant_family(element: &Element) -> bool {
     matches!(
         element,
         Element::Resistor(_)
+            | Element::ISource(_)
             | Element::VSourceSin(_)
             | Element::VSourceStep(_)
             | Element::VSourcePulse(_)
@@ -1048,7 +1071,12 @@ const fn store_constant_family(element: &Element) -> bool {
 const fn store_waveform_family(element: &Element) -> bool {
     matches!(
         element,
-        Element::VSourceSin(_) | Element::VSourceStep(_) | Element::VSourcePulse(_)
+        Element::VSourceSin(_)
+            | Element::VSourceStep(_)
+            | Element::VSourcePulse(_)
+            | Element::ISourceSin(_)
+            | Element::ISourceStep(_)
+            | Element::ISourcePulse(_)
     )
 }
 

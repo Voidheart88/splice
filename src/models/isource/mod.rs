@@ -52,6 +52,21 @@ impl ISourceBundle {
     pub fn name(&self) -> Arc<str> {
         self.name.clone()
     }
+
+    /// Returns the index of node0 if it exists.
+    pub fn node0_idx(&self) -> Option<usize> {
+        self.node0.as_ref().map(|v| v.idx())
+    }
+
+    /// Returns the index of node1 if it exists.
+    pub fn node1_idx(&self) -> Option<usize> {
+        self.node1.as_ref().map(|v| v.idx())
+    }
+
+    /// Returns the value of the current source.
+    pub const fn value(&self) -> Numeric {
+        self.value
+    }
 }
 
 #[cfg(test)]

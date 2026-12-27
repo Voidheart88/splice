@@ -51,11 +51,11 @@ R2 2 0 2k
 /// Store Collection Picks Only The Migrated Families
 ///
 /// **Given** a mixed element slice (resistors, a diode, a MOSFET, a BJT, a
-/// JFET, two switches, three waveform sources, a source)
+/// JFET, two switches, three voltage and three current waveform sources, a
+/// plain current source, a plain source)
 /// **When** the store is collected from it
-/// **Then** the migrated families (resistors, diodes, MOSFETs, BJTs, JFETs,
-/// switches, waveform sources) enter their family arrays in deck order;
-/// the plain source stays out.
+/// **Then** the migrated families enter their family arrays in deck order;
+/// the plain voltage source stays out.
 ///
 /// Tags: [contract,models]
 #[test]
@@ -73,6 +73,10 @@ W1 2 0 V1 WMOD
 VS 1 0 SIN 1 2 1k
 VST 2 0 STEP 0 5 1e-3
 VP 1 0 PULSE 0 3 0 1n 1n 2n 5n
+I1 2 0 1m
+IS 1 0 SIN 1m 2m 1k
+IST 2 0 STEP 0 5m 1e-3
+IP 1 0 PULSE 0 3m 0 1n 1n 2n 5n
 .model DMOD D (is=1e-14 n=1)
 .model MMOD NMOS (level=1 vto=1 kp=1m)
 .model QMOD NPN (bf=100 is=1e-16)
@@ -236,6 +240,37 @@ VP 1 0 PULSE 0 3 0 1n 1n 2n 5n
         "the single pulse source enters its family"
     );
     assert_eq!(pulse_pairs.len(), 1);
+
+    // The current sources also migrate: each has one device with node1
+    // grounded, so one pair apiece (the constant pair for the plain
+    // source, the DC-offset pair for the waveform sources).
+    let mut isource_pairs_buf = Vec::new();
+    store.isources.constant_pairs(&mut isource_pairs_buf);
+    assert_eq!(
+        isource_pairs_buf.len(),
+        1,
+        "the single current source enters its family"
+    );
+
+    let mut isin_pairs = Vec::new();
+    store.isource_sins.time_variant_pairs(None, &mut isin_pairs);
+    assert_eq!(
+        isin_pairs.len(),
+        1,
+        "the sinusoidal current source migrates"
+    );
+
+    let mut istep_pairs = Vec::new();
+    store
+        .isource_steps
+        .time_variant_pairs(None, &mut istep_pairs);
+    assert_eq!(istep_pairs.len(), 1, "the step current source migrates");
+
+    let mut ipulse_pairs = Vec::new();
+    store
+        .isource_pulses
+        .time_variant_pairs(None, &mut ipulse_pairs);
+    assert_eq!(ipulse_pairs.len(), 1, "the pulse current source migrates");
 }
 
 /// Diode Store Stamps Match The Bundle Stamps
@@ -915,6 +950,166 @@ R1 1 0 1k
         simulation.elements.iter().for_each(|element| {
             if let Element::VSourcePulse(source) = element {
                 expected_pairs.extend_from_slice(source.pairs(*time).as_slice());
+            }
+        });
+        assert_eq!(pairs, expected_pairs, "store vs bundle pairs");
+    });
+}
+
+/// ISource Store Stamps Match The Bundle Stamps
+///
+/// **Given** a deck with a current source collected into the store
+/// **When** the family and the bundle each emit their constant pairs
+/// **Then** the entries are exactly equal.
+///
+/// **Characterization**
+/// - Pins the store's stamp semantics against the original bundle path:
+///   the node injection of the source value.
+///
+/// Tags: [contract,models]
+#[test]
+fn isource_store_stamps_match_bundle_stamps() {
+    let deck = "\
+I1 1 0 2m
+R1 1 0 1k
+.op
+";
+    let simulation =
+        crate::frontends::spice::SpiceFrontend::parse_spice_code_at(deck, "").expect("parse");
+    let store = Elements::from_elements(&simulation.elements);
+
+    let mut pairs = Vec::new();
+    store.isources.constant_pairs(&mut pairs);
+    let mut expected_pairs = Vec::new();
+    simulation.elements.iter().for_each(|element| {
+        if let Element::ISource(source) = element {
+            expected_pairs.extend_from_slice(source.pairs().as_slice());
+        }
+    });
+    assert!(
+        !expected_pairs.is_empty(),
+        "the source stamps its node injection"
+    );
+    assert_eq!(pairs, expected_pairs, "store vs bundle pairs");
+}
+
+/// ISourceSin Store Stamps Match The Bundle Stamps
+///
+/// **Given** a deck with a sinusoidal current source collected into the
+/// store
+/// **When** the family and the bundle each emit their time-variant pairs
+/// (DC offset and waveform value)
+/// **Then** the entries are exactly equal.
+///
+/// **Characterization**
+/// - Pins the store's stamp semantics against the original bundle path;
+///   the phase is in degrees for current sources (unlike voltage sources),
+///   so the free function's conversion is pinned here.
+///
+/// Tags: [contract,models]
+#[test]
+fn isource_sin_store_stamps_match_bundle_stamps() {
+    let deck = "\
+I1 1 0 SIN 1m 2m 1k 45
+R1 1 0 1k
+.op
+.tran 1u 10u
+";
+    let simulation =
+        crate::frontends::spice::SpiceFrontend::parse_spice_code_at(deck, "").expect("parse");
+    let store = Elements::from_elements(&simulation.elements);
+
+    let t_wave: Numeric = 3e-3;
+    let times: [Option<&Numeric>; 2] = [None, Some(&t_wave)];
+    times.iter().for_each(|time| {
+        let mut pairs = Vec::new();
+        store.isource_sins.time_variant_pairs(*time, &mut pairs);
+        let mut expected_pairs = Vec::new();
+        simulation.elements.iter().for_each(|element| {
+            if let Element::ISourceSin(source) = element {
+                expected_pairs.extend_from_slice(source.pairs_at_time(*time).as_slice());
+            }
+        });
+        assert_eq!(pairs, expected_pairs, "store vs bundle pairs");
+    });
+}
+
+/// ISourceStep Store Stamps Match The Bundle Stamps
+///
+/// **Given** a deck with a step current source collected into the store
+/// **When** the family and the bundle each emit their time-variant pairs
+/// (initial value and post-step value)
+/// **Then** the entries are exactly equal.
+///
+/// **Characterization**
+/// - Pins the store's stamp semantics against the original bundle path;
+///   the transient time lands after the step so the switched branch is
+///   exercised.
+///
+/// Tags: [contract,models]
+#[test]
+fn isource_step_store_stamps_match_bundle_stamps() {
+    let deck = "\
+I1 1 0 STEP 0 5m 2e-3
+R1 1 0 1k
+.op
+.tran 1u 10u
+";
+    let simulation =
+        crate::frontends::spice::SpiceFrontend::parse_spice_code_at(deck, "").expect("parse");
+    let store = Elements::from_elements(&simulation.elements);
+
+    let t_wave: Numeric = 3e-3;
+    let times: [Option<&Numeric>; 2] = [None, Some(&t_wave)];
+    times.iter().for_each(|time| {
+        let mut pairs = Vec::new();
+        store.isource_steps.time_variant_pairs(*time, &mut pairs);
+        let mut expected_pairs = Vec::new();
+        simulation.elements.iter().for_each(|element| {
+            if let Element::ISourceStep(source) = element {
+                expected_pairs.extend_from_slice(source.pairs_at_time(*time).as_slice());
+            }
+        });
+        assert_eq!(pairs, expected_pairs, "store vs bundle pairs");
+    });
+}
+
+/// ISourcePulse Store Stamps Match The Bundle Stamps
+///
+/// **Given** a deck with a periodic pulse current source collected into the
+/// store
+/// **When** the family and the bundle each emit their time-variant pairs
+/// (initial value and a mid-period waveform value)
+/// **Then** the entries are exactly equal.
+///
+/// **Characterization**
+/// - Pins the store's stamp semantics against the original bundle path;
+///   the current pulse keeps its own guarded waveform (the guards differ
+///   from the voltage pulse's), so this test pins the current-source math
+///   independently.
+///
+/// Tags: [contract,models]
+#[test]
+fn isource_pulse_store_stamps_match_bundle_stamps() {
+    let deck = "\
+I1 1 0 PULSE 0 3m 0 1n 1n 2n 5n
+R1 1 0 1k
+.op
+.tran 1u 10u
+";
+    let simulation =
+        crate::frontends::spice::SpiceFrontend::parse_spice_code_at(deck, "").expect("parse");
+    let store = Elements::from_elements(&simulation.elements);
+
+    let t_wave: Numeric = 1.5e-3;
+    let times: [Option<&Numeric>; 2] = [None, Some(&t_wave)];
+    times.iter().for_each(|time| {
+        let mut pairs = Vec::new();
+        store.isource_pulses.time_variant_pairs(*time, &mut pairs);
+        let mut expected_pairs = Vec::new();
+        simulation.elements.iter().for_each(|element| {
+            if let Element::ISourcePulse(source) = element {
+                expected_pairs.extend_from_slice(source.pairs_at_time(*time).as_slice());
             }
         });
         assert_eq!(pairs, expected_pairs, "store vs bundle pairs");

@@ -19,9 +19,24 @@
 //! // builder.build();
 //! ```
 
+use crate::models::pairs::Pairs;
 use crate::models::triples::Triples;
 use crate::spot::Numeric;
 use num::{One, Zero};
+
+/// The node injection of a current source: `value` leaves node0 and enters
+/// node1 (a source with one node grounded stamps the matching entry).
+/// Shared by every current-source family (plain and waveform).
+pub fn isource_pairs(nodes: [Option<usize>; 2], value: Numeric) -> Pairs<Numeric, 2> {
+    match nodes {
+        [None, None] => Pairs::new(&[]),
+        [Some(node0_idx), None] => Pairs::new(&[(node0_idx, -value)]),
+        [None, Some(node1_idx)] => Pairs::new(&[(node1_idx, value)]),
+        [Some(node0_idx), Some(node1_idx)] => {
+            Pairs::new(&[(node0_idx, -value), (node1_idx, value)])
+        }
+    }
+}
 
 /// The MNA branch-row stamp of a voltage source: the branch equation
 /// `V(node0, node1) = value` with the branch current entering node0 and

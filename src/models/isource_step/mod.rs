@@ -3,7 +3,7 @@ pub mod serde;
 pub mod spice;
 
 mod constant;
-mod reactive;
+pub mod reactive;
 
 use super::*;
 use std::sync::Arc;
@@ -56,6 +56,31 @@ impl ISourceStepBundle {
     /// Returns the name of the step current source.
     pub fn name(&self) -> Arc<str> {
         self.name.clone()
+    }
+
+    /// Returns the index of node0 if it exists.
+    pub fn node0_idx(&self) -> Option<usize> {
+        self.node0.as_ref().map(|v| v.idx())
+    }
+
+    /// Returns the index of node1 if it exists.
+    pub fn node1_idx(&self) -> Option<usize> {
+        self.node1.as_ref().map(|v| v.idx())
+    }
+
+    /// The value before the step.
+    pub const fn initial_value(&self) -> Numeric {
+        self.initial_value
+    }
+
+    /// The value from `delay_time` on.
+    pub const fn final_value(&self) -> Numeric {
+        self.final_value
+    }
+
+    /// The time of the step.
+    pub const fn delay_time(&self) -> Numeric {
+        self.delay_time
     }
 }
 
