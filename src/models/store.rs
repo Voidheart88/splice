@@ -17,6 +17,8 @@ use std::num::NonZeroU32;
 use std::sync::Arc;
 
 use crate::models::Element;
+use crate::models::bjt::Bjt0Options;
+use crate::models::bjt::bjt0::nonlinear::nonlinear_stamps_for as bjt_stamps;
 use crate::models::diode::DiodeOptions;
 use crate::models::diode::nonlinear::nonlinear_stamps_for as diode_nonlinear_stamps;
 use crate::models::mosfet::mos0::Mos0Options;
@@ -200,6 +202,60 @@ impl Mos0Family {
     }
 }
 
+/// The BJT0 family: `(base, collector, emitter)`, the packed post-setup
+/// model parameters and the name per device, in deck order. Serves the
+/// Newton hot path (OP/DC/TRAN nonlinear stamps); the AC small-signal path
+/// stays on the element vector (adapter era) - it reads `ac_mode`, which the
+/// AC pass writes there. The Newton stamps do not depend on the companion
+/// coefficients (BJT0 junction capacitances are stamped in the AC path
+/// only), so the family evaluates without them.
+#[derive(Debug, Clone, Default)]
+pub struct Bjt0Family {
+    /// `(base, collector, emitter)` per BJT.
+    nodes: Vec<[NodeRef; 3]>,
+    /// Model parameters after model resolution and temperature scaling -
+    /// final at store build time.
+    options: Vec<Bjt0Options>,
+    /// Element names (cold metadata).
+    names: Vec<Arc<str>>,
+}
+
+impl Bjt0Family {
+    /// Appends one BJT from its bundle.
+    fn push(&mut self, element: &crate::models::Bjt0Bundle) {
+        self.nodes.push([
+            element.b_idx().map(node_ref),
+            element.c_idx().map(node_ref),
+            element.e_idx().map(node_ref),
+        ]);
+        self.options.push(element.options().clone());
+        self.names.push(element.name());
+    }
+
+    /// Appends the Newton stamps of every BJT to the flat buffers: one
+    /// evaluation per device (the Ebers-Moll junctions plus the leakage
+    /// diodes).
+    pub(crate) fn nonlinear_stamps(
+        &self,
+        x_vec: &[Numeric],
+        vt: Numeric,
+        previous: &[Numeric],
+        triplets: &mut Vec<(usize, usize, Numeric)>,
+        pairs: &mut Vec<(usize, Numeric)>,
+    ) {
+        self.nodes
+            .iter()
+            .zip(&self.options)
+            .for_each(|(&nodes, options)| {
+                // (base, collector, emitter) variable indices.
+                let terminals = nodes.map(|node| node.map(|n| n.get() as usize - 1));
+                let stamps = bjt_stamps(options, terminals, x_vec, vt, previous);
+                triplets.extend_from_slice(stamps.0.as_slice());
+                pairs.extend_from_slice(stamps.1.as_slice());
+            });
+    }
+}
+
 /// The per-family device store (Phase 1: growing family by family).
 #[derive(Debug, Clone, Default)]
 pub struct Elements {
@@ -209,6 +265,8 @@ pub struct Elements {
     pub(crate) diodes: DiodeFamily,
     /// The MOSFET family.
     pub(crate) mosfets: Mos0Family,
+    /// The BJT0 family.
+    pub(crate) bjts: Bjt0Family,
 }
 
 impl Elements {
@@ -226,6 +284,9 @@ impl Elements {
             }
             if let Element::Mos0(mosfet) = element {
                 store.mosfets.push(mosfet);
+            }
+            if let Element::Bjt0(bjt) = element {
+                store.bjts.push(bjt);
             }
         });
         store

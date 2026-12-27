@@ -46,10 +46,11 @@ R2 2 0 2k
 
 /// Store Collection Picks Only The Migrated Families
 ///
-/// **Given** a mixed element slice (resistors, a diode, a MOSFET, a source)
+/// **Given** a mixed element slice (resistors, a diode, a MOSFET, a BJT, a
+/// source)
 /// **When** the store is collected from it
-/// **Then** the migrated families (resistors, diodes, MOSFETs) enter their
-/// family arrays in deck order; the source stays out.
+/// **Then** the migrated families (resistors, diodes, MOSFETs, BJTs) enter
+/// their family arrays in deck order; the source stays out.
 ///
 /// Tags: [contract,models]
 #[test]
@@ -60,8 +61,10 @@ R1 1 2 1k
 R2 2 0 2k
 D1 2 0 DMOD
 M1 2 1 0 0 MMOD
+Q1 2 1 0 QMOD
 .model DMOD D (is=1e-14 n=1)
 .model MMOD NMOS (level=1 vto=1 kp=1m)
+.model QMOD NPN (bf=100 is=1e-16)
 .op
 ";
     let simulation =
@@ -121,6 +124,25 @@ M1 2 1 0 0 MMOD
         "the single MOSFET enters the MOSFET family"
     );
     assert_eq!(mos_pairs.len(), 2);
+
+    // The BJT also migrates: one device with base+collector on nodes and
+    // the emitter grounded stamps 4 triplets (the present-terminal cross
+    // product) and 2 pairs in DC.
+    let mut bjt_triplets = Vec::new();
+    let mut bjt_pairs = Vec::new();
+    store.bjts.nonlinear_stamps(
+        &x_vec,
+        25.9e-3,
+        &previous,
+        &mut bjt_triplets,
+        &mut bjt_pairs,
+    );
+    assert_eq!(
+        bjt_triplets.len(),
+        4,
+        "the single BJT enters the BJT family"
+    );
+    assert_eq!(bjt_pairs.len(), 2);
 }
 
 /// Diode Store Stamps Match The Bundle Stamps
@@ -253,6 +275,80 @@ M2 d g s s PMOD2
         assert!(
             !expected_triplets.is_empty(),
             "the MOSFETs stamp in both regimes"
+        );
+        assert_eq!(triplets, expected_triplets, "store vs bundle triplets");
+        assert_eq!(pairs, expected_pairs, "store vs bundle pairs");
+    });
+}
+
+/// BJT Store Stamps Match The Bundle Stamps
+///
+/// **Given** a deck with BJTs in different terminal configurations (all
+/// three terminals on nodes with leakage diodes, emitter grounded) and both
+/// transistor polarities, collected into the store
+/// **When** the family and the bundles each emit their nonlinear stamps, in
+/// DC and in a transient regime
+/// **Then** the entries are exactly equal, concatenated in family order.
+///
+/// **Characterization**
+/// - Pins the store's stamp semantics against the original bundle path:
+///   same entries, same per-element order, for both coefficient regimes
+///   (the BJT0 Newton stamps ignore the companion coefficients, so both
+///   regimes agree - the equivalence still pins the store wiring).
+///   The distinct node voltages catch any NodeRef index round-trip error.
+///
+/// Tags: [contract,models]
+#[test]
+fn bjt0_store_stamps_match_bundle_stamps() {
+    let deck = "\
+V1 b 0 2
+V2 c 0 10
+Q1 c b e QMOD
+Q2 c b 0 QPNP
+.model QMOD NPN (bf=100 is=1e-16 ise=1e-15 isc=1e-16)
+.model QPNP PNP (bf=50 is=1e-16)
+.op
+";
+    let simulation =
+        crate::frontends::spice::SpiceFrontend::parse_spice_code_at(deck, "").expect("parse");
+    // Nodes b, c, e plus the V1/V2 branch currents.
+    assert_eq!(simulation.variables.len(), 5);
+    let store = Elements::from_elements(&simulation.elements);
+
+    // Distinct node voltages: any NodeRef index round-trip error changes the
+    // evaluated stamps. The previous iterate differs from `x_vec` so the
+    // pnjlim limiting engages.
+    let x_vec: Vec<Numeric> = (0..simulation.variables.len())
+        .map(|idx| 0.15f64.mul_add(idx as f64, 0.1))
+        .collect();
+    let previous: Vec<Numeric> = (0..simulation.variables.len())
+        .map(|idx| 0.07f64.mul_add(idx as f64, 0.02))
+        .collect();
+    let vt: Numeric = 25.9e-3;
+    let regimes = [
+        CompanionCoeffs::dc(),
+        CompanionCoeffs::for_method(&IntegrationMethodEnum::BackwardEuler, 1e-6),
+    ];
+    regimes.iter().for_each(|coeffs| {
+        let mut triplets = Vec::new();
+        let mut pairs = Vec::new();
+        store
+            .bjts
+            .nonlinear_stamps(&x_vec, vt, &previous, &mut triplets, &mut pairs);
+
+        let mut expected_triplets = Vec::new();
+        let mut expected_pairs = Vec::new();
+        simulation.elements.iter().for_each(|element| {
+            if let Element::Bjt0(bjt) = element {
+                let (triple, pair) = bjt.nonlinear_stamps(&x_vec, vt, coeffs, &previous);
+                expected_triplets.extend_from_slice(triple.as_slice());
+                expected_pairs.extend_from_slice(pair.as_slice());
+            }
+        });
+
+        assert!(
+            !expected_triplets.is_empty(),
+            "the BJTs stamp in both regimes"
         );
         assert_eq!(triplets, expected_triplets, "store vs bundle triplets");
         assert_eq!(pairs, expected_pairs, "store vs bundle pairs");

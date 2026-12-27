@@ -478,12 +478,17 @@ impl<SO: Solver> Simulator<SO> {
         self.store
             .mosfets
             .nonlinear_stamps(x_vec, vt, coeffs, previous, &mut triplets, &mut pairs);
+        // BJT0's Newton stamps ignore the companion coefficients (its
+        // junction capacitances are stamped in the AC path only).
+        self.store
+            .bjts
+            .nonlinear_stamps(x_vec, vt, previous, &mut triplets, &mut pairs);
         system.stamp_a_entries(&triplets);
         system.stamp_b_entries(&pairs);
         drop(triplets);
         drop(pairs);
         self.nonlinear_elements()
-            .filter(|element| !matches!(element, Element::Diode(_) | Element::Mos0(_)))
+            .filter(|element| !store_stamp_family(element))
             .filter_map(|ele| ele.get_nonlinear_stamps(x_vec, vt, coeffs, previous))
             .for_each(|stamps| Self::stamp_stamps(system, &stamps));
     }
@@ -960,6 +965,15 @@ const fn get_vsource_value(element: &mut Element) -> Option<Numeric> {
     } else {
         None
     }
+}
+
+/// The element families whose Newton stamps come from the device store -
+/// skipped in the `Vec<Element>` walk of `stamp_nonlinear`.
+const fn store_stamp_family(element: &Element) -> bool {
+    matches!(
+        element,
+        Element::Diode(_) | Element::Mos0(_) | Element::Bjt0(_)
+    )
 }
 
 /// Small-signal parameters extracted from nonlinear devices

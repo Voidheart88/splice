@@ -1,4 +1,4 @@
-mod bjt0;
+pub mod bjt0;
 mod bjt1;
 pub mod serde;
 pub mod spice;

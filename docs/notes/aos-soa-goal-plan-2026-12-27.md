@@ -272,6 +272,39 @@ op/dc/tran), MOS corpus harness 8/9 (the one failure is the pre-existing
 `mos_common_source_ac.cir` AC deviation - splice values bit-identical
 before and after), clippy nursery + ci.py clean.
 
+### Phase 1, commit 4 - BJT0 family (2026-12-27)
+
+`Bjt0Family` (`[NodeRef; 3]` = (base, collector, emitter) + options +
+names) joins the store; the BJT0 evaluation moved out of the bundle into
+data-taking free functions (`models/bjt/bjt0/nonlinear.rs`:
+`nonlinear_stamps_for` over `evaluate`/`triples_from`/`pairs_from` - the
+bundle's `triples`/`pairs`/`nonlinear_stamps` delegate, no private
+delegates remain). Terminal indices travel as `[Option<usize>; 3]` (the
+MOS pattern). The BJT0 Newton stamps ignore the companion coefficients
+(its junction capacitances are stamped in the AC path only), so the family
+API omits them - the store call makes that explicit. `pub mod bjt0`/
+`pub mod nonlinear` open up for the store's import path; `bjt1` stays
+private until its own commit. The `Vec<Element>` walk skip became a named
+`store_stamp_family` predicate (the deep-indent workaround and the single
+place listing the store families). Store tests pin stamp equivalence
+against the bundle path in DC and a transient regime (NPN with leakage
+diodes + PNP, all-terminal and grounded-emitter configurations).
+
+Measured (medians of 200, 3 runs, release):
+
+| Deck | Baseline | +MOSFETs | +BJT0 | Delta vs baseline |
+|---|---|---|---|---|
+| `rd-ladder-1k.cir` assembly | 253.1 us | 83.3 us | **83.4 us** | **-67.0%** |
+| Monte Carlo `...475` assembly | 94.8 us | 28.1 us | **28.4 us** | **-70.0%** |
+| `vendors/bjt_bc546.cir` assembly | 1.00 us | 0.90 us | 0.60 us | noise band |
+| solve (rd-ladder / mc475) | 67.5 / 648.4 us | 68.2 / 647.6 us | 68.6 / 647.4 us | unchanged |
+
+Neither large deck carries a BJT, so the BJT migration is structural
+there; D7 stands. Regression nets: full suite (1249 tests), vendor
+references 9/9 (BC546 op/ac through the store path), MOS corpus harness
+8/9 (the one failure is the pre-existing `mos_common_source_ac.cir` AC
+deviation - bit-identical), clippy nursery + ci.py clean.
+
 ## Phases
 
 ### Phase 0 - Baseline and sizing - DONE (2026-12-27)
