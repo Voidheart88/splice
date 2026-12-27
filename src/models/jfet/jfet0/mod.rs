@@ -10,7 +10,7 @@
 //! and gate junction terms evaluated per Newton iteration, [`reactive`] the
 //! small-signal AC model.
 
-mod nonlinear;
+pub mod nonlinear;
 mod reactive;
 
 pub use reactive::JFETACParams;

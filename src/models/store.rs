@@ -23,6 +23,9 @@ use crate::models::bjt::bjt0::nonlinear::nonlinear_stamps_for as bjt0_stamps;
 use crate::models::bjt::bjt1::nonlinear::nonlinear_stamps_for as bjt1_stamps;
 use crate::models::diode::DiodeOptions;
 use crate::models::diode::nonlinear::nonlinear_stamps_for as diode_nonlinear_stamps;
+use crate::models::jfet::ChannelType;
+use crate::models::jfet::JfetOptions;
+use crate::models::jfet::jfet0::nonlinear::nonlinear_stamps_for as jfet_stamps;
 use crate::models::mosfet::mos0::Mos0Options;
 use crate::models::mosfet::mos0::nonlinear::nonlinear_stamps_for as mos_stamps;
 use crate::sim::integration::CompanionCoeffs;
@@ -311,6 +314,64 @@ impl Bjt1Family {
     }
 }
 
+/// The JFET0 family: `(drain, gate, source)`, the packed post-setup model
+/// parameters, the channel polarity and the name per device, in deck order.
+/// Serves the Newton hot path (OP/DC/TRAN nonlinear stamps); the AC
+/// small-signal path stays on the element vector (adapter era) - it reads
+/// `ac_mode`, which the AC pass writes there. The Newton stamps ignore the
+/// companion coefficients (the gate capacitances are stamped in the AC path
+/// only), so the family evaluates without them.
+#[derive(Debug, Clone, Default)]
+pub struct Jfet0Family {
+    /// `(drain, gate, source)` per JFET.
+    nodes: Vec<[NodeRef; 3]>,
+    /// Model parameters after model resolution - final at store build time.
+    options: Vec<JfetOptions>,
+    /// Channel polarity (NJF/PJF) per device - the model resolution sets it
+    /// from the model type, so it lives beside the options.
+    channels: Vec<ChannelType>,
+    /// Element names (cold metadata).
+    names: Vec<Arc<str>>,
+}
+
+impl Jfet0Family {
+    /// Appends one JFET from its bundle.
+    fn push(&mut self, element: &crate::models::Jfet0Bundle) {
+        self.nodes.push([
+            element.d_idx().map(node_ref),
+            element.g_idx().map(node_ref),
+            element.s_idx().map(node_ref),
+        ]);
+        self.options.push(element.options.clone());
+        self.channels.push(element.channel);
+        self.names.push(element.name());
+    }
+
+    /// Appends the Newton stamps of every JFET to the flat buffers: one
+    /// evaluation per device (the Shichman-Hodges channel plus the gate
+    /// junction diodes).
+    pub(crate) fn nonlinear_stamps(
+        &self,
+        x_vec: &[Numeric],
+        vt: Numeric,
+        previous: &[Numeric],
+        triplets: &mut Vec<(usize, usize, Numeric)>,
+        pairs: &mut Vec<(usize, Numeric)>,
+    ) {
+        self.nodes
+            .iter()
+            .zip(&self.options)
+            .zip(&self.channels)
+            .for_each(|((&nodes, options), &channel)| {
+                // (drain, gate, source) variable indices.
+                let terminals = nodes.map(|node| node.map(|n| n.get() as usize - 1));
+                let stamps = jfet_stamps(options, channel, terminals, x_vec, vt, previous);
+                triplets.extend_from_slice(stamps.0.as_slice());
+                pairs.extend_from_slice(stamps.1.as_slice());
+            });
+    }
+}
+
 /// The per-family device store (Phase 1: growing family by family).
 #[derive(Debug, Clone, Default)]
 pub struct Elements {
@@ -324,6 +385,8 @@ pub struct Elements {
     pub(crate) bjt0s: Bjt0Family,
     /// The Bjt1 (Gummel-Poon) family.
     pub(crate) bjt1s: Bjt1Family,
+    /// The JFET0 family.
+    pub(crate) jfets: Jfet0Family,
 }
 
 impl Elements {
@@ -347,6 +410,9 @@ impl Elements {
             }
             if let Element::Bjt1(bjt) = element {
                 store.bjt1s.push(bjt);
+            }
+            if let Element::Jfet0(jfet) = element {
+                store.jfets.push(jfet);
             }
         });
         store

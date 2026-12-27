@@ -334,6 +334,33 @@ structural there; D7 stands. Regression nets: full suite (1250 tests),
 vendor references 9/9, MOS corpus harness 8/9 (the pre-existing deviation
 only - bit-identical), clippy nursery + ci.py clean.
 
+### Phase 1, commit 6 - Jfet0 family (2026-12-27)
+
+`Jfet0Family` (`[NodeRef; 3]` = (drain, gate, source) + options + channel
+polarity + names) joins the store; the JFET evaluation moved into
+data-taking free functions (`models/jfet/jfet0/nonlinear.rs`:
+`evaluate`/`evaluate_at` over `is_cutoff`/`channel_current_with_conductances`/
+`gate_diode_current`/`gate_diode_conductance`, plus `triples_from`/
+`pairs_from`; `nonlinear_stamps_for` is the store entry; the bundle methods
+delegate). The channel polarity is a separate field on the bundle (not
+inside `JfetOptions`), so the family carries a `channels` vector beside
+the options. Like the BJTs, the JFET Newton stamps ignore the companion
+coefficients - the family API omits them. Three bundle delegates that only
+the tests use (`channel_current_with_conductances`, `gate_diode_current`,
+`gate_diode_conductance`) became `#[cfg(test)]` seams. Store tests pin
+stamp equivalence against the bundle path in DC and a transient regime
+(NJF with source on a node + PJF with grounded source).
+
+Measured (release): rd-ladder-1k **84.3 us** (-66.7% vs the 253.1 us
+baseline - D7 holds), Monte Carlo `...475` **29.1 us** (-69.3%),
+`jfet_amp.cir` 1.2 us (baseline 1.60), solve 67.4 / 649.3 us - unchanged.
+A noisy stretch mid-session inflated every reading ~15% (solve times
+included - the solver is untouched by this commit), so the quiet-machine
+medians above are the reference. Neither large deck carries a JFET, so
+the migration is structural there. Regression nets: full suite (1251
+tests), vendor references 9/9, MOS corpus harness 8/9 (the pre-existing
+deviation only - bit-identical), clippy nursery + ci.py clean.
+
 ## Phases
 
 ### Phase 0 - Baseline and sizing - DONE (2026-12-27)
