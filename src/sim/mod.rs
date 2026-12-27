@@ -399,8 +399,7 @@ impl<SO: Solver> Simulator<SO> {
     pub(crate) fn assemble_dc_into(&self, system: &mut LinearSystem) {
         self.assemble_constant_into(system);
         // The waveform sources stamp their DC value (time-variant pairs
-        // without a time) from the store; the reactive walk below skips
-        // them.
+        // without a time) from the store.
         let mut pairs = self.pair_scratch.borrow_mut();
         pairs.clear();
         self.store.vsource_sins.time_variant_pairs(None, &mut pairs);
@@ -419,9 +418,7 @@ impl<SO: Solver> Simulator<SO> {
             .time_variant_pairs(None, &mut pairs);
         system.stamp_b_entries(&pairs);
         drop(pairs);
-        // The standalone reactive families stamp their DC companion from
-        // the store; the walk below skips them (the coupled inductors and
-        // the integrator still stamp through it).
+        // The reactive families stamp their DC companion from the store.
         let dc = CompanionCoeffs::dc();
         let mut triplets = self.triplet_scratch.borrow_mut();
         let mut reactive_pairs = self.pair_scratch.borrow_mut();
@@ -433,15 +430,19 @@ impl<SO: Solver> Simulator<SO> {
         self.store
             .inductors
             .time_variant_stamps(&dc, &mut triplets, &mut reactive_pairs);
+        self.store
+            .coupled_inductors
+            .time_variant_stamps(&dc, &mut triplets, &mut reactive_pairs);
+        self.store
+            .integrators
+            .time_variant_triplets(&dc, &mut triplets);
         system.stamp_a_entries(&triplets);
         system.stamp_b_entries(&reactive_pairs);
         drop(triplets);
         drop(reactive_pairs);
-        self.reactive_elements()
-            .filter(|element| !store_waveform_family(element))
-            .filter(|element| !store_reactive_family(element))
-            .filter_map(|ele| ele.get_time_variant_stamps(None, &dc))
-            .for_each(|stamps| Self::stamp_stamps(system, &stamps));
+        // Every reactive variant stamps from the store above (the four
+        // element families and the six waveform sources); the element walk
+        // is gone with them.
     }
 
     /// Elements whose model has frequency/time-dependent stamps.
@@ -579,7 +580,7 @@ impl<SO: Solver> Simulator<SO> {
         system: &mut LinearSystem,
     ) {
         // The waveform sources stamp their time-variant pairs from the
-        // store; the reactive walk below skips them.
+        // store.
         let mut pairs = self.pair_scratch.borrow_mut();
         pairs.clear();
         self.store
@@ -602,8 +603,8 @@ impl<SO: Solver> Simulator<SO> {
             .time_variant_pairs(Some(time), &mut pairs);
         system.stamp_b_entries(&pairs);
         drop(pairs);
-        // The standalone reactive families stamp their time-variant
-        // companion from the store; the walk below skips them.
+        // The reactive families stamp their time-variant companion from
+        // the store.
         let mut triplets = self.triplet_scratch.borrow_mut();
         let mut reactive_pairs = self.pair_scratch.borrow_mut();
         triplets.clear();
@@ -614,15 +615,20 @@ impl<SO: Solver> Simulator<SO> {
         self.store
             .inductors
             .time_variant_stamps(coeffs, &mut triplets, &mut reactive_pairs);
+        self.store.coupled_inductors.time_variant_stamps(
+            coeffs,
+            &mut triplets,
+            &mut reactive_pairs,
+        );
+        self.store
+            .integrators
+            .time_variant_triplets(coeffs, &mut triplets);
         system.stamp_a_entries(&triplets);
         system.stamp_b_entries(&reactive_pairs);
         drop(triplets);
         drop(reactive_pairs);
-        self.reactive_elements()
-            .filter(|element| !store_waveform_family(element))
-            .filter(|element| !store_reactive_family(element))
-            .filter_map(|ele| ele.get_time_variant_stamps(Some(time), coeffs))
-            .for_each(|stamps| Self::stamp_stamps(system, &stamps));
+        // Every reactive variant stamps from the store above; the element
+        // walk is gone with them.
     }
 
     /// Assemble the frequency-independent AC system into `system`.
@@ -966,7 +972,11 @@ impl<SO: Solver> Simulator<SO> {
             coupled_values.insert(ind.name.clone(), (i, v));
         });
 
-        // Update coupled elements.
+        // Update coupled elements. The dual write keeps the bundle and the
+        // store state in sync - the device counter mirrors the store
+        // family's deck order.
+        let coupled_inductors = &mut self.store.coupled_inductors;
+        let mut device = 0;
         self.elements.iter_mut().for_each(|element| {
             let Element::CoupledInductors(coupled) = element else {
                 return;
@@ -981,10 +991,13 @@ impl<SO: Solver> Simulator<SO> {
             );
             if let (Some(v1), Some(v2)) = voltages {
                 coupled.update_previous_voltages(v1, v2);
+                coupled_inductors.update_state_voltages(device, v1, v2);
             }
             if let (Some(i1), Some(i2)) = currents {
                 coupled.update_previous_currents(i1, i2);
+                coupled_inductors.update_state_currents(device, i1, i2);
             }
+            device += 1;
         });
     }
 }
@@ -1129,29 +1142,6 @@ const fn store_constant_family(element: &Element) -> bool {
             | Element::CCCS(_)
             | Element::CCVS(_)
     )
-}
-
-/// The waveform source families whose time-variant pairs come from the
-/// device store - skipped in the reactive walks of `assemble_dc_into` and
-/// `stamp_time_variant`.
-const fn store_waveform_family(element: &Element) -> bool {
-    matches!(
-        element,
-        Element::VSourceSin(_)
-            | Element::VSourceStep(_)
-            | Element::VSourcePulse(_)
-            | Element::ISourceSin(_)
-            | Element::ISourceStep(_)
-            | Element::ISourcePulse(_)
-    )
-}
-
-/// The standalone reactive element families whose time-variant companion
-/// stamps come from the device store - skipped in the reactive walks of
-/// `assemble_dc_into` and `stamp_time_variant`. The coupled inductors and
-/// the integrator are not yet migrated.
-const fn store_reactive_family(element: &Element) -> bool {
-    matches!(element, Element::Capacitor(_) | Element::Inductor(_))
 }
 
 /// Small-signal parameters extracted from nonlinear devices

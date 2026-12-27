@@ -4,7 +4,9 @@ use std::sync::Arc;
 
 use crate::models::bjt::{Bjt1Bundle, Bjt1Options, TransistorType};
 use crate::models::switch::{CswBundle, SwitchOptions};
-use crate::models::{Element, Elements, GainBundle, SummerBundle, Unit, Variable};
+use crate::models::{
+    Element, Elements, GainBundle, IntegratorBundle, SummerBundle, Unit, Variable,
+};
 use crate::sim::integration::CompanionCoeffs;
 use crate::sim::options::IntegrationMethodEnum;
 use crate::spot::Numeric;
@@ -1602,4 +1604,136 @@ L2 1 2 10u
         assert_eq!(triplets, expected_triplets, "store vs bundle triplets");
         assert_eq!(pairs, expected_pairs, "store vs bundle pairs");
     });
+}
+
+/// Coupled Inductors Store Stamps Match The Bundle Stamps
+///
+/// **Given** a deck whose K element is completed by the coupled-inductor
+/// setup (the preparation step), with both states advanced identically
+/// **When** the family and the bundle each emit their time-variant
+/// companion stamps, in DC and in a transient regime
+/// **Then** the entries are exactly equal.
+///
+/// **Characterization**
+/// - Pins the store's stamp semantics against the original bundle path and
+///   the dual-write state update parity (both histories, both previous
+///   voltages), for both coefficient regimes.
+///
+/// Tags: [contract,models]
+#[test]
+fn coupled_inductors_store_stamps_match_bundle_stamps() {
+    let deck = "\
+V1 1 0 5
+R1 1 2 1k
+L1 2 0 1u
+L2 3 0 1u
+K1 L1 L2 0.5
+.op
+";
+    let mut simulation =
+        crate::frontends::spice::SpiceFrontend::parse_spice_code_at(deck, "").expect("parse");
+    // The K element is completed during preparation (node indices,
+    // inductance values, mutual inductance) - mirror that step.
+    let errors = Element::setup_coupled_inductors(&mut simulation.elements);
+    assert!(
+        errors.is_empty(),
+        "the K element sets up cleanly: {errors:?}"
+    );
+    let mut store = Elements::from_elements(&simulation.elements);
+
+    // Advance both states identically (the dual-write update parity).
+    let mut device = 0;
+    simulation.elements.iter_mut().for_each(|element| {
+        if let Element::CoupledInductors(coupled) = element {
+            coupled.update_previous_voltages(0.75, 0.25);
+            coupled.update_previous_currents(0.5, 0.1);
+            store
+                .coupled_inductors
+                .update_state_voltages(device, 0.75, 0.25);
+            store
+                .coupled_inductors
+                .update_state_currents(device, 0.5, 0.1);
+            device += 1;
+        }
+    });
+
+    let regimes = [
+        CompanionCoeffs::dc(),
+        CompanionCoeffs::for_method(&IntegrationMethodEnum::BackwardEuler, 1e-6),
+    ];
+    regimes.iter().for_each(|coeffs| {
+        let mut triplets = Vec::new();
+        let mut pairs = Vec::new();
+        store
+            .coupled_inductors
+            .time_variant_stamps(coeffs, &mut triplets, &mut pairs);
+
+        let mut expected_triplets = Vec::new();
+        let mut expected_pairs = Vec::new();
+        simulation.elements.iter().for_each(|element| {
+            if let Element::CoupledInductors(coupled) = element {
+                let triple = coupled.get_time_variant_triples(coeffs);
+                let pair = coupled.get_pairs(coeffs);
+                expected_triplets.extend_from_slice(triple.as_slice());
+                expected_pairs.extend_from_slice(pair.as_slice());
+            }
+        });
+        assert!(
+            !expected_triplets.is_empty(),
+            "the coupled pair stamps in both regimes"
+        );
+        assert_eq!(triplets, expected_triplets, "store vs bundle triplets");
+        assert_eq!(pairs, expected_pairs, "store vs bundle pairs");
+    });
+}
+
+/// Integrator Store Stamps Match The Bundle Stamps
+///
+/// **Given** a hand-built integrator (it arrives via the serde/network
+/// path - the grammar has no integrator rule)
+/// **When** the family and the bundle each emit their time-variant stamps
+/// **Then** DC is empty for both and the transient BDF companion is equal.
+///
+/// **Characterization**
+/// - Pins the store's stamp semantics against the original bundle path;
+///   the integrator's `pairs` are not part of the production time-variant
+///   dispatch, so the family serves triplets only.
+///
+/// Tags: [contract,models]
+#[test]
+fn integrator_store_stamps_match_bundle_stamps() {
+    let integrator = IntegratorBundle::new(
+        Arc::from("E1"),
+        Some(Variable::new(Arc::from("in"), Unit::Volt, 0)),
+        Some(Variable::new(Arc::from("out"), Unit::Volt, 1)),
+        2.5,
+        0.0,
+    );
+    let elements = vec![Element::Integrator(integrator)];
+    let store = Elements::from_elements(&elements);
+
+    // DC: the integrator stamps nothing.
+    let mut dc_triplets = Vec::new();
+    store
+        .integrators
+        .time_variant_triplets(&CompanionCoeffs::dc(), &mut dc_triplets);
+    assert!(dc_triplets.is_empty(), "the integrator is open in DC");
+
+    // Transient: the BDF companion stamps.
+    let coeffs = CompanionCoeffs::for_method(&IntegrationMethodEnum::BackwardEuler, 1e-6);
+    let mut triplets = Vec::new();
+    store
+        .integrators
+        .time_variant_triplets(&coeffs, &mut triplets);
+    let mut expected_triplets = Vec::new();
+    elements.iter().for_each(|element| {
+        if let Element::Integrator(integrator) = element {
+            expected_triplets.extend_from_slice(integrator.triples(&coeffs).as_slice());
+        }
+    });
+    assert!(
+        !expected_triplets.is_empty(),
+        "the integrator stamps in tran"
+    );
+    assert_eq!(triplets, expected_triplets, "store vs bundle triplets");
 }

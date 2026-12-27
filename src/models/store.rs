@@ -27,11 +27,15 @@ use crate::models::controlled_sources::cccs::constant::cccs_triples;
 use crate::models::controlled_sources::ccvs::constant::ccvs_triples;
 use crate::models::controlled_sources::vccs::constant::vccs_triples;
 use crate::models::controlled_sources::vcvrs::constant::vcvs_triples;
+use crate::models::coupled_inductors::reactive::coupled_history_currents;
+use crate::models::coupled_inductors::reactive::coupled_history_pairs;
+use crate::models::coupled_inductors::reactive::coupled_stamp_entries;
 use crate::models::diode::DiodeOptions;
 use crate::models::diode::nonlinear::nonlinear_stamps_for as diode_nonlinear_stamps;
 use crate::models::gain::constant::gain_triples;
 use crate::models::inductor::reactive::inductor_pairs;
 use crate::models::inductor::reactive::inductor_triples;
+use crate::models::integrator::reactive::integrator_triples;
 use crate::models::isource_pulse::reactive::pulse_current_value;
 use crate::models::isource_sine::reactive::sine_current_value;
 use crate::models::isource_step::reactive::step_current_value;
@@ -1388,6 +1392,148 @@ impl InductorFamily {
     }
 }
 
+/// The coupled inductor family: the four node indices
+/// `(node0_idx1, node1_idx1, node0_idx2, node1_idx2)`, the packed
+/// inductances `(l1, l2, mutual)`, the name and the per-timestep state per
+/// K element, in deck order. Serves the time-variant companion stamps; the
+/// AC admittance stays on the element vector (adapter era). The state is
+/// mutable: the transient loop writes it (dual-write with the bundle), the
+/// stamp path reads it. The previous currents are not stored - the BDF
+/// histories carry them and no stamp reads the bundle's copies.
+#[derive(Debug, Clone, Default)]
+pub struct CoupledInductorsFamily {
+    /// `(node0_idx1, node1_idx1, node0_idx2, node1_idx2)` per element.
+    nodes: Vec<[NodeRef; 4]>,
+    /// `(l1, l2, mutual)` per element.
+    inductances: Vec<[Numeric; 3]>,
+    /// Element names (cold metadata).
+    names: Vec<Arc<str>>,
+    /// Voltage across branch 1 at the previous step.
+    previous_voltage1: Vec<Numeric>,
+    /// Voltage across branch 2 at the previous step.
+    previous_voltage2: Vec<Numeric>,
+    /// BDF current history of branch 1 per element.
+    current_history1: Vec<Vec<Numeric>>,
+    /// BDF current history of branch 2 per element.
+    current_history2: Vec<Vec<Numeric>>,
+}
+
+impl CoupledInductorsFamily {
+    /// Appends one K element from its bundle, copying its current state.
+    fn push(&mut self, element: &crate::models::CoupledInductorsBundle) {
+        self.nodes
+            .push(element.node_indices().map(|idx| idx.map(node_ref)));
+        self.inductances.push(element.inductances());
+        self.names.push(element.name());
+        let (v1, v2) = element.previous_voltages();
+        self.previous_voltage1.push(v1);
+        self.previous_voltage2.push(v2);
+        self.current_history1
+            .push(element.current_history1().to_vec());
+        self.current_history2
+            .push(element.current_history2().to_vec());
+    }
+
+    /// Records the previous terminal voltages at `device` - the dual-write
+    /// twin of the bundle's `update_previous_voltages`.
+    pub(crate) fn update_state_voltages(
+        &mut self,
+        device: usize,
+        voltage1: Numeric,
+        voltage2: Numeric,
+    ) {
+        self.previous_voltage1[device] = voltage1;
+        self.previous_voltage2[device] = voltage2;
+    }
+
+    /// Records the branch currents at `device` for the next timestep - the
+    /// dual-write twin of the bundle's `update_previous_currents` (the
+    /// bundle's previous-current copies are not mirrored; the histories
+    /// carry them).
+    pub(crate) fn update_state_currents(
+        &mut self,
+        device: usize,
+        current1: Numeric,
+        current2: Numeric,
+    ) {
+        self.current_history1[device].insert(0, current1);
+        self.current_history1[device].truncate(COMPANION_MAX_ORDER);
+        self.current_history2[device].insert(0, current2);
+        self.current_history2[device].truncate(COMPANION_MAX_ORDER);
+    }
+
+    /// Appends the time-variant companion stamps of every K element to the
+    /// flat buffers: one evaluation per device at the given coefficients.
+    pub(crate) fn time_variant_stamps(
+        &self,
+        coeffs: &CompanionCoeffs,
+        triplets: &mut Vec<(usize, usize, Numeric)>,
+        pairs: &mut Vec<(usize, Numeric)>,
+    ) {
+        self.nodes
+            .iter()
+            .zip(&self.inductances)
+            .zip(&self.previous_voltage1)
+            .zip(&self.previous_voltage2)
+            .zip(&self.current_history1)
+            .zip(&self.current_history2)
+            .for_each(|item| {
+                let (((((nodes, inductances), &v1), &v2), h1), h2) = item;
+                // (node0_idx1, node1_idx1, node0_idx2, node1_idx2).
+                let idxs = nodes.map(|node| node.map(|n| n.get() as usize - 1));
+                let (i1, i2) = coupled_history_currents(*inductances, h1, h2, v1, v2, coeffs);
+                let entries = coupled_stamp_entries(idxs, *inductances, coeffs);
+                triplets.extend_from_slice(entries.as_slice());
+                let history = coupled_history_pairs(idxs, i1, i2);
+                pairs.extend_from_slice(history.as_slice());
+            });
+    }
+}
+
+/// The integrator family: `(input, output)`, the gain and the name per
+/// block, in deck order. Serves the BDF companion triplets; the
+/// integrator's `pairs` (the history right-hand side) is not part of the
+/// production time-variant dispatch and stays on the bundle. The stamps
+/// are state-free - the family carries no mutable state (the bundle's
+/// state is a test-only surface the production loop never updates).
+#[derive(Debug, Clone, Default)]
+pub struct IntegratorFamily {
+    /// `(input, output)` per block.
+    nodes: Vec<[NodeRef; 2]>,
+    /// Integration gain per block.
+    gains: Vec<Numeric>,
+    /// Element names (cold metadata).
+    names: Vec<Arc<str>>,
+}
+
+impl IntegratorFamily {
+    /// Appends one block from its bundle.
+    fn push(&mut self, element: &crate::models::IntegratorBundle) {
+        self.nodes.push([
+            element.input_idx().map(node_ref),
+            element.output_idx().map(node_ref),
+        ]);
+        self.gains.push(element.gain());
+        self.names.push(element.name());
+    }
+
+    /// Appends the BDF companion triplets of every block to `out`.
+    pub(crate) fn time_variant_triplets(
+        &self,
+        coeffs: &CompanionCoeffs,
+        out: &mut Vec<(usize, usize, Numeric)>,
+    ) {
+        self.nodes
+            .iter()
+            .zip(&self.gains)
+            .for_each(|(&nodes, &gain)| {
+                let [input, output] = nodes.map(|node| node.map(|n| n.get() as usize - 1));
+                let triplets = integrator_triples(input, output, gain, coeffs);
+                out.extend_from_slice(triplets.as_slice());
+            });
+    }
+}
+
 /// The per-family device store (Phase 1: growing family by family).
 #[derive(Debug, Clone, Default)]
 pub struct Elements {
@@ -1439,6 +1585,10 @@ pub struct Elements {
     pub(crate) capacitors: CapacitorFamily,
     /// The inductor family (the per-timestep state lives here).
     pub(crate) inductors: InductorFamily,
+    /// The coupled inductor family (the per-timestep state lives here).
+    pub(crate) coupled_inductors: CoupledInductorsFamily,
+    /// The integrator family (state-free stamps).
+    pub(crate) integrators: IntegratorFamily,
 }
 
 impl Elements {
@@ -1519,6 +1669,12 @@ impl Elements {
             }
             if let Element::Inductor(inductor) = element {
                 store.inductors.push(inductor);
+            }
+            if let Element::CoupledInductors(coupled) = element {
+                store.coupled_inductors.push(coupled);
+            }
+            if let Element::Integrator(integrator) = element {
+                store.integrators.push(integrator);
             }
         });
         store

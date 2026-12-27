@@ -294,8 +294,20 @@ accessors, defaults and serde do not count).
 Only the open items; landed behaviour is in `changelog.md`.
 
 - **Resistor**: none.
-- **Capacitor / Inductor / CoupledInductors / Integrator**: none - reactive
-  companions complete.
+- **Capacitor / Inductor / CoupledInductors**: none - reactive companions
+  complete.
+- **Integrator**: its `pairs` (the BDF history right-hand side,
+  `integrator::reactive::IntegratorBundle::pairs`) is never dispatched -
+  `Element::get_time_variant_pairs` has no integrator arm, so the
+  production time loop stamps the companion left-hand side
+  (`output[n] - (dt/a0)*gain*input[n]`) without the history term and the
+  block never actually integrates. Pre-existing, unreachable in practice:
+  the grammar has no integrator rule (serde/network only). The AoS->SoA
+  Phase 2 store migration preserved the gap exactly (the
+  `IntegratorFamily` serves triplets only). Fix by wiring the history
+  right-hand side into the time-variant dispatch (bundle `pairs` plus the
+  `update_previous_output` call the production loop never makes) or by
+  deleting the dead surface.
 - **Voltage/current sources**: none - the STEP/PULSE fields accept SI
   suffixes on every source kind and the I-source STEP/PULSE/SIN grammar
   rules landed (2026-12-26).
@@ -604,6 +616,12 @@ Further relocated markers (2026-12-15):
   per-timestep state that blocks a Phase 1 store migration; mapping and
   sizes in `docs/notes/aos-soa-goal-plan-2026-12-27.md`, commit 8 section)
   moves exactly this state into the device store.
+  Update 2026-12-27 (Phase 2): the state-ownership half has landed - the
+  VSource, Capacitor, Inductor and CoupledInductors families carry their
+  per-timestep state in `Elements` with dual-write update paths (the
+  Integrator's state is frozen in production, preserved as-is). What stays
+  open in this item: the previous junction voltages for `pnjlim` and the AC
+  small-signal parameter extraction - the Newton-side half of the idea.
 - [x] **JFET amp does not converge from a consistent initial guess** - FIXED
   (2026-12-18): the JFET channel stamps were inconsistent with their own
   residual (g_m off-diagonal sign, companion missing g_m*v_gs, gate-drain

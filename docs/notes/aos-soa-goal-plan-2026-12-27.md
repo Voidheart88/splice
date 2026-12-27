@@ -646,6 +646,54 @@ state between a K element and its owned inductors) and Integrator (whose
 state the production loop never updates - preserved as-is), then the
 frontend migration.
 
+### Phase 2, commit 2b - CoupledInductors + Integrator; the stamp dispatch is fully replaced (2026-12-27)
+
+The deferral's second half - and the milestone: **every stamp path
+(constant, Newton, time-variant) now stamps from the store for every
+family**. The stamping enum dispatch is completely replaced (Phase 1's
+original intent); the `Vec<Element>` walks survive only for the AC paths
+(complex stamps, adapter era), the stamp-pattern paths and the dual-write
+update paths.
+
+`CoupledInductorsFamily` carries the four node indices, the packed
+inductances `(l1, l2, mutual)`, names and the state (previous voltages x2,
+BDF histories x2). The previous currents are not stored - the histories
+carry them and no stamp reads the bundle's copies (the capacitor
+`previous_voltage` decision mirrored). `IntegratorFamily` carries
+`(input, output)` + gain + names and **no state**: its BDF triplets are
+state-free, and the bundle's `pairs` (the history right-hand side) is not
+part of the production time-variant dispatch - a pre-existing gap recorded
+in `docs/todo.md`; the migration preserves it exactly (the family serves
+triplets only).
+
+Free stamp functions: `coupled_conductances`/`coupled_history_currents`/
+`coupled_stamp_entries`/`coupled_history_pairs` and `integrator_triples`;
+the bundle methods delegate (the AC path keeps its `determinant`). The
+coupled dual-write sits in `update_inductor_currents` (device counter =
+the K-element ordinal). The bundle gained the `node_indices`/`inductances`/
+`previous_voltages`/`current_history1`/`current_history2` accessors for the
+store push.
+
+**The two now-empty reactive walks are removed** (`assemble_dc_into`,
+`stamp_time_variant`) together with their predicates - all ten
+`LinearReactive` variants stamp from the store. `reactive_elements()`
+survives for the AC reactive walk.
+
+Store tests: coupled equivalence (deck + `setup_coupled_inductors`
+mirroring preparation + state parity + DC/transient) and integrator
+equivalence (hand-built - the grammar has no integrator rule).
+
+Measured (release, 3 runs): rd-ladder-1k median **90.5 us** (86.3-92.6;
+the solve times inflated with it - 77.8-80.3 vs the 67.5 band - machine
+state, not code: neither large deck carries a coupled pair or an
+integrator), mc475 median **30.0 us** - D7 holds with wide margin.
+Regression nets: full suite (1271 tests), vendor references 9/9 (current
+binary, rebuilt first), MOS corpus harness 8/9 (the pre-existing deviation
+only - bit-identical), clippy nursery + ci.py clean.
+
+**Next**: the frontend migration to `Elements` (spice first) - the last
+Phase 2 structural step before the adapter/`Vec<Element>` deletion.
+
 ## Phases
 
 ### Phase 0 - Baseline and sizing - DONE (2026-12-27)

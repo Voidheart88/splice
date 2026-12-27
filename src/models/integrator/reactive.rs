@@ -2,11 +2,41 @@
 //!
 //! The integrator is [`ModelKind::LinearReactive`](crate::models::ModelKind):
 //! its stamps depend on the integration coefficients or the frequency.
+//!
+//! The BDF companion stamp is data-taking: the free function below works on
+//! the terminal indices, the gain and the coefficients, the device store
+//! calls it per integrator; the [`IntegratorBundle`] method delegates to
+//! it. The integrator's `pairs` (the history right-hand side) is not part
+//! of the production time-variant dispatch - the bundle keeps it for its
+//! own tests.
 
 use super::IntegratorBundle;
 use crate::models::*;
 use crate::sim::integration::CompanionCoeffs;
 use crate::spot::*;
+
+/// The integrator's BDF companion stamp: `output[n] - (Δt/a0)·gain·input[n]`
+/// with the output row's diagonal one. Nothing in DC, nothing without both
+/// terminals.
+pub fn integrator_triples(
+    input: Option<usize>,
+    output: Option<usize>,
+    gain: Numeric,
+    coeffs: &CompanionCoeffs,
+) -> Triples<Numeric, 4> {
+    if coeffs.is_dc() {
+        return Triples::new(&[]);
+    }
+    let (Some(input_idx), Some(output_idx)) = (input, output) else {
+        return Triples::new(&[]);
+    };
+
+    // output[n] - (dt/a0) * gain * input[n] = history
+    Triples::new(&[
+        (output_idx, output_idx, Numeric::one()),
+        (output_idx, input_idx, -coeffs.dt() / coeffs.a0() * gain),
+    ])
+}
 
 impl IntegratorBundle {
     /// Returns the indices for the triples in matrix A.
@@ -29,22 +59,7 @@ impl IntegratorBundle {
     /// [`output_idx`, `output_idx`] = 1
     /// [`output_idx`, `input_idx`] = -(Δt/a0)·gain
     pub fn triples(&self, coeffs: &CompanionCoeffs) -> Triples<Numeric, 4> {
-        if coeffs.is_dc() {
-            return Triples::new(&[]);
-        }
-        let (Some(input_idx), Some(output_idx)) = (self.input_idx(), self.output_idx()) else {
-            return Triples::new(&[]);
-        };
-
-        // output[n] - (dt/a0) * gain * input[n] = history
-        Triples::new(&[
-            (output_idx, output_idx, Numeric::one()),
-            (
-                output_idx,
-                input_idx,
-                -coeffs.dt() / coeffs.a0() * self.gain,
-            ),
-        ])
+        integrator_triples(self.input_idx(), self.output_idx(), self.gain, coeffs)
     }
 
     /// Returns the pairs representing the vector b (RHS) for the integrator.
