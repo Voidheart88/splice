@@ -390,6 +390,55 @@ full suite (1253 tests), vendor references 9/9, MOS corpus harness 8/9
 (the pre-existing deviation only - bit-identical), clippy nursery + ci.py
 clean.
 
+### Phase 1, commit 8 - reactive families: mapping and deferral decision (2026-12-27)
+
+The four reactive element families (Capacitor, Inductor, CoupledInductors,
+Integrator - all `ModelKind::LinearReactive`) are mapped and **deferred to
+Phase 2**. No code change: the migration is blocked by an architectural
+conflict, and forcing it would build machinery twice.
+
+**Stamp paths** (none of them in `stamp_nonlinear` - the Newton hot loop
+never touches them):
+
+| Analysis | Path | Coefficients |
+|---|---|---|
+| DC/OP | `assemble_dc_into` -> `reactive_elements()` -> `get_time_variant_stamps(None, dc)` | `CompanionCoeffs::dc()` |
+| TRAN | `stamp_time_variant(coeffs, time, system)` -> `get_time_variant_stamps(Some(time), coeffs)` | per timestep |
+| AC | `stamp_ac_reactive(freq)` -> `get_ac_reactive_triples(freq)` | complex - stays on the element vector (adapter era) |
+
+Both real-time paths stamp **once per timestep** (base assembly), not per
+Newton iteration - the D7 loop does not touch them, so deferral has zero
+benchmark impact.
+
+**The blocker - mutable per-timestep state on every bundle** (sizes from
+a throwaway `size_of` probe):
+
+| Bundle | Size | Mutable state (written during TRAN) |
+|---|---|---|
+| `CapacitorBundle` | 128 B | `previous_voltage`, `previous_current`, `voltage_history: Vec<Numeric>` (`update_state`: insert-front + truncate per step) |
+| `InductorBundle` | 136 B | `previous_current`, `previous_voltage`, `current_history: Vec<Numeric>` (`update_previous_current`) + `coupled` flag |
+| `IntegratorBundle` | 136 B | `previous_output`, `previous_input`, `output_history: Vec<Numeric>`, `initial_condition` (`update_previous_output(x_vec)` reads the solution) |
+| `CoupledInductorsBundle` | 224 B | previous currents/voltages x2, two history vectors (`update_previous_currents`/`update_previous_voltages`) |
+
+This violates the adapter-era invariant ("the store is built once in
+`Simulator::try_from` and never synced"): a store copy of the histories
+would go stale every timestep. Migration therefore requires moving state
+ownership into the store - the deferred "DeviceState for iteration memory"
+todo, whose precondition (the pnjlim implementation) landed 2026-12-21 -
+and Phase 2 (deleting `Vec<Element>`) forces that same decision anyway.
+A Phase 1 sync path would build the machinery twice; the constraint
+"bundle-touching model work frozen until Phase 2 lands" points the same
+way. The reactive bundles are also the smallest of all families
+(128-224 B vs 312-616 for the semiconductors) - the lowest per-element
+cache cost there is.
+
+**Remaining migratable groups** (next commits, stateless - they satisfy
+the invariant): the six waveform sources (`VSourceSin/Step/Pulse`,
+`ISourceSin/Step/Pulse` - `VSourceSinBundle` is 160 B of immutable
+parameters, `pairs(time)` is a pure function; they contribute time-variant
+pairs plus the constant DC offset) and the `ModelKind::Linear` sources and
+controlled sources (constant stamps only, via the constant path).
+
 ## Phases
 
 ### Phase 0 - Baseline and sizing - DONE (2026-12-27)

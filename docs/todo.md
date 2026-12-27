@@ -597,6 +597,13 @@ Further relocated markers (2026-12-15):
   Models stay functions of `(x, &mut state)`. Only worth it together with an
   actual `pnjlim` implementation; the signature ripples through every device
   model and its call sites.
+  Update 2026-12-27: the pnjlim precondition has landed (2026-12-21). The
+  state-ownership half is now concrete: the AoS->SoA Phase 2 migration of
+  the reactive families (Capacitor/Inductor/CoupledInductors/Integrator -
+  their BDF history vectors and previous-value fields are the mutable
+  per-timestep state that blocks a Phase 1 store migration; mapping and
+  sizes in `docs/notes/aos-soa-goal-plan-2026-12-27.md`, commit 8 section)
+  moves exactly this state into the device store.
 - [x] **JFET amp does not converge from a consistent initial guess** - FIXED
   (2026-12-18): the JFET channel stamps were inconsistent with their own
   residual (g_m off-diagonal sign, companion missing g_m*v_gs, gate-drain
