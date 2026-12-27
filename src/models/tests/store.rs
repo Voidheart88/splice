@@ -3,6 +3,7 @@
 use std::sync::Arc;
 
 use crate::models::bjt::{Bjt1Bundle, Bjt1Options, TransistorType};
+use crate::models::switch::{CswBundle, SwitchOptions};
 use crate::models::{Element, Elements, Unit, Variable};
 use crate::sim::integration::CompanionCoeffs;
 use crate::sim::options::IntegrationMethodEnum;
@@ -50,10 +51,10 @@ R2 2 0 2k
 /// Store Collection Picks Only The Migrated Families
 ///
 /// **Given** a mixed element slice (resistors, a diode, a MOSFET, a BJT, a
-/// JFET, a source)
+/// JFET, two switches, a source)
 /// **When** the store is collected from it
-/// **Then** the migrated families (resistors, diodes, MOSFETs, BJTs, JFETs)
-/// enter their family arrays in deck order; the source stays out.
+/// **Then** the migrated families (resistors, diodes, MOSFETs, BJTs, JFETs,
+/// switches) enter their family arrays in deck order; the source stays out.
 ///
 /// Tags: [contract,models]
 #[test]
@@ -66,10 +67,14 @@ D1 2 0 DMOD
 M1 2 1 0 0 MMOD
 Q1 2 1 0 QMOD
 J1 2 1 0 JMOD
+S1 2 0 1 0 SMOD
+W1 2 0 V1 WMOD
 .model DMOD D (is=1e-14 n=1)
 .model MMOD NMOS (level=1 vto=1 kp=1m)
 .model QMOD NPN (bf=100 is=1e-16)
 .model JMOD NJF (beta=1e-3 vto=-2)
+.model SMOD SW (ron=1 roff=1meg vt=1)
+.model WMOD SW (ron=1 roff=1meg it=0.1)
 .op
 ";
     let simulation =
@@ -166,6 +171,28 @@ J1 2 1 0 JMOD
         "the single JFET enters the JFET family"
     );
     assert_eq!(jfet_pairs.len(), 2);
+
+    // Both switch kinds also migrate: one device each, node2 grounded, so
+    // one diagonal triplet and one zero pair apiece.
+    let mut sw_triplets = Vec::new();
+    let mut sw_pairs = Vec::new();
+    store
+        .sws
+        .nonlinear_stamps(&x_vec, &mut sw_triplets, &mut sw_pairs);
+    assert_eq!(sw_triplets.len(), 1, "the single Sw enters the Sw family");
+    assert_eq!(sw_pairs.len(), 1);
+
+    let mut csw_triplets = Vec::new();
+    let mut csw_pairs = Vec::new();
+    store
+        .csws
+        .nonlinear_stamps(&x_vec, &mut csw_triplets, &mut csw_pairs);
+    assert_eq!(
+        csw_triplets.len(),
+        1,
+        "the single Csw enters the Csw family"
+    );
+    assert_eq!(csw_pairs.len(), 1);
 }
 
 /// Diode Store Stamps Match The Bundle Stamps
@@ -528,6 +555,158 @@ J2 d g 0 JMOD2
         assert!(
             !expected_triplets.is_empty(),
             "the JFETs stamp in both regimes"
+        );
+        assert_eq!(triplets, expected_triplets, "store vs bundle triplets");
+        assert_eq!(pairs, expected_pairs, "store vs bundle pairs");
+    });
+}
+
+/// Sw Store Stamps Match The Bundle Stamps
+///
+/// **Given** a deck with voltage-controlled switches in different
+/// connection states (both nodes on nodes, node2 grounded) and with and
+/// without hysteresis, collected into the store
+/// **When** the family and the bundles each emit their nonlinear stamps, in
+/// DC and in a transient regime
+/// **Then** the entries are exactly equal, concatenated in family order.
+///
+/// **Characterization**
+/// - Pins the store's stamp semantics against the original bundle path:
+///   same entries, same per-element order, for both coefficient regimes
+///   (the switch stamps ignore the companion coefficients, so both regimes
+///   agree - the equivalence still pins the store wiring).
+///   The distinct node voltages catch any NodeRef index round-trip error.
+///
+/// Tags: [contract,models]
+#[test]
+fn sw_store_stamps_match_bundle_stamps() {
+    let deck = "\
+V1 1 0 5
+V2 ctrl 0 3
+S1 1 2 ctrl 0 SMOD
+S2 2 0 1 0 SMOD2
+.model SMOD SW (ron=1 roff=1meg vt=1 vh=0.5)
+.model SMOD2 SW (ron=10 roff=1meg vt=2)
+.op
+";
+    let simulation =
+        crate::frontends::spice::SpiceFrontend::parse_spice_code_at(deck, "").expect("parse");
+    // Nodes 1, 2, ctrl plus the V1/V2 branch currents.
+    assert_eq!(simulation.variables.len(), 5);
+    let store = Elements::from_elements(&simulation.elements);
+
+    // Distinct node voltages: any NodeRef index round-trip error changes the
+    // evaluated stamps.
+    let x_vec: Vec<Numeric> = (0..simulation.variables.len())
+        .map(|idx| 0.15f64.mul_add(idx as f64, 0.1))
+        .collect();
+    let previous: Vec<Numeric> = vec![0.0; simulation.variables.len()];
+    let regimes = [
+        CompanionCoeffs::dc(),
+        CompanionCoeffs::for_method(&IntegrationMethodEnum::BackwardEuler, 1e-6),
+    ];
+    regimes.iter().for_each(|coeffs| {
+        let mut triplets = Vec::new();
+        let mut pairs = Vec::new();
+        store
+            .sws
+            .nonlinear_stamps(&x_vec, &mut triplets, &mut pairs);
+
+        let mut expected_triplets = Vec::new();
+        let mut expected_pairs = Vec::new();
+        simulation.elements.iter().for_each(|element| {
+            if let Element::Sw(sw) = element {
+                let (triple, pair) = sw.nonlinear_stamps(&x_vec, coeffs, &previous);
+                expected_triplets.extend_from_slice(triple.as_slice());
+                expected_pairs.extend_from_slice(pair.as_slice());
+            }
+        });
+
+        assert!(
+            !expected_triplets.is_empty(),
+            "the switches stamp in both regimes"
+        );
+        assert_eq!(triplets, expected_triplets, "store vs bundle triplets");
+        assert_eq!(pairs, expected_pairs, "store vs bundle pairs");
+    });
+}
+
+/// Csw Store Stamps Match The Bundle Stamps
+///
+/// **Given** hand-built current-controlled switches with explicit control
+/// branch indices (the index is resolved during preparation, so the test
+/// sets it to pin the round-trip) and different conductance laws
+/// **When** the family and the bundles each emit their nonlinear stamps, in
+/// DC and in a transient regime
+/// **Then** the entries are exactly equal, concatenated in family order.
+///
+/// **Characterization**
+/// - Pins the store's stamp semantics against the original bundle path for
+///   the current-controlled switch, including the control-branch index
+///   round-trip. The distinct node voltages catch any NodeRef index
+///   round-trip error.
+///
+/// Tags: [contract,models]
+#[test]
+fn csw_store_stamps_match_bundle_stamps() {
+    let mut first = CswBundle::with_indices(
+        Arc::from("W1"),
+        Some(Variable::new(Arc::from("N1"), Unit::Volt, 0)),
+        Some(Variable::new(Arc::from("N2"), Unit::Volt, 1)),
+        Some(Arc::from("V1")),
+        Some(Arc::from("WMOD")),
+        SwitchOptions {
+            on_resistance: 1.0,
+            vt: 0.1,
+            vh: 0.05,
+            ..SwitchOptions::default()
+        },
+    );
+    first.set_control_branch(Some(2));
+    let mut second = CswBundle::with_indices(
+        Arc::from("W2"),
+        None,
+        Some(Variable::new(Arc::from("N3"), Unit::Volt, 3)),
+        Some(Arc::from("V1")),
+        Some(Arc::from("WMOD2")),
+        SwitchOptions {
+            on_resistance: 100.0,
+            vt: 0.5,
+            ..SwitchOptions::default()
+        },
+    );
+    second.set_control_branch(Some(2));
+    let elements = vec![Element::Csw(first), Element::Csw(second)];
+    let store = Elements::from_elements(&elements);
+
+    // Distinct node voltages: any NodeRef index round-trip error changes the
+    // evaluated stamps (the control branch reads entry 2).
+    let x_vec: Vec<Numeric> = (0..4).map(|idx| 0.15f64.mul_add(idx as f64, 0.1)).collect();
+    let previous: Vec<Numeric> = vec![0.0; 4];
+    let regimes = [
+        CompanionCoeffs::dc(),
+        CompanionCoeffs::for_method(&IntegrationMethodEnum::BackwardEuler, 1e-6),
+    ];
+    regimes.iter().for_each(|coeffs| {
+        let mut triplets = Vec::new();
+        let mut pairs = Vec::new();
+        store
+            .csws
+            .nonlinear_stamps(&x_vec, &mut triplets, &mut pairs);
+
+        let mut expected_triplets = Vec::new();
+        let mut expected_pairs = Vec::new();
+        elements.iter().for_each(|element| {
+            if let Element::Csw(csw) = element {
+                let (triple, pair) = csw.nonlinear_stamps(&x_vec, coeffs, &previous);
+                expected_triplets.extend_from_slice(triple.as_slice());
+                expected_pairs.extend_from_slice(pair.as_slice());
+            }
+        });
+
+        assert!(
+            !expected_triplets.is_empty(),
+            "the switches stamp in both regimes"
         );
         assert_eq!(triplets, expected_triplets, "store vs bundle triplets");
         assert_eq!(pairs, expected_pairs, "store vs bundle pairs");

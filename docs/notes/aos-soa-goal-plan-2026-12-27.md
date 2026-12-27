@@ -361,6 +361,35 @@ the migration is structural there. Regression nets: full suite (1251
 tests), vendor references 9/9, MOS corpus harness 8/9 (the pre-existing
 deviation only - bit-identical), clippy nursery + ci.py clean.
 
+### Phase 1, commit 7 - Sw/Csw switch families (2026-12-27)
+
+`SwFamily` (`[NodeRef; 4]` = (node1, node2, ctrl_p, ctrl_n)) and
+`CswFamily` (`[NodeRef; 3]` = (node1, node2, control_branch)) join the
+store; the switch evaluation moved into data-taking free functions
+(`models/switch/nonlinear.rs`: the shared `conductance` law (Sw and Csw
+have identical laws modulo voltage/current), `conductance_triples`,
+`zero_pairs`, `control_voltage`/`control_current`, `sw_nonlinear_stamps_for`
+/ `csw_nonlinear_stamps_for`; the bundle methods delegate). The switches
+are pure conductances: the family APIs take the solution vector alone -
+no thermal voltage, no companion coefficients, no previous iterate. The
+Csw control terminal is the resolved branch index of the controlling
+voltage source (set during preparation, before the store is built - the
+production order is verified by the suite); the store test hand-builds its
+bundles with explicit branch indices to pin that round-trip. Store tests
+pin stamp equivalence against the bundle path in DC and a transient
+regime (Sw with and without hysteresis, both connection states; Csw with
+hysteresis and sharp law).
+
+Measured (release, 6 runs): rd-ladder-1k **93.8 us** median (band
+81.6-96.1 with one 48.1 outlier - the machine was noisy this session;
+the previous commit's quiet-machine 82.7-84.3 us sits at the band's low
+end), Monte Carlo `...475` **32.0 us** median (28.3-35.1). The worst run
+is still 38% below the D7 threshold (151.9 us); neither large deck
+carries a switch, so the migration is structural there. Regression nets:
+full suite (1253 tests), vendor references 9/9, MOS corpus harness 8/9
+(the pre-existing deviation only - bit-identical), clippy nursery + ci.py
+clean.
+
 ## Phases
 
 ### Phase 0 - Baseline and sizing - DONE (2026-12-27)

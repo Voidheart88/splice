@@ -28,6 +28,9 @@ use crate::models::jfet::JfetOptions;
 use crate::models::jfet::jfet0::nonlinear::nonlinear_stamps_for as jfet_stamps;
 use crate::models::mosfet::mos0::Mos0Options;
 use crate::models::mosfet::mos0::nonlinear::nonlinear_stamps_for as mos_stamps;
+use crate::models::switch::SwitchOptions;
+use crate::models::switch::nonlinear::csw_nonlinear_stamps_for as csw_stamps;
+use crate::models::switch::nonlinear::sw_nonlinear_stamps_for as sw_stamps;
 use crate::sim::integration::CompanionCoeffs;
 use crate::spot::Numeric;
 
@@ -372,6 +375,106 @@ impl Jfet0Family {
     }
 }
 
+/// The voltage-controlled switch family: `(node1, node2, ctrl_p, ctrl_n)`,
+/// the model parameters and the name per device, in deck order. Serves the
+/// Newton hot path; the AC small-signal path stays on the element vector
+/// (adapter era) - it reads `ac_mode`, which the AC pass writes there. The
+/// switch is a pure conductance: the Newton stamps need neither the
+/// thermal voltage nor the companion coefficients, so the family evaluates
+/// with the solution vector alone.
+#[derive(Debug, Clone, Default)]
+pub struct SwFamily {
+    /// `(node1, node2, ctrl_p, ctrl_n)` per switch.
+    nodes: Vec<[NodeRef; 4]>,
+    /// Model parameters after model resolution - final at store build time.
+    options: Vec<SwitchOptions>,
+    /// Element names (cold metadata).
+    names: Vec<Arc<str>>,
+}
+
+impl SwFamily {
+    /// Appends one switch from its bundle.
+    fn push(&mut self, element: &crate::models::SwBundle) {
+        self.nodes.push([
+            element.n1_idx().map(node_ref),
+            element.n2_idx().map(node_ref),
+            element.cp_idx().map(node_ref),
+            element.cn_idx().map(node_ref),
+        ]);
+        self.options.push(element.options.clone());
+        self.names.push(element.name());
+    }
+
+    /// Appends the Newton stamps of every switch to the flat buffers: one
+    /// evaluation per device (the control-voltage conductance law).
+    pub(crate) fn nonlinear_stamps(
+        &self,
+        x_vec: &[Numeric],
+        triplets: &mut Vec<(usize, usize, Numeric)>,
+        pairs: &mut Vec<(usize, Numeric)>,
+    ) {
+        self.nodes
+            .iter()
+            .zip(&self.options)
+            .for_each(|(&nodes, options)| {
+                // (node1, node2, ctrl_p, ctrl_n) variable indices.
+                let [n1, n2, cp, cn] = nodes.map(|node| node.map(|n| n.get() as usize - 1));
+                let stamps = sw_stamps(options, [n1, n2], [cp, cn], x_vec);
+                triplets.extend_from_slice(stamps.0.as_slice());
+                pairs.extend_from_slice(stamps.1.as_slice());
+            });
+    }
+}
+
+/// The current-controlled switch family: `(node1, node2, control_branch)`,
+/// the model parameters and the name per device, in deck order. The
+/// control terminal is the resolved branch index of the controlling
+/// voltage source. Serves the Newton hot path; the AC small-signal path
+/// stays on the element vector (adapter era). Like Sw, the Newton stamps
+/// need neither the thermal voltage nor the companion coefficients.
+#[derive(Debug, Clone, Default)]
+pub struct CswFamily {
+    /// `(node1, node2, control_branch)` per switch.
+    nodes: Vec<[NodeRef; 3]>,
+    /// Model parameters after model resolution - final at store build time.
+    options: Vec<SwitchOptions>,
+    /// Element names (cold metadata).
+    names: Vec<Arc<str>>,
+}
+
+impl CswFamily {
+    /// Appends one switch from its bundle.
+    fn push(&mut self, element: &crate::models::CswBundle) {
+        self.nodes.push([
+            element.n1_idx().map(node_ref),
+            element.n2_idx().map(node_ref),
+            element.control_branch_idx.map(node_ref),
+        ]);
+        self.options.push(element.options.clone());
+        self.names.push(element.name());
+    }
+
+    /// Appends the Newton stamps of every switch to the flat buffers: one
+    /// evaluation per device (the control-current conductance law).
+    pub(crate) fn nonlinear_stamps(
+        &self,
+        x_vec: &[Numeric],
+        triplets: &mut Vec<(usize, usize, Numeric)>,
+        pairs: &mut Vec<(usize, Numeric)>,
+    ) {
+        self.nodes
+            .iter()
+            .zip(&self.options)
+            .for_each(|(&nodes, options)| {
+                // (node1, node2, control_branch) variable indices.
+                let [n1, n2, control] = nodes.map(|node| node.map(|n| n.get() as usize - 1));
+                let stamps = csw_stamps(options, [n1, n2], control, x_vec);
+                triplets.extend_from_slice(stamps.0.as_slice());
+                pairs.extend_from_slice(stamps.1.as_slice());
+            });
+    }
+}
+
 /// The per-family device store (Phase 1: growing family by family).
 #[derive(Debug, Clone, Default)]
 pub struct Elements {
@@ -387,6 +490,10 @@ pub struct Elements {
     pub(crate) bjt1s: Bjt1Family,
     /// The JFET0 family.
     pub(crate) jfets: Jfet0Family,
+    /// The voltage-controlled switch family.
+    pub(crate) sws: SwFamily,
+    /// The current-controlled switch family.
+    pub(crate) csws: CswFamily,
 }
 
 impl Elements {
@@ -413,6 +520,12 @@ impl Elements {
             }
             if let Element::Jfet0(jfet) = element {
                 store.jfets.push(jfet);
+            }
+            if let Element::Sw(sw) = element {
+                store.sws.push(sw);
+            }
+            if let Element::Csw(csw) = element {
+                store.csws.push(csw);
             }
         });
         store

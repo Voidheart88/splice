@@ -489,6 +489,14 @@ impl<SO: Solver> Simulator<SO> {
         self.store
             .jfets
             .nonlinear_stamps(x_vec, vt, previous, &mut triplets, &mut pairs);
+        // The switches are pure conductances: no thermal voltage, no
+        // companion coefficients, no previous iterate.
+        self.store
+            .sws
+            .nonlinear_stamps(x_vec, &mut triplets, &mut pairs);
+        self.store
+            .csws
+            .nonlinear_stamps(x_vec, &mut triplets, &mut pairs);
         system.stamp_a_entries(&triplets);
         system.stamp_b_entries(&pairs);
         drop(triplets);
@@ -983,6 +991,8 @@ const fn store_stamp_family(element: &Element) -> bool {
             | Element::Bjt0(_)
             | Element::Bjt1(_)
             | Element::Jfet0(_)
+            | Element::Sw(_)
+            | Element::Csw(_)
     )
 }
 

@@ -8,7 +8,7 @@
 
 pub mod spice;
 
-mod nonlinear;
+pub mod nonlinear;
 
 use std::collections::HashMap;
 use std::sync::Arc;
