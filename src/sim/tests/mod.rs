@@ -19,6 +19,7 @@ use std::collections::HashMap;
 mod ac;
 pub mod allocation;
 mod assembly;
+mod baseline_timing;
 mod dc;
 mod initial_guess;
 mod integration;

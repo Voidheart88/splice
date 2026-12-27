@@ -394,15 +394,16 @@ all in place. Design and benchmarks: `notes/splice-klu-design.md`.
   (verified 2026-12-26): `rd-ladder-1k.cir -s splice-klu` converges; the
   Newton convergence work (honest line search, LM damping, iterative
   refinement) landed after this item was written and resolved it.
-- [ ] **Monte Carlo non-convergence** - NARROWED (verified 2026-12-26): of
-  the two 2026-12-19 splice-klu failures, the n=358 e/n=1.38 circuit
-  (seed 16398103458263137499) now converges; the n=229 e/n=2.98 circuit
-  (seed 16398103458263136475) still fails with splice-klu only
-  ("did not converge after 1000 steps", abstol 1e-6; SpliceSolver
-  converges). Reproduce: `random_netlist(16398103458263136475,
-  Class::Nonlinear, 229, 682)` from `monte_carlo_common.rs` (netlists also
-  under `reports/mc-repro/`). Ties into the backend-retry-asymmetry item
-  below.
+- [ ] **Monte Carlo non-convergence** - NARROWED, then WIDENED
+  (re-verified 2026-12-27 on v0.9.4): seed `...475` (n229) fails with
+  `Auto` and `splice-klu`, converges with the other five backends - the
+  `Auto` selection outcome feeds the `SolverSelector` statistics item
+  below. Seed `...499` (n358) now fails with **all seven** backends -
+  contradicting the 2026-12-26 note that it converges (the deck has no
+  `gnd`/continuations/parenthesized waveforms/SIN, and `src/sim` is
+  unchanged since v0.9.3, so the parser release is ruled out).
+  Investigate the regression or correct the note. Reproduce:
+  `reports/mc-repro/nonlinear-n358-e494-s16398103458263137499.cir`.
 
 ## Backend robustness & selection (2026-12-20)
 

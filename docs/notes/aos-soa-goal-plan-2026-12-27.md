@@ -114,19 +114,78 @@ Watched by explicit gates (a fail is a real regression and blocks the phase):
 Not expected: any user-visible behavior change beyond the last-ulp shifts
 above.
 
+## Baseline (Phase 0, measured 2026-12-27)
+
+### size_of audit (release, `std::mem::size_of`)
+
+| Type | Bytes |
+|---|---|
+| `Element` (enum slot) | **616** |
+| `Mos0Bundle` | 568 |
+| `DiodeBundle` | 312 |
+| `DiodeOptions` | 192 |
+| `Variable` (Arc name + unit + idx) | 32 |
+
+A 1M-element circuit walks ~600 MB of slots per Newton assembly; the
+evaluation-relevant fields are a small fraction of that.
+
+### Newton-iteration costs (release, median of 200 after 10 warm-up, SpliceSolver)
+
+| Deck | Elements | Assembly (`assemble_op_into`) | Warm solve | Assembly share |
+|---|---|---|---|---|
+| `mosfet_switch.cir` | 5 | 0.80 us | 0.40 us | noise |
+| `jfet_amp.cir` | 5 | 1.60 us | 0.50 us | noise |
+| `vendors/bjt_bc546.cir` | 5 | 1.00 us | 0.40 us | noise |
+| `rd-ladder-1k.cir` (1000 R + 1000 D) | 2001 | **253.10 us** | 67.50 us | **79%** |
+| Monte Carlo `...475` (252 D + 430 R) | 683 | 94.80 us | **648.40 us** | 13% (solve-dominated) |
+
+Per-element assembly cost: ~126 ns on both large decks - one cache miss per
+616-byte slot. The AoS walk is memory-bound, which is exactly what the SoA
+store removes.
+
+### Instrument
+
+`cargo test --release --lib baseline_timing -- --ignored --nocapture`
+(`src/sim/tests/baseline_timing.rs`) - in-process medians, no stderr trace
+pollution. The `profiling` feature's report was used as cross-check (its
+per-iteration stderr trace dominates small decks' loop time and is not
+suitable for the split). Deviation from the plan: the instrument is an
+ignored Rust test, not a Python script - it needs in-process access to
+`assemble_op_into` and the warm solver.
+
+### Side findings (2026-12-27, recorded in todo.md)
+
+- Monte Carlo seed `...475` (n229): `Auto` selects a failing backend;
+  SpliceSolver converges (todo consistent). Feeds the
+  `SolverSelector` convergence-statistics item.
+- Monte Carlo seed `...499` (n358): **fails with all seven solvers** on
+  v0.9.4 - contradicts the todo's "now converges" note from 2026-12-26.
+  Parser changes ruled out (the deck has no `gnd`, continuations,
+  parenthesized waveforms or SI-suffixed SIN; `src/sim` is unchanged since).
+  Investigate or correct the note.
+
+## D7 - Frozen threshold
+
+Evaluation is 79% of the per-iteration cost on the best deck - far above the
+15% re-scope line, so the refactor proceeds. Frozen success criteria:
+
+1. **Primary:** assembly time (`assemble_op_into` median) on
+   `rd-ladder-1k.cir` improves by **>= 40%** vs the 253.10 us baseline
+   (memory-bound walk -> packed store; 40% is the honest aggressive target).
+2. **No regression:** assembly median on every other deck within noise
+   (<= 110% of baseline); solve time untouched by construction.
+3. **End-to-end:** OP wall time on `rd-ladder-1k.cir` improves by
+   **>= 15%** (assembly dominates its loop).
+4. Correctness gates of Phase 1/2 (suite, references, output columns,
+   allocations) all green - a speed win never trades away correctness.
+
 ## Phases
 
-### Phase 0 - Baseline and sizing (measurement only)
+### Phase 0 - Baseline and sizing - DONE (2026-12-27)
 
-- `size_of` audit: `Element`, every bundle, every options struct; record in
-  this note's baseline table.
-- Profile the OP Newton loop on the D6 decks: evaluation vs solve split,
-  iteration counts, allocations per assembly. Use the `profiling` feature and
-  a small timing script (documented in `scripts/README.md` per convention).
-- Fix D7's X from the measured split.
-
-**Done when:** baseline table recorded; benchmark set and threshold frozen.
-**Verify:** numbers in this note; no production code change.
+Baseline and instrument recorded above; D7 frozen. One deviation: the
+instrument is an ignored Rust test instead of a Python script (in-process
+access to `assemble_op_into` and the warm solver; no stderr trace pollution).
 
 ### Phase 1 - `Elements` store, adapter, per-family evaluation
 
