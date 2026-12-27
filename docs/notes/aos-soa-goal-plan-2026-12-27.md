@@ -1,0 +1,184 @@
+# AoS -> SoA Device Evaluation Goal Plan (2026-12-27)
+
+**Status:** draft - awaiting user go for Phase 0
+**Baseline:** HEAD `75398c7`, v0.9.4
+
+## The tool (device evaluation, as of v0.9.4)
+
+Splice solves circuits by Modified Nodal Analysis: every Newton iteration
+reassembles the linear system from the circuit's elements and hands it to a
+sparse solver. The evaluation path today:
+
+1. **Storage:** `Simulator.elements: Vec<Element>` - an array of structs of a
+   26-variant enum (`models/mod.rs:268`). One slot per element, sized by the
+   largest bundle (the MOS0/BJT0 bundles carry ~20 `Option<Numeric>` model
+   fields plus `Arc<str>` names) - several hundred bytes per element, mostly
+   irrelevant to the hot loop.
+2. **Dispatch:** `stamp_nonlinear` (`sim/mod.rs:441`) walks
+   `elements.zip(model_kinds)`, filters by capability, and dispatches per
+   element through `Element::get_nonlinear_stamps`
+   (`models/mod.rs:609`) into the matching bundle.
+3. **Evaluation:** each bundle computes its companion stamps from the solution
+   vector (`x_vec`), the junction limiting context (`previous`), thermal
+   voltage and companion coefficients - e.g. the diode reads its options,
+   resolves its two node indices, evaluates the Shockley equation and
+   pnjlim (`models/diode/nonlinear.rs:246`).
+4. **Stamping:** each element fills a stack-allocated fixed-capacity `Stamps`
+   (48 matrix triplets + 16 RHS pairs) that is `extend_from_slice`-ed into a
+   triplet-list `LinearSystem` (`solver/system.rs:153`); the solver caches the
+   pattern-to-CSC-slot mapping on its warm path.
+5. **Cross-cutting passes** touch the same `Vec<Element>`: DC sweep rewrites a
+   voltage source's DC value per sweep point (`sim/dc.rs:98`), AC extracts
+   small-signal parameters by cloning and rewriting the vector
+   (`sim/ac.rs:49`), setup walks it for model resolution, temperature scaling,
+   coupled-inductor linking and the gmin/RSHUNT floating-node check.
+
+The hot loop (2-4) runs once per Newton iteration per analysis point; the
+Newton loop runs thousands of times per circuit. Everything the loop needs is
+scattered across hundreds of bytes of per-element state.
+
+## Goal
+
+Device evaluation reads contiguous per-family arrays instead of walking an
+array-of-structs enum: the circuit becomes `Elements { resistors, diodes, ... }`
+- one struct-of-arrays per device family, 32-bit node references, hot
+parameters packed, cold metadata separated. Frontends produce this store
+directly, the Simulator consumes it, and per-device stamp positions are
+computed once per analysis. Measured on the nonlinear benchmark set
+(Phase 0), assembly time improves by the threshold fixed from the baseline,
+with simulation results unchanged within solver tolerance and zero
+allocations in the hot loop.
+
+## Non-goals
+
+- New model behavior: pnjlim semantics, Gummel-Poon work, MOS LEVEL 2/3
+  equations stay as they are.
+- Solver internals: SpliceSolver and splice-klu keep their interfaces; the
+  triplet-list `LinearSystem` stays until Phase 3 decides otherwise.
+- Wire and output formats: `SerdeElement` stays the network/YAML wire format,
+  MCP keeps serializing an element count, CSV/plot/HTML/raw backends are
+  untouched.
+- Fused direct CSC writes and SIMD batch evaluation are Phase 3 candidates,
+  decided by Phase 2 numbers - not part of the commitment.
+
+## Decisions (2026-12-27)
+
+- **D1 - Boundary format:** `Elements { resistors, ... }` becomes the
+  interchange format. Frontends produce it, the Simulator consumes it. The
+  `Element` enum survives only as a read-only view for tests and tooling.
+- **D2 - Node representation:** 32-bit node references - `Option<NonZeroU32>`
+  (ground = `None`, variable index + 1) preferred over a sentinel; both are
+  4 bytes, final choice is a Phase 1 detail. A build-time guard rejects
+  circuits beyond `u32::MAX - 1` variables (never fires in practice:
+  the 1M-section ladder has ~3M nodes).
+- **D3 - Staged migration:** adapter (`From<Vec<Element>>` for the store) ->
+  producers migrate -> adapter and `Vec<Element>` deleted. Every stage ships
+  green.
+- **D4 - Release framing:** Phase 1 rides a patch release (internal + adapter);
+  Phase 2 breaks the public API and is released as v0.10.0.
+- **D5 - Variable-table order preserved:** frontends keep assigning variable
+  indices in deck encounter order, so MNA row order, pivot behavior and CSV
+  column order are unchanged - locked by a test in Phase 2.
+- **D6 - Benchmark set (Phase 0):** `mosfet_switch.cir`, `jfet_amp.cir`, a BJT
+  amplifier deck, one Monte Carlo `Class::Nonlinear` seed,
+  `rd-ladder-1k.cir` as the linear contrast. The flagship ngspice ladder is
+  resistor-only and therefore NOT the success metric - the nonlinear corpus is.
+- **D7 - Threshold:** fixed after Phase 0 measures the evaluation-vs-solve
+  split. Proposed shape: assembly wall time -X% on at least two nonlinear
+  decks and no regression on the linear contrast. If evaluation is < 15% of
+  the Newton loop, the refactor is re-scoped before Phase 1 starts.
+
+## Expected side effects vs regressions
+
+Expected and accepted (not regressions):
+
+- **Last-ulp value shifts.** Per-family evaluation changes the triplet
+  insertion order into the linear system; equally valid pivot choices can
+  differ, so node voltages may move in the last decimal places. The
+  regression nets are tolerance-based (vendor references at
+  `1e-3*max + 1e-6`, ngspice corpus harness) - exact-equality asserts that
+  trip during Phase 1/2 are reviewed and converted to tolerances case by case.
+- **Temporary memory overhead in Phase 1** (adapter era: elements exist twice,
+  as `Vec<Element>` and as the store). Removed when the adapter dies in
+  Phase 2.
+- **Re-verification effort:** touched modules re-run their mutation batches
+  after Phase 2 (frontends, models, sim tier gates >= 80%).
+
+Watched by explicit gates (a fail is a real regression and blocks the phase):
+
+- Linear/constant path performance on `rd-ladder-1k` (no regression).
+- CSV column order and header names byte-identical (locked by test).
+- Allocation count per Newton assembly: zero, same as today.
+- MCP/network/serde behavior unchanged (wire format tests green).
+
+Not expected: any user-visible behavior change beyond the last-ulp shifts
+above.
+
+## Phases
+
+### Phase 0 - Baseline and sizing (measurement only)
+
+- `size_of` audit: `Element`, every bundle, every options struct; record in
+  this note's baseline table.
+- Profile the OP Newton loop on the D6 decks: evaluation vs solve split,
+  iteration counts, allocations per assembly. Use the `profiling` feature and
+  a small timing script (documented in `scripts/README.md` per convention).
+- Fix D7's X from the measured split.
+
+**Done when:** baseline table recorded; benchmark set and threshold frozen.
+**Verify:** numbers in this note; no production code change.
+
+### Phase 1 - `Elements` store, adapter, per-family evaluation
+
+- Define `Elements` with one SoA family per device type (node refs, hot
+  parameters, cold names); `From<Vec<Element>>` adapter; Simulator consumes
+  the store through the adapter.
+- Replace the enum dispatch with per-family evaluation loops; `ModelKind`
+  becomes a per-family property (per-device validation for switches stays).
+- Output still flows through `Stamps` into the triplet-list `LinearSystem`.
+
+**Done when:** full suite, vendor references and ngspice corpus green
+(deterministic, tolerance-equal); assembly time <= Phase 0 baseline; MCP,
+network and serde untouched via the adapter; memory delta documented here.
+**Verify:** `just check`, `cargo test --lib`, vendor `--verify`, corpus
+harness, ci.py.
+
+### Phase 2 - Producers migrate, `Vec<Element>` deleted (v0.10.0)
+
+- Producers build `Elements` directly, one per commit: spice (compliance
+  critical) first, then ngspice delegation, kicad, serde/network, YAML.
+- Subcircuit expansion writes family vectors; DC sweep and AC write the store
+  directly; `resolve_variables` disappears (parse-time indices are final).
+- Node refs become 32-bit per D2; per-device stamp positions precomputed once
+  per analysis (sound per `pattern_completeness`).
+- Adapter and `Vec<Element>` deleted; `Element` becomes the read-only view;
+  `validate_unique_elements` runs across families (global name set).
+
+**Done when:** adapter gone; suite green; assembly improves by the D7
+threshold; zero allocations per Newton assembly; CSV output columns
+byte-identical (locked by test); mutation tiers of the touched modules
+re-verified. **Verify:** as Phase 1 plus the allocation and
+output-equality tests, `cargo mutants` batches for touched modules.
+
+### Phase 3 - Optional, decided by Phase 2 numbers
+
+- Batch evaluation of the exponential families (the `exp` dominates), fused
+  direct CSC writes (revisit the 2026-12-17 deferral with the new layout),
+  pnjlim iteration memory absorbed into the store.
+
+**Done when:** end-to-end OP/TRAN gains meet the D7 threshold on the
+benchmark set - or a documented rejection with numbers in this note.
+
+## Risks
+
+| Risk | Mitigation |
+|---|---|
+| Mechanical mega-diff across 6 producers and ~100 test sites | One producer per commit in Phase 2; the read-only view keeps test churn mechanical |
+| Exact-equality asserts trip on last-ulp shifts | Review each case: convert to tolerance only with a written reason (mutation-allowlist discipline) |
+| Hidden dependency on global element order | Phase 1 adapter preserves order; a test asserts family counts sum to the old element count |
+| Model-parity work colliding with the layout change | Bundle-touching model work (BJT unification, BJT1 caps) is frozen until Phase 2 lands |
+| Phase 3 scope creep | Gated on Phase 2 numbers; each sub-item needs its own measured justification |
+
+## Open items
+
+- Phase 0 start: **awaits user go** (D6/D7 are ready to execute).

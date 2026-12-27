@@ -41,6 +41,7 @@ is indexed and pruned - stale notes move to [`archive/`](archive/).
 | `mutation-allowlist.txt` | Allowlist consumed by `scripts/mutants_report.py` | active |
 | `klu-mos0-mutation-goal-2026-12-25.md` | klu + mos0 mutation coverage restored after the batch-runner `-f` directory bug and closed at their tier gates (98.4% / 93.0%) | record |
 | `parser-compliance-2026-12-26.md` | Netlist-frontend compliance audit vs classic SPICE and ngspice: probe results, gap list. Fixed 2026-12-26 (v0.9.4): continuations, include paths, V-source SIN SI suffixes, unknown model params, parenthesized PULSE/SIN/STEP, leading-dot numbers, gnd alias; remaining: instance params, missing elements/directives, `EXP/PWL/SFFM`, `{expr}` | active |
+| `aos-soa-goal-plan-2026-12-27.md` | AoS -> SoA device-evaluation goal plan: `Elements` per-family store as the interchange format, 32-bit node refs, staged migration (adapter -> producers -> delete), benchmark set and thresholds, Phase 0 awaiting go | active |
 
 ## Archive
 
