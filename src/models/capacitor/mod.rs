@@ -6,7 +6,7 @@
 pub mod serde;
 pub mod spice;
 
-mod reactive;
+pub mod reactive;
 
 use std::sync::Arc;
 

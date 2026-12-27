@@ -601,6 +601,51 @@ bit-identical), clippy nursery + ci.py clean.
 histories (Capacitor/Inductor/CoupledInductors/Integrator) move into the
 store the same way, then the frontend migration.
 
+### Phase 2, commit 2 - reactive state ownership: Capacitor + Inductor (2026-12-27)
+
+The second deferral's first half. `CapacitorFamily` and `InductorFamily`
+join the store carrying the immutable parts (nodes, values, the inductor's
+`coupled` flag, names) **plus the per-timestep state**: previous currents,
+the BDF history vectors, and the inductor's previous voltage. The
+capacitor's `previous_voltage` is deliberately not stored - no stamp reads
+it and the transient loop recomputes it from the solution (the bundle
+keeps it for its own readers).
+
+**Dual-write** (the VSource pattern): `update_capacitor_voltages` and
+`update_inductor_currents` carry a device counter mirroring the store
+family's deck order; every solved step writes the bundle (the update-side
+readers and the tests) and the store (the stamp path). The update functions
+keep their bundle-first structure - the coupled-owned inductor machinery
+reads and writes bundles only and is untouched.
+
+**Free stamp functions**: `capacitor_triples`/`capacitor_pairs` and
+`inductor_triples`/`inductor_pairs` (data-taking, array-pattern matches;
+the bundle `triples`/`pairs` delegate). Routing: `assemble_dc_into` and
+`stamp_time_variant` stamp both families from the store (both scratch
+buffers); the reactive walk skips them via `store_reactive_family` - the
+coupled inductors and the integrator still stamp through the walk (the
+next commit). The AC admittances stay on the element vector (adapter
+era).
+
+Store tests: equivalence tests advance the bundle and the store states
+identically (pinning the update parity: history insert + truncate,
+previous values) and compare the DC and transient stamps; the collection
+test gained C1/L1.
+
+Measured (release, 3 runs): rd-ladder-1k median **89.8 us** (89.2-91.1;
+the solve times inflated with it - 70.3-70.4 us vs the 67.5 band - so the
+machine ran slightly slow, not the code: neither large deck carries a
+capacitor or inductor), mc475 median **29.3 us** - D7 holds with wide
+margin. Regression nets: full suite (1269 tests - the tran tests pin the
+dual-write end-to-end), vendor references 9/9 (current binary, rebuilt
+first), MOS corpus harness 8/9 (the pre-existing deviation only -
+bit-identical), clippy nursery + ci.py clean.
+
+**Next**: the deferral's second half - CoupledInductors (the name-referenced
+state between a K element and its owned inductors) and Integrator (whose
+state the production loop never updates - preserved as-is), then the
+frontend migration.
+
 ## Phases
 
 ### Phase 0 - Baseline and sizing - DONE (2026-12-27)

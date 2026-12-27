@@ -21,6 +21,8 @@ use crate::models::bjt::Bjt0Options;
 use crate::models::bjt::Bjt1Options;
 use crate::models::bjt::bjt0::nonlinear::nonlinear_stamps_for as bjt0_stamps;
 use crate::models::bjt::bjt1::nonlinear::nonlinear_stamps_for as bjt1_stamps;
+use crate::models::capacitor::reactive::capacitor_pairs;
+use crate::models::capacitor::reactive::capacitor_triples;
 use crate::models::controlled_sources::cccs::constant::cccs_triples;
 use crate::models::controlled_sources::ccvs::constant::ccvs_triples;
 use crate::models::controlled_sources::vccs::constant::vccs_triples;
@@ -28,6 +30,8 @@ use crate::models::controlled_sources::vcvrs::constant::vcvs_triples;
 use crate::models::diode::DiodeOptions;
 use crate::models::diode::nonlinear::nonlinear_stamps_for as diode_nonlinear_stamps;
 use crate::models::gain::constant::gain_triples;
+use crate::models::inductor::reactive::inductor_pairs;
+use crate::models::inductor::reactive::inductor_triples;
 use crate::models::isource_pulse::reactive::pulse_current_value;
 use crate::models::isource_sine::reactive::sine_current_value;
 use crate::models::isource_step::reactive::step_current_value;
@@ -47,7 +51,7 @@ use crate::models::vsource::constant::vsource_value_pair;
 use crate::models::vsource_pulse::reactive::pulse_value;
 use crate::models::vsource_sine::reactive::sine_value;
 use crate::models::vsource_step::reactive::step_value;
-use crate::sim::integration::CompanionCoeffs;
+use crate::sim::integration::{COMPANION_MAX_ORDER, CompanionCoeffs};
 use crate::spot::Numeric;
 
 /// A node reference in the store: [`None`] is ground (node "0"), `Some(n)`
@@ -1239,6 +1243,151 @@ impl CCVSFamily {
     }
 }
 
+/// The capacitor family: `(node0, node1)`, the capacitance, the name and
+/// the per-timestep state per device, in deck order. Serves the time-variant
+/// companion stamps (the OP/DC/TRAN base); the AC admittance stays on the
+/// element vector (adapter era). The state is mutable: the transient loop
+/// writes it after each solved step (dual-write with the bundle during the
+/// adapter era), the stamp path reads it. The previous voltage is not
+/// stored - the stamps never read it and the transient loop recomputes it
+/// from the solution.
+#[derive(Debug, Clone, Default)]
+pub struct CapacitorFamily {
+    /// `(node0, node1)` per capacitor.
+    nodes: Vec<[NodeRef; 2]>,
+    /// Capacitance per device.
+    values: Vec<Numeric>,
+    /// Element names (cold metadata).
+    names: Vec<Arc<str>>,
+    /// Current through the capacitor at the previous step (trapezoidal).
+    previous_currents: Vec<Numeric>,
+    /// BDF voltage history per device (`history[0]` = most recent).
+    voltage_histories: Vec<Vec<Numeric>>,
+}
+
+impl CapacitorFamily {
+    /// Appends one capacitor from its bundle, copying its current state.
+    fn push(&mut self, element: &crate::models::CapacitorBundle) {
+        self.nodes.push([
+            element.node0_idx().map(node_ref),
+            element.node1_idx().map(node_ref),
+        ]);
+        self.values.push(element.value);
+        self.names.push(element.name());
+        self.previous_currents.push(element.previous_current);
+        self.voltage_histories
+            .push(element.voltage_history().to_vec());
+    }
+
+    /// Records the solved state at `device` for the next timestep - the
+    /// dual-write twin of the bundle's `update_state`.
+    pub(crate) fn update_state(&mut self, device: usize, voltage: Numeric, current: Numeric) {
+        self.previous_currents[device] = current;
+        self.voltage_histories[device].insert(0, voltage);
+        self.voltage_histories[device].truncate(COMPANION_MAX_ORDER);
+    }
+
+    /// Appends the time-variant companion stamps of every capacitor to the
+    /// flat buffers: one evaluation per device at the given coefficients.
+    pub(crate) fn time_variant_stamps(
+        &self,
+        coeffs: &CompanionCoeffs,
+        triplets: &mut Vec<(usize, usize, Numeric)>,
+        pairs: &mut Vec<(usize, Numeric)>,
+    ) {
+        self.nodes
+            .iter()
+            .zip(&self.values)
+            .zip(&self.previous_currents)
+            .zip(&self.voltage_histories)
+            .for_each(|(((&nodes, &value), &previous_current), history)| {
+                let idxs = nodes.map(|node| node.map(|n| n.get() as usize - 1));
+                let t = capacitor_triples(idxs, value, coeffs);
+                let p = capacitor_pairs(idxs, value, history, previous_current, coeffs);
+                triplets.extend_from_slice(t.as_slice());
+                pairs.extend_from_slice(p.as_slice());
+            });
+    }
+}
+
+/// The inductor family: `(node0, node1)`, the inductance, the `coupled`
+/// flag, the name and the per-timestep state per device, in deck order.
+/// Serves the time-variant companion stamps (the OP/DC/TRAN base); the AC
+/// admittance stays on the element vector (adapter era). The state is
+/// mutable: the transient loop writes it after each solved step (dual-write
+/// with the bundle during the adapter era), the stamp path reads it.
+/// Coupled-owned inductors stamp nothing - their owning
+/// [`crate::models::CoupledInductorsBundle`] stamps them (its migration is
+/// the next Phase 2 step).
+#[derive(Debug, Clone, Default)]
+pub struct InductorFamily {
+    /// `(node0, node1)` per inductor.
+    nodes: Vec<[NodeRef; 2]>,
+    /// Inductance per device.
+    values: Vec<Numeric>,
+    /// Whether the device is owned by a coupled inductor (no own stamps).
+    coupled: Vec<bool>,
+    /// Element names (cold metadata).
+    names: Vec<Arc<str>>,
+    /// Current through the inductor at the previous step.
+    previous_currents: Vec<Numeric>,
+    /// Voltage across the inductor at the previous step (trapezoidal).
+    previous_voltages: Vec<Numeric>,
+    /// BDF current history per device (`history[0]` = most recent).
+    current_histories: Vec<Vec<Numeric>>,
+}
+
+impl InductorFamily {
+    /// Appends one inductor from its bundle, copying its current state.
+    fn push(&mut self, element: &crate::models::InductorBundle) {
+        self.nodes.push([
+            element.node0_idx().map(node_ref),
+            element.node1_idx().map(node_ref),
+        ]);
+        self.values.push(element.value);
+        self.coupled.push(element.coupled);
+        self.names.push(element.name());
+        self.previous_currents.push(element.previous_current);
+        self.previous_voltages.push(element.previous_voltage);
+        self.current_histories
+            .push(element.current_history().to_vec());
+    }
+
+    /// Records the solved state at `device` for the next timestep - the
+    /// dual-write twin of the bundle's `set_previous_voltage` +
+    /// `update_previous_current`.
+    pub(crate) fn update_state(&mut self, device: usize, voltage: Numeric, current: Numeric) {
+        self.previous_voltages[device] = voltage;
+        self.previous_currents[device] = current;
+        self.current_histories[device].insert(0, current);
+        self.current_histories[device].truncate(COMPANION_MAX_ORDER);
+    }
+
+    /// Appends the time-variant companion stamps of every inductor to the
+    /// flat buffers: one evaluation per device at the given coefficients.
+    pub(crate) fn time_variant_stamps(
+        &self,
+        coeffs: &CompanionCoeffs,
+        triplets: &mut Vec<(usize, usize, Numeric)>,
+        pairs: &mut Vec<(usize, Numeric)>,
+    ) {
+        self.nodes
+            .iter()
+            .zip(&self.values)
+            .zip(&self.coupled)
+            .zip(&self.previous_voltages)
+            .zip(&self.current_histories)
+            .for_each(|item| {
+                let ((((&nodes, &value), &coupled), &previous_voltage), history) = item;
+                let idxs = nodes.map(|node| node.map(|n| n.get() as usize - 1));
+                let t = inductor_triples(idxs, value, coupled, coeffs);
+                let p = inductor_pairs(idxs, value, coupled, history, previous_voltage, coeffs);
+                triplets.extend_from_slice(t.as_slice());
+                pairs.extend_from_slice(p.as_slice());
+            });
+    }
+}
+
 /// The per-family device store (Phase 1: growing family by family).
 #[derive(Debug, Clone, Default)]
 pub struct Elements {
@@ -1286,6 +1435,10 @@ pub struct Elements {
     pub(crate) cccss: CCCSFamily,
     /// The CCVS family.
     pub(crate) ccvss: CCVSFamily,
+    /// The capacitor family (the per-timestep state lives here).
+    pub(crate) capacitors: CapacitorFamily,
+    /// The inductor family (the per-timestep state lives here).
+    pub(crate) inductors: InductorFamily,
 }
 
 impl Elements {
@@ -1360,6 +1513,12 @@ impl Elements {
             }
             if let Element::CCVS(source) = element {
                 store.ccvss.push(source);
+            }
+            if let Element::Capacitor(capacitor) = element {
+                store.capacitors.push(capacitor);
+            }
+            if let Element::Inductor(inductor) = element {
+                store.inductors.push(inductor);
             }
         });
         store

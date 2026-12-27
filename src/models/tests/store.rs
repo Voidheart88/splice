@@ -52,7 +52,8 @@ R2 2 0 2k
 ///
 /// **Given** a mixed element slice (resistors, a diode, a MOSFET, a BJT, a
 /// JFET, two switches, three voltage and three current waveform sources, a
-/// plain current source, four controlled sources, a plain source)
+/// plain current source, four controlled sources, a capacitor, an
+/// inductor, a plain source)
 /// **When** the store is collected from it
 /// **Then** the migrated families enter their family arrays in deck order
 /// (the plain voltage source included - its sweep-mutated value lives in
@@ -71,6 +72,8 @@ Q1 2 1 0 QMOD
 J1 2 1 0 JMOD
 S1 2 0 1 0 SMOD
 W1 2 0 V1 WMOD
+C1 1 0 100n
+L1 2 0 1u
 VS 1 0 SIN 1 2 1k
 VST 2 0 STEP 0 5 1e-3
 VP 1 0 PULSE 0 3 0 1n 1n 2n 5n
@@ -304,6 +307,25 @@ H1 2 0 V1 10
     store.vsources.constant_pairs(&mut vsource_pairs);
     assert_eq!(vsources.len(), 2, "the plain source enters its family");
     assert_eq!(vsource_pairs.len(), 1);
+
+    // The standalone reactive families also migrate: C1/L1 have node1
+    // grounded, so one companion entry each (the values pin nothing here -
+    // the equivalence tests do).
+    let mut cap_triplets = Vec::new();
+    let mut cap_pairs = Vec::new();
+    store
+        .capacitors
+        .time_variant_stamps(&CompanionCoeffs::dc(), &mut cap_triplets, &mut cap_pairs);
+    assert_eq!(cap_triplets.len(), 1, "the capacitor enters its family");
+    assert_eq!(cap_pairs.len(), 1);
+
+    let mut ind_triplets = Vec::new();
+    let mut ind_pairs = Vec::new();
+    store
+        .inductors
+        .time_variant_stamps(&CompanionCoeffs::dc(), &mut ind_triplets, &mut ind_pairs);
+    assert_eq!(ind_triplets.len(), 1, "the inductor enters its family");
+    assert_eq!(ind_pairs.len(), 1);
 }
 
 /// Diode Store Stamps Match The Bundle Stamps
@@ -1447,4 +1469,137 @@ R1 1 2 1k
 
     store.vsources.constant_pairs(&mut pairs);
     assert_eq!(pairs, expected_pairs, "store vs bundle pairs");
+}
+
+/// Capacitor Store Stamps Match The Bundle Stamps
+///
+/// **Given** a deck with capacitors in different connection states, whose
+/// states are advanced identically on the bundle and the store
+/// **When** the family and the bundles each emit their time-variant
+/// companion stamps, in DC and in a transient regime
+/// **Then** the entries are exactly equal.
+///
+/// **Characterization**
+/// - Pins the store's stamp semantics against the original bundle path and
+///   the dual-write state update parity (history + previous current), for
+///   both coefficient regimes.
+///
+/// Tags: [contract,models]
+#[test]
+fn capacitor_store_stamps_match_bundle_stamps() {
+    let deck = "\
+V1 1 0 5
+R1 1 2 1k
+C1 2 0 100n
+C2 1 2 1u
+.op
+";
+    let mut simulation =
+        crate::frontends::spice::SpiceFrontend::parse_spice_code_at(deck, "").expect("parse");
+    let mut store = Elements::from_elements(&simulation.elements);
+
+    // Advance both states identically (the dual-write update parity).
+    let mut device = 0;
+    simulation.elements.iter_mut().for_each(|element| {
+        if let Element::Capacitor(cap) = element {
+            cap.update_state(1.5, 0.25);
+            store.capacitors.update_state(device, 1.5, 0.25);
+            device += 1;
+        }
+    });
+
+    let regimes = [
+        CompanionCoeffs::dc(),
+        CompanionCoeffs::for_method(&IntegrationMethodEnum::BackwardEuler, 1e-6),
+    ];
+    regimes.iter().for_each(|coeffs| {
+        let mut triplets = Vec::new();
+        let mut pairs = Vec::new();
+        store
+            .capacitors
+            .time_variant_stamps(coeffs, &mut triplets, &mut pairs);
+
+        let mut expected_triplets = Vec::new();
+        let mut expected_pairs = Vec::new();
+        simulation.elements.iter().for_each(|element| {
+            if let Element::Capacitor(cap) = element {
+                let (triple, pair) = (cap.triples(coeffs), cap.pairs(coeffs));
+                expected_triplets.extend_from_slice(triple.as_slice());
+                expected_pairs.extend_from_slice(pair.as_slice());
+            }
+        });
+        assert!(
+            !expected_triplets.is_empty(),
+            "the capacitors stamp in both regimes"
+        );
+        assert_eq!(triplets, expected_triplets, "store vs bundle triplets");
+        assert_eq!(pairs, expected_pairs, "store vs bundle pairs");
+    });
+}
+
+/// Inductor Store Stamps Match The Bundle Stamps
+///
+/// **Given** a deck with inductors in different connection states, whose
+/// states are advanced identically on the bundle and the store
+/// **When** the family and the bundles each emit their time-variant
+/// companion stamps, in DC and in a transient regime
+/// **Then** the entries are exactly equal.
+///
+/// **Characterization**
+/// - Pins the store's stamp semantics against the original bundle path and
+///   the dual-write state update parity (history + previous voltage), for
+///   both coefficient regimes.
+///
+/// Tags: [contract,models]
+#[test]
+fn inductor_store_stamps_match_bundle_stamps() {
+    let deck = "\
+V1 1 0 5
+R1 1 2 1k
+L1 2 0 1u
+L2 1 2 10u
+.op
+";
+    let mut simulation =
+        crate::frontends::spice::SpiceFrontend::parse_spice_code_at(deck, "").expect("parse");
+    let mut store = Elements::from_elements(&simulation.elements);
+
+    // Advance both states identically (the dual-write update parity).
+    let mut device = 0;
+    simulation.elements.iter_mut().for_each(|element| {
+        if let Element::Inductor(ind) = element {
+            ind.set_previous_voltage(0.75);
+            ind.update_previous_current(0.5);
+            store.inductors.update_state(device, 0.75, 0.5);
+            device += 1;
+        }
+    });
+
+    let regimes = [
+        CompanionCoeffs::dc(),
+        CompanionCoeffs::for_method(&IntegrationMethodEnum::BackwardEuler, 1e-6),
+    ];
+    regimes.iter().for_each(|coeffs| {
+        let mut triplets = Vec::new();
+        let mut pairs = Vec::new();
+        store
+            .inductors
+            .time_variant_stamps(coeffs, &mut triplets, &mut pairs);
+
+        let mut expected_triplets = Vec::new();
+        let mut expected_pairs = Vec::new();
+        simulation.elements.iter().for_each(|element| {
+            if let Element::Inductor(ind) = element {
+                let (triple, pair) = (ind.triples(coeffs), ind.pairs(coeffs));
+                expected_triplets.extend_from_slice(triple.as_slice());
+                expected_pairs.extend_from_slice(pair.as_slice());
+            }
+        });
+        assert!(
+            !expected_triplets.is_empty(),
+            "the inductors stamp in both regimes"
+        );
+        assert_eq!(triplets, expected_triplets, "store vs bundle triplets");
+        assert_eq!(pairs, expected_pairs, "store vs bundle pairs");
+    });
 }
