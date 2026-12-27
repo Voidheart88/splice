@@ -177,6 +177,11 @@ impl From<SolverError> for SimulatorError {
 pub struct Simulator<SO: Solver> {
     /// The elements in the circuit.
     elements: Vec<Element>,
+    /// The per-family structure-of-arrays device store, built once from the
+    /// elements after setup. Adapter era: families enter the store only when
+    /// their data is immutable after setup (resistors today) - the elements
+    /// stay the source of truth for every non-migrated path.
+    store: crate::models::Elements,
     /// Capability kind per element, resolved once at initialization.
     model_kinds: Vec<ModelKind>,
     /// The simulation commands to be executed.
@@ -190,6 +195,9 @@ pub struct Simulator<SO: Solver> {
     /// Scratch for the floating-node detection in `add_gmin_rshunt`, sized
     /// once at construction so the repeated assemblies stay allocation-free.
     floating_scratch: std::cell::RefCell<Vec<bool>>,
+    /// Reusable triplet buffer for the store families' stamps, so the
+    /// repeated assemblies stay allocation-free.
+    stamp_scratch: std::cell::RefCell<Vec<(usize, usize, Numeric)>>,
 }
 
 impl<SO: Solver> Simulator<SO> {
@@ -340,8 +348,18 @@ impl<SO: Solver> Simulator<SO> {
     /// Assemble the constant (topology-only) linear system into `system`.
     pub(crate) fn assemble_constant_into(&self, system: &mut LinearSystem) {
         system.reset(self.vars.len());
+        // Migrated families stamp from the store: contiguous per-family
+        // arrays instead of the AoS walk.
+        let mut resistors = self.stamp_scratch.borrow_mut();
+        resistors.clear();
+        self.store.resistors.constant_triplets(&mut resistors);
+        system.stamp_a_entries(&resistors);
+        drop(resistors);
         self.elements
             .iter()
+            // Resistors are in the store; stamping them here again would
+            // double their conductance.
+            .filter(|element| !matches!(element, Element::Resistor(_)))
             .filter_map(Element::get_constant_stamps)
             .for_each(|stamps| Self::stamp_stamps(system, &stamps));
         // Add GMIN and RSHUNT conductances to prevent floating nodes
@@ -892,15 +910,18 @@ impl<SO: Solver> TryFrom<PreparedSimulation> for Simulator<SO> {
             .collect();
         let solver = SolverState::new(backend).with_pattern(a_mat, cplx_a_mat)?;
         let vars_len = variables.len();
+        let store = crate::models::Elements::from_elements(&elements);
 
         Ok(Self {
             elements,
+            store,
             model_kinds,
             commands,
             settings,
             solver,
             vars: variables,
             floating_scratch: std::cell::RefCell::new(vec![true; vars_len]),
+            stamp_scratch: std::cell::RefCell::new(Vec::new()),
         })
     }
 }

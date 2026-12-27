@@ -179,6 +179,31 @@ Evaluation is 79% of the per-iteration cost on the best deck - far above the
 4. Correctness gates of Phase 1/2 (suite, references, output columns,
    allocations) all green - a speed win never trades away correctness.
 
+## Progress
+
+### Phase 1, commit 1 - resistor family (2026-12-27)
+
+`Elements` store (`models/store.rs`) with `ResistorFamily`
+(`Vec<[NodeRef; 2]>` + `Vec<Numeric>` + cold names, `NodeRef =
+Option<NonZeroU32>`, ground = `None`), collected once in `Simulator::try_from`;
+`assemble_constant_into` stamps resistors from the store through a reusable
+triplet buffer and skips them in the `Vec<Element>` walk. Adapter era: the
+elements stay complete (redundant hot copy) - nothing mutates resistors after
+setup, so no sync path exists yet.
+
+Measured (medians of 200, 3 runs):
+
+| Deck | Baseline | Resistor store | Delta |
+|---|---|---|---|
+| `rd-ladder-1k.cir` | 253.1 us | **163.2 us** | **-35.5%** |
+| Monte Carlo `...475` | 94.8 us | **50.2 us** | **-47%** |
+| solve (both decks) | 67.5 / 648.4 us | 68.2 / 645.5 us | unchanged |
+
+D7's -40% is not met yet by design: the 1000 diodes still walk 616-byte enum
+slots - the diode family is the next commit. Regression nets: full suite
+(1246 tests), vendor references 9/9, ngspice corpus decks all PASS,
+clippy nursery + ci.py clean.
+
 ## Phases
 
 ### Phase 0 - Baseline and sizing - DONE (2026-12-27)
