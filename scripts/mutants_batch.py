@@ -38,6 +38,25 @@ BATCHES: dict[str, list[str]] = {
     "writers": ["src/backends/csv.rs", "src/backends/raw.rs"],
     "api": ["src/api.rs"],
     "mcp-session": ["src/mcp/session.rs"],
+    # Slice 4 (AoS -> SoA) touched-module batches: the store, the sim core
+    # and the frontend core carry the production change; their tiers re-run
+    # under the gates in docs/notes/mutation-thresholds.txt
+    # (sim >= 85, models + frontends >= 80, api >= 70).
+    "store": ["src/models/store.rs"],
+    "models-core": ["src/models/mod.rs"],
+    "sim-core": [
+        "src/sim/mod.rs",
+        "src/sim/dc.rs",
+        "src/sim/ac.rs",
+        "src/sim/preparation.rs",
+    ],
+    "frontends-core": [
+        "src/frontends/mod.rs",
+        "src/frontends/serde.rs",
+        "src/frontends/frontend_utils.rs",
+        "src/frontends/kicad",
+        "src/network/mod.rs",
+    ],
 }
 
 OUTPUT_ROOT = "mutants.out"
