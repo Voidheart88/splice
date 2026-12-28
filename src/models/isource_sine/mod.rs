@@ -5,7 +5,7 @@
 pub mod serde;
 pub mod spice;
 
-mod constant;
+pub mod constant;
 pub mod reactive;
 
 use super::*;
@@ -55,6 +55,11 @@ impl ISourceSinBundle {
     /// Returns the name of the sinusoidal current source.
     pub fn name(&self) -> Arc<str> {
         self.name.clone()
+    }
+
+    /// Returns the AC excitation value, if specified.
+    pub const fn ac_value(&self) -> Option<Numeric> {
+        self.ac_value
     }
 
     /// Returns the index of node0 if it exists.

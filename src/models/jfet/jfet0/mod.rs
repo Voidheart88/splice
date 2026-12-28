@@ -11,6 +11,6 @@
 //! small-signal AC model.
 
 pub mod nonlinear;
-mod reactive;
+pub mod reactive;
 
 pub use reactive::JFETACParams;

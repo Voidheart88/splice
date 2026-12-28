@@ -66,7 +66,7 @@ impl AcConductances {
 /// Stamps the base-emitter conductance `gpi`, the collector-emitter output
 /// conductance `go` and the transconductance `gm` driven by `v_be`, for the
 /// connected terminals only.
-fn hybrid_pi_triples(
+pub fn hybrid_pi_triples(
     b_idx: Option<usize>,
     c_idx: Option<usize>,
     e_idx: Option<usize>,

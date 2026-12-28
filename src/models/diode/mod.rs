@@ -12,6 +12,8 @@ mod reactive;
 
 pub use reactive::total_capacitance;
 
+pub use reactive::{diode_ac_admittance_triplets, diode_ac_params};
+
 use std::sync::Arc;
 
 use num::One;
@@ -257,12 +259,7 @@ fn silicon_bandgap(t: Numeric) -> Numeric {
 impl DiodeBundle {
     /// Small-signal conductance and capacitance at the operating point `v_d`.
     pub fn ac_params(&self, v_d: Numeric, temp: Numeric) -> (Numeric, Numeric) {
-        let options = self.options();
-        let vt = KB * temp / ELE_CHRG;
-        let i_d = options.is * (Numeric::exp(v_d / (options.n * vt)) - Numeric::one());
-        let g_d = self.small_signal_conductance(v_d, i_d, vt);
-        let c_d = total_capacitance(v_d, options, vt);
-        (g_d, c_d)
+        diode_ac_params(&self.value, v_d, temp)
     }
 }
 

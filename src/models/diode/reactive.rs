@@ -7,8 +7,9 @@
 
 use super::{DiodeBundle, DiodeOptions};
 use crate::models::Triples;
+use crate::models::diode::nonlinear::small_signal_conductance;
 use crate::models::limited_exp;
-use crate::spot::{ComplexNumeric, Numeric};
+use crate::spot::{ComplexNumeric, ELE_CHRG, KB, Numeric};
 use num::traits::FloatConst;
 use num::{One, Zero};
 
@@ -71,6 +72,42 @@ pub fn total_capacitance(v_diode: Numeric, options: &DiodeOptions, vt: Numeric) 
     c_depletion + c_diffusion
 }
 
+/// Small-signal conductance and capacitance of a diode at `v_d` and `temp`.
+pub fn diode_ac_params(options: &DiodeOptions, v_d: Numeric, temp: Numeric) -> (Numeric, Numeric) {
+    let vt = KB * temp / ELE_CHRG;
+    let i_d = options.is * (Numeric::exp(v_d / (options.n * vt)) - Numeric::one());
+    let g_d = small_signal_conductance(options, i_d, vt);
+    let c_d = total_capacitance(v_d, options, vt);
+    (g_d, c_d)
+}
+
+/// AC admittance stamp between the diode's anode and cathode.
+pub fn diode_ac_admittance_triplets(
+    a: Option<usize>,
+    c: Option<usize>,
+    y: ComplexNumeric,
+) -> Triples<ComplexNumeric, 4> {
+    let stamp_both = |a_idx, c_idx| {
+        let neg_y = -y;
+        Triples::new(&[
+            (a_idx, a_idx, y),
+            (c_idx, c_idx, y),
+            (a_idx, c_idx, neg_y),
+            (c_idx, a_idx, neg_y),
+        ])
+    };
+    let stamp_single = |idx| Triples::new(&[(idx, idx, y)]);
+
+    crate::models::terminal_utils::match_two_terminal(
+        a,
+        c,
+        stamp_both,
+        stamp_single,
+        stamp_single,
+        || Triples::new(&[]),
+    )
+}
+
 impl DiodeBundle {
     /// Set small-signal AC mode with given conductance and capacitance.
     pub const fn set_ac_mode(&mut self, g: Numeric, c: Numeric) {
@@ -93,7 +130,10 @@ impl DiodeBundle {
 
         self.ac_mode.as_ref().map_or_else(
             || Triples::new(&[]),
-            |params| self.stamp_ac_admittance(Complex::new(params.g, Numeric::zero())),
+            |params| {
+                let y = Complex::new(params.g, Numeric::zero());
+                diode_ac_admittance_triplets(self.a_idx(), self.c_idx(), y)
+            },
         )
     }
 
@@ -107,32 +147,9 @@ impl DiodeBundle {
                 let pi: Numeric = FloatConst::PI();
                 let omega = Numeric::from(2.0) * pi * freq;
                 let susceptance = omega * params.c; // B = ωC
-                self.stamp_ac_admittance(Complex::new(Numeric::zero(), susceptance))
+                let y = Complex::new(Numeric::zero(), susceptance);
+                diode_ac_admittance_triplets(self.a_idx(), self.c_idx(), y)
             },
-        )
-    }
-
-    /// Stamp AC admittance matrix for diode at operating point.
-    fn stamp_ac_admittance(&self, y: ComplexNumeric) -> Triples<ComplexNumeric, 4> {
-        // Create admittance matrix stamps
-        let stamp_both = |a_idx, c_idx| {
-            let neg_y = -y;
-            Triples::new(&[
-                (a_idx, a_idx, y),
-                (c_idx, c_idx, y),
-                (a_idx, c_idx, neg_y),
-                (c_idx, a_idx, neg_y),
-            ])
-        };
-        let stamp_single = |idx| Triples::new(&[(idx, idx, y)]);
-
-        crate::models::terminal_utils::match_two_terminal(
-            self.a_idx(),
-            self.c_idx(),
-            stamp_both,
-            stamp_single,
-            stamp_single,
-            || Triples::new(&[]),
         )
     }
 }

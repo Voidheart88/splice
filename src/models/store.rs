@@ -19,43 +19,65 @@ use std::sync::Arc;
 
 use crate::frontends::spice::ModelParams;
 use crate::models::Element;
+use crate::models::bjt::BJTACParams;
 use crate::models::bjt::Bjt0Options;
 use crate::models::bjt::Bjt1Options;
 use crate::models::bjt::bjt0::bjt0_resolve_model;
 use crate::models::bjt::bjt0::nonlinear::nonlinear_stamps_for as bjt0_stamps;
+use crate::models::bjt::bjt0::reactive::bjt0_ac_params;
+use crate::models::bjt::bjt0::reactive::bjt0_ac_reactive_triplets;
 use crate::models::bjt::bjt1::nonlinear::nonlinear_stamps_for as bjt1_stamps;
+use crate::models::bjt::bjt1::reactive::bjt1_ac_params;
+use crate::models::bjt::hybrid_pi_triples;
+use crate::models::capacitor::reactive::capacitor_ac_triples;
 use crate::models::capacitor::reactive::capacitor_pairs;
 use crate::models::capacitor::reactive::capacitor_triples;
 use crate::models::controlled_sources::cccs::constant::cccs_triples;
 use crate::models::controlled_sources::ccvs::constant::ccvs_triples;
 use crate::models::controlled_sources::vccs::constant::vccs_triples;
 use crate::models::controlled_sources::vcvrs::constant::vcvs_triples;
+use crate::models::coupled_inductors::reactive::coupled_ac_triples;
 use crate::models::coupled_inductors::reactive::coupled_history_currents;
 use crate::models::coupled_inductors::reactive::coupled_history_pairs;
 use crate::models::coupled_inductors::reactive::coupled_stamp_entries;
+use crate::models::diode::DiodeACParams;
 use crate::models::diode::DiodeOptions;
 use crate::models::diode::diode_apply_temperature;
 use crate::models::diode::diode_resolve_model;
 use crate::models::diode::nonlinear::nonlinear_stamps_for as diode_nonlinear_stamps;
+use crate::models::diode::{diode_ac_admittance_triplets, diode_ac_params};
 use crate::models::gain::constant::gain_triples;
+use crate::models::inductor::reactive::inductor_ac_triples;
 use crate::models::inductor::reactive::inductor_pairs;
 use crate::models::inductor::reactive::inductor_triples;
+use crate::models::integrator::reactive::integrator_ac_triples;
 use crate::models::integrator::reactive::integrator_triples;
 use crate::models::isource_pulse::reactive::pulse_current_value;
+use crate::models::isource_sine::constant::isource_sin_ac_pairs;
 use crate::models::isource_sine::reactive::sine_current_value;
 use crate::models::isource_step::reactive::step_current_value;
 use crate::models::jfet::ChannelType;
 use crate::models::jfet::JfetOptions;
 use crate::models::jfet::jfet_resolve_model;
+use crate::models::jfet::jfet0::JFETACParams;
+use crate::models::jfet::jfet0::nonlinear::jfet0_ac_params;
 use crate::models::jfet::jfet0::nonlinear::nonlinear_stamps_for as jfet_stamps;
+use crate::models::jfet::jfet0::reactive::jfet0_ac_reactive_triplets;
+use crate::models::jfet::jfet0::reactive::jfet0_ac_triples;
+use crate::models::mosfet::MOSFETACParams;
 use crate::models::mosfet::mos0::Mos0Options;
 use crate::models::mosfet::mos0::mos0_resolve_model;
 use crate::models::mosfet::mos0::nonlinear::nonlinear_stamps_for as mos_stamps;
+use crate::models::mosfet::mos0::reactive::mos0_ac_params;
+use crate::models::mosfet::mos0::reactive::mos0_ac_reactive_triplets;
+use crate::models::mosfet::mos0::reactive::mos0_ac_triples;
 use crate::models::mutual_inductance;
 use crate::models::resolve_coupled_inductor;
 use crate::models::summer::constant::summer_triples;
 use crate::models::switch::SwitchOptions;
 use crate::models::switch::csw_resolve_model;
+use crate::models::switch::nonlinear::conductance as switch_conductance;
+use crate::models::switch::nonlinear::conductance_triples as switch_conductance_triples;
 use crate::models::switch::nonlinear::csw_nonlinear_stamps_for as csw_stamps;
 use crate::models::switch::nonlinear::sw_nonlinear_stamps_for as sw_stamps;
 use crate::models::switch::sw_resolve_model;
@@ -67,7 +89,9 @@ use crate::models::vsource_pulse::reactive::pulse_value;
 use crate::models::vsource_sine::reactive::sine_value;
 use crate::models::vsource_step::reactive::step_value;
 use crate::sim::integration::{COMPANION_MAX_ORDER, CompanionCoeffs};
-use crate::spot::Numeric;
+use crate::spot::{ComplexNumeric, ELE_CHRG, KB, Numeric};
+use num::Zero;
+use num::traits::FloatConst;
 
 /// A node reference in the store: [`None`] is ground (node "0"), `Some(n)`
 /// addresses the variable table at index `n.get() - 1`. 4 bytes (decision
@@ -225,10 +249,10 @@ impl ResistorFamily {
 }
 
 /// The diode family: `(anode, cathode)`, the packed post-setup model
-/// parameters and the name per device, in deck order. Serves the Newton
-/// hot path (OP/DC/TRAN nonlinear stamps); the AC small-signal path stays
-/// on the element vector (adapter era) - it reads `ac_mode`, which the AC
-/// pass writes there.
+/// parameters, the name and the small-signal AC mode per device, in deck
+/// order. Serves the Newton hot path (OP/DC/TRAN nonlinear stamps) and the
+/// AC pass (`ac_mode` holds the operating-point small-signal parameters the
+/// AC sweep freezes; `None` = not linearized).
 #[derive(Debug, Clone, Default)]
 pub struct DiodeFamily {
     /// `(anode, cathode)` per diode.
@@ -240,6 +264,8 @@ pub struct DiodeFamily {
     names: Vec<Arc<str>>,
     /// Model name per device (cold metadata for the setup resolve).
     model_names: Vec<Option<Arc<str>>>,
+    /// Small-signal AC parameters per diode (`None` = not linearized).
+    ac_mode: Vec<Option<DiodeACParams>>,
 }
 
 impl DiodeFamily {
@@ -250,6 +276,7 @@ impl DiodeFamily {
         self.options.push(element.options().clone());
         self.names.push(element.name());
         self.model_names.push(element.model_name().cloned());
+        self.ac_mode.push(None);
     }
 
     /// Appends the Newton stamps of every diode to the flat buffers: one
@@ -275,13 +302,50 @@ impl DiodeFamily {
                 pairs.extend_from_slice(stamps.1.as_slice());
             });
     }
+
+    /// Appends the frequency-independent AC conductance stamps of every
+    /// linearized diode to `out`.
+    pub(crate) fn ac_constant_triplets(&self, out: &mut Vec<(usize, usize, ComplexNumeric)>) {
+        self.nodes
+            .iter()
+            .zip(&self.ac_mode)
+            .filter_map(|(&nodes, ac_mode)| ac_mode.as_ref().map(|params| (nodes, params)))
+            .for_each(|(nodes, params)| {
+                let a = nodes[0].map(|node| node.get() as usize - 1);
+                let c = nodes[1].map(|node| node.get() as usize - 1);
+                let y = ComplexNumeric::new(params.g, Numeric::zero());
+                let triplets = diode_ac_admittance_triplets(a, c, y);
+                out.extend_from_slice(triplets.as_slice());
+            });
+    }
+
+    /// Appends the frequency-dependent AC susceptance stamps (`jωC`) of
+    /// every linearized diode to `out`.
+    pub(crate) fn ac_reactive_triplets(
+        &self,
+        freq: Numeric,
+        out: &mut Vec<(usize, usize, ComplexNumeric)>,
+    ) {
+        let omega = Numeric::from(2.0) * Numeric::PI() * freq;
+        self.nodes
+            .iter()
+            .zip(&self.ac_mode)
+            .filter_map(|(&nodes, ac_mode)| ac_mode.as_ref().map(|params| (nodes, params)))
+            .for_each(|(nodes, params)| {
+                let a = nodes[0].map(|node| node.get() as usize - 1);
+                let c = nodes[1].map(|node| node.get() as usize - 1);
+                let y = ComplexNumeric::new(Numeric::zero(), omega * params.c);
+                let triplets = diode_ac_admittance_triplets(a, c, y);
+                out.extend_from_slice(triplets.as_slice());
+            });
+    }
 }
 
 /// The MOSFET family: `(gate, drain, source, bulk)`, the packed post-setup
-/// model parameters and the name per device, in deck order. Serves the
-/// Newton hot path (OP/DC/TRAN nonlinear stamps); the AC small-signal path
-/// stays on the element vector (adapter era) - it reads `ac_mode`, which the
-/// AC pass writes there.
+/// model parameters, the name and the small-signal AC mode per device, in
+/// deck order. Serves the Newton hot path (OP/DC/TRAN nonlinear stamps) and
+/// the AC pass (`ac_mode` holds the operating-point small-signal parameters
+/// the AC sweep freezes; `None` = not linearized).
 #[derive(Debug, Clone, Default)]
 pub struct Mos0Family {
     /// `(gate, drain, source, bulk)` per MOSFET.
@@ -293,6 +357,8 @@ pub struct Mos0Family {
     names: Vec<Arc<str>>,
     /// Model name per device (cold metadata for the setup resolve).
     model_names: Vec<Option<Arc<str>>>,
+    /// Small-signal AC parameters per MOSFET (`None` = not linearized).
+    ac_mode: Vec<Option<MOSFETACParams>>,
 }
 
 impl Mos0Family {
@@ -307,6 +373,7 @@ impl Mos0Family {
         self.options.push(element.options().clone());
         self.names.push(element.name());
         self.model_names.push(element.model_name().cloned());
+        self.ac_mode.push(None);
     }
 
     /// Appends the Newton stamps of every MOSFET to the flat buffers: one
@@ -332,15 +399,55 @@ impl Mos0Family {
                 pairs.extend_from_slice(stamps.1.as_slice());
             });
     }
+
+    /// Appends the frequency-independent AC stamps (gds, gm) of every
+    /// MOSFET to `out`; an unlinearized device stamps its unbiased
+    /// fallback, mirroring the bundle's AC mode fallback.
+    pub(crate) fn ac_constant_triplets(&self, out: &mut Vec<(usize, usize, ComplexNumeric)>) {
+        let fallback = MOSFETACParams {
+            gm: 1e-6,
+            gds: 1e-6,
+            gmb: 1e-6,
+            ..MOSFETACParams::default()
+        };
+        self.nodes
+            .iter()
+            .zip(&self.ac_mode)
+            .for_each(|(&nodes, ac_mode)| {
+                let [g, d, s, _] = nodes.map(|node| node.map(|n| n.get() as usize - 1));
+                let params = ac_mode.as_ref().map_or(&fallback, |params| params);
+                let triplets = mos0_ac_triples(g, d, s, params);
+                out.extend_from_slice(triplets.as_slice());
+            });
+    }
+
+    /// Appends the frequency-dependent AC susceptance stamps (`jωC`) of
+    /// every MOSFET to `out`.
+    pub(crate) fn ac_reactive_triplets(
+        &self,
+        freq: Numeric,
+        out: &mut Vec<(usize, usize, ComplexNumeric)>,
+    ) {
+        let default = MOSFETACParams::default();
+        self.nodes
+            .iter()
+            .zip(&self.ac_mode)
+            .for_each(|(&nodes, ac_mode)| {
+                let [g, d, s, b] = nodes.map(|node| node.map(|n| n.get() as usize - 1));
+                let params = ac_mode.as_ref().map_or(&default, |params| params);
+                let triplets = mos0_ac_reactive_triplets(b, d, g, s, params, freq);
+                out.extend_from_slice(triplets.as_slice());
+            });
+    }
 }
 
 /// The BJT0 family: `(base, collector, emitter)`, the packed post-setup
-/// model parameters and the name per device, in deck order. Serves the
-/// Newton hot path (OP/DC/TRAN nonlinear stamps); the AC small-signal path
-/// stays on the element vector (adapter era) - it reads `ac_mode`, which the
-/// AC pass writes there. The Newton stamps do not depend on the companion
-/// coefficients (BJT0 junction capacitances are stamped in the AC path
-/// only), so the family evaluates without them.
+/// model parameters, the name and the small-signal AC mode per device, in
+/// deck order. Serves the Newton hot path (OP/DC/TRAN nonlinear stamps) and
+/// the AC pass (`ac_mode` holds the operating-point small-signal parameters
+/// the AC sweep freezes; `None` = not linearized). The Newton stamps do not
+/// depend on the companion coefficients (BJT0 junction capacitances are
+/// stamped in the AC path only), so the family evaluates without them.
 #[derive(Debug, Clone, Default)]
 pub struct Bjt0Family {
     /// `(base, collector, emitter)` per BJT.
@@ -352,6 +459,8 @@ pub struct Bjt0Family {
     names: Vec<Arc<str>>,
     /// Model name per device (cold metadata for the setup resolve).
     model_names: Vec<Option<Arc<str>>>,
+    /// Small-signal AC parameters per BJT (`None` = not linearized).
+    ac_mode: Vec<Option<BJTACParams>>,
 }
 
 impl Bjt0Family {
@@ -365,6 +474,7 @@ impl Bjt0Family {
         self.options.push(element.options().clone());
         self.names.push(element.name());
         self.model_names.push(element.model_name().cloned());
+        self.ac_mode.push(None);
     }
 
     /// Appends the Newton stamps of every BJT to the flat buffers: one
@@ -389,15 +499,50 @@ impl Bjt0Family {
                 pairs.extend_from_slice(stamps.1.as_slice());
             });
     }
+
+    /// Appends the frequency-independent AC stamps (the hybrid-π
+    /// conductances) of every linearized BJT to `out`.
+    pub(crate) fn ac_constant_triplets(&self, out: &mut Vec<(usize, usize, ComplexNumeric)>) {
+        self.nodes
+            .iter()
+            .zip(&self.ac_mode)
+            .filter_map(|(&nodes, ac_mode)| ac_mode.as_ref().map(|params| (nodes, params)))
+            .for_each(|(nodes, params)| {
+                // (base, collector, emitter) variable indices.
+                let [b, c, e] = nodes.map(|node| node.map(|n| n.get() as usize - 1));
+                let triplets = hybrid_pi_triples(b, c, e, params);
+                push_complex_triplets(out, triplets.as_slice());
+            });
+    }
+
+    /// Appends the frequency-dependent AC susceptance stamps (`jωC` of the
+    /// junction capacitances) of every linearized BJT to `out`.
+    pub(crate) fn ac_reactive_triplets(
+        &self,
+        freq: Numeric,
+        out: &mut Vec<(usize, usize, ComplexNumeric)>,
+    ) {
+        self.nodes
+            .iter()
+            .zip(&self.ac_mode)
+            .filter_map(|(&nodes, ac_mode)| ac_mode.as_ref().map(|params| (nodes, params)))
+            .for_each(|(nodes, params)| {
+                // (base, collector, emitter) variable indices.
+                let [b, c, e] = nodes.map(|node| node.map(|n| n.get() as usize - 1));
+                let triplets = bjt0_ac_reactive_triplets(b, c, e, params, freq);
+                out.extend_from_slice(triplets.as_slice());
+            });
+    }
 }
 
 /// The Bjt1 (Gummel-Poon) family: `(base, collector, emitter)`, the packed
-/// post-setup model parameters and the name per device, in deck order.
-/// Serves the Newton hot path; the AC small-signal path stays on the element
-/// vector (adapter era) - it reads `ac_mode`, which the AC pass writes
-/// there. Like BJT0, the Newton stamps ignore the companion coefficients,
-/// so the family evaluates without them. The spice frontend produces Bjt0
-/// only; Bjt1 elements arrive via the serde/network path.
+/// post-setup model parameters, the name and the small-signal AC mode per
+/// device, in deck order. Serves the Newton hot path and the AC pass
+/// (`ac_mode` holds the operating-point small-signal parameters the AC sweep
+/// freezes; `None` = not linearized). Like BJT0, the Newton stamps ignore
+/// the companion coefficients, so the family evaluates without them. The
+/// spice frontend produces Bjt0 only; Bjt1 elements arrive via the
+/// serde/network path.
 #[derive(Debug, Clone, Default)]
 pub struct Bjt1Family {
     /// `(base, collector, emitter)` per BJT.
@@ -406,6 +551,8 @@ pub struct Bjt1Family {
     options: Vec<Bjt1Options>,
     /// Element names (cold metadata).
     names: Vec<Arc<str>>,
+    /// Small-signal AC parameters per BJT (`None` = not linearized).
+    ac_mode: Vec<Option<BJTACParams>>,
 }
 
 impl Bjt1Family {
@@ -418,6 +565,7 @@ impl Bjt1Family {
         ]);
         self.options.push(element.options().clone());
         self.names.push(element.name());
+        self.ac_mode.push(None);
     }
 
     /// Appends the Newton stamps of every BJT to the flat buffers: one
@@ -442,15 +590,31 @@ impl Bjt1Family {
                 pairs.extend_from_slice(stamps.1.as_slice());
             });
     }
+
+    /// Appends the frequency-independent AC stamps (the hybrid-π
+    /// conductances) of every linearized BJT to `out`.
+    pub(crate) fn ac_constant_triplets(&self, out: &mut Vec<(usize, usize, ComplexNumeric)>) {
+        self.nodes
+            .iter()
+            .zip(&self.ac_mode)
+            .filter_map(|(&nodes, ac_mode)| ac_mode.as_ref().map(|params| (nodes, params)))
+            .for_each(|(nodes, params)| {
+                // (base, collector, emitter) variable indices.
+                let [b, c, e] = nodes.map(|node| node.map(|n| n.get() as usize - 1));
+                let triplets = hybrid_pi_triples(b, c, e, params);
+                push_complex_triplets(out, triplets.as_slice());
+            });
+    }
 }
 
 /// The JFET0 family: `(drain, gate, source)`, the packed post-setup model
-/// parameters, the channel polarity and the name per device, in deck order.
-/// Serves the Newton hot path (OP/DC/TRAN nonlinear stamps); the AC
-/// small-signal path stays on the element vector (adapter era) - it reads
-/// `ac_mode`, which the AC pass writes there. The Newton stamps ignore the
-/// companion coefficients (the gate capacitances are stamped in the AC path
-/// only), so the family evaluates without them.
+/// parameters, the channel polarity, the name and the small-signal AC mode
+/// per device, in deck order. Serves the Newton hot path (OP/DC/TRAN
+/// nonlinear stamps) and the AC pass (`ac_mode` holds the operating-point
+/// small-signal parameters the AC sweep freezes; `None` = not linearized).
+/// The Newton stamps ignore the companion coefficients (the gate
+/// capacitances are stamped in the AC path only), so the family evaluates
+/// without them.
 #[derive(Debug, Clone, Default)]
 pub struct Jfet0Family {
     /// `(drain, gate, source)` per JFET.
@@ -464,6 +628,8 @@ pub struct Jfet0Family {
     names: Vec<Arc<str>>,
     /// Model name per device (cold metadata for the setup resolve).
     model_names: Vec<Option<Arc<str>>>,
+    /// Small-signal AC parameters per JFET (`None` = not linearized).
+    ac_mode: Vec<Option<JFETACParams>>,
 }
 
 impl Jfet0Family {
@@ -478,6 +644,7 @@ impl Jfet0Family {
         self.channels.push(element.channel);
         self.names.push(element.name());
         self.model_names.push(element.model_name.clone());
+        self.ac_mode.push(None);
     }
 
     /// Appends the Newton stamps of every JFET to the flat buffers: one
@@ -503,15 +670,52 @@ impl Jfet0Family {
                 pairs.extend_from_slice(stamps.1.as_slice());
             });
     }
+
+    /// Appends the frequency-independent AC stamps (channel transconductance
+    /// and gate junctions) of every JFET to `out`; an unlinearized device
+    /// stamps its unbiased default, mirroring the bundle's AC mode fallback.
+    pub(crate) fn ac_constant_triplets(&self, out: &mut Vec<(usize, usize, ComplexNumeric)>) {
+        let default = JFETACParams::default();
+        self.nodes
+            .iter()
+            .zip(&self.ac_mode)
+            .for_each(|(&nodes, ac_mode)| {
+                // (drain, gate, source) variable indices.
+                let [d, g, s] = nodes.map(|node| node.map(|n| n.get() as usize - 1));
+                let params = ac_mode.as_ref().map_or(&default, |params| params);
+                let triplets = jfet0_ac_triples(d, g, s, params);
+                out.extend_from_slice(triplets.as_slice());
+            });
+    }
+
+    /// Appends the frequency-dependent AC susceptance stamps (`jωC` of the
+    /// gate junctions) of every JFET to `out`.
+    pub(crate) fn ac_reactive_triplets(
+        &self,
+        freq: Numeric,
+        out: &mut Vec<(usize, usize, ComplexNumeric)>,
+    ) {
+        let default = JFETACParams::default();
+        self.nodes
+            .iter()
+            .zip(&self.ac_mode)
+            .for_each(|(&nodes, ac_mode)| {
+                // (drain, gate, source) variable indices.
+                let [d, g, s] = nodes.map(|node| node.map(|n| n.get() as usize - 1));
+                let params = ac_mode.as_ref().map_or(&default, |params| params);
+                let triplets = jfet0_ac_reactive_triplets(d, g, s, params, freq);
+                out.extend_from_slice(triplets.as_slice());
+            });
+    }
 }
 
 /// The voltage-controlled switch family: `(node1, node2, ctrl_p, ctrl_n)`,
-/// the model parameters and the name per device, in deck order. Serves the
-/// Newton hot path; the AC small-signal path stays on the element vector
-/// (adapter era) - it reads `ac_mode`, which the AC pass writes there. The
-/// switch is a pure conductance: the Newton stamps need neither the
-/// thermal voltage nor the companion coefficients, so the family evaluates
-/// with the solution vector alone.
+/// the model parameters, the name and the frozen AC conductance per device,
+/// in deck order. Serves the Newton hot path and the AC pass (`ac_mode`
+/// holds the operating-point conductance the AC sweep freezes; `None` = not
+/// linearized). The switch is a pure conductance: the Newton stamps need
+/// neither the thermal voltage nor the companion coefficients, so the family
+/// evaluates with the solution vector alone.
 #[derive(Debug, Clone, Default)]
 pub struct SwFamily {
     /// `(node1, node2, ctrl_p, ctrl_n)` per switch.
@@ -522,6 +726,8 @@ pub struct SwFamily {
     names: Vec<Arc<str>>,
     /// Model name per device (cold metadata for the setup resolve).
     model_names: Vec<Option<Arc<str>>>,
+    /// Frozen AC conductance per switch (`None` = not linearized).
+    ac_mode: Vec<Option<Numeric>>,
 }
 
 impl SwFamily {
@@ -536,6 +742,7 @@ impl SwFamily {
         self.options.push(element.options.clone());
         self.names.push(element.name());
         self.model_names.push(element.model_name.clone());
+        self.ac_mode.push(None);
     }
 
     /// Appends the Newton stamps of every switch to the flat buffers: one
@@ -557,14 +764,33 @@ impl SwFamily {
                 pairs.extend_from_slice(stamps.1.as_slice());
             });
     }
+
+    /// Appends the frequency-independent AC conductance stamps of every
+    /// switch to `out`; an unlinearized switch falls back to its
+    /// zero-control conductance, mirroring the bundle's AC mode fallback.
+    pub(crate) fn ac_constant_triplets(&self, out: &mut Vec<(usize, usize, ComplexNumeric)>) {
+        self.nodes
+            .iter()
+            .zip(&self.options)
+            .zip(&self.ac_mode)
+            .for_each(|((&nodes, options), ac_mode)| {
+                // (node1, node2) variable indices.
+                let [n1, n2, _, _] = nodes.map(|node| node.map(|n| n.get() as usize - 1));
+                let fallback = switch_conductance(options, Numeric::zero());
+                let g = ac_mode.as_ref().map_or(fallback, |g| *g);
+                let triplets = switch_conductance_triples([n1, n2], g);
+                push_complex_triplets(out, triplets.as_slice());
+            });
+    }
 }
 
 /// The current-controlled switch family: `(node1, node2, control_branch)`,
-/// the model parameters and the name per device, in deck order. The
-/// control terminal is the resolved branch index of the controlling
-/// voltage source. Serves the Newton hot path; the AC small-signal path
-/// stays on the element vector (adapter era). Like Sw, the Newton stamps
-/// need neither the thermal voltage nor the companion coefficients.
+/// the model parameters, the name and the frozen AC conductance per device.
+/// The control terminal is the resolved branch index of the controlling
+/// voltage source. Serves the Newton hot path and the AC pass (`ac_mode`
+/// holds the operating-point conductance the AC sweep freezes; `None` = not
+/// linearized). Like Sw, the Newton stamps need neither the thermal voltage
+/// nor the companion coefficients.
 #[derive(Debug, Clone, Default)]
 pub struct CswFamily {
     /// `(node1, node2, control_branch)` per switch.
@@ -578,6 +804,8 @@ pub struct CswFamily {
     /// The controlling voltage source per switch (cold metadata for the
     /// setup resolve of the branch index).
     control_vsources: Vec<Option<Arc<str>>>,
+    /// Frozen AC conductance per switch (`None` = not linearized).
+    ac_mode: Vec<Option<Numeric>>,
 }
 
 impl CswFamily {
@@ -592,6 +820,7 @@ impl CswFamily {
         self.names.push(element.name());
         self.model_names.push(element.model_name.clone());
         self.control_vsources.push(element.control_vsource.clone());
+        self.ac_mode.push(None);
     }
 
     /// Resolves every switch's control branch index from the controlling
@@ -626,15 +855,33 @@ impl CswFamily {
                 pairs.extend_from_slice(stamps.1.as_slice());
             });
     }
+
+    /// Appends the frequency-independent AC conductance stamps of every
+    /// switch to `out`; an unlinearized switch falls back to its
+    /// zero-control conductance, mirroring the bundle's AC mode fallback.
+    pub(crate) fn ac_constant_triplets(&self, out: &mut Vec<(usize, usize, ComplexNumeric)>) {
+        self.nodes
+            .iter()
+            .zip(&self.options)
+            .zip(&self.ac_mode)
+            .for_each(|((&nodes, options), ac_mode)| {
+                // (node1, node2) variable indices.
+                let [n1, n2, _] = nodes.map(|node| node.map(|n| n.get() as usize - 1));
+                let fallback = switch_conductance(options, Numeric::zero());
+                let g = ac_mode.as_ref().map_or(fallback, |g| *g);
+                let triplets = switch_conductance_triples([n1, n2], g);
+                push_complex_triplets(out, triplets.as_slice());
+            });
+    }
 }
 
 /// The sinusoidal voltage source family: the branch current variable,
 /// `(node0, node1)`, the packed waveform parameters
-/// `[dc_offset, amplitude, frequency, phase]` and the name per source, in
-/// deck order. Serves the constant branch rows and the time-variant pairs
-/// (the DC offset without a time, the waveform with one); the AC excitation
-/// stays on the element vector (adapter era). The parameters are immutable
-/// after setup - the DC sweep mutates plain voltage sources only.
+/// `[dc_offset, amplitude, frequency, phase]`, the AC excitation and the
+/// name per source, in deck order. Serves the constant branch rows, the
+/// time-variant pairs (the DC offset without a time, the waveform with one)
+/// and the AC excitation. The parameters are immutable after setup - the DC
+/// sweep mutates plain voltage sources only.
 #[derive(Debug, Clone, Default)]
 pub struct VSourceSinFamily {
     /// The branch current variable per source (always present).
@@ -645,13 +892,15 @@ pub struct VSourceSinFamily {
     parameters: Vec<[Numeric; 4]>,
     /// Element names (cold metadata).
     names: Vec<Arc<str>>,
+    /// AC excitation per source (`None` = no AC excitation).
+    ac_values: Vec<Option<Numeric>>,
 }
 
 /// The step voltage source family: the branch current variable,
 /// `(node0, node1)`, the packed waveform parameters
-/// `[initial_value, final_value, step_time]` and the name per source, in
-/// deck order. Serves the constant branch rows and the time-variant pairs;
-/// the AC excitation stays on the element vector (adapter era).
+/// `[initial_value, final_value, step_time]`, the AC excitation and the
+/// name per source, in deck order. Serves the constant branch rows, the
+/// time-variant pairs and the AC excitation.
 #[derive(Debug, Clone, Default)]
 pub struct VSourceStepFamily {
     /// The branch current variable per source (always present).
@@ -662,14 +911,15 @@ pub struct VSourceStepFamily {
     parameters: Vec<[Numeric; 3]>,
     /// Element names (cold metadata).
     names: Vec<Arc<str>>,
+    /// AC excitation per source (`None` = no AC excitation).
+    ac_values: Vec<Option<Numeric>>,
 }
 
 /// The pulse voltage source family: the branch current variable,
 /// `(node0, node1)`, the packed waveform parameters
-/// `[initial, pulsed, delay, rise, fall, width, period]` and the name per
-/// source, in deck order. Serves the constant branch rows and the
-/// time-variant pairs; the AC excitation stays on the element vector
-/// (adapter era).
+/// `[initial, pulsed, delay, rise, fall, width, period]`, the AC excitation
+/// and the name per source, in deck order. Serves the constant branch rows,
+/// the time-variant pairs and the AC excitation.
 #[derive(Debug, Clone, Default)]
 pub struct VSourcePulseFamily {
     /// The branch current variable per source (always present).
@@ -680,6 +930,8 @@ pub struct VSourcePulseFamily {
     parameters: Vec<[Numeric; 7]>,
     /// Element names (cold metadata).
     names: Vec<Arc<str>>,
+    /// AC excitation per source (`None` = no AC excitation).
+    ac_values: Vec<Option<Numeric>>,
 }
 
 impl VSourceSinFamily {
@@ -697,6 +949,7 @@ impl VSourceSinFamily {
             element.phase(),
         ]);
         self.names.push(element.name());
+        self.ac_values.push(element.ac_value());
     }
 
     /// Appends the constant branch-row triplets of every source to `out`:
@@ -733,6 +986,20 @@ impl VSourceSinFamily {
                 out.push((branch_idx, value));
             });
     }
+
+    /// Appends the AC excitation pairs of every source to `out`: the AC
+    /// value on the branch row (`None` sources contribute nothing).
+    pub(crate) fn ac_pairs(&self, out: &mut Vec<(usize, ComplexNumeric)>) {
+        self.branch
+            .iter()
+            .zip(&self.ac_values)
+            .filter_map(|(&branch, &ac_value)| ac_value.map(|ac| (branch, ac)))
+            .for_each(|(branch, ac)| {
+                let branch_ref = branch.map(|n| n.get() as usize - 1);
+                let branch_idx = branch_ref.expect("branch variable is always present");
+                out.push((branch_idx, ComplexNumeric::new(ac, Numeric::zero())));
+            });
+    }
 }
 
 impl VSourceStepFamily {
@@ -749,6 +1016,7 @@ impl VSourceStepFamily {
             element.step_time(),
         ]);
         self.names.push(element.name());
+        self.ac_values.push(element.ac_value());
     }
 
     /// Appends the constant branch-row triplets of every source to `out`:
@@ -785,6 +1053,20 @@ impl VSourceStepFamily {
                 out.push((branch_idx, value));
             });
     }
+
+    /// Appends the AC excitation pairs of every source to `out`: the AC
+    /// value on the branch row (`None` sources contribute nothing).
+    pub(crate) fn ac_pairs(&self, out: &mut Vec<(usize, ComplexNumeric)>) {
+        self.branch
+            .iter()
+            .zip(&self.ac_values)
+            .filter_map(|(&branch, &ac_value)| ac_value.map(|ac| (branch, ac)))
+            .for_each(|(branch, ac)| {
+                let branch_ref = branch.map(|n| n.get() as usize - 1);
+                let branch_idx = branch_ref.expect("branch variable is always present");
+                out.push((branch_idx, ComplexNumeric::new(ac, Numeric::zero())));
+            });
+    }
 }
 
 impl VSourcePulseFamily {
@@ -805,6 +1087,7 @@ impl VSourcePulseFamily {
             element.period(),
         ]);
         self.names.push(element.name());
+        self.ac_values.push(element.ac_value());
     }
 
     /// Appends the constant branch-row triplets of every source to `out`:
@@ -839,15 +1122,29 @@ impl VSourcePulseFamily {
                 out.push((branch_idx, pulse_value(*parameters, time)));
             });
     }
+
+    /// Appends the AC excitation pairs of every source to `out`: the AC
+    /// value on the branch row (`None` sources contribute nothing).
+    pub(crate) fn ac_pairs(&self, out: &mut Vec<(usize, ComplexNumeric)>) {
+        self.branch
+            .iter()
+            .zip(&self.ac_values)
+            .filter_map(|(&branch, &ac_value)| ac_value.map(|ac| (branch, ac)))
+            .for_each(|(branch, ac)| {
+                let branch_ref = branch.map(|n| n.get() as usize - 1);
+                let branch_idx = branch_ref.expect("branch variable is always present");
+                out.push((branch_idx, ComplexNumeric::new(ac, Numeric::zero())));
+            });
+    }
 }
 
 /// The voltage source family: the branch current variable, `(node0, node1)`,
-/// the source value and the name per source, in deck order. Serves the
-/// constant branch rows and the value pair. The value is the family's only
-/// mutable state - the DC sweep writes it per point (dual-write with the
-/// bundle during the adapter era: the bundle stays the source for the
-/// initial guess and the sweep setup, the store for the stamp path); the
-/// AC excitation stays on the element vector (adapter era).
+/// the source value, the AC excitation and the name per source, in deck
+/// order. Serves the constant branch rows, the value pair and the AC
+/// excitation. The value is the family's only mutable state - the DC sweep
+/// writes it per point (dual-write with the bundle during the adapter era:
+/// the bundle stays the source for the initial guess and the sweep setup,
+/// the store for the stamp path).
 #[derive(Debug, Clone, Default)]
 pub struct VSourceFamily {
     /// The branch current variable per source (always present).
@@ -858,6 +1155,8 @@ pub struct VSourceFamily {
     values: Vec<Numeric>,
     /// Element names (cold metadata).
     names: Vec<Arc<str>>,
+    /// AC excitation per source (`None` = no AC excitation).
+    ac_values: Vec<Option<Numeric>>,
 }
 
 impl VSourceFamily {
@@ -870,6 +1169,7 @@ impl VSourceFamily {
         ]);
         self.values.push(element.value());
         self.names.push(element.name());
+        self.ac_values.push(element.ac_value());
     }
 
     /// The family index of the source with `name` - the element names are
@@ -911,6 +1211,20 @@ impl VSourceFamily {
                 let branch_idx = branch_ref.expect("branch variable is always present");
                 let pairs = vsource_value_pair(branch_idx, value);
                 out.extend_from_slice(pairs.as_slice());
+            });
+    }
+
+    /// Appends the AC excitation pairs of every source to `out`: the AC
+    /// value on the branch row (`None` sources contribute nothing).
+    pub(crate) fn ac_pairs(&self, out: &mut Vec<(usize, ComplexNumeric)>) {
+        self.branch
+            .iter()
+            .zip(&self.ac_values)
+            .filter_map(|(&branch, &ac_value)| ac_value.map(|ac| (branch, ac)))
+            .for_each(|(branch, ac)| {
+                let branch_ref = branch.map(|n| n.get() as usize - 1);
+                let branch_idx = branch_ref.expect("branch variable is always present");
+                out.push((branch_idx, ComplexNumeric::new(ac, Numeric::zero())));
             });
     }
 }
@@ -955,10 +1269,10 @@ impl ISourceFamily {
 }
 
 /// The sinusoidal current source family: `(node0, node1)`, the packed
-/// waveform parameters `[dc_offset, amplitude, frequency, phase]` and the
-/// name per source, in deck order. Serves the time-variant pairs (the DC
-/// offset without a time, the waveform with one); the AC excitation stays
-/// on the element vector (adapter era).
+/// waveform parameters `[dc_offset, amplitude, frequency, phase]`, the AC
+/// excitation and the name per source, in deck order. Serves the time-variant
+/// pairs (the DC offset without a time, the waveform with one) and the AC
+/// excitation.
 #[derive(Debug, Clone, Default)]
 pub struct ISourceSinFamily {
     /// `(node0, node1)` per source.
@@ -967,12 +1281,15 @@ pub struct ISourceSinFamily {
     parameters: Vec<[Numeric; 4]>,
     /// Element names (cold metadata).
     names: Vec<Arc<str>>,
+    /// AC excitation per source (`None` = fall back to the amplitude/phase
+    /// phasor).
+    ac_values: Vec<Option<Numeric>>,
 }
 
 /// The step current source family: `(node0, node1)`, the packed waveform
 /// parameters `[initial_value, final_value, delay_time]` and the name per
-/// source, in deck order. Serves the time-variant pairs; the AC excitation
-/// stays on the element vector (adapter era).
+/// source, in deck order. Serves the time-variant pairs (no AC excitation -
+/// step current sources are not in the AC pairs dispatch).
 #[derive(Debug, Clone, Default)]
 pub struct ISourceStepFamily {
     /// `(node0, node1)` per source.
@@ -985,8 +1302,8 @@ pub struct ISourceStepFamily {
 
 /// The pulse current source family: `(node0, node1)`, the packed waveform
 /// parameters `[initial, pulsed, delay, rise, fall, width, period]` and the
-/// name per source, in deck order. Serves the time-variant pairs; the AC
-/// excitation stays on the element vector (adapter era).
+/// name per source, in deck order. Serves the time-variant pairs (no AC
+/// excitation - pulse current sources are not in the AC pairs dispatch).
 #[derive(Debug, Clone, Default)]
 pub struct ISourcePulseFamily {
     /// `(node0, node1)` per source.
@@ -1011,6 +1328,22 @@ impl ISourceSinFamily {
             element.phase(),
         ]);
         self.names.push(element.name());
+        self.ac_values.push(element.ac_value());
+    }
+
+    /// Appends the AC pairs of every source to `out`: the AC excitation (or
+    /// the amplitude/phase phasor) injected at the nodes.
+    pub(crate) fn ac_pairs(&self, out: &mut Vec<(usize, ComplexNumeric)>) {
+        self.nodes
+            .iter()
+            .zip(&self.parameters)
+            .zip(&self.ac_values)
+            .for_each(|((&nodes, parameters), &ac_value)| {
+                let [node0, node1] = nodes.map(|node| node.map(|n| n.get() as usize - 1));
+                let [_, amplitude, _, phase] = *parameters;
+                let pairs = isource_sin_ac_pairs([node0, node1], ac_value, amplitude, phase);
+                out.extend_from_slice(pairs.as_slice());
+            });
     }
 
     /// Appends the time-variant pairs of every source to `out`: the
@@ -1111,8 +1444,9 @@ impl ISourcePulseFamily {
 
 /// The gain family: `(input, output)`, the gain value and the name per
 /// block, in deck order. Serves the constant triplets (the single matrix
-/// entry `output = gain * input`); the AC stamps stay on the element vector
-/// (adapter era). Gain blocks arrive via the serde/network path.
+/// entry `output = gain * input`), which double as the AC stamps (the AC
+/// stamp of a linear block is its DC stamp with real-valued complex
+/// entries). Gain blocks arrive via the serde/network path.
 #[derive(Debug, Clone, Default)]
 pub struct GainFamily {
     /// `(input, output)` per block.
@@ -1126,10 +1460,11 @@ pub struct GainFamily {
 /// The summer family: the output node, the `(node, gain)` input pairs (the
 /// inputs are always connected) and the name per block, in deck order.
 /// Serves the constant triplets (the output row
-/// `out - sum(gain[i] * in[i]) = 0`); the AC stamps stay on the element
-/// vector (adapter era). Summer blocks arrive via the serde/network path.
-/// The per-device input lists are vectors of pairs - the variable-length
-/// shape flattens with the Phase 2 stamp patterns.
+/// `out - sum(gain[i] * in[i]) = 0`), which double as the AC stamps (the AC
+/// stamp of a linear block is its DC stamp with real-valued complex
+/// entries). Summer blocks arrive via the serde/network path. The per-device
+/// input lists are vectors of pairs - the variable-length shape flattens
+/// with the Phase 2 stamp patterns.
 #[derive(Debug, Clone, Default)]
 pub struct SummerFamily {
     /// The output node per block.
@@ -1143,7 +1478,8 @@ pub struct SummerFamily {
 /// The VCVS family: the branch current variable, `(positive, negative,
 /// ctrl_pos, ctrl_neg)`, the voltage gain and the name per source, in deck
 /// order. Serves the constant triplets (the KCL rows plus the branch
-/// equation); the AC stamps stay on the element vector (adapter era).
+/// equation), which double as the AC stamps (the AC stamp of a linear source
+/// is its DC stamp with real-valued complex entries).
 #[derive(Debug, Clone, Default)]
 pub struct VCVSFamily {
     /// The branch current variable per source (always present).
@@ -1158,8 +1494,9 @@ pub struct VCVSFamily {
 
 /// The VCCS family: `(positive, negative, ctrl_pos, ctrl_neg)`, the
 /// transconductance and the name per source, in deck order. Serves the
-/// constant triplets (the transconductance entries); the AC stamps stay on
-/// the element vector (adapter era).
+/// constant triplets (the transconductance entries), which double as the AC
+/// stamps (the AC stamp of a linear source is its DC stamp with real-valued
+/// complex entries).
 #[derive(Debug, Clone, Default)]
 pub struct VCCSFamily {
     /// `(positive, negative, ctrl_pos, ctrl_neg)` per source.
@@ -1172,8 +1509,9 @@ pub struct VCCSFamily {
 
 /// The CCCS family: `(positive, negative, ctrl)`, the current gain and the
 /// name per source, in deck order. Serves the constant triplets (the gain
-/// entries from the controlling branch); the AC stamps stay on the element
-/// vector (adapter era).
+/// entries from the controlling branch), which double as the AC stamps (the
+/// AC stamp of a linear source is its DC stamp with real-valued complex
+/// entries).
 #[derive(Debug, Clone, Default)]
 pub struct CCCSFamily {
     /// `(positive, negative, ctrl)` per source.
@@ -1186,8 +1524,9 @@ pub struct CCCSFamily {
 
 /// The CCVS family: the branch current variable, `(positive, negative,
 /// ctrl)`, the transresistance and the name per source, in deck order.
-/// Serves the constant triplets (the KCL rows plus the branch equation);
-/// the AC stamps stay on the element vector (adapter era).
+/// Serves the constant triplets (the KCL rows plus the branch equation),
+/// which double as the AC stamps (the AC stamp of a linear source is its DC
+/// stamp with real-valued complex entries).
 #[derive(Debug, Clone, Default)]
 pub struct CCVSFamily {
     /// The branch current variable per source (always present).
@@ -1378,12 +1717,11 @@ impl CCVSFamily {
 
 /// The capacitor family: `(node0, node1)`, the capacitance, the name and
 /// the per-timestep state per device, in deck order. Serves the time-variant
-/// companion stamps (the OP/DC/TRAN base); the AC admittance stays on the
-/// element vector (adapter era). The state is mutable: the transient loop
-/// writes it after each solved step (dual-write with the bundle during the
-/// adapter era), the stamp path reads it. The previous voltage is not
-/// stored - the stamps never read it and the transient loop recomputes it
-/// from the solution.
+/// companion stamps (the OP/DC/TRAN base) and the AC admittance (`jωC`). The
+/// state is mutable: the transient loop writes it after each solved step
+/// (dual-write with the bundle during the adapter era), the stamp path reads
+/// it. The previous voltage is not stored - the stamps never read it and the
+/// transient loop recomputes it from the solution.
 #[derive(Debug, Clone, Default)]
 pub struct CapacitorFamily {
     /// `(node0, node1)` per capacitor.
@@ -1441,6 +1779,23 @@ impl CapacitorFamily {
                 pairs.extend_from_slice(p.as_slice());
             });
     }
+
+    /// Appends the frequency-dependent AC admittance stamps (`jωC`) of
+    /// every capacitor to `out`.
+    pub(crate) fn ac_reactive_triplets(
+        &self,
+        freq: Numeric,
+        out: &mut Vec<(usize, usize, ComplexNumeric)>,
+    ) {
+        self.nodes
+            .iter()
+            .zip(&self.values)
+            .for_each(|(&nodes, &value)| {
+                let idxs = nodes.map(|node| node.map(|n| n.get() as usize - 1));
+                let triplets = capacitor_ac_triples(idxs, value, freq);
+                out.extend_from_slice(triplets.as_slice());
+            });
+    }
 }
 
 /// The store-side inductor map for the coupled-inductor setup: element
@@ -1450,13 +1805,11 @@ type InductorRefMap = HashMap<Arc<str>, (NodeRef, NodeRef, Numeric)>;
 
 /// The inductor family: `(node0, node1)`, the inductance, the `coupled`
 /// flag, the name and the per-timestep state per device, in deck order.
-/// Serves the time-variant companion stamps (the OP/DC/TRAN base); the AC
-/// admittance stays on the element vector (adapter era). The state is
-/// mutable: the transient loop writes it after each solved step (dual-write
-/// with the bundle during the adapter era), the stamp path reads it.
-/// Coupled-owned inductors stamp nothing - their owning
-/// [`crate::models::CoupledInductorsBundle`] stamps them (its migration is
-/// the next Phase 2 step).
+/// Serves the time-variant companion stamps (the OP/DC/TRAN base) and the AC
+/// admittance (`-j/(ωL)`). The state is mutable: the transient loop writes
+/// it after each solved step (dual-write with the bundle during the adapter
+/// era), the stamp path reads it. Coupled-owned inductors stamp nothing -
+/// their owning [`crate::models::CoupledInductorsBundle`] stamps them.
 #[derive(Debug, Clone, Default)]
 pub struct InductorFamily {
     /// `(node0, node1)` per inductor.
@@ -1546,16 +1899,34 @@ impl InductorFamily {
                 pairs.extend_from_slice(p.as_slice());
             });
     }
+
+    /// Appends the frequency-dependent AC admittance stamps (`-j/(ωL)`) of
+    /// every uncoupled inductor to `out`.
+    pub(crate) fn ac_reactive_triplets(
+        &self,
+        freq: Numeric,
+        out: &mut Vec<(usize, usize, ComplexNumeric)>,
+    ) {
+        self.nodes
+            .iter()
+            .zip(&self.values)
+            .zip(&self.coupled)
+            .for_each(|((&nodes, &value), &coupled)| {
+                let idxs = nodes.map(|node| node.map(|n| n.get() as usize - 1));
+                let triplets = inductor_ac_triples(idxs, value, coupled, freq);
+                out.extend_from_slice(triplets.as_slice());
+            });
+    }
 }
 
 /// The coupled inductor family: the four node indices
 /// `(node0_idx1, node1_idx1, node0_idx2, node1_idx2)`, the packed
 /// inductances `(l1, l2, mutual)`, the name and the per-timestep state per
-/// K element, in deck order. Serves the time-variant companion stamps; the
-/// AC admittance stays on the element vector (adapter era). The state is
-/// mutable: the transient loop writes it (dual-write with the bundle), the
-/// stamp path reads it. The previous currents are not stored - the BDF
-/// histories carry them and no stamp reads the bundle's copies.
+/// K element, in deck order. Serves the time-variant companion stamps and
+/// the AC admittance. The state is mutable: the transient loop writes it
+/// (dual-write with the bundle), the stamp path reads it. The previous
+/// currents are not stored - the BDF histories carry them and no stamp reads
+/// the bundle's copies.
 #[derive(Debug, Clone, Default)]
 pub struct CoupledInductorsFamily {
     /// `(node0_idx1, node1_idx1, node0_idx2, node1_idx2)` per element.
@@ -1672,6 +2043,23 @@ impl CoupledInductorsFamily {
                 pairs.extend_from_slice(history.as_slice());
             });
     }
+
+    /// Appends the frequency-dependent AC admittance stamps of every coupled
+    /// inductor to `out`.
+    pub(crate) fn ac_reactive_triplets(
+        &self,
+        freq: Numeric,
+        out: &mut Vec<(usize, usize, ComplexNumeric)>,
+    ) {
+        self.nodes
+            .iter()
+            .zip(&self.inductances)
+            .for_each(|(&nodes, &inductances)| {
+                let idxs = nodes.map(|node| node.map(|n| n.get() as usize - 1));
+                let triplets = coupled_ac_triples(idxs, inductances, freq);
+                out.extend_from_slice(triplets.as_slice());
+            });
+    }
 }
 
 /// The integrator family: `(input, output)`, the gain and the name per
@@ -1715,6 +2103,333 @@ impl IntegratorFamily {
                 let triplets = integrator_triples(input, output, gain, coeffs);
                 out.extend_from_slice(triplets.as_slice());
             });
+    }
+
+    /// Appends the frequency-dependent AC stamps (`H(jω) = gain/(jω)`) of
+    /// every integrator to `out`.
+    pub(crate) fn ac_reactive_triplets(
+        &self,
+        freq: Numeric,
+        out: &mut Vec<(usize, usize, ComplexNumeric)>,
+    ) {
+        self.nodes
+            .iter()
+            .zip(&self.gains)
+            .for_each(|(&nodes, &gain)| {
+                let [input, output] = nodes.map(|node| node.map(|n| n.get() as usize - 1));
+                let triplets = integrator_ac_triples(input, output, gain, freq);
+                out.extend_from_slice(triplets.as_slice());
+            });
+    }
+}
+
+/// The operating-point voltage at a store node reference (`None` = ground).
+fn node_voltage(op_voltages: &[Numeric], node: NodeRef) -> Numeric {
+    node.map_or_else(Numeric::zero, |n| op_voltages[n.get() as usize - 1])
+}
+
+/// Appends real triplets as complex entries - the AC stamp of the linear
+/// families is their DC stamp with real-valued complex entries.
+fn push_complex_triplets(
+    out: &mut Vec<(usize, usize, ComplexNumeric)>,
+    real: &[(usize, usize, Numeric)],
+) {
+    real.iter().for_each(|&(row, col, value)| {
+        out.push((row, col, ComplexNumeric::new(value, Numeric::zero())));
+    });
+}
+
+/// Diode small-signal extraction at the operating point (`None` when both
+/// terminals are grounded).
+fn diode_ac_mode(
+    nodes: [NodeRef; 2],
+    options: &DiodeOptions,
+    op_voltages: &[Numeric],
+    temp: Numeric,
+) -> Option<DiodeACParams> {
+    let [a, c] = nodes;
+    if a.is_none() && c.is_none() {
+        return None;
+    }
+    let v_d = node_voltage(op_voltages, a) - node_voltage(op_voltages, c);
+    let (g, cap) = diode_ac_params(options, v_d, temp);
+    Some(DiodeACParams { g, c: cap })
+}
+
+/// MOSFET small-signal extraction at the operating point (`None` when gate,
+/// drain and source are all grounded).
+fn mos0_ac_mode(
+    nodes: [NodeRef; 4],
+    options: &Mos0Options,
+    op_voltages: &[Numeric],
+) -> Option<MOSFETACParams> {
+    let [g, d, s, _] = nodes;
+    if g.is_none() && d.is_none() && s.is_none() {
+        return None;
+    }
+    let v_gs = node_voltage(op_voltages, g) - node_voltage(op_voltages, s);
+    let v_ds = node_voltage(op_voltages, d) - node_voltage(op_voltages, s);
+    // The simplified model assumes the body is tied to the source.
+    let v_bs = Numeric::zero();
+    Some(mos0_ac_params(options, v_gs, v_ds, v_bs))
+}
+
+/// BJT0 small-signal extraction at the operating point (`None` when base,
+/// collector and emitter are all grounded).
+fn bjt0_ac_mode(
+    nodes: [NodeRef; 3],
+    options: &Bjt0Options,
+    op_voltages: &[Numeric],
+    temp: Numeric,
+) -> Option<BJTACParams> {
+    let [b, c, e] = nodes;
+    if b.is_none() && c.is_none() && e.is_none() {
+        return None;
+    }
+    let v_be = node_voltage(op_voltages, b) - node_voltage(op_voltages, e);
+    let v_ce = node_voltage(op_voltages, c) - node_voltage(op_voltages, e);
+    Some(bjt0_ac_params(options, v_be, v_ce, temp))
+}
+
+/// BJT1 small-signal extraction at the operating point (`None` when base,
+/// collector and emitter are all grounded).
+fn bjt1_ac_mode(
+    nodes: [NodeRef; 3],
+    options: &Bjt1Options,
+    op_voltages: &[Numeric],
+    temp: Numeric,
+) -> Option<BJTACParams> {
+    let [b, c, e] = nodes;
+    if b.is_none() && c.is_none() && e.is_none() {
+        return None;
+    }
+    let v_be = node_voltage(op_voltages, b) - node_voltage(op_voltages, e);
+    let v_bc = node_voltage(op_voltages, b) - node_voltage(op_voltages, c);
+    let vt = KB * temp / ELE_CHRG;
+    Some(bjt1_ac_params(options, v_be, v_bc, vt))
+}
+
+/// JFET small-signal extraction at the operating point (`None` when drain,
+/// gate and source are all grounded).
+fn jfet0_ac_mode(
+    nodes: [NodeRef; 3],
+    options: &JfetOptions,
+    channel: ChannelType,
+    op_voltages: &[Numeric],
+    temp: Numeric,
+) -> Option<JFETACParams> {
+    let [d, g, s] = nodes;
+    if d.is_none() && g.is_none() && s.is_none() {
+        return None;
+    }
+    let v_g = node_voltage(op_voltages, g);
+    let v_d = node_voltage(op_voltages, d);
+    let v_s = node_voltage(op_voltages, s);
+    Some(jfet0_ac_params(options, channel, v_g, v_d, v_s, temp))
+}
+
+/// Voltage-controlled switch small-signal extraction at the operating point
+/// (`None` when both terminals are unconnected).
+fn sw_ac_mode(
+    nodes: [NodeRef; 4],
+    options: &SwitchOptions,
+    op_voltages: &[Numeric],
+) -> Option<Numeric> {
+    let [n1, n2, cp, cn] = nodes;
+    // A switch without terminals stamps nothing - nothing to freeze.
+    if n1.is_none() && n2.is_none() {
+        return None;
+    }
+    let v_ctrl = node_voltage(op_voltages, cp) - node_voltage(op_voltages, cn);
+    Some(switch_conductance(options, v_ctrl))
+}
+
+/// Current-controlled switch small-signal extraction at the operating point
+/// (`None` when both terminals are unconnected).
+fn csw_ac_mode(
+    nodes: [NodeRef; 3],
+    options: &SwitchOptions,
+    op_solution: &[Numeric],
+) -> Option<Numeric> {
+    let [n1, n2, control] = nodes;
+    // A switch without terminals stamps nothing - nothing to freeze.
+    if n1.is_none() && n2.is_none() {
+        return None;
+    }
+    // The control current lives on the controlling source's branch row,
+    // which carries no voltage.
+    let i_ctrl = control.map_or_else(Numeric::zero, |n| op_solution[n.get() as usize - 1]);
+    Some(switch_conductance(options, i_ctrl))
+}
+
+/// AC analysis: the small-signal extraction and the complex stamp paths.
+///
+/// The AC pass extracts the operating-point small-signal parameters into
+/// the families' `ac_mode` vectors once per analysis ([`Elements::extract_ac_modes`]),
+/// stamps the frequency-independent system once
+/// ([`Elements::ac_constant_triplets`], [`Elements::ac_pairs`]) and the
+/// reactive entries per sweep point ([`Elements::ac_reactive_triplets`]),
+/// and clears the modes afterwards ([`Elements::clear_ac_modes`]).
+impl Elements {
+    /// Appends the frequency-independent AC triplets of every family to
+    /// `out`: the linear families stamp their DC triplets as complex
+    /// entries, the nonlinear families their small-signal models from the
+    /// extracted AC mode.
+    pub(crate) fn ac_constant_triplets(&self, out: &mut Vec<(usize, usize, ComplexNumeric)>) {
+        let mut real = Vec::new();
+        self.resistors.constant_triplets(&mut real);
+        push_complex_triplets(out, &real);
+        real.clear();
+        self.diodes.ac_constant_triplets(out);
+        self.mosfets.ac_constant_triplets(out);
+        self.bjt0s.ac_constant_triplets(out);
+        self.bjt1s.ac_constant_triplets(out);
+        self.jfets.ac_constant_triplets(out);
+        self.sws.ac_constant_triplets(out);
+        self.csws.ac_constant_triplets(out);
+        self.vsources.constant_triplets(&mut real);
+        push_complex_triplets(out, &real);
+        real.clear();
+        self.vsource_sins.constant_triplets(&mut real);
+        push_complex_triplets(out, &real);
+        real.clear();
+        self.vsource_steps.constant_triplets(&mut real);
+        push_complex_triplets(out, &real);
+        real.clear();
+        self.vsource_pulses.constant_triplets(&mut real);
+        push_complex_triplets(out, &real);
+        real.clear();
+        self.gains.constant_triplets(&mut real);
+        push_complex_triplets(out, &real);
+        real.clear();
+        self.summers.constant_triplets(&mut real);
+        push_complex_triplets(out, &real);
+        real.clear();
+        self.vcvss.constant_triplets(&mut real);
+        push_complex_triplets(out, &real);
+        real.clear();
+        self.vccss.constant_triplets(&mut real);
+        push_complex_triplets(out, &real);
+        real.clear();
+        self.cccss.constant_triplets(&mut real);
+        push_complex_triplets(out, &real);
+        real.clear();
+        self.ccvss.constant_triplets(&mut real);
+        push_complex_triplets(out, &real);
+    }
+
+    /// Appends the frequency-dependent AC triplets of every reactive family
+    /// to `out` at one sweep frequency.
+    pub(crate) fn ac_reactive_triplets(
+        &self,
+        freq: Numeric,
+        out: &mut Vec<(usize, usize, ComplexNumeric)>,
+    ) {
+        self.capacitors.ac_reactive_triplets(freq, out);
+        self.inductors.ac_reactive_triplets(freq, out);
+        self.coupled_inductors.ac_reactive_triplets(freq, out);
+        self.integrators.ac_reactive_triplets(freq, out);
+        self.diodes.ac_reactive_triplets(freq, out);
+        self.jfets.ac_reactive_triplets(freq, out);
+        self.mosfets.ac_reactive_triplets(freq, out);
+        self.bjt0s.ac_reactive_triplets(freq, out);
+    }
+
+    /// Appends the AC excitation pairs of every source family to `out`.
+    pub(crate) fn ac_pairs(&self, out: &mut Vec<(usize, ComplexNumeric)>) {
+        self.vsources.ac_pairs(out);
+        self.vsource_sins.ac_pairs(out);
+        self.vsource_steps.ac_pairs(out);
+        self.vsource_pulses.ac_pairs(out);
+        self.isource_sins.ac_pairs(out);
+    }
+
+    /// Extracts the operating-point small-signal parameters of every
+    /// nonlinear family into its `ac_mode` vector - the store-side twin of
+    /// the bundle pass. `op_voltages` maps variable-table indices to
+    /// operating-point node voltages (zero where the variable carries no
+    /// voltage), `op_solution` the raw operating-point solution (for the
+    /// current-controlled switches' branch currents), `temp` the circuit
+    /// temperature.
+    pub(crate) fn extract_ac_modes(
+        &mut self,
+        op_voltages: &[Numeric],
+        op_solution: &[Numeric],
+        temp: Numeric,
+    ) {
+        self.diodes.ac_mode = self
+            .diodes
+            .nodes
+            .iter()
+            .zip(&self.diodes.options)
+            .map(|(&nodes, options)| diode_ac_mode(nodes, options, op_voltages, temp))
+            .collect();
+
+        self.mosfets.ac_mode = self
+            .mosfets
+            .nodes
+            .iter()
+            .zip(&self.mosfets.options)
+            .map(|(&nodes, options)| mos0_ac_mode(nodes, options, op_voltages))
+            .collect();
+
+        self.bjt0s.ac_mode = self
+            .bjt0s
+            .nodes
+            .iter()
+            .zip(&self.bjt0s.options)
+            .map(|(&nodes, options)| bjt0_ac_mode(nodes, options, op_voltages, temp))
+            .collect();
+
+        self.bjt1s.ac_mode = self
+            .bjt1s
+            .nodes
+            .iter()
+            .zip(&self.bjt1s.options)
+            .map(|(&nodes, options)| bjt1_ac_mode(nodes, options, op_voltages, temp))
+            .collect();
+
+        self.jfets.ac_mode = self
+            .jfets
+            .nodes
+            .iter()
+            .zip(&self.jfets.options)
+            .zip(&self.jfets.channels)
+            .map(|((&nodes, options), &channel)| {
+                jfet0_ac_mode(nodes, options, channel, op_voltages, temp)
+            })
+            .collect();
+
+        self.sws.ac_mode = self
+            .sws
+            .nodes
+            .iter()
+            .zip(&self.sws.options)
+            .map(|(&nodes, options)| sw_ac_mode(nodes, options, op_voltages))
+            .collect();
+
+        self.csws.ac_mode = self
+            .csws
+            .nodes
+            .iter()
+            .zip(&self.csws.options)
+            .map(|(&nodes, options)| csw_ac_mode(nodes, options, op_solution))
+            .collect();
+    }
+
+    /// Clears every family's `ac_mode` - the AC pass restores the nonlinear
+    /// operating mode after the sweep.
+    pub(crate) fn clear_ac_modes(&mut self) {
+        self.diodes.ac_mode.iter_mut().for_each(|slot| *slot = None);
+        self.mosfets
+            .ac_mode
+            .iter_mut()
+            .for_each(|slot| *slot = None);
+        self.bjt0s.ac_mode.iter_mut().for_each(|slot| *slot = None);
+        self.bjt1s.ac_mode.iter_mut().for_each(|slot| *slot = None);
+        self.jfets.ac_mode.iter_mut().for_each(|slot| *slot = None);
+        self.sws.ac_mode.iter_mut().for_each(|slot| *slot = None);
+        self.csws.ac_mode.iter_mut().for_each(|slot| *slot = None);
     }
 }
 

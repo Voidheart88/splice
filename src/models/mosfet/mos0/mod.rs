@@ -5,7 +5,7 @@
 //! small-signal AC model.
 
 pub mod nonlinear;
-mod reactive;
+pub mod reactive;
 
 use std::sync::Arc;
 

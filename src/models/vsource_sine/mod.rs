@@ -61,6 +61,11 @@ impl VSourceSinBundle {
         self.name.clone()
     }
 
+    /// Returns the AC excitation value, if specified.
+    pub const fn ac_value(&self) -> Option<Numeric> {
+        self.ac_value
+    }
+
     /// Returns the index of the branch.
     pub const fn branch_idx(&self) -> usize {
         self.branch.idx()

@@ -13,7 +13,7 @@
 //! ```
 
 pub mod nonlinear;
-mod reactive;
+pub mod reactive;
 use super::super::*;
 use super::BJTACParams;
 use crate::models::pnjlim;

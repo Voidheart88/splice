@@ -234,13 +234,18 @@ impl DiodeBundle {
     ///
     /// Small-signal conductance in Siemens
     pub fn small_signal_conductance(&self, _: Numeric, i_d: Numeric, vt: Numeric) -> Numeric {
-        if i_d > Numeric::from(1e-12) {
-            // Forward bias: g_d = I_D / V_T
-            i_d / vt
-        } else {
-            // Reverse bias: use saturation current derivative
-            self.value.is / vt
-        }
+        small_signal_conductance(&self.value, i_d, vt)
+    }
+}
+
+/// Small-signal conductance of a diode from its current and options.
+pub fn small_signal_conductance(options: &DiodeOptions, i_d: Numeric, vt: Numeric) -> Numeric {
+    if i_d > Numeric::from(1e-12) {
+        // Forward bias: g_d = I_D / V_T
+        i_d / vt
+    } else {
+        // Reverse bias: use saturation current derivative
+        options.is / vt
     }
 }
 

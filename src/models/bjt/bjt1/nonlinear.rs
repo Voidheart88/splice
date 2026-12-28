@@ -14,7 +14,12 @@ use super::*;
 
 /// Evaluate the Gummel-Poon equations for NPN-normalized junction
 /// voltages. `vt` is the thermal voltage `k·T/q`.
-fn evaluate(options: &Bjt1Options, v_be: Numeric, v_bc: Numeric, vt: Numeric) -> GpEvaluation {
+pub(super) fn evaluate(
+    options: &Bjt1Options,
+    v_be: Numeric,
+    v_bc: Numeric,
+    vt: Numeric,
+) -> GpEvaluation {
     let o = options;
     let vt_f = o.n * vt;
     let vt_r = o.nr * vt;
@@ -220,6 +225,7 @@ pub fn nonlinear_stamps_for(
 impl Bjt1Bundle {
     /// Evaluate the Gummel-Poon equations for NPN-normalized junction
     /// voltages (see the free function).
+    #[cfg(test)]
     pub(super) fn evaluate(&self, v_be: Numeric, v_bc: Numeric, vt: Numeric) -> GpEvaluation {
         evaluate(&self.value, v_be, v_bc, vt)
     }

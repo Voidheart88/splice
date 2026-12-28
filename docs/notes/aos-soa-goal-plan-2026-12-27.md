@@ -830,6 +830,67 @@ Regression nets: `just check` (clippy nursery + ci.py, 0 findings),
 last AoS walk in the stamp path) - then name-lookups/patterns/misc and the
 `Vec<Element>` deletion.
 
+### Phase 2, slice 2 - AC migration: `ac_mode` + AC stamps into the store (2026-12-28)
+
+The last AoS walk in the stamp path is gone: the AC small-signal extraction
+and all three AC stamp paths (constant triplets, reactive triplets,
+excitation pairs) now serve from the store.
+
+- **AC physics as free functions**: every bundle AC stamp and
+  small-signal extraction moved into data-taking free functions that the
+  bundle methods *and* the store call - diode (`diode_ac_params`,
+  `diode_ac_admittance_triplets`), BJT0 (`bjt0_ac_params`,
+  `bjt0_ac_reactive_triplets`), BJT1 (`bjt1_ac_params`), MOSFET
+  (`mos0_ac_params`, `mos0_ac_triples`, `mos0_ac_reactive_triplets`), JFET
+  (`jfet0_ac_params`, `jfet0_ac_triples`, `jfet0_ac_reactive_triplets`,
+  `jfet0_capacitances`), the switches (`conductance`/
+  `conductance_triples` opened `pub`) and the linear reactive families
+  (`capacitor_ac_triples`, `inductor_ac_triples`, `coupled_ac_triples`,
+  `integrator_ac_triples`, `isource_sin_ac_pairs`). The `reactive`/
+  `constant` modules opened `pub` for the store import. No physics is
+  duplicated, so store and bundle cannot diverge.
+- **Store AC state**: `ac_mode: Vec<Option<...>>` on the seven nonlinear
+  families (diode, mos0, bjt0, bjt1, jfet0, sw, csw - their `*ACParams` or
+  the frozen conductance) and `ac_values: Vec<Option<Numeric>>` on the five
+  AC-excited source families (vsource, vsource_sine, vsource_step,
+  vsource_pulse, isource_sin). `Elements::extract_ac_modes` (per-family
+  helpers `diode_ac_mode` ... `csw_ac_mode`) computes the operating-point
+  small-signal parameters from index-keyed OP voltages/solution;
+  `Elements::clear_ac_modes` restores the nonlinear mode after the sweep.
+- **Store AC stamps**: `Elements::ac_constant_triplets` (the linear
+  families stamp their DC triplets as complex - a linear device's AC stamp
+  is its DC stamp with real-valued complex entries - the nonlinear families
+  stamp their small-signal model), `ac_reactive_triplets(freq)` and
+  `ac_pairs`. `assemble_ac_into`/`stamp_ac_reactive` stamp from the store;
+  `LinearSystem` gained the bulk `stamp_cplx_a_entries`/
+  `stamp_cplx_b_entries`.
+- **Dual-write pin**: `run_ac` keeps the bundle path as a `#[cfg(test)]`
+  oracle - `assert_store_ac_matches_bundle` linearizes the elements,
+  flattens both stamp sets and compares them as sorted multisets of
+  bit-exact keys (signed zero normalized: the bundle negates a complex,
+  the store converts a real). It runs on every `run_ac` in the suite,
+  pinning store == bundle for diode/BJT0 (vendor decks), BJT1
+  (lib_coverage), JFET (`jfet_amp.cir`), MOSFET (`mos_common_source_ac.cir`)
+  and the linear R/C/L/sources. The AoS-indexed `SmallSignalParams` and the
+  bundle AC dispatch helpers are `#[cfg(test)]` (slice 4 deletes them with
+  the element vector).
+- `run_ac` no longer clones `Vec<Element>`: it extracts the AC modes into
+  the store, sweeps, and clears - the whole-vector clone/restore is gone.
+
+Measured (release, 7 runs): rd-ladder-1k assembly median **76.4 us**
+(75.9-87.5, one 193.9 bimodal outlier) - 70% below the 253.1 us baseline;
+D7 <= 151.9 us holds. AC is not on the Newton hot path, so the timing is
+unchanged from slice 1b-2. Regression nets: `just check` (clippy nursery +
+ci.py, 0 findings), `cargo test --lib` **1273 passed** (the dual-write pin
+runs on every AC analysis), vendor references **9/9**, MOS corpus harness
+**8/9** (the pre-existing `mos_common_source_ac.cir` deviation only - the
+pin proves the store's MOSFET AC == the bundle's, so it is inherent model
+accuracy, not a regression).
+
+**Next**: slice 3 - name lookups, stamp-pattern precompute, the CSV
+column-lock test and the zero-allocation proof - then slice 4 (`Vec<Element>`
+/adapter deletion, `Element` as a read-only view).
+
 ## Phases
 
 ### Phase 0 - Baseline and sizing - DONE (2026-12-27)

@@ -169,6 +169,40 @@ fn evaluate(
     evaluate_at(options, channel, d, g, s, previous, vt)
 }
 
+/// Small-signal parameters at the given terminal voltages.
+pub fn jfet0_ac_params(
+    options: &JfetOptions,
+    channel: ChannelType,
+    v_g: Numeric,
+    v_d: Numeric,
+    v_s: Numeric,
+    temp: Numeric,
+) -> super::JFETACParams {
+    let vt = KB * temp / ELE_CHRG;
+    jfet0_small_signal_params(options, channel, v_g, v_d, v_s, vt)
+}
+
+/// Small-signal JFET parameters at the given thermal voltage.
+pub fn jfet0_small_signal_params(
+    options: &JfetOptions,
+    channel: ChannelType,
+    v_g: Numeric,
+    v_d: Numeric,
+    v_s: Numeric,
+    vt: Numeric,
+) -> super::JFETACParams {
+    let eval = evaluate_at(options, channel, v_d, v_g, v_s, (v_d, v_g, v_s), vt);
+    let (c_gate_d, c_gate_s) = super::reactive::jfet0_capacitances(options, v_g - v_d, v_g - v_s);
+    super::JFETACParams {
+        gm: eval.g_m,
+        gds: eval.g_ds,
+        g_gate_d: eval.g_gate_d,
+        g_gate_s: eval.g_gate_s,
+        c_gate_d,
+        c_gate_s,
+    }
+}
+
 /// Companion-current stamps for an evaluated bias point.
 ///
 /// Stamps hold `-Ieq` per row (the BJT convention), so the Newton
@@ -329,6 +363,7 @@ impl Jfet0Bundle {
 
     /// Evaluates the channel and gate diodes at explicit terminal voltages
     /// (see the free function).
+    #[cfg(test)]
     fn evaluate_at(
         &self,
         d_voltage: Numeric,
@@ -398,16 +433,7 @@ impl Jfet0Bundle {
         v_s: Numeric,
         vt: Numeric,
     ) -> super::JFETACParams {
-        let eval = self.evaluate_at(v_d, v_g, v_s, (v_d, v_g, v_s), vt);
-        let (c_gate_d, c_gate_s) = self.capacitances(v_g - v_d, v_g - v_s);
-        super::JFETACParams {
-            gm: eval.g_m,
-            gds: eval.g_ds,
-            g_gate_d: eval.g_gate_d,
-            g_gate_s: eval.g_gate_s,
-            c_gate_d,
-            c_gate_s,
-        }
+        jfet0_small_signal_params(&self.options, self.channel, v_g, v_d, v_s, vt)
     }
 
     /// Small-signal AC parameters at the operating point.
@@ -418,8 +444,7 @@ impl Jfet0Bundle {
         v_s: Numeric,
         temp: Numeric,
     ) -> super::JFETACParams {
-        let vt = KB * temp / ELE_CHRG;
-        self.small_signal_params(v_g, v_d, v_s, vt)
+        jfet0_ac_params(&self.options, self.channel, v_g, v_d, v_s, temp)
     }
 
     /// Channel current with its conductances (see the free function).

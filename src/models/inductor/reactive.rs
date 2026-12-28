@@ -72,6 +72,37 @@ pub fn inductor_pairs(
     }
 }
 
+/// The inductor's AC admittance stamp: `-j/(ωL)` between the nodes (a
+/// grounded single-node inductor stamps its diagonal). Coupled inductors
+/// stamp nothing - their owning [`crate::models::CoupledInductorsBundle`]
+/// stamps them.
+pub fn inductor_ac_triples(
+    nodes: [Option<usize>; 2],
+    value: Numeric,
+    coupled: bool,
+    freq: Numeric,
+) -> Triples<ComplexNumeric, 4> {
+    if coupled {
+        return Triples::new(&[]);
+    }
+    let admittance = Complex {
+        re: Numeric::zero(),
+        im: -Numeric::one() / ((Numeric::one() + Numeric::one()) * Numeric::PI() * freq * value),
+    };
+
+    match nodes {
+        [Some(a), Some(b)] => Triples::new(&[
+            (a, a, admittance),
+            (b, b, admittance),
+            (a, b, -admittance),
+            (b, a, -admittance),
+        ]),
+        [Some(a), None] => Triples::new(&[(a, a, admittance)]),
+        [None, Some(b)] => Triples::new(&[(b, b, admittance)]),
+        [None, None] => panic!("Inductor must have at least one node connected"),
+    }
+}
+
 impl InductorBundle {
     /// Returns the triples representing the inductor's contribution to matrix A.
     ///
@@ -120,38 +151,11 @@ impl InductorBundle {
 
     /// Returns the triples representing the inductor's contribution to matrix A.
     pub fn ac_triples(&self, freq: Numeric) -> Triples<ComplexNumeric, 4> {
-        if self.coupled {
-            return Triples::new(&[]);
-        }
-        let admittance = Complex {
-            re: Numeric::zero(),
-            im: -Numeric::one()
-                / ((Numeric::one() + Numeric::one()) * Numeric::PI() * freq * self.value),
-        };
-
-        let node0_idx = if let Some(node) = &self.node0 {
-            node.idx()
-        } else {
-            // If node0 doesn't exist, inductor is connected to ground through node1
-            let node1_idx = self
-                .node1
-                .as_ref()
-                .expect("Inductor must have at least one node connected")
-                .idx();
-            return Triples::new(&[(node1_idx, node1_idx, admittance)]);
-        };
-
-        let node1_idx = if let Some(node) = &self.node1 {
-            node.idx()
-        } else {
-            return Triples::new(&[(node0_idx, node0_idx, admittance)]);
-        };
-
-        Triples::new(&[
-            (node0_idx, node0_idx, admittance),
-            (node1_idx, node1_idx, admittance),
-            (node0_idx, node1_idx, -admittance),
-            (node1_idx, node0_idx, -admittance),
-        ])
+        inductor_ac_triples(
+            [self.node0_idx(), self.node1_idx()],
+            self.value,
+            self.coupled,
+            freq,
+        )
     }
 }

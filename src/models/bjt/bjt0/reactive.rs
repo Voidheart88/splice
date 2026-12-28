@@ -7,6 +7,107 @@
 
 use super::*;
 
+/// Compute small-signal hybrid-π conductances at the operating point.
+///
+/// The simplified hybrid-π model derives parameters from currents;
+/// `vt` is the thermal voltage of the circuit temperature.
+pub fn bjt0_small_signal_params(
+    options: &Bjt0Options,
+    v_ce: Numeric,
+    i_c: Numeric,
+    i_b: Numeric,
+    vt: Numeric,
+) -> BJTACParams {
+    let gm = i_c / vt;
+    let gpi = i_b / vt; // or gm / beta
+
+    // Use forward Early voltage for normal operation (V_ce > 0)
+    // Use reverse Early voltage for inverse operation (V_ce < 0)
+    let early_v = if v_ce >= Numeric::zero() {
+        options.early_voltage
+    } else {
+        options.var
+    };
+
+    let go = if early_v > Numeric::zero() {
+        i_c.abs() / early_v
+    } else {
+        Numeric::from(1e-6) // Default small output conductance
+    };
+
+    BJTACParams {
+        gm,
+        gpi,
+        go,
+        ..BJTACParams::default()
+    }
+}
+
+/// Small-signal AC parameters of the Ebers-Moll BJT at the operating point.
+pub fn bjt0_ac_params(
+    options: &Bjt0Options,
+    v_be: Numeric,
+    v_ce: Numeric,
+    temp: Numeric,
+) -> BJTACParams {
+    let vt = KB * temp / ELE_CHRG;
+    let vte = options.n * vt;
+    let i_be =
+        options.is * (Numeric::exp((v_be / vte).min(MAX_JUNCTION_EXPONENT)) - Numeric::one());
+    let i_c = options.beta * i_be;
+    let i_b = i_be / options.beta;
+    let params = bjt0_small_signal_params(options, v_ce, i_c, i_b, vt);
+
+    // Depletion capacitances at each junction plus the diffusion
+    // capacitance of the forward transit time.
+    let c_be = junction_capacitance(options.cje, options.vje, options.mje, v_be)
+        + options.tf.map_or_else(Numeric::zero, |tf| tf * params.gm);
+    let c_bc = junction_capacitance(options.cjc, options.vjc, options.mjc, v_be - v_ce);
+    BJTACParams {
+        c_be,
+        c_bc,
+        ..params
+    }
+}
+
+/// Reactive AC stamps: the junction susceptances `jωC` at the operating
+/// point stored in AC mode.
+pub fn bjt0_ac_reactive_triplets(
+    b_idx: Option<usize>,
+    c_idx: Option<usize>,
+    e_idx: Option<usize>,
+    params: &BJTACParams,
+    freq: Numeric,
+) -> Triples<ComplexNumeric, 16> {
+    let omega = 2.0 * NUMERIC_PI * freq;
+    let susceptance = |c: Numeric| Complex::new(Numeric::zero(), omega * c);
+
+    let mut entries = Vec::new();
+    push_admittance(&mut entries, b_idx, e_idx, susceptance(params.c_be));
+    push_admittance(&mut entries, b_idx, c_idx, susceptance(params.c_bc));
+    Triples::new(&entries)
+}
+
+/// Adds an admittance between two nodes, accumulating repeated entries.
+fn push_admittance(
+    entries: &mut Vec<(usize, usize, ComplexNumeric)>,
+    node_a: Option<usize>,
+    node_b: Option<usize>,
+    value: ComplexNumeric,
+) {
+    match (node_a, node_b) {
+        (Some(a), Some(b)) => {
+            accumulate(entries, a, a, value);
+            accumulate(entries, b, b, value);
+            accumulate(entries, a, b, -value);
+            accumulate(entries, b, a, -value);
+        }
+        (Some(a), None) => accumulate(entries, a, a, value),
+        (None, Some(b)) => accumulate(entries, b, b, value),
+        (None, None) => {}
+    }
+}
+
 impl Bjt0Bundle {
     /// Set small-signal AC mode parameters
     pub const fn set_ac_mode(&mut self, params: BJTACParams) {
@@ -34,52 +135,12 @@ impl Bjt0Bundle {
         i_b: Numeric,
         vt: Numeric,
     ) -> BJTACParams {
-        let gm = i_c / vt;
-        let gpi = i_b / vt; // or gm / beta
-
-        // Use forward Early voltage for normal operation (V_ce > 0)
-        // Use reverse Early voltage for inverse operation (V_ce < 0)
-        let early_v = if v_ce >= Numeric::zero() {
-            self.value.early_voltage
-        } else {
-            self.value.var
-        };
-
-        let go = if early_v > Numeric::zero() {
-            i_c.abs() / early_v
-        } else {
-            Numeric::from(1e-6) // Default small output conductance
-        };
-
-        BJTACParams {
-            gm,
-            gpi,
-            go,
-            ..BJTACParams::default()
-        }
+        bjt0_small_signal_params(&self.value, v_ce, i_c, i_b, vt)
     }
 
     /// Small-signal AC parameters at the operating point.
     pub fn ac_params(&self, v_be: Numeric, v_ce: Numeric, temp: Numeric) -> BJTACParams {
-        let options = self.options();
-        let vt = KB * temp / ELE_CHRG;
-        let vte = options.n * vt;
-        let i_be =
-            options.is * (Numeric::exp((v_be / vte).min(MAX_JUNCTION_EXPONENT)) - Numeric::one());
-        let i_c = options.beta * i_be;
-        let i_b = i_be / options.beta;
-        let params = self.small_signal_params(v_ce, i_c, i_b, vt);
-
-        // Depletion capacitances at each junction plus the diffusion
-        // capacitance of the forward transit time.
-        let c_be = junction_capacitance(options.cje, options.vje, options.mje, v_be)
-            + options.tf.map_or_else(Numeric::zero, |tf| tf * params.gm);
-        let c_bc = junction_capacitance(options.cjc, options.vjc, options.mjc, v_be - v_ce);
-        BJTACParams {
-            c_be,
-            c_bc,
-            ..params
-        }
+        bjt0_ac_params(&self.value, v_be, v_ce, temp)
     }
 
     /// Returns AC small-signal triples for hybrid-π model.
@@ -91,50 +152,12 @@ impl Bjt0Bundle {
     pub(super) fn ac_triples(&self, params: &BJTACParams) -> Triples<Numeric, 16> {
         crate::models::bjt::hybrid_pi_triples(self.b_idx(), self.c_idx(), self.e_idx(), params)
     }
-}
 
-impl Bjt0Bundle {
     /// Reactive AC stamps: the junction susceptances `jωC` at the operating
     /// point stored in AC mode.
     pub fn ac_reactive_triples(&self, freq: Numeric) -> Triples<ComplexNumeric, 16> {
         let params = self.ac_mode.clone().unwrap_or_default();
-        let omega = 2.0 * NUMERIC_PI * freq;
-        let susceptance = |c: Numeric| Complex::new(Numeric::zero(), omega * c);
-
-        let mut entries = Vec::new();
-        Self::push_admittance(
-            &mut entries,
-            self.b_idx(),
-            self.e_idx(),
-            susceptance(params.c_be),
-        );
-        Self::push_admittance(
-            &mut entries,
-            self.b_idx(),
-            self.c_idx(),
-            susceptance(params.c_bc),
-        );
-        Triples::new(&entries)
-    }
-
-    /// Adds an admittance between two nodes, accumulating repeated entries.
-    fn push_admittance(
-        entries: &mut Vec<(usize, usize, ComplexNumeric)>,
-        node_a: Option<usize>,
-        node_b: Option<usize>,
-        value: ComplexNumeric,
-    ) {
-        match (node_a, node_b) {
-            (Some(a), Some(b)) => {
-                accumulate(entries, a, a, value);
-                accumulate(entries, b, b, value);
-                accumulate(entries, a, b, -value);
-                accumulate(entries, b, a, -value);
-            }
-            (Some(a), None) => accumulate(entries, a, a, value),
-            (None, Some(b)) => accumulate(entries, b, b, value),
-            (None, None) => {}
-        }
+        bjt0_ac_reactive_triplets(self.b_idx(), self.c_idx(), self.e_idx(), &params, freq)
     }
 }
 

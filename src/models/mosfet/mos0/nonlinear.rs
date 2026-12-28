@@ -309,7 +309,7 @@ fn intrinsic_capacitances(
 /// - Overlap capacitances (CGSO, CGDO, CGBO)
 /// - Junction capacitances (CBD, CBS)
 /// - Intrinsic capacitances (from channel charge)
-fn capacitances(
+pub(super) fn capacitances(
     options: &Mos0Options,
     v_gs: Numeric,
     v_gd: Numeric,

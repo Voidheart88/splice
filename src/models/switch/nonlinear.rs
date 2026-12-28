@@ -23,7 +23,7 @@ use num::Zero;
 /// GOFF below it, a log-interpolated transition in between.
 ///
 /// `control` is the control voltage (Sw) or the control current (Csw).
-fn conductance(options: &SwitchOptions, control: Numeric) -> Numeric {
+pub fn conductance(options: &SwitchOptions, control: Numeric) -> Numeric {
     let ron = options.on_resistance;
     let roff = options.off_resistance;
     let vt = options.vt;
@@ -62,7 +62,7 @@ fn conductance(options: &SwitchOptions, control: Numeric) -> Numeric {
 }
 
 /// The conductance stamp between the two switch nodes.
-fn conductance_triples(nodes: [Option<usize>; 2], g: Numeric) -> Triples<Numeric, 4> {
+pub fn conductance_triples(nodes: [Option<usize>; 2], g: Numeric) -> Triples<Numeric, 4> {
     let [n1, n2] = nodes;
     match_two_terminal(
         n1,

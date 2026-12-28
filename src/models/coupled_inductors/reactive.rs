@@ -144,13 +144,71 @@ pub fn coupled_history_pairs(
     Pairs::new(&out)
 }
 
-impl CoupledInductorsBundle {
-    /// Determinant K = L1*L2 - M^2.
-    fn determinant(&self) -> Numeric {
-        self.l1
-            .mul_add(self.l2, -(self.mutual_inductance * self.mutual_inductance))
+/// The coupled inductors' AC admittance stamps: `Y = -j/(ωK)·[[L2, -M],
+/// [-M, L1]]` with `K = L1·L2 - M²`. Nothing for a non-positive
+/// determinant, a non-finite determinant or a non-positive frequency.
+pub fn coupled_ac_triples(
+    nodes: [Option<usize>; 4],
+    inductances: [Numeric; 3],
+    freq: Numeric,
+) -> Triples<ComplexNumeric, 16> {
+    let [l1, l2, mutual] = inductances;
+    let k = l1.mul_add(l2, -(mutual * mutual));
+    if k <= Numeric::zero() || !k.is_finite() || freq < Numeric::zero() {
+        return Triples::new(&[]);
+    }
+    let omega = (Numeric::one() + Numeric::one()) * Numeric::PI() * freq;
+    if omega == 0.0 {
+        return Triples::new(&[]);
+    }
+    // Y = -j/(omega*K) * [[L2, -M], [-M, L1]]
+    let scale = -Numeric::one() / (omega * k);
+    let y11 = Complex {
+        re: Numeric::zero(),
+        im: scale * l2,
+    };
+    let y22 = Complex {
+        re: Numeric::zero(),
+        im: scale * l1,
+    };
+    let y12 = Complex {
+        re: Numeric::zero(),
+        im: -(scale * mutual),
+    };
+
+    fn stamp_c(
+        out: &mut Vec<(usize, usize, ComplexNumeric)>,
+        n0: Option<usize>,
+        n1: Option<usize>,
+        m0: Option<usize>,
+        m1: Option<usize>,
+        g: ComplexNumeric,
+    ) {
+        if let (Some(a), Some(b)) = (n0, m0) {
+            out.push((a, b, g));
+        }
+        if let (Some(a), Some(b)) = (n0, m1) {
+            out.push((a, b, -g));
+        }
+        if let (Some(a), Some(b)) = (n1, m0) {
+            out.push((a, b, -g));
+        }
+        if let (Some(a), Some(b)) = (n1, m1) {
+            out.push((a, b, g));
+        }
     }
 
+    let (n00, n01) = (nodes[0], nodes[1]);
+    let (n10, n11) = (nodes[2], nodes[3]);
+    let mut out = Vec::with_capacity(16);
+    stamp_c(&mut out, n00, n01, n00, n01, y11);
+    stamp_c(&mut out, n10, n11, n10, n11, y22);
+    stamp_c(&mut out, n00, n01, n10, n11, y12);
+    stamp_c(&mut out, n10, n11, n00, n01, y12);
+    Triples::new(&out)
+}
+
+impl CoupledInductorsBundle {
     fn history_currents(&self, coeffs: &CompanionCoeffs) -> (Numeric, Numeric) {
         coupled_history_currents(
             self.inductances(),
@@ -199,59 +257,7 @@ impl CoupledInductorsBundle {
 
     /// Get AC triples for AC analysis.
     pub fn get_ac_triples(&self, freq: Numeric) -> Triples<ComplexNumeric, 16> {
-        let k = self.determinant();
-        if k <= Numeric::zero() || !k.is_finite() || freq < Numeric::zero() {
-            return Triples::new(&[]);
-        }
-        let omega = (Numeric::one() + Numeric::one()) * Numeric::PI() * freq;
-        if omega == 0.0 {
-            return Triples::new(&[]);
-        }
-        // Y = -j/(omega*K) * [[L2, -M], [-M, L1]]
-        let scale = -Numeric::one() / (omega * k);
-        let y11 = Complex {
-            re: Numeric::zero(),
-            im: scale * self.l2,
-        };
-        let y22 = Complex {
-            re: Numeric::zero(),
-            im: scale * self.l1,
-        };
-        let y12 = Complex {
-            re: Numeric::zero(),
-            im: -(scale * self.mutual_inductance),
-        };
-
-        fn stamp_c(
-            out: &mut Vec<(usize, usize, ComplexNumeric)>,
-            n0: Option<usize>,
-            n1: Option<usize>,
-            m0: Option<usize>,
-            m1: Option<usize>,
-            g: ComplexNumeric,
-        ) {
-            if let (Some(a), Some(b)) = (n0, m0) {
-                out.push((a, b, g));
-            }
-            if let (Some(a), Some(b)) = (n0, m1) {
-                out.push((a, b, -g));
-            }
-            if let (Some(a), Some(b)) = (n1, m0) {
-                out.push((a, b, -g));
-            }
-            if let (Some(a), Some(b)) = (n1, m1) {
-                out.push((a, b, g));
-            }
-        }
-
-        let (n00, n01) = (self.node0_idx1, self.node1_idx1);
-        let (n10, n11) = (self.node0_idx2, self.node1_idx2);
-        let mut out = Vec::with_capacity(16);
-        stamp_c(&mut out, n00, n01, n00, n01, y11);
-        stamp_c(&mut out, n10, n11, n10, n11, y22);
-        stamp_c(&mut out, n00, n01, n10, n11, y12);
-        stamp_c(&mut out, n10, n11, n00, n01, y12);
-        Triples::new(&out)
+        coupled_ac_triples(self.node_indices(), self.inductances(), freq)
     }
 
     /// Get complex triple indices for AC analysis.

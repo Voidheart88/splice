@@ -108,12 +108,15 @@ use num::{Complex, One, Zero};
 use thiserror::Error;
 
 use crate::frontends::FrontendError;
+#[cfg(test)]
 use crate::models::bjt::BJTACParams;
+#[cfg(test)]
 use crate::models::jfet::jfet0::JFETACParams;
 use crate::models::model_kind::ModelKind;
+#[cfg(test)]
 use crate::models::mosfet::MOSFETACParams;
 use crate::models::{
-    Bjt0Bundle, CapacitorBundle, DiodeBundle, InductorBundle, Pairs, Stamps, Triples, VSourceBundle,
+    Bjt0Bundle, CapacitorBundle, DiodeBundle, InductorBundle, Stamps, VSourceBundle,
 };
 use crate::prelude::*;
 use crate::sim::integration::CompanionCoeffs;
@@ -445,15 +448,6 @@ impl<SO: Solver> Simulator<SO> {
         // is gone with them.
     }
 
-    /// Elements whose model has frequency/time-dependent stamps.
-    fn reactive_elements(&self) -> impl Iterator<Item = &Element> + '_ {
-        self.elements
-            .iter()
-            .zip(self.model_kinds.iter())
-            .filter(|(_, kind)| kind.is_reactive())
-            .map(|(element, _)| element)
-    }
-
     /// Elements whose model has solution-dependent stamps.
     fn nonlinear_elements(&self) -> impl Iterator<Item = &Element> + '_ {
         self.elements
@@ -637,22 +631,19 @@ impl<SO: Solver> Simulator<SO> {
     /// [`Self::stamp_ac_reactive`], so the base is assembled once per sweep.
     pub(crate) fn assemble_ac_into(&self, system: &mut LinearSystem) {
         system.reset(self.vars.len());
-        self.stamp_triples(system, Element::get_ac_constant_triples, |sys, t| {
-            sys.stamp_cplx_a(t);
-        });
-        self.stamp_pairs(system, Element::get_ac_pairs, |sys, p| {
-            sys.stamp_cplx_b(p);
-        });
+        let mut triplets = Vec::new();
+        self.store.ac_constant_triplets(&mut triplets);
+        system.stamp_cplx_a_entries(&triplets);
+        let mut pairs = Vec::new();
+        self.store.ac_pairs(&mut pairs);
+        system.stamp_cplx_b_entries(&pairs);
     }
 
     /// Stamp the reactive AC entries of one frequency on top of the base.
     pub(crate) fn stamp_ac_reactive(&self, freq: Numeric, system: &mut LinearSystem) {
-        self.reactive_elements()
-            .filter_map(|ele| ele.get_ac_reactive_triples(freq))
-            .for_each(|triples| {
-                let entries = triples.as_slice();
-                entries.iter().for_each(|&entry| system.stamp_cplx_a(entry));
-            });
+        let mut triplets = Vec::new();
+        self.store.ac_reactive_triplets(freq, &mut triplets);
+        system.stamp_cplx_a_entries(&triplets);
     }
 
     /// Assemble the AC system at a frequency (elements are linearized).
@@ -662,48 +653,6 @@ impl<SO: Solver> Simulator<SO> {
         self.assemble_ac_into(&mut system);
         self.stamp_ac_reactive(freq, &mut system);
         system
-    }
-
-    /// Stamps every element's fixed-size triple contribution into the system.
-    ///
-    /// `extract` returns the optional contribution of one element and
-    /// `stamp` inserts a single entry into the system.
-    fn stamp_triples<T, const N: usize>(
-        &self,
-        system: &mut LinearSystem,
-        extract: impl Fn(&Element) -> Option<Triples<T, N>>,
-        stamp: impl Fn(&mut LinearSystem, (usize, usize, T)),
-    ) where
-        T: Copy + Default,
-    {
-        self.elements
-            .iter()
-            .filter_map(extract)
-            .for_each(|triples| Self::stamp_entries(system, triples.as_slice(), &stamp));
-    }
-
-    /// Stamps every entry of one fixed-size contribution into the system.
-    fn stamp_entries<E: Copy>(
-        system: &mut LinearSystem,
-        entries: &[E],
-        stamp: &impl Fn(&mut LinearSystem, E),
-    ) {
-        entries.iter().for_each(|&entry| stamp(system, entry));
-    }
-
-    /// Stamps every element's fixed-size pair contribution into the system.
-    fn stamp_pairs<T, const N: usize>(
-        &self,
-        system: &mut LinearSystem,
-        extract: impl Fn(&Element) -> Option<Pairs<T, N>>,
-        stamp: impl Fn(&mut LinearSystem, (usize, T)),
-    ) where
-        T: Copy + Default,
-    {
-        self.elements
-            .iter()
-            .filter_map(extract)
-            .for_each(|pairs| Self::stamp_entries(system, pairs.as_slice(), &stamp));
     }
 
     /// Marks every row that has a nonzero constant-stamp diagonal as
@@ -1156,6 +1105,10 @@ const fn store_constant_family(element: &Element) -> bool {
 /// Small-signal parameters extracted from nonlinear devices
 /// Uses index-based lookup instead of string-keyed HashMap for better performance.
 /// The index corresponds to the element's position in the simulator's elements vector.
+/// Test-only: the AC migration (slice 2) moved the production extraction into
+/// the store's `ac_mode` vectors; this AoS-indexed form is the dual-write
+/// pin's carrier and is deleted with the element vector in slice 4.
+#[cfg(test)]
 pub struct SmallSignalParams {
     pub(crate) diode_g: Vec<Numeric>,
     pub(crate) diode_c: Vec<Numeric>, // Junction + diffusion capacitance
@@ -1166,6 +1119,7 @@ pub struct SmallSignalParams {
     pub(crate) switch_g: Vec<Option<Numeric>>,
 }
 
+#[cfg(test)]
 impl SmallSignalParams {
     pub(crate) const fn new() -> Self {
         Self {
@@ -1237,6 +1191,7 @@ impl SmallSignalParams {
     }
 }
 
+#[cfg(test)]
 impl Default for SmallSignalParams {
     fn default() -> Self {
         Self::new()

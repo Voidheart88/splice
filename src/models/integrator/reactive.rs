@@ -38,6 +38,38 @@ pub fn integrator_triples(
     ])
 }
 
+/// The integrator's AC stamp: `V(out) - H(jω)·V(in) = 0` with
+/// `H(jω) = gain/(jω)`, `ω = 2πf`. Nothing without both terminals, and
+/// nothing at non-positive frequencies, where the gain is unbounded.
+pub fn integrator_ac_triples(
+    input: Option<usize>,
+    output: Option<usize>,
+    gain: Numeric,
+    freq: Numeric,
+) -> Triples<ComplexNumeric, 4> {
+    let (Some(input_idx), Some(output_idx)) = (input, output) else {
+        return Triples::new(&[]);
+    };
+    let omega = NUMERIC_TWO * NUMERIC_PI * freq;
+    if omega <= NUMERIC_ZERO {
+        return Triples::new(&[]);
+    }
+
+    // -H = -gain/(jω) = j·gain/ω
+    Triples::new(&[
+        (
+            output_idx,
+            output_idx,
+            ComplexNumeric::new(NUMERIC_ONE, NUMERIC_ZERO),
+        ),
+        (
+            output_idx,
+            input_idx,
+            ComplexNumeric::new(NUMERIC_ZERO, gain / omega),
+        ),
+    ])
+}
+
 impl IntegratorBundle {
     /// Returns the indices for the triples in matrix A.
     pub fn stamp_indices(&self) -> Option<StampIndices<4>> {
@@ -89,26 +121,6 @@ impl IntegratorBundle {
     /// `V(out) - H·V(in) = 0`. Returns no triples for non-positive
     /// frequencies, where the integrator gain is unbounded.
     pub fn ac_triples(&self, freq: Numeric) -> Triples<ComplexNumeric, 4> {
-        let (Some(input_idx), Some(output_idx)) = (self.input_idx(), self.output_idx()) else {
-            return Triples::new(&[]);
-        };
-        let omega = NUMERIC_TWO * NUMERIC_PI * freq;
-        if omega <= NUMERIC_ZERO {
-            return Triples::new(&[]);
-        }
-
-        // -H = -gain/(jω) = j·gain/ω
-        Triples::new(&[
-            (
-                output_idx,
-                output_idx,
-                ComplexNumeric::new(NUMERIC_ONE, NUMERIC_ZERO),
-            ),
-            (
-                output_idx,
-                input_idx,
-                ComplexNumeric::new(NUMERIC_ZERO, self.gain / omega),
-            ),
-        ])
+        integrator_ac_triples(self.input_idx(), self.output_idx(), self.gain, freq)
     }
 }

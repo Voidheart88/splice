@@ -60,6 +60,33 @@ pub fn capacitor_pairs(
     }
 }
 
+/// The capacitor's AC admittance stamp: `jωC` between the nodes (a
+/// grounded single-node capacitor stamps its diagonal).
+pub fn capacitor_ac_triples(
+    nodes: [Option<usize>; 2],
+    value: Numeric,
+    freq: Numeric,
+) -> Triples<ComplexNumeric, 4> {
+    // Calculate the complex admittance: j * ω * C = j * 2πf * C
+    let complex_admittance = Complex {
+        re: Numeric::zero(),
+        im: (Numeric::one() + Numeric::one()) * Numeric::PI() * freq * value,
+    };
+
+    // Handle different connection cases
+    match nodes {
+        [None, Some(node1_idx)] => Triples::new(&[(node1_idx, node1_idx, complex_admittance)]),
+        [Some(node0_idx), None] => Triples::new(&[(node0_idx, node0_idx, complex_admittance)]),
+        [Some(node0_idx), Some(node1_idx)] => Triples::new(&[
+            (node0_idx, node0_idx, complex_admittance),
+            (node1_idx, node1_idx, complex_admittance),
+            (node0_idx, node1_idx, -complex_admittance),
+            (node1_idx, node0_idx, -complex_admittance),
+        ]),
+        [None, None] => Triples::new(&[]),
+    }
+}
+
 impl CapacitorBundle {
     /// Returns the triples representing matrix A for the given companion coefficients.
     ///
@@ -71,27 +98,7 @@ impl CapacitorBundle {
 
     /// Returns a reference to the triples representing matrix A.
     pub fn ac_triples(&self, freq: Numeric) -> Triples<ComplexNumeric, 4> {
-        let node0_idx = self.node0_idx();
-        let node1_idx = self.node1_idx();
-
-        // Calculate the complex admittance: j * ω * C = j * 2πf * C
-        let complex_admittance = Complex {
-            re: Numeric::zero(),
-            im: (Numeric::one() + Numeric::one()) * Numeric::PI() * freq * self.value,
-        };
-
-        // Handle different connection cases
-        match (node0_idx, node1_idx) {
-            (None, Some(node1_idx)) => Triples::new(&[(node1_idx, node1_idx, complex_admittance)]),
-            (Some(node0_idx), None) => Triples::new(&[(node0_idx, node0_idx, complex_admittance)]),
-            (Some(node0_idx), Some(node1_idx)) => Triples::new(&[
-                (node0_idx, node0_idx, complex_admittance),
-                (node1_idx, node1_idx, complex_admittance),
-                (node0_idx, node1_idx, -complex_admittance),
-                (node1_idx, node0_idx, -complex_admittance),
-            ]),
-            (None, None) => Triples::new(&[]),
-        }
+        capacitor_ac_triples([self.node0_idx(), self.node1_idx()], self.value, freq)
     }
 
     /// Returns the (row, col) positions the capacitor stamps.

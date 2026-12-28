@@ -1,7 +1,8 @@
 //! AC small-signal analysis.
 //!
-//! Solves the operating point, linearizes every nonlinear device at that
-//! bias and sweeps the linear circuit over frequency. The
+//! Solves the operating point, extracts the small-signal parameters of
+//! every nonlinear device from the store, sweeps the linearized circuit over
+//! frequency and restores the nonlinear operating mode. The
 //! frequency-independent system is assembled once; each sweep point stamps
 //! only its reactive entries on top (`mark`/`truncate`).
 
@@ -12,15 +13,17 @@ use log::info;
 use num::Zero;
 
 use crate::Simulator;
-use crate::models::{
-    Bjt0Bundle, Bjt1Bundle, DiodeBundle, Element, Jfet0Bundle, Mos0Bundle, Unit, Variable,
-};
+use crate::models::{Unit, Variable};
 use crate::sim::SimulatorError;
-use crate::sim::SmallSignalParams;
 use crate::sim::commands::{ACMode, AcSweep};
 use crate::sim::simulation_result::Sim;
 use crate::solver::{LinearSystem, Solver};
 use crate::spot::*;
+
+#[cfg(test)]
+use crate::models::{Bjt0Bundle, Bjt1Bundle, DiodeBundle, Element, Jfet0Bundle, Mos0Bundle};
+#[cfg(test)]
+use crate::sim::SmallSignalParams;
 
 /// One AC frequency point: frequency and index-keyed complex values.
 type AcSweepResult = Vec<(Numeric, Vec<(usize, ComplexNumeric)>)>;
@@ -40,29 +43,40 @@ impl<SO: Solver> AcSimulation<SO> for Simulator<SO> {
         // Extract operating point voltages
         let op_voltages = extract_op_voltages_from_op_result(&op_result, &self.vars)?;
 
-        // Extract small-signal parameters from nonlinear devices
-        let params = extract_small_signal_parameters(self, &op_voltages, &op_result)?;
+        // The store extracts the small-signal parameters straight from the
+        // operating point: the node voltages keyed by variable index (the
+        // name-keyed map resolves once per variable), the raw solution for
+        // the switches' control branch currents.
+        let op_voltages_by_idx: Vec<Numeric> = self
+            .vars
+            .iter()
+            .map(|var| get_node_voltage(&op_voltages, Some(var.name())))
+            .collect();
+        let mut op_solution_by_idx = vec![Numeric::zero(); self.vars.len()];
+        op_result
+            .iter()
+            .rev()
+            .for_each(|&(idx, value)| op_solution_by_idx[idx] = value);
+        self.store
+            .extract_ac_modes(&op_voltages_by_idx, &op_solution_by_idx, self.settings.temp);
 
-        // Linearization mutates the elements (AC mode). Restore the original
-        // elements afterwards - even on error - so later analyses in the same
-        // run still see the nonlinear devices.
-        let original_elements = self.elements.clone();
-        let ac_result = self.sweep_ac(&params, sweep);
-        self.elements = original_elements;
+        // Test-only pin: the store's AC stamps must match the element
+        // dispatch exactly (slice 2 dual-write of the AC migration).
+        #[cfg(test)]
+        self.assert_store_ac_matches_bundle(&op_voltages, &op_result);
+
+        // The AC pass leaves the store linearized; restore the nonlinear
+        // operating mode afterwards - even on error - so later analyses in
+        // the same run still see the nonlinear devices.
+        let ac_result = self.sweep_ac(sweep);
+        self.store.clear_ac_modes();
         ac_result.map(Sim::Ac)
     }
 }
 
 impl<SO: Solver> Simulator<SO> {
-    /// Linearize the circuit and sweep the AC frequencies.
-    fn sweep_ac(
-        &mut self,
-        params: &SmallSignalParams,
-        sweep: &AcSweep,
-    ) -> Result<AcSweepResult, SimulatorError> {
-        // Linearize the circuit by replacing nonlinear devices with small-signal models
-        linearize_circuit_for_ac(self, params);
-
+    /// Sweep the linearized circuit over the AC frequencies.
+    fn sweep_ac(&mut self, sweep: &AcSweep) -> Result<AcSweepResult, SimulatorError> {
         let freqs = generate_frequencies(sweep);
 
         info!("Run AC analysis on linearized circuit");
@@ -109,6 +123,7 @@ fn get_node_voltage(op_voltages: &HashMap<Arc<str>, Numeric>, node: Option<Arc<s
 ///
 /// The operating-point solution is index-keyed like the variable table; a
 /// missing index (should not happen for a resolved branch) reads as zero.
+#[cfg(test)]
 fn op_branch_current(op_solution: &[(usize, Numeric)], branch_idx: Option<usize>) -> Numeric {
     branch_idx
         .and_then(|idx| {
@@ -120,6 +135,7 @@ fn op_branch_current(op_solution: &[(usize, Numeric)], branch_idx: Option<usize>
 }
 
 /// Extract small-signal parameters from all nonlinear devices at their operating point
+#[cfg(test)]
 fn extract_small_signal_parameters<SO: Solver>(
     simulation: &Simulator<SO>,
     op_voltages: &HashMap<Arc<str>, Numeric>,
@@ -146,6 +162,7 @@ fn extract_small_signal_parameters<SO: Solver>(
 }
 
 /// Process a single element for small-signal parameter extraction
+#[cfg(test)]
 fn process_element_for_small_signal(
     element: &Element,
     op_voltages: &HashMap<Arc<str>, Numeric>,
@@ -228,6 +245,7 @@ fn process_element_for_small_signal(
 }
 
 /// Voltage across a diode, or `None` when both terminals are grounded.
+#[cfg(test)]
 fn diode_voltage(diode: &DiodeBundle, op_voltages: &HashMap<Arc<str>, Numeric>) -> Option<Numeric> {
     let anode = diode.anode().map(|v| v.name());
     let cathode = diode.cathode().map(|v| v.name());
@@ -238,6 +256,7 @@ fn diode_voltage(diode: &DiodeBundle, op_voltages: &HashMap<Arc<str>, Numeric>) 
 }
 
 /// Base-emitter and collector-emitter bias of a BJT, or `None` when grounded.
+#[cfg(test)]
 fn bjt_bias(
     bjt: &Bjt0Bundle,
     op_voltages: &HashMap<Arc<str>, Numeric>,
@@ -255,6 +274,7 @@ fn bjt_bias(
 }
 
 /// Base-emitter and base-collector bias of a BJT1, or `None` when grounded.
+#[cfg(test)]
 fn bjt1_bias(
     bjt: &Bjt1Bundle,
     op_voltages: &HashMap<Arc<str>, Numeric>,
@@ -272,6 +292,7 @@ fn bjt1_bias(
 }
 
 /// Gate-source and drain-source bias of a MOSFET, or `None` when grounded.
+#[cfg(test)]
 fn mos_bias(
     mos: &Mos0Bundle,
     op_voltages: &HashMap<Arc<str>, Numeric>,
@@ -289,6 +310,7 @@ fn mos_bias(
 }
 
 /// Gate, drain and source voltages of a JFET, or `None` when all grounded.
+#[cfg(test)]
 fn jfet_bias(
     jfet: &Jfet0Bundle,
     op_voltages: &HashMap<Arc<str>, Numeric>,
@@ -307,6 +329,7 @@ fn jfet_bias(
 }
 
 /// Linearize circuit for AC analysis
+#[cfg(test)]
 fn linearize_circuit_for_ac<SO: Solver>(
     simulation: &mut Simulator<SO>,
     params: &SmallSignalParams,
@@ -319,6 +342,7 @@ fn linearize_circuit_for_ac<SO: Solver>(
 }
 
 /// Linearize a single element for AC analysis
+#[cfg(test)]
 fn linearize_element_for_ac(element: &mut Element, params: &SmallSignalParams, idx: usize) {
     match element {
         Element::Diode(diode) => {
@@ -365,6 +389,114 @@ fn linearize_element_for_ac(element: &mut Element, params: &SmallSignalParams, i
 
         _ => {} // Linear devices unchanged
     }
+}
+
+/// Test-only dual-write pin (slice 2 of the AC migration): the store's AC
+/// stamps must match the element dispatch exactly - same values, same
+/// multiplicities. The comparison is order-independent (the store groups by
+/// family, the dispatch walks the deck), so it compares sorted multisets of
+/// bit-exact keys.
+#[cfg(test)]
+impl<SO: Solver> Simulator<SO> {
+    fn assert_store_ac_matches_bundle(
+        &mut self,
+        op_voltages: &HashMap<Arc<str>, Numeric>,
+        op_solution: &[(usize, Numeric)],
+    ) {
+        // The store's `ac_mode` is already extracted (run_ac did it before
+        // the sweep); flatten its three AC stamp paths at a probe frequency.
+        let probe_freq: Numeric = 1.0;
+        let mut store_constant = Vec::new();
+        self.store.ac_constant_triplets(&mut store_constant);
+        let mut store_reactive = Vec::new();
+        self.store
+            .ac_reactive_triplets(probe_freq, &mut store_reactive);
+        let mut store_pairs = Vec::new();
+        self.store.ac_pairs(&mut store_pairs);
+
+        // The bundle side: linearize the elements, then dispatch per element.
+        let original_elements = self.elements.clone();
+        let params =
+            extract_small_signal_parameters(self, op_voltages, op_solution).expect("extraction");
+        linearize_circuit_for_ac(self, &params);
+        let mut bundle_constant = Vec::new();
+        let mut bundle_reactive = Vec::new();
+        let mut bundle_pairs = Vec::new();
+        self.elements.iter().for_each(|element| {
+            if let Some(triplets) = element.get_ac_constant_triples() {
+                bundle_constant.extend_from_slice(triplets.as_slice());
+            }
+            if let Some(triplets) = element.get_ac_reactive_triples(probe_freq) {
+                bundle_reactive.extend_from_slice(triplets.as_slice());
+            }
+            if let Some(pairs) = element.get_ac_pairs() {
+                bundle_pairs.extend_from_slice(pairs.as_slice());
+            }
+        });
+        self.elements = original_elements;
+
+        assert_eq!(
+            complex_triplet_keys(&store_constant),
+            complex_triplet_keys(&bundle_constant),
+            "store and bundle AC constant triplets diverge"
+        );
+        assert_eq!(
+            complex_triplet_keys(&store_reactive),
+            complex_triplet_keys(&bundle_reactive),
+            "store and bundle AC reactive triplets diverge"
+        );
+        assert_eq!(
+            complex_pair_keys(&store_pairs),
+            complex_pair_keys(&bundle_pairs),
+            "store and bundle AC pairs diverge"
+        );
+    }
+}
+
+/// The bits of a real value with negative zero normalized to positive zero.
+///
+/// Signed zero is numerically irrelevant (`+0.0 == -0.0`, identical solver
+/// behavior): the bundle builds `-g` as a negated complex (`im = -0.0`),
+/// the store converts the real `-g` to complex (`im = +0.0`). Normalizing
+/// keeps the dual-write pin exact on every meaningful bit.
+#[cfg(test)]
+fn normalized_bits(value: Numeric) -> u64 {
+    if value == 0.0 {
+        0.0f64.to_bits()
+    } else {
+        value.to_bits()
+    }
+}
+
+/// Sortable keys of complex triplets, for the multiset comparison.
+#[cfg(test)]
+fn complex_triplet_keys(
+    triplets: &[(usize, usize, ComplexNumeric)],
+) -> Vec<(usize, usize, u64, u64)> {
+    let mut keys: Vec<(usize, usize, u64, u64)> = triplets
+        .iter()
+        .map(|&(row, col, value)| {
+            (
+                row,
+                col,
+                normalized_bits(value.re),
+                normalized_bits(value.im),
+            )
+        })
+        .collect();
+    keys.sort_unstable();
+    keys
+}
+
+/// Sortable keys of complex pairs, for the multiset comparison.
+#[cfg(test)]
+fn complex_pair_keys(pairs: &[(usize, ComplexNumeric)]) -> Vec<(usize, u64, u64)> {
+    let mut keys: Vec<(usize, u64, u64)> = pairs
+        .iter()
+        .map(|&(row, value)| (row, normalized_bits(value.re), normalized_bits(value.im)))
+        .collect();
+    keys.sort_unstable();
+    keys
 }
 
 fn generate_frequencies(sweep: &AcSweep) -> Vec<Numeric> {

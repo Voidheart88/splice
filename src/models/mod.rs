@@ -413,6 +413,9 @@ fn pairs2_to_4<T: Copy + Default>(p: Pairs<T, 2>) -> Pairs<T, 4> {
 ///
 /// Only the valid entries are converted: padding the fixed-capacity array
 /// with `(0, 0)` defaults would inject phantom stamps at `(0, 0)`.
+/// Test-only: the AC migration (slice 2) moved the production stamp path
+/// into the store.
+#[cfg(test)]
 fn numeric_triples_to_complex<const N: usize>(
     t: &Triples<Numeric, N>,
 ) -> Triples<ComplexNumeric, 16> {
@@ -683,7 +686,11 @@ impl Element {
     ///
     /// These are assembled once per sweep; only reactive elements
     /// ([`ModelKind::is_reactive`]) contribute frequency-dependent stamps on
-    /// top of them.
+    /// top of them. Test-only: the AC migration (slice 2) moved the
+    /// production stamp path into the store; this element dispatch is the
+    /// dual-write pin's oracle and is deleted with the element vector in
+    /// slice 4.
+    #[cfg(test)]
     pub(crate) fn get_ac_constant_triples(&self) -> Option<Triples<ComplexNumeric, 16>> {
         match self {
             Self::Diode(diode) => {
@@ -725,6 +732,8 @@ impl Element {
     }
 
     /// Returns the frequency-dependent AC triples of one sweep point.
+    /// Test-only: see [`Self::get_ac_constant_triples`].
+    #[cfg(test)]
     pub(crate) fn get_ac_reactive_triples(
         &self,
         freq: Numeric,
@@ -743,6 +752,8 @@ impl Element {
     }
 
     /// Returns the AC pairs of the element, if applicable.
+    /// Test-only: see [`Self::get_ac_constant_triples`].
+    #[cfg(test)]
     pub(crate) fn get_ac_pairs(&self) -> Option<Pairs<ComplexNumeric, 2>> {
         match self {
             Self::VSource(ele) => Some(ele.ac_pairs()),
