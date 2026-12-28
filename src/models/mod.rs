@@ -786,8 +786,11 @@ impl Element {
 
     /// Returns the `(row, col)` positions the element stamps into matrix A.
     ///
-    /// These are the structural positions only (no values): pattern-based
-    /// solvers initialize their sparsity structure exclusively from them.
+    /// These are the structural positions only (no values). Test-only: the
+    /// production sparsity pattern moved to the store's `stamp_patterns`
+    /// (slice 3b); this AoS dispatch is the equivalence test's oracle and the
+    /// pattern-completeness characterization, deleted with the element vector.
+    #[cfg(test)]
     pub(crate) fn get_stamp_indices(&self) -> Option<Vec<(usize, usize)>> {
         fn to_vec<const N: usize>(idx: StampIndices<N>) -> Vec<(usize, usize)> {
             idx.as_slice().to_vec()
@@ -814,6 +817,9 @@ impl Element {
     /// after small-signal linearization their AC admittance stamps land on
     /// the same terminal positions as the real stamps - so they declare
     /// their `stamp_indices` here. Bjt1 has no AC path and stays excluded.
+    ///
+    /// Test-only: see [`Self::get_stamp_indices`].
+    #[cfg(test)]
     pub(crate) fn get_cplx_stamp_indices(&self) -> Option<Vec<(usize, usize)>> {
         fn to_vec<const N: usize>(idx: StampIndices<N>) -> Vec<(usize, usize)> {
             idx.as_slice().to_vec()

@@ -975,23 +975,17 @@ impl<SO: Solver> TryFrom<PreparedSimulation> for Simulator<SO> {
 
         let backend = SO::new(variables.len())?;
 
-        // Collect the sparsity pattern once from the element topology and
-        // initialize the solver. The typestate guarantees this happens exactly
-        // once before any numerical solve.
+        // Collect the sparsity pattern once from the store's per-family node
+        // data (slice 3b) - the store-side replacement for the AoS
+        // `get_stamp_indices` walk. The typestate guarantees this happens
+        // exactly once before any numerical solve.
         // Every diagonal is structurally present: the Newton damping stamps a
         // shift on all of them (including branch-current rows, which no
         // element declares), and pattern-based solvers drop unknown entries.
-        let a_mat: Vec<(usize, usize)> = elements
-            .iter()
-            .filter_map(|ele| ele.get_stamp_indices())
-            .flatten()
-            .chain((0..variables.len()).map(|idx| (idx, idx)))
-            .collect();
-        let cplx_a_mat: Vec<(usize, usize)> = elements
-            .iter()
-            .filter_map(|ele| ele.get_cplx_stamp_indices())
-            .flatten()
-            .collect();
+        let mut a_mat = Vec::new();
+        let mut cplx_a_mat = Vec::new();
+        store.stamp_patterns(&mut a_mat, &mut cplx_a_mat);
+        (0..variables.len()).for_each(|idx| a_mat.push((idx, idx)));
         let solver = SolverState::new(backend).with_pattern(a_mat, cplx_a_mat)?;
         let vars_len = variables.len();
 

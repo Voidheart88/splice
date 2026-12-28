@@ -1034,6 +1034,76 @@ store-based guess reproduces the AC result exactly).
 **Next**: slice 3b - the stamp-pattern precompute (`Elements::stamp_patterns`),
 the per-family ModelKind, and the deletion of the two vestigial AoS walks.
 
+### Phase 2, slice 3b-i - deck-ordered stamp-pattern precompute (2026-12-28)
+
+The store now computes the sparsity pattern and the solver reads it from
+there: `Elements::stamp_patterns(real, cplx)` replaces the AoS
+`get_stamp_indices` / `get_cplx_stamp_indices` walk in `Simulator::try_from`
+and `SolverSelector::for_simulation`; the two `Element` dispatches are now
+test-only (the equivalence test's oracle, deleted with the element vector in
+slice 4).
+
+**The ordering discovery.** The first cut emitted patterns family-by-family
+(store layout). That silently changed solver behaviour: a forced-splice-klu
+sweep of `netlists/spice/` failed **11 decks** - `llc`, `jfet_amp`,
+`mosfet_switch`, `rd-ladder-10k` and seven MOS decks - each with a
+non-invertible conductance matrix. The position *multiset* was identical to
+the AoS walk; only the *order* differed. The pattern's entry order feeds the
+solver's symbolic stage (BTF maximum-transversal matching -> AMD elimination
+order), so family order yields a different - still valid - elimination order
+than deck order. On ill-conditioned AC blocks (llc's 10 Hz point: L ~ short,
+C ~ open, entries spanning ~1e-5..159 S) one of those orders trips
+splice-klu's 1e-3 threshold pivot and the factorisation reports a zero
+pivot. Canonicalising instead (sorting the pattern) did not help - sorted is
+neither deck nor family order - so the deck order, which is what the AoS walk
+produced and what the pivots were tuned against, is the only safe target.
+
+**The fix - deck-ordered emission.** The store records deck order:
+`push_element`, the single construction chokepoint (frontends and the API
+both funnel through it), appends `(PatternFamily, index)` to a new
+`Elements::deck` for every pattern-contributing family; the four
+current-source families stamp only the RHS and are excluded. `push_patterns`
+walks `deck` and dispatches each element through `push_entry`, reproducing
+the deck-encounter order of the old AoS walk byte-for-byte, so the solver's
+pivot behaviour is exactly stable (the goal constraint), not merely
+deterministic. One family needed a permutation: the store keeps MOS nodes
+`[g, d, s, b]` (the evaluation order) but the bundle's `stamp_indices`
+declares its terminal pairs in `[d, g, s, b]` order, so `push_entry`
+reorders the MOS terminals; JFET (`[d, g, s]`) and Bjt1 (`[b, c, e]`)
+already agree with their store orders. The `deck` field is private - the wire
+formats (`SerdeCircuit` / `SerdeElement`) and the MCP element count
+(`store.len()`) are untouched.
+
+**The pin.** The equivalence test
+(`test_store_stamp_patterns_match_the_elements_walk`) was upgraded from a
+sorted-multiset comparison to an ordered one: for every `netlists/spice/`
+deck the store's real and complex patterns must equal the AoS walk *exactly,
+in order*. That byte-identical guarantee is what keeps the pivots stable, and
+it is what caught the MOS reorder.
+
+Measured (release): the pattern is a one-time setup cost and the Newton stamp
+path is untouched, so assembly time is unchanged. Back-to-back on one machine
+the slice-3a baseline medians 80.0 us and 3b-i 78.0 us (cool runs
+75.7-78.0; the first run after a ~6 min compile reads ~25% hot on *both*,
+which is what made an early 3b-i read look like a regression - a stash /
+rebuild / re-measure of 3a on the same machine settled it). D7 (<= 151.9 us)
+holds with the slice-3a margin. Regression nets: `just check` (clippy nursery
++ ci.py, 0 findings), `cargo test --lib` **1274 passed**, vendor references
+**9/9**, MOS corpus harness **8/9** (`mos_common_source_ac.cir` bit-identical
+to the slice-3a baseline at splice=2.36536018).
+
+**Side finding (splice_klu robustness, deferred).** The solver's elimination
+order is sensitive to the pattern's entry order, and a valid order can trip
+the threshold pivot on ill-conditioned AC blocks. Deck order masks this by
+preserving the status quo, but the fragility is pre-existing and out of slice
+3's scope - a future solver-hardening pass should canonicalise the columns in
+the symbolic stage so any pattern order factorises.
+
+**Next**: slice 3b-ii - delete the vestigial AoS walks (`assemble_constant_into`
+and `stamp_nonlinear`'s `nonlinear_elements` fallback), the `model_kinds`
+vector and the `store_constant_family` / `store_stamp_family` predicates, and
+make ModelKind per-family.
+
 ## Phases
 
 ### Phase 0 - Baseline and sizing - DONE (2026-12-27)

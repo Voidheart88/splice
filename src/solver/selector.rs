@@ -16,12 +16,13 @@ impl SolverSelector {
     pub fn for_simulation(simulation: &Simulation) -> Solvers {
         let n = simulation.variables.len();
         let mut columns = vec![Vec::new(); n];
-        simulation
-            .elements
-            .iter()
-            .filter_map(|element| element.get_stamp_indices())
-            .flatten()
-            .for_each(|(row, col)| columns[col].push(row));
+        // The real sparsity pattern comes from the store (slice 3b) - the
+        // store-side replacement for the AoS `get_stamp_indices` walk. The
+        // complex pattern is computed alongside but unused here.
+        let mut real = Vec::new();
+        let mut cplx = Vec::new();
+        simulation.store.stamp_patterns(&mut real, &mut cplx);
+        real.iter().for_each(|&(row, col)| columns[col].push(row));
         Self::choose(n, &columns)
     }
 

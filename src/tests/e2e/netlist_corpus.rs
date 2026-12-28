@@ -66,6 +66,63 @@ fn test_netlist_corpus_end_to_end() {
     });
 }
 
+/// Store stamp-pattern equivalence (slice 3b pin)
+///
+/// **Given** every netlist in `netlists/spice/`
+/// **When** each is parsed and prepared, then both pattern sources computed
+/// **Then** `Elements::stamp_patterns` yields the exact same position
+/// sequence as the per-element `get_stamp_indices` / `get_cplx_stamp_indices`
+/// AoS walk - real and complex, in order
+///
+/// **Characterization**
+/// - Pins the store-side sparsity patterns (which the solver consumes) to be
+///   byte-identical to the AoS dispatch they replaced. Order matters: the
+///   solver's elimination order depends on the pattern entry order, so the
+///   deck-ordered store walk (slice 3b's `Elements::deck`) must reproduce the
+///   deck-ordered AoS walk exactly. A mismatch names the deck.
+///
+/// Tags: [contract,integration,pattern]
+#[test]
+fn test_store_stamp_patterns_match_the_elements_walk() {
+    let files = cir_files("spice");
+    assert!(!files.is_empty(), "no netlists found in netlists/spice/");
+    files.into_iter().for_each(|path| {
+        let code = std::fs::read_to_string(&path).expect("read netlist");
+        let simulation = SpiceFrontend::parse_spice_code(&code)
+            .unwrap_or_else(|error| panic!("{} failed to parse: {error}", path.display()));
+        let prepared = crate::sim::PreparedSimulation::try_from(simulation)
+            .unwrap_or_else(|error| panic!("{} failed to prepare: {error}", path.display()));
+        let simulation = prepared.into_inner();
+        let mut real = Vec::new();
+        let mut cplx = Vec::new();
+        simulation.store.stamp_patterns(&mut real, &mut cplx);
+        let aos_real: Vec<(usize, usize)> = simulation
+            .elements
+            .iter()
+            .filter_map(|element| element.get_stamp_indices())
+            .flatten()
+            .collect();
+        let aos_cplx: Vec<(usize, usize)> = simulation
+            .elements
+            .iter()
+            .filter_map(|element| element.get_cplx_stamp_indices())
+            .flatten()
+            .collect();
+        assert_eq!(
+            real,
+            aos_real,
+            "{}: real pattern mismatch (order or content)",
+            path.display()
+        );
+        assert_eq!(
+            cplx,
+            aos_cplx,
+            "{}: complex pattern mismatch (order or content)",
+            path.display()
+        );
+    });
+}
+
 /// Known-Failing Netlist Test
 ///
 /// **Given** every netlist in `netlists/known_failing/`

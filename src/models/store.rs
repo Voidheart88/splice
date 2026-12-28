@@ -105,12 +105,50 @@ const fn node_ref(idx: usize) -> NonZeroU32 {
 }
 
 /// The variable-table index of a store node reference (`None` = ground).
-#[cfg(test)]
 const fn node_index(node: NodeRef) -> Option<usize> {
     match node {
         None => None,
         Some(n) => Some(n.get() as usize - 1),
     }
+}
+
+/// Variable index of an always-present branch reference. Voltage-source and
+/// controlled-source branches always resolve to a branch variable, so the
+/// pattern code can unwrap instead of carrying an `Option`.
+const fn branch_index(branch: NodeRef) -> usize {
+    node_index(branch).expect("branch variable is always present")
+}
+
+/// Family tag recorded per pushed element so stamp patterns can be emitted in
+/// deck order (slice 3b). The solver's elimination order depends on the
+/// pattern's entry order, and deck order is what the AoS `get_stamp_indices`
+/// walk produced - the store reproduces it so the handoff keeps pivot
+/// behaviour byte-identical. Current-source families stamp only the right-hand
+/// side and never appear here.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum PatternFamily {
+    Resistor,
+    Diode,
+    Capacitor,
+    Inductor,
+    Jfet,
+    Mos,
+    Bjt0,
+    Bjt1,
+    Sw,
+    Csw,
+    VSource,
+    VSourceSin,
+    VSourceStep,
+    VSourcePulse,
+    Vccs,
+    Cccs,
+    Vcvs,
+    Ccvs,
+    Gain,
+    Summer,
+    Integrator,
+    Coupled,
 }
 
 /// Resolves a controlling voltage source name to its branch variable index.
@@ -2208,6 +2246,237 @@ fn push_complex_triplets(
     });
 }
 
+/// All ordered terminal pairs `(row, col)` among the present terminals.
+///
+/// The shared pattern shape of the JFET, MOSFET and Bjt1 stamps: every
+/// terminal pair is declared. The equivalence test pins these positions
+/// against the bundle `stamp_indices` multisets.
+fn push_terminal_pairs(out: &mut Vec<(usize, usize)>, terminals: &[Option<usize>]) {
+    let present: Vec<usize> = terminals.iter().flatten().copied().collect();
+    present
+        .iter()
+        .for_each(|&row| present.iter().for_each(|&col| out.push((row, col))));
+}
+
+/// The two-node symmetric conductance pattern (resistor/capacitor/inductor/
+/// diode): the four ordered pairs when both nodes connect, the lone diagonal
+/// for a grounded node.
+fn push_two_node(out: &mut Vec<(usize, usize)>, n0: Option<usize>, n1: Option<usize>) {
+    match (n0, n1) {
+        (Some(a), Some(c)) => {
+            out.push((a, a));
+            out.push((c, c));
+            out.push((a, c));
+            out.push((c, a));
+        }
+        (Some(a), None) => out.push((a, a)),
+        (None, Some(c)) => out.push((c, c)),
+        (None, None) => {}
+    }
+}
+
+/// The switch pattern: both switch nodes must be connected.
+fn push_switch(out: &mut Vec<(usize, usize)>, n1: Option<usize>, n2: Option<usize>) {
+    if let (Some(a), Some(b)) = (n1, n2) {
+        out.push((a, a));
+        out.push((a, b));
+        out.push((b, a));
+        out.push((b, b));
+    }
+}
+
+/// The voltage-source branch-row pattern: the branch current variable against
+/// each source node (a grounded node contributes its pair only).
+fn push_vsource_branch(
+    out: &mut Vec<(usize, usize)>,
+    branch: usize,
+    n0: Option<usize>,
+    n1: Option<usize>,
+) {
+    match (n0, n1) {
+        (Some(a), Some(c)) => {
+            out.push((branch, a));
+            out.push((a, branch));
+            out.push((branch, c));
+            out.push((c, branch));
+        }
+        (Some(a), None) => {
+            out.push((branch, a));
+            out.push((a, branch));
+        }
+        (None, Some(c)) => {
+            out.push((branch, c));
+            out.push((c, branch));
+        }
+        (None, None) => {}
+    }
+}
+
+/// The BJT0 terminal pattern: the eight connectivity combinations; the
+/// all-three case declares the hybrid-π positions with the BE/BC diode
+/// overlaps (the duplicates mirror the bundle's declared multiset).
+fn push_bjt0(out: &mut Vec<(usize, usize)>, b: Option<usize>, c: Option<usize>, e: Option<usize>) {
+    match (b, c, e) {
+        (Some(b), Some(c), Some(e)) => {
+            out.extend([
+                (b, b),
+                (e, e),
+                (b, e),
+                (e, b),
+                (b, b),
+                (c, c),
+                (b, c),
+                (c, b),
+                (c, b),
+                (b, c),
+                (c, e),
+                (e, c),
+            ]);
+        }
+        (Some(b), Some(c), None) => out.extend([(b, b), (c, c), (b, c), (c, b)]),
+        (Some(b), None, Some(e)) => out.extend([(b, b), (e, e), (b, e), (e, b)]),
+        (None, Some(c), Some(e)) => out.extend([(c, c), (e, e)]),
+        (Some(b), None, None) => out.push((b, b)),
+        (None, Some(c), None) => out.push((c, c)),
+        (None, None, Some(e)) => out.push((e, e)),
+        (None, None, None) => {}
+    }
+}
+
+/// Pushes the `(row, col)` positions of coupled-inductor stamp entries into
+/// the pattern, dropping the conductance values (the pattern is structural).
+fn push_coupled_entries(out: &mut Vec<(usize, usize)>, entries: &[(usize, usize, Numeric)]) {
+    entries
+        .iter()
+        .for_each(|&(row, col, _)| out.push((row, col)));
+}
+
+/// The VCCS pattern: each output/control node pair, requiring both.
+fn push_vccs(
+    out: &mut Vec<(usize, usize)>,
+    pos: Option<usize>,
+    neg: Option<usize>,
+    cp: Option<usize>,
+    cn: Option<usize>,
+) {
+    if let (Some(p), Some(c)) = (pos, cp) {
+        out.push((p, c));
+    }
+    if let (Some(p), Some(c)) = (pos, cn) {
+        out.push((p, c));
+    }
+    if let (Some(n), Some(c)) = (neg, cp) {
+        out.push((n, c));
+    }
+    if let (Some(n), Some(c)) = (neg, cn) {
+        out.push((n, c));
+    }
+}
+
+/// The CCCS pattern: each output node against the control branch, requiring both.
+fn push_cccs(
+    out: &mut Vec<(usize, usize)>,
+    pos: Option<usize>,
+    neg: Option<usize>,
+    ctrl: Option<usize>,
+) {
+    if let (Some(p), Some(c)) = (pos, ctrl) {
+        out.push((p, c));
+    }
+    if let (Some(n), Some(c)) = (neg, ctrl) {
+        out.push((n, c));
+    }
+}
+
+/// The VCVS pattern: the KCL rows, the branch-equation rows and the control
+/// entries, each requiring its node.
+fn push_vcvs(
+    out: &mut Vec<(usize, usize)>,
+    branch: usize,
+    pos: Option<usize>,
+    neg: Option<usize>,
+    cp: Option<usize>,
+    cn: Option<usize>,
+) {
+    if let Some(p) = pos {
+        out.push((p, branch));
+    }
+    if let Some(n) = neg {
+        out.push((n, branch));
+    }
+    if let Some(p) = pos {
+        out.push((branch, p));
+    }
+    if let Some(n) = neg {
+        out.push((branch, n));
+    }
+    if let Some(c) = cp {
+        out.push((branch, c));
+    }
+    if let Some(c) = cn {
+        out.push((branch, c));
+    }
+}
+
+/// The CCVS pattern: the KCL rows, the branch-equation rows and the control
+/// branch entry, each requiring its node.
+fn push_ccvs(
+    out: &mut Vec<(usize, usize)>,
+    branch: usize,
+    pos: Option<usize>,
+    neg: Option<usize>,
+    ctrl: Option<usize>,
+) {
+    if let Some(p) = pos {
+        out.push((p, branch));
+    }
+    if let Some(n) = neg {
+        out.push((n, branch));
+    }
+    if let Some(p) = pos {
+        out.push((branch, p));
+    }
+    if let Some(n) = neg {
+        out.push((branch, n));
+    }
+    if let Some(c) = ctrl {
+        out.push((branch, c));
+    }
+}
+
+/// The gain pattern: the single `(output, input)` entry when both connect.
+fn push_gain(out: &mut Vec<(usize, usize)>, input: Option<usize>, output: Option<usize>) {
+    if let (Some(i), Some(o)) = (input, output) {
+        out.push((o, i));
+    }
+}
+
+/// The integrator pattern: the output diagonal plus the output-to-input entry
+/// when both terminals connect.
+fn push_integrator(out: &mut Vec<(usize, usize)>, input: Option<usize>, output: Option<usize>) {
+    if let (Some(i), Some(o)) = (input, output) {
+        out.push((o, o));
+        out.push((o, i));
+    }
+}
+
+/// The summer pattern: the output diagonal plus one `(output, input)` entry
+/// per connected input; requires an output and at least one input.
+fn push_summer(out: &mut Vec<(usize, usize)>, output: NodeRef, inputs: &[(NodeRef, Numeric)]) {
+    let Some(o) = output.map(|n| n.get() as usize - 1) else {
+        return;
+    };
+    if inputs.is_empty() {
+        return;
+    }
+    out.push((o, o));
+    inputs.iter().for_each(|&(input, _)| {
+        if let Some(i) = input.map(|n| n.get() as usize - 1) {
+            out.push((o, i));
+        }
+    });
+}
+
 /// Diode small-signal extraction at the operating point (`None` when both
 /// terminals are grounded).
 fn diode_ac_mode(
@@ -2557,6 +2826,11 @@ pub struct Elements {
     pub(crate) coupled_inductors: CoupledInductorsFamily,
     /// The integrator family (state-free stamps).
     pub(crate) integrators: IntegratorFamily,
+    /// Deck-order record of every pattern-contributing element:
+    /// `(family, index within the family array)`, in the order the elements
+    /// were pushed. Drives [`Elements::push_patterns`] so the sparsity
+    /// pattern reaches the solver in the same order the AoS walk produced.
+    deck: Vec<(PatternFamily, usize)>,
 }
 
 /// Test-only snapshot of the store's resolved model options - the
@@ -2677,6 +2951,144 @@ impl Elements {
             || !self.csws.nodes.is_empty()
     }
 
+    /// Pushes every family's sparsity-pattern positions into `out`.
+    ///
+    /// `include_bjt1` separates the real pattern (Bjt1 stamps in the real
+    /// matrix) from the complex pattern (Bjt1 has no AC path). The per-family
+    /// logic mirrors each bundle's `stamp_indices`; the equivalence test pins
+    /// the store positions against the AoS dispatch multisets.
+    fn push_patterns(&self, out: &mut Vec<(usize, usize)>, include_bjt1: bool) {
+        self.deck
+            .iter()
+            .filter(|&&(family, _)| include_bjt1 || family != PatternFamily::Bjt1)
+            .for_each(|&(family, idx)| self.push_entry(out, family, idx));
+    }
+
+    /// Emits the pattern positions of the element `(family, idx)` into `out`,
+    /// in the same declaration order the bundle's `stamp_indices` uses. The
+    /// per-family logic mirrors each bundle's `stamp_indices`; the ordered
+    /// equivalence test pins the store positions against the AoS dispatch.
+    fn push_entry(&self, out: &mut Vec<(usize, usize)>, family: PatternFamily, i: usize) {
+        match family {
+            PatternFamily::Resistor => {
+                let [n0, n1] = self.resistors.nodes[i].map(node_index);
+                push_two_node(out, n0, n1);
+            }
+            PatternFamily::Diode => {
+                let [a, c] = self.diodes.nodes[i].map(node_index);
+                push_two_node(out, a, c);
+            }
+            PatternFamily::Capacitor => {
+                let [n0, n1] = self.capacitors.nodes[i].map(node_index);
+                push_two_node(out, n0, n1);
+            }
+            PatternFamily::Inductor => {
+                let [n0, n1] = self.inductors.nodes[i].map(node_index);
+                push_two_node(out, n0, n1);
+            }
+            PatternFamily::Jfet => {
+                let terminals = self.jfets.nodes[i].map(node_index);
+                push_terminal_pairs(out, &terminals);
+            }
+            PatternFamily::Mos => {
+                // The store keeps MOS nodes as `[g, d, s, b]`, but the bundle's
+                // `stamp_indices` declares its terminal pairs in `[d, g, s, b]`
+                // order. The pattern must reproduce that exact order (the
+                // ordered equivalence test pins it), so reorder here.
+                let nodes = self.mosfets.nodes[i];
+                let terminals = [nodes[1], nodes[0], nodes[2], nodes[3]].map(node_index);
+                push_terminal_pairs(out, &terminals);
+            }
+            PatternFamily::Bjt0 => {
+                let [b, c, e] = self.bjt0s.nodes[i].map(node_index);
+                push_bjt0(out, b, c, e);
+            }
+            PatternFamily::Bjt1 => {
+                let terminals = self.bjt1s.nodes[i].map(node_index);
+                push_terminal_pairs(out, &terminals);
+            }
+            PatternFamily::Sw => {
+                let [n1, n2, _, _] = self.sws.nodes[i].map(node_index);
+                push_switch(out, n1, n2);
+            }
+            PatternFamily::Csw => {
+                let [n1, n2, _] = self.csws.nodes[i].map(node_index);
+                push_switch(out, n1, n2);
+            }
+            PatternFamily::VSource => {
+                let branch_idx = branch_index(self.vsources.branch[i]);
+                let [n0, n1] = self.vsources.nodes[i].map(node_index);
+                push_vsource_branch(out, branch_idx, n0, n1);
+            }
+            PatternFamily::VSourceSin => {
+                let branch_idx = branch_index(self.vsource_sins.branch[i]);
+                let [n0, n1] = self.vsource_sins.nodes[i].map(node_index);
+                push_vsource_branch(out, branch_idx, n0, n1);
+            }
+            PatternFamily::VSourceStep => {
+                let branch_idx = branch_index(self.vsource_steps.branch[i]);
+                let [n0, n1] = self.vsource_steps.nodes[i].map(node_index);
+                push_vsource_branch(out, branch_idx, n0, n1);
+            }
+            PatternFamily::VSourcePulse => {
+                let branch_idx = branch_index(self.vsource_pulses.branch[i]);
+                let [n0, n1] = self.vsource_pulses.nodes[i].map(node_index);
+                push_vsource_branch(out, branch_idx, n0, n1);
+            }
+            PatternFamily::Vccs => {
+                let [pos, neg, cp, cn] = self.vccss.nodes[i].map(node_index);
+                push_vccs(out, pos, neg, cp, cn);
+            }
+            PatternFamily::Cccs => {
+                let [pos, neg, ctrl] = self.cccss.nodes[i].map(node_index);
+                push_cccs(out, pos, neg, ctrl);
+            }
+            PatternFamily::Vcvs => {
+                let branch_idx = branch_index(self.vcvss.branch[i]);
+                let [pos, neg, cp, cn] = self.vcvss.nodes[i].map(node_index);
+                push_vcvs(out, branch_idx, pos, neg, cp, cn);
+            }
+            PatternFamily::Ccvs => {
+                let branch_idx = branch_index(self.ccvss.branch[i]);
+                let [pos, neg, ctrl] = self.ccvss.nodes[i].map(node_index);
+                push_ccvs(out, branch_idx, pos, neg, ctrl);
+            }
+            PatternFamily::Gain => {
+                let [input, output] = self.gains.nodes[i].map(node_index);
+                push_gain(out, input, output);
+            }
+            PatternFamily::Summer => {
+                let output = self.summers.output[i];
+                let inputs = &self.summers.inputs[i];
+                push_summer(out, output, inputs);
+            }
+            PatternFamily::Integrator => {
+                let [input, output] = self.integrators.nodes[i].map(node_index);
+                push_integrator(out, input, output);
+            }
+            PatternFamily::Coupled => {
+                let idxs = self.coupled_inductors.nodes[i].map(node_index);
+                let inductances = self.coupled_inductors.inductances[i];
+                let entries = coupled_stamp_entries(idxs, inductances, &CompanionCoeffs::dc());
+                push_coupled_entries(out, &entries);
+            }
+        }
+    }
+
+    /// Computes the store's real and complex sparsity patterns.
+    ///
+    /// The complex pattern equals the real one for every family except Bjt1
+    /// (no AC path). Computed once per simulation - the store-side
+    /// replacement for the AoS `get_stamp_indices` walk (slice 3b).
+    pub(crate) fn stamp_patterns(
+        &self,
+        real: &mut Vec<(usize, usize)>,
+        cplx: &mut Vec<(usize, usize)>,
+    ) {
+        self.push_patterns(real, true);
+        self.push_patterns(cplx, false);
+    }
+
     /// Resolves the model parameters of every model-carrying device from the
     /// registry - the store-side twin of the `resolve_models!` bundle pass
     /// (slice 1 of the AoS -> SoA producer migration). Each family calls the
@@ -2761,6 +3173,9 @@ impl Elements {
     /// Appends one parsed element to its family - the producer-facing entry
     /// point of the store (frontends push elements as they parse them).
     pub fn push_element(&mut self, element: &Element) {
+        if let Some(slot) = self.pattern_slot(element) {
+            self.deck.push(slot);
+        }
         if let Element::Resistor(resistor) = element {
             self.resistors.push(resistor);
         }
@@ -2838,6 +3253,51 @@ impl Elements {
         }
         if let Element::Integrator(integrator) = element {
             self.integrators.push(integrator);
+        }
+    }
+
+    /// The `(family, index)` deck slot an element will occupy, or `None` for
+    /// the current-source families (they stamp only the right-hand side and
+    /// never enter the sparsity pattern). Called before the family push so
+    /// the index is the element's position within its family array.
+    const fn pattern_slot(&self, element: &Element) -> Option<(PatternFamily, usize)> {
+        match element {
+            Element::Resistor(_) => Some((PatternFamily::Resistor, self.resistors.nodes.len())),
+            Element::Diode(_) => Some((PatternFamily::Diode, self.diodes.nodes.len())),
+            Element::Capacitor(_) => Some((PatternFamily::Capacitor, self.capacitors.nodes.len())),
+            Element::Inductor(_) => Some((PatternFamily::Inductor, self.inductors.nodes.len())),
+            Element::Jfet0(_) => Some((PatternFamily::Jfet, self.jfets.nodes.len())),
+            Element::Mos0(_) => Some((PatternFamily::Mos, self.mosfets.nodes.len())),
+            Element::Bjt0(_) => Some((PatternFamily::Bjt0, self.bjt0s.nodes.len())),
+            Element::Bjt1(_) => Some((PatternFamily::Bjt1, self.bjt1s.nodes.len())),
+            Element::Sw(_) => Some((PatternFamily::Sw, self.sws.nodes.len())),
+            Element::Csw(_) => Some((PatternFamily::Csw, self.csws.nodes.len())),
+            Element::VSource(_) => Some((PatternFamily::VSource, self.vsources.nodes.len())),
+            Element::VSourceSin(_) => {
+                Some((PatternFamily::VSourceSin, self.vsource_sins.nodes.len()))
+            }
+            Element::VSourceStep(_) => {
+                Some((PatternFamily::VSourceStep, self.vsource_steps.nodes.len()))
+            }
+            Element::VSourcePulse(_) => {
+                Some((PatternFamily::VSourcePulse, self.vsource_pulses.nodes.len()))
+            }
+            Element::VCCS(_) => Some((PatternFamily::Vccs, self.vccss.nodes.len())),
+            Element::CCCS(_) => Some((PatternFamily::Cccs, self.cccss.nodes.len())),
+            Element::VCVS(_) => Some((PatternFamily::Vcvs, self.vcvss.nodes.len())),
+            Element::CCVS(_) => Some((PatternFamily::Ccvs, self.ccvss.nodes.len())),
+            Element::Gain(_) => Some((PatternFamily::Gain, self.gains.nodes.len())),
+            Element::Summer(_) => Some((PatternFamily::Summer, self.summers.output.len())),
+            Element::Integrator(_) => {
+                Some((PatternFamily::Integrator, self.integrators.nodes.len()))
+            }
+            Element::CoupledInductors(_) => {
+                Some((PatternFamily::Coupled, self.coupled_inductors.nodes.len()))
+            }
+            Element::ISource(_)
+            | Element::ISourceSin(_)
+            | Element::ISourceStep(_)
+            | Element::ISourcePulse(_) => None,
         }
     }
 }
