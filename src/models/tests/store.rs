@@ -34,7 +34,11 @@ R2 2 0 2k
 ";
     let simulation =
         crate::frontends::spice::SpiceFrontend::parse_spice_code_at(deck, "").expect("parse");
-    let store = Elements::from_elements(&simulation.elements);
+    let mut store = Elements::default();
+    simulation
+        .elements
+        .iter()
+        .for_each(|element| store.push_element(element));
     let mut triplets = Vec::new();
     store.resistors.constant_triplets(&mut triplets);
 
@@ -97,7 +101,11 @@ H1 2 0 V1 10
 ";
     let simulation =
         crate::frontends::spice::SpiceFrontend::parse_spice_code_at(deck, "").expect("parse");
-    let store = Elements::from_elements(&simulation.elements);
+    let mut store = Elements::default();
+    simulation
+        .elements
+        .iter()
+        .for_each(|element| store.push_element(element));
     let mut triplets = Vec::new();
     store.resistors.constant_triplets(&mut triplets);
     // R1 (1 kOhm, 4 triplets) first, then R2 (2 kOhm, 1 diagonal) - deck order.
@@ -358,7 +366,11 @@ D2 3 0 DMOD
         crate::frontends::spice::SpiceFrontend::parse_spice_code_at(deck, "").expect("parse");
     // Nodes 1, 2, 3 plus the V1 branch current.
     assert_eq!(simulation.variables.len(), 4);
-    let store = Elements::from_elements(&simulation.elements);
+    let mut store = Elements::default();
+    simulation
+        .elements
+        .iter()
+        .for_each(|element| store.push_element(element));
 
     // Distinct node voltages: any NodeRef index round-trip error changes the
     // evaluated stamps.
@@ -425,7 +437,11 @@ M2 d g s s PMOD2
 ";
     let simulation =
         crate::frontends::spice::SpiceFrontend::parse_spice_code_at(deck, "").expect("parse");
-    let store = Elements::from_elements(&simulation.elements);
+    let mut store = Elements::default();
+    simulation
+        .elements
+        .iter()
+        .for_each(|element| store.push_element(element));
 
     // Distinct node voltages: any NodeRef index round-trip error changes the
     // evaluated stamps.
@@ -498,7 +514,11 @@ Q2 c b 0 QPNP
         crate::frontends::spice::SpiceFrontend::parse_spice_code_at(deck, "").expect("parse");
     // Nodes b, c, e plus the V1/V2 branch currents.
     assert_eq!(simulation.variables.len(), 5);
-    let store = Elements::from_elements(&simulation.elements);
+    let mut store = Elements::default();
+    simulation
+        .elements
+        .iter()
+        .for_each(|element| store.push_element(element));
 
     // Distinct node voltages: any NodeRef index round-trip error changes the
     // evaluated stamps. The previous iterate differs from `x_vec` so the
@@ -580,8 +600,11 @@ fn bjt1_store_stamps_match_bundle_stamps() {
             ..Bjt1Options::default()
         }),
     );
-    let elements = vec![Element::Bjt1(npn), Element::Bjt1(pnp)];
-    let store = Elements::from_elements(&elements);
+    let elements = [Element::Bjt1(npn), Element::Bjt1(pnp)];
+    let mut store = Elements::default();
+    elements
+        .iter()
+        .for_each(|element| store.push_element(element));
 
     // Distinct node voltages: any NodeRef index round-trip error changes the
     // evaluated stamps. The previous iterate differs from `x_vec` so the
@@ -654,7 +677,11 @@ J2 d g 0 JMOD2
         crate::frontends::spice::SpiceFrontend::parse_spice_code_at(deck, "").expect("parse");
     // Nodes d, g, s plus the VDD/VGG branch currents.
     assert_eq!(simulation.variables.len(), 5);
-    let store = Elements::from_elements(&simulation.elements);
+    let mut store = Elements::default();
+    simulation
+        .elements
+        .iter()
+        .for_each(|element| store.push_element(element));
 
     // Distinct node voltages: any NodeRef index round-trip error changes the
     // evaluated stamps. The previous iterate differs from `x_vec` so the
@@ -728,7 +755,11 @@ S2 2 0 1 0 SMOD2
         crate::frontends::spice::SpiceFrontend::parse_spice_code_at(deck, "").expect("parse");
     // Nodes 1, 2, ctrl plus the V1/V2 branch currents.
     assert_eq!(simulation.variables.len(), 5);
-    let store = Elements::from_elements(&simulation.elements);
+    let mut store = Elements::default();
+    simulation
+        .elements
+        .iter()
+        .for_each(|element| store.push_element(element));
 
     // Distinct node voltages: any NodeRef index round-trip error changes the
     // evaluated stamps.
@@ -811,8 +842,11 @@ fn csw_store_stamps_match_bundle_stamps() {
         },
     );
     second.set_control_branch(Some(2));
-    let elements = vec![Element::Csw(first), Element::Csw(second)];
-    let store = Elements::from_elements(&elements);
+    let elements = [Element::Csw(first), Element::Csw(second)];
+    let mut store = Elements::default();
+    elements
+        .iter()
+        .for_each(|element| store.push_element(element));
 
     // Distinct node voltages: any NodeRef index round-trip error changes the
     // evaluated stamps (the control branch reads entry 2).
@@ -873,7 +907,11 @@ R1 1 0 1k
 ";
     let simulation =
         crate::frontends::spice::SpiceFrontend::parse_spice_code_at(deck, "").expect("parse");
-    let store = Elements::from_elements(&simulation.elements);
+    let mut store = Elements::default();
+    simulation
+        .elements
+        .iter()
+        .for_each(|element| store.push_element(element));
 
     let mut triplets = Vec::new();
     store.vsource_sins.constant_triplets(&mut triplets);
@@ -927,7 +965,11 @@ R1 1 0 1k
 ";
     let simulation =
         crate::frontends::spice::SpiceFrontend::parse_spice_code_at(deck, "").expect("parse");
-    let store = Elements::from_elements(&simulation.elements);
+    let mut store = Elements::default();
+    simulation
+        .elements
+        .iter()
+        .for_each(|element| store.push_element(element));
 
     let mut triplets = Vec::new();
     store.vsource_steps.constant_triplets(&mut triplets);
@@ -982,7 +1024,11 @@ R1 1 0 1k
 ";
     let simulation =
         crate::frontends::spice::SpiceFrontend::parse_spice_code_at(deck, "").expect("parse");
-    let store = Elements::from_elements(&simulation.elements);
+    let mut store = Elements::default();
+    simulation
+        .elements
+        .iter()
+        .for_each(|element| store.push_element(element));
 
     let mut triplets = Vec::new();
     store.vsource_pulses.constant_triplets(&mut triplets);
@@ -1033,7 +1079,11 @@ R1 1 0 1k
 ";
     let simulation =
         crate::frontends::spice::SpiceFrontend::parse_spice_code_at(deck, "").expect("parse");
-    let store = Elements::from_elements(&simulation.elements);
+    let mut store = Elements::default();
+    simulation
+        .elements
+        .iter()
+        .for_each(|element| store.push_element(element));
 
     let mut pairs = Vec::new();
     store.isources.constant_pairs(&mut pairs);
@@ -1074,7 +1124,11 @@ R1 1 0 1k
 ";
     let simulation =
         crate::frontends::spice::SpiceFrontend::parse_spice_code_at(deck, "").expect("parse");
-    let store = Elements::from_elements(&simulation.elements);
+    let mut store = Elements::default();
+    simulation
+        .elements
+        .iter()
+        .for_each(|element| store.push_element(element));
 
     let t_wave: Numeric = 3e-3;
     let times: [Option<&Numeric>; 2] = [None, Some(&t_wave)];
@@ -1114,7 +1168,11 @@ R1 1 0 1k
 ";
     let simulation =
         crate::frontends::spice::SpiceFrontend::parse_spice_code_at(deck, "").expect("parse");
-    let store = Elements::from_elements(&simulation.elements);
+    let mut store = Elements::default();
+    simulation
+        .elements
+        .iter()
+        .for_each(|element| store.push_element(element));
 
     let t_wave: Numeric = 3e-3;
     let times: [Option<&Numeric>; 2] = [None, Some(&t_wave)];
@@ -1156,7 +1214,11 @@ R1 1 0 1k
 ";
     let simulation =
         crate::frontends::spice::SpiceFrontend::parse_spice_code_at(deck, "").expect("parse");
-    let store = Elements::from_elements(&simulation.elements);
+    let mut store = Elements::default();
+    simulation
+        .elements
+        .iter()
+        .for_each(|element| store.push_element(element));
 
     let t_wave: Numeric = 1.5e-3;
     let times: [Option<&Numeric>; 2] = [None, Some(&t_wave)];
@@ -1196,7 +1258,11 @@ R1 out 0 1k
 ";
     let simulation =
         crate::frontends::spice::SpiceFrontend::parse_spice_code_at(deck, "").expect("parse");
-    let store = Elements::from_elements(&simulation.elements);
+    let mut store = Elements::default();
+    simulation
+        .elements
+        .iter()
+        .for_each(|element| store.push_element(element));
 
     let mut triplets = Vec::new();
     store.vcvss.constant_triplets(&mut triplets);
@@ -1235,7 +1301,11 @@ R1 out 0 1k
 ";
     let simulation =
         crate::frontends::spice::SpiceFrontend::parse_spice_code_at(deck, "").expect("parse");
-    let store = Elements::from_elements(&simulation.elements);
+    let mut store = Elements::default();
+    simulation
+        .elements
+        .iter()
+        .for_each(|element| store.push_element(element));
 
     let mut triplets = Vec::new();
     store.vccss.constant_triplets(&mut triplets);
@@ -1275,7 +1345,11 @@ R1 out 0 1k
 ";
     let simulation =
         crate::frontends::spice::SpiceFrontend::parse_spice_code_at(deck, "").expect("parse");
-    let store = Elements::from_elements(&simulation.elements);
+    let mut store = Elements::default();
+    simulation
+        .elements
+        .iter()
+        .for_each(|element| store.push_element(element));
 
     let mut triplets = Vec::new();
     store.cccss.constant_triplets(&mut triplets);
@@ -1315,7 +1389,11 @@ R1 out 0 1k
 ";
     let simulation =
         crate::frontends::spice::SpiceFrontend::parse_spice_code_at(deck, "").expect("parse");
-    let store = Elements::from_elements(&simulation.elements);
+    let mut store = Elements::default();
+    simulation
+        .elements
+        .iter()
+        .for_each(|element| store.push_element(element));
 
     let mut triplets = Vec::new();
     store.ccvss.constant_triplets(&mut triplets);
@@ -1358,8 +1436,11 @@ fn gain_store_stamps_match_bundle_stamps() {
         None,
         2.5,
     );
-    let elements = vec![Element::Gain(full), Element::Gain(outputless)];
-    let store = Elements::from_elements(&elements);
+    let elements = [Element::Gain(full), Element::Gain(outputless)];
+    let mut store = Elements::default();
+    elements
+        .iter()
+        .for_each(|element| store.push_element(element));
 
     let mut triplets = Vec::new();
     store.gains.constant_triplets(&mut triplets);
@@ -1404,8 +1485,11 @@ fn summer_store_stamps_match_bundle_stamps() {
         None,
         None,
     );
-    let elements = vec![Element::Summer(full), Element::Summer(outputless)];
-    let store = Elements::from_elements(&elements);
+    let elements = [Element::Summer(full), Element::Summer(outputless)];
+    let mut store = Elements::default();
+    elements
+        .iter()
+        .for_each(|element| store.push_element(element));
 
     let mut triplets = Vec::new();
     store.summers.constant_triplets(&mut triplets);
@@ -1449,7 +1533,11 @@ R1 1 2 1k
 ";
     let simulation =
         crate::frontends::spice::SpiceFrontend::parse_spice_code_at(deck, "").expect("parse");
-    let store = Elements::from_elements(&simulation.elements);
+    let mut store = Elements::default();
+    simulation
+        .elements
+        .iter()
+        .for_each(|element| store.push_element(element));
 
     let mut triplets = Vec::new();
     store.vsources.constant_triplets(&mut triplets);
@@ -1498,7 +1586,11 @@ C2 1 2 1u
 ";
     let mut simulation =
         crate::frontends::spice::SpiceFrontend::parse_spice_code_at(deck, "").expect("parse");
-    let mut store = Elements::from_elements(&simulation.elements);
+    let mut store = Elements::default();
+    simulation
+        .elements
+        .iter()
+        .for_each(|element| store.push_element(element));
 
     // Advance both states identically (the dual-write update parity).
     let mut device = 0;
@@ -1564,7 +1656,11 @@ L2 1 2 10u
 ";
     let mut simulation =
         crate::frontends::spice::SpiceFrontend::parse_spice_code_at(deck, "").expect("parse");
-    let mut store = Elements::from_elements(&simulation.elements);
+    let mut store = Elements::default();
+    simulation
+        .elements
+        .iter()
+        .for_each(|element| store.push_element(element));
 
     // Advance both states identically (the dual-write update parity).
     let mut device = 0;
@@ -1639,7 +1735,11 @@ K1 L1 L2 0.5
         errors.is_empty(),
         "the K element sets up cleanly: {errors:?}"
     );
-    let mut store = Elements::from_elements(&simulation.elements);
+    let mut store = Elements::default();
+    simulation
+        .elements
+        .iter()
+        .for_each(|element| store.push_element(element));
 
     // Advance both states identically (the dual-write update parity).
     let mut device = 0;
@@ -1709,8 +1809,11 @@ fn integrator_store_stamps_match_bundle_stamps() {
         2.5,
         0.0,
     );
-    let elements = vec![Element::Integrator(integrator)];
-    let store = Elements::from_elements(&elements);
+    let elements = [Element::Integrator(integrator)];
+    let mut store = Elements::default();
+    elements
+        .iter()
+        .for_each(|element| store.push_element(element));
 
     // DC: the integrator stamps nothing.
     let mut dc_triplets = Vec::new();
@@ -1776,7 +1879,11 @@ W1 8 9 V1 CMOD
     let mut simulation =
         crate::frontends::spice::SpiceFrontend::parse_spice_code_at(deck, "").expect("parse");
     let models = simulation.models.clone();
-    let mut store = Elements::from_elements(&simulation.elements);
+    let mut store = Elements::default();
+    simulation
+        .elements
+        .iter()
+        .for_each(|element| store.push_element(element));
 
     // Bundle setup: the resolve_models! + apply_temperature path.
     let temp = 300.0;
@@ -1840,5 +1947,114 @@ W1 8 9 V1 CMOD
     assert!(
         store_options.diodes.iter().any(|d| d.bv == Some(12.0)),
         "the diode model resolved (bv=12 applied)"
+    );
+}
+
+/// Store Coupled/Switch Setup Matches The Bundle Setup
+///
+/// **Given** a deck with a coupled-inductor pair (`K1` over `L1`/`L2`) and
+/// a current-controlled switch (`W1`) controlling `V1`
+/// **When** the bundle setup (`Element::setup_coupled_inductors` plus the
+/// branch resolution) and the store setup
+/// (`Elements::setup_coupled_inductors` / `setup_switch_control_branches`)
+/// each run on their own representation - the store built at parse time,
+/// before the setup, as the frontends do
+/// **Then** the resolved K node references and inductances, the owned
+/// inductor flags and the switch control branches agree exactly - and the
+/// mutual inductance picked up the coupling factor (the setup is not
+/// vacuous).
+///
+/// **Characterization**
+/// - Pins the dual-write in preparation: both paths share the
+///   `resolve_coupled_inductor` validation core, so they cannot diverge.
+///
+/// Tags: [contract,models]
+#[test]
+fn store_coupled_and_switch_setup_matches_bundle_setup() {
+    let deck = "\
+V1 1 0 5
+L1 1 2 1m
+L2 2 0 2m
+K1 L1 L2 0.9
+R1 2 3 100
+W1 3 0 V1 CMOD
+.model CMOD CSW (ron=75 roff=2meg it=2m ih=1m)
+.op
+";
+    let mut simulation =
+        crate::frontends::spice::SpiceFrontend::parse_spice_code_at(deck, "").expect("parse");
+
+    // The parse-time store: the frontends push elements before any setup.
+    let mut store = Elements::default();
+    simulation
+        .elements
+        .iter()
+        .for_each(|element| store.push_element(element));
+
+    // Bundle setup: the preparation twin passes.
+    let errors = Element::setup_coupled_inductors(&mut simulation.elements);
+    assert!(errors.is_empty(), "bundle setup errors: {errors:?}");
+    let branch_indices: std::collections::HashMap<Arc<str>, usize> = simulation
+        .variables
+        .iter()
+        .enumerate()
+        .map(|(idx, var)| (var.name(), idx))
+        .collect();
+    simulation.elements.iter_mut().for_each(|element| {
+        if let Element::Csw(csw) = element {
+            let branch_idx = csw.control_vsource.as_ref().and_then(|source| {
+                let branch_name = format!("{source}#branch");
+                branch_indices.get(branch_name.as_str()).copied()
+            });
+            csw.set_control_branch(branch_idx);
+        }
+    });
+
+    // Store setup: the dual-write twin.
+    let store_errors = store.setup_coupled_inductors();
+    assert!(
+        store_errors.is_empty(),
+        "store setup errors: {store_errors:?}"
+    );
+    store.setup_switch_control_branches(&branch_indices);
+
+    // Collect the bundles' resolved setup data, family by family.
+    let bundle_k: Vec<([Option<usize>; 4], [Numeric; 3])> = simulation
+        .elements
+        .iter()
+        .filter_map(|element| match element {
+            Element::CoupledInductors(coupled) => {
+                Some((coupled.node_indices(), coupled.inductances()))
+            }
+            _ => None,
+        })
+        .collect();
+    let bundle_owned: Vec<bool> = simulation
+        .elements
+        .iter()
+        .filter_map(|element| match element {
+            Element::Inductor(inductor) => Some(inductor.coupled),
+            _ => None,
+        })
+        .collect();
+    let bundle_control: Vec<Option<usize>> = simulation
+        .elements
+        .iter()
+        .filter_map(|element| match element {
+            Element::Csw(csw) => Some(csw.control_branch_idx),
+            _ => None,
+        })
+        .collect();
+
+    let snapshot = store.setup_snapshot();
+    assert_eq!(snapshot.coupled, bundle_k, "K nodes and inductances");
+    assert_eq!(snapshot.inductor_coupled, bundle_owned, "owned inductors");
+    assert_eq!(snapshot.csw_control, bundle_control, "csw control branch");
+    assert!(
+        snapshot
+            .coupled
+            .iter()
+            .any(|(_, inductances)| inductances[2] > 0.0),
+        "the mutual inductance resolved (k=0.9 applied)"
     );
 }

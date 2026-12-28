@@ -1038,16 +1038,16 @@ impl<SO: Solver> TryFrom<PreparedSimulation> for Simulator<SO> {
             mut elements,
             variables,
             models,
+            mut store,
             ..
         } = sim.into_inner();
 
         let settings: SimulationOptions = options.into();
 
-        // Build the store from the parsed elements BEFORE model resolution,
-        // so the store setup below computes the evaluation parameters itself
-        // (slice 1 of the AoS -> SoA producer migration). The coupled/switch
-        // setup already ran in preparation, so the store copies that state.
-        let mut store = crate::models::Elements::from_elements(&elements);
+        // The store comes from the producing frontend (Phase 2 producer
+        // migration): the frontends built it as they parsed, and the
+        // preparation setup dual-wrote the coupled inductors and the switch
+        // control branches into it.
 
         // Resolve model parameters for devices with models - dual-write: the
         // bundle stays the source for the AC/name-lookup readers until they

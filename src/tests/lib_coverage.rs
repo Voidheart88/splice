@@ -84,23 +84,23 @@ fn test_run_sim_for_benchmark_with_bjt1_ac() {
         None, // Use default options
     );
 
-    let sim = Simulation {
-        subcircuits: vec![],
-        commands: vec![SimulationCommand::Ac(AcSweep::new(
+    let sim = Simulation::new(
+        vec![SimulationCommand::Ac(AcSweep::new(
             100.0,
             10000.0,
             10,
             ACMode::Dec,
         ))],
-        options: vec![],
-        elements: vec![Element::Bjt1(bjt1)],
-        variables: vec![
+        vec![],
+        vec![Element::Bjt1(bjt1)],
+        vec![
             Variable::new(Arc::from("C"), Unit::Volt, 0),
             Variable::new(Arc::from("B"), Unit::Volt, 1),
             Variable::new(Arc::from("E"), Unit::Volt, 2),
         ],
-        models: HashMap::new(),
-    };
+        vec![],
+        HashMap::new(),
+    );
 
     // When: run_sim_for_benchmark is called with BJT1 + AC analysis
     let result = run_sim_for_benchmark::<FaerSolver>(sim);
@@ -232,23 +232,23 @@ fn test_run_sim_with_results_with_bjt1_ac() {
         None, // Use default options
     );
 
-    let sim = Simulation {
-        subcircuits: vec![],
-        commands: vec![SimulationCommand::Ac(AcSweep::new(
+    let sim = Simulation::new(
+        vec![SimulationCommand::Ac(AcSweep::new(
             100.0,
             10000.0,
             10,
             ACMode::Dec,
         ))],
-        options: vec![],
-        elements: vec![Element::Bjt1(bjt1)],
-        variables: vec![
+        vec![],
+        vec![Element::Bjt1(bjt1)],
+        vec![
             Variable::new(Arc::from("C"), Unit::Volt, 0),
             Variable::new(Arc::from("B"), Unit::Volt, 1),
             Variable::new(Arc::from("E"), Unit::Volt, 2),
         ],
-        models: HashMap::new(),
-    };
+        vec![],
+        HashMap::new(),
+    );
 
     // When: run_sim_with_results is called with BJT1 + AC analysis
     let result = run_sim_with_results::<FaerSolver>(sim);

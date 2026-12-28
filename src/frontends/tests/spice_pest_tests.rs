@@ -32,8 +32,7 @@ fn parse_resistor1() {
         options: _,
         elements,
         variables,
-        subcircuits: _,
-        models: _,
+        ..
     } = parser.simulation().expect("parse");
 
     // Then: verify parsed elements match expected values
@@ -77,8 +76,7 @@ fn parse_resistor2() {
         options: _,
         elements,
         variables,
-        subcircuits: _,
-        models: _,
+        ..
     } = parser.simulation().expect("parse");
 
     // Then: verify parsed elements match expected values
@@ -131,8 +129,7 @@ fn parse_vsource1() {
         options: _,
         elements,
         variables,
-        subcircuits: _,
-        models: _,
+        ..
     } = parser.simulation().expect("parse");
 
     // Then: verify parsed elements match expected values
@@ -178,8 +175,7 @@ fn parse_vsource2() {
         options: _,
         elements,
         variables,
-        subcircuits: _,
-        models: _,
+        ..
     } = parser.simulation().expect("parse");
 
     // Then: verify parsed elements match expected values
@@ -241,8 +237,7 @@ fn parse_vr() {
         options: _,
         elements,
         variables,
-        subcircuits: _,
-        models: _,
+        ..
     } = parser.simulation().expect("parse");
 
     // Then: verify parsed elements match expected values
@@ -294,12 +289,10 @@ fn parse_wrong1() {
     let parser = SpiceFrontend::new("src/frontends/tests/spice_files/parse_wrong1.cir".to_string());
     // When: SPICE frontend attempts to parse (should panic)
     let Simulation {
-        subcircuits: _,
         commands: _,
         options: _,
         elements,
-        variables: _,
-        models: _,
+        ..
     } = parser.simulation().expect("parse");
 
     println!("{elements:?}")
@@ -326,8 +319,7 @@ fn parse_diode1() {
         options: _,
         elements,
         variables,
-        subcircuits: _,
-        models: _,
+        ..
     } = parser.simulation().expect("parse");
 
     // Then: verify parsed elements match expected values
@@ -371,8 +363,7 @@ fn parse_diode2() {
         options: _,
         elements,
         variables,
-        subcircuits: _,
-        models: _,
+        ..
     } = parser.simulation().expect("parse");
 
     // Then: verify parsed elements match expected values
@@ -427,8 +418,7 @@ fn parse_regression1() {
         options: _,
         elements,
         variables,
-        subcircuits: _,
-        models: _,
+        ..
     } = parser.simulation().expect("parse");
 
     // Then: verify counts of parsed elements
@@ -461,8 +451,7 @@ fn parse_isource1() {
         options: _,
         elements,
         variables,
-        subcircuits: _,
-        models: _,
+        ..
     } = parser.simulation().expect("parse");
 
     // Then: verify parsed elements match expected values
@@ -506,8 +495,7 @@ fn parse_isource2() {
         options: _,
         elements,
         variables,
-        subcircuits: _,
-        models: _,
+        ..
     } = parser.simulation().expect("parse");
 
     // Then: verify parsed elements match expected values
@@ -566,8 +554,7 @@ fn parse_with_include() {
         options: _,
         elements,
         variables,
-        subcircuits: _,
-        models: _,
+        ..
     } = parser.simulation().expect("parse");
 
     // Then: verify included file elements are parsed correctly
@@ -631,8 +618,7 @@ fn parse_ac() {
         options: _,
         elements,
         variables,
-        subcircuits: _,
-        models: _,
+        ..
     } = parser.simulation().expect("parse");
 
     // Then: verify variables, elements, and AC command
@@ -676,8 +662,7 @@ fn parse_ac_lin() {
         options: _,
         elements,
         variables,
-        subcircuits: _,
-        models: _,
+        ..
     } = parser.simulation().expect("parse");
 
     // Then: verify AC command uses Lin mode
@@ -721,8 +706,7 @@ fn parse_ac_dec() {
         options: _,
         elements,
         variables,
-        subcircuits: _,
-        models: _,
+        ..
     } = parser.simulation().expect("parse");
 
     // Then: verify AC command uses Dec mode
@@ -766,8 +750,7 @@ fn parse_ac_oct() {
         options: _,
         elements,
         variables,
-        subcircuits: _,
-        models: _,
+        ..
     } = parser.simulation().expect("parse");
 
     // Then: verify AC command uses Oct mode
@@ -811,8 +794,7 @@ fn parse_vsource_ac_option() {
         options: _,
         elements,
         variables,
-        subcircuits: _,
-        models: _,
+        ..
     } = parser.simulation().expect("parse");
 
     // Then: verify VSource has AC value and AC command exists
@@ -866,8 +848,7 @@ fn parse_dc_single() {
         options: _,
         elements,
         variables,
-        subcircuits: _,
-        models: _,
+        ..
     } = parser.simulation().expect("parse");
 
     // Then: verify DC command parameters
@@ -911,8 +892,7 @@ fn parse_dc_double() {
         options: _,
         elements,
         variables,
-        subcircuits: _,
-        models: _,
+        ..
     } = parser.simulation().expect("parse");
 
     // Then: verify nested DC command parameters
@@ -969,8 +949,7 @@ fn parse_mosfet() {
         options: _,
         elements,
         variables,
-        subcircuits: _,
-        models: _,
+        ..
     } = parser.simulation().expect("parse");
 
     // Then: verify MOSFET element and DC command
@@ -1013,14 +992,7 @@ fn parse_out1() {
     let parser = SpiceFrontend::new(main_path.to_string());
 
     // When: SPICE frontend parses the file
-    let Simulation {
-        subcircuits: _,
-        commands: _,
-        options: _,
-        elements: _,
-        variables: _,
-        models: _,
-    } = parser.simulation().expect("parse");
+    let Simulation { .. } = parser.simulation().expect("parse");
 }
 
 /// Test parsing minimal SPICE circuit
@@ -1041,12 +1013,11 @@ fn parse_minimal_circuit() {
 
     // When: SPICE frontend parses the file
     let Simulation {
-        subcircuits: _,
         commands,
         options,
         elements,
         variables,
-        models: _,
+        ..
     } = parser.simulation().expect("parse");
 
     // Then: output parsed components for debugging
@@ -1074,12 +1045,11 @@ fn parse_minimal_tran() {
 
     // When: SPICE frontend parses the file
     let Simulation {
-        subcircuits: _,
         commands,
         options,
         elements,
         variables,
-        models: _,
+        ..
     } = parser.simulation().expect("parse");
 
     // Then: output parsed components for debugging
@@ -1107,12 +1077,11 @@ fn parse_gain() {
 
     // When: SPICE frontend parses the file
     let Simulation {
-        subcircuits: _,
         commands,
         options,
         elements,
         variables,
-        models: _,
+        ..
     } = parser.simulation().expect("parse");
 
     // Then: output parsed components for debugging
@@ -1140,12 +1109,11 @@ fn parse_sine() {
 
     // When: SPICE frontend parses the file
     let Simulation {
-        subcircuits: _,
         commands,
         options,
         elements,
         variables,
-        models: _,
+        ..
     } = parser.simulation().expect("parse");
 
     // Then: output parsed components for debugging

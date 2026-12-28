@@ -138,13 +138,13 @@ impl TryFrom<SerdeCircuit> for Simulation {
             .map(SimulationOption::try_from)
             .collect::<Result<Vec<_>, _>>()?;
 
-        Ok(Self {
-            elements,
+        Ok(Self::new(
             commands,
             options,
+            elements,
             variables,
-            subcircuits: vec![],
-            models: HashMap::new(),
-        })
+            vec![],
+            HashMap::new(),
+        ))
     }
 }

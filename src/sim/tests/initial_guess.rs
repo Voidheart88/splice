@@ -47,14 +47,14 @@ fn test_generate_initial_guess_vsource() {
     let elements = vec![vsource, resistor];
     let variables = vec![branch_1, node_1];
 
-    let sim = Simulation {
-        subcircuits: vec![],
-        models: HashMap::new(),
-        commands: vec![SimulationCommand::Op],
-        options: vec![],
+    let sim = Simulation::new(
+        vec![SimulationCommand::Op],
+        vec![],
         elements,
         variables,
-    };
+        vec![],
+        HashMap::new(),
+    );
 
     let simulator: Simulator<FaerSolver> =
         Simulator::try_from(PreparedSimulation::try_from(sim).expect("prepare"))
@@ -128,14 +128,14 @@ fn test_generate_initial_guess_diode() {
     let elements = vec![vsource, resistor, diode];
     let variables = vec![branch_1, node_1, node_2];
 
-    let sim = Simulation {
-        subcircuits: vec![],
-        models: HashMap::new(),
-        commands: vec![SimulationCommand::Op],
-        options: vec![],
+    let sim = Simulation::new(
+        vec![SimulationCommand::Op],
+        vec![],
         elements,
         variables,
-    };
+        vec![],
+        HashMap::new(),
+    );
 
     let simulator: Simulator<FaerSolver> =
         Simulator::try_from(PreparedSimulation::try_from(sim).expect("prepare"))
@@ -191,14 +191,14 @@ fn test_generate_initial_guess_bjt() {
     let elements = vec![bjt];
     let variables = vec![node_b, node_c, node_e];
 
-    let sim = Simulation {
-        subcircuits: vec![],
-        models: HashMap::new(),
-        commands: vec![SimulationCommand::Op],
-        options: vec![],
+    let sim = Simulation::new(
+        vec![SimulationCommand::Op],
+        vec![],
         elements,
         variables,
-    };
+        vec![],
+        HashMap::new(),
+    );
 
     let simulator: Simulator<FaerSolver> =
         Simulator::try_from(PreparedSimulation::try_from(sim).expect("prepare"))

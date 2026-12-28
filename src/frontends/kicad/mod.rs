@@ -131,14 +131,14 @@ impl Frontend for KicadFrontend {
         );
 
         // Stage 6: Assemble simulation
-        Ok(Simulation {
+        Ok(Simulation::new(
             commands,
-            options: Vec::new(),
+            Vec::new(),
             elements,
             variables,
-            subcircuits: vec![],
-            models: HashMap::new(),
-        })
+            vec![],
+            HashMap::new(),
+        ))
     }
 }
 

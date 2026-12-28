@@ -12,14 +12,14 @@ use crate::solver::pipeline::{SolverInput, SolverOutput};
 
 /// Build a minimal simulation with one variable.
 fn one_variable_simulation(commands: Vec<SimulationCommand>) -> Simulation {
-    Simulation {
-        subcircuits: vec![],
-        elements: vec![],
-        variables: vec![Variable::new(Arc::from("V1"), Unit::Volt, 0)],
+    Simulation::new(
         commands,
-        options: vec![],
-        models: HashMap::new(),
-    }
+        vec![],
+        vec![],
+        vec![Variable::new(Arc::from("V1"), Unit::Volt, 0)],
+        vec![],
+        HashMap::new(),
+    )
 }
 
 /// SolverInput Creation Test

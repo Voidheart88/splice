@@ -113,6 +113,15 @@ fn setup_coupled_inductors(simulation: &mut Simulation) -> Result<(), FrontendEr
         )));
     }
 
+    // Dual write: the store resolves the couplings itself, through the same
+    // shared validation core as the bundle path, so its errors are
+    // identical by construction.
+    let store_errors = simulation.store.setup_coupled_inductors();
+    debug_assert!(
+        store_errors.is_empty(),
+        "store coupled-inductor setup diverged from the bundle setup: {store_errors:?}"
+    );
+
     Ok(())
 }
 
@@ -143,6 +152,12 @@ fn setup_switch_control_branches(simulation: &mut Simulation) {
             });
             csw.set_control_branch(branch_idx);
         });
+
+    // Dual write: the store resolves the branch indices itself, from the
+    // same variable table (the store-side twin of the bundle pass above).
+    simulation
+        .store
+        .setup_switch_control_branches(&branch_indices);
 }
 
 /// Consume the `autotune` option and prepend the suggested settings.

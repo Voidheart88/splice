@@ -47,14 +47,14 @@ fn test_build_constant_a_mat_has_entries() {
     let elements = vec![vsource, resistor];
     let variables = vec![branch_1, node_1];
 
-    let sim = Simulation {
-        subcircuits: vec![],
-        models: HashMap::new(),
-        commands: vec![SimulationCommand::Op],
-        options: vec![],
+    let sim = Simulation::new(
+        vec![SimulationCommand::Op],
+        vec![],
         elements,
         variables,
-    };
+        vec![],
+        HashMap::new(),
+    );
 
     let mut simulator: Simulator<FaerSolver> =
         Simulator::try_from(PreparedSimulation::try_from(sim).expect("prepare"))
@@ -122,14 +122,14 @@ fn test_build_nonlinear_a_mat_changes_with_voltage() {
     let elements = vec![vsource, resistor, diode];
     let variables = vec![branch_1, node_1, node_2];
 
-    let sim = Simulation {
-        subcircuits: vec![],
-        models: HashMap::new(),
-        commands: vec![SimulationCommand::Op],
-        options: vec![],
+    let sim = Simulation::new(
+        vec![SimulationCommand::Op],
+        vec![],
         elements,
         variables,
-    };
+        vec![],
+        HashMap::new(),
+    );
 
     let simulator: Simulator<FaerSolver> =
         Simulator::try_from(PreparedSimulation::try_from(sim).expect("prepare"))
@@ -198,19 +198,19 @@ fn test_build_ac_a_mat_has_complex_entries() {
     let elements = vec![vsource, resistor, capacitor];
     let variables = vec![branch_1, node_1, node_2];
 
-    let sim = Simulation {
-        subcircuits: vec![],
-        models: HashMap::new(),
-        commands: vec![SimulationCommand::Ac(AcSweep::new(
+    let sim = Simulation::new(
+        vec![SimulationCommand::Ac(AcSweep::new(
             100.0,
             100.0,
             1,
             ACMode::Lin,
         ))],
-        options: vec![],
+        vec![],
         elements,
         variables,
-    };
+        vec![],
+        HashMap::new(),
+    );
 
     let mut simulator: Simulator<FaerSolver> =
         Simulator::try_from(PreparedSimulation::try_from(sim).expect("prepare"))
@@ -279,32 +279,32 @@ fn test_build_time_variant_uses_integration_method() {
     let variables = vec![branch_1, node_1];
 
     // Test with Trapezoidal method
-    let sim_trap = Simulation {
-        subcircuits: vec![],
-        models: HashMap::new(),
-        commands: vec![SimulationCommand::Tran(1e-4, 5e-4)],
-        options: vec![SimulationOption::IntegrationMethod(
+    let sim_trap = Simulation::new(
+        vec![SimulationCommand::Tran(1e-4, 5e-4)],
+        vec![SimulationOption::IntegrationMethod(
             IntegrationMethodEnum::Trapezoidal,
         )],
-        elements: elements.clone(),
-        variables: variables.clone(),
-    };
+        elements.clone(),
+        variables.clone(),
+        vec![],
+        HashMap::new(),
+    );
     let mut simulator_trap: Simulator<NalgebraSolver> =
         Simulator::try_from(PreparedSimulation::try_from(sim_trap).expect("prepare"))
             .expect("conversion");
     let result_trap = simulator_trap.run().expect("run");
 
     // Test with BDF method
-    let sim_bdf = Simulation {
-        subcircuits: vec![],
-        models: HashMap::new(),
-        commands: vec![SimulationCommand::Tran(1e-4, 5e-4)],
-        options: vec![SimulationOption::IntegrationMethod(
+    let sim_bdf = Simulation::new(
+        vec![SimulationCommand::Tran(1e-4, 5e-4)],
+        vec![SimulationOption::IntegrationMethod(
             IntegrationMethodEnum::GearBdf { order: 2 },
         )],
         elements,
         variables,
-    };
+        vec![],
+        HashMap::new(),
+    );
     let mut simulator_bdf: Simulator<NalgebraSolver> =
         Simulator::try_from(PreparedSimulation::try_from(sim_bdf).expect("prepare"))
             .expect("conversion");
@@ -386,14 +386,14 @@ fn test_init_solver_initializes_matrices() {
     let elements = vec![vsource, resistor];
     let variables = vec![branch_1, node_1];
 
-    let sim = Simulation {
-        subcircuits: vec![],
-        models: HashMap::new(),
-        commands: vec![SimulationCommand::Op],
-        options: vec![],
+    let sim = Simulation::new(
+        vec![SimulationCommand::Op],
+        vec![],
         elements,
         variables,
-    };
+        vec![],
+        HashMap::new(),
+    );
 
     let mut simulator: Simulator<FaerSolver> =
         Simulator::try_from(PreparedSimulation::try_from(sim).expect("prepare"))
@@ -449,14 +449,15 @@ fn test_add_gmin_rshunt_skips_when_both_zero() {
     let elements = vec![vsource, resistor];
     let variables = vec![branch_1, node_1];
 
-    let sim = Simulation {
-        subcircuits: vec![],
-        models: HashMap::new(),
-        commands: vec![SimulationCommand::Op],
-        options: vec![SimulationOption::GMin(0.0), SimulationOption::RShunt(0.0)], // Both zero
+    let sim = Simulation::new(
+        vec![SimulationCommand::Op],
+        // Both zero
+        vec![SimulationOption::GMin(0.0), SimulationOption::RShunt(0.0)],
         elements,
         variables,
-    };
+        vec![],
+        HashMap::new(),
+    );
 
     let mut simulator: Simulator<FaerSolver> =
         Simulator::try_from(PreparedSimulation::try_from(sim).expect("prepare"))
@@ -499,12 +500,10 @@ fn test_add_gmin_rshunt_shunts_only_floating_nodes() {
     let node_3 = Variable::new(Arc::from("3"), Unit::Volt, 3);
     let branch_1 = Variable::new(Arc::from("V1#branch"), Unit::Ampere, 0);
 
-    let sim = Simulation {
-        subcircuits: vec![],
-        models: HashMap::new(),
-        commands: vec![SimulationCommand::Op],
-        options: vec![],
-        elements: vec![
+    let sim = Simulation::new(
+        vec![SimulationCommand::Op],
+        vec![],
+        vec![
             Element::VSource(VSourceBundle::new(
                 Arc::from("V1"),
                 branch_1.clone(),
@@ -526,8 +525,10 @@ fn test_add_gmin_rshunt_shunts_only_floating_nodes() {
                 1e-6,
             )),
         ],
-        variables: vec![branch_1, node_1, node_2, node_3],
-    };
+        vec![branch_1, node_1, node_2, node_3],
+        vec![],
+        HashMap::new(),
+    );
 
     let mut simulator: Simulator<FaerSolver> =
         Simulator::try_from(PreparedSimulation::try_from(sim).expect("prepare"))

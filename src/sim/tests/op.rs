@@ -47,14 +47,14 @@ fn init_sim_rsparse() {
 
     let variables = vec![branch_1, node_1];
 
-    let sim = Simulation {
-        subcircuits: vec![],
-        models: HashMap::new(),
+    let sim = Simulation::new(
         commands,
         options,
         elements,
         variables,
-    };
+        vec![],
+        HashMap::new(),
+    );
 
     let mut simulator: Simulator<RSparseSolver> =
         Simulator::try_from(PreparedSimulation::try_from(sim).expect("prepare"))
@@ -135,14 +135,14 @@ fn init_sim_faer() {
 
     let variables = vec![branch_1, node_1];
 
-    let sim = Simulation {
-        subcircuits: vec![],
-        models: HashMap::new(),
+    let sim = Simulation::new(
         commands,
         options,
         elements,
         variables,
-    };
+        vec![],
+        HashMap::new(),
+    );
 
     let mut simulator: Simulator<FaerSolver> =
         Simulator::try_from(PreparedSimulation::try_from(sim).expect("prepare"))
@@ -222,14 +222,14 @@ fn init_sim_nalgebra() {
 
     let variables = vec![branch_1, node_1];
 
-    let sim = Simulation {
-        subcircuits: vec![],
-        models: HashMap::new(),
+    let sim = Simulation::new(
         commands,
         options,
         elements,
         variables,
-    };
+        vec![],
+        HashMap::new(),
+    );
 
     let mut simulator: Simulator<NalgebraSolver> =
         Simulator::try_from(PreparedSimulation::try_from(sim).expect("prepare"))
@@ -311,14 +311,14 @@ fn test_vsource_sin_op() {
     let elements = vec![vsource_sin, resistor];
     let variables = vec![branch_1, node_1];
 
-    let sim = Simulation {
-        subcircuits: vec![],
-        models: HashMap::new(),
+    let sim = Simulation::new(
         commands,
         options,
         elements,
         variables,
-    };
+        vec![],
+        HashMap::new(),
+    );
 
     let mut simulator: Simulator<FaerSolver> =
         Simulator::try_from(PreparedSimulation::try_from(sim).expect("prepare"))
@@ -413,14 +413,14 @@ fn test_linear_circuit_without_nonlinear_elements() {
     let elements = vec![vsource, r1, r2];
     let variables = vec![branch_1, node_1, node_2];
 
-    let sim = Simulation {
-        subcircuits: vec![],
-        models: HashMap::new(),
-        commands: vec![SimulationCommand::Op],
-        options: vec![],
+    let sim = Simulation::new(
+        vec![SimulationCommand::Op],
+        vec![],
         elements,
         variables,
-    };
+        vec![],
+        HashMap::new(),
+    );
 
     let mut simulator: Simulator<FaerSolver> =
         Simulator::try_from(PreparedSimulation::try_from(sim).expect("prepare"))
@@ -500,14 +500,14 @@ fn test_initial_guess_diode_circuit() {
     let elements = vec![vsource, resistor, diode];
     let variables = vec![branch_1, node_1, node_2];
 
-    let sim = Simulation {
-        subcircuits: vec![],
-        models: HashMap::new(),
-        commands: vec![SimulationCommand::Op],
-        options: vec![],
+    let sim = Simulation::new(
+        vec![SimulationCommand::Op],
+        vec![],
         elements,
         variables,
-    };
+        vec![],
+        HashMap::new(),
+    );
 
     let mut simulator: Simulator<FaerSolver> =
         Simulator::try_from(PreparedSimulation::try_from(sim).expect("prepare"))
@@ -573,14 +573,14 @@ fn test_convergence_detection() {
     let elements = vec![vsource, resistor];
     let variables = vec![branch_1, node_1];
 
-    let sim = Simulation {
-        subcircuits: vec![],
-        models: HashMap::new(),
-        commands: vec![SimulationCommand::Op],
-        options: vec![],
+    let sim = Simulation::new(
+        vec![SimulationCommand::Op],
+        vec![],
         elements,
         variables,
-    };
+        vec![],
+        HashMap::new(),
+    );
 
     let mut simulator: Simulator<FaerSolver> =
         Simulator::try_from(PreparedSimulation::try_from(sim).expect("prepare"))
@@ -645,14 +645,14 @@ fn test_find_op_linear_circuit_takes_direct_solve_path() {
     let elements = vec![vsource, r1, r2];
     let variables = vec![branch_1, node_1, node_2];
 
-    let sim = Simulation {
-        subcircuits: vec![],
-        models: HashMap::new(),
-        commands: vec![SimulationCommand::Op],
-        options: vec![],
+    let sim = Simulation::new(
+        vec![SimulationCommand::Op],
+        vec![],
         elements,
         variables,
-    };
+        vec![],
+        HashMap::new(),
+    );
 
     let mut simulator: Simulator<FaerSolver> =
         Simulator::try_from(PreparedSimulation::try_from(sim).expect("prepare"))
@@ -734,14 +734,14 @@ fn test_find_op_nonlinear_circuit_takes_newton_path() {
     let elements = vec![vsource, resistor, diode];
     let variables = vec![branch_1, node_1, node_2];
 
-    let sim = Simulation {
-        subcircuits: vec![],
-        models: HashMap::new(),
-        commands: vec![SimulationCommand::Op],
-        options: vec![],
+    let sim = Simulation::new(
+        vec![SimulationCommand::Op],
+        vec![],
         elements,
         variables,
-    };
+        vec![],
+        HashMap::new(),
+    );
 
     let mut simulator: Simulator<FaerSolver> =
         Simulator::try_from(PreparedSimulation::try_from(sim).expect("prepare"))
@@ -807,14 +807,14 @@ fn test_has_nonlinear_elements_detection() {
         1000.0,
     ));
 
-    let linear_sim = Simulation {
-        subcircuits: vec![],
-        commands: vec![SimulationCommand::Op],
-        options: vec![],
-        elements: vec![vsource, resistor],
-        variables: vec![branch_1, node_1],
-        models: HashMap::new(),
-    };
+    let linear_sim = Simulation::new(
+        vec![SimulationCommand::Op],
+        vec![],
+        vec![vsource, resistor],
+        vec![branch_1, node_1],
+        vec![],
+        HashMap::new(),
+    );
     let linear_simulator: Simulator<FaerSolver> =
         Simulator::try_from(PreparedSimulation::try_from(linear_sim).expect("prepare"))
             .expect("conversion");
@@ -847,14 +847,14 @@ fn test_has_nonlinear_elements_detection() {
         None, // model_name
     ));
 
-    let nonlinear_sim = Simulation {
-        subcircuits: vec![],
-        commands: vec![SimulationCommand::Op],
-        options: vec![],
-        elements: vec![vsource2, diode],
-        variables: vec![branch_2, node_2],
-        models: HashMap::new(),
-    };
+    let nonlinear_sim = Simulation::new(
+        vec![SimulationCommand::Op],
+        vec![],
+        vec![vsource2, diode],
+        vec![branch_2, node_2],
+        vec![],
+        HashMap::new(),
+    );
     let nonlinear_simulator: Simulator<FaerSolver> =
         Simulator::try_from(PreparedSimulation::try_from(nonlinear_sim).expect("prepare"))
             .expect("conversion");
@@ -933,17 +933,17 @@ fn test_has_converged_correctly_detects() {
     let elements = vec![vsource, resistor];
     let variables = vec![branch_1, node_1];
 
-    let sim = Simulation {
-        subcircuits: vec![],
-        models: HashMap::new(),
-        commands: vec![SimulationCommand::Op],
-        options: vec![
+    let sim = Simulation::new(
+        vec![SimulationCommand::Op],
+        vec![
             SimulationOption::AbsTol(1e-6),
             SimulationOption::RelTol(0.0),
         ],
         elements,
         variables,
-    };
+        vec![],
+        HashMap::new(),
+    );
 
     let simulator: Simulator<FaerSolver> =
         Simulator::try_from(PreparedSimulation::try_from(sim).expect("prepare"))

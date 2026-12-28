@@ -139,14 +139,14 @@ const SUBCKT_ELEMENT_TYPES: [&str; 13] = [
 
 impl SpiceState {
     fn into_simulation(self) -> Simulation {
-        Simulation {
-            commands: self.commands,
-            options: self.options,
-            elements: self.elements,
-            variables: self.variables,
-            subcircuits: self.subcircuits,
-            models: self.models,
-        }
+        Simulation::new(
+            self.commands,
+            self.options,
+            self.elements,
+            self.variables,
+            self.subcircuits,
+            self.models,
+        )
     }
 }
 

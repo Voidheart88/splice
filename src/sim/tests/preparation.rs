@@ -8,14 +8,7 @@ use crate::sim::options::{IntegrationMethodEnum, SimulationOption};
 
 /// Build an empty raw simulation with the given options.
 fn empty_simulation(options: Vec<SimulationOption>) -> Simulation {
-    Simulation {
-        subcircuits: vec![],
-        models: HashMap::new(),
-        elements: vec![],
-        variables: vec![],
-        commands: vec![],
-        options,
-    }
+    Simulation::new(vec![], options, vec![], vec![], vec![], HashMap::new())
 }
 
 /// Simulation Preparation Without Autotune Test

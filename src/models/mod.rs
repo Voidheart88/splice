@@ -983,6 +983,13 @@ fn api_node(name: &str) -> Option<Variable> {
 /// Type alias for inductor map to reduce type complexity
 type InductorMap = HashMap<Arc<str>, (Option<usize>, Option<usize>, Numeric)>;
 
+/// The mutual inductance of a coupled inductor pair: `M = k * sqrt(L1 * L2)`.
+/// Shared by the bundle and the store setup paths so both compute the same
+/// value.
+pub fn mutual_inductance(coupling_factor: Numeric, l1: Numeric, l2: Numeric) -> Numeric {
+    coupling_factor * (l1 * l2).sqrt()
+}
+
 /// Helper function to validate and setup a single coupled inductor.
 /// Returns the owned inductor names on success.
 fn validate_and_setup_coupled_inductor(
@@ -994,18 +1001,57 @@ fn validate_and_setup_coupled_inductor(
     let inductor1_name = coupled.inductor1();
     let inductor2_name = coupled.inductor2();
 
+    let ([node0_idx1, node1_idx1, node0_idx2, node1_idx2], [l1, l2]) = resolve_coupled_inductor(
+        &coupled_name,
+        &inductor1_name,
+        &inductor2_name,
+        coupled.coupling_factor(),
+        inductor_map,
+        errors,
+    )?;
+
+    // Set node indices and compute mutual inductance if both inductors are valid.
+    coupled.set_node_indices(node0_idx1, node1_idx1, node0_idx2, node1_idx2);
+    coupled.calculate_mutual_inductance(l1, l2);
+    Some((inductor1_name, inductor2_name))
+}
+
+/// The inductor map of the coupled-inductor resolution, generic over the
+/// node representation (the bundle path uses `usize` indices, the store
+/// path uses the 32-bit node references).
+type NodeInductorMap<Node> = HashMap<Arc<str>, (Option<Node>, Option<Node>, Numeric)>;
+
+/// Resolve one coupled inductor against the inductor map: validate the
+/// coupling factor, the referenced inductors and their node connections,
+/// and return the four node indices plus the two inductances on success
+/// (`None`, with every failure recorded, otherwise). Node-agnostic - the
+/// bundle setup passes `usize` indices, the store setup passes the 32-bit
+/// node references - so both paths share one validation sequence and
+/// cannot diverge.
+pub fn resolve_coupled_inductor<Node: Copy>(
+    coupled_name: &Arc<str>,
+    inductor1_name: &Arc<str>,
+    inductor2_name: &Arc<str>,
+    coupling_factor: Numeric,
+    inductor_map: &NodeInductorMap<Node>,
+    errors: &mut Vec<String>,
+) -> Option<([Option<Node>; 4], [Numeric; 2])> {
     // Validate coupling factor
-    validate_coupling_factor(coupled, &coupled_name, errors);
+    if coupling_factor <= Numeric::zero() || coupling_factor >= Numeric::one() {
+        errors.push(format!(
+            "Coupled inductors '{coupled_name}': Invalid coupling factor {coupling_factor}. Must be 0 < k < 1"
+        ));
+    }
 
     // Check if referenced inductors exist
-    let Some(&(node0_idx1, node1_idx1, l1)) = inductor_map.get(&inductor1_name) else {
+    let Some(&(node0_idx1, node1_idx1, l1)) = inductor_map.get(inductor1_name) else {
         errors.push(format!(
             "Coupled inductors '{coupled_name}': Referenced inductor '{inductor1_name}' not found"
         ));
         return None;
     };
 
-    let Some(&(node0_idx2, node1_idx2, l2)) = inductor_map.get(&inductor2_name) else {
+    let Some(&(node0_idx2, node1_idx2, l2)) = inductor_map.get(inductor2_name) else {
         errors.push(format!(
             "Coupled inductors '{coupled_name}': Referenced inductor '{inductor2_name}' not found"
         ));
@@ -1021,53 +1067,25 @@ fn validate_and_setup_coupled_inductor(
     };
 
     // Validate that inductors have proper node connections
-    validate_inductor_connections(
-        &coupled_name,
-        &inductor1_name,
-        node0_idx1,
-        node1_idx1,
-        errors,
-    );
+    validate_inductor_connections(coupled_name, inductor1_name, node0_idx1, node1_idx1, errors);
 
-    validate_inductor_connections(
-        &coupled_name,
-        &inductor2_name,
-        node0_idx2,
-        node1_idx2,
-        errors,
-    );
+    validate_inductor_connections(coupled_name, inductor2_name, node0_idx2, node1_idx2, errors);
 
-    // Set node indices and compute mutual inductance if both inductors are valid.
+    // Only fully connected inductors resolve.
     if has_valid_connections(node0_idx1, node1_idx1)
         && has_valid_connections(node0_idx2, node1_idx2)
     {
-        coupled.set_node_indices(node0_idx1, node1_idx1, node0_idx2, node1_idx2);
-        coupled.calculate_mutual_inductance(l1, l2);
-        return Some((inductor1_name, inductor2_name));
+        return Some(([node0_idx1, node1_idx1, node0_idx2, node1_idx2], [l1, l2]));
     }
     None
 }
 
-/// Validate coupling factor is within valid range (0 < k < 1)
-fn validate_coupling_factor(
-    coupled: &CoupledInductorsBundle,
-    coupled_name: &Arc<str>,
-    errors: &mut Vec<String>,
-) {
-    let coupling_factor = coupled.coupling_factor();
-    if coupling_factor <= Numeric::zero() || coupling_factor >= Numeric::one() {
-        errors.push(format!(
-            "Coupled inductors '{coupled_name}': Invalid coupling factor {coupling_factor}. Must be 0 < k < 1"
-        ));
-    }
-}
-
 /// Validate that an inductor has at least one node connection
-fn validate_inductor_connections(
+fn validate_inductor_connections<Node>(
     coupled_name: &Arc<str>,
     inductor_name: &Arc<str>,
-    node0_idx: Option<usize>,
-    node1_idx: Option<usize>,
+    node0_idx: Option<Node>,
+    node1_idx: Option<Node>,
     errors: &mut Vec<String>,
 ) {
     if node0_idx.is_none() && node1_idx.is_none() {
@@ -1078,7 +1096,7 @@ fn validate_inductor_connections(
 }
 
 /// Check if an inductor has valid connections (at least one node)
-const fn has_valid_connections(node0_idx: Option<usize>, node1_idx: Option<usize>) -> bool {
+fn has_valid_connections<Node>(node0_idx: Option<Node>, node1_idx: Option<Node>) -> bool {
     node0_idx.is_some() || node1_idx.is_some()
 }
 

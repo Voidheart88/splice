@@ -86,10 +86,9 @@ impl CoupledInductorsBundle {
 
     /// Calculate mutual inductance from coupling factor and inductor values.
     pub fn calculate_mutual_inductance(&mut self, l1: Numeric, l2: Numeric) {
-        let k = self.coupling_factor;
         self.l1 = l1;
         self.l2 = l2;
-        self.mutual_inductance = k * (l1 * l2).sqrt();
+        self.mutual_inductance = crate::models::mutual_inductance(self.coupling_factor, l1, l2);
     }
 
     pub const fn mutual_inductance(&self) -> Numeric {

@@ -402,14 +402,14 @@ impl Frontend for SerdeFrontend {
     ///
     /// This is a simple pass-through since the data is already structured.
     fn simulation(&self) -> Result<Simulation, FrontendError> {
-        Ok(Simulation {
-            commands: self.commands.clone(),
-            options: self.options.clone(),
-            elements: self.elements.clone(),
-            variables: self.variables.clone(),
-            subcircuits: vec![],
-            models: HashMap::new(),
-        })
+        Ok(Simulation::new(
+            self.commands.clone(),
+            self.options.clone(),
+            self.elements.clone(),
+            self.variables.clone(),
+            vec![],
+            HashMap::new(),
+        ))
     }
 }
 

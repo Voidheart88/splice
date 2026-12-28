@@ -781,6 +781,55 @@ ci.py clean.
 frontends build the store + `from_elements` deleted) - then the AC
 migration, name-lookup/pattern migration, and the `Vec<Element>` deletion.
 
+### Phase 2, slice 1b-1a - `push_element` (commit `bac9094`, 2026-12-28)
+
+Extracted `Elements::push_element(&Element)` as the single producer-facing
+entry point: a dispatch over all 26 variants into the family vectors, so
+each frontend pushes its elements as it parses them instead of handing over a
+finished `Vec<Element>`. Pure refactor of the existing adapter body; no
+behavioral change and no new public surface. Same regression nets as
+slice 1b-1 (1272 lib tests, `just check`, vendor 9/9, corpus 8/9, rd-ladder
+median 87.3 us).
+
+### Phase 2, slice 1b-2 - store-side coupled/switch setup + coupled producer switch (2026-12-28)
+
+The store is now the `Simulation`'s element representation (`store: Elements`
+constructed via `Simulation::new(commands, options, elements, variables,
+subcircuits, models)`), and `from_elements` is deleted.
+
+- **Shared setup core**: `mutual_inductance` and `resolve_coupled_inductor<Node:
+  Copy>` lifted into `src/models/mod.rs`; the bundle's
+  `calculate_mutual_inductance` delegates, and both setup paths call the
+  same generic validator (bundle passes `usize` node indices, store passes
+  32-bit `NodeRef`s), so they cannot diverge.
+- **Store setup data**: `CswFamily.control_vsources`,
+  `CoupledInductorsFamily.inductor1`/`inductor2`/`coupling_factor`,
+  `InductorFamily::inductor_map`/`mark_owned`, plus
+  `Elements::setup_coupled_inductors` and
+  `Elements::setup_switch_control_branches`. Setup runs once in
+  `PreparedSimulation::try_from`, dual-writing bundle + store.
+- **Producers**: spice, serde, kicad and network build the store at
+  `Simulation::new`; `api::Schematic::add_element` resolves variables and
+  dual-pushes bundle + store; `TryFrom<PreparedSimulation>` moves `store`
+  into `Simulator` (no rebuild).
+- **Tests**: 28 `from_elements` sites in `src/models/tests/store.rs` migrated
+  to `push_element` loops; 58 `Simulation { ... }` literals converted to
+  `Simulation::new(...)`; 25 `spice_pest_tests` destructures narrowed with
+  `..`. New equivalence test
+  `store_coupled_and_switch_setup_matches_bundle_setup` (with a `#[cfg(test)]`
+  `Elements::setup_snapshot`) pins K nodes/inductances, owned-inductor flags
+  and Csw control branch against the bundle path.
+
+Measured (release, 3 runs): rd-ladder-1k assembly **86.6 / 85.8 / 77.7 us**
+(median 85.8 us, 66% below the 253.1 us baseline; D7 <= 151.9 us holds).
+Regression nets: `just check` (clippy nursery + ci.py, 0 findings),
+`cargo test --lib` 1272 passed, vendor references 9/9, MOS corpus harness
+8/9 (pre-existing `mos_common_source_ac.cir` deviation only).
+
+**Next**: slice 2 - move `ac_mode` and AC stamp paths into the store (the
+last AoS walk in the stamp path) - then name-lookups/patterns/misc and the
+`Vec<Element>` deletion.
+
 ## Phases
 
 ### Phase 0 - Baseline and sizing - DONE (2026-12-27)

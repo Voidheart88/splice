@@ -72,14 +72,14 @@ impl Schematic {
     /// Create a new empty schematic
     pub fn new() -> Self {
         Self {
-            simulation: Simulation {
-                subcircuits: vec![],
-                elements: Vec::new(),
-                variables: Vec::new(),
-                commands: Vec::new(),
-                options: Vec::new(),
-                models: HashMap::new(),
-            },
+            simulation: Simulation::new(
+                Vec::new(),
+                Vec::new(),
+                Vec::new(),
+                Vec::new(),
+                vec![],
+                HashMap::new(),
+            ),
         }
     }
 
@@ -130,6 +130,10 @@ impl Schematic {
                 .unwrap_or_else(|| var.clone())
         });
 
+        // The store is the producer-side interchange format: every added
+        // element joins it (after the variable resolution above, so the
+        // recorded node references are final).
+        self.simulation.store.push_element(&element);
         self.simulation.elements.push(element);
         Ok(())
     }

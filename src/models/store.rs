@@ -51,6 +51,8 @@ use crate::models::jfet::jfet0::nonlinear::nonlinear_stamps_for as jfet_stamps;
 use crate::models::mosfet::mos0::Mos0Options;
 use crate::models::mosfet::mos0::mos0_resolve_model;
 use crate::models::mosfet::mos0::nonlinear::nonlinear_stamps_for as mos_stamps;
+use crate::models::mutual_inductance;
+use crate::models::resolve_coupled_inductor;
 use crate::models::summer::constant::summer_triples;
 use crate::models::switch::SwitchOptions;
 use crate::models::switch::csw_resolve_model;
@@ -75,6 +77,89 @@ pub type NodeRef = Option<NonZeroU32>;
 /// The store reference payload for a variable-table index.
 const fn node_ref(idx: usize) -> NonZeroU32 {
     NonZeroU32::new(idx as u32 + 1).expect("variable index fits a 32-bit store reference")
+}
+
+/// The variable-table index of a store node reference (`None` = ground).
+#[cfg(test)]
+const fn node_index(node: NodeRef) -> Option<usize> {
+    match node {
+        None => None,
+        Some(n) => Some(n.get() as usize - 1),
+    }
+}
+
+/// Resolves a controlling voltage source name to its branch variable index.
+fn control_branch_index(
+    source: Option<&Arc<str>>,
+    branch_indices: &HashMap<Arc<str>, usize>,
+) -> Option<usize> {
+    let branch_name = format!("{}#branch", source?);
+    branch_indices.get(branch_name.as_str()).copied()
+}
+
+/// Shared resolution context for one coupled-inductor setup pass.
+struct CoupledSetup<'a> {
+    inductor_map: &'a InductorRefMap,
+    errors: Vec<String>,
+    owned: Vec<Arc<str>>,
+}
+
+impl CoupledSetup<'_> {
+    /// Resolves one K entry in place, recording the names of its owned inductors.
+    fn resolve_one(
+        &mut self,
+        name: &Arc<str>,
+        inductor1: &Arc<str>,
+        inductor2: &Arc<str>,
+        coupling_factor: Numeric,
+        nodes: &mut [NodeRef; 4],
+        inductances: &mut [Numeric; 3],
+    ) {
+        let Some((resolved_nodes, [l1, l2])) = resolve_coupled_inductor(
+            name,
+            inductor1,
+            inductor2,
+            coupling_factor,
+            self.inductor_map,
+            &mut self.errors,
+        ) else {
+            return;
+        };
+        *nodes = resolved_nodes;
+        *inductances = [l1, l2, mutual_inductance(coupling_factor, l1, l2)];
+        self.owned.push(inductor1.clone());
+        self.owned.push(inductor2.clone());
+    }
+}
+
+/// Resolves every K entry against the store's inductor map.
+fn resolve_coupled_against(
+    names: &[Arc<str>],
+    inductor1s: &[Arc<str>],
+    inductor2s: &[Arc<str>],
+    coupling_factors: &[Numeric],
+    nodes: &mut [[NodeRef; 4]],
+    inductances: &mut [[Numeric; 3]],
+    inductor_map: &InductorRefMap,
+) -> (Vec<String>, Vec<Arc<str>>) {
+    let mut setup = CoupledSetup {
+        inductor_map,
+        errors: Vec::new(),
+        owned: Vec::new(),
+    };
+    names
+        .iter()
+        .zip(inductor1s)
+        .zip(inductor2s)
+        .zip(coupling_factors)
+        .zip(nodes)
+        .zip(inductances)
+        .for_each(
+            |(((((name, inductor1), inductor2), &k), nodes), inductances)| {
+                setup.resolve_one(name, inductor1, inductor2, k, nodes, inductances);
+            },
+        );
+    (setup.errors, setup.owned)
 }
 
 /// The resistor family: `(node0, node1)`, resistance and name per device,
@@ -490,6 +575,9 @@ pub struct CswFamily {
     names: Vec<Arc<str>>,
     /// Model name per device (cold metadata for the setup resolve).
     model_names: Vec<Option<Arc<str>>>,
+    /// The controlling voltage source per switch (cold metadata for the
+    /// setup resolve of the branch index).
+    control_vsources: Vec<Option<Arc<str>>>,
 }
 
 impl CswFamily {
@@ -503,6 +591,20 @@ impl CswFamily {
         self.options.push(element.options.clone());
         self.names.push(element.name());
         self.model_names.push(element.model_name.clone());
+        self.control_vsources.push(element.control_vsource.clone());
+    }
+
+    /// Resolves every switch's control branch index from the controlling
+    /// voltage source's branch variable - the store-side twin of the
+    /// bundle setup (preparation dual-writes both). `branch_indices` maps
+    /// variable names to MNA indices.
+    fn resolve_control_branches(&mut self, branch_indices: &HashMap<Arc<str>, usize>) {
+        self.control_vsources
+            .iter()
+            .zip(&mut self.nodes)
+            .for_each(|(source, nodes)| {
+                nodes[2] = control_branch_index(source.as_ref(), branch_indices).map(node_ref);
+            });
     }
 
     /// Appends the Newton stamps of every switch to the flat buffers: one
@@ -1341,6 +1443,11 @@ impl CapacitorFamily {
     }
 }
 
+/// The store-side inductor map for the coupled-inductor setup: element
+/// names to node references and inductance (the 32-bit twin of the bundle
+/// path's `InductorMap`).
+type InductorRefMap = HashMap<Arc<str>, (NodeRef, NodeRef, Numeric)>;
+
 /// The inductor family: `(node0, node1)`, the inductance, the `coupled`
 /// flag, the name and the per-timestep state per device, in deck order.
 /// Serves the time-variant companion stamps (the OP/DC/TRAN base); the AC
@@ -1382,6 +1489,28 @@ impl InductorFamily {
         self.previous_voltages.push(element.previous_voltage);
         self.current_histories
             .push(element.current_history().to_vec());
+    }
+
+    /// The store-side inductor map for the coupled-inductor setup: element
+    /// names to node references and inductance.
+    fn inductor_map(&self) -> InductorRefMap {
+        self.names
+            .iter()
+            .zip(&self.nodes)
+            .zip(&self.values)
+            .map(|((name, nodes), value)| (name.clone(), (nodes[0], nodes[1], *value)))
+            .collect()
+    }
+
+    /// Marks the inductors owned by a valid coupling (they stamp through
+    /// their K element only) - the store-side twin of the bundle setup's
+    /// owned pass.
+    fn mark_owned(&mut self, owned: &[Arc<str>]) {
+        self.coupled = self
+            .names
+            .iter()
+            .map(|name| owned.iter().any(|owned_name| owned_name == name))
+            .collect();
     }
 
     /// Records the solved state at `device` for the next timestep - the
@@ -1433,6 +1562,14 @@ pub struct CoupledInductorsFamily {
     nodes: Vec<[NodeRef; 4]>,
     /// `(l1, l2, mutual)` per element.
     inductances: Vec<[Numeric; 3]>,
+    /// The first coupled inductor's name (cold metadata for the setup
+    /// resolve).
+    inductor1: Vec<Arc<str>>,
+    /// The second coupled inductor's name (cold metadata for the setup
+    /// resolve).
+    inductor2: Vec<Arc<str>>,
+    /// The coupling factor (cold metadata for the setup resolve).
+    coupling_factor: Vec<Numeric>,
     /// Element names (cold metadata).
     names: Vec<Arc<str>>,
     /// Voltage across branch 1 at the previous step.
@@ -1451,6 +1588,9 @@ impl CoupledInductorsFamily {
         self.nodes
             .push(element.node_indices().map(|idx| idx.map(node_ref)));
         self.inductances.push(element.inductances());
+        self.inductor1.push(element.inductor1());
+        self.inductor2.push(element.inductor2());
+        self.coupling_factor.push(element.coupling_factor());
         self.names.push(element.name());
         let (v1, v2) = element.previous_voltages();
         self.previous_voltage1.push(v1);
@@ -1459,6 +1599,23 @@ impl CoupledInductorsFamily {
             .push(element.current_history1().to_vec());
         self.current_history2
             .push(element.current_history2().to_vec());
+    }
+
+    /// Resolves every K element against the store's inductor map - the
+    /// store-side twin of the bundle setup (preparation dual-writes both;
+    /// the shared validation core keeps the paths identical). Returns the
+    /// validation errors and the names of the inductors owned by a valid
+    /// coupling (the caller marks them in the inductor family).
+    fn resolve_against(&mut self, inductor_map: &InductorRefMap) -> (Vec<String>, Vec<Arc<str>>) {
+        resolve_coupled_against(
+            &self.names,
+            &self.inductor1,
+            &self.inductor2,
+            &self.coupling_factor,
+            &mut self.nodes,
+            &mut self.inductances,
+            inductor_map,
+        )
     }
 
     /// Records the previous terminal voltages at `device` - the dual-write
@@ -1648,6 +1805,44 @@ impl Elements {
     }
 }
 
+/// Test-only snapshot of the store's setup-resolved stamp data - the
+/// store-vs-bundle equivalence test for the coupled-inductor and
+/// switch-control-branch setup compares it against the bundles.
+#[cfg(test)]
+pub struct SetupSnapshot {
+    /// K elements: `(nodes, (l1, l2, mutual))` per element, with the node
+    /// references flattened to variable indices (`None` = ground).
+    pub coupled: Vec<([Option<usize>; 4], [Numeric; 3])>,
+    /// Whether each inductor is owned by a coupling.
+    pub inductor_coupled: Vec<bool>,
+    /// The resolved control branch per current-controlled switch.
+    pub csw_control: Vec<Option<usize>>,
+}
+
+#[cfg(test)]
+impl Elements {
+    /// Snapshots the setup-resolved data of the coupled and switch
+    /// families (variable-index form, for the bundle comparison).
+    pub(crate) fn setup_snapshot(&self) -> SetupSnapshot {
+        SetupSnapshot {
+            coupled: self
+                .coupled_inductors
+                .nodes
+                .iter()
+                .zip(&self.coupled_inductors.inductances)
+                .map(|(nodes, inductances)| (nodes.map(node_index), *inductances))
+                .collect(),
+            inductor_coupled: self.inductors.coupled.clone(),
+            csw_control: self
+                .csws
+                .nodes
+                .iter()
+                .map(|nodes| node_index(nodes[2]))
+                .collect(),
+        }
+    }
+}
+
 impl Elements {
     /// Resolves the model parameters of every model-carrying device from the
     /// registry - the store-side twin of the `resolve_models!` bundle pass
@@ -1707,6 +1902,27 @@ impl Elements {
             .options
             .iter_mut()
             .for_each(|options| diode_apply_temperature(options, temp));
+    }
+
+    /// Sets up the coupled inductors: resolves every K element's node
+    /// references and inductances against the store's inductor family and
+    /// marks the owned inductors (they stamp through their K element only).
+    /// The store-side twin of the bundle setup - preparation dual-writes
+    /// both, because the coupling is only known once every element is
+    /// parsed.
+    pub fn setup_coupled_inductors(&mut self) -> Vec<String> {
+        let inductor_map = self.inductors.inductor_map();
+        let (errors, owned) = self.coupled_inductors.resolve_against(&inductor_map);
+        self.inductors.mark_owned(&owned);
+        errors
+    }
+
+    /// Resolves the controlling voltage source of every current-controlled
+    /// switch to its branch variable's MNA index - the store-side twin of
+    /// the bundle setup (preparation dual-writes both). `branch_indices`
+    /// maps variable names to indices.
+    pub fn setup_switch_control_branches(&mut self, branch_indices: &HashMap<Arc<str>, usize>) {
+        self.csws.resolve_control_branches(branch_indices);
     }
 
     /// Appends one parsed element to its family - the producer-facing entry
@@ -1790,16 +2006,5 @@ impl Elements {
         if let Element::Integrator(integrator) = element {
             self.integrators.push(integrator);
         }
-    }
-
-    /// Collects the migrated families from the parsed elements (adapter
-    /// era: `Vec<Element>` stays the source of truth for every non-migrated
-    /// path).
-    pub(crate) fn from_elements(elements: &[Element]) -> Self {
-        let mut store = Self::default();
-        elements
-            .iter()
-            .for_each(|element| store.push_element(element));
-        store
     }
 }

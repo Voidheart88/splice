@@ -187,6 +187,39 @@ pub struct Simulation {
     pub variables: Vec<Variable>,
     pub subcircuits: Vec<SubCircuit>,
     pub models: HashMap<String, ModelParams>,
+    /// The element store - the SoA interchange format the Simulator
+    /// consumes, built by the producing frontend from the parsed elements
+    /// (Phase 2 producer migration).
+    pub store: Elements,
+}
+
+impl Simulation {
+    /// Assembles a simulation from the frontend's parsed data and builds
+    /// the element store from the parsed elements - the producer side of
+    /// the AoS -> SoA migration (goal plan:
+    /// `docs/notes/aos-soa-goal-plan-2026-12-27.md`).
+    pub fn new(
+        commands: Vec<SimulationCommand>,
+        options: Vec<SimulationOption>,
+        elements: Vec<Element>,
+        variables: Vec<Variable>,
+        subcircuits: Vec<SubCircuit>,
+        models: HashMap<String, ModelParams>,
+    ) -> Self {
+        let mut store = Elements::default();
+        elements
+            .iter()
+            .for_each(|element| store.push_element(element));
+        Self {
+            commands,
+            options,
+            elements,
+            variables,
+            subcircuits,
+            models,
+            store,
+        }
+    }
 }
 
 /// The Frontend trait defines the interface between the choosen frontend
