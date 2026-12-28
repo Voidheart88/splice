@@ -46,7 +46,7 @@ impl McpSession {
     pub fn load(&mut self, netlist: &str) -> Result<String, String> {
         self.circuit = None;
         let simulation = parse_netlist(netlist)?;
-        if simulation.elements.is_empty() {
+        if simulation.store.is_empty() {
             return Err("the netlist contains no elements".to_string());
         }
         let circuit = LoadedCircuit::from_simulation(netlist, &simulation);
@@ -186,7 +186,7 @@ impl LoadedCircuit {
                 .filter(|var| var.unit() == crate::models::Unit::Volt)
                 .map(|var| var.name().to_string())
                 .collect(),
-            elements: simulation.elements.len(),
+            elements: simulation.store.len(),
             commands: simulation.commands.iter().map(command_name).collect(),
             results: None,
             error: None,

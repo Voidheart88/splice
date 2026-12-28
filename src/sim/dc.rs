@@ -14,7 +14,6 @@ use std::sync::Arc;
 use crate::Simulator;
 use crate::models::Element;
 use crate::sim::SimulatorError;
-use crate::sim::get_vsource_value;
 use crate::sim::is_vsource_with_name;
 use crate::sim::simulation_result::{DcResult, Sim};
 use crate::solver::Solver;
@@ -131,11 +130,10 @@ impl<SO: Solver> DcSimulation<SO> for Simulator<SO> {
         let first_idx = find_vsource_index(&self.elements, srcnam)?;
         let first_family = self.store.vsources.index_of_name(srcnam);
         let first_family = first_family.expect("the swept source is in the store");
-        let voltage_0 = self
-            .elements
-            .get_mut(first_idx)
-            .and_then(get_vsource_value)
-            .expect("Element should be a VSource");
+        // The restore reads come from the store - the sweep-written copy the
+        // stamp path and the initial guess read (the bundle keeps a synced
+        // copy for the dual write until the element vector is deleted).
+        let voltage_0 = self.store.vsources.value(first_family);
 
         let second = optional
             .as_ref()
@@ -153,9 +151,8 @@ impl<SO: Solver> DcSimulation<SO> for Simulator<SO> {
             second_family: second.map(|(_, family)| family),
         };
         let second_voltage_0 = sources
-            .second_idx
-            .and_then(|idx| self.elements.get_mut(idx))
-            .and_then(get_vsource_value);
+            .second_family
+            .map(|family| self.store.vsources.value(family));
 
         let outer_values = sweep_values(*vstart, *vstop, *vstep);
         let inner_values = optional

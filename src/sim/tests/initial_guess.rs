@@ -5,6 +5,7 @@ use std::sync::Arc;
 use super::*;
 use crate::models::Bjt0Bundle;
 use crate::models::DiodeBundle;
+use crate::models::Elements;
 use crate::sim::PreparedSimulation;
 
 /// Generate Initial Guess - VSource Test
@@ -223,12 +224,12 @@ fn test_generate_initial_guess_bjt() {
 
 /// Guess VSource Value Test
 ///
-/// **Given** a VSourceBundle with value=12V
-/// **When** `guess_vsource()` is called with the bundle
-/// **Then** it sets local_guess[node0]=-12V, local_guess[node1]=+12V
+/// **Given** a VSourceBundle with value=12V in the store
+/// **When** `VSourceFamily::guess_contribution()` is called
+/// **Then** it sets local_guess[node0]=+12V, local_guess[node1]=-12V
 ///
 /// **Mutation coverage**
-/// - `src/sim/mod.rs` — `Simulator::guess_vsource`
+/// - `src/models/store.rs` — `VSourceFamily::guess_contribution`
 ///   (kills arithmetic negation; verifies polarity assignment)
 ///
 /// **Characterization**
@@ -238,7 +239,7 @@ fn test_generate_initial_guess_bjt() {
 /// Tags: [mirror,newton]
 #[test]
 fn test_guess_vsource_value() {
-    // Given: VSourceBundle with known value
+    // Given: a VSourceBundle with a known value, pushed into the store
     let node_0 = Variable::new(Arc::from("0"), Unit::Volt, 0);
     let node_1 = Variable::new(Arc::from("1"), Unit::Volt, 1);
 
@@ -251,9 +252,11 @@ fn test_guess_vsource_value() {
         None,
     );
 
-    // When: guess_vsource is called
+    // When: the store family's guess contribution is called
+    let mut store = Elements::default();
+    store.push_element(&Element::VSource(vsource));
     let mut local_guess = vec![0.0; 2];
-    Simulator::<FaerSolver>::guess_vsource(&vsource, &mut local_guess);
+    store.vsources.guess_contribution(&mut local_guess);
 
     // Then: local_guess has correct values
     // node0_idx (index 0) = +value = +12V
@@ -272,12 +275,12 @@ fn test_guess_vsource_value() {
 
 /// Guess Diode Voltage Test - Anode and Cathode
 ///
-/// **Given** a DiodeBundle with both anode and cathode connected
-/// **When** `guess_diode()` is called with the bundle
+/// **Given** a DiodeBundle with both anode and cathode connected in the store
+/// **When** `DiodeFamily::guess_contribution()` is called
 /// **Then** it sets local_guess[anode]=DIO_GUESS/2, local_guess[cathode]=-DIO_GUESS/2
 ///
 /// **Mutation coverage**
-/// - `src/sim/mod.rs` — `Simulator::guess_diode`
+/// - `src/models/store.rs` — `DiodeFamily::guess_contribution`
 ///   (kills DIO_GUESS/2 arithmetic; verifies symmetric voltage split)
 ///
 /// **Characterization**
@@ -287,15 +290,17 @@ fn test_guess_vsource_value() {
 /// Tags: [mirror,newton]
 #[test]
 fn test_guess_diode_voltage_both_nodes() {
-    // Given: DiodeBundle with both anode and cathode
+    // Given: a DiodeBundle with both anode and cathode, pushed into the store
     let node_a = Variable::new(Arc::from("a"), Unit::Volt, 0);
     let node_c = Variable::new(Arc::from("c"), Unit::Volt, 1);
 
     let diode = DiodeBundle::new(Arc::from("D1"), Some(node_a), Some(node_c), None, None); // model_name
 
-    // When: guess_diode is called
+    // When: the store family's guess contribution is called
+    let mut store = Elements::default();
+    store.push_element(&Element::Diode(diode));
     let mut local_guess = vec![0.0; 2];
-    Simulator::<FaerSolver>::guess_diode(&diode, &mut local_guess);
+    store.diodes.guess_contribution(&mut local_guess);
 
     // Then: local_guess has symmetric DIO_GUESS/2 values
     // DIO_GUESS = 0.4, so half = 0.2
@@ -314,12 +319,12 @@ fn test_guess_diode_voltage_both_nodes() {
 
 /// Guess Diode Voltage Test - Anode Only
 ///
-/// **Given** a DiodeBundle with only anode connected (cathode grounded)
-/// **When** `guess_diode()` is called with the bundle
+/// **Given** a DiodeBundle with only anode connected (cathode grounded) in the store
+/// **When** `DiodeFamily::guess_contribution()` is called
 /// **Then** it sets local_guess[anode]=DIO_GUESS (full value)
 ///
 /// **Mutation coverage**
-/// - `src/sim/mod.rs` — `Simulator::guess_diode`
+/// - `src/models/store.rs` — `DiodeFamily::guess_contribution`
 ///   (kills anode-only branch; verifies full DIO_GUESS assignment)
 ///
 /// **Characterization**
@@ -329,7 +334,7 @@ fn test_guess_diode_voltage_both_nodes() {
 /// Tags: [mirror,newton]
 #[test]
 fn test_guess_diode_voltage_anode_only() {
-    // Given: DiodeBundle with only anode connected
+    // Given: a DiodeBundle with only anode connected, pushed into the store
     let node_a = Variable::new(Arc::from("a"), Unit::Volt, 0);
 
     let diode = DiodeBundle::new(
@@ -340,9 +345,11 @@ fn test_guess_diode_voltage_anode_only() {
         None, // model_name
     );
 
-    // When: guess_diode is called
+    // When: the store family's guess contribution is called
+    let mut store = Elements::default();
+    store.push_element(&Element::Diode(diode));
     let mut local_guess = vec![0.0; 1];
-    Simulator::<FaerSolver>::guess_diode(&diode, &mut local_guess);
+    store.diodes.guess_contribution(&mut local_guess);
 
     // Then: local_guess[anode] = DIO_GUESS (full 0.4V)
     assert!(
@@ -354,12 +361,12 @@ fn test_guess_diode_voltage_anode_only() {
 
 /// Guess Diode Voltage Test - Cathode Only
 ///
-/// **Given** a DiodeBundle with only cathode connected (anode grounded)
-/// **When** `guess_diode()` is called with the bundle
+/// **Given** a DiodeBundle with only cathode connected (anode grounded) in the store
+/// **When** `DiodeFamily::guess_contribution()` is called
 /// **Then** it sets local_guess[cathode]=-DIO_GUESS/2
 ///
 /// **Mutation coverage**
-/// - `src/sim/mod.rs` — `Simulator::guess_diode`
+/// - `src/models/store.rs` — `DiodeFamily::guess_contribution`
 ///   (kills cathode-only branch; verifies negative half DIO_GUESS)
 ///
 /// **Characterization**
@@ -369,7 +376,7 @@ fn test_guess_diode_voltage_anode_only() {
 /// Tags: [mirror,newton]
 #[test]
 fn test_guess_diode_voltage_cathode_only() {
-    // Given: DiodeBundle with only cathode connected
+    // Given: a DiodeBundle with only cathode connected, pushed into the store
     let node_c = Variable::new(Arc::from("c"), Unit::Volt, 0);
 
     let diode = DiodeBundle::new(
@@ -380,9 +387,11 @@ fn test_guess_diode_voltage_cathode_only() {
         None, // model_name
     );
 
-    // When: guess_diode is called
+    // When: the store family's guess contribution is called
+    let mut store = Elements::default();
+    store.push_element(&Element::Diode(diode));
     let mut local_guess = vec![0.0; 1];
-    Simulator::<FaerSolver>::guess_diode(&diode, &mut local_guess);
+    store.diodes.guess_contribution(&mut local_guess);
 
     // Then: local_guess[cathode] = -DIO_GUESS/2 = -0.2V
     assert!(

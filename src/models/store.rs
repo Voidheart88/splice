@@ -89,7 +89,8 @@ use crate::models::vsource_pulse::reactive::pulse_value;
 use crate::models::vsource_sine::reactive::sine_value;
 use crate::models::vsource_step::reactive::step_value;
 use crate::sim::integration::{COMPANION_MAX_ORDER, CompanionCoeffs};
-use crate::spot::{ComplexNumeric, ELE_CHRG, KB, Numeric};
+use crate::spot::{ComplexNumeric, DIO_GUESS, ELE_CHRG, KB, Numeric};
+use num::One;
 use num::Zero;
 use num::traits::FloatConst;
 
@@ -277,6 +278,32 @@ impl DiodeFamily {
         self.names.push(element.name());
         self.model_names.push(element.model_name().cloned());
         self.ac_mode.push(None);
+    }
+
+    /// Adds each diode's initial-guess contribution to `acc`: half the diode
+    /// guess on the anode and its negation on the cathode (a fully grounded
+    /// diode contributes nothing; a single grounded terminal takes the full
+    /// guess).
+    pub(crate) fn guess_contribution(&self, acc: &mut [Numeric]) {
+        let half = DIO_GUESS / (Numeric::one() + Numeric::one());
+        self.nodes
+            .iter()
+            .for_each(|&nodes| Self::guess_one(nodes, half, acc));
+    }
+
+    /// One diode's guess contribution to `acc`.
+    fn guess_one(nodes: [NodeRef; 2], half: Numeric, acc: &mut [Numeric]) {
+        let a = nodes[0].map(|n| n.get() as usize - 1);
+        let c = nodes[1].map(|n| n.get() as usize - 1);
+        match (a, c) {
+            (None, Some(c_idx)) => acc[c_idx] += -half,
+            (Some(a_idx), None) => acc[a_idx] += DIO_GUESS,
+            (Some(a_idx), Some(c_idx)) => {
+                acc[a_idx] += half;
+                acc[c_idx] += -half;
+            }
+            _ => {}
+        }
     }
 
     /// Appends the Newton stamps of every diode to the flat buffers: one
@@ -475,6 +502,21 @@ impl Bjt0Family {
         self.names.push(element.name());
         self.model_names.push(element.model_name().cloned());
         self.ac_mode.push(None);
+    }
+
+    /// Adds each BJT's initial-guess contribution to `acc`: the diode guess
+    /// on the base when the emitter is present or grounded, else its negation
+    /// on the emitter (base grounded). The collector never contributes.
+    pub(crate) fn guess_contribution(&self, acc: &mut [Numeric]) {
+        self.nodes.iter().for_each(|&nodes| {
+            let b = nodes[0].map(|n| n.get() as usize - 1);
+            let e = nodes[2].map(|n| n.get() as usize - 1);
+            match (b, e) {
+                (Some(b_idx), _) => acc[b_idx] += DIO_GUESS,
+                (None, Some(e_idx)) => acc[e_idx] += -DIO_GUESS,
+                _ => {}
+            }
+        });
     }
 
     /// Appends the Newton stamps of every BJT to the flat buffers: one
@@ -1182,6 +1224,33 @@ impl VSourceFamily {
     /// (the bundle keeps a synced copy during the adapter era).
     pub(crate) fn set_value(&mut self, device: usize, value: Numeric) {
         self.values[device] = value;
+    }
+
+    /// The current source value at `device` - the sweep-written copy the
+    /// stamp path and the initial guess read.
+    pub(crate) fn value(&self, device: usize) -> Numeric {
+        self.values[device]
+    }
+
+    /// Adds each source's initial-guess contribution to `acc`: the value on
+    /// node0 and its negation on node1 (a grounded node contributes nothing).
+    pub(crate) fn guess_contribution(&self, acc: &mut [Numeric]) {
+        self.nodes
+            .iter()
+            .zip(&self.values)
+            .for_each(|(&nodes, &value)| Self::guess_one(nodes, value, acc));
+    }
+
+    /// One source's guess contribution to `acc`.
+    fn guess_one(nodes: [NodeRef; 2], value: Numeric, acc: &mut [Numeric]) {
+        let node0 = nodes[0].map(|n| n.get() as usize - 1);
+        let node1 = nodes[1].map(|n| n.get() as usize - 1);
+        if let Some(idx) = node0 {
+            acc[idx] += value;
+        }
+        if let Some(idx) = node1 {
+            acc[idx] += -value;
+        }
     }
 
     /// Appends the constant branch-row triplets of every source to `out`:
@@ -2559,6 +2628,55 @@ impl Elements {
 }
 
 impl Elements {
+    /// The total device count across all families - the element count the
+    /// MCP/network layer reports and the empty-netlist check guards.
+    pub(crate) const fn len(&self) -> usize {
+        self.resistors.nodes.len()
+            + self.diodes.nodes.len()
+            + self.mosfets.nodes.len()
+            + self.bjt0s.nodes.len()
+            + self.bjt1s.nodes.len()
+            + self.jfets.nodes.len()
+            + self.sws.nodes.len()
+            + self.csws.nodes.len()
+            + self.vsource_sins.nodes.len()
+            + self.vsource_steps.nodes.len()
+            + self.vsource_pulses.nodes.len()
+            + self.vsources.nodes.len()
+            + self.isources.nodes.len()
+            + self.isource_sins.nodes.len()
+            + self.isource_steps.nodes.len()
+            + self.isource_pulses.nodes.len()
+            + self.gains.nodes.len()
+            + self.summers.output.len()
+            + self.vcvss.nodes.len()
+            + self.vccss.nodes.len()
+            + self.cccss.nodes.len()
+            + self.ccvss.nodes.len()
+            + self.capacitors.nodes.len()
+            + self.inductors.nodes.len()
+            + self.coupled_inductors.nodes.len()
+            + self.integrators.nodes.len()
+    }
+
+    /// Whether the store holds no devices at all.
+    pub(crate) const fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+
+    /// Whether any solution-dependent (nonlinear) family holds a device -
+    /// the store-side twin of the `Element::is_nonlinear` walk: the seven
+    /// nonlinear families are diode, mos0, bjt0, bjt1, jfet0, sw and csw.
+    pub(crate) const fn has_nonlinear(&self) -> bool {
+        !self.diodes.nodes.is_empty()
+            || !self.mosfets.nodes.is_empty()
+            || !self.bjt0s.nodes.is_empty()
+            || !self.bjt1s.nodes.is_empty()
+            || !self.jfets.nodes.is_empty()
+            || !self.sws.nodes.is_empty()
+            || !self.csws.nodes.is_empty()
+    }
+
     /// Resolves the model parameters of every model-carrying device from the
     /// registry - the store-side twin of the `resolve_models!` bundle pass
     /// (slice 1 of the AoS -> SoA producer migration). Each family calls the

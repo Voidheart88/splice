@@ -669,6 +669,11 @@ impl Element {
     }
 
     /// Checks if the element is nonlinear.
+    ///
+    /// Test-only: the production `has_nonlinear_elements` check moved to the
+    /// store's per-family `has_nonlinear` (slice 3); this predicate stays for
+    /// its characterization tests until the element vector is deleted.
+    #[cfg(test)]
     pub(crate) const fn is_nonlinear(&self) -> bool {
         matches!(
             self,

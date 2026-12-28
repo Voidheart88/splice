@@ -104,7 +104,7 @@ use std::fmt::{self, Debug};
 use std::sync::Arc;
 
 use miette::Diagnostic;
-use num::{Complex, One, Zero};
+use num::{Complex, Zero};
 use thiserror::Error;
 
 use crate::frontends::FrontendError;
@@ -115,9 +115,7 @@ use crate::models::jfet::jfet0::JFETACParams;
 use crate::models::model_kind::ModelKind;
 #[cfg(test)]
 use crate::models::mosfet::MOSFETACParams;
-use crate::models::{
-    Bjt0Bundle, CapacitorBundle, DiodeBundle, InductorBundle, Stamps, VSourceBundle,
-};
+use crate::models::{CapacitorBundle, InductorBundle, Stamps};
 use crate::prelude::*;
 use crate::sim::integration::CompanionCoeffs;
 use crate::sim::newton_armijo::NewtonArmijo;
@@ -234,8 +232,8 @@ impl<SO: Solver> Simulator<SO> {
         Ok(res)
     }
 
-    fn has_nonlinear_elements(&self) -> bool {
-        self.elements.iter().any(|element| element.is_nonlinear())
+    const fn has_nonlinear_elements(&self) -> bool {
+        self.store.has_nonlinear()
     }
 
     /// Pair each solution entry with its variable index.
@@ -710,54 +708,15 @@ impl<SO: Solver> Simulator<SO> {
     pub(crate) fn generate_initial_guess(&self) -> Vec<Numeric> {
         let len = self.vars.len();
         let mut acc = vec![0.0; len];
-        // Each element writes only its own variable slots directly into
-        // the accumulator - never a full-size temporary per element (that
-        // is O(n^2) and dominates the setup beyond ~20k variables).
-        self.elements.iter().for_each(|element| match element {
-            Element::VSource(vsource) => Self::guess_vsource(vsource, &mut acc),
-            Element::Diode(diode) => Self::guess_diode(diode, &mut acc),
-            Element::Bjt0(bjt) => Self::guess_bjt(bjt, &mut acc),
-            _ => {}
-        });
+        // Each family writes only its own variable slots directly into the
+        // accumulator - never a full-size temporary per device (that is O(n^2)
+        // and dominates the setup beyond ~20k variables). The contributions
+        // use `+=` so devices sharing a node accumulate.
+        self.store.vsources.guess_contribution(&mut acc);
+        self.store.diodes.guess_contribution(&mut acc);
+        self.store.bjt0s.guess_contribution(&mut acc);
 
         acc
-    }
-
-    /// Initial-guess contributions use `+=` so elements sharing a node
-    /// accumulate, matching the original per-element sum.
-    fn guess_vsource(vsource: &VSourceBundle, local_guess: &mut [Numeric]) {
-        let value = vsource.value();
-        if let Some(node0_idx) = vsource.node0_idx() {
-            local_guess[node0_idx] += value;
-        }
-        if let Some(node1_idx) = vsource.node1_idx() {
-            local_guess[node1_idx] += -value;
-        }
-    }
-
-    fn guess_diode(diode: &DiodeBundle, local_guess: &mut [Numeric]) {
-        let half = DIO_GUESS / (Numeric::one() + Numeric::one());
-        match (diode.a_idx(), diode.c_idx()) {
-            (None, Some(c_idx)) => local_guess[c_idx] += -half,
-            (Some(a_idx), None) => local_guess[a_idx] += DIO_GUESS,
-            (Some(a_idx), Some(c_idx)) => {
-                local_guess[a_idx] += half;
-                local_guess[c_idx] += -half;
-            }
-            _ => {}
-        }
-    }
-
-    fn guess_bjt(bjt: &Bjt0Bundle, local_guess: &mut [Numeric]) {
-        // Assume Vbe ≈ 0.7V, Vbc ≈ 0V (reverse-biased)
-        match (bjt.b_idx(), bjt.e_idx()) {
-            (Some(b), Some(_)) => {
-                local_guess[b] += DIO_GUESS; // Vb ≈ 0.7V above ground
-            }
-            (Some(b), None) => local_guess[b] += DIO_GUESS, // emitter grounded
-            (None, Some(e)) => local_guess[e] += -DIO_GUESS, // base grounded
-            _ => {}
-        }
     }
 
     /// Check if the Newton iteration has converged
@@ -1059,6 +1018,10 @@ fn is_vsource_with_name(element: &Element, srcnam: &Arc<str>) -> bool {
     }
 }
 
+/// Test-only: the DC sweep's restore reads moved to the store
+/// (`VSourceFamily::value`); this bundle reader stays for its unit test
+/// until the element vector is deleted in slice 4.
+#[cfg(test)]
 const fn get_vsource_value(element: &mut Element) -> Option<Numeric> {
     if let Element::VSource(vs) = element {
         Some(vs.value())

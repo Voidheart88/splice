@@ -891,6 +891,149 @@ accuracy, not a regression).
 column-lock test and the zero-allocation proof - then slice 4 (`Vec<Element>`
 /adapter deletion, `Element` as a read-only view).
 
+### Phase 2, slice 3 - design and slicing decision (2026-12-28)
+
+Slice 3 migrates the **last production readers** off `Vec<Element>`/the
+bundles onto the store, deletes the vestigial AoS walks and exposes the
+store APIs slice 4's deletion needs. Mapped before any code (post-slice-2
+sweep of every `self.elements`/bundle reader).
+
+**Key findings:**
+
+1. **`ModelKind` is a per-family property** - `Element::model_kind()`
+   matches on the variant alone (Mos0 is uniformly `NonlinearReactive`;
+   there is no per-device LEVEL dependence). The store can own the kinds
+   as family constants. The `model_kinds: Vec<ModelKind>` field and
+   `nonlinear_elements()` feed only the vestigial `stamp_nonlinear` walk,
+   so both are deletable; `validate_model_kind` becomes a per-family
+   companion/reactive coherence check.
+2. **Two vestigial AoS walks stamp nothing** (verified by variant-set
+   equality): `assemble_constant_into`'s walk filters `!store_constant_family`
+   and `get_constant_stamps` matches exactly those 12 variants; the
+   `stamp_nonlinear` walk filters `!store_stamp_family` and
+   `get_nonlinear_stamps` matches exactly those 7. Both walks, the two
+   predicates, `nonlinear_elements` and `model_kinds` are dead.
+3. **The dual-write bundle mutations must survive slice 3** - the AC pin
+   oracle (`process_element_for_small_signal` reads bundle nodes/options/
+   `control_branch_idx`, `get_ac_reactive_triples` reads bundle coupled
+   nodes) and the tran-state tests (assert bundle histories after
+   `update_*`) read the bundles. Slice 3 redirects production **reads** to
+   the store; the bundle **writes** stay until slice 4 migrates the test
+   readers and deletes the vector.
+4. **The zero-allocation proof already exists** - `test_newton_loop_does_not_allocate`
+   (pins the 110-assembly trial sequence, zero allocations) plus
+   `test_element_stamping_does_not_allocate`,
+   `test_system_assembly_does_not_allocate`, `test_tran_allocation_report`;
+   all pass. Slice 3 re-verifies them, it does not rebuild them. The CSV
+   column order flows from `results.variables` (the variable table = deck
+   encounter order) through `prepare_output` into `CsvBackend::write_table`;
+   the column-lock test pins that output for a representative deck.
+
+**Reader inventory (production, post-slice 2):**
+
+| Reader | Now reads | Migrates to |
+|---|---|---|
+| `generate_initial_guess` (VSource/Diode/Bjt0) | bundles | store `vsources` (value+nodes) / `diodes` / `bjt0s` nodes |
+| `has_nonlinear_elements` | `elements.iter().any(is_nonlinear)` | `Elements::has_nonlinear()` (7 nonlinear families non-empty) |
+| `dc.rs` `find_vsource_index` | `elements` position | `store.vsources.index_of_name` (exists) |
+| `dc.rs` restore read `get_vsource_value` | bundle value | new `VSourceFamily::value(device)` |
+| `update_capacitor_voltages` / `update_inductor_currents` + coupled machinery | bundle histories/names | store histories/names (writes stay dual) |
+| pattern init (`Simulator::try_from`) + `SolverSelector::for_simulation` | `elements` walks | new `Elements::stamp_patterns()` |
+| autotune `analyze_circuit_elements` | `&[Element]` | `&Elements` (+ migrate its one unit test) |
+| MCP `session.rs` element count / empty check | `simulation.elements` | new `Elements::len()` / `is_empty()` |
+| `validate_model_kind` | per-element AoS | per-family store check |
+
+Csw control and the coupled/switch setup are already store-served for
+every production path (slice 1b-2 setup + slice 2 AC); their bundle sides
+survive only for the pin oracle - slice 4.
+
+**Design decisions:**
+
+- **D-S3-1**: ModelKind becomes a per-family store constant; the
+  `model_kinds` vector and `nonlinear_elements()` are deleted; the
+  companion/reactive coherence check runs per family.
+- **D-S3-2**: `Elements::stamp_patterns() -> (Vec<(usize, usize)>,
+  Vec<(usize, usize)>)` computes the real + complex sparsity patterns
+  per family (mirroring each bundle's `stamp_indices`), once in
+  `Simulator::try_from` and for `SolverSelector`. This is the
+  "per-device stamp patterns precomputed" criterion.
+- **D-S3-3**: slice 3 keeps every dual-write bundle mutation; it redirects
+  production reads only. Slice 4 deletes the writes, `Vec<Element`, the
+  adapter and the test readers.
+- **D-S3-4**: autotune switches to `&Elements`; its single unit test
+  migrates in slice 3 (small, in scope).
+
+**Slicing (proposed):**
+
+- **3a - store APIs + mechanical readers** (low risk): `Elements::len` /
+  `is_empty` / `has_nonlinear`; MCP session count; `generate_initial_guess`
+  from the store; `dc.rs` `index_of_name` + `value(device)` restore read
+  (dual-write writes kept).
+- **3b - vestigial walks + ModelKind + patterns** (structural): delete the
+  two walks + `nonlinear_elements` + `model_kinds` + predicates; per-family
+  ModelKind + coherence check; `Elements::stamp_patterns()`; `Simulator::try_from`
+  + `SolverSelector` from the store patterns; an equivalence test pins
+  store patterns == the AoS patterns on an all-family deck.
+- **3c - tran state + coupled + autotune**: `update_capacitor_voltages` /
+  `update_inductor_currents` + the coupled-owned machinery read the store
+  (writes stay dual); autotune -> `&Elements` (+ its test).
+- **3d - acceptance tests + gate**: the CSV column-lock test; re-verify the
+  allocation tests; full gate (`just check`, vendor `--verify`, corpus,
+  timing).
+
+Each sub-slice ships green. 3b/3c touch assembly/pattern paths, so they
+carry the vendor + corpus + allocation nets; 3a/3d are reader/test-only.
+
+**Risks:** pattern precompute (3b) must reproduce `get_stamp_indices` /
+`get_cplx_stamp_indices` positions exactly - pinned by the equivalence test
++ `pattern_completeness` + solver-parity tests. Walk deletion (3b) is
+provably inert (variant sets match) but touches the hot assembly - the
+allocation + timing nets guard it. The dc.rs restore read (3a) keeps the
+dual-write write, so bundle values stay in sync for any test that asserts
+them.
+
+### Phase 2, slice 3a - store APIs + mechanical readers (2026-12-28)
+
+The first implementation sub-slice of slice 3 (design above): the
+mechanical production readers move onto the store, and the store gains the
+APIs slice 4's deletion needs.
+
+- **Store APIs**: `Elements::len` / `is_empty` / `has_nonlinear` (const
+  fns) - the device count the MCP/network layer reports, the empty-netlist
+  check, and the per-family nonlinear predicate (the seven solution-dependent
+  families). `VSourceFamily::value(device)` - the sweep-written copy the
+  stamp path and the initial guess read.
+- **Initial guess**: `generate_initial_guess` now calls the store families'
+  `guess_contribution` (vsources/diodes/bjt0s) instead of walking
+  `Vec<Element>`; the per-device logic moved into private `guess_one`
+  helpers on each family. Contributions still use `+=` (devices sharing a
+  node accumulate); family-grouping instead of deck order is the accepted
+  evaluation-order shift (a Newton start point, not a stamp).
+- **Nonlinear check**: `has_nonlinear_elements` -> `store.has_nonlinear()`;
+  `Element::is_nonlinear` is now test-only (its only production consumer was
+  this check).
+- **MCP**: `session.rs` reports `store.len()` and guards `store.is_empty()`
+  - the wire-format element count is unchanged (`SerdeCircuit.elements`
+  untouched).
+- **DC sweep**: the restore reads (`voltage_0` / `second_voltage_0`) come
+  from `store.vsources.value(device)`; the dual-write bundle write stays
+  (D-S3-3), so `find_vsource_index`/`set_vsource_voltage` survive until
+  slice 4. `get_vsource_value` is now test-only.
+- **Tests**: the four direct-helper tests in `initial_guess.rs`
+  (`test_guess_vsource_value` + three diode variants) migrated to the store
+  families' `guess_contribution` via `Elements::push_element`.
+
+Measured (release, 3 runs): rd-ladder-1k assembly median **78.7 us**
+(75.7-86.4) - a reader-only change, the stamp path is untouched, D7
+(<= 151.9 us) holds with the same margin as slice 2. Regression nets:
+`just check` (clippy nursery + ci.py, 0 findings), `cargo test --lib`
+**1273 passed**, vendor references **9/9**, MOS corpus harness **8/9**
+(`mos_common_source_ac.cir` bit-identical to the slice-2 baseline - the
+store-based guess reproduces the AC result exactly).
+
+**Next**: slice 3b - the stamp-pattern precompute (`Elements::stamp_patterns`),
+the per-family ModelKind, and the deletion of the two vestigial AoS walks.
+
 ## Phases
 
 ### Phase 0 - Baseline and sizing - DONE (2026-12-27)
