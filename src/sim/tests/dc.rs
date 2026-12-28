@@ -1,5 +1,6 @@
 //! DC sweep tests
 
+use crate::models::Elements;
 use std::sync::Arc;
 
 use super::*;
@@ -47,7 +48,7 @@ fn test_dc_linear_resistor() {
     let sim = Simulation::new(
         commands,
         options,
-        elements,
+        Elements::from_elements(&elements),
         variables,
         vec![],
         HashMap::new(),
@@ -160,7 +161,7 @@ fn test_dc_resistor_divider() {
     let sim = Simulation::new(
         commands,
         options,
-        elements,
+        Elements::from_elements(&elements),
         variables,
         vec![],
         HashMap::new(),

@@ -27,6 +27,7 @@ use std::sync::Arc;
 use super::{Element, Frontend, FrontendError, Simulation};
 
 use crate::models::CoupledInductorsBundle;
+use crate::models::Elements;
 use crate::models::SerdeCoupledInductors;
 use crate::models::Variable;
 use crate::models::bjt::serde::{SerdeBjt0, SerdeBjt1};
@@ -237,7 +238,8 @@ pub struct SerdeCircuit {
 pub struct SerdeFrontend {
     commands: Vec<SimulationCommand>,
     options: Vec<SimulationOption>,
-    elements: Vec<Element>,
+    /// The element store built while processing the wire elements.
+    store: Elements,
     variables: Vec<Variable>,
 }
 
@@ -292,11 +294,13 @@ impl SerdeFrontend {
         let mut variables: Vec<Variable> = Vec::new();
         let mut var_map: HashMap<Arc<str>, usize> = HashMap::new();
 
-        let elements: Vec<Element> = circuit
-            .elements
-            .iter()
-            .map(|element| element.process(&mut variables, &mut var_map))
-            .collect();
+        // The frontend builds the store as it processes (slice 4: no
+        // intermediate `Vec<Element>`).
+        let mut store = Elements::default();
+        circuit.elements.iter().for_each(|element| {
+            let processed = element.process(&mut variables, &mut var_map);
+            store.push_element(&processed);
+        });
 
         let commands = circuit.simulations.into_iter().map(Into::into).collect();
         let options = circuit
@@ -308,7 +312,7 @@ impl SerdeFrontend {
         Ok(Self {
             commands,
             options,
-            elements,
+            store,
             variables,
         })
     }
@@ -405,7 +409,7 @@ impl Frontend for SerdeFrontend {
         Ok(Simulation::new(
             self.commands.clone(),
             self.options.clone(),
-            self.elements.clone(),
+            self.store.clone(),
             self.variables.clone(),
             vec![],
             HashMap::new(),

@@ -80,7 +80,7 @@ fn is_no_connect_matches_exact_component_and_pin() {
 fn process_resistor_needs_both_pins_no_connect() {
     let comp = component("R1", "1k");
     let net_map = HashMap::new();
-    let mut elements = Vec::new();
+    let mut elements = Elements::default();
     let mut variables = Vec::new();
     let mut var_map = HashMap::new();
     let mut node_idx = 0;
@@ -139,7 +139,7 @@ fn process_resistor_needs_both_pins_no_connect() {
 fn process_capacitor_needs_both_pins_no_connect() {
     let comp = component("C1", "1u");
     let net_map = HashMap::new();
-    let mut elements = Vec::new();
+    let mut elements = Elements::default();
     let mut variables = Vec::new();
     let mut var_map = HashMap::new();
     let mut node_idx = 0;
@@ -198,7 +198,7 @@ fn process_capacitor_needs_both_pins_no_connect() {
 fn process_inductor_needs_both_pins_no_connect() {
     let comp = component("L1", "1m");
     let net_map = HashMap::new();
-    let mut elements = Vec::new();
+    let mut elements = Elements::default();
     let mut variables = Vec::new();
     let mut var_map = HashMap::new();
     let mut node_idx = 0;

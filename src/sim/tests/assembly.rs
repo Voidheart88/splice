@@ -1,5 +1,6 @@
 //! Matrix/rhs assembly and solver initialization tests
 
+use crate::models::Elements;
 use std::sync::Arc;
 
 use super::*;
@@ -50,7 +51,7 @@ fn test_build_constant_a_mat_has_entries() {
     let sim = Simulation::new(
         vec![SimulationCommand::Op],
         vec![],
-        elements,
+        Elements::from_elements(&elements),
         variables,
         vec![],
         HashMap::new(),
@@ -125,7 +126,7 @@ fn test_build_nonlinear_a_mat_changes_with_voltage() {
     let sim = Simulation::new(
         vec![SimulationCommand::Op],
         vec![],
-        elements,
+        Elements::from_elements(&elements),
         variables,
         vec![],
         HashMap::new(),
@@ -206,7 +207,7 @@ fn test_build_ac_a_mat_has_complex_entries() {
             ACMode::Lin,
         ))],
         vec![],
-        elements,
+        Elements::from_elements(&elements),
         variables,
         vec![],
         HashMap::new(),
@@ -284,7 +285,7 @@ fn test_build_time_variant_uses_integration_method() {
         vec![SimulationOption::IntegrationMethod(
             IntegrationMethodEnum::Trapezoidal,
         )],
-        elements.clone(),
+        Elements::from_elements(&elements),
         variables.clone(),
         vec![],
         HashMap::new(),
@@ -300,7 +301,7 @@ fn test_build_time_variant_uses_integration_method() {
         vec![SimulationOption::IntegrationMethod(
             IntegrationMethodEnum::GearBdf { order: 2 },
         )],
-        elements,
+        Elements::from_elements(&elements),
         variables,
         vec![],
         HashMap::new(),
@@ -389,7 +390,7 @@ fn test_init_solver_initializes_matrices() {
     let sim = Simulation::new(
         vec![SimulationCommand::Op],
         vec![],
-        elements,
+        Elements::from_elements(&elements),
         variables,
         vec![],
         HashMap::new(),
@@ -453,7 +454,7 @@ fn test_add_gmin_rshunt_skips_when_both_zero() {
         vec![SimulationCommand::Op],
         // Both zero
         vec![SimulationOption::GMin(0.0), SimulationOption::RShunt(0.0)],
-        elements,
+        Elements::from_elements(&elements),
         variables,
         vec![],
         HashMap::new(),
@@ -503,7 +504,7 @@ fn test_add_gmin_rshunt_shunts_only_floating_nodes() {
     let sim = Simulation::new(
         vec![SimulationCommand::Op],
         vec![],
-        vec![
+        Elements::from_elements(&[
             Element::VSource(VSourceBundle::new(
                 Arc::from("V1"),
                 branch_1.clone(),
@@ -524,7 +525,7 @@ fn test_add_gmin_rshunt_shunts_only_floating_nodes() {
                 Some(node_3.clone()),
                 1e-6,
             )),
-        ],
+        ]),
         vec![branch_1, node_1, node_2, node_3],
         vec![],
         HashMap::new(),

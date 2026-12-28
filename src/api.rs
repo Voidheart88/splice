@@ -27,6 +27,7 @@
 //! ```
 
 use crate::frontends::FrontendError;
+use crate::models::Elements;
 use crate::models::variable_utils::VariableBuilder;
 use crate::prelude::*;
 use crate::sim::commands::ACMode;
@@ -75,7 +76,7 @@ impl Schematic {
             simulation: Simulation::new(
                 Vec::new(),
                 Vec::new(),
-                Vec::new(),
+                Elements::default(),
                 Vec::new(),
                 vec![],
                 HashMap::new(),
@@ -104,9 +105,9 @@ impl Schematic {
         // Check for duplicate
         if self
             .simulation
-            .elements
-            .iter()
-            .any(|e| e.name() == element_name)
+            .store
+            .all_names()
+            .any(|name| *name == element_name)
         {
             return Err(SchematicError::DuplicateElement(element_name.to_string()));
         }
@@ -134,7 +135,6 @@ impl Schematic {
         // element joins it (after the variable resolution above, so the
         // recorded node references are final).
         self.simulation.store.push_element(&element);
-        self.simulation.elements.push(element);
         Ok(())
     }
 

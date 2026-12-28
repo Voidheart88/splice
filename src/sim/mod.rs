@@ -108,6 +108,8 @@ use num::{Complex, Zero};
 use thiserror::Error;
 
 use crate::frontends::FrontendError;
+#[cfg(test)]
+use crate::models::Element;
 use crate::models::NodeRef;
 use crate::prelude::*;
 use crate::sim::integration::CompanionCoeffs;

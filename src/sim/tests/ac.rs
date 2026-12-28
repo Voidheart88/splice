@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::models::CapacitorBundle;
+use crate::models::Elements;
 use crate::sim::PreparedSimulation;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -61,7 +62,7 @@ fn test_ac_rc_cutoff_frequency() {
     let sim = Simulation::new(
         commands,
         options,
-        elements,
+        Elements::from_elements(&elements),
         variables,
         vec![],
         HashMap::new(),

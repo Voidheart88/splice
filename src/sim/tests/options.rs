@@ -1,5 +1,6 @@
 //! Option parsing, defaults and serialization tests.
 
+use crate::models::Elements;
 use std::sync::Arc;
 
 use super::*;
@@ -95,7 +96,7 @@ fn test_reltol_option_affects_convergence() {
     let sim_default = Simulation::new(
         vec![],
         vec![],
-        vec![],
+        Elements::default(),
         variables.clone(),
         vec![],
         HashMap::new(),
@@ -116,7 +117,7 @@ fn test_reltol_option_affects_convergence() {
     let sim_reltol = Simulation::new(
         vec![],
         vec![SimulationOption::RelTol(1e-2)],
-        vec![],
+        Elements::default(),
         variables,
         vec![],
         HashMap::new(),
@@ -149,7 +150,7 @@ fn test_maxiter_option_is_read() {
     let sim = Simulation::new(
         vec![],
         vec![SimulationOption::MaxIter(7)],
-        vec![],
+        Elements::default(),
         vec![],
         vec![],
         HashMap::new(),
@@ -205,7 +206,7 @@ fn test_gmin_option_affects_simulation() {
     let sim_default = Simulation::new(
         vec![SimulationCommand::Op],
         vec![],
-        elements.clone(),
+        Elements::from_elements(&elements),
         variables.clone(),
         vec![],
         HashMap::new(),
@@ -219,7 +220,7 @@ fn test_gmin_option_affects_simulation() {
     let sim_explicit = Simulation::new(
         vec![SimulationCommand::Op],
         vec![SimulationOption::GMin(1e-12)],
-        elements,
+        Elements::from_elements(&elements),
         variables,
         vec![],
         HashMap::new(),
@@ -295,7 +296,7 @@ fn test_rshunt_option_affects_simulation() {
     let sim_default = Simulation::new(
         vec![SimulationCommand::Op],
         vec![],
-        elements.clone(),
+        Elements::from_elements(&elements),
         variables.clone(),
         vec![],
         HashMap::new(),
@@ -310,7 +311,7 @@ fn test_rshunt_option_affects_simulation() {
         vec![SimulationCommand::Op],
         // 1MΩ instead of 1e15Ω
         vec![SimulationOption::RShunt(1e6)],
-        elements,
+        Elements::from_elements(&elements),
         variables,
         vec![],
         HashMap::new(),
@@ -401,7 +402,7 @@ fn test_integration_method_option_affects_simulation() {
         vec![SimulationOption::IntegrationMethod(
             IntegrationMethodEnum::BackwardEuler,
         )],
-        elements.clone(),
+        Elements::from_elements(&elements),
         variables.clone(),
         vec![],
         HashMap::new(),
@@ -417,7 +418,7 @@ fn test_integration_method_option_affects_simulation() {
         vec![SimulationOption::IntegrationMethod(
             IntegrationMethodEnum::GearBdf { order: 2 },
         )],
-        elements,
+        Elements::from_elements(&elements),
         variables,
         vec![],
         HashMap::new(),
@@ -500,7 +501,7 @@ fn test_settings_integration_returns_default_backward_euler() {
         vec![SimulationCommand::Op],
         // No integration method specified
         vec![],
-        elements,
+        Elements::from_elements(&elements),
         variables,
         vec![],
         HashMap::new(),
@@ -529,7 +530,7 @@ fn test_settings_integration_returns_default_backward_euler() {
         vec![SimulationCommand::Tran(0.0001, 0.001)],
         // Default should be BackwardEuler
         vec![],
-        vec![
+        Elements::from_elements(&[
             Element::VSourceStep(v_step),
             resistor,
             Element::Capacitor(CapacitorBundle::new(
@@ -538,7 +539,7 @@ fn test_settings_integration_returns_default_backward_euler() {
                 None,
                 0.000_001,
             )),
-        ],
+        ]),
         vec![branch_1, node_1],
         vec![],
         HashMap::new(),
@@ -613,7 +614,7 @@ fn test_settings_integration_returns_explicit_gear_bdf() {
         vec![SimulationOption::IntegrationMethod(
             IntegrationMethodEnum::GearBdf { order: 2 },
         )],
-        elements,
+        Elements::from_elements(&elements),
         variables,
         vec![],
         HashMap::new(),
@@ -683,7 +684,7 @@ fn test_settings_gmin_returns_default_value() {
         vec![SimulationCommand::Op],
         // No GMin specified - should use default
         vec![],
-        elements,
+        Elements::from_elements(&elements),
         variables,
         vec![],
         HashMap::new(),
@@ -765,7 +766,7 @@ fn test_settings_gmin_returns_explicit_value() {
     let sim = Simulation::new(
         vec![SimulationCommand::Op],
         vec![SimulationOption::GMin(explicit_gmin)],
-        elements,
+        Elements::from_elements(&elements),
         variables,
         vec![],
         HashMap::new(),
@@ -847,7 +848,7 @@ fn test_settings_rshunt_returns_default_value() {
         vec![SimulationCommand::Op],
         // No RShunt specified - should use default
         vec![],
-        elements,
+        Elements::from_elements(&elements),
         variables,
         vec![],
         HashMap::new(),
@@ -927,7 +928,7 @@ fn test_settings_rshunt_returns_explicit_value() {
     let sim = Simulation::new(
         vec![SimulationCommand::Op],
         vec![SimulationOption::RShunt(explicit_rshunt)],
-        elements,
+        Elements::from_elements(&elements),
         variables,
         vec![],
         HashMap::new(),
@@ -1007,7 +1008,7 @@ fn test_settings_integration_default_backward_euler() {
         vec![SimulationCommand::Tran(1e-4, 5e-4)],
         // No integration method - must use default BackwardEuler
         vec![],
-        elements,
+        Elements::from_elements(&elements),
         variables,
         vec![],
         HashMap::new(),
@@ -1087,7 +1088,7 @@ fn test_settings_integration_explicit_gear_bdf_order_3() {
         vec![SimulationOption::IntegrationMethod(
             IntegrationMethodEnum::GearBdf { order: 3 },
         )],
-        elements,
+        Elements::from_elements(&elements),
         variables,
         vec![],
         HashMap::new(),
@@ -1157,7 +1158,7 @@ fn test_settings_gmin_default_value_affects_simulation() {
         vec![SimulationCommand::Op],
         // No GMin - must use default 1e-12
         vec![],
-        elements,
+        Elements::from_elements(&elements),
         variables,
         vec![],
         HashMap::new(),
@@ -1234,7 +1235,7 @@ fn test_settings_gmin_explicit_value_affects_simulation() {
     let sim = Simulation::new(
         vec![SimulationCommand::Op],
         vec![SimulationOption::GMin(explicit_gmin)],
-        elements,
+        Elements::from_elements(&elements),
         variables,
         vec![],
         HashMap::new(),
@@ -1312,7 +1313,7 @@ fn test_settings_rshunt_default_value_affects_simulation() {
         vec![SimulationCommand::Op],
         // No RShunt - must use default 1e9
         vec![],
-        elements,
+        Elements::from_elements(&elements),
         variables,
         vec![],
         HashMap::new(),
@@ -1381,7 +1382,7 @@ fn test_settings_rshunt_explicit_value_affects_simulation() {
     let sim = Simulation::new(
         vec![SimulationCommand::Op],
         vec![SimulationOption::RShunt(explicit_rshunt)],
-        elements,
+        Elements::from_elements(&elements),
         variables,
         vec![],
         HashMap::new(),
@@ -1612,7 +1613,7 @@ fn test_temp_option_changes_diode_solution() {
         let sim = Simulation::new(
             vec![SimulationCommand::Op],
             options,
-            elements,
+            Elements::from_elements(&elements),
             vec![branch, source_node, diode_node],
             vec![],
             HashMap::new(),

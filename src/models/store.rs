@@ -1232,7 +1232,7 @@ pub struct VSourceFamily {
     /// The branch current variable per source (always present).
     pub(crate) branch: Vec<NodeRef>,
     /// `(node0, node1)` per source.
-    nodes: Vec<[NodeRef; 2]>,
+    pub(crate) nodes: Vec<[NodeRef; 2]>,
     /// Source value per source - mutable: the DC sweep writes it.
     values: Vec<Numeric>,
     /// Element names (cold metadata).
@@ -1345,9 +1345,9 @@ impl VSourceFamily {
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct ISourceFamily {
     /// `(node0, node1)` per source.
-    nodes: Vec<[NodeRef; 2]>,
+    pub(crate) nodes: Vec<[NodeRef; 2]>,
     /// Source value in amperes per source.
-    values: Vec<Numeric>,
+    pub(crate) values: Vec<Numeric>,
     /// Element names (cold metadata).
     pub(crate) names: Vec<Arc<str>>,
 }
@@ -2875,55 +2875,35 @@ impl Elements {
     ];
 }
 
-/// Test-only snapshot of the store's resolved model options - the
-/// store-vs-bundle equivalence tests (slice 1 of the AoS -> SoA producer
-/// migration) compare it against the bundles' resolved options.
-#[cfg(test)]
-pub struct ResolvedOptions {
-    pub diodes: Vec<DiodeOptions>,
-    pub bjt0: Vec<Bjt0Options>,
-    pub jfet_options: Vec<JfetOptions>,
-    pub jfet_channels: Vec<ChannelType>,
-    pub mos0: Vec<Mos0Options>,
-    pub sw: Vec<SwitchOptions>,
-    pub csw: Vec<SwitchOptions>,
-}
-
-#[cfg(test)]
-impl Elements {
-    /// Snapshots the resolved model options of every model-carrying family.
-    pub(crate) fn resolved_options(&self) -> ResolvedOptions {
-        ResolvedOptions {
-            diodes: self.diodes.options.clone(),
-            bjt0: self.bjt0s.options.clone(),
-            jfet_options: self.jfets.options.clone(),
-            jfet_channels: self.jfets.channels.clone(),
-            mos0: self.mosfets.options.clone(),
-            sw: self.sws.options.clone(),
-            csw: self.csws.options.clone(),
-        }
-    }
-}
-
 /// Test-only snapshot of the store's setup-resolved stamp data - the
-/// store-vs-bundle equivalence test for the coupled-inductor and
-/// switch-control-branch setup compares it against the bundles.
+/// mutual-inductance resolution the regression tests pin.
 #[cfg(test)]
 pub struct SetupSnapshot {
     /// K elements: `(nodes, (l1, l2, mutual))` per element, with the node
     /// references flattened to variable indices (`None` = ground).
     pub coupled: Vec<([Option<usize>; 4], [Numeric; 3])>,
-    /// Whether each inductor is owned by a coupling.
-    pub inductor_coupled: Vec<bool>,
-    /// The resolved control branch per current-controlled switch.
-    pub csw_control: Vec<Option<usize>>,
 }
 
 #[cfg(test)]
 impl Elements {
+    /// Test-only: build a store from a parsed element slice - the
+    /// mechanical twin of the frontend push loop. This is NOT the deleted
+    /// production adapter (the frontends push at creation since slice 4);
+    /// it exists so the tests that construct circuits from bundles keep a
+    /// one-line store build.
+    pub(crate) fn from_elements(elements: &[Element]) -> Self {
+        let mut store = Self::default();
+        elements
+            .iter()
+            .for_each(|element| store.push_element(element));
+        store
+    }
+}
+
+impl Elements {
     /// The names of every device in the store, in family-field order - the
-    /// store-side twin of the `Vec<Element>` name walk (slice 4 test
-    /// migration: the fixture sweeps assert every element carries a name).
+    /// store-side twin of the element name walk (the frontend name
+    /// validation and the fixture sweeps read it).
     pub(crate) fn all_names(&self) -> impl Iterator<Item = &Arc<str>> {
         self.resistors
             .names
@@ -2955,8 +2935,9 @@ impl Elements {
             .chain(self.integrators.names.iter())
     }
 
-    /// Snapshots the setup-resolved data of the coupled and switch
-    /// families (variable-index form, for the bundle comparison).
+    /// Snapshots the setup-resolved K-element data (variable-index form) -
+    /// the mutual-inductance resolution the regression tests pin.
+    #[cfg(test)]
     pub(crate) fn setup_snapshot(&self) -> SetupSnapshot {
         SetupSnapshot {
             coupled: self
@@ -2965,13 +2946,6 @@ impl Elements {
                 .iter()
                 .zip(&self.coupled_inductors.inductances)
                 .map(|(nodes, inductances)| (nodes.map(node_index), *inductances))
-                .collect(),
-            inductor_coupled: self.inductors.coupled.clone(),
-            csw_control: self
-                .csws
-                .nodes
-                .iter()
-                .map(|nodes| node_index(nodes[2]))
                 .collect(),
         }
     }

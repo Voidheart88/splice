@@ -1,5 +1,6 @@
 //! Operating point analysis and top-level simulator tests
 
+use crate::models::Elements;
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -51,7 +52,7 @@ fn init_sim_rsparse() {
     let sim = Simulation::new(
         commands,
         options,
-        elements,
+        Elements::from_elements(&elements),
         variables,
         vec![],
         HashMap::new(),
@@ -139,7 +140,7 @@ fn init_sim_faer() {
     let sim = Simulation::new(
         commands,
         options,
-        elements,
+        Elements::from_elements(&elements),
         variables,
         vec![],
         HashMap::new(),
@@ -226,7 +227,7 @@ fn init_sim_nalgebra() {
     let sim = Simulation::new(
         commands,
         options,
-        elements,
+        Elements::from_elements(&elements),
         variables,
         vec![],
         HashMap::new(),
@@ -315,7 +316,7 @@ fn test_vsource_sin_op() {
     let sim = Simulation::new(
         commands,
         options,
-        elements,
+        Elements::from_elements(&elements),
         variables,
         vec![],
         HashMap::new(),
@@ -417,7 +418,7 @@ fn test_linear_circuit_without_nonlinear_elements() {
     let sim = Simulation::new(
         vec![SimulationCommand::Op],
         vec![],
-        elements,
+        Elements::from_elements(&elements),
         variables,
         vec![],
         HashMap::new(),
@@ -504,7 +505,7 @@ fn test_initial_guess_diode_circuit() {
     let sim = Simulation::new(
         vec![SimulationCommand::Op],
         vec![],
-        elements,
+        Elements::from_elements(&elements),
         variables,
         vec![],
         HashMap::new(),
@@ -577,7 +578,7 @@ fn test_convergence_detection() {
     let sim = Simulation::new(
         vec![SimulationCommand::Op],
         vec![],
-        elements,
+        Elements::from_elements(&elements),
         variables,
         vec![],
         HashMap::new(),
@@ -649,7 +650,7 @@ fn test_find_op_linear_circuit_takes_direct_solve_path() {
     let sim = Simulation::new(
         vec![SimulationCommand::Op],
         vec![],
-        elements,
+        Elements::from_elements(&elements),
         variables,
         vec![],
         HashMap::new(),
@@ -738,7 +739,7 @@ fn test_find_op_nonlinear_circuit_takes_newton_path() {
     let sim = Simulation::new(
         vec![SimulationCommand::Op],
         vec![],
-        elements,
+        Elements::from_elements(&elements),
         variables,
         vec![],
         HashMap::new(),
@@ -811,7 +812,7 @@ fn test_has_nonlinear_elements_detection() {
     let linear_sim = Simulation::new(
         vec![SimulationCommand::Op],
         vec![],
-        vec![vsource, resistor],
+        Elements::from_elements(&[vsource, resistor]),
         vec![branch_1, node_1],
         vec![],
         HashMap::new(),
@@ -851,7 +852,7 @@ fn test_has_nonlinear_elements_detection() {
     let nonlinear_sim = Simulation::new(
         vec![SimulationCommand::Op],
         vec![],
-        vec![vsource2, diode],
+        Elements::from_elements(&[vsource2, diode]),
         vec![branch_2, node_2],
         vec![],
         HashMap::new(),
@@ -940,7 +941,7 @@ fn test_has_converged_correctly_detects() {
             SimulationOption::AbsTol(1e-6),
             SimulationOption::RelTol(0.0),
         ],
-        elements,
+        Elements::from_elements(&elements),
         variables,
         vec![],
         HashMap::new(),

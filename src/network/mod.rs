@@ -11,6 +11,7 @@ use log::{error, info};
 
 use crate::frontends::FrontendError;
 use crate::frontends::serde::{ProcessSerdeElement, SerdeCircuit};
+use crate::models::Elements;
 use crate::prelude::*;
 use crate::solver::{
     FaerSolver, FaerSparseSolver, NalgebraSolver, RSparseSolver, SolverSelector, SpliceKluSolver,
@@ -125,11 +126,13 @@ impl TryFrom<SerdeCircuit> for Simulation {
         let mut variables: Vec<Variable> = Vec::new();
         let mut var_map: HashMap<Arc<str>, usize> = HashMap::new();
 
-        let elements: Vec<Element> = circuit
-            .elements
-            .iter()
-            .map(|element| element.process(&mut variables, &mut var_map))
-            .collect();
+        // The frontend builds the store as it processes (slice 4: no
+        // intermediate `Vec<Element>`).
+        let mut store = Elements::default();
+        circuit.elements.iter().for_each(|element| {
+            let processed = element.process(&mut variables, &mut var_map);
+            store.push_element(&processed);
+        });
 
         let commands = circuit.simulations.into_iter().map(Into::into).collect();
         let options = circuit
@@ -141,7 +144,7 @@ impl TryFrom<SerdeCircuit> for Simulation {
         Ok(Self::new(
             commands,
             options,
-            elements,
+            store,
             variables,
             vec![],
             HashMap::new(),

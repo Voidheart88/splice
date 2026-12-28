@@ -36,6 +36,7 @@ use pest_derive::Parser;
 
 use super::{Frontend, FrontendError, Simulation, validate_unique_elements};
 use crate::frontends::{CapacitorBundle, Element, InductorBundle, ResistorBundle};
+use crate::models::Elements;
 use crate::models::bjt::{Bjt0Bundle, Bjt0Options, TransistorType};
 use crate::models::controlled_sources::{
     CCCSBundle, CCCSOptions, CCVSBundle, CCVSOptions, VCCSBundle, VCCSOptions, VCVSBundle,
@@ -60,10 +61,10 @@ mod tests;
 use types::*;
 
 /// Elements and variables produced by processing a set of components.
-type ProcessedComponents = (Vec<Element>, Vec<Variable>);
+type ProcessedComponents = (Elements, Vec<Variable>);
 
 /// Accumulated element/variable state while processing components.
-type ComponentState = (Vec<Element>, Vec<Variable>, HashMap<Arc<str>, usize>, usize);
+type ComponentState = (Elements, Vec<Variable>, HashMap<Arc<str>, usize>, usize);
 
 /// Represents a `KiCad` component instance
 
@@ -149,7 +150,7 @@ impl KicadFrontend {
         schematic: &KicadSchematic,
         net_map: &HashMap<String, String>,
     ) -> Result<ProcessedComponents, FrontendError> {
-        let initial = (Vec::new(), Vec::new(), HashMap::new(), 0usize);
+        let initial = (Elements::default(), Vec::new(), HashMap::new(), 0usize);
         schematic
             .components
             .iter()

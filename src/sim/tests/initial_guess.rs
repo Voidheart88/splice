@@ -51,7 +51,7 @@ fn test_generate_initial_guess_vsource() {
     let sim = Simulation::new(
         vec![SimulationCommand::Op],
         vec![],
-        elements,
+        Elements::from_elements(&elements),
         variables,
         vec![],
         HashMap::new(),
@@ -132,7 +132,7 @@ fn test_generate_initial_guess_diode() {
     let sim = Simulation::new(
         vec![SimulationCommand::Op],
         vec![],
-        elements,
+        Elements::from_elements(&elements),
         variables,
         vec![],
         HashMap::new(),
@@ -195,7 +195,7 @@ fn test_generate_initial_guess_bjt() {
     let sim = Simulation::new(
         vec![SimulationCommand::Op],
         vec![],
-        elements,
+        Elements::from_elements(&elements),
         variables,
         vec![],
         HashMap::new(),

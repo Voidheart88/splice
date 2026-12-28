@@ -1,5 +1,6 @@
 //! Transient analysis, timestep control and reactive element tests
 
+use crate::models::Elements;
 use std::sync::Arc;
 
 use super::*;
@@ -68,7 +69,7 @@ fn run_sim_tran() {
     let sim = Simulation::new(
         commands,
         options,
-        elements,
+        Elements::from_elements(&elements),
         variables,
         vec![],
         HashMap::new(),
@@ -148,7 +149,7 @@ fn test_vsource_sin_tran() {
     let sim = Simulation::new(
         commands,
         options,
-        elements,
+        Elements::from_elements(&elements),
         variables,
         vec![],
         HashMap::new(),
@@ -284,7 +285,7 @@ fn test_rc_sinusoidal_tran() {
     let sim = Simulation::new(
         commands,
         options,
-        elements,
+        Elements::from_elements(&elements),
         variables,
         vec![],
         HashMap::new(),
@@ -459,7 +460,7 @@ fn test_rc_constant_tran() {
     let sim = Simulation::new(
         commands,
         options,
-        elements,
+        Elements::from_elements(&elements),
         variables,
         vec![],
         HashMap::new(),
@@ -565,7 +566,7 @@ fn test_rc_step_response() {
     let sim = Simulation::new(
         commands,
         options,
-        elements,
+        Elements::from_elements(&elements),
         variables,
         vec![],
         HashMap::new(),
@@ -708,7 +709,7 @@ fn test_rc_bdf_transient() {
     let sim = Simulation::new(
         commands,
         options,
-        elements,
+        Elements::from_elements(&elements),
         variables,
         vec![],
         HashMap::new(),
@@ -801,7 +802,7 @@ fn test_inductor_current_voltage_calculation() {
     let sim = Simulation::new(
         vec![SimulationCommand::Op],
         vec![],
-        elements,
+        Elements::from_elements(&elements),
         variables,
         vec![],
         HashMap::new(),
@@ -931,7 +932,7 @@ fn test_capacitor_voltage_update() {
     let sim = Simulation::new(
         vec![SimulationCommand::Tran(0.0001, 0.005)],
         vec![],
-        elements,
+        Elements::from_elements(&elements),
         variables,
         vec![],
         HashMap::new(),
@@ -1018,7 +1019,7 @@ fn test_timestep_adjustment() {
         // Small timestep
         vec![SimulationCommand::Tran(0.00001, 0.005)],
         vec![],
-        elements,
+        Elements::from_elements(&elements),
         variables,
         vec![],
         HashMap::new(),
@@ -1098,7 +1099,7 @@ fn test_adjust_timestep_increases_on_fast_convergence() {
     let sim = Simulation::new(
         vec![SimulationCommand::Op],
         vec![],
-        elements,
+        Elements::from_elements(&elements),
         variables,
         vec![],
         HashMap::new(),
@@ -1175,7 +1176,7 @@ fn test_adjust_timestep_decreases_on_slow_convergence() {
     let sim = Simulation::new(
         vec![SimulationCommand::Op],
         vec![],
-        elements,
+        Elements::from_elements(&elements),
         variables,
         vec![],
         HashMap::new(),
@@ -1251,7 +1252,7 @@ fn test_adjust_timestep_clamped_to_minimum() {
     let sim = Simulation::new(
         vec![SimulationCommand::Op],
         vec![],
-        elements,
+        Elements::from_elements(&elements),
         variables,
         vec![],
         HashMap::new(),
@@ -1319,7 +1320,7 @@ fn test_adjust_timestep_clamped_to_maximum() {
     let sim = Simulation::new(
         vec![SimulationCommand::Op],
         vec![],
-        elements,
+        Elements::from_elements(&elements),
         variables,
         vec![],
         HashMap::new(),
@@ -1426,7 +1427,7 @@ fn test_update_capacitor_voltages_stores() {
     let sim = Simulation::new(
         vec![SimulationCommand::Op],
         vec![],
-        elements,
+        Elements::from_elements(&elements),
         variables,
         vec![],
         HashMap::new(),
@@ -1504,7 +1505,7 @@ fn test_update_inductor_currents_stores() {
     let sim = Simulation::new(
         vec![SimulationCommand::Op],
         vec![],
-        elements,
+        Elements::from_elements(&elements),
         variables,
         vec![],
         HashMap::new(),
@@ -1606,7 +1607,7 @@ fn test_tox_gate_capacitance_sets_the_transient_time_constant() {
     let sim = Simulation::new(
         commands,
         options,
-        vec![vsource, resistor, mos],
+        Elements::from_elements(&[vsource, resistor, mos]),
         vec![node_in, node_g, node_d, branch],
         vec![],
         HashMap::new(),

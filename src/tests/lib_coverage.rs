@@ -6,6 +6,7 @@
 use std::collections::HashMap;
 
 use crate::frontends::create_simulation_from_spice;
+use crate::models::Elements;
 use crate::sim::PreparedSimulation;
 use crate::sim::simulation_result::Sim;
 use crate::solver::FaerSolver;
@@ -92,7 +93,7 @@ fn test_run_sim_for_benchmark_with_bjt1_ac() {
             ACMode::Dec,
         ))],
         vec![],
-        vec![Element::Bjt1(bjt1)],
+        Elements::from_elements(&[Element::Bjt1(bjt1)]),
         vec![
             Variable::new(Arc::from("C"), Unit::Volt, 0),
             Variable::new(Arc::from("B"), Unit::Volt, 1),
@@ -240,7 +241,7 @@ fn test_run_sim_with_results_with_bjt1_ac() {
             ACMode::Dec,
         ))],
         vec![],
-        vec![Element::Bjt1(bjt1)],
+        Elements::from_elements(&[Element::Bjt1(bjt1)]),
         vec![
             Variable::new(Arc::from("C"), Unit::Volt, 0),
             Variable::new(Arc::from("B"), Unit::Volt, 1),

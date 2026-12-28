@@ -724,26 +724,6 @@ impl Element {
         }
     }
 
-    /// Returns the frequency-dependent AC triples of one sweep point.
-    /// Test-only: see [`Self::get_ac_constant_triples`].
-    #[cfg(test)]
-    pub(crate) fn get_ac_reactive_triples(
-        &self,
-        freq: Numeric,
-    ) -> Option<Triples<ComplexNumeric, 16>> {
-        match self {
-            Self::Capacitor(cap) => Some(triples_to_16(cap.ac_triples(freq))),
-            Self::Inductor(ind) => Some(triples_to_16(ind.ac_triples(freq))),
-            Self::CoupledInductors(coupled) => Some(coupled.get_ac_triples(freq)),
-            Self::Integrator(ele) => Some(triples_to_16(ele.ac_triples(freq))),
-            Self::Diode(diode) => Some(triples_to_16(diode.ac_susceptance_triples(freq))),
-            Self::Jfet0(jfet) => Some(jfet.ac_reactive_triples(freq)),
-            Self::Mos0(mos) => Some(mos.ac_reactive_triples(freq)),
-            Self::Bjt0(bjt) => Some(bjt.ac_reactive_triples(freq)),
-            _ => None,
-        }
-    }
-
     /// Returns the name of the element.
     pub(crate) fn name(&self) -> Arc<str> {
         element_dispatch!(

@@ -4,6 +4,7 @@ use std::sync::Arc;
 
 use crate::frontends::frontend_utils::validate_unique_elements;
 use crate::models::Element;
+use crate::models::Elements;
 use crate::models::resistor::ResistorBundle;
 
 /// Test validate_unique_elements with unique elements
@@ -26,7 +27,7 @@ fn test_validate_unique_elements() {
 
     // When: validate_unique_elements() is called
     // Then: it should return Ok
-    assert!(validate_unique_elements(&elements).is_ok());
+    assert!(validate_unique_elements(&Elements::from_elements(&elements)).is_ok());
 }
 
 /// Test validate_unique_elements with duplicate elements
@@ -54,5 +55,5 @@ fn test_validate_duplicate_elements() {
 
     // When: validate_unique_elements() is called
     // Then: it should return Err
-    assert!(validate_unique_elements(&elements).is_err());
+    assert!(validate_unique_elements(&Elements::from_elements(&elements)).is_err());
 }

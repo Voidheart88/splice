@@ -1340,6 +1340,63 @@ harness and rd-ladder timing carry into the 4b-5 checkpoint.
 view role, and the remaining oracle tests (models/store, pattern
 completeness) are rewritten store-side.
 
+### Phase 2, slice 4b-5 - the frontends build the store directly; `Vec<Element>` is deleted (2026-12-28)
+
+The deletion slice lands: no production path stores or walks a
+`Vec<Element>` anymore.
+
+**Producers.** `Simulation` holds the store only - the `elements` field
+is gone and `Simulation::new` takes the built store. Every frontend
+pushes its elements into the store as it creates them: the SPICE parser's
+`SpiceState` accumulates the store (the `process_element` chokepoint and
+the subcircuit instantiation push into it; name validation reads the
+store's names), the serde frontend and the network `TryFrom` build the
+store while processing the wire elements, the KiCad accumulator carries
+the store through the component fold, and `Schematic::add_element`
+resolves the node names, pushes into the store and keeps no element
+vector. `validate_unique_elements` takes the store; `Elements::all_names`
+graduates from cfg(test) to back it.
+
+**Test sites.** ~75 `Simulation::new` call sites migrated to the store
+signature (a cfg(test) `Elements::from_elements` builder keeps the
+bundle-constructing tests one-liners); the 25 `spice_pest_tests`
+destructuring/whole-bundle comparisons became store-family assertions
+(nodes via a 1-based `node_at` helper); the frontend-utils, KiCad
+process-unit, pipeline, lib-coverage and preparation helpers follow.
+
+**The oracle set retires.** The 28 `models/tests/store.rs` equivalence
+oracles (26 stamp comparisons + model-resolution + coupled/switch setup)
+and the 4 `pattern_completeness` tests compared the store against the
+AoS bundles - their oracle side died with the `Vec<Element>`. Coverage
+moves to what remains: the end-to-end suite (vendor references, netlist
+corpus, sim suites) solves real decks through the store's stamp paths;
+the family-assignment collection test reads the frontend-built store
+directly; `regression.rs` pins the setup snapshots. The durable
+store-direct stamp-value pins and the family-level pattern-completeness
+test are tracked as follow-ups (open items) - the 4b-6 mutation batches
+will show whether they are needed to hold >= 80%.
+
+**`Element`'s role.** The enum survives as the construction type (the
+public `Schematic::add_element` API + the convenience constructors) with
+read-only accessors (`name()`, `value()`, `model_kind()` per D-S3-1) -
+it is no longer stored, evaluated or mutated by any production path. The
+literal D1 deck-order projection (`Elements -> Vec<Element>` view) is a
+follow-up: the pattern deck skips the current-source families and the
+projection needs ~26 bundle reconstructions; it is only worth building
+if tooling needs variant-matched store access (open items). `resolve_variables`
+stays for the same reason - the API construction path resolves node
+names through it.
+
+Measured: `cargo test --lib` **1235 passed / 0 failed** (11 ignored -
+the 32 retired oracle tests account for the drop from 1267),
+`cargo clippy --all-targets --all-features -D warnings
+-D clippy::nursery` clean, `python scripts/ci.py src` **0 findings**.
+The production frontend paths changed, so the release gates re-run at
+this checkpoint: vendor references, corpus harness and rd-ladder timing.
+
+**Next**: slice 4c/4d - the mutation-tier batches for the touched
+modules (>= 80%), the version cut to v0.10.0 and the full release gate.
+
 ## Phases
 
 ### Phase 0 - Baseline and sizing - DONE (2026-12-27)
@@ -1402,3 +1459,27 @@ benchmark set - or a documented rejection with numbers in this note.
 ## Open items
 
 - Phase 0 start: **awaits user go** (D6/D7 are ready to execute).
+- **Store-direct stamp-value pins** (slice 4 follow-up): the retired
+  `models/tests/store.rs` oracles pinned the store's stamp functions
+  against the bundle path; the durable replacement pins the store's
+  constant/nonlinear/time-variant stamp values directly (dispatch-style,
+  no bundle oracle). The 4b-6 mutation batches decide the priority -
+  add pins wherever a surviving mutant needs one.
+- **Family-level pattern-completeness test** (slice 4 follow-up): the
+  retired `pattern_completeness.rs` tested the bundle `get_stamp_indices`
+  declarations; the store-side invariant ("every position a family
+  stamps is declared in `stamp_patterns`") deserves the same guard at
+  family level. Today the in-range sweeps (kicad fixtures, netlist
+  corpus) + the end-to-end references cover it reactively.
+- **Deck-order `Element` view projection** (D1 follow-up): `Elements`
+  could project a deck-order `Vec<Element>` view for tests/tooling; the
+  pattern deck skips the current-source families and the projection
+  needs ~26 bundle reconstructions. Build it only if a consumer needs
+  variant-matched store access. `resolve_variables` (api.rs) and the
+  bundle construction path retire with it.
+- **Bundle dispatch cleanup** (slice 4b-6): the cfg(test) AoS dispatch
+  helpers (`get_constant_triples`, `get_time_variant_*`,
+  `get_nonlinear_stamps`, `Stamps`, `triples_to_16`, `pairs2_to_4`,
+  `MAX_STAMP_*`, `is_vsource_with_name`, `get_vsource_value`, the
+  bundle `triples()`/`pairs()`/`get_ac_*` methods) + `dispatch_coverage.rs`
+  retire once the store-direct pins above land.
