@@ -1709,91 +1709,97 @@ impl Elements {
             .for_each(|options| diode_apply_temperature(options, temp));
     }
 
+    /// Appends one parsed element to its family - the producer-facing entry
+    /// point of the store (frontends push elements as they parse them).
+    pub fn push_element(&mut self, element: &Element) {
+        if let Element::Resistor(resistor) = element {
+            self.resistors.push(resistor);
+        }
+        if let Element::Diode(diode) = element {
+            self.diodes.push(diode);
+        }
+        if let Element::Mos0(mosfet) = element {
+            self.mosfets.push(mosfet);
+        }
+        if let Element::Bjt0(bjt) = element {
+            self.bjt0s.push(bjt);
+        }
+        if let Element::Bjt1(bjt) = element {
+            self.bjt1s.push(bjt);
+        }
+        if let Element::Jfet0(jfet) = element {
+            self.jfets.push(jfet);
+        }
+        if let Element::Sw(sw) = element {
+            self.sws.push(sw);
+        }
+        if let Element::Csw(csw) = element {
+            self.csws.push(csw);
+        }
+        if let Element::VSourceSin(source) = element {
+            self.vsource_sins.push(source);
+        }
+        if let Element::VSourceStep(source) = element {
+            self.vsource_steps.push(source);
+        }
+        if let Element::VSourcePulse(source) = element {
+            self.vsource_pulses.push(source);
+        }
+        if let Element::VSource(source) = element {
+            self.vsources.push(source);
+        }
+        if let Element::ISource(source) = element {
+            self.isources.push(source);
+        }
+        if let Element::ISourceSin(source) = element {
+            self.isource_sins.push(source);
+        }
+        if let Element::ISourceStep(source) = element {
+            self.isource_steps.push(source);
+        }
+        if let Element::ISourcePulse(source) = element {
+            self.isource_pulses.push(source);
+        }
+        if let Element::Gain(block) = element {
+            self.gains.push(block);
+        }
+        if let Element::Summer(block) = element {
+            self.summers.push(block);
+        }
+        if let Element::VCVS(source) = element {
+            self.vcvss.push(source);
+        }
+        if let Element::VCCS(source) = element {
+            self.vccss.push(source);
+        }
+        if let Element::CCCS(source) = element {
+            self.cccss.push(source);
+        }
+        if let Element::CCVS(source) = element {
+            self.ccvss.push(source);
+        }
+        if let Element::Capacitor(capacitor) = element {
+            self.capacitors.push(capacitor);
+        }
+        if let Element::Inductor(inductor) = element {
+            self.inductors.push(inductor);
+        }
+        if let Element::CoupledInductors(coupled) = element {
+            self.coupled_inductors.push(coupled);
+        }
+        if let Element::Integrator(integrator) = element {
+            self.integrators.push(integrator);
+        }
+    }
+
     /// Collects the migrated families from the parsed elements (adapter
     /// era: `Vec<Element>` stays the source of truth for every non-migrated
     /// path).
     pub(crate) fn from_elements(elements: &[Element]) -> Self {
         let mut store = Self::default();
-        elements.iter().for_each(|element| {
-            if let Element::Resistor(resistor) = element {
-                store.resistors.push(resistor);
-            }
-            if let Element::Diode(diode) = element {
-                store.diodes.push(diode);
-            }
-            if let Element::Mos0(mosfet) = element {
-                store.mosfets.push(mosfet);
-            }
-            if let Element::Bjt0(bjt) = element {
-                store.bjt0s.push(bjt);
-            }
-            if let Element::Bjt1(bjt) = element {
-                store.bjt1s.push(bjt);
-            }
-            if let Element::Jfet0(jfet) = element {
-                store.jfets.push(jfet);
-            }
-            if let Element::Sw(sw) = element {
-                store.sws.push(sw);
-            }
-            if let Element::Csw(csw) = element {
-                store.csws.push(csw);
-            }
-            if let Element::VSourceSin(source) = element {
-                store.vsource_sins.push(source);
-            }
-            if let Element::VSourceStep(source) = element {
-                store.vsource_steps.push(source);
-            }
-            if let Element::VSourcePulse(source) = element {
-                store.vsource_pulses.push(source);
-            }
-            if let Element::VSource(source) = element {
-                store.vsources.push(source);
-            }
-            if let Element::ISource(source) = element {
-                store.isources.push(source);
-            }
-            if let Element::ISourceSin(source) = element {
-                store.isource_sins.push(source);
-            }
-            if let Element::ISourceStep(source) = element {
-                store.isource_steps.push(source);
-            }
-            if let Element::ISourcePulse(source) = element {
-                store.isource_pulses.push(source);
-            }
-            if let Element::Gain(block) = element {
-                store.gains.push(block);
-            }
-            if let Element::Summer(block) = element {
-                store.summers.push(block);
-            }
-            if let Element::VCVS(source) = element {
-                store.vcvss.push(source);
-            }
-            if let Element::VCCS(source) = element {
-                store.vccss.push(source);
-            }
-            if let Element::CCCS(source) = element {
-                store.cccss.push(source);
-            }
-            if let Element::CCVS(source) = element {
-                store.ccvss.push(source);
-            }
-            if let Element::Capacitor(capacitor) = element {
-                store.capacitors.push(capacitor);
-            }
-            if let Element::Inductor(inductor) = element {
-                store.inductors.push(inductor);
-            }
-            if let Element::CoupledInductors(coupled) = element {
-                store.coupled_inductors.push(coupled);
-            }
-            if let Element::Integrator(integrator) = element {
-                store.integrators.push(integrator);
-            }
-        });
+        elements
+            .iter()
+            .for_each(|element| store.push_element(element));
         store
     }
 }
