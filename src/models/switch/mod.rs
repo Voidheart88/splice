@@ -116,29 +116,11 @@ impl SwBundle {
     /// Resolve model parameters from SPICE .model directive
     /// Supports both ngspice (VT/VH) and legacy (VON/VOFF) parameter names
     pub fn resolve_model(&mut self, model_registry: &HashMap<String, ModelParams>) {
-        if let Some(model_name) = &self.model_name
-            && let Some(model_params) = model_registry.get(model_name.as_ref())
-        {
-            if let Some(ron) = model_params.params.get("ron").copied() {
-                self.options.on_resistance = ron;
-            }
-            if let Some(roff) = model_params.params.get("roff").copied() {
-                self.options.off_resistance = roff;
-            }
-            // VT/VH (ngspice standard) takes precedence over VON/VOFF (legacy)
-            if let Some(von) = model_params.params.get("von").copied() {
-                self.options.vt = von;
-            }
-            if let Some(voff) = model_params.params.get("voff").copied() {
-                self.options.vh = voff.abs();
-            }
-            if let Some(vt) = model_params.params.get("vt").copied() {
-                self.options.vt = vt;
-            }
-            if let Some(vh) = model_params.params.get("vh").copied() {
-                self.options.vh = vh;
-            }
-        }
+        sw_resolve_model(
+            self.model_name.as_deref(),
+            model_registry,
+            &mut self.options,
+        );
     }
 }
 
@@ -208,41 +190,91 @@ impl CswBundle {
     /// Resolve model parameters from SPICE .model directive
     /// Supports both ngspice (VT/VH) and legacy (ION/IOFF) parameter names
     pub fn resolve_model(&mut self, model_registry: &HashMap<String, ModelParams>) {
-        if let Some(model_name) = &self.model_name
-            && let Some(model_params) = model_registry.get(model_name.as_ref())
-        {
-            if let Some(ron) = model_params.params.get("ron").copied() {
-                self.options.on_resistance = ron;
-            }
-            if let Some(roff) = model_params.params.get("roff").copied() {
-                self.options.off_resistance = roff;
-            }
-            // VT/VH (ngspice standard) takes precedence over ION/IOFF (legacy)
-            if let Some(ion) = model_params.params.get("ion").copied() {
-                self.options.vt = ion;
-            }
-            if let Some(ioff) = model_params.params.get("ioff").copied() {
-                self.options.vh = ioff.abs();
-            }
-            if let Some(vt) = model_params.params.get("vt").copied() {
-                self.options.vt = vt;
-            }
-            if let Some(vh) = model_params.params.get("vh").copied() {
-                self.options.vh = vh;
-            }
-            // IT/IH (ngspice CSW threshold/hysteresis current)
-            if let Some(it) = model_params.params.get("it").copied() {
-                self.options.vt = it;
-            }
-            if let Some(ih) = model_params.params.get("ih").copied() {
-                self.options.vh = ih.abs();
-            }
-        }
+        csw_resolve_model(
+            self.model_name.as_deref(),
+            model_registry,
+            &mut self.options,
+        );
     }
 
     /// Resolve the controlling voltage source branch to a variable index.
     pub const fn set_control_branch(&mut self, branch_idx: Option<usize>) {
         self.control_branch_idx = branch_idx;
+    }
+}
+
+/// Resolves model parameters from the registry (free function).
+///
+/// The established free-function pattern: the device store's setup path
+/// calls it per device, the bundle's `resolve_model` delegates to it.
+pub fn sw_resolve_model(
+    model_name: Option<&str>,
+    model_registry: &HashMap<String, ModelParams>,
+    options: &mut SwitchOptions,
+) {
+    if let Some(model_name) = model_name
+        && let Some(model_params) = model_registry.get(model_name)
+    {
+        if let Some(ron) = model_params.params.get("ron").copied() {
+            options.on_resistance = ron;
+        }
+        if let Some(roff) = model_params.params.get("roff").copied() {
+            options.off_resistance = roff;
+        }
+        // VT/VH (ngspice standard) takes precedence over VON/VOFF (legacy)
+        if let Some(von) = model_params.params.get("von").copied() {
+            options.vt = von;
+        }
+        if let Some(voff) = model_params.params.get("voff").copied() {
+            options.vh = voff.abs();
+        }
+        if let Some(vt) = model_params.params.get("vt").copied() {
+            options.vt = vt;
+        }
+        if let Some(vh) = model_params.params.get("vh").copied() {
+            options.vh = vh;
+        }
+    }
+}
+
+/// Resolves model parameters from the registry (free function).
+///
+/// The established free-function pattern: the device store's setup path
+/// calls it per device, the bundle's `resolve_model` delegates to it.
+pub fn csw_resolve_model(
+    model_name: Option<&str>,
+    model_registry: &HashMap<String, ModelParams>,
+    options: &mut SwitchOptions,
+) {
+    if let Some(model_name) = model_name
+        && let Some(model_params) = model_registry.get(model_name)
+    {
+        if let Some(ron) = model_params.params.get("ron").copied() {
+            options.on_resistance = ron;
+        }
+        if let Some(roff) = model_params.params.get("roff").copied() {
+            options.off_resistance = roff;
+        }
+        // VT/VH (ngspice standard) takes precedence over ION/IOFF (legacy)
+        if let Some(ion) = model_params.params.get("ion").copied() {
+            options.vt = ion;
+        }
+        if let Some(ioff) = model_params.params.get("ioff").copied() {
+            options.vh = ioff.abs();
+        }
+        if let Some(vt) = model_params.params.get("vt").copied() {
+            options.vt = vt;
+        }
+        if let Some(vh) = model_params.params.get("vh").copied() {
+            options.vh = vh;
+        }
+        // IT/IH (ngspice CSW threshold/hysteresis current)
+        if let Some(it) = model_params.params.get("it").copied() {
+            options.vt = it;
+        }
+        if let Some(ih) = model_params.params.get("ih").copied() {
+            options.vh = ih.abs();
+        }
     }
 }
 

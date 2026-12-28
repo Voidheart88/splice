@@ -334,135 +334,7 @@ impl Bjt0Bundle {
     /// If a model name is set and found in the registry, overrides BJT parameters.
     /// Called once during simulation setup, NOT inside `triples()` (performance critical path).
     pub fn resolve_model(&mut self, model_registry: &HashMap<String, ModelParams>) {
-        if let Some(model_name) = &self.model_name
-            && let Some(model_params) = model_registry.get(model_name.as_ref())
-        {
-            // Set transistor type from model type
-            if model_params.model_type == ModelType::Pnp {
-                self.value.transistor_type = TransistorType::Pnp;
-            } else {
-                self.value.transistor_type = TransistorType::Npn;
-            }
-
-            // Extract DC transport model parameters
-            if let Some(bf) = model_params.params.get("bf").copied() {
-                self.value.beta = bf;
-            }
-            if let Some(br) = model_params.params.get("br").copied() {
-                self.value.br = br;
-            }
-            if let Some(nf) = model_params.params.get("nf").copied() {
-                self.value.n = nf;
-            }
-            if let Some(nr) = model_params.params.get("nr").copied() {
-                self.value.nr = nr;
-            }
-            if let Some(vaf) = model_params.params.get("vaf").copied() {
-                self.value.early_voltage = vaf;
-            }
-            if let Some(var) = model_params.params.get("var").copied() {
-                self.value.var = var;
-            }
-            // Extract high-current parameters
-            if let Some(ikf) = model_params.params.get("ikf").copied() {
-                self.value.ikf = Some(ikf);
-            }
-            if let Some(ikr) = model_params.params.get("ikr").copied() {
-                self.value.ikr = Some(ikr);
-            }
-            // Extract ohmic resistances
-            if let Some(rb) = model_params.params.get("rb").copied() {
-                self.value.rb = Some(rb);
-            }
-            if let Some(rbm) = model_params.params.get("rbm").copied() {
-                self.value.rb = Some(rbm); // Use rbm as minimum rb
-            }
-            if let Some(re) = model_params.params.get("re").copied() {
-                self.value.re = Some(re);
-            }
-            if let Some(rc) = model_params.params.get("rc").copied() {
-                self.value.rc = Some(rc);
-            }
-            // Extract P1 leakage parameters
-            if let Some(ise) = model_params.params.get("ise").copied() {
-                self.value.ise = Some(ise);
-            }
-            if let Some(isc) = model_params.params.get("isc").copied() {
-                self.value.isc = Some(isc);
-            }
-            if let Some(ne) = model_params.params.get("ne").copied() {
-                self.value.ne = ne;
-            }
-            if let Some(nc) = model_params.params.get("nc").copied() {
-                self.value.nc = nc;
-            }
-            // Extract P1 junction capacitance parameters
-            if let Some(cje) = model_params.params.get("cje").copied() {
-                self.value.cje = Some(cje);
-            }
-            if let Some(cjc) = model_params.params.get("cjc").copied() {
-                self.value.cjc = Some(cjc);
-            }
-            if let Some(vje) = model_params.params.get("vje").copied() {
-                self.value.vje = vje;
-            }
-            if let Some(vjc) = model_params.params.get("vjc").copied() {
-                self.value.vjc = vjc;
-            }
-            if let Some(mje) = model_params.params.get("mje").copied() {
-                self.value.mje = mje;
-            }
-            if let Some(mjc) = model_params.params.get("mjc").copied() {
-                self.value.mjc = mjc;
-            }
-            // Extract transit time parameters
-            if let Some(tf) = model_params.params.get("tf").copied() {
-                self.value.tf = Some(tf);
-            }
-            if let Some(tr) = model_params.params.get("tr").copied() {
-                self.value.tr = Some(tr);
-            }
-            // Extract P2 temperature parameters
-            if let Some(xti) = model_params.params.get("xti").copied() {
-                self.value.xti = xti;
-            }
-            if let Some(eg) = model_params.params.get("eg").copied() {
-                self.value.eg = eg;
-            }
-            if let Some(tnom) = model_params.params.get("tnom").copied() {
-                self.value.tnom = tnom;
-            }
-            // Extract P2 bias-dependent transit time parameters
-            if let Some(xtf) = model_params.params.get("xtf").copied() {
-                self.value.xtf = Some(xtf);
-            }
-            if let Some(vtf) = model_params.params.get("vtf").copied() {
-                self.value.vtf = Some(vtf);
-            }
-            if let Some(itf) = model_params.params.get("itf").copied() {
-                self.value.itf = Some(itf);
-            }
-            if let Some(ptf) = model_params.params.get("ptf").copied() {
-                self.value.ptf = Some(ptf);
-            }
-            // Extract P2 noise parameters
-            if let Some(kf) = model_params.params.get("kf").copied() {
-                self.value.kf = Some(kf);
-            }
-            if let Some(af) = model_params.params.get("af").copied() {
-                self.value.af = Some(af);
-            }
-            // Extract P2 substrate capacitance parameters
-            if let Some(cjs) = model_params.params.get("cjs").copied() {
-                self.value.cjs = Some(cjs);
-            }
-            if let Some(mjs) = model_params.params.get("mjs").copied() {
-                self.value.mjs = mjs;
-            }
-            if let Some(vjs) = model_params.params.get("vjs").copied() {
-                self.value.vjs = vjs;
-            }
-        }
+        bjt0_resolve_model(self.model_name.as_deref(), model_registry, &mut self.value);
     }
 
     pub fn b_idx(&self) -> Option<usize> {
@@ -517,6 +389,146 @@ impl Bjt0Bundle {
 
             // No terminals connected
             (None, None, None) => None,
+        }
+    }
+}
+
+/// Resolves model parameters from the registry (free function).
+///
+/// The established free-function pattern: the device store's setup path
+/// calls it per device, the bundle's `resolve_model` delegates to it.
+pub fn bjt0_resolve_model(
+    model_name: Option<&str>,
+    model_registry: &HashMap<String, ModelParams>,
+    options: &mut Bjt0Options,
+) {
+    if let Some(model_name) = model_name
+        && let Some(model_params) = model_registry.get(model_name)
+    {
+        // Set transistor type from model type
+        if model_params.model_type == ModelType::Pnp {
+            options.transistor_type = TransistorType::Pnp;
+        } else {
+            options.transistor_type = TransistorType::Npn;
+        }
+
+        // Extract DC transport model parameters
+        if let Some(bf) = model_params.params.get("bf").copied() {
+            options.beta = bf;
+        }
+        if let Some(br) = model_params.params.get("br").copied() {
+            options.br = br;
+        }
+        if let Some(nf) = model_params.params.get("nf").copied() {
+            options.n = nf;
+        }
+        if let Some(nr) = model_params.params.get("nr").copied() {
+            options.nr = nr;
+        }
+        if let Some(vaf) = model_params.params.get("vaf").copied() {
+            options.early_voltage = vaf;
+        }
+        if let Some(var) = model_params.params.get("var").copied() {
+            options.var = var;
+        }
+        // Extract high-current parameters
+        if let Some(ikf) = model_params.params.get("ikf").copied() {
+            options.ikf = Some(ikf);
+        }
+        if let Some(ikr) = model_params.params.get("ikr").copied() {
+            options.ikr = Some(ikr);
+        }
+        // Extract ohmic resistances
+        if let Some(rb) = model_params.params.get("rb").copied() {
+            options.rb = Some(rb);
+        }
+        if let Some(rbm) = model_params.params.get("rbm").copied() {
+            options.rb = Some(rbm); // Use rbm as minimum rb
+        }
+        if let Some(re) = model_params.params.get("re").copied() {
+            options.re = Some(re);
+        }
+        if let Some(rc) = model_params.params.get("rc").copied() {
+            options.rc = Some(rc);
+        }
+        // Extract P1 leakage parameters
+        if let Some(ise) = model_params.params.get("ise").copied() {
+            options.ise = Some(ise);
+        }
+        if let Some(isc) = model_params.params.get("isc").copied() {
+            options.isc = Some(isc);
+        }
+        if let Some(ne) = model_params.params.get("ne").copied() {
+            options.ne = ne;
+        }
+        if let Some(nc) = model_params.params.get("nc").copied() {
+            options.nc = nc;
+        }
+        // Extract P1 junction capacitance parameters
+        if let Some(cje) = model_params.params.get("cje").copied() {
+            options.cje = Some(cje);
+        }
+        if let Some(cjc) = model_params.params.get("cjc").copied() {
+            options.cjc = Some(cjc);
+        }
+        if let Some(vje) = model_params.params.get("vje").copied() {
+            options.vje = vje;
+        }
+        if let Some(vjc) = model_params.params.get("vjc").copied() {
+            options.vjc = vjc;
+        }
+        if let Some(mje) = model_params.params.get("mje").copied() {
+            options.mje = mje;
+        }
+        if let Some(mjc) = model_params.params.get("mjc").copied() {
+            options.mjc = mjc;
+        }
+        // Extract transit time parameters
+        if let Some(tf) = model_params.params.get("tf").copied() {
+            options.tf = Some(tf);
+        }
+        if let Some(tr) = model_params.params.get("tr").copied() {
+            options.tr = Some(tr);
+        }
+        // Extract P2 temperature parameters
+        if let Some(xti) = model_params.params.get("xti").copied() {
+            options.xti = xti;
+        }
+        if let Some(eg) = model_params.params.get("eg").copied() {
+            options.eg = eg;
+        }
+        if let Some(tnom) = model_params.params.get("tnom").copied() {
+            options.tnom = tnom;
+        }
+        // Extract P2 bias-dependent transit time parameters
+        if let Some(xtf) = model_params.params.get("xtf").copied() {
+            options.xtf = Some(xtf);
+        }
+        if let Some(vtf) = model_params.params.get("vtf").copied() {
+            options.vtf = Some(vtf);
+        }
+        if let Some(itf) = model_params.params.get("itf").copied() {
+            options.itf = Some(itf);
+        }
+        if let Some(ptf) = model_params.params.get("ptf").copied() {
+            options.ptf = Some(ptf);
+        }
+        // Extract P2 noise parameters
+        if let Some(kf) = model_params.params.get("kf").copied() {
+            options.kf = Some(kf);
+        }
+        if let Some(af) = model_params.params.get("af").copied() {
+            options.af = Some(af);
+        }
+        // Extract P2 substrate capacitance parameters
+        if let Some(cjs) = model_params.params.get("cjs").copied() {
+            options.cjs = Some(cjs);
+        }
+        if let Some(mjs) = model_params.params.get("mjs").copied() {
+            options.mjs = mjs;
+        }
+        if let Some(vjs) = model_params.params.get("vjs").copied() {
+            options.vjs = vjs;
         }
     }
 }

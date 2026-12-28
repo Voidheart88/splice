@@ -177,44 +177,62 @@ impl Jfet0Bundle {
 
     /// Resolve model parameters from SPICE .model directive
     pub fn resolve_model(&mut self, model_registry: &HashMap<String, ModelParams>) {
-        if let Some(model_name) = &self.model_name
-            && let Some(model_params) = model_registry.get(model_name.as_ref())
-        {
-            // Set channel type from model type
-            if model_params.model_type == ModelType::Pfet {
-                self.channel = ChannelType::PChannel;
-            } else {
-                self.channel = ChannelType::NChannel; // Default to NJF
-            }
+        jfet_resolve_model(
+            self.model_name.as_deref(),
+            model_registry,
+            &mut self.options,
+            &mut self.channel,
+        );
+    }
+}
 
-            // Extract JFET parameters
-            if let Some(beta) = model_params.params.get("beta").copied() {
-                self.options.beta = beta;
-            }
-            if let Some(vto) = model_params.params.get("vto").copied() {
-                self.options.vto = vto;
-            }
-            if let Some(lambda) = model_params.params.get("lambda").copied() {
-                self.options.lambda = lambda;
-            }
-            if let Some(is) = model_params.params.get("is").copied() {
-                self.options.is = is;
-            }
-            if let Some(n) = model_params.params.get("n").copied() {
-                self.options.n = n;
-            }
-            if let Some(pb) = model_params.params.get("pb").copied() {
-                self.options.pb = pb;
-            }
-            if let Some(cgd) = model_params.params.get("cgd").copied() {
-                self.options.cgd = cgd;
-            }
-            if let Some(cgs) = model_params.params.get("cgs").copied() {
-                self.options.cgs = cgs;
-            }
-            if let Some(fc) = model_params.params.get("fc").copied() {
-                self.options.fc = fc;
-            }
+/// Resolves model parameters from the registry (free function).
+///
+/// The established free-function pattern: the device store's setup path
+/// calls it per device, the bundle's `resolve_model` delegates to it.
+pub fn jfet_resolve_model(
+    model_name: Option<&str>,
+    model_registry: &HashMap<String, ModelParams>,
+    options: &mut JfetOptions,
+    channel: &mut ChannelType,
+) {
+    if let Some(model_name) = model_name
+        && let Some(model_params) = model_registry.get(model_name)
+    {
+        // Set channel type from model type
+        if model_params.model_type == ModelType::Pfet {
+            *channel = ChannelType::PChannel;
+        } else {
+            *channel = ChannelType::NChannel; // Default to NJF
+        }
+
+        // Extract JFET parameters
+        if let Some(beta) = model_params.params.get("beta").copied() {
+            options.beta = beta;
+        }
+        if let Some(vto) = model_params.params.get("vto").copied() {
+            options.vto = vto;
+        }
+        if let Some(lambda) = model_params.params.get("lambda").copied() {
+            options.lambda = lambda;
+        }
+        if let Some(is) = model_params.params.get("is").copied() {
+            options.is = is;
+        }
+        if let Some(n) = model_params.params.get("n").copied() {
+            options.n = n;
+        }
+        if let Some(pb) = model_params.params.get("pb").copied() {
+            options.pb = pb;
+        }
+        if let Some(cgd) = model_params.params.get("cgd").copied() {
+            options.cgd = cgd;
+        }
+        if let Some(cgs) = model_params.params.get("cgs").copied() {
+            options.cgs = cgs;
+        }
+        if let Some(fc) = model_params.params.get("fc").copied() {
+            options.fc = fc;
         }
     }
 }

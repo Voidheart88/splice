@@ -216,109 +216,11 @@ impl Mos0Bundle {
     /// parameters and channel polarity. Called once during simulation setup,
     /// NOT inside `triples()` (performance critical path).
     pub fn resolve_model(&mut self, model_registry: &HashMap<String, ModelParams>) {
-        let Some(model_name) = &self.model_name else {
-            return;
-        };
-        let Some(model_params) = model_registry.get(model_name.as_ref()) else {
-            return;
-        };
-
-        // Polarity from the model type
-        self.options.channel = if model_params.model_type == ModelType::Pmos {
-            ChannelType::PChannel
-        } else {
-            ChannelType::NChannel
-        };
-
-        // Core DC parameters
-        let params = &model_params.params;
-        if let Some(vto) = params.get("vto").copied() {
-            self.options.vt0 = vto;
-        }
-        if let Some(kp) = params.get("kp").copied() {
-            self.options.kp = kp;
-        }
-        if let Some(lambda) = params.get("lambda").copied() {
-            self.options.lambda = Some(lambda);
-        }
-        if let Some(level) = params.get("level").copied() {
-            self.options.level = level;
-        }
-
-        // Geometry
-        if let Some(length) = params.get("l").copied() {
-            self.options.length = length;
-        }
-        if let Some(width) = params.get("w").copied() {
-            self.options.width = width;
-        }
-
-        // Body effect and capacitances
-        if let Some(gamma) = params.get("gamma").copied() {
-            self.options.gamma = Some(gamma);
-        }
-        if let Some(phi) = params.get("phi").copied() {
-            self.options.phi = phi;
-        }
-        if let Some(theta) = params.get("theta").copied() {
-            self.options.theta = Some(theta);
-        }
-        if let Some(delta) = params.get("delta").copied() {
-            self.options.delta = Some(delta);
-        }
-
-        // Oxide, process and capacitance parameters
-        if let Some(tox) = params.get("tox").copied() {
-            self.options.tox = Some(tox);
-        }
-        if let Some(nsub) = params.get("nsub").copied() {
-            self.options.nsub = Some(nsub);
-        }
-        if let Some(uo) = params.get("uo").copied() {
-            self.options.uo = Some(uo);
-        }
-        if let Some(ld) = params.get("ld").copied() {
-            self.options.ld = Some(ld);
-        }
-        if let Some(rds) = params.get("rds").copied() {
-            self.options.rds = Some(rds);
-        }
-        if let Some(cgso) = params.get("cgso").copied() {
-            self.options.cgso = Some(cgso);
-        }
-        if let Some(cgdo) = params.get("cgdo").copied() {
-            self.options.cgdo = Some(cgdo);
-        }
-        if let Some(cgbo) = params.get("cgbo").copied() {
-            self.options.cgbo = Some(cgbo);
-        }
-        if let Some(cbd) = params.get("cbd").copied() {
-            self.options.cbd = Some(cbd);
-        }
-        if let Some(cbs) = params.get("cbs").copied() {
-            self.options.cbs = Some(cbs);
-        }
-        if let Some(pb) = params.get("pb").copied() {
-            self.options.pb = pb;
-        }
-        if let Some(mj) = params.get("mj").copied() {
-            self.options.mj = mj;
-        }
-        if let Some(is) = params.get("is").copied() {
-            self.options.is = Some(is);
-        }
-
-        // Derived process parameters, as ngspice does when the card gives
-        // the process (TOX with UO/NSUB) but not the extracted value.
-        let cox = self.options.tox.map(|tox| EPS_OX / tox);
-        if let (Some(uo), Some(cox), None) = (self.options.uo, cox, params.get("kp")) {
-            // UO is cm^2/(V*s) in SPICE.
-            self.options.kp = uo * 1e-4 * cox;
-        }
-        if let (Some(nsub), Some(cox), None) = (self.options.nsub, cox, params.get("gamma")) {
-            // NSUB is cm^-3 in SPICE.
-            self.options.gamma = Some((2.0 * ELE_CHRG * EPS_SI * nsub * 1e6).sqrt() / cox);
-        }
+        mos0_resolve_model(
+            self.model_name.as_deref(),
+            model_registry,
+            &mut self.options,
+        );
     }
 
     /// Returns the name of the MOSFET bundle.
@@ -365,5 +267,119 @@ impl Mos0Bundle {
 
     pub fn b_idx(&self) -> Option<usize> {
         self.bulk.as_ref().map(|v| v.idx())
+    }
+}
+
+/// Resolves model parameters from the registry (free function).
+///
+/// The established free-function pattern: the device store's setup path
+/// calls it per device, the bundle's `resolve_model` delegates to it.
+pub fn mos0_resolve_model(
+    model_name: Option<&str>,
+    model_registry: &HashMap<String, ModelParams>,
+    options: &mut Mos0Options,
+) {
+    let Some(model_name) = model_name else {
+        return;
+    };
+    let Some(model_params) = model_registry.get(model_name) else {
+        return;
+    };
+
+    // Polarity from the model type
+    options.channel = if model_params.model_type == ModelType::Pmos {
+        ChannelType::PChannel
+    } else {
+        ChannelType::NChannel
+    };
+
+    // Core DC parameters
+    let params = &model_params.params;
+    if let Some(vto) = params.get("vto").copied() {
+        options.vt0 = vto;
+    }
+    if let Some(kp) = params.get("kp").copied() {
+        options.kp = kp;
+    }
+    if let Some(lambda) = params.get("lambda").copied() {
+        options.lambda = Some(lambda);
+    }
+    if let Some(level) = params.get("level").copied() {
+        options.level = level;
+    }
+
+    // Geometry
+    if let Some(length) = params.get("l").copied() {
+        options.length = length;
+    }
+    if let Some(width) = params.get("w").copied() {
+        options.width = width;
+    }
+
+    // Body effect and capacitances
+    if let Some(gamma) = params.get("gamma").copied() {
+        options.gamma = Some(gamma);
+    }
+    if let Some(phi) = params.get("phi").copied() {
+        options.phi = phi;
+    }
+    if let Some(theta) = params.get("theta").copied() {
+        options.theta = Some(theta);
+    }
+    if let Some(delta) = params.get("delta").copied() {
+        options.delta = Some(delta);
+    }
+
+    // Oxide, process and capacitance parameters
+    if let Some(tox) = params.get("tox").copied() {
+        options.tox = Some(tox);
+    }
+    if let Some(nsub) = params.get("nsub").copied() {
+        options.nsub = Some(nsub);
+    }
+    if let Some(uo) = params.get("uo").copied() {
+        options.uo = Some(uo);
+    }
+    if let Some(ld) = params.get("ld").copied() {
+        options.ld = Some(ld);
+    }
+    if let Some(rds) = params.get("rds").copied() {
+        options.rds = Some(rds);
+    }
+    if let Some(cgso) = params.get("cgso").copied() {
+        options.cgso = Some(cgso);
+    }
+    if let Some(cgdo) = params.get("cgdo").copied() {
+        options.cgdo = Some(cgdo);
+    }
+    if let Some(cgbo) = params.get("cgbo").copied() {
+        options.cgbo = Some(cgbo);
+    }
+    if let Some(cbd) = params.get("cbd").copied() {
+        options.cbd = Some(cbd);
+    }
+    if let Some(cbs) = params.get("cbs").copied() {
+        options.cbs = Some(cbs);
+    }
+    if let Some(pb) = params.get("pb").copied() {
+        options.pb = pb;
+    }
+    if let Some(mj) = params.get("mj").copied() {
+        options.mj = mj;
+    }
+    if let Some(is) = params.get("is").copied() {
+        options.is = Some(is);
+    }
+
+    // Derived process parameters, as ngspice does when the card gives
+    // the process (TOX with UO/NSUB) but not the extracted value.
+    let cox = options.tox.map(|tox| EPS_OX / tox);
+    if let (Some(uo), Some(cox), None) = (options.uo, cox, params.get("kp")) {
+        // UO is cm^2/(V*s) in SPICE.
+        options.kp = uo * 1e-4 * cox;
+    }
+    if let (Some(nsub), Some(cox), None) = (options.nsub, cox, params.get("gamma")) {
+        // NSUB is cm^-3 in SPICE.
+        options.gamma = Some((2.0 * ELE_CHRG * EPS_SI * nsub * 1e6).sqrt() / cox);
     }
 }

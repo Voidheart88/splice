@@ -694,6 +694,57 @@ only - bit-identical), clippy nursery + ci.py clean.
 **Next**: the frontend migration to `Elements` (spice first) - the last
 Phase 2 structural step before the adapter/`Vec<Element>` deletion.
 
+### Phase 2, producer migration - design and slicing decision (2026-12-28)
+
+The producer migration mapped before any code (explorer sweep + setup
+trace). Findings:
+
+- `Simulation.elements: Vec<Element>` has 5 production construction sites
+  (spice, serde, kicad, network, api) + ngspice/MCP delegating to spice;
+  ~68 test literals + 25 destructure patterns.
+- The store is built at exactly one chokepoint (`sim/mod.rs:1079`,
+  `from_elements`) - *after* all setup mutations (the "immutable after
+  setup" invariant holds today).
+- The setup steps mutate the bundles **after parse but before the store is
+  built**: `resolve_models!` (Diode, Bjt0, Jfet0, Mos0, Sw, Csw - six
+  families, *not* Bjt1), `apply_temperature` (**Diode only**),
+  `setup_coupled_inductors`, `setup_switch_control_branches`,
+  `resolve_model_kinds`. The store families carry the *post-resolution*
+  options clone but **no model name** - a parse-time store would be stale.
+- Only four consumers mutate after setup: DC sweep (already dual-writes),
+  tran state updates (already dual-write), and **AC linearization**
+  (whole-vector clone/restore + `set_ac_mode` - the store carries no
+  `ac_mode`). AC is the stated reason the AoS walk survives.
+- SPICE assigns final variable indices at parse time (confirmed
+  per-family); only `api.rs` assigns after construction, so
+  `resolve_variables` is an api/serde concern.
+
+**The core finding**: "producers build `Elements` directly, one per
+commit" does not fit - `Simulation.elements` is a single field, the store
+is built after setup mutates the bundles, and setup needs data the store
+does not carry yet. The producer migration is **one coupled architectural
+switch** (`Simulation.elements: Vec<Element> -> Elements`), gated on
+migrating setup and AC to write the store. No clean per-producer split
+avoids dead code (forbidden by `-D warnings`) or a stale store.
+
+**Slicing (user-approved 2026-12-28)**, each shipping green:
+
+1. **Setup migration** - extract `resolve_model`/`apply_temperature` as
+   free functions over the options structs (the established free-function
+   pattern; bundle methods delegate); add model-name metadata + store
+   setup APIs; producers build the store; setup dual-writes bundle +
+   store; `from_elements` deleted. *(Biggest slice; six families.)*
+2. **AC migration** - `ac_mode` + AC stamp paths into the store families;
+   AC reads/writes the store instead of the AoS walk.
+3. **Name lookups + patterns + misc** - dc.rs sweep source, coupled
+   ownership, Csw control, stamp-pattern precompute, initial guess, MCP
+   `len`, solver selector -> store.
+4. **Deletion** - `Vec<Element>` + adapter + `resolve_variables` gone;
+   `Element` -> read-only view; ~100 test sites migrated mechanically.
+
+Slice 1 splits into a low-risk pure refactor first (free-function
+extraction, bundle delegates, no behavior change) then the coupled switch.
+
 ## Phases
 
 ### Phase 0 - Baseline and sizing - DONE (2026-12-27)
