@@ -64,6 +64,8 @@ use crate::models::jfet::jfet0::nonlinear::jfet0_ac_params;
 use crate::models::jfet::jfet0::nonlinear::nonlinear_stamps_for as jfet_stamps;
 use crate::models::jfet::jfet0::reactive::jfet0_ac_reactive_triplets;
 use crate::models::jfet::jfet0::reactive::jfet0_ac_triples;
+#[cfg(test)]
+use crate::models::model_kind::ModelKind;
 use crate::models::mosfet::MOSFETACParams;
 use crate::models::mosfet::mos0::Mos0Options;
 use crate::models::mosfet::mos0::mos0_resolve_model;
@@ -2831,6 +2833,46 @@ pub struct Elements {
     /// were pushed. Drives [`Elements::push_patterns`] so the sparsity
     /// pattern reaches the solver in the same order the AoS walk produced.
     deck: Vec<(PatternFamily, usize)>,
+}
+
+/// Test-only store-side ModelKind classification (D-S3-1, slice 3b-ii).
+///
+/// The per-family capability kind lives on the store so it survives the
+/// `Vec<Element>` deletion in slice 4, at which point `Element::model_kind`
+/// (the read-only view's classifier) goes with it. Until then this mirrors
+/// that dispatch family-for-family; the coherence test pins it and checks the
+/// companion/reactive invariant against the live stamping behaviour.
+#[cfg(test)]
+impl Elements {
+    /// `(family, ModelKind)` for every device family, in store field order.
+    pub(crate) const MODEL_KINDS: &[(&'static str, ModelKind)] = &[
+        ("resistors", ModelKind::Linear),
+        ("diodes", ModelKind::NonlinearReactive),
+        ("mosfets", ModelKind::NonlinearReactive),
+        ("bjt0s", ModelKind::NonlinearReactive),
+        ("bjt1s", ModelKind::Nonlinear),
+        ("jfets", ModelKind::NonlinearReactive),
+        ("sws", ModelKind::Nonlinear),
+        ("csws", ModelKind::Nonlinear),
+        ("vsources", ModelKind::Linear),
+        ("vsource_sins", ModelKind::LinearReactive),
+        ("vsource_steps", ModelKind::LinearReactive),
+        ("vsource_pulses", ModelKind::LinearReactive),
+        ("isources", ModelKind::Linear),
+        ("isource_sins", ModelKind::LinearReactive),
+        ("isource_steps", ModelKind::LinearReactive),
+        ("isource_pulses", ModelKind::LinearReactive),
+        ("gains", ModelKind::Linear),
+        ("summers", ModelKind::Linear),
+        ("vcvss", ModelKind::Linear),
+        ("vccss", ModelKind::Linear),
+        ("cccss", ModelKind::Linear),
+        ("ccvss", ModelKind::Linear),
+        ("capacitors", ModelKind::LinearReactive),
+        ("inductors", ModelKind::LinearReactive),
+        ("coupled_inductors", ModelKind::LinearReactive),
+        ("integrators", ModelKind::LinearReactive),
+    ];
 }
 
 /// Test-only snapshot of the store's resolved model options - the

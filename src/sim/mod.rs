@@ -112,10 +112,9 @@ use crate::frontends::FrontendError;
 use crate::models::bjt::BJTACParams;
 #[cfg(test)]
 use crate::models::jfet::jfet0::JFETACParams;
-use crate::models::model_kind::ModelKind;
 #[cfg(test)]
 use crate::models::mosfet::MOSFETACParams;
-use crate::models::{CapacitorBundle, InductorBundle, Stamps};
+use crate::models::{CapacitorBundle, InductorBundle};
 use crate::prelude::*;
 use crate::sim::integration::CompanionCoeffs;
 use crate::sim::newton_armijo::NewtonArmijo;
@@ -156,13 +155,6 @@ pub enum SimulatorError {
     #[diagnostic(help("Check your circuit for coupling errors"))]
     CircuitError(String),
 
-    /// An element's stamps contradict its declared capability kind.
-    #[error("Inconsistent model classification: {0}")]
-    #[diagnostic(help(
-        "A model stamps a contribution its ModelKind does not declare - this is a classification bug"
-    ))]
-    ModelKindMismatch(String),
-
     /// Error raised while preparing the parsed simulation.
     #[error(transparent)]
     #[diagnostic(transparent)]
@@ -183,8 +175,6 @@ pub struct Simulator<SO: Solver> {
     /// their data is immutable after setup (resistors today) - the elements
     /// stay the source of truth for every non-migrated path.
     store: crate::models::Elements,
-    /// Capability kind per element, resolved once at initialization.
-    model_kinds: Vec<ModelKind>,
     /// The simulation commands to be executed.
     commands: Vec<SimulationCommand>,
     /// The typed simulation settings for the backend.
@@ -377,13 +367,9 @@ impl<SO: Solver> Simulator<SO> {
         self.store.vsources.constant_pairs(&mut pairs);
         system.stamp_b_entries(&pairs);
         drop(pairs);
-        self.elements
-            .iter()
-            // The store families stamp above; stamping them here again
-            // would double their contribution.
-            .filter(|element| !store_constant_family(element))
-            .filter_map(Element::get_constant_stamps)
-            .for_each(|stamps| Self::stamp_stamps(system, &stamps));
+        // Every constant-stamping family is stamped from the store above -
+        // the `Vec<Element>` walk that used to catch the rest is gone (the
+        // store's family set is exactly the set with constant stamps).
         // Add GMIN and RSHUNT conductances to prevent floating nodes
         self.add_gmin_rshunt(system);
     }
@@ -444,43 +430,6 @@ impl<SO: Solver> Simulator<SO> {
         // Every reactive variant stamps from the store above (the four
         // element families and the six waveform sources); the element walk
         // is gone with them.
-    }
-
-    /// Elements whose model has solution-dependent stamps.
-    fn nonlinear_elements(&self) -> impl Iterator<Item = &Element> + '_ {
-        self.elements
-            .iter()
-            .zip(self.model_kinds.iter())
-            .filter(|(_, kind)| kind.is_nonlinear())
-            .map(|(element, _)| element)
-    }
-
-    /// Classify every element and reject incoherent classifications.
-    ///
-    /// An element whose model stamps a companion (frequency/time-dependent)
-    /// contribution must be classified reactive, otherwise an assembly loop
-    /// would silently drop it.
-    fn resolve_model_kinds(elements: &[Element]) -> Result<Vec<ModelKind>, SimulatorError> {
-        elements
-            .iter()
-            .map(|element| {
-                let kind = element.model_kind();
-                Self::validate_model_kind(element, kind)?;
-                Ok(kind)
-            })
-            .collect()
-    }
-
-    /// Reject a kind that cannot produce the element's companion stamps.
-    fn validate_model_kind(element: &Element, kind: ModelKind) -> Result<(), SimulatorError> {
-        let dc = CompanionCoeffs::dc();
-        if element.get_time_variant_stamps(None, &dc).is_some() && !kind.is_reactive() {
-            return Err(SimulatorError::ModelKindMismatch(format!(
-                "{} is classified {kind:?} but stamps a companion contribution",
-                element.name()
-            )));
-        }
-        Ok(())
     }
 
     /// Assemble the DC operating-point system (constant + DC reactive stamps).
@@ -552,16 +501,9 @@ impl<SO: Solver> Simulator<SO> {
         system.stamp_b_entries(&pairs);
         drop(triplets);
         drop(pairs);
-        self.nonlinear_elements()
-            .filter(|element| !store_stamp_family(element))
-            .filter_map(|ele| ele.get_nonlinear_stamps(x_vec, vt, coeffs, previous))
-            .for_each(|stamps| Self::stamp_stamps(system, &stamps));
-    }
-
-    /// Stamps all entries of one element's contribution into the system.
-    fn stamp_stamps(system: &mut LinearSystem, stamps: &Stamps) {
-        system.stamp_a_entries(stamps.triples());
-        system.stamp_b_entries(stamps.pairs());
+        // Every nonlinear family is stamped from the store above; the
+        // `Vec<Element>` walk that used to follow is gone (the store's
+        // nonlinear family set is exactly the set with nonlinear stamps).
     }
 
     /// Assemble the time-variant contributions on top of a base system.
@@ -968,11 +910,6 @@ impl<SO: Solver> TryFrom<PreparedSimulation> for Simulator<SO> {
             .for_each(|element| element.apply_temperature(settings.temp));
         store.apply_temperature(settings.temp);
 
-        // Resolve the capability kind of every model once, after parameters
-        // and temperature are final. Incoherent classifications are rejected
-        // here, before any simulation runs.
-        let model_kinds = Self::resolve_model_kinds(&elements)?;
-
         let backend = SO::new(variables.len())?;
 
         // Collect the sparsity pattern once from the store's per-family node
@@ -992,7 +929,6 @@ impl<SO: Solver> TryFrom<PreparedSimulation> for Simulator<SO> {
         Ok(Self {
             elements,
             store,
-            model_kinds,
             commands,
             settings,
             solver,
@@ -1022,41 +958,6 @@ const fn get_vsource_value(element: &mut Element) -> Option<Numeric> {
     } else {
         None
     }
-}
-
-/// The element families whose Newton stamps come from the device store -
-/// skipped in the `Vec<Element>` walk of `stamp_nonlinear`.
-const fn store_stamp_family(element: &Element) -> bool {
-    matches!(
-        element,
-        Element::Diode(_)
-            | Element::Mos0(_)
-            | Element::Bjt0(_)
-            | Element::Bjt1(_)
-            | Element::Jfet0(_)
-            | Element::Sw(_)
-            | Element::Csw(_)
-    )
-}
-
-/// The element families whose constant stamps come from the device store -
-/// skipped in the `Vec<Element>` walk of `assemble_constant_into`.
-const fn store_constant_family(element: &Element) -> bool {
-    matches!(
-        element,
-        Element::Resistor(_)
-            | Element::ISource(_)
-            | Element::VSource(_)
-            | Element::VSourceSin(_)
-            | Element::VSourceStep(_)
-            | Element::VSourcePulse(_)
-            | Element::Gain(_)
-            | Element::Summer(_)
-            | Element::VCVS(_)
-            | Element::VCCS(_)
-            | Element::CCCS(_)
-            | Element::CCVS(_)
-    )
 }
 
 /// Small-signal parameters extracted from nonlinear devices

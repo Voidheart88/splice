@@ -392,6 +392,7 @@ pub fn pnjlim(v_new: Numeric, v_old: Numeric, vt: Numeric, is: Numeric) -> Numer
     }
 }
 
+#[cfg(test)]
 fn triples_to_16<T: Copy + Default, const N: usize>(t: Triples<T, N>) -> Triples<T, 16> {
     // Only convert the valid entries: `data()` exposes the full fixed
     // capacity, whose unfilled slots default to (0, 0, T::default()) and
@@ -400,6 +401,7 @@ fn triples_to_16<T: Copy + Default, const N: usize>(t: Triples<T, N>) -> Triples
     Triples::new(d)
 }
 
+#[cfg(test)]
 fn pairs2_to_4<T: Copy + Default>(p: Pairs<T, 2>) -> Pairs<T, 4> {
     let d = p.as_slice();
     match d {
@@ -475,6 +477,7 @@ macro_rules! element_dispatch {
 /// Fixed-capacity, so stamping never allocates in the Newton hot loop.
 /// Both parts come from a single model evaluation, so work shared between the
 /// Jacobian and the companion currents is done only once.
+#[cfg(test)]
 #[derive(Debug, Clone, PartialEq)]
 pub struct Stamps {
     triples: Triples<Numeric, MAX_STAMP_TRIPLES>,
@@ -482,10 +485,13 @@ pub struct Stamps {
 }
 
 /// Maximum matrix entries one element stamps (MOSFET nonlinear stamps).
+#[cfg(test)]
 const MAX_STAMP_TRIPLES: usize = 48;
 /// Maximum right-hand-side entries one element stamps.
+#[cfg(test)]
 const MAX_STAMP_PAIRS: usize = 16;
 
+#[cfg(test)]
 impl Stamps {
     /// Build stamps from fixed-size model contributions.
     fn new<const TN: usize, const PN: usize>(
@@ -521,6 +527,10 @@ impl Stamps {
 
 impl Element {
     /// Returns the constant triples of the element, if applicable.
+    ///
+    /// Test-only: the production constant stamps come from the store families
+    /// (slice 3b deleted the `Vec<Element>` walk that used this).
+    #[cfg(test)]
     pub(crate) fn get_constant_triples(&self) -> Option<Triples<Numeric, 16>> {
         match self {
             Self::VSourceSin(ele) => Some(triples_to_16(ele.triples())),
@@ -539,11 +549,14 @@ impl Element {
     }
 
     /// Returns the constant pairs of the element, if applicable.
+    ///
+    /// Test-only: the production constant pairs come from the store families
+    /// (slice 3b deleted the `Vec<Element>` walk). Time-dependent sources
+    /// provide their DC/initial value through the time-variant path
+    /// (`time = None`); stamping it here too would count it twice.
+    #[cfg(test)]
     pub(crate) fn get_constant_pairs(&self) -> Option<Pairs<Numeric, 2>> {
         match self {
-            // Time-dependent sources provide their DC/initial value through
-            // the time-variant path (`time = None`); stamping it here too
-            // would count it twice in the operating point.
             Self::VSource(ele) => Some(ele.pairs()),
             Self::ISource(ele) => Some(ele.pairs()),
             _ => None,
@@ -551,6 +564,11 @@ impl Element {
     }
 
     /// Returns the time variant triples of the element, if applicable.
+    ///
+    /// Test-only: the production reactive stamps come from the store families
+    /// (slice 3b deleted the `Vec<Element>` walk). The coherence test still
+    /// exercises this dispatch.
+    #[cfg(test)]
     pub(crate) fn get_time_variant_triples(
         &self,
         coeffs: &CompanionCoeffs,
@@ -565,6 +583,9 @@ impl Element {
     }
 
     /// Returns the time variant pairs of the element, if applicable.
+    ///
+    /// Test-only: see [`Self::get_time_variant_triples`].
+    #[cfg(test)]
     pub(crate) fn get_time_variant_pairs(
         &self,
         time: Option<&Numeric>,
@@ -584,12 +605,11 @@ impl Element {
         }
     }
 
-    /// Returns the constant stamp contributions, evaluated once.
-    pub(crate) fn get_constant_stamps(&self) -> Option<Stamps> {
-        Stamps::from_parts(self.get_constant_triples(), self.get_constant_pairs())
-    }
-
     /// Returns the time-variant stamp contributions, evaluated once.
+    ///
+    /// Test-only: the production path stamps reactive contributions from the
+    /// store; this dispatch backs the per-family coherence test (slice 3b).
+    #[cfg(test)]
     pub(crate) fn get_time_variant_stamps(
         &self,
         time: Option<&Numeric>,
@@ -611,6 +631,11 @@ impl Element {
     /// `coeffs` is the companion context of the analysis: the DC coefficients
     /// in the operating point, the timestep's in transient - models decide
     /// from it which reactive-looking parts they may contribute.
+    ///
+    /// Test-only: the production Newton hot path stamps from the store
+    /// families (slice 3b deleted the `Vec<Element>` walk); this dispatch
+    /// backs the allocation + coherence tests.
+    #[cfg(test)]
     pub(crate) fn get_nonlinear_stamps(
         &self,
         x_vec: &[Numeric],

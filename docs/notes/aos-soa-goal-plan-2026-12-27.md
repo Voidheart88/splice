@@ -1104,6 +1104,58 @@ and `stamp_nonlinear`'s `nonlinear_elements` fallback), the `model_kinds`
 vector and the `store_constant_family` / `store_stamp_family` predicates, and
 make ModelKind per-family.
 
+### Phase 2, slice 3b-ii - vestigial AoS walks + per-family ModelKind (2026-12-28)
+
+The two `Vec<Element>` stamp walks are gone and ModelKind is now a per-family
+store concept (D-S3-1).
+
+**Walk deletion (provably inert).** `assemble_constant_into` and
+`stamp_nonlinear` each ended with a `Vec<Element>` walk stamping the families
+the store does *not* cover. Both walks are empty by construction: the set of
+variants with constant stamps equals `store_constant_family`'s 12 families
+exactly - the waveform *current* sources correctly have none, their DC value
+flowing through the time-variant path (the deleted comment said so) - and
+`get_nonlinear_stamps` returns `Some` only for `store_stamp_family`'s 7. The
+walks, `nonlinear_elements()`, both predicates and the now-unused
+`stamp_stamps` helper are deleted; the assembly paths stamp purely from the
+store.
+
+**ModelKind per family (D-S3-1).** The runtime `model_kinds` vector,
+`resolve_model_kinds` and `validate_model_kind` are deleted - with the walks
+gone nothing dispatches on ModelKind, so the per-element resolution had no
+consumer left. The companion/reactive coherence rule ("an element stamping a
+companion must be classified reactive") moves from a runtime rejection to a
+test: `test_model_kind_coherence` parses a mixed netlist and asserts the
+invariant over every element (capacitor and inductor exercise the
+companion-stamping side, source/resistor/diode the non-companion side). The
+store gains a per-family `MODEL_KINDS` classification table (test-only for
+now) so the kind survives the slice-4 `Element` deletion;
+`test_store_model_kind_table` pins it and cross-checks it against the live
+`Element::model_kind` dispatch so the two cannot drift. `Element::model_kind`
+stays as the read-only view's classifier; the now-unproduced
+`SimulatorError::ModelKindMismatch` variant and its `api.rs` mapping are
+removed.
+
+**Orphaned AoS stamp cluster.** Deleting the walks left the Element AoS stamp
+dispatch (`get_constant_triples` / `get_constant_pairs`, `get_time_variant_*`,
+`get_nonlinear_stamps`, the `Stamps` bundle and its `triples_to_16` /
+`pairs2_to_4` helpers) unused by the lib but still exercised by the
+characterization, dispatch-coverage and allocation tests. They are `cfg(test)`
+now rather than deleted - slice 4 removes them with the element vector.
+
+Measured (release): vendor references **9/9**; MOS corpus harness **8/9**
+(`mos_common_source_ac.cir` bit-identical to the slice-3b-i baseline at
+splice=2.36536018); rd-ladder-1k assembly median **69.5 us** (67.5-70.3) -
+*faster* than slice 3b-i's 78 us, because the deleted `assemble_constant_into`
+walk iterated all 2001 elements per assembly only to reject every one (the
+store covers them all); D7 (<= 151.9 us) holds with more margin. The
+zero-allocation assembly tests are part of the lib suite: `cargo test --lib`
+**1274 passed**, `just check` clean (clippy nursery + ci.py, 0 findings).
+
+**Next**: slice 3c - the tran-state readers (`update_capacitor_voltages` /
+`update_inductor_currents` + the coupled-owned machinery) read the store (writes
+stay dual), and autotune switches to `&Elements` (D-S3-4) with its unit test.
+
 ## Phases
 
 ### Phase 0 - Baseline and sizing - DONE (2026-12-27)

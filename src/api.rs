@@ -541,7 +541,6 @@ impl From<SimulatorError> for SimError {
                 Self::InvalidConfiguration(format!("Voltage source {name} not found"))
             }
             E::CircuitError(message) => Self::InvalidConfiguration(message),
-            E::ModelKindMismatch(message) => Self::InvalidConfiguration(message),
             E::Preparation(error) => Self::InvalidConfiguration(error.to_string()),
         }
     }
