@@ -745,6 +745,42 @@ avoids dead code (forbidden by `-D warnings`) or a stale store.
 Slice 1 splits into a low-risk pure refactor first (free-function
 extraction, bundle delegates, no behavior change) then the coupled switch.
 
+### Phase 2, slice 1b-1 - store setup API + dual-write (2026-12-28)
+
+The first implementation slice of the setup migration (setup-first, as
+approved). The store's model parameters are now computed by the store's
+own setup path instead of copied from the resolved bundles.
+
+- `model_names: Vec<Option<Arc<str>>>` added to the six model-carrying
+  families (diode, bjt0, jfet0, mos0, sw, csw); each push records the
+  bundle's model name.
+- `Elements::resolve_models` / `Elements::apply_temperature` - the
+  store-side twins of the `resolve_models!` macro and the bundle
+  `apply_temperature`, calling the free functions extracted in slice 1a
+  (the JFET family also writes its channel polarity). `Simulator::try_from`
+  now builds the store *before* model resolution and dual-writes: the
+  bundle stays the source for the AC/name-lookup readers until they
+  migrate, the store is the source for the stamp path.
+- Key scoping insight: the coupled-inductor and switch-control setup run
+  in *preparation* (before `Simulator::try_from`), so `from_elements`
+  copies that state into the store - no store-side coupled/switch setup
+  is needed for this slice.
+- Equivalence test: a deck with one device of every model-carrying family
+  resolves identically on the bundle and the store path (options compared
+  family by family, JFET channel included, plus a non-vacuous
+  model-resolution check).
+
+Measured (release, 3 runs): rd-ladder-1k median **87.3 us** (86.2-96.4),
+mc475 median **27.0 us** - setup-time-only change (the dual-write runs
+once per Simulator build, not per Newton iteration), D7 holds with wide
+margin. Regression nets: full suite (1272 tests), vendor references 9/9,
+MOS corpus harness 8/9 (pre-existing deviation only), clippy nursery +
+ci.py clean.
+
+**Next**: the rest of slice 1 - the producer migration (`push_element` +
+frontends build the store + `from_elements` deleted) - then the AC
+migration, name-lookup/pattern migration, and the `Vec<Element>` deletion.
+
 ## Phases
 
 ### Phase 0 - Baseline and sizing - DONE (2026-12-27)

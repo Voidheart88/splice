@@ -13,12 +13,15 @@
 //! mutates them after setup; the DC sweep touches voltage sources and the
 //! AC pass touches reactive bundles.
 
+use std::collections::HashMap;
 use std::num::NonZeroU32;
 use std::sync::Arc;
 
+use crate::frontends::spice::ModelParams;
 use crate::models::Element;
 use crate::models::bjt::Bjt0Options;
 use crate::models::bjt::Bjt1Options;
+use crate::models::bjt::bjt0::bjt0_resolve_model;
 use crate::models::bjt::bjt0::nonlinear::nonlinear_stamps_for as bjt0_stamps;
 use crate::models::bjt::bjt1::nonlinear::nonlinear_stamps_for as bjt1_stamps;
 use crate::models::capacitor::reactive::capacitor_pairs;
@@ -31,6 +34,8 @@ use crate::models::coupled_inductors::reactive::coupled_history_currents;
 use crate::models::coupled_inductors::reactive::coupled_history_pairs;
 use crate::models::coupled_inductors::reactive::coupled_stamp_entries;
 use crate::models::diode::DiodeOptions;
+use crate::models::diode::diode_apply_temperature;
+use crate::models::diode::diode_resolve_model;
 use crate::models::diode::nonlinear::nonlinear_stamps_for as diode_nonlinear_stamps;
 use crate::models::gain::constant::gain_triples;
 use crate::models::inductor::reactive::inductor_pairs;
@@ -41,13 +46,17 @@ use crate::models::isource_sine::reactive::sine_current_value;
 use crate::models::isource_step::reactive::step_current_value;
 use crate::models::jfet::ChannelType;
 use crate::models::jfet::JfetOptions;
+use crate::models::jfet::jfet_resolve_model;
 use crate::models::jfet::jfet0::nonlinear::nonlinear_stamps_for as jfet_stamps;
 use crate::models::mosfet::mos0::Mos0Options;
+use crate::models::mosfet::mos0::mos0_resolve_model;
 use crate::models::mosfet::mos0::nonlinear::nonlinear_stamps_for as mos_stamps;
 use crate::models::summer::constant::summer_triples;
 use crate::models::switch::SwitchOptions;
+use crate::models::switch::csw_resolve_model;
 use crate::models::switch::nonlinear::csw_nonlinear_stamps_for as csw_stamps;
 use crate::models::switch::nonlinear::sw_nonlinear_stamps_for as sw_stamps;
+use crate::models::switch::sw_resolve_model;
 use crate::models::terminal_utils::isource_pairs;
 use crate::models::terminal_utils::vsource_branch_triples;
 use crate::models::vsource::constant::vsource_triples;
@@ -144,6 +153,8 @@ pub struct DiodeFamily {
     options: Vec<DiodeOptions>,
     /// Element names (cold metadata).
     names: Vec<Arc<str>>,
+    /// Model name per device (cold metadata for the setup resolve).
+    model_names: Vec<Option<Arc<str>>>,
 }
 
 impl DiodeFamily {
@@ -153,6 +164,7 @@ impl DiodeFamily {
             .push([element.a_idx().map(node_ref), element.c_idx().map(node_ref)]);
         self.options.push(element.options().clone());
         self.names.push(element.name());
+        self.model_names.push(element.model_name().cloned());
     }
 
     /// Appends the Newton stamps of every diode to the flat buffers: one
@@ -194,6 +206,8 @@ pub struct Mos0Family {
     options: Vec<Mos0Options>,
     /// Element names (cold metadata).
     names: Vec<Arc<str>>,
+    /// Model name per device (cold metadata for the setup resolve).
+    model_names: Vec<Option<Arc<str>>>,
 }
 
 impl Mos0Family {
@@ -207,6 +221,7 @@ impl Mos0Family {
         ]);
         self.options.push(element.options().clone());
         self.names.push(element.name());
+        self.model_names.push(element.model_name().cloned());
     }
 
     /// Appends the Newton stamps of every MOSFET to the flat buffers: one
@@ -250,6 +265,8 @@ pub struct Bjt0Family {
     options: Vec<Bjt0Options>,
     /// Element names (cold metadata).
     names: Vec<Arc<str>>,
+    /// Model name per device (cold metadata for the setup resolve).
+    model_names: Vec<Option<Arc<str>>>,
 }
 
 impl Bjt0Family {
@@ -262,6 +279,7 @@ impl Bjt0Family {
         ]);
         self.options.push(element.options().clone());
         self.names.push(element.name());
+        self.model_names.push(element.model_name().cloned());
     }
 
     /// Appends the Newton stamps of every BJT to the flat buffers: one
@@ -359,6 +377,8 @@ pub struct Jfet0Family {
     channels: Vec<ChannelType>,
     /// Element names (cold metadata).
     names: Vec<Arc<str>>,
+    /// Model name per device (cold metadata for the setup resolve).
+    model_names: Vec<Option<Arc<str>>>,
 }
 
 impl Jfet0Family {
@@ -372,6 +392,7 @@ impl Jfet0Family {
         self.options.push(element.options.clone());
         self.channels.push(element.channel);
         self.names.push(element.name());
+        self.model_names.push(element.model_name.clone());
     }
 
     /// Appends the Newton stamps of every JFET to the flat buffers: one
@@ -414,6 +435,8 @@ pub struct SwFamily {
     options: Vec<SwitchOptions>,
     /// Element names (cold metadata).
     names: Vec<Arc<str>>,
+    /// Model name per device (cold metadata for the setup resolve).
+    model_names: Vec<Option<Arc<str>>>,
 }
 
 impl SwFamily {
@@ -427,6 +450,7 @@ impl SwFamily {
         ]);
         self.options.push(element.options.clone());
         self.names.push(element.name());
+        self.model_names.push(element.model_name.clone());
     }
 
     /// Appends the Newton stamps of every switch to the flat buffers: one
@@ -464,6 +488,8 @@ pub struct CswFamily {
     options: Vec<SwitchOptions>,
     /// Element names (cold metadata).
     names: Vec<Arc<str>>,
+    /// Model name per device (cold metadata for the setup resolve).
+    model_names: Vec<Option<Arc<str>>>,
 }
 
 impl CswFamily {
@@ -476,6 +502,7 @@ impl CswFamily {
         ]);
         self.options.push(element.options.clone());
         self.names.push(element.name());
+        self.model_names.push(element.model_name.clone());
     }
 
     /// Appends the Newton stamps of every switch to the flat buffers: one
@@ -1591,7 +1618,97 @@ pub struct Elements {
     pub(crate) integrators: IntegratorFamily,
 }
 
+/// Test-only snapshot of the store's resolved model options - the
+/// store-vs-bundle equivalence tests (slice 1 of the AoS -> SoA producer
+/// migration) compare it against the bundles' resolved options.
+#[cfg(test)]
+pub struct ResolvedOptions {
+    pub diodes: Vec<DiodeOptions>,
+    pub bjt0: Vec<Bjt0Options>,
+    pub jfet_options: Vec<JfetOptions>,
+    pub jfet_channels: Vec<ChannelType>,
+    pub mos0: Vec<Mos0Options>,
+    pub sw: Vec<SwitchOptions>,
+    pub csw: Vec<SwitchOptions>,
+}
+
+#[cfg(test)]
 impl Elements {
+    /// Snapshots the resolved model options of every model-carrying family.
+    pub(crate) fn resolved_options(&self) -> ResolvedOptions {
+        ResolvedOptions {
+            diodes: self.diodes.options.clone(),
+            bjt0: self.bjt0s.options.clone(),
+            jfet_options: self.jfets.options.clone(),
+            jfet_channels: self.jfets.channels.clone(),
+            mos0: self.mosfets.options.clone(),
+            sw: self.sws.options.clone(),
+            csw: self.csws.options.clone(),
+        }
+    }
+}
+
+impl Elements {
+    /// Resolves the model parameters of every model-carrying device from the
+    /// registry - the store-side twin of the `resolve_models!` bundle pass
+    /// (slice 1 of the AoS -> SoA producer migration). Each family calls the
+    /// free resolution function its bundle method delegates to, so the store
+    /// and the bundle resolve identically.
+    pub fn resolve_models(&mut self, models: &HashMap<String, ModelParams>) {
+        self.diodes
+            .model_names
+            .iter()
+            .zip(self.diodes.options.iter_mut())
+            .for_each(|(name, options)| {
+                diode_resolve_model(name.as_deref(), models, options);
+            });
+        self.bjt0s
+            .model_names
+            .iter()
+            .zip(self.bjt0s.options.iter_mut())
+            .for_each(|(name, options)| {
+                bjt0_resolve_model(name.as_deref(), models, options);
+            });
+        self.jfets
+            .model_names
+            .iter()
+            .zip(self.jfets.options.iter_mut())
+            .zip(self.jfets.channels.iter_mut())
+            .for_each(|((name, options), channel)| {
+                jfet_resolve_model(name.as_deref(), models, options, channel);
+            });
+        self.mosfets
+            .model_names
+            .iter()
+            .zip(self.mosfets.options.iter_mut())
+            .for_each(|(name, options)| {
+                mos0_resolve_model(name.as_deref(), models, options);
+            });
+        self.sws
+            .model_names
+            .iter()
+            .zip(self.sws.options.iter_mut())
+            .for_each(|(name, options)| {
+                sw_resolve_model(name.as_deref(), models, options);
+            });
+        self.csws
+            .model_names
+            .iter()
+            .zip(self.csws.options.iter_mut())
+            .for_each(|(name, options)| {
+                csw_resolve_model(name.as_deref(), models, options);
+            });
+    }
+
+    /// Applies the model-parameter temperature scaling to every diode - the
+    /// store-side twin of the bundle `apply_temperature` (diode-only).
+    pub fn apply_temperature(&mut self, temp: Numeric) {
+        self.diodes
+            .options
+            .iter_mut()
+            .for_each(|options| diode_apply_temperature(options, temp));
+    }
+
     /// Collects the migrated families from the parsed elements (adapter
     /// era: `Vec<Element>` stays the source of truth for every non-migrated
     /// path).

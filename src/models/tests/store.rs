@@ -1737,3 +1737,108 @@ fn integrator_store_stamps_match_bundle_stamps() {
     );
     assert_eq!(triplets, expected_triplets, "store vs bundle triplets");
 }
+
+/// Store Model Resolution Matches The Bundle Model Resolution
+///
+/// **Given** a deck with one device of every model-carrying family (diode,
+/// BJT0, JFET0, MOS0, SW, CSW), each referencing a `.model`
+/// **When** the bundles and the store each resolve the models and apply the
+/// temperature scaling (the dual-write setup of slice 1)
+/// **Then** the resolved options are exactly equal, family by family - the
+/// JFET channel polarity included - and the diode picked up its model's
+/// breakdown voltage (the resolution is not vacuous).
+///
+/// **Characterization**
+/// - Pins the store setup path (`Elements::resolve_models` /
+///   `apply_temperature`) against the bundle path: the same free resolution
+///   functions and the same per-device `model_name` <-> `options` pairing.
+///
+/// Tags: [contract,models]
+#[test]
+fn store_model_resolution_matches_bundle_model_resolution() {
+    let deck = "\
+V1 1 0 5
+R1 1 2 1k
+D1 2 0 DMOD
+Q1 3 1 0 QMOD
+J1 4 1 0 JMOD
+M1 5 1 2 0 MMOD
+S1 6 7 1 0 SMOD
+W1 8 9 V1 CMOD
+.model DMOD D (is=1e-14 n=1.5 bv=12 ibv=1m)
+.model QMOD NPN (bf=150 nf=1.2 vaf=80)
+.model JMOD NJF (beta=2e-3 vto=-3 lambda=0.02)
+.model MMOD NMOS (vto=1.2 kp=150u lambda=0.01)
+.model SMOD SW (ron=50 roff=1meg von=1.5 voff=1.0)
+.model CMOD CSW (ron=75 roff=2meg it=2m ih=1m)
+.op
+";
+    let mut simulation =
+        crate::frontends::spice::SpiceFrontend::parse_spice_code_at(deck, "").expect("parse");
+    let models = simulation.models.clone();
+    let mut store = Elements::from_elements(&simulation.elements);
+
+    // Bundle setup: the resolve_models! + apply_temperature path.
+    let temp = 300.0;
+    simulation
+        .elements
+        .iter_mut()
+        .for_each(|element| match element {
+            Element::Diode(diode) => {
+                diode.resolve_model(&models);
+                diode.apply_temperature(temp);
+            }
+            Element::Bjt0(bjt) => bjt.resolve_model(&models),
+            Element::Jfet0(jfet) => jfet.resolve_model(&models),
+            Element::Mos0(mos) => mos.resolve_model(&models),
+            Element::Sw(sw) => sw.resolve_model(&models),
+            Element::Csw(csw) => csw.resolve_model(&models),
+            _ => {}
+        });
+    // Store setup: the dual-write twin.
+    store.resolve_models(&models);
+    store.apply_temperature(temp);
+
+    // Collect the bundles' resolved options, family by family (deck order).
+    let mut bundle_diodes = Vec::new();
+    let mut bundle_bjt0 = Vec::new();
+    let mut bundle_jfet_options = Vec::new();
+    let mut bundle_jfet_channels = Vec::new();
+    let mut bundle_mos0 = Vec::new();
+    let mut bundle_sw = Vec::new();
+    let mut bundle_csw = Vec::new();
+    simulation
+        .elements
+        .iter()
+        .for_each(|element| match element {
+            Element::Diode(diode) => bundle_diodes.push(diode.options().clone()),
+            Element::Bjt0(bjt) => bundle_bjt0.push(bjt.options().clone()),
+            Element::Jfet0(jfet) => {
+                bundle_jfet_options.push(jfet.options.clone());
+                bundle_jfet_channels.push(jfet.channel);
+            }
+            Element::Mos0(mos) => bundle_mos0.push(mos.options().clone()),
+            Element::Sw(sw) => bundle_sw.push(sw.options.clone()),
+            Element::Csw(csw) => bundle_csw.push(csw.options.clone()),
+            _ => {}
+        });
+
+    let store_options = store.resolved_options();
+    assert_eq!(store_options.diodes, bundle_diodes, "diode options");
+    assert_eq!(store_options.bjt0, bundle_bjt0, "bjt0 options");
+    assert_eq!(
+        store_options.jfet_options, bundle_jfet_options,
+        "jfet options"
+    );
+    assert_eq!(
+        store_options.jfet_channels, bundle_jfet_channels,
+        "jfet channels"
+    );
+    assert_eq!(store_options.mos0, bundle_mos0, "mos0 options");
+    assert_eq!(store_options.sw, bundle_sw, "sw options");
+    assert_eq!(store_options.csw, bundle_csw, "csw options");
+    assert!(
+        store_options.diodes.iter().any(|d| d.bv == Some(12.0)),
+        "the diode model resolved (bv=12 applied)"
+    );
+}

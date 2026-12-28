@@ -1043,12 +1043,22 @@ impl<SO: Solver> TryFrom<PreparedSimulation> for Simulator<SO> {
 
         let settings: SimulationOptions = options.into();
 
-        // Resolve model parameters for devices with models
+        // Build the store from the parsed elements BEFORE model resolution,
+        // so the store setup below computes the evaluation parameters itself
+        // (slice 1 of the AoS -> SoA producer migration). The coupled/switch
+        // setup already ran in preparation, so the store copies that state.
+        let mut store = crate::models::Elements::from_elements(&elements);
+
+        // Resolve model parameters for devices with models - dual-write: the
+        // bundle stays the source for the AC/name-lookup readers until they
+        // migrate; the store is the source for the stamp path.
         resolve_models!(elements, &models, Diode, Bjt0, Jfet0, Mos0, Sw, Csw);
+        store.resolve_models(&models);
         // Temperature-dependent model preparation (one-shot, before solving).
         elements
             .iter_mut()
             .for_each(|element| element.apply_temperature(settings.temp));
+        store.apply_temperature(settings.temp);
 
         // Resolve the capability kind of every model once, after parameters
         // and temperature are final. Incoherent classifications are rejected
@@ -1076,7 +1086,6 @@ impl<SO: Solver> TryFrom<PreparedSimulation> for Simulator<SO> {
             .collect();
         let solver = SolverState::new(backend).with_pattern(a_mat, cplx_a_mat)?;
         let vars_len = variables.len();
-        let store = crate::models::Elements::from_elements(&elements);
 
         Ok(Self {
             elements,
