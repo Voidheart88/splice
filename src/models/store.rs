@@ -230,14 +230,14 @@ fn resolve_coupled_against(
 /// The resistor family: `(node0, node1)`, resistance and name per device,
 /// in deck order. Purely linear - the stamps never depend on the solution,
 /// the frequency or the timestep.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct ResistorFamily {
     /// `(node0, node1)` per resistor.
-    nodes: Vec<[NodeRef; 2]>,
+    pub(crate) nodes: Vec<[NodeRef; 2]>,
     /// Resistance in ohms per resistor.
     pub(crate) values: Vec<Numeric>,
     /// Element names (cold metadata).
-    names: Vec<Arc<str>>,
+    pub(crate) names: Vec<Arc<str>>,
 }
 
 impl ResistorFamily {
@@ -294,17 +294,17 @@ impl ResistorFamily {
 /// order. Serves the Newton hot path (OP/DC/TRAN nonlinear stamps) and the
 /// AC pass (`ac_mode` holds the operating-point small-signal parameters the
 /// AC sweep freezes; `None` = not linearized).
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct DiodeFamily {
     /// `(anode, cathode)` per diode.
     pub(crate) nodes: Vec<[NodeRef; 2]>,
     /// Model parameters after model resolution and temperature scaling -
     /// final at store build time.
-    options: Vec<DiodeOptions>,
+    pub(crate) options: Vec<DiodeOptions>,
     /// Element names (cold metadata).
-    names: Vec<Arc<str>>,
+    pub(crate) names: Vec<Arc<str>>,
     /// Model name per device (cold metadata for the setup resolve).
-    model_names: Vec<Option<Arc<str>>>,
+    pub(crate) model_names: Vec<Option<Arc<str>>>,
     /// Small-signal AC parameters per diode (`None` = not linearized).
     ac_mode: Vec<Option<DiodeACParams>>,
 }
@@ -413,7 +413,7 @@ impl DiodeFamily {
 /// deck order. Serves the Newton hot path (OP/DC/TRAN nonlinear stamps) and
 /// the AC pass (`ac_mode` holds the operating-point small-signal parameters
 /// the AC sweep freezes; `None` = not linearized).
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct Mos0Family {
     /// `(gate, drain, source, bulk)` per MOSFET.
     pub(crate) nodes: Vec<[NodeRef; 4]>,
@@ -421,9 +421,9 @@ pub struct Mos0Family {
     /// final at store build time.
     options: Vec<Mos0Options>,
     /// Element names (cold metadata).
-    names: Vec<Arc<str>>,
+    pub(crate) names: Vec<Arc<str>>,
     /// Model name per device (cold metadata for the setup resolve).
-    model_names: Vec<Option<Arc<str>>>,
+    pub(crate) model_names: Vec<Option<Arc<str>>>,
     /// Small-signal AC parameters per MOSFET (`None` = not linearized).
     ac_mode: Vec<Option<MOSFETACParams>>,
 }
@@ -515,17 +515,17 @@ impl Mos0Family {
 /// the AC sweep freezes; `None` = not linearized). The Newton stamps do not
 /// depend on the companion coefficients (BJT0 junction capacitances are
 /// stamped in the AC path only), so the family evaluates without them.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct Bjt0Family {
     /// `(base, collector, emitter)` per BJT.
-    nodes: Vec<[NodeRef; 3]>,
+    pub(crate) nodes: Vec<[NodeRef; 3]>,
     /// Model parameters after model resolution and temperature scaling -
     /// final at store build time.
-    options: Vec<Bjt0Options>,
+    pub(crate) options: Vec<Bjt0Options>,
     /// Element names (cold metadata).
-    names: Vec<Arc<str>>,
+    pub(crate) names: Vec<Arc<str>>,
     /// Model name per device (cold metadata for the setup resolve).
-    model_names: Vec<Option<Arc<str>>>,
+    pub(crate) model_names: Vec<Option<Arc<str>>>,
     /// Small-signal AC parameters per BJT (`None` = not linearized).
     ac_mode: Vec<Option<BJTACParams>>,
 }
@@ -625,14 +625,14 @@ impl Bjt0Family {
 /// the companion coefficients, so the family evaluates without them. The
 /// spice frontend produces Bjt0 only; Bjt1 elements arrive via the
 /// serde/network path.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct Bjt1Family {
     /// `(base, collector, emitter)` per BJT.
     nodes: Vec<[NodeRef; 3]>,
     /// Model parameters after model resolution - final at store build time.
     options: Vec<Bjt1Options>,
     /// Element names (cold metadata).
-    names: Vec<Arc<str>>,
+    pub(crate) names: Vec<Arc<str>>,
     /// Small-signal AC parameters per BJT (`None` = not linearized).
     ac_mode: Vec<Option<BJTACParams>>,
 }
@@ -697,7 +697,7 @@ impl Bjt1Family {
 /// The Newton stamps ignore the companion coefficients (the gate
 /// capacitances are stamped in the AC path only), so the family evaluates
 /// without them.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct Jfet0Family {
     /// `(drain, gate, source)` per JFET.
     nodes: Vec<[NodeRef; 3]>,
@@ -707,9 +707,9 @@ pub struct Jfet0Family {
     /// from the model type, so it lives beside the options.
     channels: Vec<ChannelType>,
     /// Element names (cold metadata).
-    names: Vec<Arc<str>>,
+    pub(crate) names: Vec<Arc<str>>,
     /// Model name per device (cold metadata for the setup resolve).
-    model_names: Vec<Option<Arc<str>>>,
+    pub(crate) model_names: Vec<Option<Arc<str>>>,
     /// Small-signal AC parameters per JFET (`None` = not linearized).
     ac_mode: Vec<Option<JFETACParams>>,
 }
@@ -798,16 +798,16 @@ impl Jfet0Family {
 /// linearized). The switch is a pure conductance: the Newton stamps need
 /// neither the thermal voltage nor the companion coefficients, so the family
 /// evaluates with the solution vector alone.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct SwFamily {
     /// `(node1, node2, ctrl_p, ctrl_n)` per switch.
     nodes: Vec<[NodeRef; 4]>,
     /// Model parameters after model resolution - final at store build time.
     options: Vec<SwitchOptions>,
     /// Element names (cold metadata).
-    names: Vec<Arc<str>>,
+    pub(crate) names: Vec<Arc<str>>,
     /// Model name per device (cold metadata for the setup resolve).
-    model_names: Vec<Option<Arc<str>>>,
+    pub(crate) model_names: Vec<Option<Arc<str>>>,
     /// Frozen AC conductance per switch (`None` = not linearized).
     ac_mode: Vec<Option<Numeric>>,
 }
@@ -873,16 +873,16 @@ impl SwFamily {
 /// holds the operating-point conductance the AC sweep freezes; `None` = not
 /// linearized). Like Sw, the Newton stamps need neither the thermal voltage
 /// nor the companion coefficients.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct CswFamily {
     /// `(node1, node2, control_branch)` per switch.
     nodes: Vec<[NodeRef; 3]>,
     /// Model parameters after model resolution - final at store build time.
     options: Vec<SwitchOptions>,
     /// Element names (cold metadata).
-    names: Vec<Arc<str>>,
+    pub(crate) names: Vec<Arc<str>>,
     /// Model name per device (cold metadata for the setup resolve).
-    model_names: Vec<Option<Arc<str>>>,
+    pub(crate) model_names: Vec<Option<Arc<str>>>,
     /// The controlling voltage source per switch (cold metadata for the
     /// setup resolve of the branch index).
     control_vsources: Vec<Option<Arc<str>>>,
@@ -964,7 +964,7 @@ impl CswFamily {
 /// time-variant pairs (the DC offset without a time, the waveform with one)
 /// and the AC excitation. The parameters are immutable after setup - the DC
 /// sweep mutates plain voltage sources only.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct VSourceSinFamily {
     /// The branch current variable per source (always present).
     branch: Vec<NodeRef>,
@@ -973,7 +973,7 @@ pub struct VSourceSinFamily {
     /// `[dc_offset, amplitude, frequency, phase]` per source.
     parameters: Vec<[Numeric; 4]>,
     /// Element names (cold metadata).
-    names: Vec<Arc<str>>,
+    pub(crate) names: Vec<Arc<str>>,
     /// AC excitation per source (`None` = no AC excitation).
     ac_values: Vec<Option<Numeric>>,
 }
@@ -983,7 +983,7 @@ pub struct VSourceSinFamily {
 /// `[initial_value, final_value, step_time]`, the AC excitation and the
 /// name per source, in deck order. Serves the constant branch rows, the
 /// time-variant pairs and the AC excitation.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct VSourceStepFamily {
     /// The branch current variable per source (always present).
     branch: Vec<NodeRef>,
@@ -992,7 +992,7 @@ pub struct VSourceStepFamily {
     /// `[initial_value, final_value, step_time]` per source.
     parameters: Vec<[Numeric; 3]>,
     /// Element names (cold metadata).
-    names: Vec<Arc<str>>,
+    pub(crate) names: Vec<Arc<str>>,
     /// AC excitation per source (`None` = no AC excitation).
     ac_values: Vec<Option<Numeric>>,
 }
@@ -1002,7 +1002,7 @@ pub struct VSourceStepFamily {
 /// `[initial, pulsed, delay, rise, fall, width, period]`, the AC excitation
 /// and the name per source, in deck order. Serves the constant branch rows,
 /// the time-variant pairs and the AC excitation.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct VSourcePulseFamily {
     /// The branch current variable per source (always present).
     branch: Vec<NodeRef>,
@@ -1011,7 +1011,7 @@ pub struct VSourcePulseFamily {
     /// `[initial, pulsed, delay, rise, fall, width, period]` per source.
     parameters: Vec<[Numeric; 7]>,
     /// Element names (cold metadata).
-    names: Vec<Arc<str>>,
+    pub(crate) names: Vec<Arc<str>>,
     /// AC excitation per source (`None` = no AC excitation).
     ac_values: Vec<Option<Numeric>>,
 }
@@ -1227,18 +1227,18 @@ impl VSourcePulseFamily {
 /// writes it per point (dual-write with the bundle during the adapter era:
 /// the bundle stays the source for the initial guess and the sweep setup,
 /// the store for the stamp path).
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct VSourceFamily {
     /// The branch current variable per source (always present).
-    branch: Vec<NodeRef>,
+    pub(crate) branch: Vec<NodeRef>,
     /// `(node0, node1)` per source.
     nodes: Vec<[NodeRef; 2]>,
     /// Source value per source - mutable: the DC sweep writes it.
     values: Vec<Numeric>,
     /// Element names (cold metadata).
-    names: Vec<Arc<str>>,
+    pub(crate) names: Vec<Arc<str>>,
     /// AC excitation per source (`None` = no AC excitation).
-    ac_values: Vec<Option<Numeric>>,
+    pub(crate) ac_values: Vec<Option<Numeric>>,
 }
 
 impl VSourceFamily {
@@ -1342,14 +1342,14 @@ impl VSourceFamily {
 /// source, in deck order. Serves the constant pairs (the node injection of
 /// the source value); the value is immutable after setup - the DC sweep
 /// mutates voltage sources only.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct ISourceFamily {
     /// `(node0, node1)` per source.
     nodes: Vec<[NodeRef; 2]>,
     /// Source value in amperes per source.
     values: Vec<Numeric>,
     /// Element names (cold metadata).
-    names: Vec<Arc<str>>,
+    pub(crate) names: Vec<Arc<str>>,
 }
 
 impl ISourceFamily {
@@ -1382,14 +1382,14 @@ impl ISourceFamily {
 /// excitation and the name per source, in deck order. Serves the time-variant
 /// pairs (the DC offset without a time, the waveform with one) and the AC
 /// excitation.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct ISourceSinFamily {
     /// `(node0, node1)` per source.
     nodes: Vec<[NodeRef; 2]>,
     /// `[dc_offset, amplitude, frequency, phase]` per source.
     parameters: Vec<[Numeric; 4]>,
     /// Element names (cold metadata).
-    names: Vec<Arc<str>>,
+    pub(crate) names: Vec<Arc<str>>,
     /// AC excitation per source (`None` = fall back to the amplitude/phase
     /// phasor).
     ac_values: Vec<Option<Numeric>>,
@@ -1399,28 +1399,28 @@ pub struct ISourceSinFamily {
 /// parameters `[initial_value, final_value, delay_time]` and the name per
 /// source, in deck order. Serves the time-variant pairs (no AC excitation -
 /// step current sources are not in the AC pairs dispatch).
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct ISourceStepFamily {
     /// `(node0, node1)` per source.
     nodes: Vec<[NodeRef; 2]>,
     /// `[initial_value, final_value, delay_time]` per source.
     parameters: Vec<[Numeric; 3]>,
     /// Element names (cold metadata).
-    names: Vec<Arc<str>>,
+    pub(crate) names: Vec<Arc<str>>,
 }
 
 /// The pulse current source family: `(node0, node1)`, the packed waveform
 /// parameters `[initial, pulsed, delay, rise, fall, width, period]` and the
 /// name per source, in deck order. Serves the time-variant pairs (no AC
 /// excitation - pulse current sources are not in the AC pairs dispatch).
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct ISourcePulseFamily {
     /// `(node0, node1)` per source.
     nodes: Vec<[NodeRef; 2]>,
     /// `[initial, pulsed, delay, rise, fall, width, period]` per source.
     parameters: Vec<[Numeric; 7]>,
     /// Element names (cold metadata).
-    names: Vec<Arc<str>>,
+    pub(crate) names: Vec<Arc<str>>,
 }
 
 impl ISourceSinFamily {
@@ -1556,14 +1556,14 @@ impl ISourcePulseFamily {
 /// entry `output = gain * input`), which double as the AC stamps (the AC
 /// stamp of a linear block is its DC stamp with real-valued complex
 /// entries). Gain blocks arrive via the serde/network path.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct GainFamily {
     /// `(input, output)` per block.
     nodes: Vec<[NodeRef; 2]>,
     /// Gain value per block.
     values: Vec<Numeric>,
     /// Element names (cold metadata).
-    names: Vec<Arc<str>>,
+    pub(crate) names: Vec<Arc<str>>,
 }
 
 /// The summer family: the output node, the `(node, gain)` input pairs (the
@@ -1574,14 +1574,14 @@ pub struct GainFamily {
 /// entries). Summer blocks arrive via the serde/network path. The per-device
 /// input lists are vectors of pairs - the variable-length shape flattens
 /// with the Phase 2 stamp patterns.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct SummerFamily {
     /// The output node per block.
     output: Vec<NodeRef>,
     /// `(node, gain)` per input, per block.
     inputs: Vec<Vec<(NodeRef, Numeric)>>,
     /// Element names (cold metadata).
-    names: Vec<Arc<str>>,
+    pub(crate) names: Vec<Arc<str>>,
 }
 
 /// The VCVS family: the branch current variable, `(positive, negative,
@@ -1589,16 +1589,16 @@ pub struct SummerFamily {
 /// order. Serves the constant triplets (the KCL rows plus the branch
 /// equation), which double as the AC stamps (the AC stamp of a linear source
 /// is its DC stamp with real-valued complex entries).
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct VCVSFamily {
     /// The branch current variable per source (always present).
     branch: Vec<NodeRef>,
     /// `(positive, negative, ctrl_pos, ctrl_neg)` per source.
-    nodes: Vec<[NodeRef; 4]>,
+    pub(crate) nodes: Vec<[NodeRef; 4]>,
     /// Voltage gain per source.
-    gains: Vec<Numeric>,
+    pub(crate) gains: Vec<Numeric>,
     /// Element names (cold metadata).
-    names: Vec<Arc<str>>,
+    pub(crate) names: Vec<Arc<str>>,
 }
 
 /// The VCCS family: `(positive, negative, ctrl_pos, ctrl_neg)`, the
@@ -1606,14 +1606,14 @@ pub struct VCVSFamily {
 /// constant triplets (the transconductance entries), which double as the AC
 /// stamps (the AC stamp of a linear source is its DC stamp with real-valued
 /// complex entries).
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct VCCSFamily {
     /// `(positive, negative, ctrl_pos, ctrl_neg)` per source.
-    nodes: Vec<[NodeRef; 4]>,
+    pub(crate) nodes: Vec<[NodeRef; 4]>,
     /// Transconductance per source.
-    transconductances: Vec<Numeric>,
+    pub(crate) transconductances: Vec<Numeric>,
     /// Element names (cold metadata).
-    names: Vec<Arc<str>>,
+    pub(crate) names: Vec<Arc<str>>,
 }
 
 /// The CCCS family: `(positive, negative, ctrl)`, the current gain and the
@@ -1621,14 +1621,14 @@ pub struct VCCSFamily {
 /// entries from the controlling branch), which double as the AC stamps (the
 /// AC stamp of a linear source is its DC stamp with real-valued complex
 /// entries).
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct CCCSFamily {
     /// `(positive, negative, ctrl)` per source.
-    nodes: Vec<[NodeRef; 3]>,
+    pub(crate) nodes: Vec<[NodeRef; 3]>,
     /// Current gain per source.
-    gains: Vec<Numeric>,
+    pub(crate) gains: Vec<Numeric>,
     /// Element names (cold metadata).
-    names: Vec<Arc<str>>,
+    pub(crate) names: Vec<Arc<str>>,
 }
 
 /// The CCVS family: the branch current variable, `(positive, negative,
@@ -1636,16 +1636,16 @@ pub struct CCCSFamily {
 /// Serves the constant triplets (the KCL rows plus the branch equation),
 /// which double as the AC stamps (the AC stamp of a linear source is its DC
 /// stamp with real-valued complex entries).
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct CCVSFamily {
     /// The branch current variable per source (always present).
     branch: Vec<NodeRef>,
     /// `(positive, negative, ctrl)` per source.
-    nodes: Vec<[NodeRef; 3]>,
+    pub(crate) nodes: Vec<[NodeRef; 3]>,
     /// Transresistance per source.
-    gains: Vec<Numeric>,
+    pub(crate) gains: Vec<Numeric>,
     /// Element names (cold metadata).
-    names: Vec<Arc<str>>,
+    pub(crate) names: Vec<Arc<str>>,
 }
 
 impl GainFamily {
@@ -1831,14 +1831,14 @@ impl CCVSFamily {
 /// (dual-write with the bundle during the adapter era), the stamp path reads
 /// it. The previous voltage is not stored - the stamps never read it and the
 /// transient loop recomputes it from the solution.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct CapacitorFamily {
     /// `(node0, node1)` per capacitor.
     pub(crate) nodes: Vec<[NodeRef; 2]>,
     /// Capacitance per device.
     pub(crate) values: Vec<Numeric>,
     /// Element names (cold metadata).
-    names: Vec<Arc<str>>,
+    pub(crate) names: Vec<Arc<str>>,
     /// Current through the capacitor at the previous step (trapezoidal).
     pub(crate) previous_currents: Vec<Numeric>,
     /// BDF voltage history per device (`history[0]` = most recent).
@@ -1919,7 +1919,7 @@ type InductorRefMap = HashMap<Arc<str>, (NodeRef, NodeRef, Numeric)>;
 /// it after each solved step (dual-write with the bundle during the adapter
 /// era), the stamp path reads it. Coupled-owned inductors stamp nothing -
 /// their owning [`crate::models::CoupledInductorsBundle`] stamps them.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct InductorFamily {
     /// `(node0, node1)` per inductor.
     pub(crate) nodes: Vec<[NodeRef; 2]>,
@@ -2036,7 +2036,7 @@ impl InductorFamily {
 /// (dual-write with the bundle), the stamp path reads it. The previous
 /// currents are not stored - the BDF histories carry them and no stamp reads
 /// the bundle's copies.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct CoupledInductorsFamily {
     /// `(node0_idx1, node1_idx1, node0_idx2, node1_idx2)` per element.
     nodes: Vec<[NodeRef; 4]>,
@@ -2051,7 +2051,7 @@ pub struct CoupledInductorsFamily {
     /// The coupling factor (cold metadata for the setup resolve).
     coupling_factor: Vec<Numeric>,
     /// Element names (cold metadata).
-    names: Vec<Arc<str>>,
+    pub(crate) names: Vec<Arc<str>>,
     /// Voltage across branch 1 at the previous step.
     previous_voltage1: Vec<Numeric>,
     /// Voltage across branch 2 at the previous step.
@@ -2177,14 +2177,14 @@ impl CoupledInductorsFamily {
 /// production time-variant dispatch and stays on the bundle. The stamps
 /// are state-free - the family carries no mutable state (the bundle's
 /// state is a test-only surface the production loop never updates).
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct IntegratorFamily {
     /// `(input, output)` per block.
     nodes: Vec<[NodeRef; 2]>,
     /// Integration gain per block.
     gains: Vec<Numeric>,
     /// Element names (cold metadata).
-    names: Vec<Arc<str>>,
+    pub(crate) names: Vec<Arc<str>>,
 }
 
 impl IntegratorFamily {
@@ -2774,7 +2774,7 @@ impl Elements {
 }
 
 /// The per-family device store (Phase 1: growing family by family).
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct Elements {
     /// The resistor family.
     pub(crate) resistors: ResistorFamily,
@@ -2921,6 +2921,40 @@ pub struct SetupSnapshot {
 
 #[cfg(test)]
 impl Elements {
+    /// The names of every device in the store, in family-field order - the
+    /// store-side twin of the `Vec<Element>` name walk (slice 4 test
+    /// migration: the fixture sweeps assert every element carries a name).
+    pub(crate) fn all_names(&self) -> impl Iterator<Item = &Arc<str>> {
+        self.resistors
+            .names
+            .iter()
+            .chain(self.diodes.names.iter())
+            .chain(self.mosfets.names.iter())
+            .chain(self.bjt0s.names.iter())
+            .chain(self.bjt1s.names.iter())
+            .chain(self.jfets.names.iter())
+            .chain(self.sws.names.iter())
+            .chain(self.csws.names.iter())
+            .chain(self.vsource_sins.names.iter())
+            .chain(self.vsource_steps.names.iter())
+            .chain(self.vsource_pulses.names.iter())
+            .chain(self.vsources.names.iter())
+            .chain(self.isources.names.iter())
+            .chain(self.isource_sins.names.iter())
+            .chain(self.isource_steps.names.iter())
+            .chain(self.isource_pulses.names.iter())
+            .chain(self.gains.names.iter())
+            .chain(self.summers.names.iter())
+            .chain(self.vcvss.names.iter())
+            .chain(self.vccss.names.iter())
+            .chain(self.cccss.names.iter())
+            .chain(self.ccvss.names.iter())
+            .chain(self.capacitors.names.iter())
+            .chain(self.inductors.names.iter())
+            .chain(self.coupled_inductors.names.iter())
+            .chain(self.integrators.names.iter())
+    }
+
     /// Snapshots the setup-resolved data of the coupled and switch
     /// families (variable-index form, for the bundle comparison).
     pub(crate) fn setup_snapshot(&self) -> SetupSnapshot {

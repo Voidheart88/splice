@@ -1054,7 +1054,7 @@ fn test_schematic_new() {
     // When: the schematic is created via Schematic::new()
     let schematic = Schematic::new();
     // Then: the elements list should be empty
-    assert_eq!(schematic.simulation.elements.len(), 0);
+    assert_eq!(schematic.simulation.store.len(), 0);
 }
 
 /// Test adding a single element to a schematic
@@ -1085,7 +1085,7 @@ fn test_schematic_add_element() {
     let result = schematic.add_element(resistor);
     // Then: the operation should succeed and element count should be 1
     assert!(result.is_ok());
-    assert_eq!(schematic.simulation.elements.len(), 1);
+    assert_eq!(schematic.simulation.store.len(), 1);
 }
 
 /// Test duplicate element detection in schematic

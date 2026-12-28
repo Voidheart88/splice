@@ -76,7 +76,7 @@ fn time_deck(label: &str, path: &str) {
     });
     println!(
         "{label:<24} elements {:>5}   assembly {:>9.2} us   solve {:>9.2} us",
-        simulator.elements.len(),
+        simulator.store.len(),
         assembly,
         solve
     );

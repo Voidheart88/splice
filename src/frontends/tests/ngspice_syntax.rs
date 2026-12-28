@@ -8,7 +8,6 @@
 
 use crate::frontends::Simulation;
 use crate::frontends::spice::SpiceFrontend;
-use crate::models::Element;
 use crate::models::diode::is_temperature_factor;
 use crate::sim::commands::{ACMode, AcSweep, SimulationCommand};
 use crate::sim::options::SimulationOption;
@@ -45,7 +44,7 @@ R1 1 2 1000
 ",
     );
 
-    assert_eq!(sim.elements.len(), 2, "both elements must parse");
+    assert_eq!(sim.store.len(), 2, "both elements must parse");
     assert!(
         matches!(sim.commands[0], SimulationCommand::Op),
         "the .op command must parse"
@@ -66,11 +65,13 @@ R1 1 2 1000
 fn ngspice_vsource_dc_keyword() {
     let sim = parse("V1 1 0 DC 5\n.op\n");
 
-    let Element::VSource(v) = &sim.elements[0] else {
-        panic!("expected a voltage source");
-    };
-    assert_eq!(v.value(), 5.0);
-    assert_eq!(v.ac_value(), None);
+    assert_eq!(
+        sim.store.vsources.names.len(),
+        1,
+        "expected a voltage source"
+    );
+    assert_eq!(sim.store.vsources.value(0), 5.0);
+    assert_eq!(sim.store.vsources.ac_values[0], None);
 }
 
 /// Pure AC voltage source parses with DC value zero
@@ -87,11 +88,17 @@ fn ngspice_vsource_dc_keyword() {
 fn ngspice_vsource_pure_ac() {
     let sim = parse("V1 1 0 AC 1\n.op\n");
 
-    let Element::VSource(v) = &sim.elements[0] else {
-        panic!("expected a voltage source");
-    };
-    assert_eq!(v.value(), 0.0, "pure AC sources default to DC 0");
-    assert_eq!(v.ac_value(), Some(1.0));
+    assert_eq!(
+        sim.store.vsources.names.len(),
+        1,
+        "expected a voltage source"
+    );
+    assert_eq!(
+        sim.store.vsources.value(0),
+        0.0,
+        "pure AC sources default to DC 0"
+    );
+    assert_eq!(sim.store.vsources.ac_values[0], Some(1.0));
 }
 
 /// Combined DC and AC values parse on one source
@@ -108,11 +115,13 @@ fn ngspice_vsource_pure_ac() {
 fn ngspice_vsource_dc_and_ac() {
     let sim = parse("V1 1 0 DC -5 AC 1\n.op\n");
 
-    let Element::VSource(v) = &sim.elements[0] else {
-        panic!("expected a voltage source");
-    };
-    assert_eq!(v.value(), -5.0);
-    assert_eq!(v.ac_value(), Some(1.0));
+    assert_eq!(
+        sim.store.vsources.names.len(),
+        1,
+        "expected a voltage source"
+    );
+    assert_eq!(sim.store.vsources.value(0), -5.0);
+    assert_eq!(sim.store.vsources.ac_values[0], Some(1.0));
 }
 
 /// Standard .ac sweep order parses
@@ -185,20 +194,20 @@ fn ngspice_diode_model_resolution() {
         ".model DZENER D (IS=1e-9 N=1.5 BV=5.0 IBV=1e-3)\nV1 1 0 0\nR1 1 2 1k\nD1 0 2 DZENER\n.op\n",
     );
 
-    let Element::Diode(d) = sim.elements[2].clone() else {
-        panic!("expected a diode");
-    };
+    assert_eq!(sim.store.diodes.names.len(), 1, "expected a diode");
     assert!(
-        d.model_name().is_some_and(|name| name.as_ref() == "DZENER"),
+        sim.store.diodes.model_names[0]
+            .as_ref()
+            .is_some_and(|name| name.as_ref() == "DZENER"),
         "model names starting with 'D' must be accepted"
     );
 
     // Model resolution runs when the Simulator is constructed; apply it
-    // directly with the parsed model registry.
-    let mut diode = d;
-    diode.resolve_model(&sim.models);
+    // directly to a store clone with the parsed model registry.
+    let mut store = sim.store.clone();
+    store.resolve_models(&sim.models);
 
-    let options = diode.options();
+    let options = &store.diodes.options[0];
     assert_eq!(
         options.is,
         1e-9 * is_temperature_factor(TEMP, 1.5, 1.11, 3.0, TEMP_NOMINAL),

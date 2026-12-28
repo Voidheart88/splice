@@ -1454,20 +1454,20 @@ fn test_update_capacitor_voltages_stores() {
     // When: update_capacitor_voltages is called
     simulator.update_capacitor_voltages(&solution, &CompanionCoeffs::dc());
 
-    // Then: capacitor's previous_voltage should be updated
+    // Then: the store's capacitor state is updated - `history[0]` is the
+    // most recent solved voltage
     // Capacitor is connected between node_1 (5V) and ground (0V), so ~5V
     simulator
-        .elements
+        .store
+        .capacitors
+        .voltage_histories
         .iter()
-        .filter_map(|element| match element {
-            Element::Capacitor(cap) => Some(cap),
-            _ => None,
-        })
-        .for_each(|cap| {
+        .for_each(|history| {
+            let voltage = history[0];
             assert!(
-                (cap.previous_voltage() - 5.0).abs() < 0.1,
+                (voltage - 5.0).abs() < 0.1,
                 "Capacitor voltage should be ~5V, got {}",
-                cap.previous_voltage()
+                voltage
             );
         });
 }
@@ -1533,25 +1533,25 @@ fn test_update_inductor_currents_stores() {
     let delta_t = 1e-6;
     simulator.update_inductor_currents(&solution, &be(delta_t));
 
-    // Then: inductor's previous_current should be updated
+    // Then: the store's inductor state is updated - `history[0]` is the
+    // most recent solved current
     // At DC, inductor is short, so current flows and should be non-zero
     simulator
-        .elements
+        .store
+        .inductors
+        .current_histories
         .iter()
-        .filter_map(|element| match element {
-            Element::Inductor(ind) => Some(ind),
-            _ => None,
-        })
-        .for_each(|ind| {
+        .for_each(|history| {
+            let current = history[0];
             assert!(
-                ind.previous_current().is_finite(),
+                current.is_finite(),
                 "Inductor current should be finite, got {}",
-                ind.previous_current()
+                current
             );
             assert!(
-                ind.previous_current().abs() > 0.001,
+                current.abs() > 0.001,
                 "Inductor current should be non-zero, got {}",
-                ind.previous_current()
+                current
             );
         });
 }

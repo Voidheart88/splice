@@ -644,19 +644,17 @@ R1 2 0 1000
         .into_inner();
 
     // Then: mutual inductance is calculated correctly
-    let mut found = false;
-    sim.elements.iter().for_each(|elem| {
-        if let Element::CoupledInductors(ci) = elem {
-            found = true;
-            let expected = 0.9_f64 * (0.001_f64 * 0.001_f64).sqrt();
-            assert!(
-                (ci.mutual_inductance() - expected).abs() < 1e-12,
-                "Mutual inductance should be {expected}, got {}",
-                ci.mutual_inductance()
-            );
-        }
-    });
-    assert!(found, "expected a CoupledInductors element");
+    let snapshot = sim.store.setup_snapshot();
+    assert!(
+        !snapshot.coupled.is_empty(),
+        "expected a CoupledInductors element"
+    );
+    let expected = 0.9_f64 * (0.001_f64 * 0.001_f64).sqrt();
+    let mutual = snapshot.coupled[0].1[2];
+    assert!(
+        (mutual - expected).abs() < 1e-12,
+        "Mutual inductance should be {expected}, got {mutual}"
+    );
 }
 
 // ============================================================================
@@ -1067,12 +1065,15 @@ fn test_spice_si_suffixes() {
         let sim = create_simulation_from_spice(&netlist)
             .unwrap_or_else(|e| panic!("Should parse SI suffix in: {element_line} (error: {e:?})"));
 
-        // Then: values are correctly interpreted
-        let value = match &sim.elements[0] {
-            Element::Resistor(r) => r.value(),
-            Element::Capacitor(c) => c.value,
-            Element::Inductor(l) => l.value,
-            other => panic!("unexpected element for {element_line}: {other:?}"),
+        // Then: values are correctly interpreted - the single parsed
+        // element sits in exactly one family array.
+        let store = &sim.store;
+        let value = if !store.resistors.values.is_empty() {
+            store.resistors.values[0]
+        } else if !store.capacitors.values.is_empty() {
+            store.capacitors.values[0]
+        } else {
+            store.inductors.values[0]
         };
         assert!(
             (value - expected).abs() < 1e-18_f64.max(expected.abs() * 1e-12_f64),

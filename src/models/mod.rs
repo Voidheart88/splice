@@ -503,17 +503,6 @@ impl Stamps {
         }
     }
 
-    /// Combine optional fixed-size parts; `None` when both are absent.
-    fn from_parts<const TN: usize, const PN: usize>(
-        triples: Option<Triples<Numeric, TN>>,
-        pairs: Option<Pairs<Numeric, PN>>,
-    ) -> Option<Self> {
-        (triples.is_some() || pairs.is_some()).then(|| Self {
-            triples: triples.map_or_else(|| Triples::new(&[]), |t| Triples::new(t.as_slice())),
-            pairs: pairs.map_or_else(|| Pairs::new(&[]), |p| Pairs::new(p.as_slice())),
-        })
-    }
-
     /// Matrix entries.
     pub fn triples(&self) -> &[(usize, usize, Numeric)] {
         self.triples.as_slice()
@@ -603,22 +592,6 @@ impl Element {
             Self::CoupledInductors(ele) => Some(ele.get_pairs(coeffs)),
             _ => None,
         }
-    }
-
-    /// Returns the time-variant stamp contributions, evaluated once.
-    ///
-    /// Test-only: the production path stamps reactive contributions from the
-    /// store; this dispatch backs the per-family coherence test (slice 3b).
-    #[cfg(test)]
-    pub(crate) fn get_time_variant_stamps(
-        &self,
-        time: Option<&Numeric>,
-        coeffs: &CompanionCoeffs,
-    ) -> Option<Stamps> {
-        Stamps::from_parts(
-            self.get_time_variant_triples(coeffs),
-            self.get_time_variant_pairs(time, coeffs),
-        )
     }
 
     /// Returns the nonlinear stamp contributions, evaluated once.

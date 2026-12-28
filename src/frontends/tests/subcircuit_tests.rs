@@ -2,7 +2,6 @@
 
 use crate::frontends::Simulation;
 use crate::frontends::spice::SpiceFrontend;
-use crate::models::Element;
 
 /// Helper to create SpiceFrontend from string
 fn parse_spice(code: &str) -> Result<Simulation, Box<dyn std::error::Error>> {
@@ -29,11 +28,17 @@ fn test_x_instance_named_pins() {
     let sim = parse_spice(code).expect("Failed to parse");
 
     // Then: the inner resistor is instantiated and both nodes exist
-    assert_eq!(sim.elements.len(), 3, "V1, X1_R1 and R2");
+    assert_eq!(
+        sim.store.resistors.names.len() + sim.store.vsources.names.len(),
+        3,
+        "V1, X1_R1 and R2"
+    );
     assert!(
-        sim.elements
+        sim.store
+            .resistors
+            .names
             .iter()
-            .any(|e| matches!(e, Element::Resistor(r) if r.name().contains("X1_R1"))),
+            .any(|name| name.contains("X1_R1")),
         "inner resistor instantiated"
     );
     assert!(
@@ -61,7 +66,11 @@ fn test_x_instance_before_definition() {
     let sim = parse_spice(code).expect("Failed to parse");
 
     // Then: the instance is expanded
-    assert_eq!(sim.elements.len(), 2, "V1 and X1_R1");
+    assert_eq!(
+        sim.store.resistors.names.len() + sim.store.vsources.names.len(),
+        2,
+        "V1 and X1_R1"
+    );
 }
 
 /// [Subcircuit parsing] An X line does not swallow the following line
@@ -83,11 +92,17 @@ fn test_x_instance_line_boundary() {
     let sim = parse_spice(code).expect("Failed to parse");
 
     // Then: the resistor after the X line is kept
-    assert_eq!(sim.elements.len(), 3, "V1, X1_R1 and R2");
+    assert_eq!(
+        sim.store.resistors.names.len() + sim.store.vsources.names.len(),
+        3,
+        "V1, X1_R1 and R2"
+    );
     assert!(
-        sim.elements
+        sim.store
+            .resistors
+            .names
             .iter()
-            .any(|e| matches!(e, Element::Resistor(r) if r.name().as_ref() == "R2")),
+            .any(|name| name.as_ref() == "R2"),
         "R2 after the X line survives"
     );
 }
@@ -134,15 +149,24 @@ fn test_x_instance_instantiation_resistor() {
     let sim = parse_spice(code).expect("Failed to parse");
 
     assert_eq!(sim.subcircuits.len(), 1);
-    assert_eq!(sim.elements.len(), 1, "Should have 1 instantiated element");
+    assert_eq!(
+        sim.store.resistors.names.len(),
+        1,
+        "Should have 1 instantiated element"
+    );
 
-    match &sim.elements[0] {
-        Element::Resistor(r) => {
-            assert!(r.name().contains("X1_R1"), "Name should contain X1_R1");
-            assert_eq!(r.value(), 1000.0, "Resistance should be 1k");
-        }
-        _ => panic!("Expected Resistor"),
-    }
+    assert!(
+        sim.store
+            .resistors
+            .names
+            .first()
+            .is_some_and(|name| name.contains("X1_R1")),
+        "Name should contain X1_R1"
+    );
+    assert_eq!(
+        sim.store.resistors.values[0], 1000.0,
+        "Resistance should be 1k"
+    );
 }
 
 /// [Subcircuit parsing] Multiple X instances all expand
@@ -160,21 +184,22 @@ fn test_multiple_x_instances() {
     // First test with regular resistors to verify multi-element parsing works
     let code_resistors = "R1 1 2 1k\nR2 2 3 2k\nR3 3 4 3k\n.op\n";
     let sim_r = parse_spice(code_resistors).expect("Failed to parse resistors");
-    assert_eq!(sim_r.elements.len(), 3, "Should parse 3 resistors");
+    assert_eq!(
+        sim_r.store.resistors.names.len(),
+        3,
+        "Should parse 3 resistors"
+    );
 
     let code =
         ".subckt MYR 1 2\nR1 1 2 1k\n.ends MYR\nX1 10 20 MYR\nX2 30 40 MYR\nX3 50 60 MYR\n.op\n";
 
     let sim = parse_spice(code).expect("Failed to parse");
 
-    assert_eq!(sim.elements.len(), 3, "Should have 3 instantiated elements");
-
-    let resistor_count = sim
-        .elements
-        .iter()
-        .filter(|e| matches!(e, Element::Resistor(_)))
-        .count();
-    assert_eq!(resistor_count, 3, "All should be resistors");
+    assert_eq!(
+        sim.store.resistors.names.len(),
+        3,
+        "Should have 3 instantiated elements"
+    );
 }
 
 /// [Subcircuit parsing] A capacitor expands from an X instance
@@ -193,15 +218,20 @@ fn test_subcircuit_with_capacitor() {
 
     let sim = parse_spice(code).expect("Failed to parse");
 
-    assert_eq!(sim.elements.len(), 1);
+    assert_eq!(sim.store.capacitors.names.len(), 1);
 
-    match &sim.elements[0] {
-        Element::Capacitor(c) => {
-            assert!(c.name().contains("X1_C1"));
-            assert!(c.value > 0.0, "Capacitance should be positive");
-        }
-        _ => panic!("Expected Capacitor"),
-    }
+    assert!(
+        sim.store
+            .capacitors
+            .names
+            .first()
+            .is_some_and(|name| name.contains("X1_C1")),
+        "Name should contain X1_C1"
+    );
+    assert!(
+        sim.store.capacitors.values[0] > 0.0,
+        "Capacitance should be positive"
+    );
 }
 
 /// [Subcircuit parsing] An inductor expands from an X instance
@@ -220,15 +250,20 @@ fn test_subcircuit_with_inductor() {
 
     let sim = parse_spice(code).expect("Failed to parse");
 
-    assert_eq!(sim.elements.len(), 1);
+    assert_eq!(sim.store.inductors.names.len(), 1);
 
-    match &sim.elements[0] {
-        Element::Inductor(l) => {
-            assert!(l.name().contains("X1_L1"));
-            assert!(l.value > 0.0, "Inductance should be positive");
-        }
-        _ => panic!("Expected Inductor"),
-    }
+    assert!(
+        sim.store
+            .inductors
+            .names
+            .first()
+            .is_some_and(|name| name.contains("X1_L1")),
+        "Name should contain X1_L1"
+    );
+    assert!(
+        sim.store.inductors.values[0] > 0.0,
+        "Inductance should be positive"
+    );
 }
 
 /// [Subcircuit parsing] Mixed element types expand with instance prefixes
@@ -247,31 +282,27 @@ fn test_subcircuit_mixed_elements() {
 
     let sim = parse_spice(code).expect("Failed to parse");
 
-    assert_eq!(sim.elements.len(), 3);
+    assert_eq!(sim.store.len(), 3);
 
-    let names: Vec<String> = sim
-        .elements
-        .iter()
-        .map(|elem| match elem {
-            Element::Resistor(r) => r.name().to_string(),
-            Element::Capacitor(c) => c.name().to_string(),
-            Element::Inductor(l) => l.name().to_string(),
-            _ => String::new(),
-        })
-        .collect();
+    let mut r1_found = false;
+    let mut c1_found = false;
+    let mut l1_found = false;
 
-    assert!(
-        names.iter().any(|n| n.contains("X1_R1")),
-        "Should have resistor X1_R1"
-    );
-    assert!(
-        names.iter().any(|n| n.contains("X1_C1")),
-        "Should have capacitor X1_C1"
-    );
-    assert!(
-        names.iter().any(|n| n.contains("X1_L1")),
-        "Should have inductor X1_L1"
-    );
+    sim.store.all_names().for_each(|name| {
+        if name.contains("X1_R1") {
+            r1_found = true;
+        }
+        if name.contains("X1_C1") {
+            c1_found = true;
+        }
+        if name.contains("X1_L1") {
+            l1_found = true;
+        }
+    });
+
+    assert!(r1_found, "Should have resistor X1_R1");
+    assert!(c1_found, "Should have capacitor X1_C1");
+    assert!(l1_found, "Should have inductor X1_L1");
 }
 
 /// [Subcircuit parsing] Expanded element names are unique per instance
@@ -291,12 +322,11 @@ fn test_subcircuit_internal_nodes_unique() {
     let sim = parse_spice(code).expect("Failed to parse");
 
     let names: Vec<String> = sim
-        .elements
+        .store
+        .resistors
+        .names
         .iter()
-        .filter_map(|e| match e {
-            Element::Resistor(r) => Some(r.name().to_string()),
-            _ => None,
-        })
+        .map(|name| name.to_string())
         .collect();
 
     assert_eq!(names.len(), 2);
@@ -319,14 +349,16 @@ fn test_subcircuit_ground_connection() {
 
     let sim = parse_spice(code).expect("Failed to parse");
 
-    assert_eq!(sim.elements.len(), 1);
+    assert_eq!(sim.store.resistors.names.len(), 1);
 
-    match &sim.elements[0] {
-        Element::Resistor(r) => {
-            assert!(r.name().contains("X1_R1"));
-        }
-        _ => panic!("Expected Resistor"),
-    }
+    assert!(
+        sim.store
+            .resistors
+            .names
+            .first()
+            .is_some_and(|name| name.contains("X1_R1")),
+        "Name should contain X1_R1"
+    );
 }
 
 /// [Subcircuit parsing] A model name inside a subcircuit is preserved
@@ -371,21 +403,18 @@ fn test_subcircuit_complex_rc_network() {
 
     let sim = parse_spice(code).expect("Failed to parse");
 
-    assert_eq!(sim.elements.len(), 4);
+    assert_eq!(sim.store.len(), 4);
 
-    let resistor_count = sim
-        .elements
-        .iter()
-        .filter(|e| matches!(e, Element::Resistor(_)))
-        .count();
-    let capacitor_count = sim
-        .elements
-        .iter()
-        .filter(|e| matches!(e, Element::Capacitor(_)))
-        .count();
-
-    assert_eq!(resistor_count, 2, "Should have 2 resistors");
-    assert_eq!(capacitor_count, 2, "Should have 2 capacitors");
+    assert_eq!(
+        sim.store.resistors.names.len(),
+        2,
+        "Should have 2 resistors"
+    );
+    assert_eq!(
+        sim.store.capacitors.names.len(),
+        2,
+        "Should have 2 capacitors"
+    );
 }
 
 /// [Subcircuit parsing] A defined-but-unused subcircuit does not expand
@@ -405,15 +434,13 @@ fn test_subcircuit_no_instantiation() {
     let sim = parse_spice(code).expect("Failed to parse");
 
     assert_eq!(sim.subcircuits.len(), 1);
-    assert_eq!(sim.elements.len(), 1);
+    assert_eq!(sim.store.resistors.names.len(), 1);
 
-    match &sim.elements[0] {
-        Element::Resistor(r) => {
-            assert_eq!(r.name().as_ref(), "R99");
-            assert_eq!(r.value(), 5000.0);
-        }
-        _ => panic!("Expected Resistor R99"),
-    }
+    assert_eq!(
+        sim.store.resistors.names.first().map(|name| name.as_ref()),
+        Some("R99")
+    );
+    assert_eq!(sim.store.resistors.values[0], 5000.0);
 }
 
 /// Every element kind inside a subcircuit is expanded
@@ -427,8 +454,6 @@ fn test_subcircuit_no_instantiation() {
 ///   (kills the "R", "V", "I", "D", "Q" and "M" match-arm deletions)
 #[test]
 fn test_subcircuit_expands_every_element_kind() {
-    use crate::frontends::Element;
-
     let netlist = "\
 .subckt BLK a b
 R1 a b 1k
@@ -445,11 +470,11 @@ X1 1 2 BLK
 .op
 ";
     let simulation = crate::frontends::create_simulation_from_spice(netlist).expect("parse");
-    let has = |predicate: fn(&Element) -> bool| simulation.elements.iter().any(predicate);
-    assert!(has(|element| matches!(element, Element::Resistor(_))), "R");
-    assert!(has(|element| matches!(element, Element::VSource(_))), "V");
-    assert!(has(|element| matches!(element, Element::ISource(_))), "I");
-    assert!(has(|element| matches!(element, Element::Diode(_))), "D");
-    assert!(has(|element| matches!(element, Element::Bjt0(_))), "Q");
-    assert!(has(|element| matches!(element, Element::Mos0(_))), "M");
+    let store = &simulation.store;
+    assert!(!store.resistors.names.is_empty(), "R");
+    assert!(!store.vsources.names.is_empty(), "V");
+    assert!(!store.isources.names.is_empty(), "I");
+    assert!(!store.diodes.names.is_empty(), "D");
+    assert!(!store.bjt0s.names.is_empty(), "Q");
+    assert!(!store.mosfets.names.is_empty(), "M");
 }

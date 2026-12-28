@@ -144,7 +144,7 @@ fn test_network_integration() {
 
             // Verify the simulation was created correctly
             assert_eq!(sim.commands.len(), 1);
-            assert_eq!(sim.elements.len(), 2);
+            assert_eq!(sim.store.len(), 2);
             assert_eq!(sim.options.len(), 1);
 
             // Check that we have the right variables
@@ -213,7 +213,7 @@ fn test_network_dc_analysis() {
 
             // Verify the simulation was created correctly
             assert_eq!(sim.commands.len(), 1);
-            assert_eq!(sim.elements.len(), 2);
+            assert_eq!(sim.store.len(), 2);
             assert_eq!(sim.options.len(), 1);
 
             // Check that we have DC command with correct parameters

@@ -88,45 +88,58 @@ fn test_model_kind_table() {
 /// Test the companion/reactive coherence invariant across a parsed circuit
 ///
 /// **Given** a netlist with linear, reactive and nonlinear-reactive devices
-/// **When** every element's DC stamp contributions and classification are read
-/// **Then** no element stamps a companion (time/frequency-dependent)
-/// contribution unless its `ModelKind` is reactive
+/// **When** the store's reactive families stamp their time-variant
+/// companions at DC and their `ModelKind` classifications are read
+/// **Then** the companion-stamping families are classified reactive
 ///
 /// **Characterization**
 /// - The slice-3b replacement for the deleted runtime `validate_model_kind`
 ///   check (D-S3-1): the store stamps every family unconditionally, so the
-///   coherence rule moved from a runtime rejection to a test. The invariant is
-///   the guard - a family that stamps a companion must be classified reactive,
-///   or an analysis would silently drop its contribution. The capacitor and
-///   inductor exercise the companion-stamping side; the source, resistors and
-///   diode the non-companion side.
+///   coherence rule moved from a runtime rejection to a test. On the store
+///   the rule holds structurally - only the reactive families expose a
+///   time-variant companion stamp path at all, so a linear family cannot
+///   stamp a companion. The capacitor and inductor exercise the
+///   companion-stamping side (their DC stamps are non-empty), and the
+///   `MODEL_KINDS` table pins their classification.
 ///
 /// Tags: [contract,models]
 #[test]
 fn test_model_kind_coherence() {
     let code = "V1 1 0 5\nR1 1 2 1k\nC1 2 0 1u\nL1 2 3 1m\nR2 3 0 1k\nD1 3 0 DM\n.model DM D (IS=1e-14)\n.ac dec 1 10 100\n";
     let simulation = SpiceFrontend::parse_spice_code(code).expect("parse");
+    let store = &simulation.store;
     let dc = CompanionCoeffs::dc();
 
-    // No element may stamp a companion contribution without being reactive.
-    simulation.elements.iter().for_each(|element| {
-        let stamps_companion = element.get_time_variant_stamps(None, &dc).is_some();
-        assert!(
-            !stamps_companion || element.model_kind().is_reactive(),
-            "{} stamps a companion but is classified {:?}",
-            element.name(),
-            element.model_kind()
-        );
-    });
+    // The reactive families really do stamp a companion at DC, so the
+    // structural coherence rule is not vacuously true.
+    let mut triplets = Vec::new();
+    let mut pairs = Vec::new();
+    store
+        .capacitors
+        .time_variant_stamps(&dc, &mut triplets, &mut pairs);
+    assert!(
+        !triplets.is_empty() || !pairs.is_empty(),
+        "C1 must stamp a companion at DC"
+    );
+    let mut inductor_triplets = Vec::new();
+    let mut inductor_pairs = Vec::new();
+    store
+        .inductors
+        .time_variant_stamps(&dc, &mut inductor_triplets, &mut inductor_pairs);
+    assert!(
+        !inductor_triplets.is_empty() || !inductor_pairs.is_empty(),
+        "L1 must stamp a companion at DC"
+    );
 
-    // The reactive devices really do stamp a companion at DC, so the invariant
-    // above is not vacuously true.
-    let stamping = simulation
-        .elements
-        .iter()
-        .filter(|element| element.get_time_variant_stamps(None, &dc).is_some())
-        .count();
-    assert!(stamping >= 2, "expected C1 and L1 to stamp a companion");
+    // The companion-stamping families are classified reactive.
+    let kind_of = |family: &str| {
+        Elements::MODEL_KINDS
+            .iter()
+            .find(|&&(name, _)| name == family)
+            .map(|&(_, kind)| kind)
+    };
+    assert!(kind_of("capacitors").is_some_and(|kind| kind.is_reactive()));
+    assert!(kind_of("inductors").is_some_and(|kind| kind.is_reactive()));
 }
 
 /// Test the store-side per-family ModelKind classification

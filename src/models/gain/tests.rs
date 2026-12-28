@@ -350,19 +350,8 @@ fn test_gain_spice_parse() {
         "A1 1 2 gain 2.5\nR1 1 0 1k\nR2 2 0 1k\n.op\n",
     )
     .expect("parse");
-    let gain = simulation
-        .elements
-        .iter()
-        .find_map(|element| match element {
-            Element::Gain(gain) => Some(gain),
-            _ => None,
-        })
-        .expect("gain element");
-    let stamped: Vec<f64> = gain
-        .triples()
-        .as_slice()
-        .iter()
-        .map(|(_, _, value)| *value)
-        .collect();
+    let mut triplets = Vec::new();
+    simulation.store.gains.constant_triplets(&mut triplets);
+    let stamped: Vec<f64> = triplets.iter().map(|(_, _, value)| *value).collect();
     assert_eq!(stamped, vec![-2.5]);
 }

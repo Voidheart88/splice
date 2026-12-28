@@ -116,7 +116,7 @@ fn test_add_elements_adds_the_elements() {
 
     // Then: the operation succeeds and both elements are present
     assert!(result.is_ok());
-    assert_eq!(schematic.simulation.elements.len(), 2);
+    assert_eq!(schematic.simulation.store.len(), 2);
 }
 
 /// [API] `add_elements` propagates errors for invalid elements

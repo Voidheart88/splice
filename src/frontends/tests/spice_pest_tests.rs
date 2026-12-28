@@ -1173,7 +1173,7 @@ fn parse_options_autotune() {
 fn parse_trailing_end_directive() {
     let code = "V1 1 0 5\nR1 1 0 1k\n.op\n.end\n";
     let simulation = SpiceFrontend::parse_spice_code(code).expect("parse");
-    assert_eq!(simulation.elements.len(), 2);
+    assert_eq!(simulation.store.len(), 2);
     assert_eq!(simulation.commands.len(), 1);
 }
 
@@ -1190,8 +1190,6 @@ fn parse_trailing_end_directive() {
 ///   whole deck fail to parse)
 #[test]
 fn all_spice_element_kinds_are_dispatched() {
-    use crate::models::Element;
-
     let netlist = "* dispatch circuit\nV1 n1 0 5\n\
                    V2 n2 0 SINE 0 10 100 0\n\
                    V3 n3 0 PULSE 0 5 0 1u 1u 5u 10u\n\
@@ -1208,23 +1206,17 @@ fn all_spice_element_kinds_are_dispatched() {
                    .op\n";
     let simulation = crate::frontends::create_simulation_from_spice(netlist).expect("parse");
 
-    let has = |predicate: fn(&Element) -> bool| simulation.elements.iter().any(predicate);
-    assert!(has(|element| matches!(element, Element::VSource(_))), "V");
-    assert!(
-        has(|element| matches!(element, Element::VSourceSin(_))),
-        "SINE"
-    );
-    assert!(
-        has(|element| matches!(element, Element::VSourcePulse(_))),
-        "PULSE"
-    );
-    assert!(has(|element| matches!(element, Element::ISource(_))), "I");
-    assert!(has(|element| matches!(element, Element::Resistor(_))), "R");
-    assert!(has(|element| matches!(element, Element::Diode(_))), "D");
-    assert!(has(|element| matches!(element, Element::Bjt0(_))), "Q");
-    assert!(has(|element| matches!(element, Element::Mos0(_))), "M");
-    assert!(has(|element| matches!(element, Element::VCCS(_))), "G");
-    assert!(has(|element| matches!(element, Element::CCCS(_))), "F");
+    let store = &simulation.store;
+    assert!(!store.vsources.names.is_empty(), "V");
+    assert!(!store.vsource_sins.names.is_empty(), "SINE");
+    assert!(!store.vsource_pulses.names.is_empty(), "PULSE");
+    assert!(!store.isources.names.is_empty(), "I");
+    assert!(!store.resistors.names.is_empty(), "R");
+    assert!(!store.diodes.names.is_empty(), "D");
+    assert!(!store.bjt0s.names.is_empty(), "Q");
+    assert!(!store.mosfets.names.is_empty(), "M");
+    assert!(!store.vccss.names.is_empty(), "G");
+    assert!(!store.cccss.names.is_empty(), "F");
 }
 
 /// Every SPICE model-type keyword maps to its variant

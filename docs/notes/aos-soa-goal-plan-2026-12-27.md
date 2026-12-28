@@ -1234,6 +1234,55 @@ byte-identical to 3c and the timing carries over.
 reduce `Element` to a read-only view, migrate the remaining test sites,
 re-verify the mutation tiers (>= 80%), and cut v0.10.0.
 
+### Phase 2, slice 4a - test surface onto the store (2026-12-28)
+
+The first half of slice 4: every test that read `sim.elements` /
+`simulator.elements` for parsed-data assertions now reads the store
+families, so the 4b field deletion has no test churn blocking it.
+Production code is untouched - the dual-write era continues.
+
+**Store test surface.** `PartialEq` joins the derive on every family and
+`Elements` (the parse-equivalence tests compare stores instead of element
+vectors). Metadata fields a test legitimately reads become `pub(crate)`:
+`names` on all families, `model_names` on the model-carrying families,
+`options` on diode/bjt0, `nodes`/`gains`/`transconductances` on the
+controlled-source families, `ac_values`/`branch` on the plain voltage
+source. cfg(test) `Elements::all_names()` twins the element name walk for
+the fixture sweeps.
+
+**Migrated assertions (~120 sites, 15 files).** The kicad/subcircuit/
+ngspice/spice-syntax/pest/kill/network frontend tests match on family
+names/values/nodes/gains instead of element variants; the kicad fixture
+sweep checks the store's stamp patterns against the variable space
+instead of per-element `get_stamp_indices`. The tran state tests read the
+store histories (`voltage_histories[0]` / `current_histories[0]`). The
+model-kind coherence test is store-side now: the rule holds
+structurally (only the reactive families expose a time-variant companion
+path), C1/L1 stamping at DC keeps it non-vacuous, and `MODEL_KINDS` pins
+the classification - the orphaned `Element::get_time_variant_stamps`
+dispatch and its `Stamps::from_parts` helper go with it. Regression's
+mutual inductance reads `setup_snapshot`; the SI-suffix, gain, JFET,
+switch, baseline-timing, MCP-count and API tests read the store.
+
+**Deferred to 4b by design.** The equivalence/oracle tests -
+`models/tests/store.rs` (59 sites), `models/tests/pattern_completeness.rs`,
+`tests/e2e/netlist_corpus.rs` - compare the store against the AoS bundles;
+their oracle dies with the bundles, so migrating them now would write
+store-side versions the deletion commit rewrites anyway. They are rewritten
+store-side in 4b. Kept untouched: `SerdeCircuit.elements` (wire format),
+`SubCircuit.elements` (raw parsed records) and the MCP element count.
+
+Measured: `cargo test --lib` **1275 passed / 0 failed** (11 ignored),
+`python scripts/ci.py src` **0 findings**, `cargo clippy --all-targets
+--all-features -D warnings -D clippy::nursery` clean. Test-only slice:
+the production binary is unchanged, so the vendor/corpus/timing gates
+carry over from 3d (vendor 9/9, corpus 8/9 bit-identical, rd-ladder
+71.1 us <= 151.9 us D7).
+
+**Next**: slice 4b - the deletion: parser/API accumulate the store
+directly, the `elements` fields and dual-writes go, `Element` reduces to
+the read-only view, the oracle tests are rewritten store-side.
+
 ## Phases
 
 ### Phase 0 - Baseline and sizing - DONE (2026-12-27)

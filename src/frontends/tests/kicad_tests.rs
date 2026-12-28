@@ -1,6 +1,5 @@
 use super::super::Frontend;
 use super::super::kicad::KicadFrontend;
-use crate::frontends::Element;
 use crate::models::Unit;
 use crate::sim::commands::{ACMode, SimulationCommand};
 use crate::spot::Numeric;
@@ -29,16 +28,13 @@ fn test_kicad_parse_resistor() {
         .expect("Failed to parse KiCad schematic");
 
     // Then: verify parsed resistor element
-    assert_eq!(simulation.elements.len(), 1, "Should have 1 element");
-
-    // Check that we have a resistor
-    match &simulation.elements[0] {
-        Element::Resistor(resistor) => {
-            assert_eq!(resistor.name().as_ref(), "R1");
-            assert_eq!(resistor.value(), 10000.0);
-        }
-        _ => panic!("Expected Resistor element"),
-    }
+    assert_eq!(
+        simulation.store.resistors.names.len(),
+        1,
+        "Should have 1 element"
+    );
+    assert_eq!(simulation.store.resistors.names[0].as_ref(), "R1");
+    assert_eq!(simulation.store.resistors.values[0], 10000.0);
 
     // Should have 2 nodes: N-001, GND
     assert_eq!(simulation.variables.len(), 2, "Should have 2 nodes");
@@ -68,23 +64,31 @@ fn test_kicad_parse_multiple_resistors() {
         .expect("Failed to parse KiCad schematic");
 
     // Then: verify both resistors are parsed correctly
-    assert_eq!(simulation.elements.len(), 2, "Should have 2 elements");
+    assert_eq!(
+        simulation.store.resistors.names.len(),
+        2,
+        "Should have 2 elements"
+    );
 
     // Verify we have two resistors
     let mut r1_found = false;
     let mut r2_found = false;
 
-    simulation.elements.iter().for_each(|ele| {
-        if let Element::Resistor(r) = ele {
-            if r.name().as_ref() == "R1" {
+    simulation
+        .store
+        .resistors
+        .names
+        .iter()
+        .zip(&simulation.store.resistors.values)
+        .for_each(|(name, value)| {
+            if name.as_ref() == "R1" {
                 r1_found = true;
-                assert_eq!(r.value(), 1000.0);
-            } else if r.name().as_ref() == "R2" {
+                assert_eq!(*value, 1000.0);
+            } else if name.as_ref() == "R2" {
                 r2_found = true;
-                assert_eq!(r.value(), 2000.0);
+                assert_eq!(*value, 2000.0);
             }
-        }
-    });
+        });
 
     assert!(r1_found, "Should have R1");
     assert!(r2_found, "Should have R2");
@@ -155,22 +159,35 @@ fn test_kicad_parse_rc_circuit() {
         .expect("Failed to parse KiCad schematic");
 
     // Then: verify resistor and capacitor are parsed correctly
-    assert_eq!(simulation.elements.len(), 2, "Should have 2 elements");
+    assert_eq!(
+        simulation.store.resistors.names.len() + simulation.store.capacitors.names.len(),
+        2,
+        "Should have 2 elements"
+    );
 
     let mut resistor_found = false;
     let mut capacitor_found = false;
 
-    simulation.elements.iter().for_each(|ele| match ele {
-        Element::Resistor(r) if r.name().as_ref() == "R1" => {
-            resistor_found = true;
-            assert_eq!(r.value(), 1000.0);
-        }
-        Element::Capacitor(c) if c.name().as_ref() == "C1" => {
-            capacitor_found = true;
-            assert_eq!(c.value, 1e-6);
-        }
-        _ => {}
-    });
+    if simulation
+        .store
+        .resistors
+        .names
+        .first()
+        .is_some_and(|name| name.as_ref() == "R1")
+    {
+        resistor_found = true;
+        assert_eq!(simulation.store.resistors.values[0], 1000.0);
+    }
+    if simulation
+        .store
+        .capacitors
+        .names
+        .first()
+        .is_some_and(|name| name.as_ref() == "C1")
+    {
+        capacitor_found = true;
+        assert_eq!(simulation.store.capacitors.values[0], 1e-6);
+    }
 
     assert!(resistor_found, "Should have R1");
     assert!(capacitor_found, "Should have C1");
@@ -203,37 +220,60 @@ fn test_kicad_parse_rlc_circuit() {
         .expect("Failed to parse KiCad schematic");
 
     // Then: verify R, L, C elements are parsed correctly
-    assert_eq!(simulation.elements.len(), 3, "Should have 3 elements");
+    assert_eq!(
+        simulation.store.resistors.names.len()
+            + simulation.store.inductors.names.len()
+            + simulation.store.capacitors.names.len(),
+        3,
+        "Should have 3 elements"
+    );
 
     let mut resistor_found = false;
     let mut inductor_found = false;
     let mut capacitor_found = false;
 
-    simulation.elements.iter().for_each(|ele| match ele {
-        Element::Resistor(r) if r.name().as_ref() == "R1" => {
-            resistor_found = true;
-            assert_eq!(r.value(), 100.0);
-        }
-        Element::Inductor(l) if l.name().as_ref() == "L1" => {
-            inductor_found = true;
-            assert!(
-                (l.value - 10e-3).abs() < 10e-3 * 1e-6,
-                "Inductance mismatch: {} != {}",
-                l.value,
-                10e-3
-            );
-        }
-        Element::Capacitor(c) if c.name().as_ref() == "C1" => {
-            capacitor_found = true;
-            assert!(
-                (c.value - 100e-9).abs() < 100e-9 * 1e-6,
-                "Capacitance mismatch: {} != {}",
-                c.value,
-                100e-9
-            );
-        }
-        _ => {}
-    });
+    if simulation
+        .store
+        .resistors
+        .names
+        .first()
+        .is_some_and(|name| name.as_ref() == "R1")
+    {
+        resistor_found = true;
+        assert_eq!(simulation.store.resistors.values[0], 100.0);
+    }
+    if simulation
+        .store
+        .inductors
+        .names
+        .first()
+        .is_some_and(|name| name.as_ref() == "L1")
+    {
+        inductor_found = true;
+        let value = simulation.store.inductors.values[0];
+        assert!(
+            (value - 10e-3).abs() < 10e-3 * 1e-6,
+            "Inductance mismatch: {} != {}",
+            value,
+            10e-3
+        );
+    }
+    if simulation
+        .store
+        .capacitors
+        .names
+        .first()
+        .is_some_and(|name| name.as_ref() == "C1")
+    {
+        capacitor_found = true;
+        let value = simulation.store.capacitors.values[0];
+        assert!(
+            (value - 100e-9).abs() < 100e-9 * 1e-6,
+            "Capacitance mismatch: {} != {}",
+            value,
+            100e-9
+        );
+    }
 
     assert!(resistor_found, "Should have R1");
     assert!(inductor_found, "Should have L1");
@@ -268,36 +308,39 @@ fn test_kicad_parse_voltage_divider() {
 
     // Then: verify voltage source and resistors are parsed correctly
     assert_eq!(
-        simulation.elements.len(),
+        simulation.store.vsources.names.len() + simulation.store.resistors.names.len(),
         3,
         "Should have 3 elements (V1, R1, R2)"
     );
 
-    let mut voltage_source_found = false;
+    // V1: value + the branch variable it stamps through
+    let v1 = simulation
+        .store
+        .vsources
+        .index_of_name("V1")
+        .expect("V1 source");
+    assert_eq!(simulation.store.vsources.value(v1), 5.0);
+    assert!(simulation.store.vsources.branch[v1].is_some());
+
     let mut r1_found = false;
     let mut r2_found = false;
 
-    simulation.elements.iter().for_each(|ele| {
-        match ele {
-            Element::VSource(v) if v.name().as_ref() == "V1" => {
-                voltage_source_found = true;
-                assert_eq!(v.value(), 5.0);
-                // Voltage source should have a branch variable
-                assert!(v.branch_idx() < usize::MAX); // Just verify it exists
-            }
-            Element::Resistor(r) if r.name().as_ref() == "R1" => {
+    simulation
+        .store
+        .resistors
+        .names
+        .iter()
+        .zip(&simulation.store.resistors.values)
+        .for_each(|(name, value)| {
+            if name.as_ref() == "R1" {
                 r1_found = true;
-                assert_eq!(r.value(), 1000.0);
-            }
-            Element::Resistor(r) if r.name().as_ref() == "R2" => {
+                assert_eq!(*value, 1000.0);
+            } else if name.as_ref() == "R2" {
                 r2_found = true;
-                assert_eq!(r.value(), 2000.0);
+                assert_eq!(*value, 2000.0);
             }
-            _ => {}
-        }
-    });
+        });
 
-    assert!(voltage_source_found, "Should have V1");
     assert!(r1_found, "Should have R1");
     assert!(r2_found, "Should have R2");
 
@@ -334,29 +377,36 @@ fn test_kicad_parse_current_source() {
 
     // Then: verify current source and resistor are parsed correctly
     assert_eq!(
-        simulation.elements.len(),
+        simulation.store.isources.names.len() + simulation.store.resistors.names.len(),
         2,
         "Should have 2 elements (I1, R1)"
     );
 
-    let mut current_source_found = false;
+    assert!(
+        simulation
+            .store
+            .isources
+            .names
+            .iter()
+            .any(|name| name.as_ref() == "I1"),
+        "Should have I1"
+    );
+
     let mut resistor_found = false;
 
-    simulation.elements.iter().for_each(|ele| {
-        match ele {
-            Element::ISource(i) if i.name().as_ref() == "I1" => {
-                current_source_found = true;
-                // ISourceBundle doesn't expose value publicly, just verify it exists
-            }
-            Element::Resistor(r) if r.name().as_ref() == "R1" => {
+    simulation
+        .store
+        .resistors
+        .names
+        .iter()
+        .zip(&simulation.store.resistors.values)
+        .for_each(|(name, value)| {
+            if name.as_ref() == "R1" {
                 resistor_found = true;
-                assert_eq!(r.value(), 100.0);
+                assert_eq!(*value, 100.0);
             }
-            _ => {}
-        }
-    });
+        });
 
-    assert!(current_source_found, "Should have I1");
     assert!(resistor_found, "Should have R1");
 
     // Should have 2 nodes (N-001, GND)
@@ -454,22 +504,27 @@ fn test_kicad_parse_bjt_amplifier() {
 
     // Then: verify BJT element is parsed correctly
     // Should have 5 elements (Q1, V1, R1, R2, R3)
-    assert_eq!(simulation.elements.len(), 5, "Should have 5 elements");
+    assert_eq!(
+        simulation.store.bjt0s.names.len()
+            + simulation.store.vsources.names.len()
+            + simulation.store.resistors.names.len(),
+        5,
+        "Should have 5 elements"
+    );
 
-    let mut bjt_found = false;
-    simulation.elements.iter().for_each(|ele| {
-        if let Element::Bjt0(bjt) = ele
-            && bjt.name().as_ref() == "Q1"
-        {
-            bjt_found = true;
-            assert!(bjt.base().is_some());
-            assert!(bjt.collector().is_some());
-            assert!(bjt.emitter().is_some());
-            assert!((bjt.options().beta - 100.0).abs() < 1.0);
-        }
-    });
-
-    assert!(bjt_found, "Should have Q1 BJT");
+    let q1 = simulation
+        .store
+        .bjt0s
+        .names
+        .iter()
+        .position(|name| name.as_ref() == "Q1");
+    assert!(q1.is_some(), "Should have Q1 BJT");
+    let q1 = q1.expect("Q1 position");
+    let terminals = simulation.store.bjt0s.nodes[q1];
+    assert!(terminals[0].is_some()); // base
+    assert!(terminals[1].is_some()); // collector
+    assert!(terminals[2].is_some()); // emitter
+    assert!((simulation.store.bjt0s.options[q1].beta - 100.0).abs() < 1.0);
 }
 
 /// Test parsing KiCad MOSFET switch circuit
@@ -497,21 +552,26 @@ fn test_kicad_parse_mosfet_switch() {
 
     // Then: verify MOSFET element is parsed correctly
     // Should have 4 elements (M1, V1, R1, R2)
-    assert_eq!(simulation.elements.len(), 4, "Should have 4 elements");
+    assert_eq!(
+        simulation.store.mosfets.names.len()
+            + simulation.store.vsources.names.len()
+            + simulation.store.resistors.names.len(),
+        4,
+        "Should have 4 elements"
+    );
 
-    let mut mosfet_found = false;
-    simulation.elements.iter().for_each(|ele| {
-        if let Element::Mos0(mos) = ele
-            && mos.name().as_ref() == "M1"
-        {
-            mosfet_found = true;
-            assert!(mos.gate().is_some());
-            assert!(mos.drain().is_some());
-            assert!(mos.source().is_some());
-        }
-    });
-
-    assert!(mosfet_found, "Should have M1 MOSFET");
+    let m1 = simulation
+        .store
+        .mosfets
+        .names
+        .iter()
+        .position(|name| name.as_ref() == "M1");
+    assert!(m1.is_some(), "Should have M1 MOSFET");
+    let m1 = m1.expect("M1 position");
+    let terminals = simulation.store.mosfets.nodes[m1];
+    assert!(terminals[0].is_some()); // gate
+    assert!(terminals[1].is_some()); // drain
+    assert!(terminals[2].is_some()); // source
 }
 
 // Note: SPICE directive parsing infrastructure is implemented in kicad.rs
@@ -542,21 +602,20 @@ fn test_kicad_parse_vcvs() {
 
     // Then: verify VCVS element is parsed correctly
     // Should have VCVS element
-    let mut vcvs_found = false;
-    simulation.elements.iter().for_each(|ele| {
-        if let Element::VCVS(vcvs) = ele
-            && vcvs.name().as_ref() == "E1"
-        {
-            vcvs_found = true;
-            assert!(vcvs.positive().is_some());
-            assert!(vcvs.negative().is_some());
-            assert!(vcvs.control_positive().is_some());
-            assert!(vcvs.control_negative().is_some());
-            assert!((vcvs.options().gain - 2.0).abs() < 1e-6);
-        }
-    });
-
-    assert!(vcvs_found, "Should have E1 VCVS");
+    let e1 = simulation
+        .store
+        .vcvss
+        .names
+        .iter()
+        .position(|name| name.as_ref() == "E1");
+    assert!(e1.is_some(), "Should have E1 VCVS");
+    let e1 = e1.expect("E1 position");
+    let terminals = simulation.store.vcvss.nodes[e1];
+    assert!(terminals[0].is_some()); // positive
+    assert!(terminals[1].is_some()); // negative
+    assert!(terminals[2].is_some()); // control positive
+    assert!(terminals[3].is_some()); // control negative
+    assert!((simulation.store.vcvss.gains[e1] - 2.0).abs() < 1e-6);
 }
 
 /// Test parsing KiCad VCCS (voltage-controlled current source)
@@ -584,21 +643,20 @@ fn test_kicad_parse_vccs() {
 
     // Then: verify VCCS element is parsed correctly
     // Should have VCCS element
-    let mut vccs_found = false;
-    simulation.elements.iter().for_each(|ele| {
-        if let Element::VCCS(vccs) = ele
-            && vccs.name().as_ref() == "G1"
-        {
-            vccs_found = true;
-            assert!(vccs.positive().is_some());
-            assert!(vccs.negative().is_some());
-            assert!(vccs.control_positive().is_some());
-            assert!(vccs.control_negative().is_some());
-            assert!((vccs.options().transconductance - 1e-3).abs() < 1e-9);
-        }
-    });
-
-    assert!(vccs_found, "Should have G1 VCCS");
+    let g1 = simulation
+        .store
+        .vccss
+        .names
+        .iter()
+        .position(|name| name.as_ref() == "G1");
+    assert!(g1.is_some(), "Should have G1 VCCS");
+    let g1 = g1.expect("G1 position");
+    let terminals = simulation.store.vccss.nodes[g1];
+    assert!(terminals[0].is_some()); // positive
+    assert!(terminals[1].is_some()); // negative
+    assert!(terminals[2].is_some()); // control positive
+    assert!(terminals[3].is_some()); // control negative
+    assert!((simulation.store.vccss.transconductances[g1] - 1e-3).abs() < 1e-9);
 }
 
 /// Test parsing KiCad CCCS (current-controlled current source)
@@ -626,20 +684,19 @@ fn test_kicad_parse_cccs() {
 
     // Then: verify CCCS element is parsed correctly
     // Should have CCCS element
-    let mut cccs_found = false;
-    simulation.elements.iter().for_each(|ele| {
-        if let Element::CCCS(cccs) = ele
-            && cccs.name().as_ref() == "F1"
-        {
-            cccs_found = true;
-            assert!(cccs.positive().is_some());
-            assert!(cccs.negative().is_some());
-            assert!(cccs.controlling_branch().is_some());
-            assert!((cccs.options().gain - 2.0).abs() < 1e-6);
-        }
-    });
-
-    assert!(cccs_found, "Should have F1 CCCS");
+    let f1 = simulation
+        .store
+        .cccss
+        .names
+        .iter()
+        .position(|name| name.as_ref() == "F1");
+    assert!(f1.is_some(), "Should have F1 CCCS");
+    let f1 = f1.expect("F1 position");
+    let terminals = simulation.store.cccss.nodes[f1];
+    assert!(terminals[0].is_some()); // positive
+    assert!(terminals[1].is_some()); // negative
+    assert!(terminals[2].is_some()); // controlling branch
+    assert!((simulation.store.cccss.gains[f1] - 2.0).abs() < 1e-6);
 }
 
 /// Test parsing KiCad CCVS (current-controlled voltage source)
@@ -667,20 +724,19 @@ fn test_kicad_parse_ccvs() {
 
     // Then: verify CCVS element is parsed correctly
     // Should have CCVS element
-    let mut ccvs_found = false;
-    simulation.elements.iter().for_each(|ele| {
-        if let Element::CCVS(ccvs) = ele
-            && ccvs.name().as_ref() == "H1"
-        {
-            ccvs_found = true;
-            assert!(ccvs.positive().is_some());
-            assert!(ccvs.negative().is_some());
-            assert!(ccvs.controlling_branch().is_some());
-            assert!((ccvs.options().gain - 100.0).abs() < 1e-6);
-        }
-    });
-
-    assert!(ccvs_found, "Should have H1 CCVS");
+    let h1 = simulation
+        .store
+        .ccvss
+        .names
+        .iter()
+        .position(|name| name.as_ref() == "H1");
+    assert!(h1.is_some(), "Should have H1 CCVS");
+    let h1 = h1.expect("H1 position");
+    let terminals = simulation.store.ccvss.nodes[h1];
+    assert!(terminals[0].is_some()); // positive
+    assert!(terminals[1].is_some()); // negative
+    assert!(terminals[2].is_some()); // controlling branch
+    assert!((simulation.store.ccvss.gains[h1] - 100.0).abs() < 1e-6);
 }
 
 /// Test parsing KiCad schematic with all four controlled source types
@@ -708,35 +764,38 @@ fn test_kicad_parse_controlled_source_demo() {
 
     // Then: verify all four controlled sources are parsed correctly
     // Should have all four controlled source types
-    let mut vcvs_found = false;
-    let mut vccs_found = false;
-    let mut cccs_found = false;
-    let mut ccvs_found = false;
-
-    simulation.elements.iter().for_each(|ele| match ele {
-        Element::VCVS(e) if e.name().as_ref() == "E1" => {
-            vcvs_found = true;
-            assert!((e.options().gain - 2.0).abs() < 1e-6);
-        }
-        Element::VCCS(g) if g.name().as_ref() == "G1" => {
-            vccs_found = true;
-            assert!((g.options().transconductance - 1e-3).abs() < 1e-9);
-        }
-        Element::CCCS(f) if f.name().as_ref() == "F1" => {
-            cccs_found = true;
-            assert!((f.options().gain - 100.0).abs() < 1e-6);
-        }
-        Element::CCVS(h) if h.name().as_ref() == "H1" => {
-            ccvs_found = true;
-            assert!((h.options().gain - 50.0).abs() < 1e-6);
-        }
-        _ => {}
-    });
-
-    assert!(vcvs_found, "Should have E1 VCVS");
-    assert!(vccs_found, "Should have G1 VCCS");
-    assert!(cccs_found, "Should have F1 CCCS");
-    assert!(ccvs_found, "Should have H1 CCVS");
+    let e1 = simulation
+        .store
+        .vcvss
+        .names
+        .iter()
+        .position(|name| name.as_ref() == "E1")
+        .expect("E1 VCVS");
+    assert!((simulation.store.vcvss.gains[e1] - 2.0).abs() < 1e-6);
+    let g1 = simulation
+        .store
+        .vccss
+        .names
+        .iter()
+        .position(|name| name.as_ref() == "G1")
+        .expect("G1 VCCS");
+    assert!((simulation.store.vccss.transconductances[g1] - 1e-3).abs() < 1e-9);
+    let f1 = simulation
+        .store
+        .cccss
+        .names
+        .iter()
+        .position(|name| name.as_ref() == "F1")
+        .expect("F1 CCCS");
+    assert!((simulation.store.cccss.gains[f1] - 100.0).abs() < 1e-6);
+    let h1 = simulation
+        .store
+        .ccvss
+        .names
+        .iter()
+        .position(|name| name.as_ref() == "H1")
+        .expect("H1 CCVS");
+    assert!((simulation.store.ccvss.gains[h1] - 50.0).abs() < 1e-6);
 }
 
 /// Test parsing KiCad RLC filter circuit
@@ -764,33 +823,38 @@ fn test_kicad_parse_rlc_filter() {
 
     // Then: verify all elements are parsed correctly
     // Should have V, R, L, C elements
-    let mut voltage_found = false;
-    let mut resistors = 0;
-    let mut inductor_found = false;
-    let mut capacitor_found = false;
-
-    simulation.elements.iter().for_each(|ele| match ele {
-        Element::VSource(v) if v.name().as_ref() == "V1" => {
-            voltage_found = true;
-        }
-        Element::Resistor(..) => {
-            resistors += 1;
-        }
-        Element::Inductor(l) if l.name().as_ref() == "L1" => {
-            inductor_found = true;
-            assert!((l.value - 10e-3).abs() < 10e-3 * 1e-6);
-        }
-        Element::Capacitor(c) if c.name().as_ref() == "C1" => {
-            capacitor_found = true;
-            assert!((c.value - 100e-9).abs() < 100e-9 * 1e-6);
-        }
-        _ => {}
-    });
-
-    assert!(voltage_found, "Should have V1");
-    assert_eq!(resistors, 2, "Should have 2 resistors");
-    assert!(inductor_found, "Should have L1");
-    assert!(capacitor_found, "Should have C1");
+    assert!(
+        simulation
+            .store
+            .vsources
+            .names
+            .iter()
+            .any(|name| name.as_ref() == "V1"),
+        "Should have V1"
+    );
+    assert_eq!(
+        simulation.store.resistors.names.len(),
+        2,
+        "Should have 2 resistors"
+    );
+    let l1 = simulation
+        .store
+        .inductors
+        .names
+        .iter()
+        .position(|name| name.as_ref() == "L1");
+    assert!(l1.is_some(), "Should have L1");
+    let l1 = l1.expect("L1 position");
+    assert!((simulation.store.inductors.values[l1] - 10e-3).abs() < 10e-3 * 1e-6);
+    let c1 = simulation
+        .store
+        .capacitors
+        .names
+        .iter()
+        .position(|name| name.as_ref() == "C1");
+    assert!(c1.is_some(), "Should have C1");
+    let c1 = c1.expect("C1 position");
+    assert!((simulation.store.capacitors.values[c1] - 100e-9).abs() < 100e-9 * 1e-6);
 }
 
 /// Test parsing KiCad op-amp circuit modeled as VCVS
@@ -818,17 +882,15 @@ fn test_kicad_parse_op_amp() {
 
     // Then: verify op-amp VCVS is parsed correctly
     // Should have VCVS modeling op-amp with high gain
-    let mut opamp_found = false;
-    simulation.elements.iter().for_each(|ele| {
-        if let Element::VCVS(e) = ele
-            && e.name().as_ref() == "Eop"
-        {
-            opamp_found = true;
-            assert!((e.options().gain - 100000.0).abs() < 1.0);
-        }
-    });
-
-    assert!(opamp_found, "Should have Eop VCVS (op-amp model)");
+    let opamp = simulation
+        .store
+        .vcvss
+        .names
+        .iter()
+        .position(|name| name.as_ref() == "Eop");
+    assert!(opamp.is_some(), "Should have Eop VCVS (op-amp model)");
+    let opamp = opamp.expect("Eop position");
+    assert!((simulation.store.vcvss.gains[opamp] - 100000.0).abs() < 1.0);
 }
 
 /// Test parsing KiCad schematic with global labels
@@ -856,38 +918,46 @@ fn test_kicad_parse_global_labels() {
 
     // Then: verify all elements and global label connections
     // Should have 4 elements: V1, R1, R2, R3
-    assert_eq!(simulation.elements.len(), 4, "Should have 4 elements");
+    assert_eq!(
+        simulation.store.vsources.names.len() + simulation.store.resistors.names.len(),
+        4,
+        "Should have 4 elements"
+    );
 
     // Verify all elements are present
-    let mut v1_found = false;
+    let v1 = simulation
+        .store
+        .vsources
+        .index_of_name("V1")
+        .expect("V1 source");
+    assert_eq!(simulation.store.vsources.value(v1), 5.0);
+
     let mut r1_found = false;
     let mut r2_found = false;
     let mut r3_found = false;
 
-    simulation.elements.iter().for_each(|ele| match ele {
-        Element::VSource(v) if v.name().as_ref() == "V1" => {
-            v1_found = true;
-            assert_eq!(v.value(), 5.0);
-        }
-        Element::Resistor(r) => match r.name().as_ref() {
+    simulation
+        .store
+        .resistors
+        .names
+        .iter()
+        .zip(&simulation.store.resistors.values)
+        .for_each(|(name, value)| match name.as_ref() {
             "R1" => {
                 r1_found = true;
-                assert_eq!(r.value(), 1000.0);
+                assert_eq!(*value, 1000.0);
             }
             "R2" => {
                 r2_found = true;
-                assert_eq!(r.value(), 2000.0);
+                assert_eq!(*value, 2000.0);
             }
             "R3" => {
                 r3_found = true;
-                assert_eq!(r.value(), 3000.0);
+                assert_eq!(*value, 3000.0);
             }
             _ => {}
-        },
-        _ => {}
-    });
+        });
 
-    assert!(v1_found, "Should have V1");
     assert!(r1_found, "Should have R1");
     assert!(r2_found, "Should have R2");
     assert!(r3_found, "Should have R3");
@@ -933,35 +1003,39 @@ fn test_kicad_parse_hierarchical_sheet() {
     // Should have 3 elements in parent sheet: V1, R1, R2
     // (Child sheet is not recursively parsed in basic support)
     assert_eq!(
-        simulation.elements.len(),
+        simulation.store.vsources.names.len() + simulation.store.resistors.names.len(),
         3,
         "Should have 3 elements in parent sheet"
     );
 
-    let mut v1_found = false;
+    let v1 = simulation
+        .store
+        .vsources
+        .index_of_name("V1")
+        .expect("V1 source");
+    assert_eq!(simulation.store.vsources.value(v1), 5.0);
+
     let mut r1_found = false;
     let mut r2_found = false;
 
-    simulation.elements.iter().for_each(|ele| match ele {
-        Element::VSource(v) if v.name().as_ref() == "V1" => {
-            v1_found = true;
-            assert_eq!(v.value(), 5.0);
-        }
-        Element::Resistor(r) => match r.name().as_ref() {
+    simulation
+        .store
+        .resistors
+        .names
+        .iter()
+        .zip(&simulation.store.resistors.values)
+        .for_each(|(name, value)| match name.as_ref() {
             "R1" => {
                 r1_found = true;
-                assert_eq!(r.value(), 1000.0);
+                assert_eq!(*value, 1000.0);
             }
             "R2" => {
                 r2_found = true;
-                assert_eq!(r.value(), 2000.0);
+                assert_eq!(*value, 2000.0);
             }
             _ => {}
-        },
-        _ => {}
-    });
+        });
 
-    assert!(v1_found, "Should have V1");
     assert!(r1_found, "Should have R1");
     assert!(r2_found, "Should have R2");
 
@@ -1056,27 +1130,25 @@ fn test_kicad_parse_power_symbols() {
     // Should have V1, R1, and potentially other components
     // Power flags are parsed but don't create simulation elements
     assert!(
-        simulation.elements.len() >= 2,
+        simulation.store.len() >= 2,
         "Should have at least 2 elements"
     );
 
-    let mut v1_found = false;
-    let mut r1_found = false;
-
-    simulation.elements.iter().for_each(|ele| match ele {
-        Element::VSource(v) if v.name().as_ref() == "V1" => {
-            v1_found = true;
-            assert_eq!(v.value(), 5.0);
-        }
-        Element::Resistor(r) if r.name().as_ref() == "R1" => {
-            r1_found = true;
-            assert_eq!(r.value(), 1000.0);
-        }
-        _ => {}
-    });
-
-    assert!(v1_found, "Should have V1");
-    assert!(r1_found, "Should have R1");
+    let v1 = simulation
+        .store
+        .vsources
+        .index_of_name("V1")
+        .expect("V1 source");
+    assert_eq!(simulation.store.vsources.value(v1), 5.0);
+    assert!(
+        simulation
+            .store
+            .resistors
+            .names
+            .iter()
+            .any(|name| name.as_ref() == "R1"),
+        "Should have R1"
+    );
 
     // Verify power nets are present
     let node_names: Vec<String> = simulation
@@ -1128,22 +1200,23 @@ fn test_kicad_parse_no_connect_markers() {
     // No-connect markers are parsed but don't affect simulation elements
     // Note: This test verifies that parsing succeeds with no-connect markers present
     assert!(
-        simulation.elements.len() >= 2,
+        simulation.store.len() >= 2,
         "Should have at least 2 elements"
     );
 
     let mut r1_found = false;
     let mut r2_found = false;
 
-    simulation.elements.iter().for_each(|ele| {
-        if let Element::Resistor(r) = ele {
-            match r.name().as_ref() {
-                "R1" => r1_found = true,
-                "R2" => r2_found = true,
-                _ => {}
-            }
-        }
-    });
+    simulation
+        .store
+        .resistors
+        .names
+        .iter()
+        .for_each(|name| match name.as_ref() {
+            "R1" => r1_found = true,
+            "R2" => r2_found = true,
+            _ => {}
+        });
 
     assert!(r1_found, "Should have R1");
     assert!(r2_found, "Should have R2");
@@ -1196,7 +1269,7 @@ fn test_kicad_no_connect_prevents_warnings() {
         .expect("Parsing should succeed with no-connect markers");
 
     // Then: verify the simulation is valid
-    assert!(!simulation.elements.is_empty(), "Should have elements");
+    assert!(!simulation.store.is_empty(), "Should have elements");
     assert!(!simulation.variables.is_empty(), "Should have variables");
 }
 
@@ -1237,17 +1310,19 @@ fn assert_kicad_fixture(path: &std::path::Path) {
         .unwrap_or_else(|e| panic!("{path_str}: parse failed: {e:?}"));
     let n_vars = simulation.variables.len();
 
-    assert!(!simulation.elements.is_empty(), "{path_str}: no elements");
+    assert!(!simulation.store.is_empty(), "{path_str}: no elements");
     assert!(n_vars > 0, "{path_str}: no variables");
     assert!(
-        simulation.elements.iter().all(|ele| !ele.name().is_empty()),
+        simulation.store.all_names().all(|name| !name.is_empty()),
         "{path_str}: element without name"
     );
 
-    let out_of_range: Vec<_> = simulation
-        .elements
+    let mut real = Vec::new();
+    let mut cplx = Vec::new();
+    simulation.store.stamp_patterns(&mut real, &mut cplx);
+    let out_of_range: Vec<_> = real
         .iter()
-        .flat_map(|ele| ele.get_stamp_indices().unwrap_or_default())
+        .chain(cplx.iter())
         .filter(|(row, col)| *row >= n_vars || *col >= n_vars)
         .collect();
     assert!(
