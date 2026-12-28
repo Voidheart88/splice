@@ -1203,6 +1203,37 @@ functions are tran-only and rd-ladder is an OP deck; D7 (<= 151.9 us) holds.
 **Next**: slice 3d - the CSV column-order lock test (byte-identical columns)
 and the allocation re-verify, then the full gate.
 
+### Phase 2, slice 3d - CSV column-order lock + allocation re-verify (2026-12-28)
+
+The acceptance-test slice: it locks the two Phase 2 invariants the migration
+must not break, with no production change.
+
+**CSV column-order lock.** `test_csv_column_order_locked` runs a tran deck
+(V1/R1/C1/L1/R2, nodes 1-3) through `prepare_output` and pins the output
+column sequence to `["A(V1#branch)", "V(1)", "V(2)", "V(3)"]` - the source
+branch current first, then the node voltages in variable-table (deck
+encounter) order. This is the "CSV column order byte-identical (locked by
+test)" criterion: the columns trace to the variable table, so any store path
+that reordered variables would change the sequence and fail here.
+
+**Allocation re-verify.** The zero-allocation assembly tests re-run green -
+`test_newton_loop_does_not_allocate`, `test_system_assembly_does_not_allocate`
+and `test_element_stamping_does_not_allocate` (9 allocation tests total) -
+confirming the Newton loop and assembly stay allocation-free after the store
+migration.
+
+Measured: `cargo test --lib` **1275 passed** (the new lock test; 11 ignored),
+`just check` clean (clippy nursery + ci.py, 0 findings). Vendor references
+**9/9** and the MOS corpus harness **8/9** (`mos_common_source_ac.cir`
+bit-identical at 2.36536018) re-confirmed on the release build; rd-ladder
+assembly is unchanged at **71.1 us** median (D7 <= 151.9 us) - 3d is
+test-only, so the production binary and the `assemble_op_into` path are
+byte-identical to 3c and the timing carries over.
+
+**Next**: slice 4 - the deletion slice: remove `Vec<Element>` and the adapter,
+reduce `Element` to a read-only view, migrate the remaining test sites,
+re-verify the mutation tiers (>= 80%), and cut v0.10.0.
+
 ## Phases
 
 ### Phase 0 - Baseline and sizing - DONE (2026-12-27)

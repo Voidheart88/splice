@@ -1300,6 +1300,43 @@ R1 1 0 1000
     }
 }
 
+/// [Regression] CSV column order is locked byte-identical
+///
+/// **Given** a tran deck with a voltage source, resistor, capacitor and
+/// inductor (nodes 1-3)
+/// **When** the results are transformed via `prepare_output()`
+/// **Then** the output columns are the stable deck-encounter sequence: the
+/// source branch current first, then the node voltages in variable-table order
+///
+/// **Characterization**
+/// - Phase 2 acceptance: "CSV column order byte-identical (locked by test)".
+///   The columns trace to the variable table (deck encounter order), which the
+///   migration must preserve; a store path that reordered variables would
+///   change this sequence and fail here. Locks the exact `(name)` order.
+///
+/// Tags: [regression,backend,acceptance]
+#[test]
+fn test_csv_column_order_locked() {
+    use crate::backends::prepare_output;
+    let netlist = "V1 1 0 5\nR1 1 2 1k\nC1 2 0 1u\nL1 2 3 1m\nR2 3 0 1k\n.tran 0.1m 2m\n";
+    let sim = create_simulation_from_spice(netlist).expect("parse");
+    let sim = PreparedSimulation::try_from(sim).expect("prepare");
+    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).expect("conversion");
+    let results = simulator.run().expect("simulate");
+    let output = prepare_output(&results).expect("prepare_output");
+    assert_eq!(output.len(), 1, "one output per simulation command");
+    let columns: Vec<&str> = output[0]
+        .variables
+        .iter()
+        .map(|v| v.name.as_str())
+        .collect();
+    assert_eq!(
+        columns,
+        vec!["A(V1#branch)", "V(1)", "V(2)", "V(3)"],
+        "CSV column order must stay byte-identical (deck encounter order)"
+    );
+}
+
 // ============================================================================
 // Integration Tests: Working Library Path
 // ============================================================================
