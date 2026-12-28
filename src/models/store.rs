@@ -235,7 +235,7 @@ pub struct ResistorFamily {
     /// `(node0, node1)` per resistor.
     nodes: Vec<[NodeRef; 2]>,
     /// Resistance in ohms per resistor.
-    values: Vec<Numeric>,
+    pub(crate) values: Vec<Numeric>,
     /// Element names (cold metadata).
     names: Vec<Arc<str>>,
 }
@@ -297,7 +297,7 @@ impl ResistorFamily {
 #[derive(Debug, Clone, Default)]
 pub struct DiodeFamily {
     /// `(anode, cathode)` per diode.
-    nodes: Vec<[NodeRef; 2]>,
+    pub(crate) nodes: Vec<[NodeRef; 2]>,
     /// Model parameters after model resolution and temperature scaling -
     /// final at store build time.
     options: Vec<DiodeOptions>,
@@ -416,7 +416,7 @@ impl DiodeFamily {
 #[derive(Debug, Clone, Default)]
 pub struct Mos0Family {
     /// `(gate, drain, source, bulk)` per MOSFET.
-    nodes: Vec<[NodeRef; 4]>,
+    pub(crate) nodes: Vec<[NodeRef; 4]>,
     /// Model parameters after model resolution and temperature scaling -
     /// final at store build time.
     options: Vec<Mos0Options>,
@@ -1834,15 +1834,15 @@ impl CCVSFamily {
 #[derive(Debug, Clone, Default)]
 pub struct CapacitorFamily {
     /// `(node0, node1)` per capacitor.
-    nodes: Vec<[NodeRef; 2]>,
+    pub(crate) nodes: Vec<[NodeRef; 2]>,
     /// Capacitance per device.
-    values: Vec<Numeric>,
+    pub(crate) values: Vec<Numeric>,
     /// Element names (cold metadata).
     names: Vec<Arc<str>>,
     /// Current through the capacitor at the previous step (trapezoidal).
-    previous_currents: Vec<Numeric>,
+    pub(crate) previous_currents: Vec<Numeric>,
     /// BDF voltage history per device (`history[0]` = most recent).
-    voltage_histories: Vec<Vec<Numeric>>,
+    pub(crate) voltage_histories: Vec<Vec<Numeric>>,
 }
 
 impl CapacitorFamily {
@@ -1922,19 +1922,19 @@ type InductorRefMap = HashMap<Arc<str>, (NodeRef, NodeRef, Numeric)>;
 #[derive(Debug, Clone, Default)]
 pub struct InductorFamily {
     /// `(node0, node1)` per inductor.
-    nodes: Vec<[NodeRef; 2]>,
+    pub(crate) nodes: Vec<[NodeRef; 2]>,
     /// Inductance per device.
-    values: Vec<Numeric>,
+    pub(crate) values: Vec<Numeric>,
     /// Whether the device is owned by a coupled inductor (no own stamps).
     coupled: Vec<bool>,
     /// Element names (cold metadata).
-    names: Vec<Arc<str>>,
+    pub(crate) names: Vec<Arc<str>>,
     /// Current through the inductor at the previous step.
     previous_currents: Vec<Numeric>,
     /// Voltage across the inductor at the previous step (trapezoidal).
-    previous_voltages: Vec<Numeric>,
+    pub(crate) previous_voltages: Vec<Numeric>,
     /// BDF current history per device (`history[0]` = most recent).
-    current_histories: Vec<Vec<Numeric>>,
+    pub(crate) current_histories: Vec<Vec<Numeric>>,
 }
 
 impl InductorFamily {
@@ -2044,10 +2044,10 @@ pub struct CoupledInductorsFamily {
     inductances: Vec<[Numeric; 3]>,
     /// The first coupled inductor's name (cold metadata for the setup
     /// resolve).
-    inductor1: Vec<Arc<str>>,
+    pub(crate) inductor1: Vec<Arc<str>>,
     /// The second coupled inductor's name (cold metadata for the setup
     /// resolve).
-    inductor2: Vec<Arc<str>>,
+    pub(crate) inductor2: Vec<Arc<str>>,
     /// The coupling factor (cold metadata for the setup resolve).
     coupling_factor: Vec<Numeric>,
     /// Element names (cold metadata).

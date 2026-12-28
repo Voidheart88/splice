@@ -180,7 +180,7 @@ fn apply_autotune_if_requested(simulation: &mut Simulation) {
 
     info!("Autotune mode enabled");
     let mut suggested =
-        analyze_circuit_and_suggest_settings(&simulation.elements, &simulation.commands);
+        analyze_circuit_and_suggest_settings(&simulation.store, &simulation.commands);
     suggested.append(&mut simulation.options);
     simulation.options = suggested;
 }

@@ -1156,6 +1156,53 @@ zero-allocation assembly tests are part of the lib suite: `cargo test --lib`
 `update_inductor_currents` + the coupled-owned machinery) read the store (writes
 stay dual), and autotune switches to `&Elements` (D-S3-4) with its unit test.
 
+### Phase 2, slice 3c - tran-state readers + autotune onto the store (2026-12-28)
+
+The last bundle-reading production paths move onto the store: the transient
+state updates and autotune.
+
+**Tran-state readers (D-S3-3: reads redirect, dual-writes stay).**
+`update_capacitor_voltages` and `update_inductor_currents` now read node refs
+and the per-step state (`voltage_histories` / `current_histories` /
+`previous_voltages` / `previous_currents`) from the store families at the
+deck-order `device` index instead of the bundles, while still dual-writing
+both (the bundle write stays until slice 4). The coupled-owned machinery
+follows: the owned-name snapshot reads `coupled_inductors.inductor1/inductor2`
+from the store, the per-name current/voltage collection iterates the store
+inductor family, and the coupled-element update keys off the store names. The
+store state read in the collection step is post-update (the dual write already
+recorded the step), exactly mirroring the bundle read it replaces -
+behaviour-preserving because the bundle and store `update_state` are
+equivalent (`insert(0)` + `truncate(COMPANION_MAX_ORDER)` on both sides). A
+new `node_voltage_ref` resolves a store `NodeRef` (1-based, ground = `None`)
+to a solution voltage; the bundle-`Variable` helpers `node_voltage` /
+`inductor_current` stay as `cfg(test)` characterization targets and the
+now-unused `capacitor_current` / `inductor_voltage` are gone.
+
+**Store accessors.** The reactive families expose `nodes` / `values` / state
+(and `names` for inductors, `inductor1` / `inductor2` for the coupled family)
+as `pub(crate)`; `ResistorFamily::values`, `DiodeFamily::nodes` and
+`Mos0Family::nodes` join them for autotune. `NodeRef` is re-exported from
+`models` so the sim layer can name the type.
+
+**Autotune (D-S3-4).** `analyze_circuit_and_suggest_settings` takes
+`&Elements`; `analyze_circuit_elements` reads the per-family values and
+presence from the store (the families are in deck order, so the RC/RL time
+constants are unchanged), and the caller in `preparation.rs` passes
+`&simulation.store`. The unit test builds a store from its elements.
+
+Measured (release): vendor references **9/9** (the tran decks `diode_tran` /
+`mosfet_tran` exercise the migrated update path); MOS corpus harness **8/9**
+(`mos_common_source_ac.cir` bit-identical to the slice-3b-ii baseline at
+splice=2.36536018; `mosfet_switch [tran]` passes); rd-ladder-1k assembly
+median **71.1 us** (69.4-79.2) - unchanged from 3b-ii, because the update
+functions are tran-only and rd-ladder is an OP deck; D7 (<= 151.9 us) holds.
+`cargo test --lib` **1274 passed**, `just check` clean (clippy nursery + ci.py,
+0 findings).
+
+**Next**: slice 3d - the CSV column-order lock test (byte-identical columns)
+and the allocation re-verify, then the full gate.
+
 ## Phases
 
 ### Phase 0 - Baseline and sizing - DONE (2026-12-27)

@@ -109,12 +109,14 @@ use thiserror::Error;
 
 use crate::frontends::FrontendError;
 #[cfg(test)]
+use crate::models::InductorBundle;
+use crate::models::NodeRef;
+#[cfg(test)]
 use crate::models::bjt::BJTACParams;
 #[cfg(test)]
 use crate::models::jfet::jfet0::JFETACParams;
 #[cfg(test)]
 use crate::models::mosfet::MOSFETACParams;
-use crate::models::{CapacitorBundle, InductorBundle};
 use crate::prelude::*;
 use crate::sim::integration::CompanionCoeffs;
 use crate::sim::newton_armijo::NewtonArmijo;
@@ -729,33 +731,38 @@ impl<SO: Solver> Simulator<SO> {
                 _ => None,
             })
             .for_each(|cap| {
-                // Calculate voltage across capacitor: V = V(node0) - V(node1)
-                let v_node0 = Self::node_voltage(cap.node0.as_ref(), x_vec);
-                let v_node1 = Self::node_voltage(cap.node1.as_ref(), x_vec);
-                let voltage = v_node0 - v_node1;
-                let current = Self::capacitor_current(cap, voltage, coeffs);
+                // Slice 3c: the update-side reads come from the store (node
+                // refs + per-step state, in deck order the `device` counter
+                // mirrors). The bundle write below is the dual-write twin
+                // kept until slice 4 deletes the bundle.
+                let nodes = capacitors.nodes[device];
+                let v0 = Self::node_voltage_ref(nodes[0], x_vec);
+                let v1 = Self::node_voltage_ref(nodes[1], x_vec);
+                let voltage = v0 - v1;
+                let value = capacitors.values[device];
+                let history = &capacitors.voltage_histories[device];
+                let previous = capacitors.previous_currents[device];
+                let current = coeffs.capacitor_current(value, voltage, history, previous);
                 cap.update_state(voltage, current);
                 capacitors.update_state(device, voltage, current);
                 device += 1;
             });
     }
 
-    /// Companion-model current of one capacitor using its pre-update history.
-    fn capacitor_current(
-        cap: &CapacitorBundle,
-        voltage: Numeric,
-        coeffs: &CompanionCoeffs,
-    ) -> Numeric {
-        let history = cap.voltage_history.as_slice();
-        coeffs.capacitor_current(cap.value, voltage, history, cap.previous_current)
-    }
-
     /// Resolve a node's voltage, treating a missing node as ground.
+    ///
+    /// Test-only: the production update path resolves store node references
+    /// via [`Self::node_voltage_ref`] (slice 3c); this bundle-`Variable` form
+    /// stays a characterization target until slice 4 deletes the bundles.
+    #[cfg(test)]
     fn node_voltage(node: Option<&Variable>, x_vec: &[Numeric]) -> Numeric {
         node.map_or_else(Numeric::zero, |n| x_vec[n.idx()])
     }
 
     /// Compute the updated current for one inductor.
+    ///
+    /// Test-only: see [`Self::node_voltage`].
+    #[cfg(test)]
     fn inductor_current(
         ind: &InductorBundle,
         x_vec: &[Numeric],
@@ -771,23 +778,26 @@ impl<SO: Solver> Simulator<SO> {
         )
     }
 
-    /// Compute the voltage across one inductor.
-    fn inductor_voltage(ind: &InductorBundle, x_vec: &[Numeric]) -> Numeric {
-        Self::node_voltage(ind.node0.as_ref(), x_vec)
-            - Self::node_voltage(ind.node1.as_ref(), x_vec)
+    /// Resolve a store node reference's voltage, treating ground (`None`) as
+    /// zero. The store encodes nodes 1-based, so the variable index is
+    /// `n.get() - 1`.
+    fn node_voltage_ref(node: NodeRef, x_vec: &[Numeric]) -> Numeric {
+        node.map_or_else(Numeric::zero, |n| x_vec[n.get() as usize - 1])
     }
 
     /// This is crucial for correct integration of inductor behavior.
     fn update_inductor_currents(&mut self, x_vec: &[Numeric], coeffs: &CompanionCoeffs) {
-        // Snapshot names of inductors that are owned by coupled elements.
+        // Snapshot names of inductors that are owned by coupled elements -
+        // from the store's coupled family (slice 3c: the update-side reads
+        // come from the store; the bundle dual-writes below stay until slice
+        // 4 deletes the bundle).
         let coupled_owned: Vec<Arc<str>> = self
-            .elements
+            .store
+            .coupled_inductors
+            .inductor1
             .iter()
-            .filter_map(|element| match element {
-                Element::CoupledInductors(c) => Some((c.inductor1(), c.inductor2())),
-                _ => None,
-            })
-            .flat_map(|(a, b)| vec![a, b])
+            .chain(self.store.coupled_inductors.inductor2.iter())
+            .cloned()
             .collect();
 
         // Update standalone inductors in place. The dual write keeps the
@@ -797,8 +807,14 @@ impl<SO: Solver> Simulator<SO> {
         let mut device = 0;
         self.elements.iter_mut().for_each(|element| {
             if let Element::Inductor(ind) = element {
-                let voltage = Self::inductor_voltage(ind, x_vec);
-                let current = Self::inductor_current(ind, x_vec, coeffs);
+                let nodes = inductors.nodes[device];
+                let v0 = Self::node_voltage_ref(nodes[0], x_vec);
+                let v1 = Self::node_voltage_ref(nodes[1], x_vec);
+                let voltage = v0 - v1;
+                let value = inductors.values[device];
+                let history = &inductors.current_histories[device];
+                let previous_voltage = inductors.previous_voltages[device];
+                let current = coeffs.inductor_current(value, voltage, history, previous_voltage);
                 ind.set_previous_voltage(voltage);
                 ind.update_previous_current(current);
                 inductors.update_state(device, voltage, current);
@@ -806,20 +822,27 @@ impl<SO: Solver> Simulator<SO> {
             }
         });
 
-        // Collect currents/voltages for coupled-owned inductors by name.
+        // Collect currents/voltages for coupled-owned inductors by name. The
+        // store state read here is post-step-2 (the dual write already
+        // recorded this step), exactly mirroring the bundle read it replaces.
         let mut coupled_values: HashMap<Arc<str>, (Numeric, Numeric)> = HashMap::new();
-        self.elements.iter().for_each(|element| {
-            let Element::Inductor(ind) = element else {
-                return;
-            };
-            if !coupled_owned.iter().any(|n| n == &ind.name) {
+        let inductors = &self.store.inductors;
+        let count = inductors.names.len();
+        (0..count).for_each(|device| {
+            let name = &inductors.names[device];
+            if !coupled_owned.iter().any(|owned| owned == name) {
                 return;
             }
-            let v = Self::node_voltage(ind.node0.as_ref(), x_vec)
-                - Self::node_voltage(ind.node1.as_ref(), x_vec);
-            let i =
-                coeffs.inductor_current(ind.value, v, &ind.current_history, ind.previous_voltage());
-            coupled_values.insert(ind.name.clone(), (i, v));
+            let nodes = inductors.nodes[device];
+            let v =
+                Self::node_voltage_ref(nodes[0], x_vec) - Self::node_voltage_ref(nodes[1], x_vec);
+            let i = coeffs.inductor_current(
+                inductors.values[device],
+                v,
+                &inductors.current_histories[device],
+                inductors.previous_voltages[device],
+            );
+            coupled_values.insert(name.clone(), (i, v));
         });
 
         // Update coupled elements. The dual write keeps the bundle and the
@@ -831,13 +854,15 @@ impl<SO: Solver> Simulator<SO> {
             let Element::CoupledInductors(coupled) = element else {
                 return;
             };
+            let name1 = &coupled_inductors.inductor1[device];
+            let name2 = &coupled_inductors.inductor2[device];
             let voltages = (
-                coupled_values.get(&coupled.inductor1()).map(|x| x.1),
-                coupled_values.get(&coupled.inductor2()).map(|x| x.1),
+                coupled_values.get(name1).map(|x| x.1),
+                coupled_values.get(name2).map(|x| x.1),
             );
             let currents = (
-                coupled_values.get(&coupled.inductor1()).map(|x| x.0),
-                coupled_values.get(&coupled.inductor2()).map(|x| x.0),
+                coupled_values.get(name1).map(|x| x.0),
+                coupled_values.get(name2).map(|x| x.0),
             );
             if let (Some(v1), Some(v2)) = voltages {
                 coupled.update_previous_voltages(v1, v2);

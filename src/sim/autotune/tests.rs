@@ -4,7 +4,7 @@ use super::*;
 use crate::models::diode::DiodeOptions;
 use crate::models::mosfet::{Mos0Bundle, Mos0Options};
 use crate::models::{
-    CapacitorBundle, DiodeBundle, Element, InductorBundle, ResistorBundle, Unit, Variable,
+    CapacitorBundle, DiodeBundle, Element, Elements, InductorBundle, ResistorBundle, Unit, Variable,
 };
 use std::sync::Arc;
 
@@ -53,7 +53,7 @@ fn characteristics(time_constants: TimeConstantAnalysis) -> CircuitCharacteristi
 /// Tags: [contract,simulation,numerical]
 #[test]
 fn element_analysis_sets_every_flag() {
-    let elements = vec![
+    let elements = [
         Element::Resistor(ResistorBundle::new(
             Arc::from("R1"),
             Some(node("1")),
@@ -88,7 +88,13 @@ fn element_analysis_sets_every_flag() {
             Some(Mos0Options::default()),
         )),
     ];
-    let analysis = analyze_circuit_elements(&elements);
+    // Slice 3c: autotune reads the store, so the test builds one from the
+    // elements (push_element keeps the deck order the families expect).
+    let mut store = Elements::default();
+    elements
+        .iter()
+        .for_each(|element| store.push_element(element));
+    let analysis = analyze_circuit_elements(&store);
     assert!(analysis.has_capacitors);
     assert!(analysis.has_inductors);
     assert!(analysis.has_diodes);
