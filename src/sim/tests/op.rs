@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use super::*;
 use crate::models::DiodeBundle;
+use crate::models::NodeRef;
 use crate::sim::PreparedSimulation;
 
 /// RSparse Solver OP Simulation Test
@@ -979,12 +980,12 @@ fn test_has_converged_correctly_detects() {
 
 /// Node Voltage - Handles Ground Correctly Test
 ///
-/// **Given** a node variable that may be None (ground)
-/// **When** `node_voltage()` is called
+/// **Given** a store node reference that may be None (ground)
+/// **When** `node_voltage_ref()` is called
 /// **Then** it returns 0.0 for None, actual voltage for Some
 ///
 /// **Mutation coverage**
-/// - `src/sim/mod.rs` — `Simulator::node_voltage`
+/// - `src/sim/mod.rs` — `Simulator::node_voltage_ref`
 ///   (kills Default::default() return, map_or logic; verifies ground handling)
 ///
 /// **Characterization**
@@ -996,16 +997,17 @@ fn test_node_voltage_handles_ground() {
     // Given: solution vector
     let x_vec = vec![0.0, 5.0, 10.0];
 
-    let node_1 = Variable::new(Arc::from("1"), Unit::Volt, 1);
+    // The store encodes nodes 1-based: the reference `2` is variable index 1.
+    let node: NodeRef = Some(std::num::NonZeroU32::new(2).expect("valid node"));
 
-    // When: node_voltage is called with Some node
-    let v1 = Simulator::<FaerSolver>::node_voltage(Some(&node_1), &x_vec);
+    // When: node_voltage_ref is called with Some node
+    let v1 = Simulator::<FaerSolver>::node_voltage_ref(node, &x_vec);
 
     // Then: returns correct voltage
     assert_eq!(v1, 5.0, "Node 1 voltage should be 5.0");
 
-    // When: node_voltage is called with None (ground)
-    let v_ground = Simulator::<FaerSolver>::node_voltage(None, &x_vec);
+    // When: node_voltage_ref is called with None (ground)
+    let v_ground = Simulator::<FaerSolver>::node_voltage_ref(None, &x_vec);
 
     // Then: returns 0.0
     assert_eq!(v_ground, 0.0, "Ground voltage should be 0.0");

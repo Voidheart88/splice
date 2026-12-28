@@ -27,7 +27,6 @@
 
 use crate::FrontendError;
 use crate::frontends::Simulation;
-use crate::models::Element;
 #[cfg(test)]
 use crate::models::Variable;
 use crate::sim::autotune::analyze_circuit_and_suggest_settings;
@@ -102,7 +101,7 @@ impl TryFrom<Simulation> for PreparedSimulation {
 ///
 /// Returns `FrontendError` if any coupled inductor has invalid configuration
 fn setup_coupled_inductors(simulation: &mut Simulation) -> Result<(), FrontendError> {
-    let coupling_errors = Element::setup_coupled_inductors(&mut simulation.elements);
+    let coupling_errors = simulation.store.setup_coupled_inductors();
 
     if !coupling_errors.is_empty() {
         coupling_errors.iter().for_each(|err| error!("{err}"));
@@ -112,15 +111,6 @@ fn setup_coupled_inductors(simulation: &mut Simulation) -> Result<(), FrontendEr
             coupling_errors.join("; ")
         )));
     }
-
-    // Dual write: the store resolves the couplings itself, through the same
-    // shared validation core as the bundle path, so its errors are
-    // identical by construction.
-    let store_errors = simulation.store.setup_coupled_inductors();
-    debug_assert!(
-        store_errors.is_empty(),
-        "store coupled-inductor setup diverged from the bundle setup: {store_errors:?}"
-    );
 
     Ok(())
 }
@@ -138,23 +128,6 @@ fn setup_switch_control_branches(simulation: &mut Simulation) {
         .map(|(idx, var)| (var.name(), idx))
         .collect();
 
-    simulation
-        .elements
-        .iter_mut()
-        .filter_map(|element| match element {
-            Element::Csw(csw) => Some(csw),
-            _ => None,
-        })
-        .for_each(|csw| {
-            let branch_idx = csw.control_vsource.as_ref().and_then(|source| {
-                let branch_name = format!("{source}#branch");
-                branch_indices.get(branch_name.as_str()).copied()
-            });
-            csw.set_control_branch(branch_idx);
-        });
-
-    // Dual write: the store resolves the branch indices itself, from the
-    // same variable table (the store-side twin of the bundle pass above).
     simulation
         .store
         .setup_switch_control_branches(&branch_indices);

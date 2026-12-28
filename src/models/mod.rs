@@ -656,16 +656,6 @@ impl Element {
             .map(|stamps| stamps.pairs().to_vec())
     }
 
-    /// Applies temperature-dependent model preparation (one-shot, in setup).
-    ///
-    /// Models that scale parameters by temperature implement this; others
-    /// are temperature-independent for now.
-    pub(crate) fn apply_temperature(&mut self, temp: Numeric) {
-        if let Self::Diode(ele) = self {
-            ele.apply_temperature(temp);
-        }
-    }
-
     /// Checks if the element is nonlinear.
     ///
     /// Test-only: the production `has_nonlinear_elements` check moved to the
@@ -750,20 +740,6 @@ impl Element {
             Self::Jfet0(jfet) => Some(jfet.ac_reactive_triples(freq)),
             Self::Mos0(mos) => Some(mos.ac_reactive_triples(freq)),
             Self::Bjt0(bjt) => Some(bjt.ac_reactive_triples(freq)),
-            _ => None,
-        }
-    }
-
-    /// Returns the AC pairs of the element, if applicable.
-    /// Test-only: see [`Self::get_ac_constant_triples`].
-    #[cfg(test)]
-    pub(crate) fn get_ac_pairs(&self) -> Option<Pairs<ComplexNumeric, 2>> {
-        match self {
-            Self::VSource(ele) => Some(ele.ac_pairs()),
-            Self::VSourceSin(ele) => Some(ele.ac_pairs()),
-            Self::VSourceStep(ele) => Some(ele.ac_pairs()),
-            Self::VSourcePulse(ele) => Some(ele.ac_pairs()),
-            Self::ISourceSin(ele) => Some(ele.ac_pairs()),
             _ => None,
         }
     }

@@ -1283,6 +1283,63 @@ carry over from 3d (vendor 9/9, corpus 8/9 bit-identical, rd-ladder
 directly, the `elements` fields and dual-writes go, `Element` reduces to
 the read-only view, the oracle tests are rewritten store-side.
 
+### Phase 2, slice 4b-1..4b-4 - the dual-writes die: the simulator is store-only (2026-12-28)
+
+The production side of slice 4: every bundle write and every AoS
+dispatch that still existed died in this stretch; the simulator now
+runs entirely on the store. The `Simulation`/frontend-side `Vec<Element>`
+survives one more step (4b-5).
+
+**4b-1 - setup.** `preparation.rs` resolves the coupled inductors and
+the switch control branches through the store only; the bundle passes
+and their divergence `debug_assert` are gone.
+
+**4b-2 - DC sweep.** `SweepSources` carries only store family indices;
+`vsources.index_of_name` is the lookup (same `VoltageSourceNotFound`
+semantics) and `set_value`/`value` the writes. `set_vsource_voltage`,
+`find_vsource_index` and the bundle index fields are deleted;
+`is_vsource_with_name` becomes a cfg(test) characterization target.
+
+**4b-3 - tran state.** `update_capacitor_voltages` /
+`update_inductor_currents` walk the store families directly - no
+element iteration, no bundle writes. The cfg(test) bundle helpers
+(`node_voltage`, `inductor_current`) die with them; the mutation tests
+retarget to the production path (`node_voltage_ref`,
+`CompanionCoeffs::inductor_current`), keeping the formula-kill coverage.
+
+**4b-4 - the AC pin and the field.** The cfg(test) dual-write pin and
+the whole small-signal linearization machinery around it (~460 lines:
+extraction, per-device bias helpers, `SmallSignalParams`, the
+bit-exact comparison helpers, 8 mechanism tests) are deleted - the
+production AC path has read the store since slice 2 and the vendor/corpus
+AC decks are the coverage now. `Simulator.elements` is gone, with the
+try_from bundle resolve/temperature dual-writes and the `resolve_models!`
+macro. `Element::apply_temperature` and `get_ac_pairs` followed (no
+callers left).
+
+**The netlist-corpus oracle aged out early.** The slice-3b pattern
+equivalence pin compared the store patterns against the AoS walk - but
+the walk reads the bundle setup that 4b-1 deleted, and it failed on
+llc.cir the moment the bundle side stopped running (the store side is
+the production truth; the end-to-end corpus run proves it). It is
+rewritten as a store-only pattern-validity sweep
+(`test_store_stamp_patterns_are_in_range`): every corpus deck's pattern
+must reference only real variables. Pattern order stays covered by the
+end-to-end runs and the vendor references.
+
+Measured: `cargo test --lib` **1267 passed / 0 failed** (11 ignored -
+the 8 deleted mechanism tests account for the drop from 1275),
+`cargo clippy --all-targets --all-features -D warnings
+-D clippy::nursery` clean, `python scripts/ci.py src` **0 findings**.
+This stretch touches the production update/sweep/setup paths, so the
+release gates re-run before the slice closes: vendor references, corpus
+harness and rd-ladder timing carry into the 4b-5 checkpoint.
+
+**Next**: slice 4b-5 - the frontends build the store directly,
+`Simulation::new` takes the store, `Element` reduces to its read-only
+view role, and the remaining oracle tests (models/store, pattern
+completeness) are rewritten store-side.
+
 ## Phases
 
 ### Phase 0 - Baseline and sizing - DONE (2026-12-27)

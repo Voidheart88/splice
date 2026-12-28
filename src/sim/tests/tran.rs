@@ -1351,13 +1351,14 @@ fn test_adjust_timestep_clamped_to_maximum() {
 
 /// Inductor Current - Correct Formula Test
 ///
-/// **Given** an inductor with known previous current and voltage
-/// **When** `inductor_current()` is called
-/// **Then** it applies Backward Euler: I_k = I_{k-1} + (dt/L) * V_k
+/// **Given** backward-Euler companion coefficients
+/// **When** the companion inductor-current formula is evaluated
+/// (I_k = I_{k-1} + (dt/L) * V_k)
+/// **Then** it applies Backward Euler
 ///
 /// **Mutation coverage**
-/// - `src/sim/mod.rs` — `Simulator::inductor_current`
-///   (kills arithmetic mutations in Backward Euler formula; verifies correct calculation)
+/// - `src/sim/integration/companion.rs` — `CompanionCoeffs::inductor_current`
+///   (kills arithmetic mutations in the Backward Euler formula; verifies correct calculation)
 ///
 /// **Characterization**
 /// - Catches a wrong Backward-Euler inductor update; the expected value
@@ -1366,23 +1367,11 @@ fn test_adjust_timestep_clamped_to_maximum() {
 /// Tags: [contract,simulation,numerical]
 #[test]
 fn test_inductor_current_formula() {
-    // Given: inductor with known parameters
-    let node_0 = Variable::new(Arc::from("0"), Unit::Volt, 0);
-    let node_1 = Variable::new(Arc::from("1"), Unit::Volt, 1);
+    // Given: L = 1mH, V_L = -2V, I_{k-1} = 0.5A (the history entry), dt = 1µs
+    let delta_t = 1e-6;
 
-    let mut ind = InductorBundle::new(
-        Arc::from("L1"),
-        Some(node_0),
-        Some(node_1),
-        0.001, // L = 1mH
-    );
-    ind.update_previous_current(0.5); // I_{k-1} = 0.5A
-
-    let x_vec = vec![0.0, 2.0]; // V_node0=0, V_node1=2, so V_L = -2V
-    let delta_t = 1e-6; // dt = 1µs
-
-    // When: inductor_current is called
-    let current = Simulator::<FaerSolver>::inductor_current(&ind, &x_vec, &be(delta_t));
+    // When: the companion formula is evaluated
+    let current = be(delta_t).inductor_current(0.001, -2.0, &[0.5], 0.0);
 
     // Then: I_k = 0.5 + (1e-6 / 0.001) * (-2) = 0.5 - 0.002 = 0.498
     let expected: Numeric = (delta_t / 0.001).mul_add(0.0 - 2.0, 0.5);

@@ -108,15 +108,7 @@ use num::{Complex, Zero};
 use thiserror::Error;
 
 use crate::frontends::FrontendError;
-#[cfg(test)]
-use crate::models::InductorBundle;
 use crate::models::NodeRef;
-#[cfg(test)]
-use crate::models::bjt::BJTACParams;
-#[cfg(test)]
-use crate::models::jfet::jfet0::JFETACParams;
-#[cfg(test)]
-use crate::models::mosfet::MOSFETACParams;
 use crate::prelude::*;
 use crate::sim::integration::CompanionCoeffs;
 use crate::sim::newton_armijo::NewtonArmijo;
@@ -170,12 +162,8 @@ impl From<SolverError> for SimulatorError {
 }
 
 pub struct Simulator<SO: Solver> {
-    /// The elements in the circuit.
-    elements: Vec<Element>,
-    /// The per-family structure-of-arrays device store, built once from the
-    /// elements after setup. Adapter era: families enter the store only when
-    /// their data is immutable after setup (resistors today) - the elements
-    /// stay the source of truth for every non-migrated path.
+    /// The per-family structure-of-arrays device store - the circuit's
+    /// only device representation (slice 4 deleted the element vector).
     store: crate::models::Elements,
     /// The simulation commands to be executed.
     commands: Vec<SimulationCommand>,
@@ -715,67 +703,23 @@ impl<SO: Solver> Simulator<SO> {
     }
 
     /// Updates capacitor state after each time step for proper transient simulation.
-    /// This is crucial for correct integration of capacitor behavior.
-    ///
-    /// The device counter mirrors the store family's deck order: the
-    /// dual write keeps the bundle and the store state in sync (the bundle
-    /// stays the source for the update-side readers, the store for the
-    /// stamp path).
+    /// This is crucial for correct transient simulation. The device state
+    /// lives in the store family (slice 4: the bundle dual-writes are gone);
+    /// the loop walks the family in deck order.
     fn update_capacitor_voltages(&mut self, x_vec: &[Numeric], coeffs: &CompanionCoeffs) {
         let capacitors = &mut self.store.capacitors;
-        let mut device = 0;
-        self.elements
-            .iter_mut()
-            .filter_map(|element| match element {
-                Element::Capacitor(cap) => Some(cap),
-                _ => None,
-            })
-            .for_each(|cap| {
-                // Slice 3c: the update-side reads come from the store (node
-                // refs + per-step state, in deck order the `device` counter
-                // mirrors). The bundle write below is the dual-write twin
-                // kept until slice 4 deletes the bundle.
-                let nodes = capacitors.nodes[device];
-                let v0 = Self::node_voltage_ref(nodes[0], x_vec);
-                let v1 = Self::node_voltage_ref(nodes[1], x_vec);
-                let voltage = v0 - v1;
-                let value = capacitors.values[device];
-                let history = &capacitors.voltage_histories[device];
-                let previous = capacitors.previous_currents[device];
-                let current = coeffs.capacitor_current(value, voltage, history, previous);
-                cap.update_state(voltage, current);
-                capacitors.update_state(device, voltage, current);
-                device += 1;
-            });
-    }
-
-    /// Resolve a node's voltage, treating a missing node as ground.
-    ///
-    /// Test-only: the production update path resolves store node references
-    /// via [`Self::node_voltage_ref`] (slice 3c); this bundle-`Variable` form
-    /// stays a characterization target until slice 4 deletes the bundles.
-    #[cfg(test)]
-    fn node_voltage(node: Option<&Variable>, x_vec: &[Numeric]) -> Numeric {
-        node.map_or_else(Numeric::zero, |n| x_vec[n.idx()])
-    }
-
-    /// Compute the updated current for one inductor.
-    ///
-    /// Test-only: see [`Self::node_voltage`].
-    #[cfg(test)]
-    fn inductor_current(
-        ind: &InductorBundle,
-        x_vec: &[Numeric],
-        coeffs: &CompanionCoeffs,
-    ) -> Numeric {
-        let voltage = Self::node_voltage(ind.node0.as_ref(), x_vec)
-            - Self::node_voltage(ind.node1.as_ref(), x_vec);
-        coeffs.inductor_current(
-            ind.value,
-            voltage,
-            &ind.current_history,
-            ind.previous_voltage(),
-        )
+        let count = capacitors.nodes.len();
+        (0..count).for_each(|device| {
+            let nodes = capacitors.nodes[device];
+            let v0 = Self::node_voltage_ref(nodes[0], x_vec);
+            let v1 = Self::node_voltage_ref(nodes[1], x_vec);
+            let voltage = v0 - v1;
+            let value = capacitors.values[device];
+            let history = &capacitors.voltage_histories[device];
+            let previous = capacitors.previous_currents[device];
+            let current = coeffs.capacitor_current(value, voltage, history, previous);
+            capacitors.update_state(device, voltage, current);
+        });
     }
 
     /// Resolve a store node reference's voltage, treating ground (`None`) as
@@ -785,12 +729,12 @@ impl<SO: Solver> Simulator<SO> {
         node.map_or_else(Numeric::zero, |n| x_vec[n.get() as usize - 1])
     }
 
-    /// This is crucial for correct integration of inductor behavior.
+    /// This is crucial for correct integration of inductor behavior. The
+    /// device state lives in the store families (slice 4: the bundle
+    /// dual-writes are gone); the loops walk the families in deck order.
     fn update_inductor_currents(&mut self, x_vec: &[Numeric], coeffs: &CompanionCoeffs) {
         // Snapshot names of inductors that are owned by coupled elements -
-        // from the store's coupled family (slice 3c: the update-side reads
-        // come from the store; the bundle dual-writes below stay until slice
-        // 4 deletes the bundle).
+        // from the store's coupled family.
         let coupled_owned: Vec<Arc<str>> = self
             .store
             .coupled_inductors
@@ -800,31 +744,24 @@ impl<SO: Solver> Simulator<SO> {
             .cloned()
             .collect();
 
-        // Update standalone inductors in place. The dual write keeps the
-        // bundle and the store state in sync - the device counter mirrors
-        // the store family's deck order.
+        // Update standalone inductors in place.
         let inductors = &mut self.store.inductors;
-        let mut device = 0;
-        self.elements.iter_mut().for_each(|element| {
-            if let Element::Inductor(ind) = element {
-                let nodes = inductors.nodes[device];
-                let v0 = Self::node_voltage_ref(nodes[0], x_vec);
-                let v1 = Self::node_voltage_ref(nodes[1], x_vec);
-                let voltage = v0 - v1;
-                let value = inductors.values[device];
-                let history = &inductors.current_histories[device];
-                let previous_voltage = inductors.previous_voltages[device];
-                let current = coeffs.inductor_current(value, voltage, history, previous_voltage);
-                ind.set_previous_voltage(voltage);
-                ind.update_previous_current(current);
-                inductors.update_state(device, voltage, current);
-                device += 1;
-            }
+        let count = inductors.nodes.len();
+        (0..count).for_each(|device| {
+            let nodes = inductors.nodes[device];
+            let v0 = Self::node_voltage_ref(nodes[0], x_vec);
+            let v1 = Self::node_voltage_ref(nodes[1], x_vec);
+            let voltage = v0 - v1;
+            let value = inductors.values[device];
+            let history = &inductors.current_histories[device];
+            let previous_voltage = inductors.previous_voltages[device];
+            let current = coeffs.inductor_current(value, voltage, history, previous_voltage);
+            inductors.update_state(device, voltage, current);
         });
 
         // Collect currents/voltages for coupled-owned inductors by name. The
-        // store state read here is post-step-2 (the dual write already
-        // recorded this step), exactly mirroring the bundle read it replaces.
+        // store state read here is post-step-2 (the update above already
+        // recorded this step).
         let mut coupled_values: HashMap<Arc<str>, (Numeric, Numeric)> = HashMap::new();
         let inductors = &self.store.inductors;
         let count = inductors.names.len();
@@ -845,15 +782,10 @@ impl<SO: Solver> Simulator<SO> {
             coupled_values.insert(name.clone(), (i, v));
         });
 
-        // Update coupled elements. The dual write keeps the bundle and the
-        // store state in sync - the device counter mirrors the store
-        // family's deck order.
+        // Update coupled elements.
         let coupled_inductors = &mut self.store.coupled_inductors;
-        let mut device = 0;
-        self.elements.iter_mut().for_each(|element| {
-            let Element::CoupledInductors(coupled) = element else {
-                return;
-            };
+        let count = coupled_inductors.inductor1.len();
+        (0..count).for_each(|device| {
             let name1 = &coupled_inductors.inductor1[device];
             let name2 = &coupled_inductors.inductor2[device];
             let voltages = (
@@ -865,14 +797,11 @@ impl<SO: Solver> Simulator<SO> {
                 coupled_values.get(name2).map(|x| x.0),
             );
             if let (Some(v1), Some(v2)) = voltages {
-                coupled.update_previous_voltages(v1, v2);
                 coupled_inductors.update_state_voltages(device, v1, v2);
             }
             if let (Some(i1), Some(i2)) = currents {
-                coupled.update_previous_currents(i1, i2);
                 coupled_inductors.update_state_currents(device, i1, i2);
             }
-            device += 1;
         });
     }
 }
@@ -881,20 +810,6 @@ impl<SO: Solver> Debug for Simulator<SO> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Simulator").finish()
     }
-}
-
-/// Resolves model parameters for every element of the listed variants.
-///
-/// Collapses the repeated `iter_mut → filter_map → resolve_model` pattern in
-/// [`Simulator::try_from`] to one variant list.
-macro_rules! resolve_models {
-    ($elements:expr, $models:expr, $( $variant:ident ),+ $(,)?) => {
-        $(
-            $elements.iter_mut()
-                .filter_map(|e| match e { Element::$variant(bundle) => Some(bundle), _ => None })
-                .for_each(|bundle| bundle.resolve_model($models));
-        )+
-    };
 }
 
 impl<SO: Solver> TryFrom<PreparedSimulation> for Simulator<SO> {
@@ -910,7 +825,6 @@ impl<SO: Solver> TryFrom<PreparedSimulation> for Simulator<SO> {
         let Simulation {
             commands,
             options,
-            mut elements,
             variables,
             models,
             mut store,
@@ -921,18 +835,13 @@ impl<SO: Solver> TryFrom<PreparedSimulation> for Simulator<SO> {
 
         // The store comes from the producing frontend (Phase 2 producer
         // migration): the frontends built it as they parsed, and the
-        // preparation setup dual-wrote the coupled inductors and the switch
-        // control branches into it.
+        // preparation setup resolved the coupled inductors and the switch
+        // control branches into it. Slice 4 deleted the element vector -
+        // the store is the only device representation from here on.
 
-        // Resolve model parameters for devices with models - dual-write: the
-        // bundle stays the source for the AC/name-lookup readers until they
-        // migrate; the store is the source for the stamp path.
-        resolve_models!(elements, &models, Diode, Bjt0, Jfet0, Mos0, Sw, Csw);
+        // Resolve model parameters for devices with models, then the
+        // temperature-dependent model preparation (one-shot, before solving).
         store.resolve_models(&models);
-        // Temperature-dependent model preparation (one-shot, before solving).
-        elements
-            .iter_mut()
-            .for_each(|element| element.apply_temperature(settings.temp));
         store.apply_temperature(settings.temp);
 
         let backend = SO::new(variables.len())?;
@@ -952,7 +861,6 @@ impl<SO: Solver> TryFrom<PreparedSimulation> for Simulator<SO> {
         let vars_len = variables.len();
 
         Ok(Self {
-            elements,
             store,
             commands,
             settings,
@@ -965,6 +873,10 @@ impl<SO: Solver> TryFrom<PreparedSimulation> for Simulator<SO> {
     }
 }
 
+/// Test-only: the store's `vsources.index_of_name` backs the DC sweep's
+/// source lookup; this element-dispatch twin stays a characterization
+/// target until slice 4 deletes the element vector.
+#[cfg(test)]
 fn is_vsource_with_name(element: &Element, srcnam: &Arc<str>) -> bool {
     if let Element::VSource(vs) = element {
         vs.name() == *srcnam
@@ -982,102 +894,6 @@ const fn get_vsource_value(element: &mut Element) -> Option<Numeric> {
         Some(vs.value())
     } else {
         None
-    }
-}
-
-/// Small-signal parameters extracted from nonlinear devices
-/// Uses index-based lookup instead of string-keyed HashMap for better performance.
-/// The index corresponds to the element's position in the simulator's elements vector.
-/// Test-only: the AC migration (slice 2) moved the production extraction into
-/// the store's `ac_mode` vectors; this AoS-indexed form is the dual-write
-/// pin's carrier and is deleted with the element vector in slice 4.
-#[cfg(test)]
-pub struct SmallSignalParams {
-    pub(crate) diode_g: Vec<Numeric>,
-    pub(crate) diode_c: Vec<Numeric>, // Junction + diffusion capacitance
-    pub(crate) bjt_params: Vec<BJTACParams>,
-    pub(crate) mos_params: Vec<MOSFETACParams>,
-    pub(crate) jfet_params: Vec<JFETACParams>,
-    /// OP conductance per switch (Sw/Csw), `None` where not extracted.
-    pub(crate) switch_g: Vec<Option<Numeric>>,
-}
-
-#[cfg(test)]
-impl SmallSignalParams {
-    pub(crate) const fn new() -> Self {
-        Self {
-            diode_g: Vec::new(),
-            diode_c: Vec::new(),
-            bjt_params: Vec::new(),
-            mos_params: Vec::new(),
-            jfet_params: Vec::new(),
-            switch_g: Vec::new(),
-        }
-    }
-
-    /// Get diode conductance by index
-    pub(crate) fn get_diode_g(&self, idx: usize) -> Numeric {
-        self.diode_g.get(idx).copied().unwrap_or(0.0)
-    }
-
-    /// Get diode capacitance by index
-    pub(crate) fn get_diode_c(&self, idx: usize) -> Numeric {
-        self.diode_c.get(idx).copied().unwrap_or(0.0)
-    }
-
-    /// Get BJT AC parameters by index
-    pub(crate) fn get_bjt_params(&self, idx: usize) -> Option<&BJTACParams> {
-        self.bjt_params.get(idx)
-    }
-
-    /// Get MOSFET AC parameters by index
-    pub(crate) fn get_mos_params(&self, idx: usize) -> Option<&MOSFETACParams> {
-        self.mos_params.get(idx)
-    }
-
-    /// Get JFET AC parameters by index
-    pub(crate) fn get_jfet_params(&self, idx: usize) -> Option<&JFETACParams> {
-        self.jfet_params.get(idx)
-    }
-
-    /// Get the OP conductance of a switch by index
-    pub(crate) fn get_switch_g(&self, idx: usize) -> Option<Numeric> {
-        self.switch_g.get(idx).copied().flatten()
-    }
-
-    /// Extend vectors to accommodate a new element at the given index
-    pub(crate) fn extend_to_capacity(&mut self, idx: usize) {
-        let diode_g_len = self.diode_g.len();
-        if idx >= diode_g_len {
-            self.diode_g.resize(idx + 1, 0.0);
-        }
-        let diode_c_len = self.diode_c.len();
-        if idx >= diode_c_len {
-            self.diode_c.resize(idx + 1, 0.0);
-        }
-        let bjt_len = self.bjt_params.len();
-        if idx >= bjt_len {
-            self.bjt_params.resize(idx + 1, BJTACParams::default());
-        }
-        let mos_len = self.mos_params.len();
-        if idx >= mos_len {
-            self.mos_params.resize(idx + 1, MOSFETACParams::default());
-        }
-        let jfet_len = self.jfet_params.len();
-        if idx >= jfet_len {
-            self.jfet_params.resize(idx + 1, JFETACParams::default());
-        }
-        let switch_len = self.switch_g.len();
-        if idx >= switch_len {
-            self.switch_g.resize(idx + 1, None);
-        }
-    }
-}
-
-#[cfg(test)]
-impl Default for SmallSignalParams {
-    fn default() -> Self {
-        Self::new()
     }
 }
 
