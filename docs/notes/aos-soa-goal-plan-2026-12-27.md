@@ -1391,8 +1391,14 @@ Measured: `cargo test --lib` **1235 passed / 0 failed** (11 ignored -
 the 32 retired oracle tests account for the drop from 1267),
 `cargo clippy --all-targets --all-features -D warnings
 -D clippy::nursery` clean, `python scripts/ci.py src` **0 findings**.
-The production frontend paths changed, so the release gates re-run at
-this checkpoint: vendor references, corpus harness and rd-ladder timing.
+Release gates re-run at this checkpoint (the production frontend paths
+changed): release build 4m13s; vendor references **9/9 PASS** (exit 0);
+corpus harness **8/9** - the sole FAIL is `mos_common_source_ac.cir`
+bit-identical to the accepted baseline (splice=2.36536018, the
+documented MOS AC model deviation); rd-ladder-1k assembly **76.6 /
+71.5 us** (cool runs; the first post-compile run reads hot) against
+the frozen D7 threshold of 151.9 us - no regression from the 71.1 us
+3c/3d median.
 
 **Next**: slice 4c/4d - the mutation-tier batches for the touched
 modules (>= 80%), the version cut to v0.10.0 and the full release gate.
