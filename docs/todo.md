@@ -1,8 +1,10 @@
 # ToDos
 
 **Last Updated:** 2026-12-29
-**Status:** v0.10.0 released (AoS -> SoA device store: frontends build the
-store directly, `Vec<Element>` deleted, ~72% assembly-time win on rd-ladder-1k)
+**Status:** v0.10.3 released; the BJT GP surface migration landed (spice
+`Q` is Gummel-Poon, ngspice-aligned defaults, GP-lite fast path, BC546B
+vendor bounds ~30-76x tighter) - the open track is RB/RE/RC series
+resistances and the GP extensions.
 
 ## ✅ Code Organisation: DONE (2026-12-03)
 
