@@ -33,13 +33,15 @@ pub struct Bjt1Options {
     pub n: Numeric,
     /// BF - ideal forward beta.
     pub beta: Numeric,
-    /// VAF - forward Early voltage.
+    /// VAF - forward Early voltage (default infinite: no base-charge
+    /// modulation, matching ngspice where VAF 0 means off).
     pub va: Numeric,
     /// BR - ideal reverse beta.
     pub br: Numeric,
     /// NR - reverse emission coefficient.
     pub nr: Numeric,
-    /// VAR - reverse Early voltage.
+    /// VAR - reverse Early voltage (default infinite: no base-charge
+    /// modulation, matching ngspice where VAR 0 means off).
     pub var: Numeric,
     /// IKF - forward knee current (high-injection roll-off).
     pub ikf: Option<Numeric>,
@@ -73,13 +75,13 @@ impl Default for Bjt1Options {
     fn default() -> Self {
         Self {
             transistor_type: TransistorType::default(),
-            is: 1e-14,
+            is: 1e-16,
             n: 1.0,
             beta: 100.0,
-            va: 100.0,
+            va: Numeric::INFINITY,
             br: 1.0,
             nr: 1.0,
-            var: 100.0,
+            var: Numeric::INFINITY,
             ikf: None,
             ikr: None,
             ise: None,

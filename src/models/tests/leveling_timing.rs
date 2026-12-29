@@ -171,6 +171,8 @@ fn bjt_level_chain_evaluation_delta() {
         ..Bjt1Options::default()
     };
     let stated = Bjt1Options {
+        va: 105.0,
+        var: 2.5,
         ikf: Some(0.42),
         ikr: Some(0.03),
         ise: Some(3.279e-14),

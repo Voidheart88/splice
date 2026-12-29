@@ -123,6 +123,71 @@ fn leakage_pair_is_exact() {
     assert_eq!(leakage(v, None, emission, vt), (0.0, 0.0));
 }
 
+/// [Bjt1] the GP-neutral evaluation is exactly the reduced EM form
+///
+/// **Given** the ngspice-aligned default options (infinite Early
+/// voltages, absent knee currents and leakage) and a grid over the two
+/// normalized junction voltages
+/// **When** the Gummel-Poon evaluation runs
+/// **Then** every returned field is bit-identical to the hand-derived
+/// Ebers-Moll transport expressions in the full chain's operation order -
+/// q1 = 1/(1-0-0) = 1, q2 = 0 and qb = 1*(1+1)*0.5 = 1 in exact IEEE
+/// arithmetic, so the charge chain drops out of the arithmetic, not just
+/// approximately
+///
+/// **Mutation coverage**
+/// - `src/models/bjt/bjt1/nonlinear.rs` - `evaluate`
+///   (kills q-chain mutations that change GP-neutral results, e.g. a
+///   folded `qb` that is not exactly 1 or reordered transport products)
+///
+/// **Characterization**
+/// - The 2026-12-29 GP surface migration premise: with the neutral
+///   defaults the Gummel-Poon chain degenerates exactly, which is what
+///   makes a GP-lite fast path result-neutral by construction. The
+///   expected values mirror the production expressions term by term
+///   (`i_cc = is*(e_be - e_bc)` with qb = 1, the leakage zeros added in
+///   the same positions) so bit equality is meaningful.
+///
+/// Tags: [invariant,models,numerical]
+#[test]
+fn gp_neutral_evaluation_is_exactly_the_reduced_em_form() {
+    let options = Bjt1Options::default();
+    assert!(options.va.is_infinite() && options.var.is_infinite());
+    let vt = 0.025;
+    let v_be_grid = [-2.0, -0.6, 0.0, 0.3, 0.65, 0.9];
+    let v_bc_grid = [-5.0, -2.3, -0.4, 0.0, 0.5, 0.75];
+
+    v_be_grid.into_iter().for_each(|v_be| {
+        v_bc_grid.into_iter().for_each(|v_bc| {
+            let gp = bjt1().evaluate(v_be, v_bc, vt);
+
+            // The reduced EM form in the full chain's operation order.
+            let vt_f = options.n * vt;
+            let vt_r = options.nr * vt;
+            let e_be = Numeric::exp((v_be / vt_f).min(MAX_JUNCTION_EXPONENT));
+            let e_bc = Numeric::exp((v_bc / vt_r).min(MAX_JUNCTION_EXPONENT));
+            let i_cc = options.is * (e_be - e_bc);
+            let i_be = options.is / options.beta * (e_be - 1.0);
+            let i_bc = options.is / options.br * (e_bc - 1.0);
+            let g_be = options.is / options.beta * e_be / vt_f;
+            let g_bc = options.is / options.br * e_bc / vt_r;
+            let d_icc_dvbe = options.is * (e_be / vt_f);
+            let d_icc_dvbc = options.is * (-e_bc / vt_r);
+
+            assert_eq!(gp.i_b, i_be + i_bc + 0.0 + 0.0, "i_b at ({v_be}, {v_bc})");
+            assert_eq!(gp.i_c, i_cc - i_bc - 0.0, "i_c at ({v_be}, {v_bc})");
+            assert_eq!(gp.d_ib_dvbe, g_be + 0.0, "d_ib/dvbe at ({v_be}, {v_bc})");
+            assert_eq!(gp.d_ib_dvbc, g_bc + 0.0, "d_ib/dvbc at ({v_be}, {v_bc})");
+            assert_eq!(gp.d_ic_dvbe, d_icc_dvbe, "d_ic/dvbe at ({v_be}, {v_bc})");
+            assert_eq!(
+                gp.d_ic_dvbc,
+                d_icc_dvbc - g_bc - 0.0,
+                "d_ic/dvbc at ({v_be}, {v_bc})"
+            );
+        });
+    });
+}
+
 /// [Bjt1] `terminal_model` matches the Gummel-Poon derivatives exactly
 ///
 /// **Given** a BJT1 with b=3, c=5, e=7 at (1.2, 5.0, 0.2) V and a previous

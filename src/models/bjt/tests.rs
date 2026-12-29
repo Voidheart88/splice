@@ -113,16 +113,17 @@ fn test_bjt1_base_charge_effects() {
         )
     };
 
-    // When: the Early voltage is large (no base-charge modulation)
-    let no_early = make(Bjt1Options {
-        va: 1e9,
-        var: 1e9,
-        ..Default::default()
-    });
+    // When: the Early voltage is large (no base-charge modulation) - the
+    // ngspice-aligned default (infinite Early voltage)
+    let no_early = make(Bjt1Options::default());
     let (i_no_early, _, _) = no_early.terminal_model(&bias, &bias, UT);
 
     // Then: the Early effect increases the collector current
-    let with_early = make(Bjt1Options::default());
+    let with_early = make(Bjt1Options {
+        va: 100.0,
+        var: 100.0,
+        ..Default::default()
+    });
     let (i_with_early, _, _) = with_early.terminal_model(&bias, &bias, UT);
     assert!(
         i_with_early[1] > i_no_early[1],

@@ -649,6 +649,38 @@ fn test_defaults_match_ngspice() {
     .iter()
     .for_each(|(name, value)| assert!(value.is_none(), "{name} must default to none"));
 
+    // Bjt1 / Gummel-Poon (same showmod defaults as BJT0). Aligned
+    // 2026-12-29: is 1e-16 and vaf/var infinite (ngspice's 0 = off), so a
+    // GP-neutral instance evaluates the reduced EM form exactly. The mje/
+    // mjc 0.33-vs-0.333 deviation is shared with BJT0.
+    let gp = crate::models::bjt::Bjt1Options::default();
+    check("bjt1.is", 1e-16, gp.is);
+    check("bjt1.beta", 100.0, gp.beta);
+    check("bjt1.n", 1.0, gp.n);
+    check("bjt1.br", 1.0, gp.br);
+    check("bjt1.nr", 1.0, gp.nr);
+    check("bjt1.ne", 1.5, gp.ne);
+    check("bjt1.nc", 2.0, gp.nc);
+    check("bjt1.vje", 0.75, gp.vje);
+    check("bjt1.vjc", 0.75, gp.vjc);
+    check("bjt1.mje", 0.33, gp.mje);
+    check("bjt1.mjc", 0.33, gp.mjc);
+    assert!(
+        gp.va.is_infinite() && gp.var.is_infinite(),
+        "bjt1.va/var must default to infinite (ngspice VAF/VAR 0 = off)"
+    );
+    [
+        ("bjt1.ikf", gp.ikf),
+        ("bjt1.ikr", gp.ikr),
+        ("bjt1.ise", gp.ise),
+        ("bjt1.isc", gp.isc),
+        ("bjt1.cje", gp.cje),
+        ("bjt1.cjc", gp.cjc),
+        ("bjt1.tf", gp.tf),
+    ]
+    .iter()
+    .for_each(|(name, value)| assert!(value.is_none(), "{name} must default to none"));
+
     // MOS0 LEVEL 1 (showmod: vto 0, kp 2e-5, gamma 0, phi 0.6, lambda 0,
     // pb 0.8, mj 0.5, is 1e-14, everything else 0/none). Deviations:
     // vto 0.43 V, kp 118e-6, phi 0.7; is None (bulk junction off).
