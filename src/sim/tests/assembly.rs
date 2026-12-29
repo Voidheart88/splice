@@ -1,6 +1,7 @@
 //! Matrix/rhs assembly and solver initialization tests
 
 use crate::models::Elements;
+use crate::solver::system::LinearSystem;
 use std::sync::Arc;
 
 use super::*;
@@ -475,22 +476,23 @@ fn test_add_gmin_rshunt_skips_when_both_zero() {
     );
 }
 
-/// Add GMIN RSHUNT - shunts only floating nodes
+/// Add GMIN floating guard - shunts only floating nodes
 ///
 /// **Given** a circuit with connected voltage rows and one floating row
-/// **When** the constant system is assembled with GMIN/RSHUNT
-/// **Then** the floating row carries the shunt conductance, the connected
+/// **When** the constant system assembles with the default options
+/// (RSHUNT off, GMIN = 1e-12 S)
+/// **Then** the floating row carries exactly the GMIN guard, the connected
 /// rows keep their exact element stamps and the solve pulls the floating
 /// node to ground
 ///
 /// **Mutation coverage**
-/// - `src/sim/mod.rs` — `Simulator::add_gmin_rshunt`
+/// - `src/sim/mod.rs` — `Simulator::add_gmin_floating_guard`
 ///   (kills function replacement, arithmetic mutations, filter removals)
 ///
 /// **Characterization**
 /// - Direct stamp inspection: node 3 hangs only on C1 (open in DC), so its
-///   constant diagonal is zero and it gains `gmin + 1/rshunt`; nodes 1-2 are
-///   connected through R1 and must not be shunted.
+///   constant diagonal is zero and it gains `gmin`; nodes 1-2 are
+///   connected through R1 and must not be touched.
 ///
 /// Tags: [invariant,simulation,numerical]
 #[test]
@@ -535,17 +537,18 @@ fn test_add_gmin_rshunt_shunts_only_floating_nodes() {
         Simulator::try_from(PreparedSimulation::try_from(sim).expect("prepare"))
             .expect("conversion");
 
-    // When: the constant system assembles with the default GMIN/RSHUNT
+    // When: the constant system assembles with the default options
+    // (RSHUNT off - ngspice-compatible default - GMIN guard active)
     let system = simulator.assemble_constant();
 
-    // Then: the floating row (node 3) carries exactly the shunt conductance
-    let g_shunt = defaults::GMIN + 1.0 / defaults::RSHUNT;
+    // Then: the floating row (node 3) carries exactly the GMIN guard
+    let g_guard = defaults::GMIN;
     assert!(
         system
             .a()
             .iter()
-            .any(|&(r, c, v)| r == 3 && c == 3 && v == g_shunt),
-        "floating node must receive the GMIN/RSHUNT shunt"
+            .any(|&(r, c, v)| r == 3 && c == 3 && v == g_guard),
+        "floating node must receive the GMIN guard"
     );
 
     // And: connected rows keep their exact element stamps (R1 gives 1e-3 S)
@@ -553,11 +556,150 @@ fn test_add_gmin_rshunt_shunts_only_floating_nodes() {
         !system
             .a()
             .iter()
-            .any(|&(r, _, v)| (r == 1 || r == 2) && v == g_shunt),
+            .any(|&(r, _, v)| (r == 1 || r == 2) && v == g_guard),
         "connected rows must not receive a shunt"
     );
 
     // And: the solve succeeds and pulls the floating node to ground
     let solution = simulator.solver.solve(&system).expect("solve");
     assert_eq!(solution[3], 0.0, "floating node must be pulled to ground");
+}
+
+/// Add RShunt - Every-Node Shunt Pin The ngspice Semantics
+///
+/// **Given** two copies of the same circuit - a 2 V source through a 1 kΩ
+/// resistor, a 1 MΩ-probed node hanging off the source and a
+/// capacitor-opened floating node - one with `RShunt(1e9)` stated and one
+/// with RSHUNT off
+/// **When** the constant and the AC base systems assemble
+/// **Then** the position-wise diagonal delta is exactly 1/RShunt on every
+/// voltage row - connected rows included, branch rows never - in both the
+/// real and the complex system, and the probed node sits at
+/// 2 V · 1e-6 S / (1e-6 S + 1e-9 S) = 1.998001998002, the value the
+/// ngspice probe printed with 12 digits
+///
+/// **Mutation coverage**
+/// - `src/sim/mod.rs` — `Simulator::add_rshunt` / `add_ac_rshunt`
+///   (filter removals, conductance arithmetic, early returns)
+///
+/// **Characterization**
+/// - ngspice shunts *every* node unconditionally when RSHUNT is set
+///   (probed 2026-12-29: `VIN in 0 2`, `RG in g 1meg`,
+///   `.options rshunt=1e9` gives v(g) = 1.998001998002). The MOS corpus
+///   harness states RSHUNT in both decks, so splice must reproduce this
+///   to keep the corpus comparisons honest.
+///
+/// Tags: [invariant,simulation,numerical]
+#[test]
+fn test_add_rshunt_shunts_every_node_in_dc_and_ac() {
+    // Given: V1 (2 V) - R1 (1k) - node 2; R2 (1 meg) from node 1 to the
+    // probed node 4; C1 (1 µF) from node 2 to the DC-floating node 3.
+    let build = |rshunt: Option<Numeric>| -> Simulator<FaerSolver> {
+        let branch_1 = Variable::new(Arc::from("V1#branch"), Unit::Ampere, 0);
+        let node_1 = Variable::new(Arc::from("1"), Unit::Volt, 1);
+        let node_2 = Variable::new(Arc::from("2"), Unit::Volt, 2);
+        let node_3 = Variable::new(Arc::from("3"), Unit::Volt, 3);
+        let node_4 = Variable::new(Arc::from("4"), Unit::Volt, 4);
+        let elements = [
+            Element::VSource(VSourceBundle::new(
+                Arc::from("V1"),
+                branch_1.clone(),
+                Some(node_1.clone()),
+                None,
+                2.0,
+                None,
+            )),
+            Element::Resistor(ResistorBundle::new(
+                Arc::from("R1"),
+                Some(node_1.clone()),
+                Some(node_2.clone()),
+                1000.0,
+            )),
+            Element::Resistor(ResistorBundle::new(
+                Arc::from("R2"),
+                Some(node_1.clone()),
+                Some(node_4.clone()),
+                1e6,
+            )),
+            Element::Capacitor(CapacitorBundle::new(
+                Arc::from("C1"),
+                Some(node_2.clone()),
+                Some(node_3.clone()),
+                1e-6,
+            )),
+        ];
+        let options = rshunt
+            .map(SimulationOption::RShunt)
+            .into_iter()
+            .collect::<Vec<_>>();
+        let sim = Simulation::new(
+            vec![SimulationCommand::Op],
+            options,
+            Elements::from_elements(&elements),
+            vec![branch_1, node_1, node_2, node_3, node_4],
+            vec![],
+            HashMap::new(),
+        );
+        let prepared = PreparedSimulation::try_from(sim).expect("prepare");
+        Simulator::try_from(prepared).expect("conversion")
+    };
+
+    let g_shunt = 1e-9;
+    let mut shunted = build(Some(1e9));
+    let plain = build(None);
+
+    // When/Then: the DC diagonal delta is exactly 1/RShunt on every
+    // voltage row (rows 1-4, connected or floating) and zero on the
+    // branch row (row 0).
+    let dc_diag = |system: &LinearSystem, row: usize| {
+        system
+            .a()
+            .iter()
+            .filter(|&&(r, c, _)| r == row && c == row)
+            .map(|&(_, _, v)| v)
+            .sum::<Numeric>()
+    };
+    (1..=4).for_each(|row| {
+        let delta =
+            dc_diag(&shunted.assemble_constant(), row) - dc_diag(&plain.assemble_constant(), row);
+        assert!(
+            (delta - g_shunt).abs() <= 1e-15,
+            "DC shunt delta at voltage row {row}: expected {g_shunt}, got {delta}"
+        );
+    });
+    let branch_delta =
+        dc_diag(&shunted.assemble_constant(), 0) - dc_diag(&plain.assemble_constant(), 0);
+    assert_eq!(branch_delta, 0.0, "branch rows must never be shunted");
+
+    // And: the probed node sits at the ngspice value (node 4 is row 4).
+    let system = shunted.assemble_constant();
+    let solution = shunted.solver.solve(&system).expect("solve");
+    let expected = 2.0 * 1e-6 / (1e-6 + g_shunt);
+    assert!(
+        (solution[4] - expected).abs() <= 1e-9 * expected.abs(),
+        "probed node: expected {expected} (ngspice: 1.998001998002), got {}",
+        solution[4]
+    );
+
+    // And: the AC base system carries the same real conductance on every
+    // voltage diagonal (a resistor to ground is frequency-independent).
+    let ac_diag_re = |system: &LinearSystem, row: usize| {
+        system
+            .cplx_a()
+            .iter()
+            .filter(|&&(r, c, _)| r == row && c == row)
+            .map(|&(_, _, v)| v.re)
+            .sum::<Numeric>()
+    };
+    (1..=4).for_each(|row| {
+        let delta =
+            ac_diag_re(&shunted.assemble_ac(1e3), row) - ac_diag_re(&plain.assemble_ac(1e3), row);
+        assert!(
+            (delta - g_shunt).abs() <= 1e-15,
+            "AC shunt delta at voltage row {row}: expected {g_shunt}, got {delta}"
+        );
+    });
+    let ac_branch_delta =
+        ac_diag_re(&shunted.assemble_ac(1e3), 0) - ac_diag_re(&plain.assemble_ac(1e3), 0);
+    assert_eq!(ac_branch_delta, 0.0, "branch rows must never be shunted");
 }

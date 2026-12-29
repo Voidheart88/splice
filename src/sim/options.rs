@@ -23,8 +23,9 @@ pub enum SimulationOption {
     /// Minimum conductance added between every node and ground (default: 1e-12 S)
     /// Prevents singular matrices in circuits with floating nodes
     GMin(Numeric),
-    /// Shunt resistance from every node to ground (default: 1e9 Ω)
-    /// Alternative to GMIN, prevents floating nodes
+    /// Shunt resistance from every node to ground (ngspice semantics; off
+    /// by default). When set, a 1/RSHUNT conductance is added from every
+    /// node to ground in every analysis
     RShunt(Numeric),
     /// Relative tolerance for Newton convergence
     RelTol(Numeric),
@@ -66,8 +67,9 @@ pub mod defaults {
     /// Default minimum conductance (1e-12 S)
     pub const GMIN: Numeric = 1e-12;
 
-    /// Default shunt resistance (1e9 Ω)
-    pub const RSHUNT: Numeric = 1e9;
+    /// Default shunt resistance (0 = off, like ngspice). A set RSHUNT
+    /// shunts every node; floating rows keep their GMIN guard
+    pub const RSHUNT: Numeric = 0.0;
 }
 
 /// Typed simulation settings, parsed once from the [`SimulationOption`] list.

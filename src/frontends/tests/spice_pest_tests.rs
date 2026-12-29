@@ -1013,6 +1013,53 @@ fn parse_options_autotune() {
     assert_eq!(sim.options, vec![SimulationOption::AutoTune(false)]);
 }
 
+/// Test parsing a multi-key `.options` line
+///
+/// **Given** a SPICE netlist whose `.options` line carries several
+///         `key=value` assignments (in both orders)
+/// **When** the SPICE frontend parses the netlist
+/// **Then** every assignment becomes its own option - not just the first
+///         key of the line
+///
+/// **Mutation coverage**
+/// - `src/frontends/spice.rs` - `process_options`
+///   (kills flattening the CMD_OPTIONS_PARAMS container into a single
+///   string, which applied only the first key)
+///
+/// **Characterization**
+/// - The 2026-12-29 RSHUNT parity work: the MOS corpus harness states
+///   `.options temp=27 rshunt=1e9` in both decks; with the old
+///   container-as-one-string parsing the rshunt assignment was silently
+///   dropped whenever it did not come first.
+///
+/// Tags: [contract,frontend]
+#[test]
+fn parse_options_multiple_keys() {
+    // Given: temp stated before rshunt
+    let code = "R1 1 0 1k\nV1 1 0 1\n.options temp=27 rshunt=1e9\n.op";
+
+    // When: the netlist is parsed
+    let sim = SpiceFrontend::parse_spice_code(code).expect("parse");
+
+    // Then: both options are present
+    assert_eq!(
+        sim.options,
+        vec![SimulationOption::Temp(27.0), SimulationOption::RShunt(1e9)]
+    );
+
+    // Given: the reversed order
+    let code = "R1 1 0 1k\nV1 1 0 1\n.options rshunt=1e9 temp=27\n.op";
+
+    // When: the netlist is parsed
+    let sim = SpiceFrontend::parse_spice_code(code).expect("parse");
+
+    // Then: both options are present in statement order
+    assert_eq!(
+        sim.options,
+        vec![SimulationOption::RShunt(1e9), SimulationOption::Temp(27.0)]
+    );
+}
+
 /// `.end` terminates a netlist without error
 ///
 /// **Given** a netlist ending with a `.end` line

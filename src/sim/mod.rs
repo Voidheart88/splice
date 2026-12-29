@@ -567,6 +567,7 @@ impl<SO: Solver> Simulator<SO> {
         let mut pairs = Vec::new();
         self.store.ac_pairs(&mut pairs);
         system.stamp_cplx_b_entries(&pairs);
+        self.add_ac_rshunt(system);
     }
 
     /// Stamp the reactive AC entries of one frequency on top of the base.
@@ -597,35 +598,40 @@ impl<SO: Solver> Simulator<SO> {
         });
     }
 
-    /// Adds GMIN and RSHUNT conductances from floating nodes to ground.
+    /// Adds GMIN and RSHUNT conductances to ground.
     ///
-    /// A voltage row whose constant-stamp diagonal is zero has no galvanic
-    /// path to ground, so its row would be singular without a shunt. Rows
-    /// that elements already stamped keep their exact values: GMIN/RSHUNT
-    /// are a singular-matrix guard, not a parasitic load on every node
-    /// (matching ngspice, where RSHUNT is the node shunt and GMIN lives in
-    /// the junction stamps).
+    /// RSHUNT is ngspice's node shunt: when set, a `1/RSHUNT` conductance
+    /// is added from *every* node to ground, connected rows included
+    /// (ngspice shunts every node unconditionally - on a high-impedance
+    /// node the shunt is the dominant parasitic, which is exactly what the
+    /// MOS corpus AC deviation was). The default is off, like ngspice.
+    ///
+    /// GMIN is splice's singular-matrix guard: a voltage row whose
+    /// constant-stamp diagonal is zero has no galvanic path to ground, so
+    /// it gains `gmin` and floating nodes solve instead of erroring. Rows
+    /// that elements already stamped keep their exact values. Branch
+    /// current unknowns must not be regularized, otherwise genuinely
+    /// singular circuits (e.g. two parallel ideal voltage sources) solve
+    /// to numerical garbage instead of reporting MatrixNonInvertible.
+    /// Ground itself is never a variable, so no index needs to be skipped.
+    ///
+    /// The guard runs first so `mark_connected_diagonals` sees the pure
+    /// element stamps; the unconditional RSHUNT comes after.
     fn add_gmin_rshunt(&self, system: &mut LinearSystem) {
+        self.add_gmin_floating_guard(system);
+        self.add_rshunt(system);
+    }
+
+    /// The GMIN singular-matrix guard: `gmin` on every floating voltage
+    /// row (see [`Self::add_gmin_rshunt`]).
+    fn add_gmin_floating_guard(&self, system: &mut LinearSystem) {
         let gmin = self.settings.gmin;
-        let rshunt = self.settings.rshunt;
-
-        // Convert RSHUNT to conductance (G = 1/R)
-        let gshunt = if rshunt > 0.0 { 1.0 / rshunt } else { 0.0 };
-
-        // Total conductance to add from each floating node to ground
-        let g_total = gmin + gshunt;
-
-        // Skip if both are zero
-        if g_total <= 0.0 {
+        if gmin <= 0.0 {
             return;
         }
 
         // Rows with a nonzero constant diagonal are connected; only the
-        // rest are floating. Branch current unknowns must not be
-        // regularized, otherwise genuinely singular circuits (e.g. two
-        // parallel ideal voltage sources) solve to numerical garbage
-        // instead of reporting MatrixNonInvertible. Ground itself is never
-        // a variable, so no index needs to be skipped.
+        // rest are floating.
         self.mark_connected_diagonals(system);
         let floating = self.floating_scratch.borrow();
 
@@ -633,7 +639,41 @@ impl<SO: Solver> Simulator<SO> {
             .filter(|&idx| self.vars[idx].unit() == Unit::Volt)
             .filter(|&idx| floating[idx])
             .for_each(|idx| {
-                system.stamp_a((idx, idx, g_total));
+                system.stamp_a((idx, idx, gmin));
+            });
+    }
+
+    /// ngspice's RSHUNT: `1/RSHUNT` from every voltage node to ground when
+    /// set (see [`Self::add_gmin_rshunt`]).
+    fn add_rshunt(&self, system: &mut LinearSystem) {
+        let rshunt = self.settings.rshunt;
+        if rshunt <= 0.0 {
+            return;
+        }
+        let gshunt = 1.0 / rshunt;
+
+        (0..self.vars.len())
+            .filter(|&idx| self.vars[idx].unit() == Unit::Volt)
+            .for_each(|idx| {
+                system.stamp_a((idx, idx, gshunt));
+            });
+    }
+
+    /// The AC-side RSHUNT: a resistor to ground is frequency-independent,
+    /// so its real conductance joins the complex AC base system (ngspice
+    /// stamps it in AC too). The GMIN guard stays a DC/tran concern - AC
+    /// rows that no element stamps are a deck error, not a floating node.
+    fn add_ac_rshunt(&self, system: &mut LinearSystem) {
+        let rshunt = self.settings.rshunt;
+        if rshunt <= 0.0 {
+            return;
+        }
+        let gshunt = ComplexNumeric::new(1.0 / rshunt, Numeric::zero());
+
+        (0..self.vars.len())
+            .filter(|&idx| self.vars[idx].unit() == Unit::Volt)
+            .for_each(|idx| {
+                system.stamp_cplx_a((idx, idx, gshunt));
             });
     }
 

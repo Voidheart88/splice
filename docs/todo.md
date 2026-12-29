@@ -62,8 +62,12 @@ provided at evaluation time (the current threading through
 ## 🎯 ngspice Compatibility - Completed Items
 
 ### ✅ Default RSHUNT/GMIN values
-- Changed to ngspice-compatible defaults: RSHUNT=1e15Ω (disabled), GMIN=1e-12S
-- CLI `--ngspice-compat` flag enables this behavior
+- 2026-12-29: RSHUNT is off by default (0, like ngspice) and, when set,
+  shunts **every** node to ground in every analysis (ngspice semantics -
+  probed against ngspice 45); GMIN stays splice's floating-row singular
+  guard at 1e-12 S. Previously RSHUNT defaulted to 1e9 applied to
+  floating rows only, which diverged from ngspice on high-impedance
+  connected nodes (the mos_common_source_ac corpus deviation).
 
 ### ✅ Core analyses
 - `.op`, `.dc`, `.ac`, `.tran`
@@ -246,8 +250,7 @@ accessors, defaults and serde do not count).
   reactive-free flags so cap-less devices skip the evaluation entirely.
   Hand-derived companion pins guard both families; the committed corpus is
   result-neutral (no deck states these caps in .tran), vendor 9/9 and
-  corpus 8/9 unchanged. (BJT1 still has no capacitances at all - see
-  below.)
+  corpus 8/9 unchanged.
 - [ ] **Diode reactive-by-default deviation** - `DiodeOptions` defaults
   `cjo: 1e-12`, `tt: 1e-7` (plain defaults, `diode/reactive.rs:69-70`)
   while ngspice defaults both to 0: every no-model diode gets a 1 pF
@@ -408,12 +411,19 @@ Armijo trial skipped the residual check), but its value still differs from
 ngspice: V(d) 3.97 V vs 0.12 V, so the PMOS region/threshold handling is
 the remaining gap. The common-source AC gain matched at 10 Hz back then
 (2.36084 V vs 2.36073 V - the missing CLM factor in `ac_params`); as of
-2026-12-27 it sits outside the harness tolerance (splice 2.36536 vs
-ngspice 2.36073, abs_err 4.6e-3 > tol 2.4e-3 at f=10). Proven unrelated
-to the AoS->SoA store work by a stash/rebuild A/B (bit-identical values
-with and without the diode family) - the deviation predates it; the
-"corpus decks all PASS" note in the AoS->SoA progress log did not cover
-this deck.
+2026-12-27 it sat outside the harness tolerance (splice 2.36536 vs
+ngspice 2.36073, abs_err 4.6e-3 > tol 2.4e-3 at f=10). FIXED 2026-12-29:
+the root cause was the comparison harness, not the model - it injected
+`.options rshunt=1e9` into the ngspice deck only, and splice's RSHUNT was
+floating-only while ngspice's shunts every node. RSHUNT now has ngspice
+semantics in splice (every node when set, off by default, AC included) and
+both harness decks carry the same options line; both sides shift by the
+same -0.291% and the deck passes (splice 2.35848 vs ngspice 2.36073,
+within tol). The residual 0.096% is a LEVEL-1 linearization nuance,
+present with and without rshunt and absorbed by the tolerance. The
+stash/rebuild A/B that "proved" the deviation unrelated to the store work
+was real but inconclusive - it compared an unshunted splice against a
+shunted ngspice either way.
 
 ### Phase 2 - intrinsic capacitances (TOX-based)
 - [x] `Cox = eps_ox/TOX`; intrinsic `Cgs`/`Cgd`/`Cgb` per region, routed

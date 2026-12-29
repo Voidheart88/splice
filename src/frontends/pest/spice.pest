@@ -414,8 +414,8 @@ CMD_OUT     = { ^".out" ~ WHITE_SPACE+ ~ OUT_TARGET ~ ((WHITE_SPACE+ ~ OUT_TARGE
 // One output target: a bare node name or the voltage-function form V(node).
 OUT_TARGET  = { NODE ~ ("(" ~ NODE ~ ")")? }
 
-// Options command - supports GMIN and RSHUNT
-// Syntax: .options gmin=<value> rshunt=<value>
+// Options command - supports GMIN, RSHUNT and TEMP
+// Syntax: .options gmin=<value> rshunt=<value> temp=<value>
 CMD_OPTIONS = {
     ^".options" ~ WHITE_SPACE+ ~ CMD_OPTIONS_PARAMS
 }
@@ -423,10 +423,11 @@ CMD_OPTIONS_PARAMS = {
     CMD_OPTIONS_PARAM ~ (WHITE_SPACE+ ~ CMD_OPTIONS_PARAM)*
 }
 CMD_OPTIONS_PARAM = {
-    CMD_OPTIONS_GMIN | CMD_OPTIONS_RSHUNT | CMD_OPTIONS_AUTOTUNE
+    CMD_OPTIONS_GMIN | CMD_OPTIONS_RSHUNT | CMD_OPTIONS_TEMP | CMD_OPTIONS_AUTOTUNE
 }
 CMD_OPTIONS_GMIN = { ^"gmin" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
 CMD_OPTIONS_RSHUNT = { ^"rshunt" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
+CMD_OPTIONS_TEMP = { ^"temp" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
 CMD_OPTIONS_AUTOTUNE = { ^"autotune" ~ (WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE)? }
 
 // Model directive - supports diode and BJT models

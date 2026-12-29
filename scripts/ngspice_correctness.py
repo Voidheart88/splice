@@ -73,13 +73,25 @@ def spice_title(netlist: str, title: str) -> str:
     return "\n".join(lines) + "\n"
 
 
+def aligned_options(text: str) -> str:
+    """`.options` line shared by both simulators' decks.
+
+    RSHUNT is ngspice's every-node shunt and splice implements the same
+    semantics (2026-12-29), so both sides must see the same options line -
+    injecting it into only one deck biases high-impedance nodes and was
+    exactly the MOS corpus AC deviation. Decks that state their own
+    `.options` keep them (no partial overrides).
+    """
+    if ".options" in text.lower():
+        return text
+    lines = text.splitlines()
+    lines.insert(1, ".options temp=27 rshunt=1e9")
+    return "\n".join(lines) + "\n"
+
+
 def ngspice_prepare(netlist: str, case: Case) -> str:
     text = spice_title(netlist, f"{case.name}")
-    # Align simulator defaults with Splice.
-    if ".options" not in text.lower():
-        lines = text.splitlines()
-        lines.insert(1, ".options temp=27 rshunt=1e9")
-        text = "\n".join(lines) + "\n"
+    text = aligned_options(text)
     text = text.replace("is=1e-14 n=1 rs=0", "is=1e-14 n=1 rs=0 tnom=27")
     if case.kind == "tran":
         prints = " ".join(f"v({n})" for n in case.tran_nodes)
@@ -93,7 +105,7 @@ def ngspice_prepare(netlist: str, case: Case) -> str:
 
 def run_splice(netlist: str, workdir: Path, timeout: float = 60.0) -> tuple[str, str]:
     path = workdir / "case.cir"
-    path.write_text(netlist)
+    path.write_text(aligned_options(netlist))
     cmd = [str(SPLICE), str(path), "-b", "csv"]
     result = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, cwd=workdir)
     if result.returncode != 0:

@@ -33,6 +33,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from ngspice_correctness import (  # shared helpers
     SPLICE,
+    aligned_options,
     find_ngspice,
     normalize_node,
     parse_splice_csv,
@@ -76,10 +77,7 @@ def split_analyses(deck: str) -> list[tuple[str, str]]:
 def prepare_ngspice(deck: str, analysis: str, nodes: list[str]) -> str:
     """Deck for ngspice with aligned options and a parseable control block."""
     text = spice_title(deck, f"mos accuracy {analysis}")
-    lines = text.splitlines()
-    if ".options" not in text.lower():
-        lines.insert(1, ".options temp=27 rshunt=1e9")
-    text = "\n".join(lines) + "\n"
+    text = aligned_options(text)
     if analysis == "tran":
         prints = " ".join(f"v({node})" for node in nodes)
         control = (

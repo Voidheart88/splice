@@ -527,17 +527,29 @@ impl SpiceFrontend {
         command: Pair<Rule>,
         options: &mut Vec<SimulationOption>,
     ) -> Result<(), FrontendError> {
-        // Parse .options gmin=<value> rshunt=<value>
-        let params = command.into_inner();
-
-        params
+        // Parse .options gmin=<value> rshunt=<value> temp=<value>
+        // CMD_OPTIONS wraps its assignments in the CMD_OPTIONS_PARAMS
+        // container - one `key=value` string per CMD_OPTIONS_PARAM child.
+        // Processing the container's whole text would apply only the first
+        // key (process_option takes the first prefix match), silently
+        // dropping the rest.
+        Self::option_assignments(command)
             .into_iter()
-            .try_for_each(|param| -> Result<(), FrontendError> {
-                Self::process_option(param.as_str(), options)?;
-                Ok(())
-            })?;
-
+            .try_for_each(|param| Self::process_option(param.as_str(), options))?;
         Ok(())
+    }
+
+    /// Flattens the parsed `.options` command into its individual
+    /// `key=value` assignment pairs.
+    fn option_assignments<'a>(command: Pair<'a, Rule>) -> Vec<Pair<'a, Rule>> {
+        command
+            .into_inner()
+            .flat_map(|pair| match pair.as_rule() {
+                Rule::CMD_OPTIONS_PARAMS => pair.into_inner().collect::<Vec<_>>(),
+                Rule::CMD_OPTIONS_PARAM => vec![pair],
+                _ => Vec::new(),
+            })
+            .collect()
     }
 
     /// Parse a single `.options` entry and push it when recognized.
