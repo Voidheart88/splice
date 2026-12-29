@@ -2,6 +2,46 @@
 
 All notable changes to Splice will be documented in this file.
 
+## [0.10.3] - 2026-12-29
+
+### Added
+- **Bjt1 junction capacitances** - the Gummel-Poon BJT gains its reactive
+  surface: `Bjt1Options` gains `CJE`/`CJC` (plus `VJE`/`VJC`/`MJE`/`MJC`
+  and the diffusion driver `TF`), exposed through the serde frontend with
+  `serde(default)` so existing YAML fixtures stay valid. Previously the
+  Gummel-Poon BJT had no capacitance parameters at all: its reactive AC
+  part was empty and `.tran` ignored junction dynamics. The capacitances
+  now stamp j*w*C susceptances per frequency point (the hybrid-pi
+  `c_be`/`c_bc` from the Gummel-Poon derivatives, PNP-normalized) and
+  their C/dt companions plus history currents outside DC, gated by the
+  same reactive-free flag pattern as the other families; Bjt1 is
+  reclassified `Nonlinear -> NonlinearReactive`. `terminal_record` was
+  factored out of the terminal model so the stamps share one
+  Gummel-Poon evaluation. Hand-derived pins guard both paths (depletion
+  formula with the 0.9*vj forward-bias limiting, position-wise stamp
+  deltas, companion history placement, DC bit-identity).
+
+### Fixed
+- **RSHUNT with ngspice semantics**: a set RSHUNT now shunts *every* node
+  to ground in every analysis (DC/OP/tran and the AC base), and the
+  default is off - previously splice defaulted RSHUNT to 1e9 applied to
+  floating rows only, which diverged from ngspice on high-impedance
+  connected nodes. This was the root cause of the
+  `mos_common_source_ac` corpus AC deviation: the comparison harness
+  injected `.options rshunt=1e9` into the ngspice deck only. The harness
+  now writes identical decks to both simulators and the corpus passes
+  9/9; the residual 0.096% on that deck is a LEVEL-1 linearization
+  nuance, present with and without rshunt and absorbed by the tolerance.
+  ngspice probes pinned the semantics: the rshunt=1e9 gain shift is
+  -0.291% relative in both simulators. GMIN stays splice's floating-row
+  singular-matrix guard (1e-12 S).
+- **Classic frontend multi-key `.options` lines**: a line like
+  `.options temp=27 rshunt=1e9` applied only its first key - the parsed
+  parameter container was processed as one string and `process_option`
+  takes the first prefix match. Every assignment now becomes its own
+  option, and the classic grammar accepts `temp=` (the ngspice frontend
+  already did).
+
 ## [0.10.2] - 2026-12-29
 
 ### Added
