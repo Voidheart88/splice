@@ -644,19 +644,17 @@ R1 2 0 1000
         .into_inner();
 
     // Then: mutual inductance is calculated correctly
-    let mut found = false;
-    sim.elements.iter().for_each(|elem| {
-        if let Element::CoupledInductors(ci) = elem {
-            found = true;
-            let expected = 0.9_f64 * (0.001_f64 * 0.001_f64).sqrt();
-            assert!(
-                (ci.mutual_inductance() - expected).abs() < 1e-12,
-                "Mutual inductance should be {expected}, got {}",
-                ci.mutual_inductance()
-            );
-        }
-    });
-    assert!(found, "expected a CoupledInductors element");
+    let snapshot = sim.store.setup_snapshot();
+    assert!(
+        !snapshot.coupled.is_empty(),
+        "expected a CoupledInductors element"
+    );
+    let expected = 0.9_f64 * (0.001_f64 * 0.001_f64).sqrt();
+    let mutual = snapshot.coupled[0].1[2];
+    assert!(
+        (mutual - expected).abs() < 1e-12,
+        "Mutual inductance should be {expected}, got {mutual}"
+    );
 }
 
 // ============================================================================
@@ -1067,12 +1065,15 @@ fn test_spice_si_suffixes() {
         let sim = create_simulation_from_spice(&netlist)
             .unwrap_or_else(|e| panic!("Should parse SI suffix in: {element_line} (error: {e:?})"));
 
-        // Then: values are correctly interpreted
-        let value = match &sim.elements[0] {
-            Element::Resistor(r) => r.value(),
-            Element::Capacitor(c) => c.value,
-            Element::Inductor(l) => l.value,
-            other => panic!("unexpected element for {element_line}: {other:?}"),
+        // Then: values are correctly interpreted - the single parsed
+        // element sits in exactly one family array.
+        let store = &sim.store;
+        let value = if !store.resistors.values.is_empty() {
+            store.resistors.values[0]
+        } else if !store.capacitors.values.is_empty() {
+            store.capacitors.values[0]
+        } else {
+            store.inductors.values[0]
         };
         assert!(
             (value - expected).abs() < 1e-18_f64.max(expected.abs() * 1e-12_f64),
@@ -1298,6 +1299,43 @@ R1 1 0 1000
         }
         other => panic!("expected DC metadata, got {other:?}"),
     }
+}
+
+/// [Regression] CSV column order is locked byte-identical
+///
+/// **Given** a tran deck with a voltage source, resistor, capacitor and
+/// inductor (nodes 1-3)
+/// **When** the results are transformed via `prepare_output()`
+/// **Then** the output columns are the stable deck-encounter sequence: the
+/// source branch current first, then the node voltages in variable-table order
+///
+/// **Characterization**
+/// - Phase 2 acceptance: "CSV column order byte-identical (locked by test)".
+///   The columns trace to the variable table (deck encounter order), which the
+///   migration must preserve; a store path that reordered variables would
+///   change this sequence and fail here. Locks the exact `(name)` order.
+///
+/// Tags: [regression,backend,acceptance]
+#[test]
+fn test_csv_column_order_locked() {
+    use crate::backends::prepare_output;
+    let netlist = "V1 1 0 5\nR1 1 2 1k\nC1 2 0 1u\nL1 2 3 1m\nR2 3 0 1k\n.tran 0.1m 2m\n";
+    let sim = create_simulation_from_spice(netlist).expect("parse");
+    let sim = PreparedSimulation::try_from(sim).expect("prepare");
+    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).expect("conversion");
+    let results = simulator.run().expect("simulate");
+    let output = prepare_output(&results).expect("prepare_output");
+    assert_eq!(output.len(), 1, "one output per simulation command");
+    let columns: Vec<&str> = output[0]
+        .variables
+        .iter()
+        .map(|v| v.name.as_str())
+        .collect();
+    assert_eq!(
+        columns,
+        vec!["A(V1#branch)", "V(1)", "V(2)", "V(3)"],
+        "CSV column order must stay byte-identical (deck encounter order)"
+    );
 }
 
 // ============================================================================

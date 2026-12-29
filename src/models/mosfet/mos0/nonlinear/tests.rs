@@ -5,7 +5,7 @@ use super::*;
 /// Assert the channel-equation triple against the hand-computed soft-clamp
 /// form.
 fn assert_channel(v_ov: f64, v_ds: f64, kp: f64, lambda: f64) {
-    let (i_ds, g_ds, g_m) = Mos0Bundle::channel_equation(v_ov, v_ds, kp, lambda);
+    let (i_ds, g_ds, g_m) = channel_equation(v_ov, v_ds, kp, lambda);
 
     let delta = (0.05 * v_ov).max(1e-3);
     let delta_prime: f64 = if 0.05 * v_ov > 1e-3 { 0.05 } else { 0.0 };
@@ -43,7 +43,7 @@ fn assert_channel(v_ov: f64, v_ds: f64, kp: f64, lambda: f64) {
 /// **Then** i_ds, g_ds and g_m match the hand-computed formulas
 ///
 /// **Mutation coverage**
-/// - `src/models/mosfet/mos0/nonlinear.rs` - `Mos0Bundle::channel_equation`
+/// - `src/models/mosfet/mos0/nonlinear.rs` - `channel_equation`
 ///   (kills the arithmetic replacements, the `u > 30` guard variants and both
 ///   `delta_prime` branches)
 ///
@@ -70,7 +70,7 @@ fn channel_equation_matches_soft_clamp() {
 /// forward values equal the channel equation
 ///
 /// **Mutation coverage**
-/// - `src/models/mosfet/mos0/nonlinear.rs` - `Mos0Bundle::level1_current`
+/// - `src/models/mosfet/mos0/nonlinear.rs` - `level1_current`
 ///   (kills `<=` -> `<` at the cutoff boundary and the tuple replacements)
 ///
 /// **Characterization**
@@ -88,12 +88,12 @@ fn level1_is_cutoff_at_zero_and_matches_channel() {
         None,
     );
     assert_eq!(
-        mos.level1_current(0.0, 1.0, 1e-4, 0.0),
+        level1_current(mos.options(), 0.0, 1.0, 1e-4, 0.0),
         (0.0, 1e-12, 1e-12, 1e-12)
     );
 
-    let (i_ds, g_ds, g_m) = Mos0Bundle::channel_equation(1.0, 0.5, 1e-4, 0.02);
-    let got = mos.level1_current(1.0, 0.5, 1e-4, 0.02);
+    let (i_ds, g_ds, g_m) = channel_equation(1.0, 0.5, 1e-4, 0.02);
+    let got = level1_current(mos.options(), 1.0, 0.5, 1e-4, 0.02);
     assert_eq!(got.0, i_ds);
     assert_eq!(got.1, g_ds.max(1e-12));
     assert_eq!(got.2, g_m.max(1e-12));
@@ -107,7 +107,7 @@ fn level1_is_cutoff_at_zero_and_matches_channel() {
 /// **Then** g_mb = g_m*GAMMA/(2*sqrt(PHI-v_bs)) and zero overdrive is cutoff
 ///
 /// **Mutation coverage**
-/// - `src/models/mosfet/mos0/nonlinear.rs` - `Mos0Bundle::level2_current`
+/// - `src/models/mosfet/mos0/nonlinear.rs` - `level2_current`
 ///   (kills `phi - v_bs` arithmetic, the g_mb multiplications/division and
 ///   `<=` -> `>` at the cutoff boundary)
 ///
@@ -128,10 +128,10 @@ fn level2_adds_body_transconductance() {
         Some(Variable::new(Arc::from("D"), Unit::Volt, 1)),
         Some(Variable::new(Arc::from("S"), Unit::Volt, 2)),
         None,
-        Some(opts.clone()),
+        Some(opts),
     );
-    let (i_ds, g_ds, g_m) = Mos0Bundle::channel_equation(2.0, 0.5, 1e-4, 0.02);
-    let got = mos.level2_current(2.0, 0.5, 0.2, 1e-4, 0.02, &opts);
+    let (i_ds, g_ds, g_m) = channel_equation(2.0, 0.5, 1e-4, 0.02);
+    let got = level2_current(mos.options(), 2.0, 0.5, 0.2, 1e-4, 0.02);
     assert_eq!(got.0, i_ds);
     assert_eq!(got.1, g_ds.max(1e-12));
     assert_eq!(got.2, g_m.max(1e-12));
@@ -139,7 +139,7 @@ fn level2_adds_body_transconductance() {
     assert!((got.3 - g_mb).abs() < g_mb * 1e-12, "{} vs {g_mb}", got.3);
 
     assert_eq!(
-        mos.level2_current(0.0, 1.0, 0.0, 1e-4, 0.0, &opts),
+        level2_current(mos.options(), 0.0, 1.0, 0.0, 1e-4, 0.0),
         (0.0, 1e-12, 1e-12, 1e-12)
     );
 }
@@ -153,7 +153,7 @@ fn level2_adds_body_transconductance() {
 /// overdrive is cutoff
 ///
 /// **Mutation coverage**
-/// - `src/models/mosfet/mos0/nonlinear.rs - `Mos0Bundle::level3_current`
+/// - `src/models/mosfet/mos0/nonlinear.rs - `level3_current`
 ///   (kills the `/` and `*` replacements in both factors and the cutoff
 ///   boundary)
 ///
@@ -176,12 +176,12 @@ fn level3_applies_mobility_and_velocity_saturation() {
         Some(Variable::new(Arc::from("D"), Unit::Volt, 1)),
         Some(Variable::new(Arc::from("S"), Unit::Volt, 2)),
         None,
-        Some(opts.clone()),
+        Some(opts),
     );
     let mobility = 1.0 / 0.1f64.mul_add(2.0, 1.0);
     let v_ds_eff = 0.5 / 0.05f64.mul_add(0.5, 1.0);
-    let (i_ds, g_ds, g_m) = Mos0Bundle::channel_equation(2.0, v_ds_eff, 1e-4 * mobility, 0.02);
-    let got = mos.level3_current(2.0, 0.5, 0.2, 1e-4, 0.02, &opts);
+    let (i_ds, g_ds, g_m) = channel_equation(2.0, v_ds_eff, 1e-4 * mobility, 0.02);
+    let got = level3_current(mos.options(), 2.0, 0.5, 0.2, 1e-4, 0.02);
     assert_eq!(got.0, i_ds);
     assert_eq!(got.1, g_ds.max(1e-12));
     assert_eq!(got.2, g_m.max(1e-12));
@@ -189,7 +189,7 @@ fn level3_applies_mobility_and_velocity_saturation() {
     assert!((got.3 - g_mb).abs() < g_mb * 1e-12, "{} vs {g_mb}", got.3);
 
     assert_eq!(
-        mos.level3_current(0.0, 1.0, 0.0, 1e-4, 0.0, &opts),
+        level3_current(mos.options(), 0.0, 1.0, 0.0, 1e-4, 0.0),
         (0.0, 1e-12, 1e-12, 1e-12)
     );
 }
@@ -397,7 +397,7 @@ fn evaluate_wires_voltages_body_and_rds_exactly() {
     let mos = eval_bundle(1.0, Some(0.5), Some(1e3));
     let vth = 0.5f64.mul_add((0.6_f64 - 0.3).sqrt() - 0.6_f64.sqrt(), 0.7);
     let v_gs_eff = 1.5 - vth;
-    let (i, g, gm, gmb) = mos.level1_current(v_gs_eff, 2.5, 2e-4, 0.02);
+    let (i, g, gm, gmb) = level1_current(mos.options(), v_gs_eff, 2.5, 2e-4, 0.02);
     let f = 1.0 / (1e3_f64).mul_add(g, 1.0);
 
     let ev = mos.evaluate(&x);
@@ -419,7 +419,7 @@ fn evaluate_wires_voltages_body_and_rds_exactly() {
     // LEVEL dispatch: deleting a match arm falls back to level 1.
     // LEVEL 2 differs from level 1 only in the body transconductance.
     let mos2 = eval_bundle(2.0, Some(0.5), None);
-    let want2 = mos2.level2_current(v_gs_eff, 2.5, 0.3, 2e-4, 0.02, &mos2.options().clone());
+    let want2 = level2_current(mos2.options(), v_gs_eff, 2.5, 0.3, 2e-4, 0.02);
     let ev2 = mos2.evaluate(&x);
     close(ev2.i_ds, want2.0);
     close(ev2.g_ds, want2.1);
@@ -445,7 +445,7 @@ fn evaluate_wires_voltages_body_and_rds_exactly() {
             ..Mos0Options::default()
         }),
     );
-    let want3 = mos3.level3_current(v_gs_eff, 2.5, 0.3, 2e-4, 0.02, &mos3.options().clone());
+    let want3 = level3_current(mos3.options(), v_gs_eff, 2.5, 0.3, 2e-4, 0.02);
     let ev3 = mos3.evaluate(&x);
     close(ev3.i_ds, want3.0);
     close(ev3.g_ds, want3.1);

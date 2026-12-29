@@ -73,7 +73,7 @@ fn test_loaded_circuit_from_simulation() {
         loaded.nodes
     );
     assert_eq!(loaded.commands, vec!["op".to_string()]);
-    assert_eq!(loaded.elements, simulation.elements.len());
+    assert_eq!(loaded.elements, simulation.store.len());
 }
 
 /// [MCP] A column resolves to its exact position, unknown columns error

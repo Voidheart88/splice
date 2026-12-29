@@ -1,5 +1,6 @@
 //! Transient analysis, timestep control and reactive element tests
 
+use crate::models::Elements;
 use std::sync::Arc;
 
 use super::*;
@@ -65,14 +66,14 @@ fn run_sim_tran() {
 
     let variables = vec![branch_1, node_1];
 
-    let sim = Simulation {
-        subcircuits: vec![],
-        models: HashMap::new(),
+    let sim = Simulation::new(
         commands,
         options,
-        elements,
+        Elements::from_elements(&elements),
         variables,
-    };
+        vec![],
+        HashMap::new(),
+    );
 
     let mut simulator: Simulator<NalgebraSolver> =
         Simulator::try_from(PreparedSimulation::try_from(sim).expect("prepare"))
@@ -145,14 +146,14 @@ fn test_vsource_sin_tran() {
     let elements = vec![vsource_sin, resistor];
     let variables = vec![branch_1, node_1];
 
-    let sim = Simulation {
-        subcircuits: vec![],
-        models: HashMap::new(),
+    let sim = Simulation::new(
         commands,
         options,
-        elements,
+        Elements::from_elements(&elements),
         variables,
-    };
+        vec![],
+        HashMap::new(),
+    );
 
     let mut simulator: Simulator<NalgebraSolver> =
         Simulator::try_from(PreparedSimulation::try_from(sim).expect("prepare"))
@@ -281,14 +282,14 @@ fn test_rc_sinusoidal_tran() {
     let elements = vec![vsource_sin, resistor, capacitor];
     let variables = vec![branch_1, node_1, node_2];
 
-    let sim = Simulation {
-        subcircuits: vec![],
-        models: HashMap::new(),
+    let sim = Simulation::new(
         commands,
         options,
-        elements,
+        Elements::from_elements(&elements),
         variables,
-    };
+        vec![],
+        HashMap::new(),
+    );
 
     let mut simulator: Simulator<NalgebraSolver> =
         Simulator::try_from(PreparedSimulation::try_from(sim).expect("prepare"))
@@ -456,14 +457,14 @@ fn test_rc_constant_tran() {
     let elements = vec![vsource, resistor, capacitor];
     let variables = vec![branch_1, node_1, node_2];
 
-    let sim = Simulation {
-        subcircuits: vec![],
-        models: HashMap::new(),
+    let sim = Simulation::new(
         commands,
         options,
-        elements,
+        Elements::from_elements(&elements),
         variables,
-    };
+        vec![],
+        HashMap::new(),
+    );
 
     let mut simulator: Simulator<NalgebraSolver> =
         Simulator::try_from(PreparedSimulation::try_from(sim).expect("prepare"))
@@ -562,14 +563,14 @@ fn test_rc_step_response() {
     let elements = vec![vsource, resistor, capacitor];
     let variables = vec![branch_1, node_1, node_2];
 
-    let sim = Simulation {
-        subcircuits: vec![],
-        models: HashMap::new(),
+    let sim = Simulation::new(
         commands,
         options,
-        elements,
+        Elements::from_elements(&elements),
         variables,
-    };
+        vec![],
+        HashMap::new(),
+    );
 
     let mut simulator: Simulator<NalgebraSolver> =
         Simulator::try_from(PreparedSimulation::try_from(sim).expect("prepare"))
@@ -705,14 +706,14 @@ fn test_rc_bdf_transient() {
     let elements = vec![vsource, resistor, capacitor];
     let variables = vec![branch_1, node_1, node_2];
 
-    let sim = Simulation {
-        subcircuits: vec![],
-        models: HashMap::new(),
+    let sim = Simulation::new(
         commands,
         options,
-        elements,
+        Elements::from_elements(&elements),
         variables,
-    };
+        vec![],
+        HashMap::new(),
+    );
 
     let mut simulator: Simulator<NalgebraSolver> =
         Simulator::try_from(PreparedSimulation::try_from(sim).expect("prepare"))
@@ -798,14 +799,14 @@ fn test_inductor_current_voltage_calculation() {
     let elements = vec![vsource, inductor];
     let variables = vec![branch_1, node_1];
 
-    let sim = Simulation {
-        subcircuits: vec![],
-        models: HashMap::new(),
-        commands: vec![SimulationCommand::Op],
-        options: vec![],
-        elements,
+    let sim = Simulation::new(
+        vec![SimulationCommand::Op],
+        vec![],
+        Elements::from_elements(&elements),
         variables,
-    };
+        vec![],
+        HashMap::new(),
+    );
 
     let mut simulator: Simulator<FaerSolver> =
         Simulator::try_from(PreparedSimulation::try_from(sim).expect("prepare"))
@@ -928,14 +929,14 @@ fn test_capacitor_voltage_update() {
     let elements = vec![vsource, resistor, capacitor];
     let variables = vec![branch_1, node_1, node_2];
 
-    let sim = Simulation {
-        subcircuits: vec![],
-        models: HashMap::new(),
-        commands: vec![SimulationCommand::Tran(0.0001, 0.005)],
-        options: vec![],
-        elements,
+    let sim = Simulation::new(
+        vec![SimulationCommand::Tran(0.0001, 0.005)],
+        vec![],
+        Elements::from_elements(&elements),
         variables,
-    };
+        vec![],
+        HashMap::new(),
+    );
 
     let mut simulator: Simulator<NalgebraSolver> =
         Simulator::try_from(PreparedSimulation::try_from(sim).expect("prepare"))
@@ -1014,14 +1015,15 @@ fn test_timestep_adjustment() {
     let elements = vec![vsource, resistor, capacitor];
     let variables = vec![branch_1, node_1, node_2];
 
-    let sim = Simulation {
-        subcircuits: vec![],
-        models: HashMap::new(),
-        commands: vec![SimulationCommand::Tran(0.00001, 0.005)], // Small timestep
-        options: vec![],
-        elements,
+    let sim = Simulation::new(
+        // Small timestep
+        vec![SimulationCommand::Tran(0.00001, 0.005)],
+        vec![],
+        Elements::from_elements(&elements),
         variables,
-    };
+        vec![],
+        HashMap::new(),
+    );
 
     let mut simulator: Simulator<NalgebraSolver> =
         Simulator::try_from(PreparedSimulation::try_from(sim).expect("prepare"))
@@ -1094,14 +1096,14 @@ fn test_adjust_timestep_increases_on_fast_convergence() {
     let elements = vec![vsource, resistor];
     let variables = vec![branch_1, node_1];
 
-    let sim = Simulation {
-        subcircuits: vec![],
-        models: HashMap::new(),
-        commands: vec![SimulationCommand::Op],
-        options: vec![],
-        elements,
+    let sim = Simulation::new(
+        vec![SimulationCommand::Op],
+        vec![],
+        Elements::from_elements(&elements),
         variables,
-    };
+        vec![],
+        HashMap::new(),
+    );
 
     let simulator: Simulator<FaerSolver> =
         Simulator::try_from(PreparedSimulation::try_from(sim).expect("prepare"))
@@ -1171,14 +1173,14 @@ fn test_adjust_timestep_decreases_on_slow_convergence() {
     let elements = vec![vsource, resistor];
     let variables = vec![branch_1, node_1];
 
-    let sim = Simulation {
-        subcircuits: vec![],
-        models: HashMap::new(),
-        commands: vec![SimulationCommand::Op],
-        options: vec![],
-        elements,
+    let sim = Simulation::new(
+        vec![SimulationCommand::Op],
+        vec![],
+        Elements::from_elements(&elements),
         variables,
-    };
+        vec![],
+        HashMap::new(),
+    );
 
     let simulator: Simulator<FaerSolver> =
         Simulator::try_from(PreparedSimulation::try_from(sim).expect("prepare"))
@@ -1247,14 +1249,14 @@ fn test_adjust_timestep_clamped_to_minimum() {
     let elements = vec![vsource, resistor];
     let variables = vec![branch_1, node_1];
 
-    let sim = Simulation {
-        subcircuits: vec![],
-        models: HashMap::new(),
-        commands: vec![SimulationCommand::Op],
-        options: vec![],
-        elements,
+    let sim = Simulation::new(
+        vec![SimulationCommand::Op],
+        vec![],
+        Elements::from_elements(&elements),
         variables,
-    };
+        vec![],
+        HashMap::new(),
+    );
 
     let simulator: Simulator<FaerSolver> =
         Simulator::try_from(PreparedSimulation::try_from(sim).expect("prepare"))
@@ -1315,14 +1317,14 @@ fn test_adjust_timestep_clamped_to_maximum() {
     let elements = vec![vsource, resistor];
     let variables = vec![branch_1, node_1];
 
-    let sim = Simulation {
-        subcircuits: vec![],
-        models: HashMap::new(),
-        commands: vec![SimulationCommand::Op],
-        options: vec![],
-        elements,
+    let sim = Simulation::new(
+        vec![SimulationCommand::Op],
+        vec![],
+        Elements::from_elements(&elements),
         variables,
-    };
+        vec![],
+        HashMap::new(),
+    );
 
     let simulator: Simulator<FaerSolver> =
         Simulator::try_from(PreparedSimulation::try_from(sim).expect("prepare"))
@@ -1350,13 +1352,14 @@ fn test_adjust_timestep_clamped_to_maximum() {
 
 /// Inductor Current - Correct Formula Test
 ///
-/// **Given** an inductor with known previous current and voltage
-/// **When** `inductor_current()` is called
-/// **Then** it applies Backward Euler: I_k = I_{k-1} + (dt/L) * V_k
+/// **Given** backward-Euler companion coefficients
+/// **When** the companion inductor-current formula is evaluated
+/// (I_k = I_{k-1} + (dt/L) * V_k)
+/// **Then** it applies Backward Euler
 ///
 /// **Mutation coverage**
-/// - `src/sim/mod.rs` — `Simulator::inductor_current`
-///   (kills arithmetic mutations in Backward Euler formula; verifies correct calculation)
+/// - `src/sim/integration/companion.rs` — `CompanionCoeffs::inductor_current`
+///   (kills arithmetic mutations in the Backward Euler formula; verifies correct calculation)
 ///
 /// **Characterization**
 /// - Catches a wrong Backward-Euler inductor update; the expected value
@@ -1365,23 +1368,11 @@ fn test_adjust_timestep_clamped_to_maximum() {
 /// Tags: [contract,simulation,numerical]
 #[test]
 fn test_inductor_current_formula() {
-    // Given: inductor with known parameters
-    let node_0 = Variable::new(Arc::from("0"), Unit::Volt, 0);
-    let node_1 = Variable::new(Arc::from("1"), Unit::Volt, 1);
+    // Given: L = 1mH, V_L = -2V, I_{k-1} = 0.5A (the history entry), dt = 1µs
+    let delta_t = 1e-6;
 
-    let mut ind = InductorBundle::new(
-        Arc::from("L1"),
-        Some(node_0),
-        Some(node_1),
-        0.001, // L = 1mH
-    );
-    ind.update_previous_current(0.5); // I_{k-1} = 0.5A
-
-    let x_vec = vec![0.0, 2.0]; // V_node0=0, V_node1=2, so V_L = -2V
-    let delta_t = 1e-6; // dt = 1µs
-
-    // When: inductor_current is called
-    let current = Simulator::<FaerSolver>::inductor_current(&ind, &x_vec, &be(delta_t));
+    // When: the companion formula is evaluated
+    let current = be(delta_t).inductor_current(0.001, -2.0, &[0.5], 0.0);
 
     // Then: I_k = 0.5 + (1e-6 / 0.001) * (-2) = 0.5 - 0.002 = 0.498
     let expected: Numeric = (delta_t / 0.001).mul_add(0.0 - 2.0, 0.5);
@@ -1433,14 +1424,14 @@ fn test_update_capacitor_voltages_stores() {
     let elements = vec![vsource, capacitor];
     let variables = vec![branch_1, node_1];
 
-    let sim = Simulation {
-        subcircuits: vec![],
-        models: HashMap::new(),
-        commands: vec![SimulationCommand::Op],
-        options: vec![],
-        elements,
+    let sim = Simulation::new(
+        vec![SimulationCommand::Op],
+        vec![],
+        Elements::from_elements(&elements),
         variables,
-    };
+        vec![],
+        HashMap::new(),
+    );
 
     let mut simulator: Simulator<FaerSolver> =
         Simulator::try_from(PreparedSimulation::try_from(sim).expect("prepare"))
@@ -1453,20 +1444,20 @@ fn test_update_capacitor_voltages_stores() {
     // When: update_capacitor_voltages is called
     simulator.update_capacitor_voltages(&solution, &CompanionCoeffs::dc());
 
-    // Then: capacitor's previous_voltage should be updated
+    // Then: the store's capacitor state is updated - `history[0]` is the
+    // most recent solved voltage
     // Capacitor is connected between node_1 (5V) and ground (0V), so ~5V
     simulator
-        .elements
+        .store
+        .capacitors
+        .voltage_histories
         .iter()
-        .filter_map(|element| match element {
-            Element::Capacitor(cap) => Some(cap),
-            _ => None,
-        })
-        .for_each(|cap| {
+        .for_each(|history| {
+            let voltage = history[0];
             assert!(
-                (cap.previous_voltage() - 5.0).abs() < 0.1,
+                (voltage - 5.0).abs() < 0.1,
                 "Capacitor voltage should be ~5V, got {}",
-                cap.previous_voltage()
+                voltage
             );
         });
 }
@@ -1511,14 +1502,14 @@ fn test_update_inductor_currents_stores() {
     let elements = vec![vsource, inductor];
     let variables = vec![branch_1, node_1];
 
-    let sim = Simulation {
-        subcircuits: vec![],
-        models: HashMap::new(),
-        commands: vec![SimulationCommand::Op],
-        options: vec![],
-        elements,
+    let sim = Simulation::new(
+        vec![SimulationCommand::Op],
+        vec![],
+        Elements::from_elements(&elements),
         variables,
-    };
+        vec![],
+        HashMap::new(),
+    );
 
     let mut simulator: Simulator<FaerSolver> =
         Simulator::try_from(PreparedSimulation::try_from(sim).expect("prepare"))
@@ -1532,25 +1523,25 @@ fn test_update_inductor_currents_stores() {
     let delta_t = 1e-6;
     simulator.update_inductor_currents(&solution, &be(delta_t));
 
-    // Then: inductor's previous_current should be updated
+    // Then: the store's inductor state is updated - `history[0]` is the
+    // most recent solved current
     // At DC, inductor is short, so current flows and should be non-zero
     simulator
-        .elements
+        .store
+        .inductors
+        .current_histories
         .iter()
-        .filter_map(|element| match element {
-            Element::Inductor(ind) => Some(ind),
-            _ => None,
-        })
-        .for_each(|ind| {
+        .for_each(|history| {
+            let current = history[0];
             assert!(
-                ind.previous_current().is_finite(),
+                current.is_finite(),
                 "Inductor current should be finite, got {}",
-                ind.previous_current()
+                current
             );
             assert!(
-                ind.previous_current().abs() > 0.001,
+                current.abs() > 0.001,
                 "Inductor current should be non-zero, got {}",
-                ind.previous_current()
+                current
             );
         });
 }
@@ -1613,14 +1604,14 @@ fn test_tox_gate_capacitance_sets_the_transient_time_constant() {
         }),
     ));
 
-    let sim = Simulation {
-        subcircuits: vec![],
+    let sim = Simulation::new(
         commands,
         options,
-        elements: vec![vsource, resistor, mos],
-        variables: vec![node_in, node_g, node_d, branch],
-        models: HashMap::new(),
-    };
+        Elements::from_elements(&[vsource, resistor, mos]),
+        vec![node_in, node_g, node_d, branch],
+        vec![],
+        HashMap::new(),
+    );
     let mut simulator: Simulator<NalgebraSolver> =
         Simulator::try_from(PreparedSimulation::try_from(sim).expect("prepare"))
             .expect("conversion");

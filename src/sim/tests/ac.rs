@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::models::CapacitorBundle;
+use crate::models::Elements;
 use crate::sim::PreparedSimulation;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -58,14 +59,14 @@ fn test_ac_rc_cutoff_frequency() {
 
     let variables = vec![branch_1, node_1, node_2];
 
-    let sim = Simulation {
-        subcircuits: vec![],
-        models: HashMap::new(),
+    let sim = Simulation::new(
         commands,
         options,
-        elements,
+        Elements::from_elements(&elements),
         variables,
-    };
+        vec![],
+        HashMap::new(),
+    );
 
     let mut simulator: Simulator<FaerSolver> =
         Simulator::try_from(PreparedSimulation::try_from(sim).expect("prepare"))

@@ -271,32 +271,23 @@ fn test_switch_terminal_indices_exact() {
 /// Tags: [regression,frontend,boundary]
 #[test]
 fn test_switch_spice_model_names_are_kept() {
-    use crate::models::Element;
     let simulation = crate::frontends::create_simulation_from_spice(
         "S1 1 2 3 4 SMOD\n.model SMOD SW (ron=1k roff=1meg)\n.op\n",
     )
     .expect("parse");
-    let model_name = simulation
-        .elements
-        .iter()
-        .find_map(|element| match element {
-            Element::Sw(switch) => Some(switch.model_name.clone()),
-            _ => None,
-        });
-    assert_eq!(model_name, Some(Some(Arc::from("SMOD"))));
+    assert_eq!(
+        simulation.store.sws.model_names,
+        vec![Some(Arc::from("SMOD"))]
+    );
 
     let simulation = crate::frontends::create_simulation_from_spice(
         "v1 5 0 0\nW1 1 2 v1 CMOD\n.model CMOD CSW (ron=1k roff=1meg)\n.op\n",
     )
     .expect("parse");
-    let model_name = simulation
-        .elements
-        .iter()
-        .find_map(|element| match element {
-            Element::Csw(switch) => Some(switch.model_name.clone()),
-            _ => None,
-        });
-    assert_eq!(model_name, Some(Some(Arc::from("CMOD"))));
+    assert_eq!(
+        simulation.store.csws.model_names,
+        vec![Some(Arc::from("CMOD"))]
+    );
 }
 
 /// [Switch] CSW model resolution applies the model card

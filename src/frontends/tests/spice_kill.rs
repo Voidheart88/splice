@@ -41,7 +41,7 @@ fn test_diode_circuit_parsing() {
     let spice_code = "* TITLE\nD1 0 1 DMOD\n.model DMOD D (IS=1e-14)";
     let simulation = SpiceFrontend::parse_spice_code(spice_code).expect("parse");
     assert!(
-        !simulation.elements.is_empty(),
+        !simulation.store.is_empty(),
         "diode element must be created"
     );
     assert_eq!(simulation.models["DMOD"].model_type, ModelType::Diode);
@@ -53,7 +53,7 @@ fn test_diode_circuit_parsing() {
 fn test_capacitor_circuit_parsing() {
     let simulation = SpiceFrontend::parse_spice_code("C1 0 1 1u").expect("parse");
     assert!(
-        !simulation.elements.is_empty(),
+        !simulation.store.is_empty(),
         "capacitor element must be created"
     );
 }

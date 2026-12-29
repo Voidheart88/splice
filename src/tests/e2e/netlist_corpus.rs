@@ -66,6 +66,51 @@ fn test_netlist_corpus_end_to_end() {
     });
 }
 
+/// Store stamp-pattern validity across the corpus
+///
+/// **Given** every netlist in `netlists/spice/`
+/// **When** each is parsed and prepared, then the store's sparsity pattern is computed
+/// **Then** every pattern position resolves inside the variable space
+/// (real and complex)
+///
+/// **Characterization**
+/// - The slice-3b equivalence pin compared the store patterns against the
+///   per-element `get_stamp_indices` AoS walk; that oracle died with the
+///   element vector (slice 4) - the bundle-side setup it read no longer
+///   runs. What remains of the invariant is the validity check: the pattern
+///   the solver consumes must reference only real variables for every
+///   corpus deck. Pattern order correctness stays covered by the end-to-end
+///   corpus run and the vendor references. A mismatch names the deck.
+///
+/// Tags: [contract,integration,pattern]
+#[test]
+fn test_store_stamp_patterns_are_in_range() {
+    let files = cir_files("spice");
+    assert!(!files.is_empty(), "no netlists found in netlists/spice/");
+    files.into_iter().for_each(|path| {
+        let code = std::fs::read_to_string(&path).expect("read netlist");
+        let simulation = SpiceFrontend::parse_spice_code(&code)
+            .unwrap_or_else(|error| panic!("{} failed to parse: {error}", path.display()));
+        let prepared = crate::sim::PreparedSimulation::try_from(simulation)
+            .unwrap_or_else(|error| panic!("{} failed to prepare: {error}", path.display()));
+        let simulation = prepared.into_inner();
+        let n_vars = simulation.variables.len();
+        let mut real = Vec::new();
+        let mut cplx = Vec::new();
+        simulation.store.stamp_patterns(&mut real, &mut cplx);
+        let out_of_range: Vec<_> = real
+            .iter()
+            .chain(cplx.iter())
+            .filter(|(row, col)| *row >= n_vars || *col >= n_vars)
+            .collect();
+        assert!(
+            out_of_range.is_empty(),
+            "{}: pattern positions outside {n_vars} variables: {out_of_range:?}",
+            path.display()
+        );
+    });
+}
+
 /// Known-Failing Netlist Test
 ///
 /// **Given** every netlist in `netlists/known_failing/`

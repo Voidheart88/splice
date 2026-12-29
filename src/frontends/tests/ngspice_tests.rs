@@ -1,4 +1,3 @@
-use crate::frontends::Element;
 use crate::frontends::NgspiceFrontend;
 use crate::frontends::Simulation;
 use crate::sim::commands::{ACMode, AcSweep, SimulationCommand};
@@ -30,7 +29,7 @@ fn test_ngspice_first_line_is_title() {
 
     // Then: only the resistor remains (the source line was the title)
     assert_eq!(
-        simulation.elements.len(),
+        simulation.store.len(),
         1,
         "title line must not be an element"
     );
@@ -59,7 +58,7 @@ fn test_ngspice_inline_comments() {
     let simulation = parse(code);
 
     // Then: both elements are present
-    assert_eq!(simulation.elements.len(), 2);
+    assert_eq!(simulation.store.len(), 2);
 }
 
 /// Test continuation lines
@@ -85,7 +84,7 @@ fn test_ngspice_continuation_lines() {
     let simulation = parse(code);
 
     // Then: both elements are complete
-    assert_eq!(simulation.elements.len(), 2);
+    assert_eq!(simulation.store.len(), 2);
 }
 
 /// Test parameter substitution
@@ -111,10 +110,7 @@ fn test_ngspice_param_substitution() {
     let simulation = parse(code);
 
     // Then: the resistor carries the substituted value
-    match &simulation.elements[0] {
-        Element::Resistor(resistor) => assert_eq!(resistor.value(), 2000.0),
-        other => panic!("Expected resistor, got {other:?}"),
-    }
+    assert_eq!(simulation.store.resistors.values[0], 2000.0);
 }
 
 /// Test that unresolved expressions are rejected
@@ -384,7 +380,7 @@ fn test_ngspice_end_terminates() {
     let simulation = parse(code);
 
     // Then: only the elements before .end are present
-    assert_eq!(simulation.elements.len(), 2);
+    assert_eq!(simulation.store.len(), 2);
 }
 
 /// Test unknown directives are skipped
@@ -402,7 +398,7 @@ fn test_ngspice_end_terminates() {
 fn test_ngspice_unsupported_directives_skipped() {
     let code = "* title\nV1 1 0 1\nR1 1 0 1k\n.save v(1)\n.meas tran t1 max v(1)\n.op\n";
     let simulation = parse(code);
-    assert_eq!(simulation.elements.len(), 2);
+    assert_eq!(simulation.store.len(), 2);
     assert!(simulation.commands.contains(&SimulationCommand::Op));
 }
 

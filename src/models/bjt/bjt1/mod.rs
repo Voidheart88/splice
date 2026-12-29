@@ -12,8 +12,8 @@
 //! Ib  = IS/BF·(e^(v_be/NF·VT) - 1) + ISE·(e^(v_be/NE·VT) - 1) + (b-c terms)
 //! ```
 
-mod nonlinear;
-mod reactive;
+pub mod nonlinear;
+pub mod reactive;
 use super::super::*;
 use super::BJTACParams;
 use crate::models::pnjlim;
@@ -174,60 +174,24 @@ impl Bjt1Bundle {
     /// Missing nodes are treated as ground. For PNP the normalized model is
     /// evaluated at negated junction voltages, the currents are negated and
     /// the Jacobian is unchanged (the two sign flips cancel).
+    ///
+    /// Test seam: the Newton and store paths call the free
+    /// `nonlinear::terminal_model` directly; the tests characterize the
+    /// physics through this bundle method.
+    #[cfg(test)]
     pub(super) fn terminal_model(
         &self,
         x_vec: &[Numeric],
         previous: &[Numeric],
         vt: Numeric,
     ) -> ([Numeric; 3], [[Numeric; 3]; 3], [Numeric; 3]) {
-        let sign = self.value.transistor_type.sign();
-        let at = |node: Option<usize>, values: &[Numeric]| {
-            node.map_or_else(Numeric::zero, |idx| values[idx])
-        };
-        let (v_b, v_c, v_e) = (
-            at(self.b_idx(), x_vec),
-            at(self.c_idx(), x_vec),
-            at(self.e_idx(), x_vec),
-        );
-        let (p_b, p_c, p_e) = (
-            at(self.b_idx(), previous),
-            at(self.c_idx(), previous),
-            at(self.e_idx(), previous),
-        );
-
-        // Limit the junction voltages against the previous iterate (pnjlim).
-        let is = self.value.is;
-        let v_be = pnjlim(
-            (v_b - v_e) * sign,
-            (p_b - p_e) * sign,
-            self.value.n * vt,
-            is,
-        );
-        let v_bc = pnjlim(
-            (v_b - v_c) * sign,
-            (p_b - p_c) * sign,
-            self.value.nr * vt,
-            is,
-        );
-        let gp = self.evaluate(v_be, v_bc, vt);
-
-        let i_b = gp.i_b * sign;
-        let i_c = gp.i_c * sign;
-        let i_e = -(i_b + i_c);
-
-        let (d_ib_dvbe, d_ib_dvbc) = (gp.d_ib_dvbe, gp.d_ib_dvbc);
-        let (d_ic_dvbe, d_ic_dvbc) = (gp.d_ic_dvbe, gp.d_ic_dvbc);
-        let jac = [
-            [d_ib_dvbe + d_ib_dvbc, -d_ib_dvbc, -d_ib_dvbe],
-            [d_ic_dvbe + d_ic_dvbc, -d_ic_dvbc, -d_ic_dvbe],
-            [
-                -(d_ib_dvbe + d_ib_dvbc + d_ic_dvbe + d_ic_dvbc),
-                d_ib_dvbc + d_ic_dvbc,
-                d_ib_dvbe + d_ic_dvbe,
-            ],
-        ];
-
-        ([i_b, i_c, i_e], jac, [v_b, v_c, v_e])
+        nonlinear::terminal_model(
+            &self.value,
+            [self.b_idx(), self.c_idx(), self.e_idx()],
+            x_vec,
+            previous,
+            vt,
+        )
     }
 }
 

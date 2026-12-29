@@ -32,7 +32,7 @@ impl KicadFrontend {
         comp: &KicadComponent,
         net_map: &HashMap<String, String>,
         no_connects: &HashSet<KicadNoConnect>,
-        elements: &mut Vec<Element>,
+        elements: &mut Elements,
         variables: &mut Vec<Variable>,
         var_map: &mut HashMap<Arc<str>, usize>,
         node_idx: &mut usize,
@@ -92,7 +92,7 @@ impl KicadFrontend {
         comp: &KicadComponent,
         net_map: &HashMap<String, String>,
         no_connects: &HashSet<KicadNoConnect>,
-        elements: &mut Vec<Element>,
+        elements: &mut Elements,
         variables: &mut Vec<Variable>,
         var_map: &mut HashMap<Arc<str>, usize>,
         node_idx: &mut usize,
@@ -121,7 +121,7 @@ impl KicadFrontend {
         );
         *node_idx = builder.next_index();
 
-        elements.push(Element::Resistor(ResistorBundle::new(
+        elements.push_element(&Element::Resistor(ResistorBundle::new(
             comp.reference.clone().into(),
             node_plus,
             node_minus,
@@ -134,7 +134,7 @@ impl KicadFrontend {
         comp: &KicadComponent,
         net_map: &HashMap<String, String>,
         no_connects: &HashSet<KicadNoConnect>,
-        elements: &mut Vec<Element>,
+        elements: &mut Elements,
         variables: &mut Vec<Variable>,
         var_map: &mut HashMap<Arc<str>, usize>,
         node_idx: &mut usize,
@@ -163,7 +163,7 @@ impl KicadFrontend {
         );
         *node_idx = builder.next_index();
 
-        elements.push(Element::Capacitor(CapacitorBundle::new(
+        elements.push_element(&Element::Capacitor(CapacitorBundle::new(
             comp.reference.clone().into(),
             node_plus,
             node_minus,
@@ -176,7 +176,7 @@ impl KicadFrontend {
         comp: &KicadComponent,
         net_map: &HashMap<String, String>,
         no_connects: &HashSet<KicadNoConnect>,
-        elements: &mut Vec<Element>,
+        elements: &mut Elements,
         variables: &mut Vec<Variable>,
         var_map: &mut HashMap<Arc<str>, usize>,
         node_idx: &mut usize,
@@ -205,7 +205,7 @@ impl KicadFrontend {
         );
         *node_idx = builder.next_index();
 
-        elements.push(Element::Inductor(InductorBundle::new(
+        elements.push_element(&Element::Inductor(InductorBundle::new(
             comp.reference.clone().into(),
             node_plus,
             node_minus,
@@ -217,7 +217,7 @@ impl KicadFrontend {
     pub(super) fn process_vsource(
         comp: &KicadComponent,
         net_map: &HashMap<String, String>,
-        elements: &mut Vec<Element>,
+        elements: &mut Elements,
         variables: &mut Vec<Variable>,
         var_map: &mut HashMap<Arc<str>, usize>,
         node_idx: &mut usize,
@@ -237,7 +237,7 @@ impl KicadFrontend {
         let branch_var = builder.create_branch(&comp.reference, Unit::Ampere, var_map, variables);
         *node_idx = builder.next_index();
 
-        elements.push(Element::VSource(VSourceBundle::new(
+        elements.push_element(&Element::VSource(VSourceBundle::new(
             comp.reference.clone().into(),
             branch_var,
             node_plus,
@@ -251,7 +251,7 @@ impl KicadFrontend {
     pub(super) fn process_isource(
         comp: &KicadComponent,
         net_map: &HashMap<String, String>,
-        elements: &mut Vec<Element>,
+        elements: &mut Elements,
         variables: &mut Vec<Variable>,
         var_map: &mut HashMap<Arc<str>, usize>,
         node_idx: &mut usize,
@@ -270,7 +270,7 @@ impl KicadFrontend {
         );
         *node_idx = builder.next_index();
 
-        elements.push(Element::ISource(ISourceBundle::new(
+        elements.push_element(&Element::ISource(ISourceBundle::new(
             comp.reference.clone().into(),
             node_plus,
             node_minus,
@@ -282,7 +282,7 @@ impl KicadFrontend {
     pub(super) fn process_bjt(
         comp: &KicadComponent,
         net_map: &HashMap<String, String>,
-        elements: &mut Vec<Element>,
+        elements: &mut Elements,
         variables: &mut Vec<Variable>,
         var_map: &mut HashMap<Arc<str>, usize>,
         node_idx: &mut usize,
@@ -304,7 +304,7 @@ impl KicadFrontend {
 
         let bjt_options = Self::parse_bjt_model(&comp.value);
 
-        elements.push(Element::Bjt0(Bjt0Bundle::new(
+        elements.push_element(&Element::Bjt0(Bjt0Bundle::new(
             comp.reference.clone().into(),
             base,
             collector,
@@ -318,7 +318,7 @@ impl KicadFrontend {
     pub(super) fn process_mosfet(
         comp: &KicadComponent,
         net_map: &HashMap<String, String>,
-        elements: &mut Vec<Element>,
+        elements: &mut Elements,
         variables: &mut Vec<Variable>,
         var_map: &mut HashMap<Arc<str>, usize>,
         node_idx: &mut usize,
@@ -340,7 +340,7 @@ impl KicadFrontend {
 
         let mosfet_options = Self::parse_mosfet_model(&comp.value);
 
-        elements.push(Element::Mos0(Mos0Bundle::new(
+        elements.push_element(&Element::Mos0(Mos0Bundle::new(
             comp.reference.clone().into(),
             gate,
             drain,
@@ -354,7 +354,7 @@ impl KicadFrontend {
     pub(super) fn process_vcvs(
         comp: &KicadComponent,
         net_map: &HashMap<String, String>,
-        elements: &mut Vec<Element>,
+        elements: &mut Elements,
         variables: &mut Vec<Variable>,
         var_map: &mut HashMap<Arc<str>, usize>,
         node_idx: &mut usize,
@@ -382,7 +382,7 @@ impl KicadFrontend {
 
         let branch_var = builder.create_branch(&comp.reference, Unit::Ampere, var_map, variables);
         *node_idx = builder.next_index();
-        elements.push(Element::VCVS(VCVSBundle::new(
+        elements.push_element(&Element::VCVS(VCVSBundle::new(
             comp.reference.clone().into(),
             branch_var,
             out_plus,
@@ -397,7 +397,7 @@ impl KicadFrontend {
     pub(super) fn process_vccs(
         comp: &KicadComponent,
         net_map: &HashMap<String, String>,
-        elements: &mut Vec<Element>,
+        elements: &mut Elements,
         variables: &mut Vec<Variable>,
         var_map: &mut HashMap<Arc<str>, usize>,
         node_idx: &mut usize,
@@ -423,7 +423,7 @@ impl KicadFrontend {
 
         let transconductance = Self::parse_value(&comp.value).unwrap_or(1.0);
 
-        elements.push(Element::VCCS(VCCSBundle::new(
+        elements.push_element(&Element::VCCS(VCCSBundle::new(
             comp.reference.clone().into(),
             out_plus,
             out_minus,
@@ -437,7 +437,7 @@ impl KicadFrontend {
     pub(super) fn process_cccs(
         comp: &KicadComponent,
         net_map: &HashMap<String, String>,
-        elements: &mut Vec<Element>,
+        elements: &mut Elements,
         variables: &mut Vec<Variable>,
         var_map: &mut HashMap<Arc<str>, usize>,
         node_idx: &mut usize,
@@ -463,7 +463,7 @@ impl KicadFrontend {
 
         let gain = Self::parse_value(&comp.value).unwrap_or(1.0);
 
-        elements.push(Element::CCCS(CCCSBundle::new(
+        elements.push_element(&Element::CCCS(CCCSBundle::new(
             comp.reference.clone().into(),
             out_plus,
             out_minus,
@@ -476,7 +476,7 @@ impl KicadFrontend {
     pub(super) fn process_ccvs(
         comp: &KicadComponent,
         net_map: &HashMap<String, String>,
-        elements: &mut Vec<Element>,
+        elements: &mut Elements,
         variables: &mut Vec<Variable>,
         var_map: &mut HashMap<Arc<str>, usize>,
         node_idx: &mut usize,
@@ -505,7 +505,7 @@ impl KicadFrontend {
 
         let gain = Self::parse_value(&comp.value).unwrap_or(1.0);
 
-        elements.push(Element::CCVS(CCVSBundle::new(
+        elements.push_element(&Element::CCVS(CCVSBundle::new(
             comp.reference.clone().into(),
             ccvs_branch,
             out_plus,

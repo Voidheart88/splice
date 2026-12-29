@@ -104,17 +104,13 @@ use std::fmt::{self, Debug};
 use std::sync::Arc;
 
 use miette::Diagnostic;
-use num::{Complex, One, Zero};
+use num::{Complex, Zero};
 use thiserror::Error;
 
 use crate::frontends::FrontendError;
-use crate::models::bjt::BJTACParams;
-use crate::models::jfet::jfet0::JFETACParams;
-use crate::models::model_kind::ModelKind;
-use crate::models::mosfet::MOSFETACParams;
-use crate::models::{
-    Bjt0Bundle, CapacitorBundle, DiodeBundle, InductorBundle, Pairs, Stamps, Triples, VSourceBundle,
-};
+#[cfg(test)]
+use crate::models::Element;
+use crate::models::NodeRef;
 use crate::prelude::*;
 use crate::sim::integration::CompanionCoeffs;
 use crate::sim::newton_armijo::NewtonArmijo;
@@ -155,13 +151,6 @@ pub enum SimulatorError {
     #[diagnostic(help("Check your circuit for coupling errors"))]
     CircuitError(String),
 
-    /// An element's stamps contradict its declared capability kind.
-    #[error("Inconsistent model classification: {0}")]
-    #[diagnostic(help(
-        "A model stamps a contribution its ModelKind does not declare - this is a classification bug"
-    ))]
-    ModelKindMismatch(String),
-
     /// Error raised while preparing the parsed simulation.
     #[error(transparent)]
     #[diagnostic(transparent)]
@@ -175,10 +164,9 @@ impl From<SolverError> for SimulatorError {
 }
 
 pub struct Simulator<SO: Solver> {
-    /// The elements in the circuit.
-    elements: Vec<Element>,
-    /// Capability kind per element, resolved once at initialization.
-    model_kinds: Vec<ModelKind>,
+    /// The per-family structure-of-arrays device store - the circuit's
+    /// only device representation (slice 4 deleted the element vector).
+    store: crate::models::Elements,
     /// The simulation commands to be executed.
     commands: Vec<SimulationCommand>,
     /// The typed simulation settings for the backend.
@@ -190,6 +178,11 @@ pub struct Simulator<SO: Solver> {
     /// Scratch for the floating-node detection in `add_gmin_rshunt`, sized
     /// once at construction so the repeated assemblies stay allocation-free.
     floating_scratch: std::cell::RefCell<Vec<bool>>,
+    /// Reusable triplet buffer for the store families' stamps, so the
+    /// repeated assemblies stay allocation-free.
+    triplet_scratch: std::cell::RefCell<Vec<(usize, usize, Numeric)>>,
+    /// Reusable right-hand-side buffer for the store families' stamps.
+    pair_scratch: std::cell::RefCell<Vec<(usize, Numeric)>>,
 }
 
 impl<SO: Solver> Simulator<SO> {
@@ -221,8 +214,8 @@ impl<SO: Solver> Simulator<SO> {
         Ok(res)
     }
 
-    fn has_nonlinear_elements(&self) -> bool {
-        self.elements.iter().any(|element| element.is_nonlinear())
+    const fn has_nonlinear_elements(&self) -> bool {
+        self.store.has_nonlinear()
     }
 
     /// Pair each solution entry with its variable index.
@@ -340,10 +333,35 @@ impl<SO: Solver> Simulator<SO> {
     /// Assemble the constant (topology-only) linear system into `system`.
     pub(crate) fn assemble_constant_into(&self, system: &mut LinearSystem) {
         system.reset(self.vars.len());
-        self.elements
-            .iter()
-            .filter_map(Element::get_constant_stamps)
-            .for_each(|stamps| Self::stamp_stamps(system, &stamps));
+        // Migrated families stamp from the store: contiguous per-family
+        // arrays instead of the AoS walk.
+        let mut triplets = self.triplet_scratch.borrow_mut();
+        triplets.clear();
+        self.store.resistors.constant_triplets(&mut triplets);
+        self.store.vsources.constant_triplets(&mut triplets);
+        self.store.vsource_sins.constant_triplets(&mut triplets);
+        self.store.vsource_steps.constant_triplets(&mut triplets);
+        self.store.vsource_pulses.constant_triplets(&mut triplets);
+        self.store.gains.constant_triplets(&mut triplets);
+        self.store.summers.constant_triplets(&mut triplets);
+        self.store.vcvss.constant_triplets(&mut triplets);
+        self.store.vccss.constant_triplets(&mut triplets);
+        self.store.cccss.constant_triplets(&mut triplets);
+        self.store.ccvss.constant_triplets(&mut triplets);
+        system.stamp_a_entries(&triplets);
+        drop(triplets);
+        // The plain sources (current and voltage) stamp their constant
+        // pairs from the store; the voltage values are the sweep-written
+        // copies.
+        let mut pairs = self.pair_scratch.borrow_mut();
+        pairs.clear();
+        self.store.isources.constant_pairs(&mut pairs);
+        self.store.vsources.constant_pairs(&mut pairs);
+        system.stamp_b_entries(&pairs);
+        drop(pairs);
+        // Every constant-stamping family is stamped from the store above -
+        // the `Vec<Element>` walk that used to catch the rest is gone (the
+        // store's family set is exactly the set with constant stamps).
         // Add GMIN and RSHUNT conductances to prevent floating nodes
         self.add_gmin_rshunt(system);
     }
@@ -359,57 +377,51 @@ impl<SO: Solver> Simulator<SO> {
     /// Assemble the DC operating-point system into `system`.
     pub(crate) fn assemble_dc_into(&self, system: &mut LinearSystem) {
         self.assemble_constant_into(system);
-        // Capacitor/inductor DC behavior (open/short) and coupled-inductor DC stamps.
+        // The waveform sources stamp their DC value (time-variant pairs
+        // without a time) from the store.
+        let mut pairs = self.pair_scratch.borrow_mut();
+        pairs.clear();
+        self.store.vsource_sins.time_variant_pairs(None, &mut pairs);
+        self.store
+            .vsource_steps
+            .time_variant_pairs(None, &mut pairs);
+        self.store
+            .vsource_pulses
+            .time_variant_pairs(None, &mut pairs);
+        self.store.isource_sins.time_variant_pairs(None, &mut pairs);
+        self.store
+            .isource_steps
+            .time_variant_pairs(None, &mut pairs);
+        self.store
+            .isource_pulses
+            .time_variant_pairs(None, &mut pairs);
+        system.stamp_b_entries(&pairs);
+        drop(pairs);
+        // The reactive families stamp their DC companion from the store.
         let dc = CompanionCoeffs::dc();
-        self.reactive_elements()
-            .filter_map(|ele| ele.get_time_variant_stamps(None, &dc))
-            .for_each(|stamps| Self::stamp_stamps(system, &stamps));
-    }
-
-    /// Elements whose model has frequency/time-dependent stamps.
-    fn reactive_elements(&self) -> impl Iterator<Item = &Element> + '_ {
-        self.elements
-            .iter()
-            .zip(self.model_kinds.iter())
-            .filter(|(_, kind)| kind.is_reactive())
-            .map(|(element, _)| element)
-    }
-
-    /// Elements whose model has solution-dependent stamps.
-    fn nonlinear_elements(&self) -> impl Iterator<Item = &Element> + '_ {
-        self.elements
-            .iter()
-            .zip(self.model_kinds.iter())
-            .filter(|(_, kind)| kind.is_nonlinear())
-            .map(|(element, _)| element)
-    }
-
-    /// Classify every element and reject incoherent classifications.
-    ///
-    /// An element whose model stamps a companion (frequency/time-dependent)
-    /// contribution must be classified reactive, otherwise an assembly loop
-    /// would silently drop it.
-    fn resolve_model_kinds(elements: &[Element]) -> Result<Vec<ModelKind>, SimulatorError> {
-        elements
-            .iter()
-            .map(|element| {
-                let kind = element.model_kind();
-                Self::validate_model_kind(element, kind)?;
-                Ok(kind)
-            })
-            .collect()
-    }
-
-    /// Reject a kind that cannot produce the element's companion stamps.
-    fn validate_model_kind(element: &Element, kind: ModelKind) -> Result<(), SimulatorError> {
-        let dc = CompanionCoeffs::dc();
-        if element.get_time_variant_stamps(None, &dc).is_some() && !kind.is_reactive() {
-            return Err(SimulatorError::ModelKindMismatch(format!(
-                "{} is classified {kind:?} but stamps a companion contribution",
-                element.name()
-            )));
-        }
-        Ok(())
+        let mut triplets = self.triplet_scratch.borrow_mut();
+        let mut reactive_pairs = self.pair_scratch.borrow_mut();
+        triplets.clear();
+        reactive_pairs.clear();
+        self.store
+            .capacitors
+            .time_variant_stamps(&dc, &mut triplets, &mut reactive_pairs);
+        self.store
+            .inductors
+            .time_variant_stamps(&dc, &mut triplets, &mut reactive_pairs);
+        self.store
+            .coupled_inductors
+            .time_variant_stamps(&dc, &mut triplets, &mut reactive_pairs);
+        self.store
+            .integrators
+            .time_variant_triplets(&dc, &mut triplets);
+        system.stamp_a_entries(&triplets);
+        system.stamp_b_entries(&reactive_pairs);
+        drop(triplets);
+        drop(reactive_pairs);
+        // Every reactive variant stamps from the store above (the four
+        // element families and the six waveform sources); the element walk
+        // is gone with them.
     }
 
     /// Assemble the DC operating-point system (constant + DC reactive stamps).
@@ -446,15 +458,44 @@ impl<SO: Solver> Simulator<SO> {
         previous: &[Numeric],
     ) {
         let vt = KB * self.settings.temp / ELE_CHRG;
-        self.nonlinear_elements()
-            .filter_map(|ele| ele.get_nonlinear_stamps(x_vec, vt, coeffs, previous))
-            .for_each(|stamps| Self::stamp_stamps(system, &stamps));
-    }
-
-    /// Stamps all entries of one element's contribution into the system.
-    fn stamp_stamps(system: &mut LinearSystem, stamps: &Stamps) {
-        system.stamp_a_entries(stamps.triples());
-        system.stamp_b_entries(stamps.pairs());
+        // Migrated families stamp from the store: contiguous per-family
+        // evaluation instead of the AoS walk.
+        let mut triplets = self.triplet_scratch.borrow_mut();
+        let mut pairs = self.pair_scratch.borrow_mut();
+        triplets.clear();
+        pairs.clear();
+        self.store
+            .diodes
+            .nonlinear_stamps(x_vec, vt, coeffs, previous, &mut triplets, &mut pairs);
+        self.store
+            .mosfets
+            .nonlinear_stamps(x_vec, vt, coeffs, previous, &mut triplets, &mut pairs);
+        // BJT0/BJT1/JFET0's Newton stamps ignore the companion coefficients
+        // (their capacitances are stamped in the AC path only).
+        self.store
+            .bjt0s
+            .nonlinear_stamps(x_vec, vt, previous, &mut triplets, &mut pairs);
+        self.store
+            .bjt1s
+            .nonlinear_stamps(x_vec, vt, previous, &mut triplets, &mut pairs);
+        self.store
+            .jfets
+            .nonlinear_stamps(x_vec, vt, previous, &mut triplets, &mut pairs);
+        // The switches are pure conductances: no thermal voltage, no
+        // companion coefficients, no previous iterate.
+        self.store
+            .sws
+            .nonlinear_stamps(x_vec, &mut triplets, &mut pairs);
+        self.store
+            .csws
+            .nonlinear_stamps(x_vec, &mut triplets, &mut pairs);
+        system.stamp_a_entries(&triplets);
+        system.stamp_b_entries(&pairs);
+        drop(triplets);
+        drop(pairs);
+        // Every nonlinear family is stamped from the store above; the
+        // `Vec<Element>` walk that used to follow is gone (the store's
+        // nonlinear family set is exactly the set with nonlinear stamps).
     }
 
     /// Assemble the time-variant contributions on top of a base system.
@@ -464,9 +505,56 @@ impl<SO: Solver> Simulator<SO> {
         time: &Numeric,
         system: &mut LinearSystem,
     ) {
-        self.reactive_elements()
-            .filter_map(|ele| ele.get_time_variant_stamps(Some(time), coeffs))
-            .for_each(|stamps| Self::stamp_stamps(system, &stamps));
+        // The waveform sources stamp their time-variant pairs from the
+        // store.
+        let mut pairs = self.pair_scratch.borrow_mut();
+        pairs.clear();
+        self.store
+            .vsource_sins
+            .time_variant_pairs(Some(time), &mut pairs);
+        self.store
+            .vsource_steps
+            .time_variant_pairs(Some(time), &mut pairs);
+        self.store
+            .vsource_pulses
+            .time_variant_pairs(Some(time), &mut pairs);
+        self.store
+            .isource_sins
+            .time_variant_pairs(Some(time), &mut pairs);
+        self.store
+            .isource_steps
+            .time_variant_pairs(Some(time), &mut pairs);
+        self.store
+            .isource_pulses
+            .time_variant_pairs(Some(time), &mut pairs);
+        system.stamp_b_entries(&pairs);
+        drop(pairs);
+        // The reactive families stamp their time-variant companion from
+        // the store.
+        let mut triplets = self.triplet_scratch.borrow_mut();
+        let mut reactive_pairs = self.pair_scratch.borrow_mut();
+        triplets.clear();
+        reactive_pairs.clear();
+        self.store
+            .capacitors
+            .time_variant_stamps(coeffs, &mut triplets, &mut reactive_pairs);
+        self.store
+            .inductors
+            .time_variant_stamps(coeffs, &mut triplets, &mut reactive_pairs);
+        self.store.coupled_inductors.time_variant_stamps(
+            coeffs,
+            &mut triplets,
+            &mut reactive_pairs,
+        );
+        self.store
+            .integrators
+            .time_variant_triplets(coeffs, &mut triplets);
+        system.stamp_a_entries(&triplets);
+        system.stamp_b_entries(&reactive_pairs);
+        drop(triplets);
+        drop(reactive_pairs);
+        // Every reactive variant stamps from the store above; the element
+        // walk is gone with them.
     }
 
     /// Assemble the frequency-independent AC system into `system`.
@@ -475,22 +563,19 @@ impl<SO: Solver> Simulator<SO> {
     /// [`Self::stamp_ac_reactive`], so the base is assembled once per sweep.
     pub(crate) fn assemble_ac_into(&self, system: &mut LinearSystem) {
         system.reset(self.vars.len());
-        self.stamp_triples(system, Element::get_ac_constant_triples, |sys, t| {
-            sys.stamp_cplx_a(t);
-        });
-        self.stamp_pairs(system, Element::get_ac_pairs, |sys, p| {
-            sys.stamp_cplx_b(p);
-        });
+        let mut triplets = Vec::new();
+        self.store.ac_constant_triplets(&mut triplets);
+        system.stamp_cplx_a_entries(&triplets);
+        let mut pairs = Vec::new();
+        self.store.ac_pairs(&mut pairs);
+        system.stamp_cplx_b_entries(&pairs);
     }
 
     /// Stamp the reactive AC entries of one frequency on top of the base.
     pub(crate) fn stamp_ac_reactive(&self, freq: Numeric, system: &mut LinearSystem) {
-        self.reactive_elements()
-            .filter_map(|ele| ele.get_ac_reactive_triples(freq))
-            .for_each(|triples| {
-                let entries = triples.as_slice();
-                entries.iter().for_each(|&entry| system.stamp_cplx_a(entry));
-            });
+        let mut triplets = Vec::new();
+        self.store.ac_reactive_triplets(freq, &mut triplets);
+        system.stamp_cplx_a_entries(&triplets);
     }
 
     /// Assemble the AC system at a frequency (elements are linearized).
@@ -500,48 +585,6 @@ impl<SO: Solver> Simulator<SO> {
         self.assemble_ac_into(&mut system);
         self.stamp_ac_reactive(freq, &mut system);
         system
-    }
-
-    /// Stamps every element's fixed-size triple contribution into the system.
-    ///
-    /// `extract` returns the optional contribution of one element and
-    /// `stamp` inserts a single entry into the system.
-    fn stamp_triples<T, const N: usize>(
-        &self,
-        system: &mut LinearSystem,
-        extract: impl Fn(&Element) -> Option<Triples<T, N>>,
-        stamp: impl Fn(&mut LinearSystem, (usize, usize, T)),
-    ) where
-        T: Copy + Default,
-    {
-        self.elements
-            .iter()
-            .filter_map(extract)
-            .for_each(|triples| Self::stamp_entries(system, triples.as_slice(), &stamp));
-    }
-
-    /// Stamps every entry of one fixed-size contribution into the system.
-    fn stamp_entries<E: Copy>(
-        system: &mut LinearSystem,
-        entries: &[E],
-        stamp: &impl Fn(&mut LinearSystem, E),
-    ) {
-        entries.iter().for_each(|&entry| stamp(system, entry));
-    }
-
-    /// Stamps every element's fixed-size pair contribution into the system.
-    fn stamp_pairs<T, const N: usize>(
-        &self,
-        system: &mut LinearSystem,
-        extract: impl Fn(&Element) -> Option<Pairs<T, N>>,
-        stamp: impl Fn(&mut LinearSystem, (usize, T)),
-    ) where
-        T: Copy + Default,
-    {
-        self.elements
-            .iter()
-            .filter_map(extract)
-            .for_each(|pairs| Self::stamp_entries(system, pairs.as_slice(), &stamp));
     }
 
     /// Marks every row that has a nonzero constant-stamp diagonal as
@@ -599,54 +642,15 @@ impl<SO: Solver> Simulator<SO> {
     pub(crate) fn generate_initial_guess(&self) -> Vec<Numeric> {
         let len = self.vars.len();
         let mut acc = vec![0.0; len];
-        // Each element writes only its own variable slots directly into
-        // the accumulator - never a full-size temporary per element (that
-        // is O(n^2) and dominates the setup beyond ~20k variables).
-        self.elements.iter().for_each(|element| match element {
-            Element::VSource(vsource) => Self::guess_vsource(vsource, &mut acc),
-            Element::Diode(diode) => Self::guess_diode(diode, &mut acc),
-            Element::Bjt0(bjt) => Self::guess_bjt(bjt, &mut acc),
-            _ => {}
-        });
+        // Each family writes only its own variable slots directly into the
+        // accumulator - never a full-size temporary per device (that is O(n^2)
+        // and dominates the setup beyond ~20k variables). The contributions
+        // use `+=` so devices sharing a node accumulate.
+        self.store.vsources.guess_contribution(&mut acc);
+        self.store.diodes.guess_contribution(&mut acc);
+        self.store.bjt0s.guess_contribution(&mut acc);
 
         acc
-    }
-
-    /// Initial-guess contributions use `+=` so elements sharing a node
-    /// accumulate, matching the original per-element sum.
-    fn guess_vsource(vsource: &VSourceBundle, local_guess: &mut [Numeric]) {
-        let value = vsource.value();
-        if let Some(node0_idx) = vsource.node0_idx() {
-            local_guess[node0_idx] += value;
-        }
-        if let Some(node1_idx) = vsource.node1_idx() {
-            local_guess[node1_idx] += -value;
-        }
-    }
-
-    fn guess_diode(diode: &DiodeBundle, local_guess: &mut [Numeric]) {
-        let half = DIO_GUESS / (Numeric::one() + Numeric::one());
-        match (diode.a_idx(), diode.c_idx()) {
-            (None, Some(c_idx)) => local_guess[c_idx] += -half,
-            (Some(a_idx), None) => local_guess[a_idx] += DIO_GUESS,
-            (Some(a_idx), Some(c_idx)) => {
-                local_guess[a_idx] += half;
-                local_guess[c_idx] += -half;
-            }
-            _ => {}
-        }
-    }
-
-    fn guess_bjt(bjt: &Bjt0Bundle, local_guess: &mut [Numeric]) {
-        // Assume Vbe ≈ 0.7V, Vbc ≈ 0V (reverse-biased)
-        match (bjt.b_idx(), bjt.e_idx()) {
-            (Some(b), Some(_)) => {
-                local_guess[b] += DIO_GUESS; // Vb ≈ 0.7V above ground
-            }
-            (Some(b), None) => local_guess[b] += DIO_GUESS, // emitter grounded
-            (None, Some(e)) => local_guess[e] += -DIO_GUESS, // base grounded
-            _ => {}
-        }
     }
 
     /// Check if the Newton iteration has converged
@@ -701,118 +705,104 @@ impl<SO: Solver> Simulator<SO> {
     }
 
     /// Updates capacitor state after each time step for proper transient simulation.
-    /// This is crucial for correct integration of capacitor behavior.
+    /// This is crucial for correct transient simulation. The device state
+    /// lives in the store family (slice 4: the bundle dual-writes are gone);
+    /// the loop walks the family in deck order.
     fn update_capacitor_voltages(&mut self, x_vec: &[Numeric], coeffs: &CompanionCoeffs) {
-        self.elements
-            .iter_mut()
-            .filter_map(|element| match element {
-                Element::Capacitor(cap) => Some(cap),
-                _ => None,
-            })
-            .for_each(|cap| {
-                // Calculate voltage across capacitor: V = V(node0) - V(node1)
-                let v_node0 = Self::node_voltage(cap.node0.as_ref(), x_vec);
-                let v_node1 = Self::node_voltage(cap.node1.as_ref(), x_vec);
-                let voltage = v_node0 - v_node1;
-                let current = Self::capacitor_current(cap, voltage, coeffs);
-                cap.update_state(voltage, current);
-            });
+        let capacitors = &mut self.store.capacitors;
+        let count = capacitors.nodes.len();
+        (0..count).for_each(|device| {
+            let nodes = capacitors.nodes[device];
+            let v0 = Self::node_voltage_ref(nodes[0], x_vec);
+            let v1 = Self::node_voltage_ref(nodes[1], x_vec);
+            let voltage = v0 - v1;
+            let value = capacitors.values[device];
+            let history = &capacitors.voltage_histories[device];
+            let previous = capacitors.previous_currents[device];
+            let current = coeffs.capacitor_current(value, voltage, history, previous);
+            capacitors.update_state(device, voltage, current);
+        });
     }
 
-    /// Companion-model current of one capacitor using its pre-update history.
-    fn capacitor_current(
-        cap: &CapacitorBundle,
-        voltage: Numeric,
-        coeffs: &CompanionCoeffs,
-    ) -> Numeric {
-        let history = cap.voltage_history.as_slice();
-        coeffs.capacitor_current(cap.value, voltage, history, cap.previous_current)
+    /// Resolve a store node reference's voltage, treating ground (`None`) as
+    /// zero. The store encodes nodes 1-based, so the variable index is
+    /// `n.get() - 1`.
+    fn node_voltage_ref(node: NodeRef, x_vec: &[Numeric]) -> Numeric {
+        node.map_or_else(Numeric::zero, |n| x_vec[n.get() as usize - 1])
     }
 
-    /// Resolve a node's voltage, treating a missing node as ground.
-    fn node_voltage(node: Option<&Variable>, x_vec: &[Numeric]) -> Numeric {
-        node.map_or_else(Numeric::zero, |n| x_vec[n.idx()])
-    }
-
-    /// Compute the updated current for one inductor.
-    fn inductor_current(
-        ind: &InductorBundle,
-        x_vec: &[Numeric],
-        coeffs: &CompanionCoeffs,
-    ) -> Numeric {
-        let voltage = Self::node_voltage(ind.node0.as_ref(), x_vec)
-            - Self::node_voltage(ind.node1.as_ref(), x_vec);
-        coeffs.inductor_current(
-            ind.value,
-            voltage,
-            &ind.current_history,
-            ind.previous_voltage(),
-        )
-    }
-
-    /// Compute the voltage across one inductor.
-    fn inductor_voltage(ind: &InductorBundle, x_vec: &[Numeric]) -> Numeric {
-        Self::node_voltage(ind.node0.as_ref(), x_vec)
-            - Self::node_voltage(ind.node1.as_ref(), x_vec)
-    }
-
-    /// This is crucial for correct integration of inductor behavior.
+    /// This is crucial for correct integration of inductor behavior. The
+    /// device state lives in the store families (slice 4: the bundle
+    /// dual-writes are gone); the loops walk the families in deck order.
     fn update_inductor_currents(&mut self, x_vec: &[Numeric], coeffs: &CompanionCoeffs) {
-        // Snapshot names of inductors that are owned by coupled elements.
+        // Snapshot names of inductors that are owned by coupled elements -
+        // from the store's coupled family.
         let coupled_owned: Vec<Arc<str>> = self
-            .elements
+            .store
+            .coupled_inductors
+            .inductor1
             .iter()
-            .filter_map(|element| match element {
-                Element::CoupledInductors(c) => Some((c.inductor1(), c.inductor2())),
-                _ => None,
-            })
-            .flat_map(|(a, b)| vec![a, b])
+            .chain(self.store.coupled_inductors.inductor2.iter())
+            .cloned()
             .collect();
 
         // Update standalone inductors in place.
-        self.elements.iter_mut().for_each(|element| {
-            if let Element::Inductor(ind) = element {
-                let voltage = Self::inductor_voltage(ind, x_vec);
-                let current = Self::inductor_current(ind, x_vec, coeffs);
-                ind.set_previous_voltage(voltage);
-                ind.update_previous_current(current);
-            }
+        let inductors = &mut self.store.inductors;
+        let count = inductors.nodes.len();
+        (0..count).for_each(|device| {
+            let nodes = inductors.nodes[device];
+            let v0 = Self::node_voltage_ref(nodes[0], x_vec);
+            let v1 = Self::node_voltage_ref(nodes[1], x_vec);
+            let voltage = v0 - v1;
+            let value = inductors.values[device];
+            let history = &inductors.current_histories[device];
+            let previous_voltage = inductors.previous_voltages[device];
+            let current = coeffs.inductor_current(value, voltage, history, previous_voltage);
+            inductors.update_state(device, voltage, current);
         });
 
-        // Collect currents/voltages for coupled-owned inductors by name.
+        // Collect currents/voltages for coupled-owned inductors by name. The
+        // store state read here is post-step-2 (the update above already
+        // recorded this step).
         let mut coupled_values: HashMap<Arc<str>, (Numeric, Numeric)> = HashMap::new();
-        self.elements.iter().for_each(|element| {
-            let Element::Inductor(ind) = element else {
-                return;
-            };
-            if !coupled_owned.iter().any(|n| n == &ind.name) {
+        let inductors = &self.store.inductors;
+        let count = inductors.names.len();
+        (0..count).for_each(|device| {
+            let name = &inductors.names[device];
+            if !coupled_owned.iter().any(|owned| owned == name) {
                 return;
             }
-            let v = Self::node_voltage(ind.node0.as_ref(), x_vec)
-                - Self::node_voltage(ind.node1.as_ref(), x_vec);
-            let i =
-                coeffs.inductor_current(ind.value, v, &ind.current_history, ind.previous_voltage());
-            coupled_values.insert(ind.name.clone(), (i, v));
+            let nodes = inductors.nodes[device];
+            let v =
+                Self::node_voltage_ref(nodes[0], x_vec) - Self::node_voltage_ref(nodes[1], x_vec);
+            let i = coeffs.inductor_current(
+                inductors.values[device],
+                v,
+                &inductors.current_histories[device],
+                inductors.previous_voltages[device],
+            );
+            coupled_values.insert(name.clone(), (i, v));
         });
 
         // Update coupled elements.
-        self.elements.iter_mut().for_each(|element| {
-            let Element::CoupledInductors(coupled) = element else {
-                return;
-            };
+        let coupled_inductors = &mut self.store.coupled_inductors;
+        let count = coupled_inductors.inductor1.len();
+        (0..count).for_each(|device| {
+            let name1 = &coupled_inductors.inductor1[device];
+            let name2 = &coupled_inductors.inductor2[device];
             let voltages = (
-                coupled_values.get(&coupled.inductor1()).map(|x| x.1),
-                coupled_values.get(&coupled.inductor2()).map(|x| x.1),
+                coupled_values.get(name1).map(|x| x.1),
+                coupled_values.get(name2).map(|x| x.1),
             );
             let currents = (
-                coupled_values.get(&coupled.inductor1()).map(|x| x.0),
-                coupled_values.get(&coupled.inductor2()).map(|x| x.0),
+                coupled_values.get(name1).map(|x| x.0),
+                coupled_values.get(name2).map(|x| x.0),
             );
             if let (Some(v1), Some(v2)) = voltages {
-                coupled.update_previous_voltages(v1, v2);
+                coupled_inductors.update_state_voltages(device, v1, v2);
             }
             if let (Some(i1), Some(i2)) = currents {
-                coupled.update_previous_currents(i1, i2);
+                coupled_inductors.update_state_currents(device, i1, i2);
             }
         });
     }
@@ -822,20 +812,6 @@ impl<SO: Solver> Debug for Simulator<SO> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Simulator").finish()
     }
-}
-
-/// Resolves model parameters for every element of the listed variants.
-///
-/// Collapses the repeated `iter_mut → filter_map → resolve_model` pattern in
-/// [`Simulator::try_from`] to one variant list.
-macro_rules! resolve_models {
-    ($elements:expr, $models:expr, $( $variant:ident ),+ $(,)?) => {
-        $(
-            $elements.iter_mut()
-                .filter_map(|e| match e { Element::$variant(bundle) => Some(bundle), _ => None })
-                .for_each(|bundle| bundle.resolve_model($models));
-        )+
-    };
 }
 
 impl<SO: Solver> TryFrom<PreparedSimulation> for Simulator<SO> {
@@ -851,60 +827,58 @@ impl<SO: Solver> TryFrom<PreparedSimulation> for Simulator<SO> {
         let Simulation {
             commands,
             options,
-            mut elements,
             variables,
             models,
+            mut store,
             ..
         } = sim.into_inner();
 
         let settings: SimulationOptions = options.into();
 
-        // Resolve model parameters for devices with models
-        resolve_models!(elements, &models, Diode, Bjt0, Jfet0, Mos0, Sw, Csw);
-        // Temperature-dependent model preparation (one-shot, before solving).
-        elements
-            .iter_mut()
-            .for_each(|element| element.apply_temperature(settings.temp));
+        // The store comes from the producing frontend (Phase 2 producer
+        // migration): the frontends built it as they parsed, and the
+        // preparation setup resolved the coupled inductors and the switch
+        // control branches into it. Slice 4 deleted the element vector -
+        // the store is the only device representation from here on.
 
-        // Resolve the capability kind of every model once, after parameters
-        // and temperature are final. Incoherent classifications are rejected
-        // here, before any simulation runs.
-        let model_kinds = Self::resolve_model_kinds(&elements)?;
+        // Resolve model parameters for devices with models, then the
+        // temperature-dependent model preparation (one-shot, before solving).
+        store.resolve_models(&models);
+        store.apply_temperature(settings.temp);
 
         let backend = SO::new(variables.len())?;
 
-        // Collect the sparsity pattern once from the element topology and
-        // initialize the solver. The typestate guarantees this happens exactly
-        // once before any numerical solve.
+        // Collect the sparsity pattern once from the store's per-family node
+        // data (slice 3b) - the store-side replacement for the AoS
+        // `get_stamp_indices` walk. The typestate guarantees this happens
+        // exactly once before any numerical solve.
         // Every diagonal is structurally present: the Newton damping stamps a
         // shift on all of them (including branch-current rows, which no
         // element declares), and pattern-based solvers drop unknown entries.
-        let a_mat: Vec<(usize, usize)> = elements
-            .iter()
-            .filter_map(|ele| ele.get_stamp_indices())
-            .flatten()
-            .chain((0..variables.len()).map(|idx| (idx, idx)))
-            .collect();
-        let cplx_a_mat: Vec<(usize, usize)> = elements
-            .iter()
-            .filter_map(|ele| ele.get_cplx_stamp_indices())
-            .flatten()
-            .collect();
+        let mut a_mat = Vec::new();
+        let mut cplx_a_mat = Vec::new();
+        store.stamp_patterns(&mut a_mat, &mut cplx_a_mat);
+        (0..variables.len()).for_each(|idx| a_mat.push((idx, idx)));
         let solver = SolverState::new(backend).with_pattern(a_mat, cplx_a_mat)?;
         let vars_len = variables.len();
 
         Ok(Self {
-            elements,
-            model_kinds,
+            store,
             commands,
             settings,
             solver,
             vars: variables,
             floating_scratch: std::cell::RefCell::new(vec![true; vars_len]),
+            triplet_scratch: std::cell::RefCell::new(Vec::new()),
+            pair_scratch: std::cell::RefCell::new(Vec::new()),
         })
     }
 }
 
+/// Test-only: the store's `vsources.index_of_name` backs the DC sweep's
+/// source lookup; this element-dispatch twin stays a characterization
+/// target until slice 4 deletes the element vector.
+#[cfg(test)]
 fn is_vsource_with_name(element: &Element, srcnam: &Arc<str>) -> bool {
     if let Element::VSource(vs) = element {
         vs.name() == *srcnam
@@ -913,101 +887,15 @@ fn is_vsource_with_name(element: &Element, srcnam: &Arc<str>) -> bool {
     }
 }
 
+/// Test-only: the DC sweep's restore reads moved to the store
+/// (`VSourceFamily::value`); this bundle reader stays for its unit test
+/// until the element vector is deleted in slice 4.
+#[cfg(test)]
 const fn get_vsource_value(element: &mut Element) -> Option<Numeric> {
     if let Element::VSource(vs) = element {
         Some(vs.value())
     } else {
         None
-    }
-}
-
-/// Small-signal parameters extracted from nonlinear devices
-/// Uses index-based lookup instead of string-keyed HashMap for better performance.
-/// The index corresponds to the element's position in the simulator's elements vector.
-pub struct SmallSignalParams {
-    pub(crate) diode_g: Vec<Numeric>,
-    pub(crate) diode_c: Vec<Numeric>, // Junction + diffusion capacitance
-    pub(crate) bjt_params: Vec<BJTACParams>,
-    pub(crate) mos_params: Vec<MOSFETACParams>,
-    pub(crate) jfet_params: Vec<JFETACParams>,
-    /// OP conductance per switch (Sw/Csw), `None` where not extracted.
-    pub(crate) switch_g: Vec<Option<Numeric>>,
-}
-
-impl SmallSignalParams {
-    pub(crate) const fn new() -> Self {
-        Self {
-            diode_g: Vec::new(),
-            diode_c: Vec::new(),
-            bjt_params: Vec::new(),
-            mos_params: Vec::new(),
-            jfet_params: Vec::new(),
-            switch_g: Vec::new(),
-        }
-    }
-
-    /// Get diode conductance by index
-    pub(crate) fn get_diode_g(&self, idx: usize) -> Numeric {
-        self.diode_g.get(idx).copied().unwrap_or(0.0)
-    }
-
-    /// Get diode capacitance by index
-    pub(crate) fn get_diode_c(&self, idx: usize) -> Numeric {
-        self.diode_c.get(idx).copied().unwrap_or(0.0)
-    }
-
-    /// Get BJT AC parameters by index
-    pub(crate) fn get_bjt_params(&self, idx: usize) -> Option<&BJTACParams> {
-        self.bjt_params.get(idx)
-    }
-
-    /// Get MOSFET AC parameters by index
-    pub(crate) fn get_mos_params(&self, idx: usize) -> Option<&MOSFETACParams> {
-        self.mos_params.get(idx)
-    }
-
-    /// Get JFET AC parameters by index
-    pub(crate) fn get_jfet_params(&self, idx: usize) -> Option<&JFETACParams> {
-        self.jfet_params.get(idx)
-    }
-
-    /// Get the OP conductance of a switch by index
-    pub(crate) fn get_switch_g(&self, idx: usize) -> Option<Numeric> {
-        self.switch_g.get(idx).copied().flatten()
-    }
-
-    /// Extend vectors to accommodate a new element at the given index
-    pub(crate) fn extend_to_capacity(&mut self, idx: usize) {
-        let diode_g_len = self.diode_g.len();
-        if idx >= diode_g_len {
-            self.diode_g.resize(idx + 1, 0.0);
-        }
-        let diode_c_len = self.diode_c.len();
-        if idx >= diode_c_len {
-            self.diode_c.resize(idx + 1, 0.0);
-        }
-        let bjt_len = self.bjt_params.len();
-        if idx >= bjt_len {
-            self.bjt_params.resize(idx + 1, BJTACParams::default());
-        }
-        let mos_len = self.mos_params.len();
-        if idx >= mos_len {
-            self.mos_params.resize(idx + 1, MOSFETACParams::default());
-        }
-        let jfet_len = self.jfet_params.len();
-        if idx >= jfet_len {
-            self.jfet_params.resize(idx + 1, JFETACParams::default());
-        }
-        let switch_len = self.switch_g.len();
-        if idx >= switch_len {
-            self.switch_g.resize(idx + 1, None);
-        }
-    }
-}
-
-impl Default for SmallSignalParams {
-    fn default() -> Self {
-        Self::new()
     }
 }
 

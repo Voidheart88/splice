@@ -183,10 +183,37 @@ impl SelectFrontend {
 pub struct Simulation {
     pub commands: Vec<SimulationCommand>,
     pub options: Vec<SimulationOption>,
-    pub elements: Vec<Element>,
+    /// The element store - the SoA interchange format the frontends build
+    /// as they parse and the Simulator consumes (slice 4: the only device
+    /// representation; the `Vec<Element>` field is gone).
+    pub store: Elements,
     pub variables: Vec<Variable>,
     pub subcircuits: Vec<SubCircuit>,
     pub models: HashMap<String, ModelParams>,
+}
+
+impl Simulation {
+    /// Assembles a simulation from the frontend's parsed data. The store
+    /// arrives built: every frontend pushes its elements as it parses them
+    /// (the producer side of the AoS -> SoA migration, goal plan:
+    /// `docs/notes/aos-soa-goal-plan-2026-12-27.md`).
+    pub const fn new(
+        commands: Vec<SimulationCommand>,
+        options: Vec<SimulationOption>,
+        store: Elements,
+        variables: Vec<Variable>,
+        subcircuits: Vec<SubCircuit>,
+        models: HashMap<String, ModelParams>,
+    ) -> Self {
+        Self {
+            commands,
+            options,
+            store,
+            variables,
+            subcircuits,
+            models,
+        }
+    }
 }
 
 /// The Frontend trait defines the interface between the choosen frontend

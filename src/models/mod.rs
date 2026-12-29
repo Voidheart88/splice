@@ -138,6 +138,8 @@ pub mod mosfet;
 pub mod pairs;
 pub mod resistor;
 pub mod spice_utils;
+mod store;
+pub use store::{Elements, NodeRef};
 pub mod summer;
 pub mod switch;
 pub mod terminal_utils;
@@ -390,6 +392,7 @@ pub fn pnjlim(v_new: Numeric, v_old: Numeric, vt: Numeric, is: Numeric) -> Numer
     }
 }
 
+#[cfg(test)]
 fn triples_to_16<T: Copy + Default, const N: usize>(t: Triples<T, N>) -> Triples<T, 16> {
     // Only convert the valid entries: `data()` exposes the full fixed
     // capacity, whose unfilled slots default to (0, 0, T::default()) and
@@ -398,6 +401,7 @@ fn triples_to_16<T: Copy + Default, const N: usize>(t: Triples<T, N>) -> Triples
     Triples::new(d)
 }
 
+#[cfg(test)]
 fn pairs2_to_4<T: Copy + Default>(p: Pairs<T, 2>) -> Pairs<T, 4> {
     let d = p.as_slice();
     match d {
@@ -411,6 +415,9 @@ fn pairs2_to_4<T: Copy + Default>(p: Pairs<T, 2>) -> Pairs<T, 4> {
 ///
 /// Only the valid entries are converted: padding the fixed-capacity array
 /// with `(0, 0)` defaults would inject phantom stamps at `(0, 0)`.
+/// Test-only: the AC migration (slice 2) moved the production stamp path
+/// into the store.
+#[cfg(test)]
 fn numeric_triples_to_complex<const N: usize>(
     t: &Triples<Numeric, N>,
 ) -> Triples<ComplexNumeric, 16> {
@@ -470,6 +477,7 @@ macro_rules! element_dispatch {
 /// Fixed-capacity, so stamping never allocates in the Newton hot loop.
 /// Both parts come from a single model evaluation, so work shared between the
 /// Jacobian and the companion currents is done only once.
+#[cfg(test)]
 #[derive(Debug, Clone, PartialEq)]
 pub struct Stamps {
     triples: Triples<Numeric, MAX_STAMP_TRIPLES>,
@@ -477,10 +485,13 @@ pub struct Stamps {
 }
 
 /// Maximum matrix entries one element stamps (MOSFET nonlinear stamps).
+#[cfg(test)]
 const MAX_STAMP_TRIPLES: usize = 48;
 /// Maximum right-hand-side entries one element stamps.
+#[cfg(test)]
 const MAX_STAMP_PAIRS: usize = 16;
 
+#[cfg(test)]
 impl Stamps {
     /// Build stamps from fixed-size model contributions.
     fn new<const TN: usize, const PN: usize>(
@@ -490,17 +501,6 @@ impl Stamps {
             triples: Triples::new(triples.as_slice()),
             pairs: Pairs::new(pairs.as_slice()),
         }
-    }
-
-    /// Combine optional fixed-size parts; `None` when both are absent.
-    fn from_parts<const TN: usize, const PN: usize>(
-        triples: Option<Triples<Numeric, TN>>,
-        pairs: Option<Pairs<Numeric, PN>>,
-    ) -> Option<Self> {
-        (triples.is_some() || pairs.is_some()).then(|| Self {
-            triples: triples.map_or_else(|| Triples::new(&[]), |t| Triples::new(t.as_slice())),
-            pairs: pairs.map_or_else(|| Pairs::new(&[]), |p| Pairs::new(p.as_slice())),
-        })
     }
 
     /// Matrix entries.
@@ -516,6 +516,10 @@ impl Stamps {
 
 impl Element {
     /// Returns the constant triples of the element, if applicable.
+    ///
+    /// Test-only: the production constant stamps come from the store families
+    /// (slice 3b deleted the `Vec<Element>` walk that used this).
+    #[cfg(test)]
     pub(crate) fn get_constant_triples(&self) -> Option<Triples<Numeric, 16>> {
         match self {
             Self::VSourceSin(ele) => Some(triples_to_16(ele.triples())),
@@ -534,11 +538,14 @@ impl Element {
     }
 
     /// Returns the constant pairs of the element, if applicable.
+    ///
+    /// Test-only: the production constant pairs come from the store families
+    /// (slice 3b deleted the `Vec<Element>` walk). Time-dependent sources
+    /// provide their DC/initial value through the time-variant path
+    /// (`time = None`); stamping it here too would count it twice.
+    #[cfg(test)]
     pub(crate) fn get_constant_pairs(&self) -> Option<Pairs<Numeric, 2>> {
         match self {
-            // Time-dependent sources provide their DC/initial value through
-            // the time-variant path (`time = None`); stamping it here too
-            // would count it twice in the operating point.
             Self::VSource(ele) => Some(ele.pairs()),
             Self::ISource(ele) => Some(ele.pairs()),
             _ => None,
@@ -546,6 +553,11 @@ impl Element {
     }
 
     /// Returns the time variant triples of the element, if applicable.
+    ///
+    /// Test-only: the production reactive stamps come from the store families
+    /// (slice 3b deleted the `Vec<Element>` walk). The coherence test still
+    /// exercises this dispatch.
+    #[cfg(test)]
     pub(crate) fn get_time_variant_triples(
         &self,
         coeffs: &CompanionCoeffs,
@@ -560,6 +572,9 @@ impl Element {
     }
 
     /// Returns the time variant pairs of the element, if applicable.
+    ///
+    /// Test-only: see [`Self::get_time_variant_triples`].
+    #[cfg(test)]
     pub(crate) fn get_time_variant_pairs(
         &self,
         time: Option<&Numeric>,
@@ -579,23 +594,6 @@ impl Element {
         }
     }
 
-    /// Returns the constant stamp contributions, evaluated once.
-    pub(crate) fn get_constant_stamps(&self) -> Option<Stamps> {
-        Stamps::from_parts(self.get_constant_triples(), self.get_constant_pairs())
-    }
-
-    /// Returns the time-variant stamp contributions, evaluated once.
-    pub(crate) fn get_time_variant_stamps(
-        &self,
-        time: Option<&Numeric>,
-        coeffs: &CompanionCoeffs,
-    ) -> Option<Stamps> {
-        Stamps::from_parts(
-            self.get_time_variant_triples(coeffs),
-            self.get_time_variant_pairs(time, coeffs),
-        )
-    }
-
     /// Returns the nonlinear stamp contributions, evaluated once.
     ///
     /// This is the Newton hot path: models that share work between the
@@ -606,6 +604,11 @@ impl Element {
     /// `coeffs` is the companion context of the analysis: the DC coefficients
     /// in the operating point, the timestep's in transient - models decide
     /// from it which reactive-looking parts they may contribute.
+    ///
+    /// Test-only: the production Newton hot path stamps from the store
+    /// families (slice 3b deleted the `Vec<Element>` walk); this dispatch
+    /// backs the allocation + coherence tests.
+    #[cfg(test)]
     pub(crate) fn get_nonlinear_stamps(
         &self,
         x_vec: &[Numeric],
@@ -653,17 +656,12 @@ impl Element {
             .map(|stamps| stamps.pairs().to_vec())
     }
 
-    /// Applies temperature-dependent model preparation (one-shot, in setup).
-    ///
-    /// Models that scale parameters by temperature implement this; others
-    /// are temperature-independent for now.
-    pub(crate) fn apply_temperature(&mut self, temp: Numeric) {
-        if let Self::Diode(ele) = self {
-            ele.apply_temperature(temp);
-        }
-    }
-
     /// Checks if the element is nonlinear.
+    ///
+    /// Test-only: the production `has_nonlinear_elements` check moved to the
+    /// store's per-family `has_nonlinear` (slice 3); this predicate stays for
+    /// its characterization tests until the element vector is deleted.
+    #[cfg(test)]
     pub(crate) const fn is_nonlinear(&self) -> bool {
         matches!(
             self,
@@ -681,7 +679,11 @@ impl Element {
     ///
     /// These are assembled once per sweep; only reactive elements
     /// ([`ModelKind::is_reactive`]) contribute frequency-dependent stamps on
-    /// top of them.
+    /// top of them. Test-only: the AC migration (slice 2) moved the
+    /// production stamp path into the store; this element dispatch is the
+    /// dual-write pin's oracle and is deleted with the element vector in
+    /// slice 4.
+    #[cfg(test)]
     pub(crate) fn get_ac_constant_triples(&self) -> Option<Triples<ComplexNumeric, 16>> {
         match self {
             Self::Diode(diode) => {
@@ -722,36 +724,6 @@ impl Element {
         }
     }
 
-    /// Returns the frequency-dependent AC triples of one sweep point.
-    pub(crate) fn get_ac_reactive_triples(
-        &self,
-        freq: Numeric,
-    ) -> Option<Triples<ComplexNumeric, 16>> {
-        match self {
-            Self::Capacitor(cap) => Some(triples_to_16(cap.ac_triples(freq))),
-            Self::Inductor(ind) => Some(triples_to_16(ind.ac_triples(freq))),
-            Self::CoupledInductors(coupled) => Some(coupled.get_ac_triples(freq)),
-            Self::Integrator(ele) => Some(triples_to_16(ele.ac_triples(freq))),
-            Self::Diode(diode) => Some(triples_to_16(diode.ac_susceptance_triples(freq))),
-            Self::Jfet0(jfet) => Some(jfet.ac_reactive_triples(freq)),
-            Self::Mos0(mos) => Some(mos.ac_reactive_triples(freq)),
-            Self::Bjt0(bjt) => Some(bjt.ac_reactive_triples(freq)),
-            _ => None,
-        }
-    }
-
-    /// Returns the AC pairs of the element, if applicable.
-    pub(crate) fn get_ac_pairs(&self) -> Option<Pairs<ComplexNumeric, 2>> {
-        match self {
-            Self::VSource(ele) => Some(ele.ac_pairs()),
-            Self::VSourceSin(ele) => Some(ele.ac_pairs()),
-            Self::VSourceStep(ele) => Some(ele.ac_pairs()),
-            Self::VSourcePulse(ele) => Some(ele.ac_pairs()),
-            Self::ISourceSin(ele) => Some(ele.ac_pairs()),
-            _ => None,
-        }
-    }
-
     /// Returns the name of the element.
     pub(crate) fn name(&self) -> Arc<str> {
         element_dispatch!(
@@ -768,8 +740,11 @@ impl Element {
 
     /// Returns the `(row, col)` positions the element stamps into matrix A.
     ///
-    /// These are the structural positions only (no values): pattern-based
-    /// solvers initialize their sparsity structure exclusively from them.
+    /// These are the structural positions only (no values). Test-only: the
+    /// production sparsity pattern moved to the store's `stamp_patterns`
+    /// (slice 3b); this AoS dispatch is the equivalence test's oracle and the
+    /// pattern-completeness characterization, deleted with the element vector.
+    #[cfg(test)]
     pub(crate) fn get_stamp_indices(&self) -> Option<Vec<(usize, usize)>> {
         fn to_vec<const N: usize>(idx: StampIndices<N>) -> Vec<(usize, usize)> {
             idx.as_slice().to_vec()
@@ -796,6 +771,9 @@ impl Element {
     /// after small-signal linearization their AC admittance stamps land on
     /// the same terminal positions as the real stamps - so they declare
     /// their `stamp_indices` here. Bjt1 has no AC path and stays excluded.
+    ///
+    /// Test-only: see [`Self::get_stamp_indices`].
+    #[cfg(test)]
     pub(crate) fn get_cplx_stamp_indices(&self) -> Option<Vec<(usize, usize)>> {
         fn to_vec<const N: usize>(idx: StampIndices<N>) -> Vec<(usize, usize)> {
             idx.as_slice().to_vec()
@@ -981,6 +959,13 @@ fn api_node(name: &str) -> Option<Variable> {
 /// Type alias for inductor map to reduce type complexity
 type InductorMap = HashMap<Arc<str>, (Option<usize>, Option<usize>, Numeric)>;
 
+/// The mutual inductance of a coupled inductor pair: `M = k * sqrt(L1 * L2)`.
+/// Shared by the bundle and the store setup paths so both compute the same
+/// value.
+pub fn mutual_inductance(coupling_factor: Numeric, l1: Numeric, l2: Numeric) -> Numeric {
+    coupling_factor * (l1 * l2).sqrt()
+}
+
 /// Helper function to validate and setup a single coupled inductor.
 /// Returns the owned inductor names on success.
 fn validate_and_setup_coupled_inductor(
@@ -992,18 +977,57 @@ fn validate_and_setup_coupled_inductor(
     let inductor1_name = coupled.inductor1();
     let inductor2_name = coupled.inductor2();
 
+    let ([node0_idx1, node1_idx1, node0_idx2, node1_idx2], [l1, l2]) = resolve_coupled_inductor(
+        &coupled_name,
+        &inductor1_name,
+        &inductor2_name,
+        coupled.coupling_factor(),
+        inductor_map,
+        errors,
+    )?;
+
+    // Set node indices and compute mutual inductance if both inductors are valid.
+    coupled.set_node_indices(node0_idx1, node1_idx1, node0_idx2, node1_idx2);
+    coupled.calculate_mutual_inductance(l1, l2);
+    Some((inductor1_name, inductor2_name))
+}
+
+/// The inductor map of the coupled-inductor resolution, generic over the
+/// node representation (the bundle path uses `usize` indices, the store
+/// path uses the 32-bit node references).
+type NodeInductorMap<Node> = HashMap<Arc<str>, (Option<Node>, Option<Node>, Numeric)>;
+
+/// Resolve one coupled inductor against the inductor map: validate the
+/// coupling factor, the referenced inductors and their node connections,
+/// and return the four node indices plus the two inductances on success
+/// (`None`, with every failure recorded, otherwise). Node-agnostic - the
+/// bundle setup passes `usize` indices, the store setup passes the 32-bit
+/// node references - so both paths share one validation sequence and
+/// cannot diverge.
+pub fn resolve_coupled_inductor<Node: Copy>(
+    coupled_name: &Arc<str>,
+    inductor1_name: &Arc<str>,
+    inductor2_name: &Arc<str>,
+    coupling_factor: Numeric,
+    inductor_map: &NodeInductorMap<Node>,
+    errors: &mut Vec<String>,
+) -> Option<([Option<Node>; 4], [Numeric; 2])> {
     // Validate coupling factor
-    validate_coupling_factor(coupled, &coupled_name, errors);
+    if coupling_factor <= Numeric::zero() || coupling_factor >= Numeric::one() {
+        errors.push(format!(
+            "Coupled inductors '{coupled_name}': Invalid coupling factor {coupling_factor}. Must be 0 < k < 1"
+        ));
+    }
 
     // Check if referenced inductors exist
-    let Some(&(node0_idx1, node1_idx1, l1)) = inductor_map.get(&inductor1_name) else {
+    let Some(&(node0_idx1, node1_idx1, l1)) = inductor_map.get(inductor1_name) else {
         errors.push(format!(
             "Coupled inductors '{coupled_name}': Referenced inductor '{inductor1_name}' not found"
         ));
         return None;
     };
 
-    let Some(&(node0_idx2, node1_idx2, l2)) = inductor_map.get(&inductor2_name) else {
+    let Some(&(node0_idx2, node1_idx2, l2)) = inductor_map.get(inductor2_name) else {
         errors.push(format!(
             "Coupled inductors '{coupled_name}': Referenced inductor '{inductor2_name}' not found"
         ));
@@ -1019,53 +1043,25 @@ fn validate_and_setup_coupled_inductor(
     };
 
     // Validate that inductors have proper node connections
-    validate_inductor_connections(
-        &coupled_name,
-        &inductor1_name,
-        node0_idx1,
-        node1_idx1,
-        errors,
-    );
+    validate_inductor_connections(coupled_name, inductor1_name, node0_idx1, node1_idx1, errors);
 
-    validate_inductor_connections(
-        &coupled_name,
-        &inductor2_name,
-        node0_idx2,
-        node1_idx2,
-        errors,
-    );
+    validate_inductor_connections(coupled_name, inductor2_name, node0_idx2, node1_idx2, errors);
 
-    // Set node indices and compute mutual inductance if both inductors are valid.
+    // Only fully connected inductors resolve.
     if has_valid_connections(node0_idx1, node1_idx1)
         && has_valid_connections(node0_idx2, node1_idx2)
     {
-        coupled.set_node_indices(node0_idx1, node1_idx1, node0_idx2, node1_idx2);
-        coupled.calculate_mutual_inductance(l1, l2);
-        return Some((inductor1_name, inductor2_name));
+        return Some(([node0_idx1, node1_idx1, node0_idx2, node1_idx2], [l1, l2]));
     }
     None
 }
 
-/// Validate coupling factor is within valid range (0 < k < 1)
-fn validate_coupling_factor(
-    coupled: &CoupledInductorsBundle,
-    coupled_name: &Arc<str>,
-    errors: &mut Vec<String>,
-) {
-    let coupling_factor = coupled.coupling_factor();
-    if coupling_factor <= Numeric::zero() || coupling_factor >= Numeric::one() {
-        errors.push(format!(
-            "Coupled inductors '{coupled_name}': Invalid coupling factor {coupling_factor}. Must be 0 < k < 1"
-        ));
-    }
-}
-
 /// Validate that an inductor has at least one node connection
-fn validate_inductor_connections(
+fn validate_inductor_connections<Node>(
     coupled_name: &Arc<str>,
     inductor_name: &Arc<str>,
-    node0_idx: Option<usize>,
-    node1_idx: Option<usize>,
+    node0_idx: Option<Node>,
+    node1_idx: Option<Node>,
     errors: &mut Vec<String>,
 ) {
     if node0_idx.is_none() && node1_idx.is_none() {
@@ -1076,7 +1072,7 @@ fn validate_inductor_connections(
 }
 
 /// Check if an inductor has valid connections (at least one node)
-const fn has_valid_connections(node0_idx: Option<usize>, node1_idx: Option<usize>) -> bool {
+fn has_valid_connections<Node>(node0_idx: Option<Node>, node1_idx: Option<Node>) -> bool {
     node0_idx.is_some() || node1_idx.is_some()
 }
 

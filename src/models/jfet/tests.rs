@@ -621,17 +621,12 @@ fn test_jfet_terminal_indices() {
 /// Tags: [regression,frontend,boundary]
 #[test]
 fn test_jfet_spice_model_name_is_kept() {
-    use crate::models::Element;
     let simulation = crate::frontends::create_simulation_from_spice(
         "J1 1 2 3 JMOD\n.model JMOD NJF (beta=1e-3)\n.op\n",
     )
     .expect("parse");
-    let model_name = simulation
-        .elements
-        .iter()
-        .find_map(|element| match element {
-            Element::Jfet0(jfet) => Some(jfet.model_name.clone()),
-            _ => None,
-        });
-    assert_eq!(model_name, Some(Some(Arc::from("JMOD"))));
+    assert_eq!(
+        simulation.store.jfets.model_names,
+        vec![Some(Arc::from("JMOD"))]
+    );
 }

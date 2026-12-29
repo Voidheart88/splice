@@ -5,8 +5,8 @@
 pub mod serde;
 pub mod spice;
 
-mod constant;
-mod reactive;
+pub mod constant;
+pub mod reactive;
 
 use super::*;
 use std::sync::Arc;
@@ -94,6 +94,41 @@ impl VSourcePulseBundle {
     /// Returns the AC value for small-signal analysis.
     pub const fn ac_value(&self) -> Option<Numeric> {
         self.ac_value
+    }
+
+    /// The value before the pulse.
+    pub const fn initial_value(&self) -> Numeric {
+        self.initial_value
+    }
+
+    /// The value during the pulse top.
+    pub const fn pulsed_value(&self) -> Numeric {
+        self.pulsed_value
+    }
+
+    /// The pulse start delay.
+    pub const fn delay_time(&self) -> Numeric {
+        self.delay_time
+    }
+
+    /// The rise time.
+    pub const fn rise_time(&self) -> Numeric {
+        self.rise_time
+    }
+
+    /// The fall time.
+    pub const fn fall_time(&self) -> Numeric {
+        self.fall_time
+    }
+
+    /// The pulse width.
+    pub const fn pulse_width(&self) -> Numeric {
+        self.pulse_width
+    }
+
+    /// The pulse period (zero = single pulse).
+    pub const fn period(&self) -> Numeric {
+        self.period
     }
 }
 

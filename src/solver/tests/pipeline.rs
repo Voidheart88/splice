@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use crate::frontends::Simulation;
-use crate::models::{Unit, Variable};
+use crate::models::{Elements, Unit, Variable};
 use crate::sim::PreparedSimulation;
 use crate::sim::commands::SimulationCommand;
 use crate::sim::simulation_result::{Sim, SimulationResults, VariableTable};
@@ -12,14 +12,14 @@ use crate::solver::pipeline::{SolverInput, SolverOutput};
 
 /// Build a minimal simulation with one variable.
 fn one_variable_simulation(commands: Vec<SimulationCommand>) -> Simulation {
-    Simulation {
-        subcircuits: vec![],
-        elements: vec![],
-        variables: vec![Variable::new(Arc::from("V1"), Unit::Volt, 0)],
+    Simulation::new(
         commands,
-        options: vec![],
-        models: HashMap::new(),
-    }
+        vec![],
+        Elements::default(),
+        vec![Variable::new(Arc::from("V1"), Unit::Volt, 0)],
+        vec![],
+        HashMap::new(),
+    )
 }
 
 /// SolverInput Creation Test

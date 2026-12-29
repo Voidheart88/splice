@@ -6,8 +6,8 @@
 pub mod serde;
 pub mod spice;
 
-mod constant;
-mod reactive;
+pub mod constant;
+pub mod reactive;
 
 use super::*;
 use std::sync::Arc;
@@ -58,6 +58,11 @@ impl VSourceStepBundle {
         self.name.clone()
     }
 
+    /// Returns the AC excitation value, if specified.
+    pub const fn ac_value(&self) -> Option<Numeric> {
+        self.ac_value
+    }
+
     /// Returns the index of the branch.
     pub const fn branch_idx(&self) -> usize {
         self.branch.idx()
@@ -77,6 +82,21 @@ impl VSourceStepBundle {
     pub const fn set_voltage(&mut self, voltage: Numeric) {
         self.initial_value = voltage;
         self.final_value = voltage;
+    }
+
+    /// The value before the step.
+    pub const fn initial_value(&self) -> Numeric {
+        self.initial_value
+    }
+
+    /// The value from `step_time` on.
+    pub const fn final_value(&self) -> Numeric {
+        self.final_value
+    }
+
+    /// The time of the step.
+    pub const fn step_time(&self) -> Numeric {
+        self.step_time
     }
 }
 

@@ -5,6 +5,7 @@
 //! [`super::reactive`].
 
 use super::VSourcePulseBundle;
+use crate::models::terminal_utils::vsource_branch_triples;
 use crate::models::*;
 use crate::spot::*;
 use num::{One, Zero};
@@ -12,36 +13,11 @@ use num::{One, Zero};
 impl VSourcePulseBundle {
     /// Returns the triples representing matrix A.
     pub fn triples(&self) -> Triples<Numeric, 4> {
-        let branch_idx = self.branch.idx();
-        let node0_idx = self.node0.as_ref().map(|v| v.idx());
-        let node1_idx = self.node1.as_ref().map(|v| v.idx());
-
-        // Handle different connection cases using early returns
-        if let (None, Some(node1_idx)) = (node0_idx, node1_idx) {
-            // SPICE: V(n+,n-) = V(node1,0) = V(node1) = value
-            return Triples::new(&[
-                (branch_idx, node1_idx, Numeric::one()),
-                (node1_idx, branch_idx, Numeric::one()),
-            ]);
-        }
-        if let (Some(node0_idx), None) = (node0_idx, node1_idx) {
-            // SPICE: V(n+,n-) = V(node0,0) = V(node0) = value
-            return Triples::new(&[
-                (branch_idx, node0_idx, Numeric::one()),
-                (node0_idx, branch_idx, Numeric::one()),
-            ]);
-        }
-        if let (Some(node0_idx), Some(node1_idx)) = (node0_idx, node1_idx) {
-            // Voltage source connected between two nodes
-            return Triples::new(&[
-                (branch_idx, node0_idx, Numeric::one()),
-                (node0_idx, branch_idx, Numeric::one()),
-                (branch_idx, node1_idx, -Numeric::one()),
-                (node1_idx, branch_idx, -Numeric::one()),
-            ]);
-        }
-        // This should not happen as voltage sources must have at least one connection
-        Triples::new(&[])
+        vsource_branch_triples(
+            self.branch.idx(),
+            self.node0.as_ref().map(|v| v.idx()),
+            self.node1.as_ref().map(|v| v.idx()),
+        )
     }
 
     /// Returns the triples indices.

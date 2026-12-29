@@ -11,7 +11,7 @@
 //! with a narrow audience stays an explicit import in its consumer.
 
 pub use crate::frontends::Simulation;
-pub use crate::models::{Element, Unit, Variable};
+pub use crate::models::{Unit, Variable};
 pub use crate::sim::commands::{AcSweep, SimulationCommand};
 pub use crate::sim::options::{IntegrationMethodEnum, SimulationOption};
 pub use crate::sim::preparation::PreparedSimulation;

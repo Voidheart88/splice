@@ -31,7 +31,7 @@ fn assert_same_simulation(expected: &Simulation, actual: &Simulation, label: &st
     assert_eq!(expected.commands, actual.commands, "{label}: commands");
     assert_eq!(expected.options, actual.options, "{label}: options");
     assert_eq!(expected.variables, actual.variables, "{label}: variables");
-    assert_eq!(expected.elements, actual.elements, "{label}: elements");
+    assert_eq!(expected.store, actual.store, "{label}: elements");
     assert_eq!(
         expected.subcircuits.len(),
         actual.subcircuits.len(),
@@ -298,15 +298,7 @@ fn current_source_waveforms_accept_parenthesized_forms() {
 #[test]
 fn leading_dot_values_parse() {
     let simulation = parse_at("V1 1 0 .5\nR1 1 0 .1k\n.op\n", "");
-    let resistor = simulation
-        .elements
-        .iter()
-        .find_map(|element| match element {
-            crate::models::Element::Resistor(resistor) => Some(resistor),
-            _ => None,
-        })
-        .expect("resistor element");
-    assert_eq!(resistor.value(), 100.0);
+    assert_eq!(simulation.store.resistors.values[0], 100.0);
     assert!(parse_spice_value(".5").is_some_and(|value| value == 0.5));
 }
 
@@ -341,14 +333,22 @@ V1 2 gnd 5
     );
     // All four ground connections resolved to no node (ground): the
     // resistor on the gnd side carries no node index for that terminal.
-    let grounded = simulation.elements.iter().all(|element| match element {
-        crate::models::Element::Resistor(resistor) => {
-            resistor.node0_idx().is_none() || resistor.node1_idx().is_none()
-        }
-        crate::models::Element::VSource(_) => true,
-        _ => false,
-    });
-    assert!(grounded, "every gnd terminal must be ground");
+    // The deck holds only the three resistors and the source - every
+    // element is accounted for by the two families.
+    assert_eq!(
+        simulation.store.len(),
+        simulation.store.resistors.names.len() + simulation.store.vsources.names.len(),
+        "only resistors and the source may exist"
+    );
+    assert!(
+        simulation
+            .store
+            .resistors
+            .nodes
+            .iter()
+            .all(|nodes| nodes[0].is_none() || nodes[1].is_none()),
+        "every gnd terminal must be ground"
+    );
     let results = crate::sim::simulation_result::SimulationResults::try_from(simulation);
     assert!(results.is_ok(), "the gnd deck must solve: {results:?}");
 }

@@ -33,6 +33,7 @@ use super::{
     VCCSBundle, VCVSBundle, Variable, get_variable,
 };
 use super::{Frontend, FrontendError, Simulation, validate_unique_elements};
+use crate::models::Elements;
 use crate::models::VSourceBundle;
 use crate::models::spice_utils::parse_spice_value;
 use crate::models::vsource_pulse::VSourcePulseBundle;
@@ -122,7 +123,9 @@ pub struct ModelParams {
 struct SpiceState {
     commands: Vec<SimulationCommand>,
     options: Vec<SimulationOption>,
-    elements: Vec<Element>,
+    /// The element store the parser builds as it goes (slice 4: the parse
+    /// no longer accumulates a `Vec<Element>`).
+    store: Elements,
     variables: Vec<Variable>,
     var_map: HashMap<Arc<str>, usize>,
     subcircuits: Vec<SubCircuit>,
@@ -139,14 +142,14 @@ const SUBCKT_ELEMENT_TYPES: [&str; 13] = [
 
 impl SpiceState {
     fn into_simulation(self) -> Simulation {
-        Simulation {
-            commands: self.commands,
-            options: self.options,
-            elements: self.elements,
-            variables: self.variables,
-            subcircuits: self.subcircuits,
-            models: self.models,
-        }
+        Simulation::new(
+            self.commands,
+            self.options,
+            self.store,
+            self.variables,
+            self.subcircuits,
+            self.models,
+        )
     }
 }
 
@@ -185,7 +188,7 @@ impl SpiceFrontend {
         frontend.instantiate_pending_x(&mut state)?;
 
         // Ensure all element names are unique
-        validate_unique_elements(&state.elements)?;
+        validate_unique_elements(&state.store)?;
 
         Ok(state.into_simulation())
     }
@@ -850,7 +853,9 @@ impl SpiceFrontend {
             .iter()
             .map(|elem| self.build_subckt_element(elem, inst_name, &map_node, state))
             .collect::<Result<Vec<_>, _>>()?;
-        state.elements.extend(instantiated);
+        instantiated
+            .into_iter()
+            .for_each(|element| state.store.push_element(&element));
         Ok(())
     }
 
@@ -1036,7 +1041,7 @@ impl SpiceFrontend {
             }
             _ => return Ok(()),
         };
-        state.elements.push(created_element);
+        state.store.push_element(&created_element);
         Ok(())
     }
 }

@@ -174,9 +174,19 @@ impl LinearSystem {
         self.cplx_a.push(triplet);
     }
 
+    /// Stamp several complex matrix entries.
+    pub fn stamp_cplx_a_entries(&mut self, triplets: &[(usize, usize, ComplexNumeric)]) {
+        self.cplx_a.extend_from_slice(triplets);
+    }
+
     /// Stamp one complex right-hand-side entry.
     pub fn stamp_cplx_b(&mut self, pair: (usize, ComplexNumeric)) {
         self.cplx_b.push(pair);
+    }
+
+    /// Stamp several complex right-hand-side entries.
+    pub fn stamp_cplx_b_entries(&mut self, pairs: &[(usize, ComplexNumeric)]) {
+        self.cplx_b.extend_from_slice(pairs);
     }
 
     /// Real matrix entries.

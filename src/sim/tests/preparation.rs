@@ -3,19 +3,20 @@
 use std::collections::HashMap;
 
 use crate::frontends::Simulation;
+use crate::models::Elements;
 use crate::sim::PreparedSimulation;
 use crate::sim::options::{IntegrationMethodEnum, SimulationOption};
 
 /// Build an empty raw simulation with the given options.
 fn empty_simulation(options: Vec<SimulationOption>) -> Simulation {
-    Simulation {
-        subcircuits: vec![],
-        models: HashMap::new(),
-        elements: vec![],
-        variables: vec![],
-        commands: vec![],
+    Simulation::new(
+        vec![],
         options,
-    }
+        Elements::default(),
+        vec![],
+        vec![],
+        HashMap::new(),
+    )
 }
 
 /// Simulation Preparation Without Autotune Test

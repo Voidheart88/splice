@@ -7,6 +7,31 @@ use super::SummerBundle;
 use crate::models::*;
 use crate::spot::*;
 
+/// The summer's MNA stamp: the output row `out - sum(gain[i] * in[i]) = 0`.
+///
+/// A summer without an output or without inputs stamps nothing.
+pub fn summer_triples(output: Option<usize>, inputs: &[(usize, Numeric)]) -> Triples<Numeric, 4> {
+    let output_idx = match output {
+        Some(idx) => idx,
+        None => return Triples::new(&[]),
+    };
+    if inputs.is_empty() {
+        return Triples::new(&[]);
+    }
+
+    // Build triples: output - sum(gain[i] * input[i]) = 0
+    let output_triple = (output_idx, output_idx, Numeric::one());
+    let input_triples = inputs
+        .iter()
+        .map(|&(input_idx, gain)| (output_idx, input_idx, -gain));
+
+    Triples::new(
+        &std::iter::once(output_triple)
+            .chain(input_triples)
+            .collect::<Vec<_>>(),
+    )
+}
+
 impl SummerBundle {
     /// Returns the indices for the triples in matrix A.
     pub fn stamp_indices(&self) -> Option<StampIndices<4>> {
@@ -31,29 +56,13 @@ impl SummerBundle {
     /// [`output_idx`, `output_idx`] = 1
     /// [`output_idx`, `input_idx`[i]] = -gain[i] for each input
     pub fn triples(&self) -> Triples<Numeric, 4> {
-        let output_idx = match self.output_idx() {
-            Some(idx) => idx,
-            None => return Triples::new(&[]),
-        };
-
-        if self.inputs.is_empty() {
-            return Triples::new(&[]);
-        }
-
-        // Build triples: output - sum(gain[i] * input[i]) = 0
-        let output_triple = (output_idx, output_idx, Numeric::one());
-
-        let input_triples = self
+        let inputs: Vec<(usize, Numeric)> = self
             .inputs
             .iter()
             .zip(self.gains.iter())
-            .map(|(input, &gain)| (output_idx, input.idx(), -gain));
-
-        Triples::new(
-            &std::iter::once(output_triple)
-                .chain(input_triples)
-                .collect::<Vec<_>>(),
-        )
+            .map(|(input, &gain)| (input.idx(), gain))
+            .collect();
+        summer_triples(self.output_idx(), &inputs)
     }
 
     /// Returns the pairs representing the vector b (RHS) for the summer.

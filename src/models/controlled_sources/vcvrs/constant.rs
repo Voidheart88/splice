@@ -7,6 +7,40 @@ use super::VCVSBundle;
 use crate::models::*;
 use crate::spot::*;
 
+/// The VCVS MNA stamp: the KCL rows of the output branch plus the branch
+/// equation `V(pos)-V(neg) - gain*(V(ctrl+)-V(ctrl-)) = 0`.
+///
+/// Data-taking: the device store calls this per VCVS; the [`VCVSBundle`]
+/// method delegates to it.
+pub fn vcvs_triples(
+    branch: usize,
+    positive: Option<usize>,
+    negative: Option<usize>,
+    ctrl_pos: Option<usize>,
+    ctrl_neg: Option<usize>,
+    gain: Numeric,
+) -> Triples<Numeric, 6> {
+    // KCL rows: branch current enters the positive node, leaves the negative.
+    let kcl = [(positive, 1.0), (negative, -1.0)];
+    // Branch equation rows: output voltage minus gain-scaled control voltage.
+    let branch_eq = [
+        (positive, 1.0),
+        (negative, -1.0),
+        (ctrl_pos, -gain),
+        (ctrl_neg, gain),
+    ];
+
+    let kcl_entries = kcl
+        .into_iter()
+        .filter_map(|(node, value)| Some((node?, branch, value)));
+    let branch_entries = branch_eq
+        .into_iter()
+        .filter_map(|(node, value)| Some((branch, node?, value)));
+    let data: Vec<(usize, usize, Numeric)> = kcl_entries.chain(branch_entries).collect();
+
+    Triples::new(&data)
+}
+
 impl VCVSBundle {
     /// Returns the constant triples for the VCVS.
     ///
@@ -14,29 +48,15 @@ impl VCVSBundle {
     /// - KCL: `I_branch` enters positive, leaves negative.
     /// - Branch equation: `V(pos)-V(neg) - gain*(V(ctrl+)-V(ctrl-)) = 0`.
     pub fn triples(&self) -> Triples<Numeric, 6> {
-        let branch_idx = self.branch_idx();
-        let gain = self.options.gain;
-        let idx = |var: &Option<Variable>| var.as_ref().map(Variable::idx);
-
-        // KCL rows: branch current enters the positive node, leaves the negative.
-        let kcl = [(idx(&self.positive), 1.0), (idx(&self.negative), -1.0)];
-        // Branch equation rows: output voltage minus gain-scaled control voltage.
-        let branch_eq = [
-            (idx(&self.positive), 1.0),
-            (idx(&self.negative), -1.0),
-            (idx(&self.controlling_positive), -gain),
-            (idx(&self.controlling_negative), gain),
-        ];
-
-        let kcl_entries = kcl
-            .into_iter()
-            .filter_map(|(node, value)| Some((node?, branch_idx, value)));
-        let branch_entries = branch_eq
-            .into_iter()
-            .filter_map(|(node, value)| Some((branch_idx, node?, value)));
-        let data: Vec<(usize, usize, Numeric)> = kcl_entries.chain(branch_entries).collect();
-
-        Triples::new(&data)
+        let (positive, negative, ctrl_pos, ctrl_neg) = self.node_indices();
+        vcvs_triples(
+            self.branch_idx(),
+            positive,
+            negative,
+            ctrl_pos,
+            ctrl_neg,
+            self.options.gain,
+        )
     }
 
     /// Returns the triple indices for the VCVS

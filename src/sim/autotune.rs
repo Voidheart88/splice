@@ -6,7 +6,7 @@
 
 use log::info;
 
-use crate::models::Element;
+use crate::models::Elements;
 use crate::sim::commands::SimulationCommand;
 use crate::sim::options::{IntegrationMethodEnum, SimulationOption};
 use crate::spot::AUTOTUNE_TIMESTEP_DIVISOR;
@@ -38,7 +38,7 @@ struct CircuitCharacteristics {
 
 /// Analyzes the circuit and suggests optimal simulation settings
 pub fn analyze_circuit_and_suggest_settings(
-    elements: &[Element],
+    store: &Elements,
     commands: &[SimulationCommand],
 ) -> Vec<SimulationOption> {
     let mut options = Vec::new();
@@ -46,7 +46,7 @@ pub fn analyze_circuit_and_suggest_settings(
     info!("Analyzing circuit for optimal simulation settings...");
 
     // Perform comprehensive circuit analysis
-    let circuit_analysis = analyze_circuit_elements(elements);
+    let circuit_analysis = analyze_circuit_elements(store);
 
     // Analyze simulation commands
     let has_transient = commands
@@ -108,8 +108,14 @@ pub fn analyze_circuit_and_suggest_settings(
     options
 }
 
-/// Analyzes circuit elements and extracts characteristics
-fn analyze_circuit_elements(elements: &[Element]) -> CircuitCharacteristics {
+/// Analyzes the device store and extracts characteristics.
+///
+/// Slice 3c: autotune reads the store's per-family values and presence
+/// directly instead of walking `Vec<Element>` - the families are in deck
+/// order, so the time-constant analysis is unchanged.
+fn analyze_circuit_elements(store: &Elements) -> CircuitCharacteristics {
+    let has_diodes = !store.diodes.nodes.is_empty();
+    let has_mosfets = !store.mosfets.nodes.is_empty();
     let mut characteristics = CircuitCharacteristics {
         time_constants: TimeConstantAnalysis {
             min_time_constant: None,
@@ -117,43 +123,27 @@ fn analyze_circuit_elements(elements: &[Element]) -> CircuitCharacteristics {
             has_rc_circuits: false,
             has_rl_circuits: false,
         },
-        has_nonlinear_elements: false,
-        has_capacitors: false,
-        has_inductors: false,
-        has_diodes: false,
-        has_mosfets: false,
+        // Diodes and MOSFETs mark the circuit nonlinear for autotune - the
+        // element walk's exact behaviour, preserved on the store read.
+        has_nonlinear_elements: has_diodes || has_mosfets,
+        has_capacitors: !store.capacitors.values.is_empty(),
+        has_inductors: !store.inductors.values.is_empty(),
+        has_diodes,
+        has_mosfets,
     };
 
-    // Collect resistors, capacitors, and inductors for time constant analysis
-    let mut resistors = Vec::new();
-    let mut capacitors = Vec::new();
-    let mut inductors = Vec::new();
-
-    elements.iter().for_each(|element| match element {
-        Element::Resistor(res) => resistors.push(res.value()),
-        Element::Capacitor(cap) => {
-            capacitors.push(cap.value);
-            characteristics.has_capacitors = true;
-        }
-        Element::Inductor(ind) => {
-            inductors.push(ind.value);
-            characteristics.has_inductors = true;
-        }
-        Element::Diode(_) => {
-            characteristics.has_diodes = true;
-            characteristics.has_nonlinear_elements = true;
-        }
-        Element::Mos0(_) => {
-            characteristics.has_mosfets = true;
-            characteristics.has_nonlinear_elements = true;
-        }
-        _ => {}
-    });
-
-    // Analyze time constants
-    if !resistors.is_empty() {
-        analyze_rc_time_constants(&resistors, &capacitors, &mut characteristics.time_constants);
-        analyze_rl_time_constants(&resistors, &inductors, &mut characteristics.time_constants);
+    // Analyze time constants from the store's per-family values.
+    if !store.resistors.values.is_empty() {
+        analyze_rc_time_constants(
+            &store.resistors.values,
+            &store.capacitors.values,
+            &mut characteristics.time_constants,
+        );
+        analyze_rl_time_constants(
+            &store.resistors.values,
+            &store.inductors.values,
+            &mut characteristics.time_constants,
+        );
     }
 
     characteristics

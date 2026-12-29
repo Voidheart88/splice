@@ -7,10 +7,12 @@
 pub mod serde;
 pub mod spice;
 
-mod nonlinear;
+pub mod nonlinear;
 mod reactive;
 
 pub use reactive::total_capacitance;
+
+pub use reactive::{diode_ac_admittance_triplets, diode_ac_params};
 
 use std::sync::Arc;
 
@@ -171,65 +173,7 @@ impl DiodeBundle {
     /// One-shot preparation: called exactly once during simulation setup,
     /// NOT inside `triples()` (performance critical path).
     pub fn resolve_model(&mut self, model_registry: &HashMap<String, ModelParams>) {
-        if let Some(model_name) = &self.model_name
-            && let Some(model_params) = model_registry.get(model_name.as_ref())
-        {
-            if let Some(is) = model_params.params.get("is").copied() {
-                self.value.is = is;
-            }
-            if let Some(n) = model_params.params.get("n").copied() {
-                self.value.n = n;
-            }
-            // Extract breakdown parameters from the parameter bag if present
-            if let Some(bv) = model_params.params.get("bv").copied() {
-                self.value.bv = Some(bv);
-            }
-            if let Some(ibv) = model_params.params.get("ibv").copied() {
-                self.value.ibv = Some(ibv);
-            }
-            // Extract junction capacitance parameters
-            if let Some(cjo) = model_params.params.get("cjo").copied() {
-                self.value.cjo = cjo;
-            }
-            if let Some(vj) = model_params.params.get("vj").copied() {
-                self.value.vj = vj;
-            }
-            if let Some(m) = model_params.params.get("m").copied() {
-                self.value.m = m;
-            }
-            if let Some(tt) = model_params.params.get("tt").copied() {
-                self.value.tt = tt;
-            }
-            // Extract temperature parameters
-            if let Some(eg) = model_params.params.get("eg").copied() {
-                self.value.eg = eg;
-            }
-            if let Some(xti) = model_params.params.get("xti").copied() {
-                self.value.xti = xti;
-            }
-            // Extract high-injection parameters
-            if let Some(ikf) = model_params.params.get("ikf").copied() {
-                self.value.ikf = Some(ikf);
-            }
-            // Extract recombination parameters
-            if let Some(isr) = model_params.params.get("isr").copied() {
-                self.value.isr = Some(isr);
-            }
-            if let Some(nr) = model_params.params.get("nr").copied() {
-                self.value.nr = nr;
-            }
-            // Extract noise parameters (stored for future noise analysis)
-            if let Some(kf) = model_params.params.get("kf").copied() {
-                self.value.kf = Some(kf);
-            }
-            if let Some(af) = model_params.params.get("af").copied() {
-                self.value.af = Some(af);
-            }
-            // Nominal temperature is a SPICE model parameter given in Celsius.
-            if let Some(tnom_celsius) = model_params.params.get("tnom").copied() {
-                self.value.tnom = tnom_celsius + CELSIUS_OFFSET;
-            }
-        }
+        diode_resolve_model(self.model_name.as_deref(), model_registry, &mut self.value);
     }
 
     /// Applies the model-parameter temperature scaling (one-shot).
@@ -239,13 +183,7 @@ impl DiodeBundle {
     /// `temp` (kelvin). Called once during simulation setup, after
     /// [`Self::resolve_model`].
     pub fn apply_temperature(&mut self, temp: Numeric) {
-        let tnom = self.value.tnom;
-        self.value.is *=
-            is_temperature_factor(temp, self.value.n, self.value.eg, self.value.xti, tnom);
-        let (vj, cjo) =
-            junction_temperature_scaling(temp, self.value.vj, self.value.cjo, self.value.m, tnom);
-        self.value.vj = vj;
-        self.value.cjo = cjo;
+        diode_apply_temperature(&mut self.value, temp);
     }
 }
 
@@ -321,13 +259,92 @@ fn silicon_bandgap(t: Numeric) -> Numeric {
 impl DiodeBundle {
     /// Small-signal conductance and capacitance at the operating point `v_d`.
     pub fn ac_params(&self, v_d: Numeric, temp: Numeric) -> (Numeric, Numeric) {
-        let options = self.options();
-        let vt = KB * temp / ELE_CHRG;
-        let i_d = options.is * (Numeric::exp(v_d / (options.n * vt)) - Numeric::one());
-        let g_d = self.small_signal_conductance(v_d, i_d, vt);
-        let c_d = total_capacitance(v_d, options, vt);
-        (g_d, c_d)
+        diode_ac_params(&self.value, v_d, temp)
     }
+}
+
+/// Resolves a diode's model parameters from the registry.
+///
+/// Free function (the established free-function pattern): the device store's
+/// setup path calls it per diode, the [`DiodeBundle`] method delegates to it.
+/// `model_name` is `None` for instance-parameter diodes; an unknown model
+/// name leaves the options untouched.
+pub fn diode_resolve_model(
+    model_name: Option<&str>,
+    model_registry: &HashMap<String, ModelParams>,
+    options: &mut DiodeOptions,
+) {
+    if let Some(model_name) = model_name
+        && let Some(model_params) = model_registry.get(model_name)
+    {
+        if let Some(is) = model_params.params.get("is").copied() {
+            options.is = is;
+        }
+        if let Some(n) = model_params.params.get("n").copied() {
+            options.n = n;
+        }
+        // Extract breakdown parameters from the parameter bag if present
+        if let Some(bv) = model_params.params.get("bv").copied() {
+            options.bv = Some(bv);
+        }
+        if let Some(ibv) = model_params.params.get("ibv").copied() {
+            options.ibv = Some(ibv);
+        }
+        // Extract junction capacitance parameters
+        if let Some(cjo) = model_params.params.get("cjo").copied() {
+            options.cjo = cjo;
+        }
+        if let Some(vj) = model_params.params.get("vj").copied() {
+            options.vj = vj;
+        }
+        if let Some(m) = model_params.params.get("m").copied() {
+            options.m = m;
+        }
+        if let Some(tt) = model_params.params.get("tt").copied() {
+            options.tt = tt;
+        }
+        // Extract temperature parameters
+        if let Some(eg) = model_params.params.get("eg").copied() {
+            options.eg = eg;
+        }
+        if let Some(xti) = model_params.params.get("xti").copied() {
+            options.xti = xti;
+        }
+        // Extract high-injection parameters
+        if let Some(ikf) = model_params.params.get("ikf").copied() {
+            options.ikf = Some(ikf);
+        }
+        // Extract recombination parameters
+        if let Some(isr) = model_params.params.get("isr").copied() {
+            options.isr = Some(isr);
+        }
+        if let Some(nr) = model_params.params.get("nr").copied() {
+            options.nr = nr;
+        }
+        // Extract noise parameters (stored for future noise analysis)
+        if let Some(kf) = model_params.params.get("kf").copied() {
+            options.kf = Some(kf);
+        }
+        if let Some(af) = model_params.params.get("af").copied() {
+            options.af = Some(af);
+        }
+        // Nominal temperature is a SPICE model parameter given in Celsius.
+        if let Some(tnom_celsius) = model_params.params.get("tnom").copied() {
+            options.tnom = tnom_celsius + CELSIUS_OFFSET;
+        }
+    }
+}
+
+/// Applies the model-parameter temperature scaling to a diode's options.
+///
+/// Free function twin of [`DiodeBundle::apply_temperature`]: the device
+/// store's setup path calls it per diode, the bundle method delegates.
+pub fn diode_apply_temperature(options: &mut DiodeOptions, temp: Numeric) {
+    let tnom = options.tnom;
+    options.is *= is_temperature_factor(temp, options.n, options.eg, options.xti, tnom);
+    let (vj, cjo) = junction_temperature_scaling(temp, options.vj, options.cjo, options.m, tnom);
+    options.vj = vj;
+    options.cjo = cjo;
 }
 
 #[cfg(test)]

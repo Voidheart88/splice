@@ -6,7 +6,7 @@
 
 pub mod serde;
 
-mod reactive;
+pub mod reactive;
 
 use crate::sim::integration::COMPANION_MAX_ORDER;
 use crate::spot::Numeric;
@@ -86,10 +86,9 @@ impl CoupledInductorsBundle {
 
     /// Calculate mutual inductance from coupling factor and inductor values.
     pub fn calculate_mutual_inductance(&mut self, l1: Numeric, l2: Numeric) {
-        let k = self.coupling_factor;
         self.l1 = l1;
         self.l2 = l2;
-        self.mutual_inductance = k * (l1 * l2).sqrt();
+        self.mutual_inductance = crate::models::mutual_inductance(self.coupling_factor, l1, l2);
     }
 
     pub const fn mutual_inductance(&self) -> Numeric {
@@ -129,6 +128,37 @@ impl CoupledInductorsBundle {
     /// Get the previous currents.
     pub const fn previous_currents(&self) -> (Numeric, Numeric) {
         (self.previous_current1, self.previous_current2)
+    }
+
+    /// Get the previous voltages.
+    pub const fn previous_voltages(&self) -> (Numeric, Numeric) {
+        (self.previous_voltage1, self.previous_voltage2)
+    }
+
+    /// The BDF current history of branch 1.
+    pub fn current_history1(&self) -> &[Numeric] {
+        &self.current_history1
+    }
+
+    /// The BDF current history of branch 2.
+    pub fn current_history2(&self) -> &[Numeric] {
+        &self.current_history2
+    }
+
+    /// The four node indices `(node0_idx1, node1_idx1, node0_idx2,
+    /// node1_idx2)`.
+    pub const fn node_indices(&self) -> [Option<usize>; 4] {
+        [
+            self.node0_idx1,
+            self.node1_idx1,
+            self.node0_idx2,
+            self.node1_idx2,
+        ]
+    }
+
+    /// The packed inductances `(l1, l2, mutual)`.
+    pub const fn inductances(&self) -> [Numeric; 3] {
+        [self.l1, self.l2, self.mutual_inductance]
     }
 
     /// Coupled inductors are linear (but own dynamic state).

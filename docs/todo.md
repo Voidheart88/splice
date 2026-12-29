@@ -1,7 +1,8 @@
 # ToDos
 
-**Last Updated:** 2026-12-26
-**Status:** v0.9.4 released (parser compliance fixes, vendor model validation)
+**Last Updated:** 2026-12-29
+**Status:** v0.10.0 released (AoS -> SoA device store: frontends build the
+store directly, `Vec<Element>` deleted, ~72% assembly-time win on rd-ladder-1k)
 
 ## ✅ Code Organisation: DONE (2026-12-03)
 
@@ -294,8 +295,20 @@ accessors, defaults and serde do not count).
 Only the open items; landed behaviour is in `changelog.md`.
 
 - **Resistor**: none.
-- **Capacitor / Inductor / CoupledInductors / Integrator**: none - reactive
-  companions complete.
+- **Capacitor / Inductor / CoupledInductors**: none - reactive companions
+  complete.
+- **Integrator**: its `pairs` (the BDF history right-hand side,
+  `integrator::reactive::IntegratorBundle::pairs`) is never dispatched -
+  `Element::get_time_variant_pairs` has no integrator arm, so the
+  production time loop stamps the companion left-hand side
+  (`output[n] - (dt/a0)*gain*input[n]`) without the history term and the
+  block never actually integrates. Pre-existing, unreachable in practice:
+  the grammar has no integrator rule (serde/network only). The AoS->SoA
+  Phase 2 store migration preserved the gap exactly (the
+  `IntegratorFamily` serves triplets only). Fix by wiring the history
+  right-hand side into the time-variant dispatch (bundle `pairs` plus the
+  `update_previous_output` call the production loop never makes) or by
+  deleting the dead surface.
 - **Voltage/current sources**: none - the STEP/PULSE fields accept SI
   suffixes on every source kind and the I-source STEP/PULSE/SIN grammar
   rules landed (2026-12-26).
@@ -346,8 +359,14 @@ threshold. Open: the PMOS operating point now converges at the tight tolerance
 (the bulk junction companion signs were inconsistent and a step-converged
 Armijo trial skipped the residual check), but its value still differs from
 ngspice: V(d) 3.97 V vs 0.12 V, so the PMOS region/threshold handling is
-the remaining gap. The common-source AC gain matches (2.36084 V vs
-2.36073 V at 10 Hz - the missing CLM factor in `ac_params`).
+the remaining gap. The common-source AC gain matched at 10 Hz back then
+(2.36084 V vs 2.36073 V - the missing CLM factor in `ac_params`); as of
+2026-12-27 it sits outside the harness tolerance (splice 2.36536 vs
+ngspice 2.36073, abs_err 4.6e-3 > tol 2.4e-3 at f=10). Proven unrelated
+to the AoS->SoA store work by a stash/rebuild A/B (bit-identical values
+with and without the diode family) - the deviation predates it; the
+"corpus decks all PASS" note in the AoS->SoA progress log did not cover
+this deck.
 
 ### Phase 2 - intrinsic capacitances (TOX-based)
 - [x] `Cox = eps_ox/TOX`; intrinsic `Cgs`/`Cgd`/`Cgb` per region, routed
@@ -394,15 +413,16 @@ all in place. Design and benchmarks: `notes/splice-klu-design.md`.
   (verified 2026-12-26): `rd-ladder-1k.cir -s splice-klu` converges; the
   Newton convergence work (honest line search, LM damping, iterative
   refinement) landed after this item was written and resolved it.
-- [ ] **Monte Carlo non-convergence** - NARROWED (verified 2026-12-26): of
-  the two 2026-12-19 splice-klu failures, the n=358 e/n=1.38 circuit
-  (seed 16398103458263137499) now converges; the n=229 e/n=2.98 circuit
-  (seed 16398103458263136475) still fails with splice-klu only
-  ("did not converge after 1000 steps", abstol 1e-6; SpliceSolver
-  converges). Reproduce: `random_netlist(16398103458263136475,
-  Class::Nonlinear, 229, 682)` from `monte_carlo_common.rs` (netlists also
-  under `reports/mc-repro/`). Ties into the backend-retry-asymmetry item
-  below.
+- [ ] **Monte Carlo non-convergence** - NARROWED, then WIDENED
+  (re-verified 2026-12-27 on v0.9.4): seed `...475` (n229) fails with
+  `Auto` and `splice-klu`, converges with the other five backends - the
+  `Auto` selection outcome feeds the `SolverSelector` statistics item
+  below. Seed `...499` (n358) now fails with **all seven** backends -
+  contradicting the 2026-12-26 note that it converges (the deck has no
+  `gnd`/continuations/parenthesized waveforms/SIN, and `src/sim` is
+  unchanged since v0.9.3, so the parser release is ruled out).
+  Investigate the regression or correct the note. Reproduce:
+  `reports/mc-repro/nonlinear-n358-e494-s16398103458263137499.cir`.
 
 ## Backend robustness & selection (2026-12-20)
 
@@ -590,6 +610,19 @@ Further relocated markers (2026-12-15):
   Models stay functions of `(x, &mut state)`. Only worth it together with an
   actual `pnjlim` implementation; the signature ripples through every device
   model and its call sites.
+  Update 2026-12-27: the pnjlim precondition has landed (2026-12-21). The
+  state-ownership half is now concrete: the AoS->SoA Phase 2 migration of
+  the reactive families (Capacitor/Inductor/CoupledInductors/Integrator -
+  their BDF history vectors and previous-value fields are the mutable
+  per-timestep state that blocks a Phase 1 store migration; mapping and
+  sizes in `docs/notes/aos-soa-goal-plan-2026-12-27.md`, commit 8 section)
+  moves exactly this state into the device store.
+  Update 2026-12-27 (Phase 2): the state-ownership half has landed - the
+  VSource, Capacitor, Inductor and CoupledInductors families carry their
+  per-timestep state in `Elements` with dual-write update paths (the
+  Integrator's state is frozen in production, preserved as-is). What stays
+  open in this item: the previous junction voltages for `pnjlim` and the AC
+  small-signal parameter extraction - the Newton-side half of the idea.
 - [x] **JFET amp does not converge from a consistent initial guess** - FIXED
   (2026-12-18): the JFET channel stamps were inconsistent with their own
   residual (g_m off-diagonal sign, companion missing g_m*v_gs, gate-drain

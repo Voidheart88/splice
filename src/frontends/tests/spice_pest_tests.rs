@@ -2,13 +2,19 @@ use std::sync::Arc;
 
 use crate::{
     Simulation,
-    frontends::{DiodeBundle, Frontend, ResistorBundle, VSourceBundle},
-    models::{Element, ISourceBundle, Unit, Variable},
+    frontends::Frontend,
+    models::{NodeRef, Unit, Variable},
     sim::commands::{ACMode, AcSweep, SimulationCommand},
     sim::options::SimulationOption,
 };
 
 use super::super::spice::*;
+
+/// The store's node reference for the variable at `idx` - the store encodes
+/// nodes 1-based (variable 0 is reference 1), ground is `None`.
+fn node_at(idx: usize) -> NodeRef {
+    Some(std::num::NonZeroU32::new((idx + 1) as u32).expect("valid node"))
+}
 
 /// Test parsing a single resistor from SPICE netlist file
 ///
@@ -30,28 +36,18 @@ fn parse_resistor1() {
     let Simulation {
         commands,
         options: _,
-        elements,
+        store,
         variables,
-        subcircuits: _,
-        models: _,
+        ..
     } = parser.simulation().expect("parse");
 
     // Then: verify parsed elements match expected values
-    assert_eq!(elements.len(), 1);
+    assert_eq!(store.resistors.names.len(), 1);
     assert_eq!(commands.len(), 0);
-    let res = match &elements[0] {
-        Element::Resistor(ele) => ele,
-        _ => panic!(),
-    };
+    assert_eq!(store.resistors.names[0].as_ref(), "R1");
+    assert_eq!(store.resistors.nodes[0], [None, node_at(0)]);
+    assert_eq!(store.resistors.values[0], 20.0);
 
-    let expected = ResistorBundle::new(
-        Arc::from("R1"),
-        None,
-        Some(Variable::new(Arc::from("1"), Unit::Volt, 0)),
-        20.0,
-    );
-
-    assert_eq!(res, &expected);
     assert_eq!(variables.len(), 1);
 }
 
@@ -75,37 +71,20 @@ fn parse_resistor2() {
     let Simulation {
         commands,
         options: _,
-        elements,
+        store,
         variables,
-        subcircuits: _,
-        models: _,
+        ..
     } = parser.simulation().expect("parse");
 
     // Then: verify parsed elements match expected values
-    assert_eq!(elements.len(), 2);
+    assert_eq!(store.resistors.names.len(), 2);
     assert_eq!(commands.len(), 0);
-    let res1 = match &elements[0] {
-        Element::Resistor(ele) => ele,
-        _ => panic!(),
-    };
-    let res2 = match &elements[1] {
-        Element::Resistor(ele) => ele,
-        _ => panic!(),
-    };
-    let expected1 = ResistorBundle::new(
-        Arc::from("R1"),
-        None,
-        Some(Variable::new(Arc::from("1"), Unit::Volt, 0)),
-        20.0,
-    );
-    let expected2 = ResistorBundle::new(
-        Arc::from("R2"),
-        Some(Variable::new(Arc::from("1"), Unit::Volt, 0)),
-        Some(Variable::new(Arc::from("2"), Unit::Volt, 1)),
-        20.0,
-    );
-    assert_eq!(res1, &expected1);
-    assert_eq!(res2, &expected2);
+    assert_eq!(store.resistors.names[0].as_ref(), "R1");
+    assert_eq!(store.resistors.nodes[0], [None, node_at(0)]);
+    assert_eq!(store.resistors.values[0], 20.0);
+    assert_eq!(store.resistors.names[1].as_ref(), "R2");
+    assert_eq!(store.resistors.nodes[1], [node_at(0), node_at(1)]);
+    assert_eq!(store.resistors.values[1], 20.0);
     assert_eq!(*variables[0].name(), String::from("1"));
     assert_eq!(*variables[1].name(), String::from("2"));
 }
@@ -129,30 +108,19 @@ fn parse_vsource1() {
     let Simulation {
         commands,
         options: _,
-        elements,
+        store,
         variables,
-        subcircuits: _,
-        models: _,
+        ..
     } = parser.simulation().expect("parse");
 
     // Then: verify parsed elements match expected values
-    assert_eq!(elements.len(), 1);
+    assert_eq!(store.vsources.names.len(), 1);
     assert_eq!(commands.len(), 0);
-    let vsource = match &elements[0] {
-        Element::VSource(ele) => ele,
-        _ => panic!(),
-    };
-
-    let expected1 = VSourceBundle::new(
-        Arc::from("V1"),
-        Variable::new(Arc::from("V1#branch"), Unit::Ampere, 0),
-        None,
-        Some(Variable::new(Arc::from("1"), Unit::Volt, 1)),
-        10.0,
-        None,
-    );
-
-    assert_eq!(vsource, &expected1);
+    assert_eq!(store.vsources.names[0].as_ref(), "V1");
+    assert_eq!(store.vsources.branch[0], node_at(0));
+    assert_eq!(store.vsources.nodes[0], [None, node_at(1)]);
+    assert_eq!(store.vsources.value(0), 10.0);
+    assert_eq!(store.vsources.ac_values[0], None);
     assert_eq!(*variables[0].name(), String::from("V1#branch"));
     assert_eq!(*variables[1].name(), String::from("1"));
 }
@@ -176,44 +144,25 @@ fn parse_vsource2() {
     let Simulation {
         commands,
         options: _,
-        elements,
+        store,
         variables,
-        subcircuits: _,
-        models: _,
+        ..
     } = parser.simulation().expect("parse");
 
     // Then: verify parsed elements match expected values
-    assert_eq!(elements.len(), 3);
+    assert_eq!(store.len(), 3);
     assert_eq!(commands.len(), 1);
-    let vsource1 = match &elements[0] {
-        Element::VSource(ele) => ele,
-        _ => panic!(),
-    };
-    let vsource2 = match &elements[1] {
-        Element::VSource(ele) => ele,
-        _ => panic!(),
-    };
-
-    let expected1 = VSourceBundle::new(
-        Arc::from("V1"),
-        Variable::new(Arc::from("V1#branch"), Unit::Ampere, 0),
-        None,
-        Some(Variable::new(Arc::from("1"), Unit::Volt, 1)),
-        10.0,
-        None,
-    );
-
-    let expected2 = VSourceBundle::new(
-        Arc::from("V2"),
-        Variable::new(Arc::from("V2#branch"), Unit::Ampere, 2),
-        None,
-        Some(Variable::new(Arc::from("2"), Unit::Volt, 3)),
-        20.0,
-        None,
-    );
-
-    assert_eq!(vsource1, &expected1);
-    assert_eq!(vsource2, &expected2);
+    assert_eq!(store.vsources.names.len(), 2);
+    assert_eq!(store.vsources.names[0].as_ref(), "V1");
+    assert_eq!(store.vsources.branch[0], node_at(0));
+    assert_eq!(store.vsources.nodes[0], [None, node_at(1)]);
+    assert_eq!(store.vsources.value(0), 10.0);
+    assert_eq!(store.vsources.ac_values[0], None);
+    assert_eq!(store.vsources.names[1].as_ref(), "V2");
+    assert_eq!(store.vsources.branch[1], node_at(2));
+    assert_eq!(store.vsources.nodes[1], [None, node_at(3)]);
+    assert_eq!(store.vsources.value(1), 20.0);
+    assert_eq!(store.vsources.ac_values[1], None);
     assert_eq!(*variables[0].name(), String::from("V1#branch"));
     assert_eq!(*variables[1].name(), String::from("1"));
     assert_eq!(*variables[2].name(), String::from("V2#branch"));
@@ -239,39 +188,23 @@ fn parse_vr() {
     let Simulation {
         commands,
         options: _,
-        elements,
+        store,
         variables,
-        subcircuits: _,
-        models: _,
+        ..
     } = parser.simulation().expect("parse");
 
     // Then: verify parsed elements match expected values
-    assert_eq!(elements.len(), 2);
+    assert_eq!(store.vsources.names.len(), 1);
+    assert_eq!(store.resistors.names.len(), 1);
     assert_eq!(commands.len(), 0);
-    let vsource = match &elements[0] {
-        Element::VSource(ele) => ele,
-        _ => panic!(),
-    };
-    let res = match &elements[1] {
-        Element::Resistor(ele) => ele,
-        _ => panic!(),
-    };
-    let expected1 = VSourceBundle::new(
-        Arc::from("V1"),
-        Variable::new(Arc::from("V1#branch"), Unit::Ampere, 0),
-        None,
-        Some(Variable::new(Arc::from("1"), Unit::Volt, 1)),
-        10.0,
-        None,
-    );
-    let expected2 = ResistorBundle::new(
-        Arc::from("R1"),
-        Some(Variable::new(Arc::from("1"), Unit::Volt, 1)),
-        None,
-        20.0,
-    );
-    assert_eq!(vsource, &expected1);
-    assert_eq!(res, &expected2);
+    assert_eq!(store.vsources.names[0].as_ref(), "V1");
+    assert_eq!(store.vsources.branch[0], node_at(0));
+    assert_eq!(store.vsources.nodes[0], [None, node_at(1)]);
+    assert_eq!(store.vsources.value(0), 10.0);
+    assert_eq!(store.vsources.ac_values[0], None);
+    assert_eq!(store.resistors.names[0].as_ref(), "R1");
+    assert_eq!(store.resistors.nodes[0], [node_at(1), None]);
+    assert_eq!(store.resistors.values[0], 20.0);
     assert_eq!(*variables[0].name(), String::from("V1#branch"));
     assert_eq!(*variables[1].name(), String::from("1"));
     assert_eq!(variables.len(), 2);
@@ -294,15 +227,13 @@ fn parse_wrong1() {
     let parser = SpiceFrontend::new("src/frontends/tests/spice_files/parse_wrong1.cir".to_string());
     // When: SPICE frontend attempts to parse (should panic)
     let Simulation {
-        subcircuits: _,
         commands: _,
         options: _,
-        elements,
-        variables: _,
-        models: _,
+        store,
+        ..
     } = parser.simulation().expect("parse");
 
-    println!("{elements:?}")
+    println!("{store:?}")
 }
 
 /// Test parsing a single diode from SPICE netlist file
@@ -324,29 +255,17 @@ fn parse_diode1() {
     let Simulation {
         commands,
         options: _,
-        elements,
+        store,
         variables,
-        subcircuits: _,
-        models: _,
+        ..
     } = parser.simulation().expect("parse");
 
     // Then: verify parsed elements match expected values
-    assert_eq!(elements.len(), 1);
+    assert_eq!(store.diodes.names.len(), 1);
     assert_eq!(commands.len(), 0);
-    let res = match &elements[0] {
-        Element::Diode(ele) => ele,
-        _ => panic!(),
-    };
-
-    let expected = DiodeBundle::new(
-        Arc::from("D1"),
-        None,
-        Some(Variable::new(Arc::from("1"), Unit::Volt, 0)),
-        None,
-        None, // model_name
-    );
-
-    assert_eq!(res, &expected);
+    assert_eq!(store.diodes.names[0].as_ref(), "D1");
+    assert_eq!(store.diodes.nodes[0], [None, node_at(0)]);
+    assert_eq!(store.diodes.model_names[0], None);
     assert_eq!(*variables[0].name(), String::from("1"));
 }
 
@@ -369,39 +288,20 @@ fn parse_diode2() {
     let Simulation {
         commands,
         options: _,
-        elements,
+        store,
         variables,
-        subcircuits: _,
-        models: _,
+        ..
     } = parser.simulation().expect("parse");
 
     // Then: verify parsed elements match expected values
-    assert_eq!(elements.len(), 2);
+    assert_eq!(store.diodes.names.len(), 2);
     assert_eq!(commands.len(), 0);
-    let res1 = match &elements[0] {
-        Element::Diode(ele) => ele,
-        _ => panic!(),
-    };
-    let res2 = match &elements[1] {
-        Element::Diode(ele) => ele,
-        _ => panic!(),
-    };
-    let expected1 = DiodeBundle::new(
-        Arc::from("D1"),
-        None,
-        Some(Variable::new(Arc::from("1"), Unit::Volt, 0)),
-        None,
-        None, // model_name
-    );
-    let expected2 = DiodeBundle::new(
-        Arc::from("D2"),
-        Some(Variable::new(Arc::from("1"), Unit::Volt, 0)),
-        Some(Variable::new(Arc::from("2"), Unit::Volt, 1)),
-        None,
-        None, // model_name
-    );
-    assert_eq!(res1, &expected1);
-    assert_eq!(res2, &expected2);
+    assert_eq!(store.diodes.names[0].as_ref(), "D1");
+    assert_eq!(store.diodes.nodes[0], [None, node_at(0)]);
+    assert_eq!(store.diodes.model_names[0], None);
+    assert_eq!(store.diodes.names[1].as_ref(), "D2");
+    assert_eq!(store.diodes.nodes[1], [node_at(0), node_at(1)]);
+    assert_eq!(store.diodes.model_names[1], None);
     assert_eq!(*variables[0].name(), String::from("1"));
     assert_eq!(*variables[1].name(), String::from("2"));
 }
@@ -425,18 +325,17 @@ fn parse_regression1() {
     let Simulation {
         commands,
         options: _,
-        elements,
+        store,
         variables,
-        subcircuits: _,
-        models: _,
+        ..
     } = parser.simulation().expect("parse");
 
     // Then: verify counts of parsed elements
     assert_eq!(variables.len(), 5);
-    assert_eq!(elements.len(), 5);
+    assert_eq!(store.len(), 5);
     assert_eq!(commands.len(), 1);
 
-    println!("{elements:?}",);
+    println!("{store:?}",);
 }
 
 /// Test parsing a single current source from SPICE netlist file
@@ -459,28 +358,17 @@ fn parse_isource1() {
     let Simulation {
         commands,
         options: _,
-        elements,
+        store,
         variables,
-        subcircuits: _,
-        models: _,
+        ..
     } = parser.simulation().expect("parse");
 
     // Then: verify parsed elements match expected values
-    assert_eq!(elements.len(), 1);
+    assert_eq!(store.isources.names.len(), 1);
     assert_eq!(commands.len(), 0);
-    let isource = match &elements[0] {
-        Element::ISource(ele) => ele,
-        _ => panic!(),
-    };
-
-    let expected1 = ISourceBundle::new(
-        Arc::from("I1"),
-        None,
-        Some(Variable::new(Arc::from("1"), Unit::Volt, 0)),
-        5.0,
-    );
-
-    assert_eq!(isource, &expected1);
+    assert_eq!(store.isources.names[0].as_ref(), "I1");
+    assert_eq!(store.isources.nodes[0], [None, node_at(0)]);
+    assert_eq!(store.isources.values[0], 5.0);
     assert_eq!(*variables[0].name(), String::from("1"));
 }
 
@@ -504,41 +392,21 @@ fn parse_isource2() {
     let Simulation {
         commands,
         options: _,
-        elements,
+        store,
         variables,
-        subcircuits: _,
-        models: _,
+        ..
     } = parser.simulation().expect("parse");
 
     // Then: verify parsed elements match expected values
-    assert_eq!(elements.len(), 2);
+    assert_eq!(store.isources.names.len(), 1);
+    assert_eq!(store.resistors.names.len(), 1);
     assert_eq!(commands.len(), 0);
-    let isource = match &elements[0] {
-        Element::ISource(ele) => ele,
-        _ => panic!(),
-    };
-
-    let expected1 = ISourceBundle::new(
-        Arc::from("I1"),
-        None,
-        Some(Variable::new(Arc::from("1"), Unit::Volt, 0)),
-        3.5,
-    );
-
-    let resistor = match &elements[1] {
-        Element::Resistor(ele) => ele,
-        _ => panic!(),
-    };
-
-    let expected2 = ResistorBundle::new(
-        Arc::from("R1"),
-        Some(Variable::new(Arc::from("1"), Unit::Volt, 0)),
-        None,
-        10.0,
-    );
-
-    assert_eq!(isource, &expected1);
-    assert_eq!(resistor, &expected2);
+    assert_eq!(store.isources.names[0].as_ref(), "I1");
+    assert_eq!(store.isources.nodes[0], [None, node_at(0)]);
+    assert_eq!(store.isources.values[0], 3.5);
+    assert_eq!(store.resistors.names[0].as_ref(), "R1");
+    assert_eq!(store.resistors.nodes[0], [node_at(0), None]);
+    assert_eq!(store.resistors.values[0], 10.0);
     assert_eq!(variables.len(), 1);
     assert_eq!(*variables[0].name(), *"1");
 }
@@ -564,44 +432,23 @@ fn parse_with_include() {
     let Simulation {
         commands,
         options: _,
-        elements,
+        store,
         variables,
-        subcircuits: _,
-        models: _,
+        ..
     } = parser.simulation().expect("parse");
 
     // Then: verify included file elements are parsed correctly
-    assert_eq!(elements.len(), 2);
+    assert_eq!(store.isources.names.len(), 1);
+    assert_eq!(store.resistors.names.len(), 1);
     assert_eq!(commands.len(), 0);
 
-    // Test the first element (ISource)
-    let isource = match &elements[0] {
-        Element::ISource(ele) => ele,
-        _ => panic!(),
-    };
+    assert_eq!(store.isources.names[0].as_ref(), "I1");
+    assert_eq!(store.isources.nodes[0], [None, node_at(0)]);
+    assert_eq!(store.isources.values[0], 3.5);
 
-    let expected1 = ISourceBundle::new(
-        Arc::from("I1"),
-        None,
-        Some(Variable::new(Arc::from("1"), Unit::Volt, 0)),
-        3.5,
-    );
-
-    assert_eq!(isource, &expected1);
-
-    // Test the second element (Resistor)
-    let resistor = match &elements[1] {
-        Element::Resistor(ele) => ele,
-        _ => panic!(),
-    };
-
-    let expected2 = ResistorBundle::new(
-        Arc::from("R1"),
-        Some(Variable::new(Arc::from("1"), Unit::Volt, 0)),
-        None,
-        10.0,
-    );
-    assert_eq!(resistor, &expected2);
+    assert_eq!(store.resistors.names[0].as_ref(), "R1");
+    assert_eq!(store.resistors.nodes[0], [node_at(0), None]);
+    assert_eq!(store.resistors.values[0], 10.0);
 
     // Ensure that the variables are parsed correctly
     assert_eq!(variables.len(), 1);
@@ -629,10 +476,9 @@ fn parse_ac() {
     let Simulation {
         commands,
         options: _,
-        elements,
+        store,
         variables,
-        subcircuits: _,
-        models: _,
+        ..
     } = parser.simulation().expect("parse");
 
     // Then: verify variables, elements, and AC command
@@ -643,9 +489,9 @@ fn parse_ac() {
     assert_eq!(variables[1], Variable::new(Arc::from("1"), Unit::Volt, 1));
     assert_eq!(variables[2], Variable::new(Arc::from("2"), Unit::Volt, 2));
 
-    assert_eq!(*elements[0].name(), *"V1");
-    assert_eq!(*elements[1].name(), *"R1");
-    assert_eq!(*elements[2].name(), *"C1");
+    assert_eq!(store.vsources.names[0].as_ref(), "V1");
+    assert_eq!(store.resistors.names[0].as_ref(), "R1");
+    assert_eq!(store.capacitors.names[0].as_ref(), "C1");
 
     assert_eq!(
         commands[0],
@@ -674,10 +520,9 @@ fn parse_ac_lin() {
     let Simulation {
         commands,
         options: _,
-        elements,
+        store,
         variables,
-        subcircuits: _,
-        models: _,
+        ..
     } = parser.simulation().expect("parse");
 
     // Then: verify AC command uses Lin mode
@@ -688,9 +533,9 @@ fn parse_ac_lin() {
     assert_eq!(variables[1], Variable::new(Arc::from("1"), Unit::Volt, 1));
     assert_eq!(variables[2], Variable::new(Arc::from("2"), Unit::Volt, 2));
 
-    assert_eq!(*elements[0].name(), *"V1");
-    assert_eq!(*elements[1].name(), *"R1");
-    assert_eq!(*elements[2].name(), *"C1");
+    assert_eq!(store.vsources.names[0].as_ref(), "V1");
+    assert_eq!(store.resistors.names[0].as_ref(), "R1");
+    assert_eq!(store.capacitors.names[0].as_ref(), "C1");
 
     assert_eq!(
         commands[0],
@@ -719,10 +564,9 @@ fn parse_ac_dec() {
     let Simulation {
         commands,
         options: _,
-        elements,
+        store,
         variables,
-        subcircuits: _,
-        models: _,
+        ..
     } = parser.simulation().expect("parse");
 
     // Then: verify AC command uses Dec mode
@@ -733,9 +577,9 @@ fn parse_ac_dec() {
     assert_eq!(variables[1], Variable::new(Arc::from("1"), Unit::Volt, 1));
     assert_eq!(variables[2], Variable::new(Arc::from("2"), Unit::Volt, 2));
 
-    assert_eq!(*elements[0].name(), *"V1");
-    assert_eq!(*elements[1].name(), *"R1");
-    assert_eq!(*elements[2].name(), *"C1");
+    assert_eq!(store.vsources.names[0].as_ref(), "V1");
+    assert_eq!(store.resistors.names[0].as_ref(), "R1");
+    assert_eq!(store.capacitors.names[0].as_ref(), "C1");
 
     assert_eq!(
         commands[0],
@@ -764,10 +608,9 @@ fn parse_ac_oct() {
     let Simulation {
         commands,
         options: _,
-        elements,
+        store,
         variables,
-        subcircuits: _,
-        models: _,
+        ..
     } = parser.simulation().expect("parse");
 
     // Then: verify AC command uses Oct mode
@@ -778,9 +621,9 @@ fn parse_ac_oct() {
     assert_eq!(variables[1], Variable::new(Arc::from("1"), Unit::Volt, 1));
     assert_eq!(variables[2], Variable::new(Arc::from("2"), Unit::Volt, 2));
 
-    assert_eq!(*elements[0].name(), *"V1");
-    assert_eq!(*elements[1].name(), *"R1");
-    assert_eq!(*elements[2].name(), *"C1");
+    assert_eq!(store.vsources.names[0].as_ref(), "V1");
+    assert_eq!(store.resistors.names[0].as_ref(), "R1");
+    assert_eq!(store.capacitors.names[0].as_ref(), "C1");
 
     assert_eq!(
         commands[0],
@@ -809,10 +652,9 @@ fn parse_vsource_ac_option() {
     let Simulation {
         commands,
         options: _,
-        elements,
+        store,
         variables,
-        subcircuits: _,
-        models: _,
+        ..
     } = parser.simulation().expect("parse");
 
     // Then: verify VSource has AC value and AC command exists
@@ -823,20 +665,14 @@ fn parse_vsource_ac_option() {
     assert_eq!(variables[1], Variable::new(Arc::from("1"), Unit::Volt, 1));
     assert_eq!(variables[2], Variable::new(Arc::from("2"), Unit::Volt, 2));
 
-    assert_eq!(*elements[0].name(), *"V1");
-    assert_eq!(*elements[1].name(), *"R1");
-    assert_eq!(*elements[2].name(), *"R2");
+    assert_eq!(store.vsources.names[0].as_ref(), "V1");
+    assert_eq!(store.resistors.names[0].as_ref(), "R1");
+    assert_eq!(store.resistors.names[1].as_ref(), "R2");
 
-    let ele = elements[0].clone();
-    let exp = Element::VSource(VSourceBundle::new(
-        Arc::from("V1"),
-        Variable::new(Arc::from("V1#branch"), Unit::Ampere, 0),
-        None,
-        Some(Variable::new(Arc::from("1"), Unit::Volt, 1)),
-        10.0,
-        Some(1.0),
-    ));
-    assert_eq!(ele, exp);
+    assert_eq!(store.vsources.branch[0], node_at(0));
+    assert_eq!(store.vsources.nodes[0], [None, node_at(1)]);
+    assert_eq!(store.vsources.value(0), 10.0);
+    assert_eq!(store.vsources.ac_values[0], Some(1.0));
     assert_eq!(
         commands[0],
         SimulationCommand::Ac(AcSweep::new(1.0, 1000.0, 10, ACMode::Lin))
@@ -864,10 +700,9 @@ fn parse_dc_single() {
     let Simulation {
         commands,
         options: _,
-        elements,
+        store,
         variables,
-        subcircuits: _,
-        models: _,
+        ..
     } = parser.simulation().expect("parse");
 
     // Then: verify DC command parameters
@@ -878,9 +713,9 @@ fn parse_dc_single() {
     assert_eq!(variables[1], Variable::new(Arc::from("1"), Unit::Volt, 1));
     assert_eq!(variables[2], Variable::new(Arc::from("2"), Unit::Volt, 2));
 
-    assert_eq!(*elements[0].name(), *"V1");
-    assert_eq!(*elements[1].name(), *"R1");
-    assert_eq!(*elements[2].name(), *"R2");
+    assert_eq!(store.vsources.names[0].as_ref(), "V1");
+    assert_eq!(store.resistors.names[0].as_ref(), "R1");
+    assert_eq!(store.resistors.names[1].as_ref(), "R2");
 
     assert_eq!(
         commands[0],
@@ -909,10 +744,9 @@ fn parse_dc_double() {
     let Simulation {
         commands,
         options: _,
-        elements,
+        store,
         variables,
-        subcircuits: _,
-        models: _,
+        ..
     } = parser.simulation().expect("parse");
 
     // Then: verify nested DC command parameters
@@ -928,11 +762,11 @@ fn parse_dc_double() {
     assert_eq!(variables[3], Variable::new(Arc::from("3"), Unit::Volt, 3));
     assert_eq!(variables[4], Variable::new(Arc::from("2"), Unit::Volt, 4));
 
-    assert_eq!(*elements[0].name(), *"V1");
-    assert_eq!(*elements[1].name(), *"V2");
-    assert_eq!(*elements[2].name(), *"R1");
-    assert_eq!(*elements[3].name(), *"R2");
-    assert_eq!(*elements[4].name(), *"R3");
+    assert_eq!(store.vsources.names[0].as_ref(), "V1");
+    assert_eq!(store.vsources.names[1].as_ref(), "V2");
+    assert_eq!(store.resistors.names[0].as_ref(), "R1");
+    assert_eq!(store.resistors.names[1].as_ref(), "R2");
+    assert_eq!(store.resistors.names[2].as_ref(), "R3");
 
     assert_eq!(
         commands[0],
@@ -967,10 +801,9 @@ fn parse_mosfet() {
     let Simulation {
         commands,
         options: _,
-        elements,
+        store,
         variables,
-        subcircuits: _,
-        models: _,
+        ..
     } = parser.simulation().expect("parse");
 
     // Then: verify MOSFET element and DC command
@@ -985,9 +818,9 @@ fn parse_mosfet() {
     );
     assert_eq!(variables[3], Variable::new(Arc::from("2"), Unit::Volt, 3));
 
-    assert_eq!(*elements[0].name(), *"V1");
-    assert_eq!(*elements[1].name(), *"V2");
-    assert_eq!(*elements[2].name(), *"M1");
+    assert_eq!(store.vsources.names[0].as_ref(), "V1");
+    assert_eq!(store.vsources.names[1].as_ref(), "V2");
+    assert_eq!(store.mosfets.names[0].as_ref(), "M1");
 
     assert_eq!(
         commands[0],
@@ -1013,14 +846,7 @@ fn parse_out1() {
     let parser = SpiceFrontend::new(main_path.to_string());
 
     // When: SPICE frontend parses the file
-    let Simulation {
-        subcircuits: _,
-        commands: _,
-        options: _,
-        elements: _,
-        variables: _,
-        models: _,
-    } = parser.simulation().expect("parse");
+    let Simulation { .. } = parser.simulation().expect("parse");
 }
 
 /// Test parsing minimal SPICE circuit
@@ -1041,18 +867,17 @@ fn parse_minimal_circuit() {
 
     // When: SPICE frontend parses the file
     let Simulation {
-        subcircuits: _,
         commands,
         options,
-        elements,
+        store,
         variables,
-        models: _,
+        ..
     } = parser.simulation().expect("parse");
 
     // Then: output parsed components for debugging
     println!("{commands:?}");
     println!("{options:?}");
-    println!("{elements:?}");
+    println!("{store:?}");
     println!("{variables:?}");
 }
 
@@ -1074,18 +899,17 @@ fn parse_minimal_tran() {
 
     // When: SPICE frontend parses the file
     let Simulation {
-        subcircuits: _,
         commands,
         options,
-        elements,
+        store,
         variables,
-        models: _,
+        ..
     } = parser.simulation().expect("parse");
 
     // Then: output parsed components for debugging
     println!("{commands:?}");
     println!("{options:?}");
-    println!("{elements:?}");
+    println!("{store:?}");
     println!("{variables:?}");
 }
 
@@ -1107,18 +931,17 @@ fn parse_gain() {
 
     // When: SPICE frontend parses the file
     let Simulation {
-        subcircuits: _,
         commands,
         options,
-        elements,
+        store,
         variables,
-        models: _,
+        ..
     } = parser.simulation().expect("parse");
 
     // Then: output parsed components for debugging
     println!("{commands:?}");
     println!("{options:?}");
-    println!("{elements:?}");
+    println!("{store:?}");
     println!("{variables:?}");
 }
 
@@ -1140,18 +963,17 @@ fn parse_sine() {
 
     // When: SPICE frontend parses the file
     let Simulation {
-        subcircuits: _,
         commands,
         options,
-        elements,
+        store,
         variables,
-        models: _,
+        ..
     } = parser.simulation().expect("parse");
 
     // Then: output parsed components for debugging
     println!("{commands:?}");
     println!("{options:?}");
-    println!("{elements:?}");
+    println!("{store:?}");
     println!("{variables:?}");
 }
 
@@ -1205,7 +1027,7 @@ fn parse_options_autotune() {
 fn parse_trailing_end_directive() {
     let code = "V1 1 0 5\nR1 1 0 1k\n.op\n.end\n";
     let simulation = SpiceFrontend::parse_spice_code(code).expect("parse");
-    assert_eq!(simulation.elements.len(), 2);
+    assert_eq!(simulation.store.len(), 2);
     assert_eq!(simulation.commands.len(), 1);
 }
 
@@ -1222,8 +1044,6 @@ fn parse_trailing_end_directive() {
 ///   whole deck fail to parse)
 #[test]
 fn all_spice_element_kinds_are_dispatched() {
-    use crate::models::Element;
-
     let netlist = "* dispatch circuit\nV1 n1 0 5\n\
                    V2 n2 0 SINE 0 10 100 0\n\
                    V3 n3 0 PULSE 0 5 0 1u 1u 5u 10u\n\
@@ -1240,23 +1060,17 @@ fn all_spice_element_kinds_are_dispatched() {
                    .op\n";
     let simulation = crate::frontends::create_simulation_from_spice(netlist).expect("parse");
 
-    let has = |predicate: fn(&Element) -> bool| simulation.elements.iter().any(predicate);
-    assert!(has(|element| matches!(element, Element::VSource(_))), "V");
-    assert!(
-        has(|element| matches!(element, Element::VSourceSin(_))),
-        "SINE"
-    );
-    assert!(
-        has(|element| matches!(element, Element::VSourcePulse(_))),
-        "PULSE"
-    );
-    assert!(has(|element| matches!(element, Element::ISource(_))), "I");
-    assert!(has(|element| matches!(element, Element::Resistor(_))), "R");
-    assert!(has(|element| matches!(element, Element::Diode(_))), "D");
-    assert!(has(|element| matches!(element, Element::Bjt0(_))), "Q");
-    assert!(has(|element| matches!(element, Element::Mos0(_))), "M");
-    assert!(has(|element| matches!(element, Element::VCCS(_))), "G");
-    assert!(has(|element| matches!(element, Element::CCCS(_))), "F");
+    let store = &simulation.store;
+    assert!(!store.vsources.names.is_empty(), "V");
+    assert!(!store.vsource_sins.names.is_empty(), "SINE");
+    assert!(!store.vsource_pulses.names.is_empty(), "PULSE");
+    assert!(!store.isources.names.is_empty(), "I");
+    assert!(!store.resistors.names.is_empty(), "R");
+    assert!(!store.diodes.names.is_empty(), "D");
+    assert!(!store.bjt0s.names.is_empty(), "Q");
+    assert!(!store.mosfets.names.is_empty(), "M");
+    assert!(!store.vccss.names.is_empty(), "G");
+    assert!(!store.cccss.names.is_empty(), "F");
 }
 
 /// Every SPICE model-type keyword maps to its variant

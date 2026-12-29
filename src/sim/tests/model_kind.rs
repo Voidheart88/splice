@@ -5,11 +5,10 @@ use std::sync::Arc;
 use crate::frontends::spice::SpiceFrontend;
 use crate::models::model_kind::ModelKind;
 use crate::models::{
-    Bjt0Bundle, CapacitorBundle, DiodeBundle, Element, InductorBundle, ResistorBundle, Unit,
-    VSourceBundle, Variable,
+    Bjt0Bundle, CapacitorBundle, DiodeBundle, Element, Elements, InductorBundle, ResistorBundle,
+    Unit, VSourceBundle, Variable,
 };
-use crate::sim::{PreparedSimulation, Simulator, SimulatorError};
-use crate::solver::FaerSolver;
+use crate::sim::integration::CompanionCoeffs;
 
 /// One node variable.
 fn node(name: &str, idx: usize) -> Variable {
@@ -86,62 +85,106 @@ fn test_model_kind_table() {
     assert_eq!(bjt.model_kind(), ModelKind::NonlinearReactive);
 }
 
-/// Test that an incoherent classification is rejected
+/// Test the companion/reactive coherence invariant across a parsed circuit
 ///
-/// **Given** a capacitor, which stamps companion entries
-/// **When** it is validated as `Linear` and as `LinearReactive`
-/// **Then** the first is a `ModelKindMismatch` error and the second is accepted
+/// **Given** a netlist with linear, reactive and nonlinear-reactive devices
+/// **When** the store's reactive families stamp their time-variant
+/// companions at DC and their `ModelKind` classifications are read
+/// **Then** the companion-stamping families are classified reactive
 ///
 /// **Characterization**
-/// - Checks both sides of the validation rule: a reactive stamp rejected as
-///   Linear and accepted as LinearReactive; catches a permissive or inverted check.
+/// - The slice-3b replacement for the deleted runtime `validate_model_kind`
+///   check (D-S3-1): the store stamps every family unconditionally, so the
+///   coherence rule moved from a runtime rejection to a test. On the store
+///   the rule holds structurally - only the reactive families expose a
+///   time-variant companion stamp path at all, so a linear family cannot
+///   stamp a companion. The capacitor and inductor exercise the
+///   companion-stamping side (their DC stamps are non-empty), and the
+///   `MODEL_KINDS` table pins their classification.
 ///
-/// Tags: [contract,models,boundary]
+/// Tags: [contract,models]
 #[test]
-fn test_validate_model_kind_rejects_missing_reactive() {
-    // Given: a capacitor
-    let capacitor = capacitor();
+fn test_model_kind_coherence() {
+    let code = "V1 1 0 5\nR1 1 2 1k\nC1 2 0 1u\nL1 2 3 1m\nR2 3 0 1k\nD1 3 0 DM\n.model DM D (IS=1e-14)\n.ac dec 1 10 100\n";
+    let simulation = SpiceFrontend::parse_spice_code(code).expect("parse");
+    let store = &simulation.store;
+    let dc = CompanionCoeffs::dc();
 
-    // When: it is validated as Linear
-    let rejected = Simulator::<FaerSolver>::validate_model_kind(&capacitor, ModelKind::Linear);
-    // Then: the mismatch is reported
+    // The reactive families really do stamp a companion at DC, so the
+    // structural coherence rule is not vacuously true.
+    let mut triplets = Vec::new();
+    let mut pairs = Vec::new();
+    store
+        .capacitors
+        .time_variant_stamps(&dc, &mut triplets, &mut pairs);
     assert!(
-        matches!(rejected, Err(SimulatorError::ModelKindMismatch(_))),
-        "expected a mismatch, got {rejected:?}"
+        !triplets.is_empty() || !pairs.is_empty(),
+        "C1 must stamp a companion at DC"
+    );
+    let mut inductor_triplets = Vec::new();
+    let mut inductor_pairs = Vec::new();
+    store
+        .inductors
+        .time_variant_stamps(&dc, &mut inductor_triplets, &mut inductor_pairs);
+    assert!(
+        !inductor_triplets.is_empty() || !inductor_pairs.is_empty(),
+        "L1 must stamp a companion at DC"
     );
 
-    // And: the correct classification is accepted
-    assert!(
-        Simulator::<FaerSolver>::validate_model_kind(&capacitor, ModelKind::LinearReactive).is_ok()
-    );
+    // The companion-stamping families are classified reactive.
+    let kind_of = |family: &str| {
+        Elements::MODEL_KINDS
+            .iter()
+            .find(|&&(name, _)| name == family)
+            .map(|&(_, kind)| kind)
+    };
+    assert!(kind_of("capacitors").is_some_and(|kind| kind.is_reactive()));
+    assert!(kind_of("inductors").is_some_and(|kind| kind.is_reactive()));
 }
 
-/// Test kind resolution fills the simulator vector
+/// Test the store-side per-family ModelKind classification
 ///
-/// **Given** a netlist with a resistor, a capacitor and a diode
-/// **When** the simulator is built
-/// **Then** every element has its resolved kind
+/// **Given** the store's `MODEL_KINDS` table (D-S3-1)
+/// **When** it is queried per family
+/// **Then** it covers all 26 families and agrees with the live
+/// `Element::model_kind` dispatch for the constructible representatives
 ///
 /// **Characterization**
-/// - End-to-end parse-and-resolve check with a per-element kind vector; assumes
-///   netlist element order (index 0..3), so it is coupled to frontend ordering.
+/// - Pins the store-side classification that survives the slice-4 element
+///   deletion, and cross-checks it against the live dispatch so the two cannot
+///   drift apart. One entry per capability variant is asserted; the resistor
+///   and capacitor cross-checks tie the table to the real classifier.
 ///
-/// Tags: [contract,pipeline,fragile]
+/// Tags: [contract,models]
 #[test]
-fn test_resolution_fills_kinds() {
-    // Given: a mixed netlist
-    let code =
-        "V1 1 0 1\nR1 1 2 1k\nC1 2 0 1u\nD1 2 0 DM\n.model DM D (IS=1e-14)\n.ac dec 1 10 100\n";
-    let simulation = SpiceFrontend::parse_spice_code(code).expect("parse");
+fn test_store_model_kind_table() {
+    let kind_of = |name: &str| {
+        Elements::MODEL_KINDS
+            .iter()
+            .find(|&&(family, _)| family == name)
+            .map(|&(_, kind)| kind)
+    };
 
-    // When: the simulator is built
-    let prepared = PreparedSimulation::try_from(simulation).expect("prepare");
-    let simulator: Simulator<FaerSolver> = Simulator::try_from(prepared).expect("build");
+    // Every family is classified, one entry per capability variant.
+    assert_eq!(Elements::MODEL_KINDS.len(), 26);
+    assert_eq!(kind_of("resistors"), Some(ModelKind::Linear));
+    assert_eq!(kind_of("capacitors"), Some(ModelKind::LinearReactive));
+    assert_eq!(kind_of("bjt1s"), Some(ModelKind::Nonlinear));
+    assert_eq!(kind_of("diodes"), Some(ModelKind::NonlinearReactive));
 
-    // Then: every element has its resolved kind
-    assert_eq!(simulator.model_kinds.len(), simulator.elements.len());
-    assert_eq!(simulator.model_kinds[0], ModelKind::Linear); // V1
-    assert_eq!(simulator.model_kinds[1], ModelKind::Linear); // R1
-    assert_eq!(simulator.model_kinds[2], ModelKind::LinearReactive); // C1
-    assert_eq!(simulator.model_kinds[3], ModelKind::NonlinearReactive); // D1
+    // The table agrees with the live dispatch (no drift).
+    assert_eq!(
+        capacitor().model_kind(),
+        kind_of("capacitors").expect("capacitors entry")
+    );
+    let resistor = Element::Resistor(ResistorBundle::new(
+        Arc::from("R1"),
+        Some(node("1", 0)),
+        Some(node("2", 1)),
+        1e3,
+    ));
+    assert_eq!(
+        resistor.model_kind(),
+        kind_of("resistors").expect("resistors entry")
+    );
 }

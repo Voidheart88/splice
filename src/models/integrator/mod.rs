@@ -1,4 +1,4 @@
-mod reactive;
+pub mod reactive;
 
 /// The Integrator Module. This module encapsulates everything regarding an integrator block.
 pub mod serde;

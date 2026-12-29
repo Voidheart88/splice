@@ -27,6 +27,7 @@
 //! ```
 
 use crate::frontends::FrontendError;
+use crate::models::Elements;
 use crate::models::variable_utils::VariableBuilder;
 use crate::prelude::*;
 use crate::sim::commands::ACMode;
@@ -72,14 +73,14 @@ impl Schematic {
     /// Create a new empty schematic
     pub fn new() -> Self {
         Self {
-            simulation: Simulation {
-                subcircuits: vec![],
-                elements: Vec::new(),
-                variables: Vec::new(),
-                commands: Vec::new(),
-                options: Vec::new(),
-                models: HashMap::new(),
-            },
+            simulation: Simulation::new(
+                Vec::new(),
+                Vec::new(),
+                Elements::default(),
+                Vec::new(),
+                vec![],
+                HashMap::new(),
+            ),
         }
     }
 
@@ -104,9 +105,9 @@ impl Schematic {
         // Check for duplicate
         if self
             .simulation
-            .elements
-            .iter()
-            .any(|e| e.name() == element_name)
+            .store
+            .all_names()
+            .any(|name| *name == element_name)
         {
             return Err(SchematicError::DuplicateElement(element_name.to_string()));
         }
@@ -130,7 +131,10 @@ impl Schematic {
                 .unwrap_or_else(|| var.clone())
         });
 
-        self.simulation.elements.push(element);
+        // The store is the producer-side interchange format: every added
+        // element joins it (after the variable resolution above, so the
+        // recorded node references are final).
+        self.simulation.store.push_element(&element);
         Ok(())
     }
 
@@ -537,7 +541,6 @@ impl From<SimulatorError> for SimError {
                 Self::InvalidConfiguration(format!("Voltage source {name} not found"))
             }
             E::CircuitError(message) => Self::InvalidConfiguration(message),
-            E::ModelKindMismatch(message) => Self::InvalidConfiguration(message),
             E::Preparation(error) => Self::InvalidConfiguration(error.to_string()),
         }
     }

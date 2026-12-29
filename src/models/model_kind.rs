@@ -7,9 +7,12 @@
 //! never asks for a reactive stamp, an AC sweep never asks for a Newton delta
 //! of a linear element.
 //!
-//! [`ModelKind`] is resolved once per circuit in
-//! [`crate::sim::Simulator::try_init`] and stored next to the elements, so the
-//! assembly loops only do what is actually needed at a certain point.
+//! [`ModelKind`] is a per-family classification: [`Element::model_kind`]
+//! exposes it on the read-only view and the device store carries a
+//! `MODEL_KINDS` table so it survives the element-vector deletion. The
+//! companion/reactive coherence rule is verified by a test - slice 3b-ii moved
+//! it out of the assembly path, which now stamps every family from the store
+//! unconditionally, so there is no per-element dispatch left to validate.
 
 /// What an element's stamps can depend on.
 ///
