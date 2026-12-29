@@ -36,12 +36,12 @@ is indexed and pruned - stale notes move to [`archive/`](archive/).
 | `test-suite-audit-2026-12-21.md` | Phase 0 baseline: test/assert/ignore counts, coverage, smell inventory (always-pass, smoke-only, weak asserts) | active |
 | `solver-explainer.md` | Markdown explainer of `SpliceSolver` (Gilbert-Peierls) and `splice-klu` (supernodal) - what actually happens | active |
 | `ngspice-comparison-2026-12-16.md` | Benchmark record: ngspice vs Splice, 10-1M sections | record |
-| `mutants-triage.md` | Mutation-testing campaign triage | active |
+| `mutants-triage.md` | Mutation-testing campaign triage | record (tiers descoped 2026-12-29; worklist preserved) |
 | `missed-mutants.md` | Mutation survivors report | record |
 | `mutation-allowlist.txt` | Allowlist consumed by `scripts/mutants_report.py` | active |
 | `klu-mos0-mutation-goal-2026-12-25.md` | klu + mos0 mutation coverage restored after the batch-runner `-f` directory bug and closed at their tier gates (98.4% / 93.0%) | record |
 | `parser-compliance-2026-12-26.md` | Netlist-frontend compliance audit vs classic SPICE and ngspice: probe results, gap list. Fixed 2026-12-26 (v0.9.4): continuations, include paths, V-source SIN SI suffixes, unknown model params, parenthesized PULSE/SIN/STEP, leading-dot numbers, gnd alias; remaining: instance params, missing elements/directives, `EXP/PWL/SFFM`, `{expr}` | active |
-| `aos-soa-goal-plan-2026-12-27.md` | AoS -> SoA device-evaluation goal plan: `Elements` per-family store as the interchange format, 32-bit node refs, staged migration (adapter -> producers -> delete), benchmark set and thresholds, Phase 0 awaiting go | active |
+| `aos-soa-goal-plan-2026-12-27.md` | AoS -> SoA device-evaluation goal plan: `Elements` per-family store as the interchange format, 32-bit node refs, staged migration (adapter -> producers -> delete), benchmark set and thresholds | record (DONE - shipped in v0.10.0, 2026-12-29; D7 met at -71.7% on rd-ladder-1k) |
 
 ## Archive
 

@@ -1,5 +1,4 @@
 *.svg
-Cargo.lock
 target
 heaptrack.*
 perf.data
