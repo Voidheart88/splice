@@ -1387,6 +1387,12 @@ if tooling needs variant-matched store access (open items). `resolve_variables`
 stays for the same reason - the API construction path resolves node
 names through it.
 
+**Update (2026-12-29)**: the user confirmed this reading - `Element` is
+convenient for schematic creation, but serves no purpose once the
+circuit lives in the SoA store. The projection is dropped from the open
+items (decision recorded there); the functional reading closes the
+"Element reduced to a read-only view" criterion.
+
 Measured: `cargo test --lib` **1235 passed / 0 failed** (11 ignored -
 the 32 retired oracle tests account for the drop from 1267),
 `cargo clippy --all-targets --all-features -D warnings
@@ -1477,12 +1483,16 @@ benchmark set - or a documented rejection with numbers in this note.
   stamps is declared in `stamp_patterns`") deserves the same guard at
   family level. Today the in-range sweeps (kicad fixtures, netlist
   corpus) + the end-to-end references cover it reactively.
-- **Deck-order `Element` view projection** (D1 follow-up): `Elements`
-  could project a deck-order `Vec<Element>` view for tests/tooling; the
-  pattern deck skips the current-source families and the projection
-  needs ~26 bundle reconstructions. Build it only if a consumer needs
-  variant-matched store access. `resolve_variables` (api.rs) and the
-  bundle construction path retire with it.
+- **Deck-order `Element` view projection — DECIDED UNNECESSARY (user, 2026-12-29).**
+  The user confirmed the functional reading of D1: `Element` is convenient
+  for schematic creation (the public `Schematic::add_element` API + the
+  convenience constructors) but serves no purpose once the circuit lives
+  in the SoA store - no projection is needed. `Element` stays the
+  construction type with read-only accessors (`name()`/`value()`/
+  `model_kind()`); `resolve_variables` stays for the API construction
+  path. The literal projection (which would need current-source deck
+  entries + ~26 bundle reconstructions) is dropped; revisit only if a
+  tooling consumer ever needs variant-matched store access.
 - **Bundle dispatch cleanup** (slice 4b-6): the cfg(test) AoS dispatch
   helpers (`get_constant_triples`, `get_time_variant_*`,
   `get_nonlinear_stamps`, `Stamps`, `triples_to_16`, `pairs2_to_4`,
