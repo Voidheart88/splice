@@ -40,6 +40,14 @@ fn junction_capacitance(options: &JfetOptions, v_junction: Numeric, cjo: Numeric
     }
 }
 
+/// True when no gate capacitance is stated, so the junction capacitance
+/// model evaluates to exactly zero (both branches scale `cjo`) and the AC
+/// susceptance stamping is dead compute (the compute-savings plan's
+/// reactive-free skip, O1).
+pub fn reactive_free(options: &JfetOptions) -> bool {
+    options.cgs <= 0.0 && options.cgd <= 0.0
+}
+
 /// Small-signal parameters for JFET AC analysis.
 #[derive(Debug, Clone, PartialEq, PartialOrd, Default)]
 pub struct JFETACParams {

@@ -303,6 +303,23 @@ fn intrinsic_capacitances(
     }
 }
 
+/// True when no reactive parameter is stated, so every capacitance
+/// sub-model (overlap, junction, intrinsic) provably evaluates to exactly
+/// zero: the transient capacitance evaluation and the AC susceptance
+/// stamping are dead compute (the compute-savings plan's reactive-free
+/// skip, O1/O2). `TOX` must be absent rather than merely zero - a zero
+/// oxide thickness drives the intrinsic model's gate capacitance to
+/// infinity, not to zero.
+pub fn reactive_free(options: &Mos0Options) -> bool {
+    let stated_zero = |cap: Option<Numeric>| cap.is_none_or(|value| value <= 0.0);
+    options.tox.is_none()
+        && stated_zero(options.cgso)
+        && stated_zero(options.cgdo)
+        && stated_zero(options.cgbo)
+        && stated_zero(options.cbd)
+        && stated_zero(options.cbs)
+}
+
 /// Compute MOSFET terminal capacitances at one bias point.
 ///
 /// Returns (Cgs, Cgd, Cgb, Cbd, Cbs) including:
@@ -347,7 +364,9 @@ pub(super) fn capacitances(
 ///
 /// The junction and overlap capacitances belong to the reactive
 /// contribution: in the DC operating point they are open, so they are
-/// skipped there. The transient C/dt companion and the AC susceptance
+/// skipped there, and a reactive-free device (no capacitance parameter
+/// stated - the sub-models evaluate to exactly zero) skips the evaluation
+/// in transient too. The transient C/dt companion and the AC susceptance
 /// are tracked in `docs/todo.md`.
 fn triples_from(
     options: &Mos0Options,
@@ -355,11 +374,12 @@ fn triples_from(
     eval: &MosEvaluation,
     coeffs: &CompanionCoeffs,
     vt: Numeric,
+    reactive_free: bool,
 ) -> Triples<Numeric, MAX_MOS_TRIPLES> {
     let [g_idx, d_idx, s_idx, b_idx] = terminals;
     let (g_ds, g_m, g_mb) = (eval.g_ds, eval.g_m, eval.g_mb);
 
-    let (cgs, cgd, cgb, cbd, cbs) = if coeffs.is_dc() {
+    let (cgs, cgd, cgb, cbd, cbs) = if coeffs.is_dc() || reactive_free {
         (
             Numeric::zero(),
             Numeric::zero(),
@@ -458,7 +478,10 @@ fn triples_from(
 
 /// Builds the companion-current stamps for an evaluated bias point.
 ///
-/// `vt` is the thermal voltage `k·T/q`.
+/// `vt` is the thermal voltage `k·T/q`. A reactive-free device skips the
+/// capacitance re-evaluation: its sub-models evaluate to exactly zero, the
+/// `c > 0` filter would drop every history entry, so the emitted pairs are
+/// identical.
 fn pairs_from(
     options: &Mos0Options,
     terminals: [Option<usize>; 4],
@@ -466,6 +489,7 @@ fn pairs_from(
     vt: Numeric,
     coeffs: &CompanionCoeffs,
     previous: &[Numeric],
+    reactive_free: bool,
 ) -> Pairs<Numeric, MAX_MOS_PAIRS> {
     let [g_idx, d_idx, s_idx, b_idx] = terminals;
     let (v_bs, v_bd) = (eval.v_bs, eval.v_bd);
@@ -567,8 +591,10 @@ fn pairs_from(
     }
 
     // Capacitance history currents outside the DC operating point
-    // (capacitors are open there).
-    if !coeffs.is_dc() {
+    // (capacitors are open there). A reactive-free device skips the
+    // re-evaluation: its capacitances are exactly zero, so the `c > 0`
+    // filter emits nothing either way.
+    if !coeffs.is_dc() && !reactive_free {
         let (cgs, cgd, cgb, cbd, cbs) =
             capacitances(options, eval.v_gs, eval.v_gd, eval.v_bd, eval.v_bs);
         let voltage_at = |idx: Option<usize>| idx.map_or_else(Numeric::zero, |i| previous[i]);
@@ -604,14 +630,23 @@ pub fn nonlinear_stamps_for(
     vt: Numeric,
     coeffs: &CompanionCoeffs,
     previous: &[Numeric],
+    reactive_free: bool,
 ) -> (
     Triples<Numeric, MAX_MOS_TRIPLES>,
     Pairs<Numeric, MAX_MOS_PAIRS>,
 ) {
     let eval = evaluate(options, terminals, x_vec);
     (
-        triples_from(options, terminals, &eval, coeffs, vt),
-        pairs_from(options, terminals, &eval, vt, coeffs, previous),
+        triples_from(options, terminals, &eval, coeffs, vt, reactive_free),
+        pairs_from(
+            options,
+            terminals,
+            &eval,
+            vt,
+            coeffs,
+            previous,
+            reactive_free,
+        ),
     )
 }
 

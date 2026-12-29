@@ -11,8 +11,8 @@ findings and an explicit go decision. Measurement harness:
 
 | # | Opportunity | Verdict | Key evidence |
 |---|---|---|---|
-| O1 | Reactive-free AC slice (skip per-frequency susceptance stamping for families with no capacitance parameters stated) | **GO candidate** | ~470 ns/device/frequency (MOS) and ~260 (JFET) paid for pure stamping overhead - identical to the caps-stated cost; 14 (MOS) / 8 (JFET) explicit zero entries per device per frequency |
-| O2 | Reactive-free transient skip (skip the per-iteration capacitance evaluation for MOS when no reactive parameters stated) | **GO candidate** (small; free to add alongside O1) | ~22-36 ns/device/Newton-iteration dead (`tran - dc` delta, stable sign); stamp pattern untouched (`push_capacitance` already skips <= 1e-18) |
+| O1 | Reactive-free AC slice (skip per-frequency susceptance stamping for families with no capacitance parameters stated) | **GO - implemented (§9)** | ~470 ns/device/frequency (MOS) and ~260 (JFET) paid for pure stamping overhead - identical to the caps-stated cost; 14 (MOS) / 8 (JFET) explicit zero entries per device per frequency |
+| O2 | Reactive-free transient skip (skip the per-iteration capacitance evaluation for MOS when no reactive parameters stated) | **GO - implemented as a rider (§9)** | ~22-36 ns/device/Newton-iteration dead (`tran - dc` delta, stable sign); stamp pattern untouched (`push_capacitance` already skips <= 1e-18) |
 | O3 | BJT level dispatch (Ebers-Moll vs Gummel-Poon) | **NO-GO as stated** (premise inverted) | the SPICE frontend maps every `Q` to Bjt0 (`store.rs:626`); Bjt1 is reachable only via serde `type: bjt1`; `Bjt1Options` is a strict subset of `Bjt0Options` (no GP-only parameter set exists to infer from) |
 | O4 | MOS per-level slice dispatch (LEVEL 1/2/3) | **NO-GO** | the per-iteration `match options.level` costs nothing measurable: mixed-level family eval within noise of homogeneous (+2.2% / -2.5% across runs) |
 
@@ -211,4 +211,76 @@ Recorded in `docs/todo.md`:
 
 Phase A is complete. O1 (+O2 as a rider) is the only GO candidate; O3/O4
 are no-gos on measured evidence. Implementation starts only on an explicit
-user go decision, per the goal.
+user go decision, per the goal. **The go decision for O1+O2 was given
+2026-12-29 - see section 9.**
+
+## 9. Phase B - implemented (go decision received 2026-12-29)
+
+### Change surface
+
+- `mos0/nonlinear.rs`: `reactive_free(options)` - true when every
+  capacitance-producing parameter is absent (or stated zero); `TOX` must
+  be absent rather than zero, since a zero oxide thickness drives the
+  intrinsic gate capacitance to infinity, not to zero.
+  `nonlinear_stamps_for` threads the flag into `triples_from` (the
+  DC-style zero tuple replaces the `capacitance()` call in transient) and
+  `pairs_from` (the history block is skipped; its `c > 0` filter emitted
+  nothing for zero capacitances anyway).
+- `jfet0/reactive.rs`: `reactive_free(options)` - `cgs <= 0 && cgd <= 0`;
+  both junction branches scale `cjo`, so zero parameters give exactly
+  zero.
+- `store.rs`: `Mos0Family`/`Jfet0Family` carry a `reactive_free` flag
+  column plus an `all_reactive_free` summary, computed in `push()` and
+  refreshed in `resolve_models` (the flags derive from the final
+  post-resolution parameters). `ac_reactive_triplets` returns immediately
+  for an all-free family and filters per device in mixed families; the
+  MOS nonlinear loop threads the flag per device. No array reordering:
+  the deck-order pattern recording (`store.rs:2831-2835`), stamp order,
+  variable-table order and every reporting path are untouched.
+
+### Value-neutrality proof (acceptance criterion 2)
+
+- The skipped evaluations provably produce exact zeros: junction caps are
+  `map_or(0.0, ...)`, the intrinsic Meyer model early-returns zeros
+  without `TOX`, overlap is `c * 1` with `c = 0`, and both JFET junction
+  branches scale `cjo`. The dropped AC entries were therefore exactly
+  `0+j0` (the Phase A entry counts were these pushes).
+- Stamping zero into a matrix entry preserves its value; the sparsity
+  pattern is terminal-pair-based (`push_entry`), precomputed independent
+  of the reactive stamps, and unchanged. The transient pairs list is
+  unchanged because the history block already filtered `c > 0`.
+- Empirical: vendor `--verify` 9/9 (`test_vendor_decks_match_ngspice_
+  references` ok), corpus 8/9 with the single documented
+  `mos_common_source_ac.cir [ac]` deviation unchanged (worst error
+  0.00463 vs tol 0.00237 - the pre-existing LEVEL-1 physics gap), full
+  suite 996 passed / 0 failed.
+
+### Pin update (acceptance criterion 4)
+
+`nonlinear_device_ac_stamps_are_nonempty_after_linearization` ->
+`nonlinear_device_ac_stamps_match_the_reactive_free_contract`: a
+reactive-free MOS/JFET must stamp NO reactive triplets (the new
+contract), the capacitance-stated variants take over the non-empty +
+terminal-confined + purely-imaginary guard, and BJT0 keeps the
+unconditional form (its reactive path is outside the O1 scope). The
+reasoning is recorded in the pin's doc comment.
+
+### After-benchmarks (acceptance criterion 3; same harness, interleaved medians)
+
+| Measurement | Before (Phase A) | After (Phase B) |
+|---|---|---|
+| AC reactive, reactive-free MOS | ~440-497 ns/device/frequency, 14000 entries/1000 devices | **0.60 ns, 0 entries** |
+| AC reactive, reactive-free JFET | ~248-306 ns/device/frequency, 8000 entries | **0.60 ns, 0 entries** |
+| AC reactive, caps stated (control) | ~428-478 / ~245-344 ns | 436.0 / 245.8 - unchanged |
+| MOS tran, reactive-free vs dc delta | +20-36 ns/device (dead capacitance eval) | **~-3 ns (noise) - gone** |
+| MOS tran, caps stated (control) | +170-199 ns over reactive-free | +199.3 ns - unchanged |
+| Deck-level Phase 0 set | rd-ladder-1k assembly 74.5 us (D7 threshold 151.9 us) | no regression on any deck |
+
+### Verification
+
+- `just check` green: 996 passed / 0 failed, clippy
+  `-D warnings -D clippy::nursery` clean, ci.py total=0.
+- `cargo test --lib test_mos_corpus_matches_ngspice -- --ignored`: 8/9,
+  the single FAIL is the documented deviation.
+- Locked invariants untouched: no CSV column order, variable-table order
+  or wire-format changes.

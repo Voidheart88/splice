@@ -64,12 +64,14 @@ use crate::models::jfet::jfet0::nonlinear::jfet0_ac_params;
 use crate::models::jfet::jfet0::nonlinear::nonlinear_stamps_for as jfet_stamps;
 use crate::models::jfet::jfet0::reactive::jfet0_ac_reactive_triplets;
 use crate::models::jfet::jfet0::reactive::jfet0_ac_triples;
+use crate::models::jfet::jfet0::reactive::reactive_free as jfet0_reactive_free;
 #[cfg(test)]
 use crate::models::model_kind::ModelKind;
 use crate::models::mosfet::MOSFETACParams;
 use crate::models::mosfet::mos0::Mos0Options;
 use crate::models::mosfet::mos0::mos0_resolve_model;
 use crate::models::mosfet::mos0::nonlinear::nonlinear_stamps_for as mos_stamps;
+use crate::models::mosfet::mos0::nonlinear::reactive_free as mos0_reactive_free;
 use crate::models::mosfet::mos0::reactive::mos0_ac_params;
 use crate::models::mosfet::mos0::reactive::mos0_ac_reactive_triplets;
 use crate::models::mosfet::mos0::reactive::mos0_ac_triples;
@@ -426,6 +428,14 @@ pub struct Mos0Family {
     pub(crate) model_names: Vec<Option<Arc<str>>>,
     /// Small-signal AC parameters per MOSFET (`None` = not linearized).
     ac_mode: Vec<Option<MOSFETACParams>>,
+    /// Per-device reactive-free flag: no capacitance parameter stated, so
+    /// every capacitance sub-model provably evaluates to exactly zero and
+    /// the transient capacitance evaluation plus the AC susceptance
+    /// stamping are dead compute (compute-savings plan O1/O2).
+    reactive_free: Vec<bool>,
+    /// True when every device is reactive-free - the AC reactive loop
+    /// skips the family outright.
+    all_reactive_free: bool,
 }
 
 impl Mos0Family {
@@ -441,6 +451,16 @@ impl Mos0Family {
         self.names.push(element.name());
         self.model_names.push(element.model_name().cloned());
         self.ac_mode.push(None);
+        let reactive_free = mos0_reactive_free(element.options());
+        self.reactive_free.push(reactive_free);
+        self.all_reactive_free = self.all_reactive_free && reactive_free;
+    }
+
+    /// Recomputes the reactive-free flags - the model resolution replaced
+    /// the options, and the flags derive from the final parameters.
+    fn refresh_reactive_free(&mut self) {
+        self.reactive_free = self.options.iter().map(mos0_reactive_free).collect();
+        self.all_reactive_free = self.reactive_free.iter().all(|&free| free);
     }
 
     /// Appends the Newton stamps of every MOSFET to the flat buffers: one
@@ -455,16 +475,26 @@ impl Mos0Family {
         triplets: &mut Vec<(usize, usize, Numeric)>,
         pairs: &mut Vec<(usize, Numeric)>,
     ) {
-        self.nodes
+        let devices = self
+            .nodes
             .iter()
             .zip(&self.options)
-            .for_each(|(&nodes, options)| {
-                // (gate, drain, source, bulk) variable indices.
-                let terminals = nodes.map(|node| node.map(|n| n.get() as usize - 1));
-                let stamps = mos_stamps(options, terminals, x_vec, vt, coeffs, previous);
-                triplets.extend_from_slice(stamps.0.as_slice());
-                pairs.extend_from_slice(stamps.1.as_slice());
-            });
+            .zip(&self.reactive_free);
+        devices.for_each(|((&nodes, options), &reactive_free)| {
+            // (gate, drain, source, bulk) variable indices.
+            let terminals = nodes.map(|node| node.map(|n| n.get() as usize - 1));
+            let stamps = mos_stamps(
+                options,
+                terminals,
+                x_vec,
+                vt,
+                coeffs,
+                previous,
+                reactive_free,
+            );
+            triplets.extend_from_slice(stamps.0.as_slice());
+            pairs.extend_from_slice(stamps.1.as_slice());
+        });
     }
 
     /// Appends the frequency-independent AC stamps (gds, gm) of every
@@ -489,22 +519,31 @@ impl Mos0Family {
     }
 
     /// Appends the frequency-dependent AC susceptance stamps (`jωC`) of
-    /// every MOSFET to `out`.
+    /// every MOSFET to `out`. A reactive-free family skips outright, and a
+    /// mixed family skips its reactive-free devices: with no capacitance
+    /// parameter stated the susceptances are exactly zero, so the stamped
+    /// entries are dead compute (compute-savings plan O1).
     pub(crate) fn ac_reactive_triplets(
         &self,
         freq: Numeric,
         out: &mut Vec<(usize, usize, ComplexNumeric)>,
     ) {
+        if self.all_reactive_free {
+            return;
+        }
         let default = MOSFETACParams::default();
-        self.nodes
+        let devices = self
+            .nodes
             .iter()
             .zip(&self.ac_mode)
-            .for_each(|(&nodes, ac_mode)| {
-                let [g, d, s, b] = nodes.map(|node| node.map(|n| n.get() as usize - 1));
-                let params = ac_mode.as_ref().map_or(&default, |params| params);
-                let triplets = mos0_ac_reactive_triplets(b, d, g, s, params, freq);
-                out.extend_from_slice(triplets.as_slice());
-            });
+            .zip(&self.reactive_free)
+            .filter(|&((_, _), &reactive_free)| !reactive_free);
+        devices.for_each(|((&nodes, ac_mode), _)| {
+            let [g, d, s, b] = nodes.map(|node| node.map(|n| n.get() as usize - 1));
+            let params = ac_mode.as_ref().map_or(&default, |params| params);
+            let triplets = mos0_ac_reactive_triplets(b, d, g, s, params, freq);
+            out.extend_from_slice(triplets.as_slice());
+        });
     }
 }
 
@@ -712,6 +751,14 @@ pub struct Jfet0Family {
     pub(crate) model_names: Vec<Option<Arc<str>>>,
     /// Small-signal AC parameters per JFET (`None` = not linearized).
     ac_mode: Vec<Option<JFETACParams>>,
+    /// Per-device reactive-free flag: no gate capacitance stated, so the
+    /// junction capacitance model provably evaluates to exactly zero and
+    /// the AC susceptance stamping is dead compute (compute-savings plan
+    /// O1; the JFET has no transient capacitance path).
+    reactive_free: Vec<bool>,
+    /// True when every device is reactive-free - the AC reactive loop
+    /// skips the family outright.
+    all_reactive_free: bool,
 }
 
 impl Jfet0Family {
@@ -727,6 +774,16 @@ impl Jfet0Family {
         self.names.push(element.name());
         self.model_names.push(element.model_name.clone());
         self.ac_mode.push(None);
+        let reactive_free = jfet0_reactive_free(&element.options);
+        self.reactive_free.push(reactive_free);
+        self.all_reactive_free = self.all_reactive_free && reactive_free;
+    }
+
+    /// Recomputes the reactive-free flags - the model resolution replaced
+    /// the options, and the flags derive from the final parameters.
+    fn refresh_reactive_free(&mut self) {
+        self.reactive_free = self.options.iter().map(jfet0_reactive_free).collect();
+        self.all_reactive_free = self.reactive_free.iter().all(|&free| free);
     }
 
     /// Appends the Newton stamps of every JFET to the flat buffers: one
@@ -771,23 +828,32 @@ impl Jfet0Family {
     }
 
     /// Appends the frequency-dependent AC susceptance stamps (`jωC` of the
-    /// gate junctions) of every JFET to `out`.
+    /// gate junctions) of every JFET to `out`. A reactive-free family skips
+    /// outright, and a mixed family skips its reactive-free devices: with
+    /// no gate capacitance stated the susceptances are exactly zero, so the
+    /// stamped entries are dead compute (compute-savings plan O1).
     pub(crate) fn ac_reactive_triplets(
         &self,
         freq: Numeric,
         out: &mut Vec<(usize, usize, ComplexNumeric)>,
     ) {
+        if self.all_reactive_free {
+            return;
+        }
         let default = JFETACParams::default();
-        self.nodes
+        let devices = self
+            .nodes
             .iter()
             .zip(&self.ac_mode)
-            .for_each(|(&nodes, ac_mode)| {
-                // (drain, gate, source) variable indices.
-                let [d, g, s] = nodes.map(|node| node.map(|n| n.get() as usize - 1));
-                let params = ac_mode.as_ref().map_or(&default, |params| params);
-                let triplets = jfet0_ac_reactive_triplets(d, g, s, params, freq);
-                out.extend_from_slice(triplets.as_slice());
-            });
+            .zip(&self.reactive_free)
+            .filter(|&((_, _), &reactive_free)| !reactive_free);
+        devices.for_each(|((&nodes, ac_mode), _)| {
+            // (drain, gate, source) variable indices.
+            let [d, g, s] = nodes.map(|node| node.map(|n| n.get() as usize - 1));
+            let params = ac_mode.as_ref().map_or(&default, |params| params);
+            let triplets = jfet0_ac_reactive_triplets(d, g, s, params, freq);
+            out.extend_from_slice(triplets.as_slice());
+        });
     }
 }
 
@@ -3180,6 +3246,7 @@ impl Elements {
             .for_each(|((name, options), channel)| {
                 jfet_resolve_model(name.as_deref(), models, options, channel);
             });
+        self.jfets.refresh_reactive_free();
         self.mosfets
             .model_names
             .iter()
@@ -3187,6 +3254,7 @@ impl Elements {
             .for_each(|(name, options)| {
                 mos0_resolve_model(name.as_deref(), models, options);
             });
+        self.mosfets.refresh_reactive_free();
         self.sws
             .model_names
             .iter()

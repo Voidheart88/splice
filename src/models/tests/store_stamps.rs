@@ -1313,26 +1313,36 @@ fn waveform_ac_pairs_pin_the_ac_excitation() {
         "the excited pulse stamps its AC value"
     );
 }
-/// Nonlinear Device AC Stamps Stay Non-Empty After Linearization
+/// Nonlinear Device AC Stamps Match The Reactive-Free Contract
 ///
 /// **Given** a MOSFET, a JFET and a BJT, each in its own store with an
-/// unrelated resistor on a far variable, linearized at valid biases
+/// unrelated resistor on a far variable, linearized at valid biases - the
+/// MOSFET and JFET once reactive-free (no capacitance parameter stated)
+/// and once with capacitances stated
 /// **When** their AC constant and reactive triplets are emitted
-/// **Then** each stamps a non-empty set of positions confined to its own
-/// terminals (the unrelated variable never appears), and the reactive
-/// stamps are purely imaginary
+/// **Then** every device stamps a non-empty constant admittance confined
+/// to its own terminals; a reactive-free MOSFET/JFET stamps NO reactive
+/// triplets (its susceptances are exactly zero, so the store skips the
+/// dead stamping), while a capacitance-stated MOSFET/JFET and the BJT
+/// stamp non-empty reactive triplets that are purely imaginary and
+/// terminal-confined
 ///
 /// **Characterization**
 /// - The mutation campaign missed the `ac_constant_triplets -> ()` mutants
 ///   of the MOSFET and JFET families (no in-suite AC value verification
-///   for them). This pin guards the structural contract - a linearized
-///   device must stamp its small-signal admittance - without duplicating
-///   the level-dependent small-signal formulas (the end-to-end suites
-///   verify the values for the families they cover).
+///   for them). This pin guards the structural contract without
+///   duplicating the level-dependent small-signal formulas (the
+///   end-to-end suites verify the values for the families they cover).
+/// - Updated 2026-12-29 (compute-savings O1): the former unconditional
+///   reactive-non-empty premise legitimately changed - a reactive-free
+///   device's susceptances are exactly zero, so the store skips the dead
+///   stamping; the capacitance-stated variants take over the non-empty
+///   reactive guard. BJT0 keeps the unconditional form (its reactive path
+///   is outside the O1 scope).
 ///
 /// Tags: [contract,models]
 #[test]
-fn nonlinear_device_ac_stamps_are_nonempty_after_linearization() {
+fn nonlinear_device_ac_stamps_match_the_reactive_free_contract() {
     // An unrelated resistor on variable 10: the device stamps must never
     // reference it.
     let far_resistor = || {
@@ -1345,7 +1355,8 @@ fn nonlinear_device_ac_stamps_are_nonempty_after_linearization() {
     };
 
     // MOSFET: gate 0, drain 1, source 2, bulk 3 - v_gs = 2 > vto = 1.
-    let mos = Element::Mos0(Mos0Bundle::new(
+    // Reactive-free defaults vs a stated overlap/junction/inventory set.
+    let mos_free = Element::Mos0(Mos0Bundle::new(
         Arc::from("M1"),
         Some(var("1", 0)),
         Some(var("2", 1)),
@@ -1353,14 +1364,42 @@ fn nonlinear_device_ac_stamps_are_nonempty_after_linearization() {
         Some(var("4", 3)),
         Some(Mos0Options::new(1e-3, 1.0)),
     ));
+    let mos_caps = Element::Mos0(Mos0Bundle::new(
+        Arc::from("M2"),
+        Some(var("1", 0)),
+        Some(var("2", 1)),
+        Some(var("3", 2)),
+        Some(var("4", 3)),
+        Some(Mos0Options {
+            tox: Some(1e-8),
+            cgso: Some(1e-10),
+            cgdo: Some(1e-10),
+            cbd: Some(2e-12),
+            ..Mos0Options::new(1e-3, 1.0)
+        }),
+    ));
     // JFET: drain 0, gate 1, source 2 - v_gs = 1 (on for any vto <= 1).
-    let jfet = Element::Jfet0(Jfet0Bundle {
+    let jfet_free = Element::Jfet0(Jfet0Bundle {
         name: Arc::from("J1"),
         drain: Some(var("1", 0)),
         gate: Some(var("2", 1)),
         source: Some(var("3", 2)),
         model_name: None,
         options: JfetOptions::default(),
+        channel: ChannelType::NChannel,
+        ac_mode: None,
+    });
+    let jfet_caps = Element::Jfet0(Jfet0Bundle {
+        name: Arc::from("J2"),
+        drain: Some(var("1", 0)),
+        gate: Some(var("2", 1)),
+        source: Some(var("3", 2)),
+        model_name: None,
+        options: JfetOptions {
+            cgs: 3e-12,
+            cgd: 2e-12,
+            ..JfetOptions::default()
+        },
         channel: ChannelType::NChannel,
         ac_mode: None,
     });
@@ -1374,15 +1413,17 @@ fn nonlinear_device_ac_stamps_are_nonempty_after_linearization() {
         None,
     ));
 
-    let checks: Vec<(&str, Element, Vec<Numeric>, usize)> = vec![
-        ("mos0", mos, vec![2.0, 3.0, 0.0, 0.0], 4),
-        ("jfet0", jfet, vec![3.0, 1.0, 0.0], 3),
-        ("bjt0", bjt, vec![0.7, 5.0, 0.0], 3),
+    let checks: Vec<(&str, Element, Vec<Numeric>, usize, bool)> = vec![
+        ("mos0", mos_free, vec![2.0, 3.0, 0.0, 0.0], 4, true),
+        ("mos0", mos_caps, vec![2.0, 3.0, 0.0, 0.0], 4, false),
+        ("jfet0", jfet_free, vec![3.0, 1.0, 0.0], 3, true),
+        ("jfet0", jfet_caps, vec![3.0, 1.0, 0.0], 3, false),
+        ("bjt0", bjt, vec![0.7, 5.0, 0.0], 3, false),
     ];
 
     checks
         .into_iter()
-        .for_each(|(family, device, biases, terminals)| {
+        .for_each(|(family, device, biases, terminals, reactive_free)| {
             let mut store = Elements::from_elements(&[device, far_resistor()]);
             let mut op_voltages = vec![0.0; 11];
             biases
@@ -1409,16 +1450,46 @@ fn nonlinear_device_ac_stamps_are_nonempty_after_linearization() {
 
             let mut reactive = Vec::new();
             store_ac_reactive(family, &store, 1000.0, &mut reactive);
-            assert!(
-                !reactive.is_empty(),
-                "the {family} must stamp a non-empty AC susceptance"
-            );
-            let real_part = reactive.iter().find(|&(_, _, y)| y.re.abs() >= 1e-24);
-            assert!(
-                real_part.is_none(),
-                "the {family} AC susceptance must be imaginary, got {real_part:?}"
-            );
+            if reactive_free {
+                assert_reactive_stamps_are_skipped(family, &reactive);
+            } else {
+                assert_reactive_stamps_are_live(family, &reactive, &terminal_set);
+            }
         });
+}
+
+/// Asserts the reactive-free contract: the dead susceptance stamping is
+/// skipped entirely.
+fn assert_reactive_stamps_are_skipped(family: &str, reactive: &[(usize, usize, ComplexNumeric)]) {
+    assert!(
+        reactive.is_empty(),
+        "the reactive-free {family} must skip the dead susceptance stamping, got {reactive:?}"
+    );
+}
+
+/// Asserts the reactive stamp set of a capacitance-stated device:
+/// non-empty, confined to the device terminals, purely imaginary.
+fn assert_reactive_stamps_are_live(
+    family: &str,
+    reactive: &[(usize, usize, ComplexNumeric)],
+    terminal_set: &std::collections::HashSet<usize>,
+) {
+    assert!(
+        !reactive.is_empty(),
+        "the {family} must stamp a non-empty AC susceptance"
+    );
+    let strayer = reactive
+        .iter()
+        .find(|&&(r, c, _)| !terminal_set.contains(&r) || !terminal_set.contains(&c));
+    assert!(
+        strayer.is_none(),
+        "the {family} AC susceptance references a non-terminal variable: {strayer:?}"
+    );
+    let real_part = reactive.iter().find(|&(_, _, y)| y.re.abs() >= 1e-24);
+    assert!(
+        real_part.is_none(),
+        "the {family} AC susceptance must be imaginary, got {real_part:?}"
+    );
 }
 
 /// Dispatches the per-family AC emitters for the sanity pin above.
