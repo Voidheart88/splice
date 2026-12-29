@@ -2,6 +2,37 @@
 
 All notable changes to Splice will be documented in this file.
 
+## [0.10.1] - 2026-12-29
+
+### Added
+- **Store-direct stamp-value pins** (`src/models/tests/store_stamps.rs`,
+  20 tests): rebuild the store's unit-level safety net that the v0.10.0
+  retirement of the store-vs-bundle equivalence oracles left missing. The
+  store's constant / nonlinear / time-variant / AC stamp functions are
+  pinned against independently derived expected values - textbook MNA
+  stamping math and hand-computed Shichman-Hodges small-signal - never
+  bundle code or current store output. Covers the `Elements`
+  collection / ownership predicates, CSW control-branch + coupled
+  ownership resolution, guess contributions, per-family stamp values, a
+  family-level pattern-completeness invariant (every position a family
+  stamps is declared in `stamp_patterns`), and AC value verification: the
+  diode floating-cathode class a surviving index mutant exposed, SW/CSW
+  frozen conductance, and hand-derived MOS/JFET gm/gds.
+
+### Removed
+- **The dead AoS dispatch surface** (~12.7k lines): the cfg(test)
+  `Element` dispatch (`get_constant_triples`, `get_time_variant_*`,
+  `get_nonlinear_stamps`, `Stamps`, the index helpers), `is_vsource_with_name`
+  / `get_vsource_value`, the bundle stamp methods (`triples`, `pairs`,
+  `pairs_at_time`, `ac_triples`, `ac_conductance_triples`,
+  `get_ac_triples`, `get_time_variant_triples`, `get_pairs`,
+  `nonlinear_stamps`, `stamp_indices`), the `StampIndices` type,
+  `terminal_utils::symmetric_conductance_pairs`, the `dispatch_coverage.rs`
+  oracle (2602 lines) and the `benches/models` bench of retired methods.
+  The `Elements` store - the sole stamp path - is byte-identical: no
+  simulation behavior changed (vendor references 9/9 bit-identical, corpus
+  8/9 with the one documented deviation).
+
 ## [0.10.0] - 2026-12-29
 
 ### Changed

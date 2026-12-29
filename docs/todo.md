@@ -899,9 +899,11 @@ correctly; see the v0.6.12 changelog entry for the six fixes involved.
 
 The migration shipped in v0.10.0 (D7 met: rd-ladder-1k assembly -71.7%,
 zero allocations per Newton assembly). Post-migration follow-ups - full
-context in `docs/notes/aos-soa-goal-plan-2026-12-27.md` (Open items):
+context in `docs/notes/aos-soa-goal-plan-2026-12-27.md` (Open items). The
+first four landed in v0.10.1 (store-test hardening); the mutation-tier
+decision stays open:
 
-- [ ] **Store-direct stamp-value pins** - the retired store-vs-bundle
+- [x] **Store-direct stamp-value pins** - the retired store-vs-bundle
   oracles (`models/tests/store.rs`, 28 tests) pinned the store's stamp
   functions through the bundle path; the durable replacement pins the
   store's constant/nonlinear/time-variant/AC stamp values directly
@@ -910,18 +912,18 @@ context in `docs/notes/aos-soa-goal-plan-2026-12-27.md` (Open items):
   control-branch + coupled-ownership pins, BJT guess-contribution pins,
   per-family AC stamp pins, pattern `push_*` pins, Summer/Gain/VCCS/
   Integrator stamp pins (~350 lines total).
-- [ ] **AC value-verification gap** (surfaced by the mutation triage) -
+- [x] **AC value-verification gap** (surfaced by the mutation triage) -
   no in-suite AC *value* verification exists for MOS/JFET/SW/CSW (no AC
   vendor decks for those families; the corpus AC decks are smoke-only).
   Close via new AC vendor decks (strongest) or the store-direct AC pins
   above. Diode/BJT AC are already covered by the vendor decks.
-- [ ] **Family-level pattern-completeness test** - the retired
+- [x] **Family-level pattern-completeness test** - the retired
   `pattern_completeness.rs` guarded the bundle `get_stamp_indices`
   declarations; the store-side invariant ("every position a family
   stamps is declared in `stamp_patterns`") deserves the same guard per
   family. Today it is covered only reactively (in-range sweeps + the
   end-to-end references).
-- [ ] **Bundle dispatch cleanup** (gated on the pins landing) - retire
+- [x] **Bundle dispatch cleanup** (gated on the pins landing) - retire
   the cfg(test) AoS dispatch helpers (`get_constant_triples`,
   `get_time_variant_*`, `get_nonlinear_stamps`, `Stamps`,
   `triples_to_16`, `pairs2_to_4`, `is_vsource_with_name`,

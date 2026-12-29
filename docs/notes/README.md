@@ -19,7 +19,7 @@ is indexed and pruned - stale notes move to [`archive/`](archive/).
 5. Never commit generated artifacts (plots, reports, netlists) here -
    outputs go to `reports/` (gitignored).
 
-## Active notes (last reviewed 2026-12-26)
+## Active notes (last reviewed 2026-12-29)
 
 | Note | Purpose | Status |
 |---|---|---|
@@ -42,6 +42,7 @@ is indexed and pruned - stale notes move to [`archive/`](archive/).
 | `klu-mos0-mutation-goal-2026-12-25.md` | klu + mos0 mutation coverage restored after the batch-runner `-f` directory bug and closed at their tier gates (98.4% / 93.0%) | record |
 | `parser-compliance-2026-12-26.md` | Netlist-frontend compliance audit vs classic SPICE and ngspice: probe results, gap list. Fixed 2026-12-26 (v0.9.4): continuations, include paths, V-source SIN SI suffixes, unknown model params, parenthesized PULSE/SIN/STEP, leading-dot numbers, gnd alias; remaining: instance params, missing elements/directives, `EXP/PWL/SFFM`, `{expr}` | active |
 | `aos-soa-goal-plan-2026-12-27.md` | AoS -> SoA device-evaluation goal plan: `Elements` per-family store as the interchange format, 32-bit node refs, staged migration (adapter -> producers -> delete), benchmark set and thresholds | record (DONE - shipped in v0.10.0, 2026-12-29; D7 met at -71.7% on rd-ladder-1k) |
+| `store-test-hardening-plan-2026-12-29.md` | Store test hardening after the AoS -> SoA migration: store-direct stamp-value pins, AC value verification, family-level pattern completeness, dead AoS dispatch retirement | record (DONE - shipped in v0.10.1, 2026-12-29) |
 
 ## Archive
 
