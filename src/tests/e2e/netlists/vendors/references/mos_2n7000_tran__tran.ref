@@ -1,6 +1,6 @@
 # ngspice reference for mos_2n7000_tran.cir [tran]
-# generated: 2026-12-26T20:26:25Z ngspice=****** rtol=0.001 atol=1e-06
-# known_deviation: 2=1.503314e+01
+# generated: 2026-12-29T16:25:55Z ngspice=****** rtol=0.001 atol=1e-06
+# known_deviation: 2=1.506488e+01
 time,3,1,2
 0,15,0,14.99999669666
 2.0000000000000001e-10,15,0,14.064218429329999

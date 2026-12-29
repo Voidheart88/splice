@@ -1,6 +1,6 @@
 # ngspice reference for diode_1n4148.cir [dc]
-# generated: 2026-12-26T20:26:14Z ngspice=****** rtol=0.001 atol=1e-06
-# known_deviation: 2=7.776472e-04
+# generated: 2026-12-29T16:25:43Z ngspice=****** rtol=0.001 atol=1e-06
+# known_deviation: 2=7.776661e-04
 V1,1,2
 -2,-2,-1.9999934780499999
 -1.95,-1.95,-1.94999357811

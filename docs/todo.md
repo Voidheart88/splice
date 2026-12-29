@@ -263,22 +263,23 @@ accessors, defaults and serde do not count).
   and stamped in the AC reactive path and the transient companions, gated
   by the reactive-free flag; hand-derived pins guard both paths.
 - [ ] **BJT GP surface + level fast path (compute rider on parity,
-  2026-12-29)** - real ngspice's BJT *is* Gummel-Poon, but splice maps
-  every `Q` to Bjt0 (`store.rs:626`) and silently ignores the GP-relevant
-  card params in DC (VAF affects AC `go` only, IKF/IKR/RB/RE/RC/TR/XTF...
-  stored-never-applied). Measured (leveling_timing): the Bjt1 GP chain
-  costs ~690-735 ns/device/Newton-iteration vs ~470-525 for the Bjt0
-  transport core - a 2.4x overhead that only serde-stated Bjt1 instances
-  pay today (zero decks). Unlock recipe: 1) give `Q` a real GP surface
-  (Bjt1 default or a LEVEL key) and align Early defaults to ngspice
-  (`va`/`var` = infinity; Bjt1 currently defaults 100, so its Early chain
-  is semantically always-on); with those defaults GP-neutral evaluates
-  bit-identically to the reduced EM form (q1=1, q2=0 exactly), making a
-  GP-lite fast path result-neutral by construction; 2) dispatch
-  GP-neutral instances to it; 3) verify with the committed harness.
-  Consequence to accept: existing BJT deck results change (bjt_bc546's
-  VAF/IKF finally act in DC) - vendor references regenerate as part of the
-  parity migration, not as a compute patch.
+  2026-12-29)** - core landed 2026-12-29 (defaults 0930b38, Q remap
+  eff9e77, fast path 27d7d0b, vendor regen): spice `Q` instances are
+  Gummel-Poon (Bjt1) with ngspice-aligned defaults (va/var infinite,
+  is 1e-16), the GP-relevant card params act in DC through
+  `bjt1_resolve_model`, GP-neutral instances dispatch to the reduced EM
+  chain bit-identically (1540 -> 172.7 ns/device, Bjt0 at ~146; the
+  stamp path's boxed `ThreeTerminalBuilder` handlers - 14 heap
+  allocations per device per iteration - were the real overhead and are
+  gone), and the BC546B vendor bounds tightened ~30-76x (OP 96.3 mV ->
+  2.7 mV, AC node 3 1117 -> 14.6). Open on this track:
+  - [ ] `RB`/`IRB`/`RBM`/`RE`/`RC` series resistances - ngspice applies
+    them; the remaining BC546B OP gap (2.7 mV / 53 mV) is consistent
+    with them being unapplied.
+  - [ ] GP extensions: `XCJC`, `CJS`/`MJS`/`VJS` (collector/body caps),
+    `TR`, `XTF`/`VTF`/`ITF`/`PTF` (bias-dependent TF), quasisaturation.
+  - [ ] Bjt0/Bjt1 parameter unification rider (shared core options
+    struct); Bjt0 is now serde-only.
 - [ ] **Frontend model-statement surprises (2026-12-29 audit)** - model-name
   lookup is case-sensitive end-to-end (`DM` vs `.model dm` silently yields
   defaults); `.subckt`-internal D/Q/M devices cannot reference `.model`
@@ -364,9 +365,12 @@ Only the open items; landed behaviour is in `changelog.md`.
 - **Diode**: `RS`, `IKF` unapplied; `KF`/`AF` wait for noise. (The former
   "TT only in AC" note was stale: the transient companion stamps
   `total_capacitance`, which includes the TT diffusion term.)
-- **BJT0**: the stored-only parameters above; `TR`; `CJS`.
-- **BJT1**: none on the capacitance front - `CJE`/`CJC`/`TF` (plus
-  `VJE`/`VJC`/`MJE`/`MJC`) stamp in AC and transient since 2026-12-29.
+- **BJT0**: serde-only now (spice `Q` is Gummel-Poon); its stored-only
+  parameters (`NR`, `IKF`/`IKR`, `RB`/`RE`/`RC`, `TR`, `XTF`..., `CJS`)
+  matter only for YAML decks.
+- **BJT1** (the spice `Q` surface): `RB`/`IRB`/`RBM`/`RE`/`RC`, `TR`,
+  `CJS`/`MJS`/`VJS`, `XCJC`, `XTF`/`VTF`/`ITF`/`PTF` unapplied; `CJE`/
+  `CJC`/`TF` (plus `VJE`/`VJC`/`MJE`/`MJC`) stamp in AC and transient.
 - **MOS0**: `NSUB`/`UO` feed the parse-time KP/GAMMA derivation only;
   intrinsic caps need `TOX` and a mobility; LEVEL 2/3 refinements.
 - **JFET0**: `IKF`/`BR`/`NRS`/`NRD` unapplied.
