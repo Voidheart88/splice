@@ -226,17 +226,42 @@ accessors, defaults and serde do not count).
 
 ### Open: parameters stored but not applied
 - [ ] **Diode**: `RS` (series resistance), `IKF`; `KF`/`AF` wait for a noise
-  analysis.
+  analysis. (2026-12-29 audit: `RS` is parsed into the bag but never copied
+  into `DiodeOptions` - worse than stored-but-unapplied.)
 - [ ] **BJT0**: `NR`, `IKF`, `IKR`, `RB`/`RE`/`RC`, `TR`, `XTF`/`VTF`/`ITF`/`PTF`,
-  `KF`/`AF`, `CJS`/`MJS`/`VJS`.
-- [ ] **MOS0**: `TOX`, `NSUB`, `UO`, `LD`, `RDS`.
-- [ ] **JFET0**: `IKF`, `BR`, `NRS`/`NRD`.
+  `KF`/`AF`, `CJS`/`MJS`/`VJS`. (`RBM` silently overwrites `RB` - order-
+  dependent alias, `bjt0/mod.rs:399-404`.)
+- [x] **MOS0**: `TOX`, `NSUB`, `UO`, `LD`, `RDS` - DONE/stale (2026-12-29
+  audit): `TOX` feeds the intrinsic capacitances, `LD` the effective KP,
+  `RDS` the series resistance; `NSUB`/`UO` are applied as the parse-time
+  KP/GAMMA derivation inputs (`mos0/mod.rs:374-384`).
+- [ ] **JFET0**: `IKF`, `BR`, `NRS`/`NRD` (declared on `JfetOptions` but
+  never even written by the resolver).
 
 ### Open: missing features
+- [ ] **Semiconductor capacitances in .tran (parity gap, 2026-12-29)** -
+  JFET0 and Bjt0 stated capacitances reach the AC small-signal path only:
+  the JFET nonlinear stamps carry no capacitance companions
+  (`jfet0/nonlinear.rs:257`) and Bjt0's nonlinear path never sees the
+  companion coefficients, so `.tran` ignores CGS/CGD and CJE/CJC/TF.
+  ngspice includes both in transient. (Diode and MOS0 tran companions are
+  done; BJT1 has no capacitances at all - see below.)
+- [ ] **Diode reactive-by-default deviation** - `DiodeOptions` defaults
+  `cjo: 1e-12`, `tt: 1e-7` (plain defaults, `diode/reactive.rs:69-70`)
+  while ngspice defaults both to 0: every no-model diode gets a 1 pF
+  junction capacitance ngspice would not have (invisible in DC, visible in
+  AC/tran).
 - [ ] **MOS intrinsic capacitances** - overlap and junction caps stamp; the
   intrinsic channel caps need `TOX` and a mobility.
 - [ ] **BJT1 junction capacitances** - `Bjt1Options` has 14 fields vs
   `Bjt0Options`' 37.
+- [ ] **Frontend model-statement surprises (2026-12-29 audit)** - model-name
+  lookup is case-sensitive end-to-end (`DM` vs `.model dm` silently yields
+  defaults); `.subckt`-internal D/Q/M devices cannot reference `.model`
+  cards (`spice.rs:863-899`); kicad has no diode/JFET processing at all
+  (`kicad/elements.rs:40-88`) and silently drops SI-suffixed model values
+  (`kicad/models.rs:116-132`); kicad applies defaults at parse time while
+  the SPICE path applies them at resolve time.
 - [ ] **BJT parameter/model unification** - BJT1's parameter set is a strict
   subset of BJT0's (13 shared names, VAF as `va` vs `early_voltage`): a shared
   core options struct embedded by both removes duplicated parse/resolve code

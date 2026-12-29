@@ -43,6 +43,7 @@ is indexed and pruned - stale notes move to [`archive/`](archive/).
 | `parser-compliance-2026-12-26.md` | Netlist-frontend compliance audit vs classic SPICE and ngspice: probe results, gap list. Fixed 2026-12-26 (v0.9.4): continuations, include paths, V-source SIN SI suffixes, unknown model params, parenthesized PULSE/SIN/STEP, leading-dot numbers, gnd alias; remaining: instance params, missing elements/directives, `EXP/PWL/SFFM`, `{expr}` | active |
 | `aos-soa-goal-plan-2026-12-27.md` | AoS -> SoA device-evaluation goal plan: `Elements` per-family store as the interchange format, 32-bit node refs, staged migration (adapter -> producers -> delete), benchmark set and thresholds | record (DONE - shipped in v0.10.0, 2026-12-29; D7 met at -71.7% on rd-ladder-1k) |
 | `store-test-hardening-plan-2026-12-29.md` | Store test hardening after the AoS -> SoA migration: store-direct stamp-value pins, AC value verification, family-level pattern completeness, dead AoS dispatch retirement | record (DONE - shipped in v0.10.1, 2026-12-29) |
+| `model-eval-compute-savings-plan-2026-12-29.md` | Model-evaluation compute savings, Phase A: trigger inventory, parameter->level ownership map, corpus deck survey, interleaved measurements, go/no-go table (reactive-free AC slice = GO candidate; BJT level dispatch and MOS level slices = no-go) | active (Phase A complete; implementation gated on the user go decision) |
 
 ## Archive
 
