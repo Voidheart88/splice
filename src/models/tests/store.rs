@@ -132,6 +132,7 @@ H1 2 0 V1 10
     store.bjt0s.nonlinear_stamps(
         &x_vec,
         25.9e-3,
+        &CompanionCoeffs::dc(),
         &previous,
         &mut bjt_triplets,
         &mut bjt_pairs,
@@ -150,6 +151,7 @@ H1 2 0 V1 10
     store.jfets.nonlinear_stamps(
         &x_vec,
         25.9e-3,
+        &CompanionCoeffs::dc(),
         &previous,
         &mut jfet_triplets,
         &mut jfet_pairs,

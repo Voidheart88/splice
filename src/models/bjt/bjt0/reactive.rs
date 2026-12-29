@@ -165,7 +165,7 @@ fn accumulate(
 }
 
 /// Junction depletion capacitance at `v_junction` (0 without a zero-bias value).
-fn junction_capacitance(
+pub(super) fn junction_capacitance(
     cj0: Option<Numeric>,
     vj: Numeric,
     m: Numeric,
@@ -175,4 +175,14 @@ fn junction_capacitance(
         let v_limited = v_junction.min(vj * 0.9);
         cj0 / Numeric::powf(1.0 - v_limited / vj, m)
     })
+}
+
+/// True when no junction capacitance parameter is stated, so the
+/// capacitance model evaluates to exactly zero (both depletion branches
+/// scale `cj0`, and the diffusion term scales `tf`) and the transient
+/// capacitance evaluation is dead compute (the compute-savings plan's
+/// reactive-free pattern, O2).
+pub fn reactive_free(options: &Bjt0Options) -> bool {
+    let stated_zero = |cap: Option<Numeric>| cap.is_none_or(|value| value <= 0.0);
+    stated_zero(options.cje) && stated_zero(options.cjc) && stated_zero(options.tf)
 }

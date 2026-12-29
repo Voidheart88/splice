@@ -10,6 +10,10 @@
 
 use super::*;
 use crate::models::pnjlim;
+use crate::sim::integration::CompanionCoeffs;
+
+use super::reactive::junction_capacitance;
+use super::reactive::reactive_free as bjt0_reactive_free;
 
 /// Evaluates both junction diodes at the solution `x_vec`.
 ///
@@ -84,49 +88,168 @@ fn evaluate(
 }
 
 /// Jacobian stamps for an evaluated bias point.
+///
+/// The conductance block is the exact Jacobian of the terminal currents;
+/// outside the DC operating point the stated junction capacitances add
+/// their C/dt companion conductances (a reactive-free device skips the
+/// evaluation - see [`nonlinear_stamps_for`]).
 fn triples_from(
     options: &Bjt0Options,
     terminals: [Option<usize>; 3],
     eval: &BjtEvaluation,
-) -> Triples<Numeric, 16> {
+    coeffs: &CompanionCoeffs,
+) -> Triples<Numeric, 20> {
     let companion = BjtCompanion::new(eval, options.beta, options.br);
-    let entries: Vec<(usize, usize, Numeric)> = (0..terminals.len())
-        .flat_map(|row| (0..terminals.len()).map(move |col| (row, col)))
-        .filter_map(|(row, col)| Some((terminals[row]?, terminals[col]?, companion.g[row][col])))
-        .collect();
-    Triples::new(&entries)
+    let mut entries = [(0usize, 0usize, Numeric::zero()); 20];
+    let mut n = 0usize;
+    let mut push = |row: usize, col: usize, value: Numeric| {
+        entries[n] = (row, col, value);
+        n += 1;
+    };
+
+    // The 3x3 conductance block, skipping grounded terminals.
+    (0..9).for_each(|i| {
+        let (row, col) = (i / 3, i % 3);
+        if let (Some(r), Some(c)) = (terminals[row], terminals[col]) {
+            push(r, c, companion.g[row][col]);
+        }
+    });
+
+    // Junction capacitance companions outside the DC operating point: the
+    // C/dt conductance between base and emitter/collector. The diffusion
+    // part of C_be scales with the forward transconductance, matching the
+    // AC hybrid-pi model (gm = beta * g_be there).
+    if !coeffs.is_dc() && !bjt0_reactive_free(options) {
+        let gm = options.beta * eval.g_be;
+        let c_be = junction_capacitance(options.cje, options.vje, options.mje, eval.v_be)
+            + options.tf.map_or_else(Numeric::zero, |tf| tf * gm);
+        let c_bc = junction_capacitance(options.cjc, options.vjc, options.mjc, eval.v_bc);
+        let [b_idx, c_idx, e_idx] = terminals;
+        push_capacitance(&mut push, b_idx, e_idx, coeffs.capacitor_conductance(c_be));
+        push_capacitance(&mut push, b_idx, c_idx, coeffs.capacitor_conductance(c_bc));
+    }
+
+    Triples::new(&entries[..n])
+}
+
+/// Stamps one capacitance as an admittance between its terminals.
+///
+/// A grounded terminal keeps the diagonal entry of the connected node;
+/// sub-1e-18 capacitances are skipped (open circuit).
+fn push_capacitance(
+    push: &mut impl FnMut(usize, usize, Numeric),
+    node_a: Option<usize>,
+    node_b: Option<usize>,
+    capacitance: Numeric,
+) {
+    if capacitance <= 1e-18 {
+        return;
+    }
+    match (node_a, node_b) {
+        (Some(a), Some(b)) => {
+            push(a, a, capacitance);
+            push(b, b, capacitance);
+            push(a, b, -capacitance);
+            push(b, a, -capacitance);
+        }
+        (Some(a), None) | (None, Some(a)) => push(a, a, capacitance),
+        (None, None) => {}
+    }
 }
 
 /// Companion-current stamps for an evaluated bias point.
+///
+/// Outside the DC operating point the stated junction capacitances add
+/// their history currents (a reactive-free device skips the evaluation -
+/// see [`nonlinear_stamps_for`]).
 fn pairs_from(
     options: &Bjt0Options,
     terminals: [Option<usize>; 3],
     eval: &BjtEvaluation,
-) -> Pairs<Numeric, 3> {
+    coeffs: &CompanionCoeffs,
+    previous: &[Numeric],
+) -> Pairs<Numeric, 8> {
     let companion = BjtCompanion::new(eval, options.beta, options.br);
-    let entries: Vec<(usize, Numeric)> = terminals
-        .iter()
-        .enumerate()
-        .filter_map(|(terminal, node)| Some(((*node)?, -companion.ieq[terminal])))
-        .collect();
-    Pairs::new(&entries)
+    let mut entries = [(0usize, Numeric::zero()); 8];
+    let mut n = 0usize;
+    let mut push = |node: usize, value: Numeric| {
+        entries[n] = (node, value);
+        n += 1;
+    };
+    terminals.iter().enumerate().for_each(|(terminal, node)| {
+        if let Some(node) = *node {
+            push(node, -companion.ieq[terminal]);
+        }
+    });
+
+    // Junction capacitance history currents outside the DC operating point
+    // (capacitors are open there). A reactive-free device skips the
+    // re-evaluation: its capacitances are exactly zero, so the `c > 0`
+    // filter emits nothing either way.
+    if !coeffs.is_dc() && !bjt0_reactive_free(options) {
+        let gm = options.beta * eval.g_be;
+        let c_be = junction_capacitance(options.cje, options.vje, options.mje, eval.v_be)
+            + options.tf.map_or_else(Numeric::zero, |tf| tf * gm);
+        let c_bc = junction_capacitance(options.cjc, options.vjc, options.mjc, eval.v_bc);
+        let voltage_at = |idx: Option<usize>| idx.map_or_else(Numeric::zero, |i| previous[i]);
+        let history_of = |a: Option<usize>, b: Option<usize>, c: Numeric| {
+            let v_previous = voltage_at(a) - voltage_at(b);
+            coeffs.capacitor_history_current(c, &[v_previous], Numeric::zero())
+        };
+        let [b_idx, c_idx, e_idx] = terminals;
+        [(b_idx, e_idx, c_be), (b_idx, c_idx, c_bc)]
+            .into_iter()
+            .filter(|&(_, _, c)| c > Numeric::zero())
+            .for_each(|(a, b, c)| {
+                push_history(&mut entries, &mut n, a, b, history_of(a, b, c));
+            });
+    }
+
+    Pairs::new(&entries[..n])
+}
+
+/// Appends the history current pair(s) of one capacitance to the companion.
+fn push_history(
+    entries: &mut [(usize, Numeric); 8],
+    n: &mut usize,
+    a: Option<usize>,
+    b: Option<usize>,
+    i_hist: Numeric,
+) {
+    match (a, b) {
+        (Some(a), Some(b)) => {
+            entries[*n] = (a, i_hist);
+            *n += 1;
+            entries[*n] = (b, -i_hist);
+            *n += 1;
+        }
+        (Some(a), None) | (None, Some(a)) => {
+            entries[*n] = (a, i_hist);
+            *n += 1;
+        }
+        (None, None) => {}
+    }
 }
 
 /// The data-taking form of the BJT0's Newton stamps: the Jacobian
 /// and companion-current stamps from one evaluation, for the given terminal
 /// indices (order: base, collector, emitter) and options. The device store
-/// calls this per BJT. The companion coefficients do not enter: BJT0
-/// junction capacitances are stamped in the AC path only.
+/// calls this per BJT. Outside the DC operating point the stated junction
+/// capacitances add their C/dt companion conductances and history currents
+/// (2026-12-29: the transient capacitance gap fix); a reactive-free device
+/// (no capacitance parameter stated) skips the capacitance evaluation - its
+/// sub-model evaluates to exactly zero, so the emitted stamps are identical.
 pub fn nonlinear_stamps_for(
     options: &Bjt0Options,
     terminals: [Option<usize>; 3],
     x_vec: &[Numeric],
     vt: Numeric,
+    coeffs: &CompanionCoeffs,
     previous: &[Numeric],
-) -> (Triples<Numeric, 16>, Pairs<Numeric, 3>) {
+) -> (Triples<Numeric, 20>, Pairs<Numeric, 8>) {
     let eval = evaluate(options, terminals, x_vec, previous, vt);
     (
-        triples_from(options, terminals, &eval),
-        pairs_from(options, terminals, &eval),
+        triples_from(options, terminals, &eval, coeffs),
+        pairs_from(options, terminals, &eval, coeffs, previous),
     )
 }

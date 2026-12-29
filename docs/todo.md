@@ -239,13 +239,15 @@ accessors, defaults and serde do not count).
   never even written by the resolver).
 
 ### Open: missing features
-- [ ] **Semiconductor capacitances in .tran (parity gap, 2026-12-29)** -
-  JFET0 and Bjt0 stated capacitances reach the AC small-signal path only:
-  the JFET nonlinear stamps carry no capacitance companions
-  (`jfet0/nonlinear.rs:257`) and Bjt0's nonlinear path never sees the
-  companion coefficients, so `.tran` ignores CGS/CGD and CJE/CJC/TF.
-  ngspice includes both in transient. (Diode and MOS0 tran companions are
-  done; BJT1 has no capacitances at all - see below.)
+- [x] **Semiconductor capacitances in .tran (parity gap, 2026-12-29)** -
+  FIXED 2026-12-29: JFET0 and Bjt0 stated capacitances now stamp their
+  C/dt companion conductances and history currents outside DC (the same
+  `CompanionCoeffs` pattern MOS0 and the diode already used), gated by the
+  reactive-free flags so cap-less devices skip the evaluation entirely.
+  Hand-derived companion pins guard both families; the committed corpus is
+  result-neutral (no deck states these caps in .tran), vendor 9/9 and
+  corpus 8/9 unchanged. (BJT1 still has no capacitances at all - see
+  below.)
 - [ ] **Diode reactive-by-default deviation** - `DiodeOptions` defaults
   `cjo: 1e-12`, `tt: 1e-7` (plain defaults, `diode/reactive.rs:69-70`)
   while ngspice defaults both to 0: every no-model diode gets a 1 pF

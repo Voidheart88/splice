@@ -16,6 +16,7 @@ use crate::models::Elements;
 use crate::models::Unit;
 use crate::models::Variable;
 use crate::models::bjt::bjt0::Bjt0Bundle;
+use crate::models::bjt::bjt0::Bjt0Options;
 use crate::models::bjt::bjt1::Bjt1Bundle;
 use crate::models::capacitor::CapacitorBundle;
 use crate::models::controlled_sources::CCCSBundle;
@@ -57,6 +58,9 @@ use crate::spot::Numeric;
 fn parse_deck(code: &str) -> Simulation {
     crate::frontends::spice::SpiceFrontend::parse_spice_code_at(code, "").expect("parse")
 }
+
+/// The thermal voltage of the pin biases (300 K).
+const VT: Numeric = 0.025_852;
 
 /// A node variable at `idx` - the store maps it to `NodeRef = idx + 1`
 /// (ground is `None`).
@@ -1467,6 +1471,305 @@ fn assert_reactive_stamps_are_skipped(family: &str, reactive: &[(usize, usize, C
     );
 }
 
+/// Sums the stamped values at one matrix position (the companion entries
+/// may repeat positions across the block and the capacitance stamps).
+fn stamped_sum(entries: &[(usize, usize, Numeric)], row: usize, col: usize) -> Numeric {
+    entries
+        .iter()
+        .filter(|&&(r, c, _)| r == row && c == col)
+        .map(|&(_, _, v)| v)
+        .sum()
+}
+
+/// Sums the stamped values at one RHS node.
+fn pair_sum(entries: &[(usize, Numeric)], node: usize) -> Numeric {
+    entries
+        .iter()
+        .filter(|&&(n, _)| n == node)
+        .map(|&(_, v)| v)
+        .sum()
+}
+
+/// JFET Transient Capacitance Companions Pin The C/dt Stamps
+///
+/// **Given** two JFET stores at the same reverse-biased operating point
+/// (v_gs = -1, v_gd = -4) under Backward-Euler coefficients with dt = 1 ns,
+/// one with CGS = 3 pF / CGD = 2 pF stated and one reactive-free
+/// **When** the nonlinear stamps are emitted in transient mode
+/// **Then** the position-wise stamp delta is exactly the capacitance
+/// companion: the hand-derived junction capacitances (depletion formula,
+/// c_gs = cgs/1.5, c_gd = cgd/sqrt(6)) scaled by 1/dt between gate and
+/// source/drain, plus the companion history currents on the same nodes -
+/// and the reactive-free store stamps bit-identically to the caps-stated
+/// store under DC coefficients
+///
+/// **Characterization**
+/// - The 2026-12-29 transient capacitance gap fix: the stated gate
+///   capacitances previously reached the AC path only. The expected
+///   capacitances come from the hand-computed depletion formula, never
+///   from the store; the history-current formula is the companion model's
+///   own public API (its integration math is pinned there).
+///
+/// Tags: [contract,models]
+#[test]
+fn jfet_tran_capacitance_companions_pin_the_c_over_dt_stamps() {
+    let dt = 1e-9;
+    let coeffs = CompanionCoeffs::for_method(&IntegrationMethodEnum::BackwardEuler, dt);
+    let x = vec![3.0, -1.0, 0.0];
+    let previous = vec![3.0, -1.0, 0.0];
+    let jfet = |cgs: Numeric, cgd: Numeric| {
+        Element::Jfet0(Jfet0Bundle {
+            name: Arc::from("J1"),
+            drain: Some(var("d", 0)),
+            gate: Some(var("g", 1)),
+            source: Some(var("s", 2)),
+            model_name: None,
+            options: JfetOptions {
+                cgs,
+                cgd,
+                ..JfetOptions::default()
+            },
+            channel: ChannelType::NChannel,
+            ac_mode: None,
+        })
+    };
+
+    let mut free_triplets = Vec::new();
+    let mut free_pairs = Vec::new();
+    Elements::from_elements(&[jfet(0.0, 0.0)])
+        .jfets
+        .nonlinear_stamps(
+            &x,
+            VT,
+            &coeffs,
+            &previous,
+            &mut free_triplets,
+            &mut free_pairs,
+        );
+
+    let mut cap_triplets = Vec::new();
+    let mut cap_pairs = Vec::new();
+    Elements::from_elements(&[jfet(3e-12, 2e-12)])
+        .jfets
+        .nonlinear_stamps(
+            &x,
+            VT,
+            &coeffs,
+            &previous,
+            &mut cap_triplets,
+            &mut cap_pairs,
+        );
+
+    // The hand-derived depletion capacitances at this bias (pb = 0.8,
+    // grading m = 0.5): c = cjo / (1 - v/pb)^0.5.
+    let c_gs = 3e-12 / (1.0 - -1.0 / 0.8f64).sqrt();
+    let c_gd = 2e-12 / (1.0 - -4.0 / 0.8f64).sqrt();
+    let g_gs = coeffs.capacitor_conductance(c_gs);
+    let g_gd = coeffs.capacitor_conductance(c_gd);
+
+    // Conductance companions: position-wise stamp delta (drain 0, gate 1,
+    // source 2). The (g, g) position carries both capacitances.
+    let expected = [
+        ((1, 1), g_gs + g_gd),
+        ((2, 2), g_gs),
+        ((0, 0), g_gd),
+        ((1, 2), -g_gs),
+        ((2, 1), -g_gs),
+        ((1, 0), -g_gd),
+        ((0, 1), -g_gd),
+    ];
+    expected.into_iter().for_each(|((row, col), value)| {
+        let delta = stamped_sum(&cap_triplets, row, col) - stamped_sum(&free_triplets, row, col);
+        assert!(
+            (delta - value).abs() <= 1e-9 * value.abs().max(1e-30),
+            "companion conductance at ({row}, {col}): expected {value}, got delta {delta}"
+        );
+    });
+
+    // History companions: the gate node carries both history currents, the
+    // source/drain nodes their negations.
+    let v_gs_prev = previous[1] - previous[2];
+    let v_gd_prev = previous[1] - previous[0];
+    let i_gs = coeffs.capacitor_history_current(c_gs, &[v_gs_prev], 0.0);
+    let i_gd = coeffs.capacitor_history_current(c_gd, &[v_gd_prev], 0.0);
+    let pair_delta = |node: usize| pair_sum(&cap_pairs, node) - pair_sum(&free_pairs, node);
+    assert!(
+        (pair_delta(1) - (i_gs + i_gd)).abs() <= 1e-9 * (i_gs + i_gd).abs().max(1e-30),
+        "history current on the gate: expected {}, got {}",
+        i_gs + i_gd,
+        pair_delta(1)
+    );
+    assert!(
+        (pair_delta(2) + i_gs).abs() <= 1e-9 * i_gs.abs().max(1e-30),
+        "history current on the source: expected {}, got {}",
+        -i_gs,
+        pair_delta(2)
+    );
+    assert!(
+        (pair_delta(0) + i_gd).abs() <= 1e-9 * i_gd.abs().max(1e-30),
+        "history current on the drain: expected {}, got {}",
+        -i_gd,
+        pair_delta(0)
+    );
+
+    // Value-neutrality at DC: the caps-stated store under DC coefficients
+    // stamps bit-identically to the reactive-free store in transient.
+    let mut dc_triplets = Vec::new();
+    let mut dc_pairs = Vec::new();
+    Elements::from_elements(&[jfet(3e-12, 2e-12)])
+        .jfets
+        .nonlinear_stamps(
+            &x,
+            VT,
+            &CompanionCoeffs::dc(),
+            &previous,
+            &mut dc_triplets,
+            &mut dc_pairs,
+        );
+    assert_eq!(dc_triplets, free_triplets, "DC stamps are cap-free");
+    assert_eq!(dc_pairs, free_pairs, "DC pairs are cap-free");
+}
+
+/// BJT0 Transient Capacitance Companions Pin The C/dt Stamps
+///
+/// **Given** two BJT stores at the same active operating point
+/// (v_be = 0.7, v_bc = -2.3) under Backward-Euler coefficients with
+/// dt = 1 ns, one with CJE = 1 pF / CJC = 0.5 pF stated and one
+/// reactive-free
+/// **When** the nonlinear stamps are emitted in transient mode
+/// **Then** the position-wise stamp delta is exactly the capacitance
+/// companion: the hand-derived depletion capacitances (c_be limited to the
+/// model's 0.9*vje forward bias, c_bc = cjc/(1 - v_bc/vjc)^mjc) scaled by
+/// 1/dt between base and emitter/collector, plus the companion history
+/// currents on the same nodes - and the reactive-free store stamps
+/// bit-identically to the caps-stated store under DC coefficients
+///
+/// **Characterization**
+/// - The 2026-12-29 transient capacitance gap fix: the stated junction
+///   capacitances previously reached the AC path only. The expected
+///   capacitances come from the hand-computed depletion formula with the
+///   model's forward-bias limiting, never from the store; TF is left
+///   unstated so no diffusion term enters the hand math.
+///
+/// Tags: [contract,models]
+#[test]
+fn bjt0_tran_capacitance_companions_pin_the_c_over_dt_stamps() {
+    let dt = 1e-9;
+    let coeffs = CompanionCoeffs::for_method(&IntegrationMethodEnum::BackwardEuler, dt);
+    let x = vec![0.7, 3.0, 0.0];
+    let previous = vec![0.7, 3.0, 0.0];
+    let bjt = |cje: Numeric, cjc: Numeric| {
+        Element::Bjt0(Bjt0Bundle::new(
+            Arc::from("Q1"),
+            Some(var("b", 0)),
+            Some(var("c", 1)),
+            Some(var("e", 2)),
+            Some(Bjt0Options {
+                cje: if cje <= 0.0 { None } else { Some(cje) },
+                cjc: if cjc <= 0.0 { None } else { Some(cjc) },
+                ..Bjt0Options::default()
+            }),
+            None,
+        ))
+    };
+
+    let mut free_triplets = Vec::new();
+    let mut free_pairs = Vec::new();
+    Elements::from_elements(&[bjt(0.0, 0.0)])
+        .bjt0s
+        .nonlinear_stamps(
+            &x,
+            VT,
+            &coeffs,
+            &previous,
+            &mut free_triplets,
+            &mut free_pairs,
+        );
+
+    let mut cap_triplets = Vec::new();
+    let mut cap_pairs = Vec::new();
+    Elements::from_elements(&[bjt(1e-12, 5e-13)])
+        .bjt0s
+        .nonlinear_stamps(
+            &x,
+            VT,
+            &coeffs,
+            &previous,
+            &mut cap_triplets,
+            &mut cap_pairs,
+        );
+
+    // The hand-derived depletion capacitances at this bias: forward-bias
+    // limiting to 0.9*vj, then c = cjo / (1 - v/vj)^m (vje = 0.75,
+    // mje = 0.33, vjc = 0.75, mjc = 0.33).
+    let c_be = 1e-12 / (1.0 - (0.7f64).min(0.675) / 0.75).powf(0.33);
+    let c_bc = 5e-13 / (1.0 - -2.3 / 0.75f64).powf(0.33);
+    let g_be = coeffs.capacitor_conductance(c_be);
+    let g_bc = coeffs.capacitor_conductance(c_bc);
+
+    // Conductance companions: position-wise stamp delta (base 0,
+    // collector 1, emitter 2). The (b, b) position carries both.
+    let expected = [
+        ((0, 0), g_be + g_bc),
+        ((2, 2), g_be),
+        ((1, 1), g_bc),
+        ((0, 2), -g_be),
+        ((2, 0), -g_be),
+        ((0, 1), -g_bc),
+        ((1, 0), -g_bc),
+    ];
+    expected.into_iter().for_each(|((row, col), value)| {
+        let delta = stamped_sum(&cap_triplets, row, col) - stamped_sum(&free_triplets, row, col);
+        assert!(
+            (delta - value).abs() <= 1e-9 * value.abs().max(1e-30),
+            "companion conductance at ({row}, {col}): expected {value}, got delta {delta}"
+        );
+    });
+
+    // History companions: the base node carries both history currents, the
+    // emitter/collector nodes their negations.
+    let v_be_prev = previous[0] - previous[2];
+    let v_bc_prev = previous[0] - previous[1];
+    let i_be = coeffs.capacitor_history_current(c_be, &[v_be_prev], 0.0);
+    let i_bc = coeffs.capacitor_history_current(c_bc, &[v_bc_prev], 0.0);
+    let pair_delta = |node: usize| pair_sum(&cap_pairs, node) - pair_sum(&free_pairs, node);
+    assert!(
+        (pair_delta(0) - (i_be + i_bc)).abs() <= 1e-9 * (i_be + i_bc).abs().max(1e-30),
+        "history current on the base: expected {}, got {}",
+        i_be + i_bc,
+        pair_delta(0)
+    );
+    assert!(
+        (pair_delta(2) + i_be).abs() <= 1e-9 * i_be.abs().max(1e-30),
+        "history current on the emitter: expected {}, got {}",
+        -i_be,
+        pair_delta(2)
+    );
+    assert!(
+        (pair_delta(1) + i_bc).abs() <= 1e-9 * i_bc.abs().max(1e-30),
+        "history current on the collector: expected {}, got {}",
+        -i_bc,
+        pair_delta(1)
+    );
+
+    // Value-neutrality at DC: the caps-stated store under DC coefficients
+    // stamps bit-identically to the reactive-free store in transient.
+    let mut dc_triplets = Vec::new();
+    let mut dc_pairs = Vec::new();
+    Elements::from_elements(&[bjt(1e-12, 5e-13)])
+        .bjt0s
+        .nonlinear_stamps(
+            &x,
+            VT,
+            &CompanionCoeffs::dc(),
+            &previous,
+            &mut dc_triplets,
+            &mut dc_pairs,
+        );
+    assert_eq!(dc_triplets, free_triplets, "DC stamps are cap-free");
+    assert_eq!(dc_pairs, free_pairs, "DC pairs are cap-free");
+}
+
 /// Asserts the reactive stamp set of a capacitance-stated device:
 /// non-empty, confined to the device terminals, purely imaginary.
 fn assert_reactive_stamps_are_live(
@@ -1585,16 +1888,26 @@ fn every_stamped_position_is_declared_in_the_pattern() {
     buf_triplets.clear();
     buf_pairs.clear();
 
-    store
-        .bjt0s
-        .nonlinear_stamps(&x_vec, vt, &previous, &mut buf_triplets, &mut buf_pairs);
+    store.bjt0s.nonlinear_stamps(
+        &x_vec,
+        vt,
+        &be,
+        &previous,
+        &mut buf_triplets,
+        &mut buf_pairs,
+    );
     actual.extend(positions_of(&buf_triplets));
     buf_triplets.clear();
     buf_pairs.clear();
 
-    store
-        .jfets
-        .nonlinear_stamps(&x_vec, vt, &previous, &mut buf_triplets, &mut buf_pairs);
+    store.jfets.nonlinear_stamps(
+        &x_vec,
+        vt,
+        &be,
+        &previous,
+        &mut buf_triplets,
+        &mut buf_pairs,
+    );
     actual.extend(positions_of(&buf_triplets));
     buf_triplets.clear();
     buf_pairs.clear();

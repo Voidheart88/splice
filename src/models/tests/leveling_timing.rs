@@ -211,9 +211,14 @@ fn bjt_level_chain_evaluation_delta() {
         1 => store_bjt1_stated
             .bjt1s
             .nonlinear_stamps(&x, VT, &previous, &mut triplets, &mut pairs),
-        _ => store_bjt0
-            .bjt0s
-            .nonlinear_stamps(&x, VT, &previous, &mut triplets, &mut pairs),
+        _ => store_bjt0.bjt0s.nonlinear_stamps(
+            &x,
+            VT,
+            &CompanionCoeffs::dc(),
+            &previous,
+            &mut triplets,
+            &mut pairs,
+        ),
     };
     let times = interleaved_ns_per_device(3, &mut dispatch);
     let t_neutral = times[0];

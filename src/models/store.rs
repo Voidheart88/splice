@@ -599,12 +599,13 @@ impl Bjt0Family {
     }
 
     /// Appends the Newton stamps of every BJT to the flat buffers: one
-    /// evaluation per device (the Ebers-Moll junctions plus the leakage
-    /// diodes).
+    /// evaluation per device (the Ebers-Moll junctions, the leakage diodes
+    /// and, outside DC, the stated junction capacitances' companions).
     pub(crate) fn nonlinear_stamps(
         &self,
         x_vec: &[Numeric],
         vt: Numeric,
+        coeffs: &CompanionCoeffs,
         previous: &[Numeric],
         triplets: &mut Vec<(usize, usize, Numeric)>,
         pairs: &mut Vec<(usize, Numeric)>,
@@ -615,7 +616,7 @@ impl Bjt0Family {
             .for_each(|(&nodes, options)| {
                 // (base, collector, emitter) variable indices.
                 let terminals = nodes.map(|node| node.map(|n| n.get() as usize - 1));
-                let stamps = bjt0_stamps(options, terminals, x_vec, vt, previous);
+                let stamps = bjt0_stamps(options, terminals, x_vec, vt, coeffs, previous);
                 triplets.extend_from_slice(stamps.0.as_slice());
                 pairs.extend_from_slice(stamps.1.as_slice());
             });
@@ -787,12 +788,14 @@ impl Jfet0Family {
     }
 
     /// Appends the Newton stamps of every JFET to the flat buffers: one
-    /// evaluation per device (the Shichman-Hodges channel plus the gate
-    /// junction diodes).
+    /// evaluation per device (the Shichman-Hodges channel, the gate
+    /// junction diodes and, outside DC, the stated gate capacitances'
+    /// companions).
     pub(crate) fn nonlinear_stamps(
         &self,
         x_vec: &[Numeric],
         vt: Numeric,
+        coeffs: &CompanionCoeffs,
         previous: &[Numeric],
         triplets: &mut Vec<(usize, usize, Numeric)>,
         pairs: &mut Vec<(usize, Numeric)>,
@@ -804,7 +807,7 @@ impl Jfet0Family {
             .for_each(|((&nodes, options), &channel)| {
                 // (drain, gate, source) variable indices.
                 let terminals = nodes.map(|node| node.map(|n| n.get() as usize - 1));
-                let stamps = jfet_stamps(options, channel, terminals, x_vec, vt, previous);
+                let stamps = jfet_stamps(options, channel, terminals, x_vec, vt, coeffs, previous);
                 triplets.extend_from_slice(stamps.0.as_slice());
                 pairs.extend_from_slice(stamps.1.as_slice());
             });

@@ -468,17 +468,18 @@ impl<SO: Solver> Simulator<SO> {
         self.store
             .mosfets
             .nonlinear_stamps(x_vec, vt, coeffs, previous, &mut triplets, &mut pairs);
-        // BJT0/BJT1/JFET0's Newton stamps ignore the companion coefficients
-        // (their capacitances are stamped in the AC path only).
+        // BJT1's Newton stamps ignore the companion coefficients (it has no
+        // capacitance parameters yet); BJT0 and the JFET stamp their stated
+        // junction capacitances' companions outside DC.
         self.store
             .bjt0s
-            .nonlinear_stamps(x_vec, vt, previous, &mut triplets, &mut pairs);
+            .nonlinear_stamps(x_vec, vt, coeffs, previous, &mut triplets, &mut pairs);
         self.store
             .bjt1s
             .nonlinear_stamps(x_vec, vt, previous, &mut triplets, &mut pairs);
         self.store
             .jfets
-            .nonlinear_stamps(x_vec, vt, previous, &mut triplets, &mut pairs);
+            .nonlinear_stamps(x_vec, vt, coeffs, previous, &mut triplets, &mut pairs);
         // The switches are pure conductances: no thermal voltage, no
         // companion coefficients, no previous iterate.
         self.store

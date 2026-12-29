@@ -10,10 +10,13 @@
 //! [`Jfet0Bundle`] methods delegate to them.
 
 use super::super::{ChannelType, Jfet0Bundle, JfetOptions};
+use super::reactive::jfet0_capacitances;
+use super::reactive::reactive_free;
 use crate::models::pairs::Pairs;
 use crate::models::pnjlim;
 use crate::models::terminal_utils::match_three_terminal;
 use crate::models::triples::Triples;
+use crate::sim::integration::CompanionCoeffs;
 use crate::spot::*;
 use num::Zero;
 
@@ -206,8 +209,17 @@ pub fn jfet0_small_signal_params(
 ///
 /// Stamps hold `-Ieq` per row (the BJT convention), so the Newton
 /// residual `A*x - b` equals the terminal current at the bias point:
-/// `Ieq = I(v) - J*v` per contribution.
-fn pairs_from(terminals: [Option<usize>; 3], eval: &JfetEvaluation) -> Pairs<Numeric, 4> {
+/// `Ieq = I(v) - J*v` per contribution. Outside the DC operating point
+/// the stated gate capacitances add their history currents (a
+/// reactive-free device skips the evaluation - see
+/// [`nonlinear_stamps_for`]).
+fn pairs_from(
+    options: &JfetOptions,
+    terminals: [Option<usize>; 3],
+    eval: &JfetEvaluation,
+    coeffs: &CompanionCoeffs,
+    previous: &[Numeric],
+) -> Pairs<Numeric, 8> {
     let (v_gs, v_ds, v_gd) = (eval.v_gs, eval.v_ds, eval.v_gd);
 
     // Channel: Ieq = i_ds - g_ds*v_ds - g_m*v_gs.
@@ -221,20 +233,108 @@ fn pairs_from(terminals: [Option<usize>; 3], eval: &JfetEvaluation) -> Pairs<Num
     let source = ieq_channel + ieq_gate_s;
 
     let [d_idx, g_idx, s_idx] = terminals;
-    match_three_terminal(d_idx, g_idx, s_idx)
-        .all(move |d, g, s| Pairs::new(&[(d, drain), (g, gate), (s, source)]))
-        .first_second(move |d, g| Pairs::new(&[(d, drain), (g, gate)]))
-        .first_third(move |d, s| Pairs::new(&[(d, drain), (s, source)]))
-        .second_third(move |g, s| Pairs::new(&[(g, gate), (s, source)]))
-        .first_only(move |d| Pairs::new(&[(d, drain)]))
-        .second_only(move |g| Pairs::new(&[(g, gate)]))
-        .third_only(move |s| Pairs::new(&[(s, source)]))
-        .none(|| Pairs::new(&[]))
-        .build()
+    let mut entries = [(0usize, Numeric::zero()); 8];
+    let mut n = 0usize;
+    let mut push = |node: usize, value: Numeric| {
+        entries[n] = (node, value);
+        n += 1;
+    };
+    if let Some(d) = d_idx {
+        push(d, drain);
+    }
+    if let Some(g) = g_idx {
+        push(g, gate);
+    }
+    if let Some(s) = s_idx {
+        push(s, source);
+    }
+
+    // Gate capacitance history currents outside the DC operating point
+    // (capacitors are open there). A reactive-free device skips the
+    // re-evaluation: its capacitances are exactly zero, so the `c > 0`
+    // filter emits nothing either way.
+    if !coeffs.is_dc() && !reactive_free(options) {
+        let (c_gd, c_gs) = jfet0_capacitances(options, v_gd, v_gs);
+        let voltage_at = |idx: Option<usize>| idx.map_or_else(Numeric::zero, |i| previous[i]);
+        let history_of = |a: Option<usize>, b: Option<usize>, c: Numeric| {
+            let v_previous = voltage_at(a) - voltage_at(b);
+            coeffs.capacitor_history_current(c, &[v_previous], Numeric::zero())
+        };
+        [(g_idx, s_idx, c_gs), (g_idx, d_idx, c_gd)]
+            .into_iter()
+            .filter(|&(_, _, c)| c > Numeric::zero())
+            .for_each(|(a, b, c)| {
+                push_history(&mut entries, &mut n, a, b, history_of(a, b, c));
+            });
+    }
+
+    Pairs::new(&entries[..n])
+}
+
+/// Appends the history current pair(s) of one capacitance to the companion.
+fn push_history(
+    entries: &mut [(usize, Numeric); 8],
+    n: &mut usize,
+    a: Option<usize>,
+    b: Option<usize>,
+    i_hist: Numeric,
+) {
+    match (a, b) {
+        (Some(a), Some(b)) => {
+            entries[*n] = (a, i_hist);
+            *n += 1;
+            entries[*n] = (b, -i_hist);
+            *n += 1;
+        }
+        (Some(a), None) | (None, Some(a)) => {
+            entries[*n] = (a, i_hist);
+            *n += 1;
+        }
+        (None, None) => {}
+    }
 }
 
 /// Jacobian stamps for an evaluated bias point.
-fn triples_from(terminals: [Option<usize>; 3], eval: &JfetEvaluation) -> Triples<Numeric, 16> {
+///
+/// The conductance block is the exact Jacobian of the terminal currents;
+/// outside the DC operating point the stated gate capacitances add their
+/// C/dt companion conductances (a reactive-free device skips the
+/// evaluation - see [`nonlinear_stamps_for`]).
+fn triples_from(
+    options: &JfetOptions,
+    terminals: [Option<usize>; 3],
+    eval: &JfetEvaluation,
+    coeffs: &CompanionCoeffs,
+) -> Triples<Numeric, 20> {
+    let mut entries = [(0usize, 0usize, Numeric::zero()); 20];
+    let mut n = 0usize;
+    let mut push = |row: usize, col: usize, value: Numeric| {
+        entries[n] = (row, col, value);
+        n += 1;
+    };
+
+    // The conductance block, in the builder declaration order.
+    let block = conductance_block(terminals, eval);
+    block.as_slice().iter().for_each(|&(row, col, value)| {
+        push(row, col, value);
+    });
+
+    // Gate capacitance companions outside the DC operating point: the
+    // C/dt conductance between the gate and each junction terminal.
+    if !coeffs.is_dc() && !reactive_free(options) {
+        let (c_gd, c_gs) = jfet0_capacitances(options, eval.v_gd, eval.v_gs);
+        let [_, g_idx, s_idx] = terminals;
+        let d_idx = terminals[0];
+        push_capacitance(&mut push, g_idx, s_idx, coeffs.capacitor_conductance(c_gs));
+        push_capacitance(&mut push, g_idx, d_idx, coeffs.capacitor_conductance(c_gd));
+    }
+
+    Triples::new(&entries[..n])
+}
+
+/// The conductance block of the JFET: the exact Jacobian of the terminal
+/// currents, per connected-terminal subset.
+fn conductance_block(terminals: [Option<usize>; 3], eval: &JfetEvaluation) -> Triples<Numeric, 16> {
     let (g_ds, g_m) = (eval.g_ds, eval.g_m);
     let (g_gd, g_gs) = (eval.g_gate_d, eval.g_gate_s);
 
@@ -251,21 +351,54 @@ fn triples_from(terminals: [Option<usize>; 3], eval: &JfetEvaluation) -> Triples
         .build()
 }
 
+/// Stamps one capacitance as an admittance between its terminals.
+///
+/// A grounded terminal keeps the diagonal entry of the connected node;
+/// sub-1e-18 capacitances are skipped (open circuit).
+fn push_capacitance(
+    push: &mut impl FnMut(usize, usize, Numeric),
+    node_a: Option<usize>,
+    node_b: Option<usize>,
+    capacitance: Numeric,
+) {
+    if capacitance <= 1e-18 {
+        return;
+    }
+    match (node_a, node_b) {
+        (Some(a), Some(b)) => {
+            push(a, a, capacitance);
+            push(b, b, capacitance);
+            push(a, b, -capacitance);
+            push(b, a, -capacitance);
+        }
+        (Some(a), None) | (None, Some(a)) => push(a, a, capacitance),
+        (None, None) => {}
+    }
+}
+
 /// The data-taking form of the JFET's Newton stamps: the Jacobian
 /// and companion-current stamps from one evaluation, for the given terminal
 /// indices (order: drain, gate, source), options and channel polarity. The
-/// device store calls this per JFET. The companion coefficients do not
-/// enter: the gate capacitances are stamped in the AC path only.
+/// device store calls this per JFET. Outside the DC operating point the
+/// stated gate capacitances add their C/dt companion conductances and
+/// history currents (2026-12-29: the transient capacitance gap fix); a
+/// reactive-free device (no gate capacitance stated) skips the capacitance
+/// evaluation - its sub-model evaluates to exactly zero, so the emitted
+/// stamps are identical.
 pub fn nonlinear_stamps_for(
     options: &JfetOptions,
     channel: ChannelType,
     terminals: [Option<usize>; 3],
     x_vec: &[Numeric],
     vt: Numeric,
+    coeffs: &CompanionCoeffs,
     previous: &[Numeric],
-) -> (Triples<Numeric, 16>, Pairs<Numeric, 4>) {
+) -> (Triples<Numeric, 20>, Pairs<Numeric, 8>) {
     let eval = evaluate(options, channel, terminals, x_vec, previous, vt);
-    (triples_from(terminals, &eval), pairs_from(terminals, &eval))
+    (
+        triples_from(options, terminals, &eval, coeffs),
+        pairs_from(options, terminals, &eval, coeffs, previous),
+    )
 }
 
 impl Jfet0Bundle {
