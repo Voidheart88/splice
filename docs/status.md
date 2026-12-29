@@ -1,7 +1,7 @@
 # Splice Project Status
 
-**Last Updated:** December 26, 2026
-**Version:** 0.9.4
+**Last Updated:** December 29, 2026
+**Version:** 0.10.0
 
 ## Project Overview
 
@@ -18,6 +18,10 @@ high-performance simulation of analog and mixed-signal circuits.
 - Model capability typestate (`ModelKind`) routes assembly per analysis:
   constant base once, reactive stamps per frequency/timestep, nonlinear
   deltas per Newton iteration
+- Structure-of-arrays device store (`Elements`, v0.10.0): frontends build
+  it directly, the simulator evaluates per family in tight loops with zero
+  allocations per Newton assembly; 32-bit node references; stamp patterns
+  precomputed once per analysis
 
 ### Elements
 - Passive: resistor, capacitor, inductor, coupled inductors

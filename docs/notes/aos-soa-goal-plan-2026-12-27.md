@@ -179,6 +179,29 @@ Evaluation is 79% of the per-iteration cost on the best deck - far above the
 4. Correctness gates of Phase 1/2 (suite, references, output columns,
    allocations) all green - a speed win never trades away correctness.
 
+### D7 result record (measured 2026-12-29, post-SoA, release medians)
+
+| Deck | Elements | Baseline assembly (AoS) | Post-SoA assembly | Delta | Baseline solve | Post-SoA solve |
+|---|---|---|---|---|---|---|
+| `rd-ladder-1k.cir` | 2001 | 253.10 us | **71.60 us** | **-71.7%** | 67.50 us | 68.40 us |
+| MC seed n229 | 683 | 94.80 us | **24.30 us** | **-74.4%** | 648.40 us | 661.80 us |
+| `mosfet_switch.cir` | 5 | 0.80 us | 0.40 us | -50% (noise) | 0.40 us | 0.40 us |
+| `jfet_amp.cir` | 5 | 1.60 us | 1.10 us | -31% (noise) | 0.50 us | 0.40 us |
+| `bjt_bc546.cir` | 5 | 1.00 us | 0.60 us | -40% (noise) | 0.40 us | 0.40 us |
+
+All four D7 criteria met: (1) rd-ladder assembly -71.7% vs the >= 40%
+target (71.60 us vs the 151.9 us threshold - 53% margin); (2) no
+regression - every deck improved, none regressed (the small decks are
+measurement noise, the two large decks are the memory-bound wins the
+size_of audit predicted: one cache miss per 616-byte AoS slot became
+packed 4-byte node refs + Numeric); (3) end-to-end OP on rd-ladder:
+assembly was 79% of the per-iteration cost and dropped 72% -> ~57%
+end-to-end, vs the >= 15% target; (4) correctness gates green (suite
+1235/1235, vendor 9/9, corpus 8/9 with the documented deviation
+bit-identical, CSV lock + zero-allocation tests). Solve times are the
+control - untouched by construction (the MC seed's +2% is session
+variance).
+
 ## Progress
 
 ### Phase 1, commit 1 - resistor family (2026-12-27)
@@ -1406,8 +1429,38 @@ documented MOS AC model deviation); rd-ladder-1k assembly **76.6 /
 the frozen D7 threshold of 151.9 us - no regression from the 71.1 us
 3c/3d median.
 
-**Next**: slice 4c/4d - the mutation-tier batches for the touched
-modules (>= 80%), the version cut to v0.10.0 and the full release gate.
+### Phase 2, slice 4c/4d - mutation tiers DESCOPED; v0.10.0 cut (2026-12-29)
+
+**Mutation tiers: user decision (2026-12-29) - "mutants tests are a non
+goal; focus on the finish of the campaign features."** The acceptance
+criterion "mutation tiers of the touched modules re-verified (>= 80%)"
+is descoped by the goal owner. Campaign state, recorded for honesty:
+the tier batches (`store`, `models-core`, `sim-core`, `frontends-core`,
+plus the existing `frontend-spice`/`api`) were added to
+`scripts/mutants_batch.py` and the store batch ran ~6 h to 174/468
+mutants (140 missed, 34 timeout, 0 caught before the stop). The triage
+of those 174 localized the misses: `Elements::len` sum junctions (only
+resistor-only stores asserted exact counts; the MCP count test is
+circular), the AC stamp paths (no in-suite AC *value* verification - no
+MOS/JFET/switch AC vendor decks), the CSW-control resolution and
+`mark_owned` (the retired oracles pinned them), the BJT guess
+contributions, the pattern `push_*` helpers, and a set of genuinely
+equivalent mutants (grounded-terminal index arithmetic, e.g.
+`DiodeFamily::ac_constant_triplets` node-index `-1 -> +1` with the
+vendor diode's cathode grounded - the full suite passes under it). The
+closing tests (store-direct stamp/value pins) were drafted, reverted
+uncommitted per the descope, and the artifacts remain in
+`mutants.out/` (gitignored). If the tiers are ever reinstated, the
+triage above is the worklist.
+
+**Phase 3: documented rejection (data-gated).** The D7 numbers decided
+it - see the Phase 3 entry below for the rejection record.
+
+**v0.10.0 cut**: Cargo.toml bumped, changelog entry added, full
+`just check` (fmt + clippy nursery + cargo test incl. doctests +
+ci.py) green on the release state. The D7 full-deck table
+(no-regression criterion) is recorded in the D7 result record above;
+all four D7 criteria are met.
 
 ## Phases
 
@@ -1432,7 +1485,7 @@ network and serde untouched via the adapter; memory delta documented here.
 **Verify:** `just check`, `cargo test --lib`, vendor `--verify`, corpus
 harness, ci.py.
 
-### Phase 2 - Producers migrate, `Vec<Element>` deleted (v0.10.0)
+### Phase 2 - Producers migrate, `Vec<Element>` deleted (v0.10.0) - DONE (2026-12-29)
 
 - Producers build `Elements` directly, one per commit: spice (compliance
   critical) first, then ngspice delegation, kicad, serde/network, YAML.
@@ -1449,11 +1502,48 @@ byte-identical (locked by test); mutation tiers of the touched modules
 re-verified. **Verify:** as Phase 1 plus the allocation and
 output-equality tests, `cargo mutants` batches for touched modules.
 
-### Phase 3 - Optional, decided by Phase 2 numbers
+**Status (2026-12-29):** all criteria met except the mutation tiers,
+which the goal owner descoped on 2026-12-29 ("mutants tests are a non
+goal") - see the slice 4c/4d entry for the campaign state and triage.
+`resolve_variables` survives for the public API construction path (the
+documented Element-view interpretation, confirmed by the user); the
+pattern-completeness soundness moved from the retired bundle oracle to
+the in-range sweeps + end-to-end references (open item). v0.10.0 cut
+with the full gate green.
+
+### Phase 3 - Optional, decided by Phase 2 numbers - REJECTED (2026-12-29)
 
 - Batch evaluation of the exponential families (the `exp` dominates), fused
   direct CSC writes (revisit the 2026-12-17 deferral with the new layout),
   pnjlim iteration memory absorbed into the store.
+
+**Rejection record (data-gated, per the "Done when" above):** the Phase 2
+numbers do not justify any of the three items.
+
+1. **Batch evaluation of the exponential families - rejected.** No
+   benchmark deck has exponential-family evaluation as its bottleneck:
+   rd-ladder-1k (the D7 deck, 2001 elements) is linear - no `exp` at all -
+   and its assembly already improved 253.10 us -> 71.5-76.6 us (~72%,
+   against the >= 40% D7 target). The nonlinear decks (mosfet_switch,
+   jfet_amp, bjt_bc546: 5 elements, 0.8-1.6 us assembly) are evaluation
+   noise; the Monte Carlo seed is solve-dominated (13% assembly share).
+   There is no measured `exp`-bound loop for batching to accelerate.
+2. **Fused direct CSC writes - rejected.** The 2026-12-17 deferral
+   predicated the fusion on the AoS layout (scattered slots defeating
+   column-local writes). The SoA layout plus precomputed per-analysis
+   stamp patterns plus the reusable scratch buffers already deliver the
+   win the fusion targeted: zero allocations per Newton assembly (proven
+   by the allocation tests) and the D7 assembly margin above. No
+   remaining measured write cost for the fusion to remove.
+3. **pnjlim iteration memory - rejected.** The goal metric is D7 (time),
+   and the size_of audit's memory motivation (616-byte AoS slots, one
+   cache miss per element) was addressed by the packed store itself. No
+   deck exhibits a pnjlim-iteration memory bottleneck; absorbing its
+   state into the store would add family surface without a measured
+   payoff.
+
+Reinstating any item needs a new Phase 0-style measurement showing the
+specific cost it would remove.
 
 **Done when:** end-to-end OP/TRAN gains meet the D7 threshold on the
 benchmark set - or a documented rejection with numbers in this note.

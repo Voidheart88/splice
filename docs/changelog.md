@@ -2,6 +2,22 @@
 
 All notable changes to Splice will be documented in this file.
 
+## [0.10.0] - 2026-12-29
+
+### Changed
+- **Device evaluation: AoS -> SoA.** The device store `Elements` (one contiguous per-family array of 32-bit node references, `Option<NonZeroU32>` with ground = `None`, plus packed evaluation parameters; cold metadata in separate vectors) is now the interchange format: every frontend builds it while parsing, the `Simulator` consumes it, and per-device stamp positions are computed once per analysis. The Newton loop evaluates each device family in one tight loop with **zero allocations per assembly** (allocation-count tests prove it). Measured on the Phase 0 benchmark set: rd-ladder-1k (2001 elements) assembly median **71.5-76.6 us** against the frozen D7 threshold of 151.9 us - a ~72% improvement over the 253.10 us AoS baseline, against the >= 40% target; the vendor ngspice references (9/9) and the corpus harness (8/9, one documented deviation) are tolerance-equal across the migration.
+- **`Simulation` holds the store only.** `Simulation::new` takes the built `Elements`; the `elements: Vec<Element>` field is gone. **Breaking change** for direct `Simulation::new` callers; the frontend and `Schematic` paths are unchanged in behaviour.
+- `Element` survives as the construction type (the public `Schematic::add_element` API and the convenience constructors) with read-only accessors (`name()`, `value()`, `model_kind()`); no production path stores, evaluates or mutates it.
+
+### Removed
+- **`Vec<Element>` and the `From<Vec<Element>>` adapter**: the array-of-structs enum dispatch (26 variants, 616-byte slots - one cache miss per element per assembly) is deleted from every production path; the bundle-side dual-writes (DC sweep, tran state, AC pin, setup) died with it.
+- The store-vs-bundle equivalence oracles (32 tests) retired with their oracle side; store stamp/setup correctness is pinned by the end-to-end suite (vendor references, netlist corpus, sim suites), the family-assignment collection test and the setup snapshots. Store-direct stamp-value pins are a tracked follow-up.
+
+### Preserved (locked by tests)
+- Variable-table order (deck encounter order): MNA row order, pivot behaviour and CSV column order are byte-identical (`test_csv_column_order_locked`).
+- Wire formats: `SerdeElement` on network/YAML and the MCP element count are unchanged.
+- Last-ulp value shifts from the evaluation-order change are covered by the tolerance-based references.
+
 ## [0.9.4] - 2026-12-26
 
 ### Fixed

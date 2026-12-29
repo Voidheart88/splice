@@ -1,7 +1,8 @@
 # ToDos
 
-**Last Updated:** 2026-12-27
-**Status:** v0.9.4 released (parser compliance fixes, vendor model validation)
+**Last Updated:** 2026-12-29
+**Status:** v0.10.0 released (AoS -> SoA device store: frontends build the
+store directly, `Vec<Element>` deleted, ~72% assembly-time win on rd-ladder-1k)
 
 ## ✅ Code Organisation: DONE (2026-12-03)
 
