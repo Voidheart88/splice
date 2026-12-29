@@ -9,10 +9,10 @@
 //! methods delegate to them.
 
 use super::*;
+use crate::models::bjt::junction_capacitance;
 use crate::models::pnjlim;
 use crate::sim::integration::CompanionCoeffs;
 
-use super::reactive::junction_capacitance;
 use super::reactive::reactive_free as bjt0_reactive_free;
 
 /// Evaluates both junction diodes at the solution `x_vec`.

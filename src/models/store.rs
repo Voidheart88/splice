@@ -28,6 +28,8 @@ use crate::models::bjt::bjt0::reactive::bjt0_ac_params;
 use crate::models::bjt::bjt0::reactive::bjt0_ac_reactive_triplets;
 use crate::models::bjt::bjt1::nonlinear::nonlinear_stamps_for as bjt1_stamps;
 use crate::models::bjt::bjt1::reactive::bjt1_ac_params;
+use crate::models::bjt::bjt1::reactive::bjt1_ac_reactive_triplets;
+use crate::models::bjt::bjt1::reactive::reactive_free as bjt1_reactive_free;
 use crate::models::bjt::hybrid_pi_triples;
 use crate::models::capacitor::reactive::capacitor_ac_triples;
 use crate::models::capacitor::reactive::capacitor_pairs;
@@ -661,10 +663,9 @@ impl Bjt0Family {
 /// post-setup model parameters, the name and the small-signal AC mode per
 /// device, in deck order. Serves the Newton hot path and the AC pass
 /// (`ac_mode` holds the operating-point small-signal parameters the AC sweep
-/// freezes; `None` = not linearized). Like BJT0, the Newton stamps ignore
-/// the companion coefficients, so the family evaluates without them. The
-/// spice frontend produces Bjt0 only; Bjt1 elements arrive via the
-/// serde/network path.
+/// freezes; `None` = not linearized). Outside DC the stated junction
+/// capacitances add their companions. The spice frontend produces Bjt0
+/// only; Bjt1 elements arrive via the serde/network path.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Bjt1Family {
     /// `(base, collector, emitter)` per BJT.
@@ -675,6 +676,14 @@ pub struct Bjt1Family {
     pub(crate) names: Vec<Arc<str>>,
     /// Small-signal AC parameters per BJT (`None` = not linearized).
     ac_mode: Vec<Option<BJTACParams>>,
+    /// Per-device reactive-free flag: no junction capacitance parameter
+    /// stated, so the capacitance model provably evaluates to exactly zero
+    /// and the AC susceptance stamping plus the transient capacitance
+    /// evaluation are dead compute (compute-savings plan pattern).
+    reactive_free: Vec<bool>,
+    /// True when every device is reactive-free - the AC reactive loop
+    /// skips the family outright.
+    all_reactive_free: bool,
 }
 
 impl Bjt1Family {
@@ -688,15 +697,20 @@ impl Bjt1Family {
         self.options.push(element.options().clone());
         self.names.push(element.name());
         self.ac_mode.push(None);
+        let reactive_free = bjt1_reactive_free(element.options());
+        self.reactive_free.push(reactive_free);
+        self.all_reactive_free = self.all_reactive_free && reactive_free;
     }
 
     /// Appends the Newton stamps of every BJT to the flat buffers: one
-    /// evaluation per device (the Gummel-Poon transport core plus the
-    /// leakage diodes).
+    /// evaluation per device (the Gummel-Poon transport core, the leakage
+    /// diodes and, outside DC, the stated junction capacitances'
+    /// companions).
     pub(crate) fn nonlinear_stamps(
         &self,
         x_vec: &[Numeric],
         vt: Numeric,
+        coeffs: &CompanionCoeffs,
         previous: &[Numeric],
         triplets: &mut Vec<(usize, usize, Numeric)>,
         pairs: &mut Vec<(usize, Numeric)>,
@@ -707,7 +721,7 @@ impl Bjt1Family {
             .for_each(|(&nodes, options)| {
                 // (base, collector, emitter) variable indices.
                 let terminals = nodes.map(|node| node.map(|n| n.get() as usize - 1));
-                let stamps = bjt1_stamps(options, terminals, x_vec, vt, previous);
+                let stamps = bjt1_stamps(options, terminals, x_vec, vt, coeffs, previous);
                 triplets.extend_from_slice(stamps.0.as_slice());
                 pairs.extend_from_slice(stamps.1.as_slice());
             });
@@ -726,6 +740,33 @@ impl Bjt1Family {
                 let triplets = hybrid_pi_triples(b, c, e, params);
                 push_complex_triplets(out, triplets.as_slice());
             });
+    }
+
+    /// Appends the frequency-dependent AC susceptance stamps (`jωC`) of
+    /// every linearized BJT to `out`. A reactive-free family skips
+    /// outright (with no capacitance parameter stated the susceptances are
+    /// exactly zero - compute-savings plan pattern).
+    pub(crate) fn ac_reactive_triplets(
+        &self,
+        freq: Numeric,
+        out: &mut Vec<(usize, usize, ComplexNumeric)>,
+    ) {
+        if self.all_reactive_free {
+            return;
+        }
+        let devices = self
+            .nodes
+            .iter()
+            .zip(&self.ac_mode)
+            .zip(&self.reactive_free)
+            .filter(|&((_, _), &reactive_free)| !reactive_free)
+            .filter_map(|((&nodes, ac_mode), _)| ac_mode.as_ref().map(|params| (nodes, params)));
+        devices.for_each(|(nodes, params)| {
+            // (base, collector, emitter) variable indices.
+            let [b, c, e] = nodes.map(|node| node.map(|n| n.get() as usize - 1));
+            let triplets = bjt1_ac_reactive_triplets(b, c, e, params, freq);
+            out.extend_from_slice(triplets.as_slice());
+        });
     }
 }
 
@@ -2742,6 +2783,7 @@ impl Elements {
         self.jfets.ac_reactive_triplets(freq, out);
         self.mosfets.ac_reactive_triplets(freq, out);
         self.bjt0s.ac_reactive_triplets(freq, out);
+        self.bjt1s.ac_reactive_triplets(freq, out);
     }
 
     /// Appends the AC excitation pairs of every source family to `out`.
@@ -2919,7 +2961,7 @@ impl Elements {
         ("diodes", ModelKind::NonlinearReactive),
         ("mosfets", ModelKind::NonlinearReactive),
         ("bjt0s", ModelKind::NonlinearReactive),
-        ("bjt1s", ModelKind::Nonlinear),
+        ("bjt1s", ModelKind::NonlinearReactive),
         ("jfets", ModelKind::NonlinearReactive),
         ("sws", ModelKind::Nonlinear),
         ("csws", ModelKind::Nonlinear),

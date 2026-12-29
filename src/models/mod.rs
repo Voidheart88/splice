@@ -326,9 +326,9 @@ impl Element {
             | Self::ISourceStep(_)
             | Self::ISourcePulse(_) => ModelKind::LinearReactive,
             // Stamps that depend on the solution.
-            Self::Bjt1(_) | Self::Sw(_) | Self::Csw(_) => ModelKind::Nonlinear,
+            Self::Sw(_) | Self::Csw(_) => ModelKind::Nonlinear,
             // Solution-dependent and frequency-dependent (junction capacitance).
-            Self::Bjt0(_) | Self::Mos0(_) | Self::Jfet0(_) | Self::Diode(_) => {
+            Self::Bjt0(_) | Self::Bjt1(_) | Self::Mos0(_) | Self::Jfet0(_) | Self::Diode(_) => {
                 ModelKind::NonlinearReactive
             }
         }

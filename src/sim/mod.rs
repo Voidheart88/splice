@@ -468,15 +468,14 @@ impl<SO: Solver> Simulator<SO> {
         self.store
             .mosfets
             .nonlinear_stamps(x_vec, vt, coeffs, previous, &mut triplets, &mut pairs);
-        // BJT1's Newton stamps ignore the companion coefficients (it has no
-        // capacitance parameters yet); BJT0 and the JFET stamp their stated
-        // junction capacitances' companions outside DC.
+        // BJT1 stamps its stated junction capacitances' companions outside
+        // DC too (2026-12-29).
         self.store
             .bjt0s
             .nonlinear_stamps(x_vec, vt, coeffs, previous, &mut triplets, &mut pairs);
         self.store
             .bjt1s
-            .nonlinear_stamps(x_vec, vt, previous, &mut triplets, &mut pairs);
+            .nonlinear_stamps(x_vec, vt, coeffs, previous, &mut triplets, &mut pairs);
         self.store
             .jfets
             .nonlinear_stamps(x_vec, vt, coeffs, previous, &mut triplets, &mut pairs);

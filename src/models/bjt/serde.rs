@@ -25,6 +25,15 @@ pub struct Bjt1OptionsSerde {
     pub n: Numeric,
     pub beta: Numeric,
     pub va: Numeric,
+    /// CJE - B-E zero-bias depletion capacitance.
+    #[serde(default)]
+    pub cje: Option<Numeric>,
+    /// CJC - B-C zero-bias depletion capacitance.
+    #[serde(default)]
+    pub cjc: Option<Numeric>,
+    /// TF - forward transit time (the diffusion capacitance driver).
+    #[serde(default)]
+    pub tf: Option<Numeric>,
 }
 
 #[derive(Debug, Deserialize, Serialize)]
@@ -115,6 +124,9 @@ impl ProcessSerdeElement for SerdeBjt1 {
             n: opts.n,
             beta: opts.beta,
             va: opts.va,
+            cje: opts.cje,
+            cjc: opts.cjc,
+            tf: opts.tf,
             ..Default::default()
         });
 

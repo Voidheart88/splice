@@ -255,8 +255,10 @@ accessors, defaults and serde do not count).
   AC/tran).
 - [ ] **MOS intrinsic capacitances** - overlap and junction caps stamp; the
   intrinsic channel caps need `TOX` and a mobility.
-- [ ] **BJT1 junction capacitances** - `Bjt1Options` has 14 fields vs
-  `Bjt0Options`' 37.
+- [x] **BJT1 junction capacitances** - FIXED 2026-12-29: `Bjt1Options`
+  gained `CJE`/`CJC` (+ `VJE`/`VJC`/`MJE`/`MJC`, `TF`), exposed via serde
+  and stamped in the AC reactive path and the transient companions, gated
+  by the reactive-free flag; hand-derived pins guard both paths.
 - [ ] **BJT GP surface + level fast path (compute rider on parity,
   2026-12-29)** - real ngspice's BJT *is* Gummel-Poon, but splice maps
   every `Q` to Bjt0 (`store.rs:626`) and silently ignores the GP-relevant
@@ -360,9 +362,10 @@ Only the open items; landed behaviour is in `changelog.md`.
   "TT only in AC" note was stale: the transient companion stamps
   `total_capacitance`, which includes the TT diffusion term.)
 - **BJT0**: the stored-only parameters above; `TR`; `CJS`.
-- **BJT1**: no junction capacitances; its reactive AC part is empty.
-- **MOS0**: `TOX`/`NSUB`/`UO`/`LD`/`RDS` unapplied; intrinsic caps need `TOX`;
-  LEVEL 2/3 refinements.
+- **BJT1**: none on the capacitance front - `CJE`/`CJC`/`TF` (plus
+  `VJE`/`VJC`/`MJE`/`MJC`) stamp in AC and transient since 2026-12-29.
+- **MOS0**: `NSUB`/`UO` feed the parse-time KP/GAMMA derivation only;
+  intrinsic caps need `TOX` and a mobility; LEVEL 2/3 refinements.
 - **JFET0**: `IKF`/`BR`/`NRS`/`NRD` unapplied.
 - **Switch (Sw/Csw)**: none - the AC stamp uses the conductance frozen at
   the operating point since 2026-12-26 (it previously evaluated the switch

@@ -198,19 +198,32 @@ fn bjt_level_chain_evaluation_delta() {
     let store_bjt0 = Elements::from_elements(&bjt0_elements(n));
 
     (0..WARMUP).for_each(|_| {
-        store_bjt1_neutral
-            .bjt1s
-            .nonlinear_stamps(&x, VT, &previous, &mut triplets, &mut pairs);
+        store_bjt1_neutral.bjt1s.nonlinear_stamps(
+            &x,
+            VT,
+            &CompanionCoeffs::dc(),
+            &previous,
+            &mut triplets,
+            &mut pairs,
+        );
     });
     let mut dispatch = |variant: usize| match variant {
-        0 => {
-            store_bjt1_neutral
-                .bjt1s
-                .nonlinear_stamps(&x, VT, &previous, &mut triplets, &mut pairs)
-        }
-        1 => store_bjt1_stated
-            .bjt1s
-            .nonlinear_stamps(&x, VT, &previous, &mut triplets, &mut pairs),
+        0 => store_bjt1_neutral.bjt1s.nonlinear_stamps(
+            &x,
+            VT,
+            &CompanionCoeffs::dc(),
+            &previous,
+            &mut triplets,
+            &mut pairs,
+        ),
+        1 => store_bjt1_stated.bjt1s.nonlinear_stamps(
+            &x,
+            VT,
+            &CompanionCoeffs::dc(),
+            &previous,
+            &mut triplets,
+            &mut pairs,
+        ),
         _ => store_bjt0.bjt0s.nonlinear_stamps(
             &x,
             VT,

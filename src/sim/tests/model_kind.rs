@@ -169,7 +169,7 @@ fn test_store_model_kind_table() {
     assert_eq!(Elements::MODEL_KINDS.len(), 26);
     assert_eq!(kind_of("resistors"), Some(ModelKind::Linear));
     assert_eq!(kind_of("capacitors"), Some(ModelKind::LinearReactive));
-    assert_eq!(kind_of("bjt1s"), Some(ModelKind::Nonlinear));
+    assert_eq!(kind_of("bjt1s"), Some(ModelKind::NonlinearReactive));
     assert_eq!(kind_of("diodes"), Some(ModelKind::NonlinearReactive));
 
     // The table agrees with the live dispatch (no drift).

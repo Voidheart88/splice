@@ -2,8 +2,7 @@
 //!
 //! The transport current and its Jacobian depend on the solution, so they
 //! are evaluated per Newton iteration. The AC small-signal model lives in
-//! [`super::reactive`] (hybrid-π; `Bjt1Options` has no junction
-//! capacitances yet).
+//! [`super::reactive`] (hybrid-π with the stated junction capacitances).
 //!
 //! The evaluation is data-taking: the free functions below work on the
 //! terminal indices (order: base, collector, emitter) and the packed
@@ -11,6 +10,13 @@
 //! methods delegate to them.
 
 use super::*;
+use crate::models::bjt::junction_capacitance;
+use crate::models::pnjlim;
+use crate::models::terminal_utils::match_three_terminal;
+use crate::sim::integration::CompanionCoeffs;
+use crate::spot::*;
+
+use super::reactive::reactive_free;
 
 /// Evaluate the Gummel-Poon equations for NPN-normalized junction
 /// voltages. `vt` is the thermal voltage `k·T/q`.
@@ -70,19 +76,15 @@ pub(super) fn evaluate(
     }
 }
 
-/// Physical terminal currents `[I_b, I_c, I_e]`, Jacobian
-/// `[[dI/dv_b, dI/dv_c, dI/dv_e]; 3]` and node voltages at `x_vec`.
-///
-/// Missing nodes are treated as ground. For PNP the normalized model is
-/// evaluated at negated junction voltages, the currents are negated and
-/// the Jacobian is unchanged (the two sign flips cancel).
-pub(super) fn terminal_model(
+/// The node voltages and the PNP-normalized, pnjlim-limited junction
+/// voltages at the iterate.
+fn junction_record(
     options: &Bjt1Options,
     terminals: [Option<usize>; 3],
     x_vec: &[Numeric],
     previous: &[Numeric],
     vt: Numeric,
-) -> ([Numeric; 3], [[Numeric; 3]; 3], [Numeric; 3]) {
+) -> ([Numeric; 3], (Numeric, Numeric)) {
     use num::Zero;
 
     let [b_idx, c_idx, e_idx] = terminals;
@@ -98,9 +100,62 @@ pub(super) fn terminal_model(
     );
 
     // Limit the junction voltages against the previous iterate (pnjlim).
-    let is = options.is;
-    let v_be = pnjlim((v_b - v_e) * sign, (p_b - p_e) * sign, options.n * vt, is);
-    let v_bc = pnjlim((v_b - v_c) * sign, (p_b - p_c) * sign, options.nr * vt, is);
+    let v_be = pnjlim(
+        (v_b - v_e) * sign,
+        (p_b - p_e) * sign,
+        options.n * vt,
+        options.is,
+    );
+    let v_bc = pnjlim(
+        (v_b - v_c) * sign,
+        (p_b - p_c) * sign,
+        options.nr * vt,
+        options.is,
+    );
+    ([v_b, v_c, v_e], (v_be, v_bc))
+}
+
+/// Physical terminal currents `[I_b, I_c, I_e]`, Jacobian
+/// `[[dI/dv_b, dI/dv_c, dI/dv_e]; 3]` and node voltages at `x_vec`.
+///
+/// Missing nodes are treated as ground. For PNP the normalized model is
+/// evaluated at negated junction voltages, the currents are negated and
+/// the Jacobian is unchanged (the two sign flips cancel).
+///
+/// Test seam: the Newton and store paths call [`terminal_record`]
+/// directly; the tests characterize the physics through this thin view.
+#[cfg(test)]
+pub(super) fn terminal_model(
+    options: &Bjt1Options,
+    terminals: [Option<usize>; 3],
+    x_vec: &[Numeric],
+    previous: &[Numeric],
+    vt: Numeric,
+) -> ([Numeric; 3], [[Numeric; 3]; 3], [Numeric; 3]) {
+    let (currents, jac, v, _, _) = terminal_record(options, terminals, x_vec, previous, vt);
+    (currents, jac, v)
+}
+
+/// The full evaluation record: terminal currents, Jacobian, node voltages,
+/// the Gummel-Poon derivatives and the limited junction voltages - one
+/// `evaluate` per call, shared by the terminal model and the stamps.
+type TerminalRecord = (
+    [Numeric; 3],
+    [[Numeric; 3]; 3],
+    [Numeric; 3],
+    GpEvaluation,
+    (Numeric, Numeric),
+);
+
+fn terminal_record(
+    options: &Bjt1Options,
+    terminals: [Option<usize>; 3],
+    x_vec: &[Numeric],
+    previous: &[Numeric],
+    vt: Numeric,
+) -> TerminalRecord {
+    let ([v_b, v_c, v_e], (v_be, v_bc)) = junction_record(options, terminals, x_vec, previous, vt);
+    let sign = options.transistor_type.sign();
     let gp = evaluate(options, v_be, v_bc, vt);
 
     let i_b = gp.i_b * sign;
@@ -119,7 +174,7 @@ pub(super) fn terminal_model(
         ],
     ];
 
-    ([i_b, i_c, i_e], jac, [v_b, v_c, v_e])
+    ([i_b, i_c, i_e], jac, [v_b, v_c, v_e], gp, (v_be, v_bc))
 }
 
 /// Stamps the sub-matrix of `jac` for the connected terminals.
@@ -205,21 +260,130 @@ fn build_pairs(
 /// The data-taking form of the BJT1's Newton stamps: the Jacobian
 /// and companion-current stamps from one evaluation, for the given terminal
 /// indices (order: base, collector, emitter) and options. The device store
-/// calls this per BJT. The companion coefficients do not enter: the
-/// Gummel-Poon Newton stamps carry no capacitance companions.
+/// calls this per BJT. Outside the DC operating point the stated junction
+/// capacitances add their C/dt companion conductances and history currents
+/// (2026-12-29: the Bjt1 reactive surface); a reactive-free device (no
+/// capacitance parameter stated) skips the capacitance evaluation - its
+/// sub-model evaluates to exactly zero, so the emitted stamps are identical.
+/// The companion currents do not enter: the Gummel-Poon Newton stamps carry
+/// no other capacitance companions.
 pub fn nonlinear_stamps_for(
     options: &Bjt1Options,
     terminals: [Option<usize>; 3],
     x_vec: &[Numeric],
     vt: Numeric,
+    coeffs: &CompanionCoeffs,
     previous: &[Numeric],
-) -> (Triples<Numeric, 16>, Pairs<Numeric, 3>) {
-    let (currents, jac, v) = terminal_model(options, terminals, x_vec, previous, vt);
+) -> (Triples<Numeric, 20>, Pairs<Numeric, 8>) {
+    let (currents, jac, v, gp, (v_be, v_bc)) =
+        terminal_record(options, terminals, x_vec, previous, vt);
     let ieq = std::array::from_fn(|row| {
         currents[row] - (0..3).map(|col| jac[row][col] * v[col]).sum::<Numeric>()
     });
     let [b, c, e] = terminals;
-    (build_triples(&jac, b, c, e), build_pairs(&ieq, b, c, e))
+
+    let mut triplets = [(0usize, 0usize, Numeric::zero()); 20];
+    let mut t_count = 0usize;
+    let mut push_t = |row: usize, col: usize, value: Numeric| {
+        triplets[t_count] = (row, col, value);
+        t_count += 1;
+    };
+    build_triples(&jac, b, c, e)
+        .as_slice()
+        .iter()
+        .for_each(|&(row, col, value)| push_t(row, col, value));
+
+    let mut pairs = [(0usize, Numeric::zero()); 8];
+    let mut p_count = 0usize;
+    let mut push_p = |node: usize, value: Numeric| {
+        pairs[p_count] = (node, value);
+        p_count += 1;
+    };
+    build_pairs(&ieq, b, c, e)
+        .as_slice()
+        .iter()
+        .for_each(|&(node, value)| push_p(node, value));
+
+    // Junction capacitance companions outside the DC operating point: the
+    // C/dt conductance between base and emitter/collector, with the
+    // diffusion part of C_be scaling the forward transconductance (the AC
+    // hybrid-pi convention).
+    if !coeffs.is_dc() && !reactive_free(options) {
+        let c_be = junction_capacitance(options.cje, options.vje, options.mje, v_be)
+            + options
+                .tf
+                .map_or_else(Numeric::zero, |tf| tf * gp.d_ic_dvbe);
+        let c_bc = junction_capacitance(options.cjc, options.vjc, options.mjc, v_bc);
+        let g_be = coeffs.capacitor_conductance(c_be);
+        let g_bc = coeffs.capacitor_conductance(c_bc);
+        push_capacitance(&mut push_t, b, e, g_be);
+        push_capacitance(&mut push_t, b, c, g_bc);
+
+        let voltage_at = |idx: Option<usize>| idx.map_or_else(Numeric::zero, |i| previous[i]);
+        let history_of = |a: Option<usize>, b: Option<usize>, cap: Numeric| {
+            let v_previous = voltage_at(a) - voltage_at(b);
+            coeffs.capacitor_history_current(cap, &[v_previous], Numeric::zero())
+        };
+        [(b, e, c_be), (b, c, c_bc)]
+            .into_iter()
+            .filter(|&(_, _, cap)| cap > Numeric::zero())
+            .for_each(|(a, b, cap)| {
+                push_history(&mut pairs, &mut p_count, a, b, history_of(a, b, cap));
+            });
+    }
+
+    (
+        Triples::new(&triplets[..t_count]),
+        Pairs::new(&pairs[..p_count]),
+    )
+}
+
+/// Stamps one capacitance as an admittance between its terminals.
+///
+/// A grounded terminal keeps the diagonal entry of the connected node;
+/// sub-1e-18 capacitances are skipped (open circuit).
+fn push_capacitance(
+    push: &mut impl FnMut(usize, usize, Numeric),
+    node_a: Option<usize>,
+    node_b: Option<usize>,
+    capacitance: Numeric,
+) {
+    if capacitance <= 1e-18 {
+        return;
+    }
+    match (node_a, node_b) {
+        (Some(a), Some(b)) => {
+            push(a, a, capacitance);
+            push(b, b, capacitance);
+            push(a, b, -capacitance);
+            push(b, a, -capacitance);
+        }
+        (Some(a), None) | (None, Some(a)) => push(a, a, capacitance),
+        (None, None) => {}
+    }
+}
+
+/// Appends the history current pair(s) of one capacitance to the companion.
+fn push_history(
+    entries: &mut [(usize, Numeric); 8],
+    n: &mut usize,
+    a: Option<usize>,
+    b: Option<usize>,
+    i_hist: Numeric,
+) {
+    match (a, b) {
+        (Some(a), Some(b)) => {
+            entries[*n] = (a, i_hist);
+            *n += 1;
+            entries[*n] = (b, -i_hist);
+            *n += 1;
+        }
+        (Some(a), None) | (None, Some(a)) => {
+            entries[*n] = (a, i_hist);
+            *n += 1;
+        }
+        (None, None) => {}
+    }
 }
 
 impl Bjt1Bundle {

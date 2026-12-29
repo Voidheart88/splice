@@ -6,6 +6,7 @@
 //! susceptances ([`Bjt0Bundle::ac_reactive_triples`]).
 
 use super::*;
+use crate::models::bjt::junction_capacitance;
 
 /// Compute small-signal hybrid-π conductances at the operating point.
 ///
@@ -162,19 +163,6 @@ fn accumulate(
         Some(entry) => entry.2 += value,
         None => entries.push((row, col, value)),
     }
-}
-
-/// Junction depletion capacitance at `v_junction` (0 without a zero-bias value).
-pub(super) fn junction_capacitance(
-    cj0: Option<Numeric>,
-    vj: Numeric,
-    m: Numeric,
-    v_junction: Numeric,
-) -> Numeric {
-    cj0.map_or_else(Numeric::zero, |cj0| {
-        let v_limited = v_junction.min(vj * 0.9);
-        cj0 / Numeric::powf(1.0 - v_limited / vj, m)
-    })
 }
 
 /// True when no junction capacitance parameter is stated, so the

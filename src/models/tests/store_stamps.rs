@@ -15,6 +15,7 @@ use crate::models::Element;
 use crate::models::Elements;
 use crate::models::Unit;
 use crate::models::Variable;
+use crate::models::bjt::Bjt1Options;
 use crate::models::bjt::bjt0::Bjt0Bundle;
 use crate::models::bjt::bjt0::Bjt0Options;
 use crate::models::bjt::bjt1::Bjt1Bundle;
@@ -1416,6 +1417,25 @@ fn nonlinear_device_ac_stamps_match_the_reactive_free_contract() {
         None,
         None,
     ));
+    // BJT1 (Gummel-Poon, serde-reachable): same terminals and bias.
+    let bjt1_free = Element::Bjt1(Bjt1Bundle::new(
+        Arc::from("Q2"),
+        Some(var("1", 0)),
+        Some(var("2", 1)),
+        Some(var("3", 2)),
+        Some(Bjt1Options::default()),
+    ));
+    let bjt1_caps = Element::Bjt1(Bjt1Bundle::new(
+        Arc::from("Q3"),
+        Some(var("1", 0)),
+        Some(var("2", 1)),
+        Some(var("3", 2)),
+        Some(Bjt1Options {
+            cje: Some(1e-12),
+            cjc: Some(5e-13),
+            ..Bjt1Options::default()
+        }),
+    ));
 
     let checks: Vec<(&str, Element, Vec<Numeric>, usize, bool)> = vec![
         ("mos0", mos_free, vec![2.0, 3.0, 0.0, 0.0], 4, true),
@@ -1423,6 +1443,8 @@ fn nonlinear_device_ac_stamps_match_the_reactive_free_contract() {
         ("jfet0", jfet_free, vec![3.0, 1.0, 0.0], 3, true),
         ("jfet0", jfet_caps, vec![3.0, 1.0, 0.0], 3, false),
         ("bjt0", bjt, vec![0.7, 5.0, 0.0], 3, false),
+        ("bjt1", bjt1_free, vec![0.7, 5.0, 0.0], 3, true),
+        ("bjt1", bjt1_caps, vec![0.7, 5.0, 0.0], 3, false),
     ];
 
     checks
@@ -1630,6 +1652,145 @@ fn jfet_tran_capacitance_companions_pin_the_c_over_dt_stamps() {
     assert_eq!(dc_pairs, free_pairs, "DC pairs are cap-free");
 }
 
+/// BJT1 Transient Capacitance Companions Pin The C/dt Stamps
+///
+/// **Given** two Gummel-Poon BJT stores at the same active operating point
+/// (v_be = 0.7, v_bc = -2.3, NPN) under Backward-Euler coefficients with
+/// dt = 1 ns, one with CJE = 1 pF / CJC = 0.5 pF stated and one
+/// reactive-free
+/// **When** the nonlinear stamps are emitted in transient mode
+/// **Then** the position-wise stamp delta is exactly the capacitance
+/// companion: the hand-derived depletion capacitances (c_be limited to the
+/// model's 0.9*vje forward bias, c_bc = cjc/(1 - v_bc/vjc)^mjc) scaled by
+/// 1/dt between base and emitter/collector, plus the companion history
+/// currents on the same nodes - and the reactive-free store stamps
+/// bit-identically to the caps-stated store under DC coefficients
+///
+/// **Characterization**
+/// - The 2026-12-29 Bjt1 reactive surface: the family previously had no
+///   capacitance parameters at all. The expected capacitances come from the
+///   hand-computed depletion formula with the model's forward-bias
+///   limiting, never from the store; TF is left unstated so no diffusion
+///   term enters the hand math.
+///
+/// Tags: [contract,models]
+#[test]
+fn bjt1_tran_capacitance_companions_pin_the_c_over_dt_stamps() {
+    let dt = 1e-9;
+    let coeffs = CompanionCoeffs::for_method(&IntegrationMethodEnum::BackwardEuler, dt);
+    let x = vec![0.7, 3.0, 0.0];
+    let previous = vec![0.7, 3.0, 0.0];
+    let bjt1 = |cje: Numeric, cjc: Numeric| {
+        Element::Bjt1(Bjt1Bundle::new(
+            Arc::from("Q1"),
+            Some(var("b", 0)),
+            Some(var("c", 1)),
+            Some(var("e", 2)),
+            Some(Bjt1Options {
+                cje: if cje <= 0.0 { None } else { Some(cje) },
+                cjc: if cjc <= 0.0 { None } else { Some(cjc) },
+                ..Bjt1Options::default()
+            }),
+        ))
+    };
+
+    let mut free_triplets = Vec::new();
+    let mut free_pairs = Vec::new();
+    Elements::from_elements(&[bjt1(0.0, 0.0)])
+        .bjt1s
+        .nonlinear_stamps(
+            &x,
+            VT,
+            &coeffs,
+            &previous,
+            &mut free_triplets,
+            &mut free_pairs,
+        );
+
+    let mut cap_triplets = Vec::new();
+    let mut cap_pairs = Vec::new();
+    Elements::from_elements(&[bjt1(1e-12, 5e-13)])
+        .bjt1s
+        .nonlinear_stamps(
+            &x,
+            VT,
+            &coeffs,
+            &previous,
+            &mut cap_triplets,
+            &mut cap_pairs,
+        );
+
+    // The hand-derived depletion capacitances at this bias: forward-bias
+    // limiting to 0.9*vj, then c = cjo / (1 - v/vj)^m (vje = 0.75,
+    // mje = 0.33, vjc = 0.75, mjc = 0.33).
+    let c_be = 1e-12 / (1.0 - (0.7f64).min(0.675) / 0.75).powf(0.33);
+    let c_bc = 5e-13 / (1.0 - -2.3 / 0.75f64).powf(0.33);
+    let g_be = coeffs.capacitor_conductance(c_be);
+    let g_bc = coeffs.capacitor_conductance(c_bc);
+
+    // Conductance companions: position-wise stamp delta (base 0,
+    // collector 1, emitter 2). The (b, b) position carries both.
+    let expected = [
+        ((0, 0), g_be + g_bc),
+        ((2, 2), g_be),
+        ((1, 1), g_bc),
+        ((0, 2), -g_be),
+        ((2, 0), -g_be),
+        ((0, 1), -g_bc),
+        ((1, 0), -g_bc),
+    ];
+    expected.into_iter().for_each(|((row, col), value)| {
+        let delta = stamped_sum(&cap_triplets, row, col) - stamped_sum(&free_triplets, row, col);
+        assert!(
+            (delta - value).abs() <= 1e-9 * value.abs().max(1e-30),
+            "companion conductance at ({row}, {col}): expected {value}, got delta {delta}"
+        );
+    });
+
+    // History companions: the base node carries both history currents, the
+    // emitter/collector nodes their negations.
+    let v_be_prev = previous[0] - previous[2];
+    let v_bc_prev = previous[0] - previous[1];
+    let i_be = coeffs.capacitor_history_current(c_be, &[v_be_prev], 0.0);
+    let i_bc = coeffs.capacitor_history_current(c_bc, &[v_bc_prev], 0.0);
+    let pair_delta = |node: usize| pair_sum(&cap_pairs, node) - pair_sum(&free_pairs, node);
+    assert!(
+        (pair_delta(0) - (i_be + i_bc)).abs() <= 1e-9 * (i_be + i_bc).abs().max(1e-30),
+        "history current on the base: expected {}, got {}",
+        i_be + i_bc,
+        pair_delta(0)
+    );
+    assert!(
+        (pair_delta(2) + i_be).abs() <= 1e-9 * i_be.abs().max(1e-30),
+        "history current on the emitter: expected {}, got {}",
+        -i_be,
+        pair_delta(2)
+    );
+    assert!(
+        (pair_delta(1) + i_bc).abs() <= 1e-9 * i_bc.abs().max(1e-30),
+        "history current on the collector: expected {}, got {}",
+        -i_bc,
+        pair_delta(1)
+    );
+
+    // Value-neutrality at DC: the caps-stated store under DC coefficients
+    // stamps bit-identically to the reactive-free store in transient.
+    let mut dc_triplets = Vec::new();
+    let mut dc_pairs = Vec::new();
+    Elements::from_elements(&[bjt1(1e-12, 5e-13)])
+        .bjt1s
+        .nonlinear_stamps(
+            &x,
+            VT,
+            &CompanionCoeffs::dc(),
+            &previous,
+            &mut dc_triplets,
+            &mut dc_pairs,
+        );
+    assert_eq!(dc_triplets, free_triplets, "DC stamps are cap-free");
+    assert_eq!(dc_pairs, free_pairs, "DC pairs are cap-free");
+}
+
 /// BJT0 Transient Capacitance Companions Pin The C/dt Stamps
 ///
 /// **Given** two BJT stores at the same active operating point
@@ -1805,6 +1966,7 @@ fn store_ac_constant(
         "mos0" => store.mosfets.ac_constant_triplets(out),
         "jfet0" => store.jfets.ac_constant_triplets(out),
         "bjt0" => store.bjt0s.ac_constant_triplets(out),
+        "bjt1" => store.bjt1s.ac_constant_triplets(out),
         _ => unreachable!(),
     }
 }
@@ -1820,6 +1982,7 @@ fn store_ac_reactive(
         "mos0" => store.mosfets.ac_reactive_triplets(freq, out),
         "jfet0" => store.jfets.ac_reactive_triplets(freq, out),
         "bjt0" => store.bjt0s.ac_reactive_triplets(freq, out),
+        "bjt1" => store.bjt1s.ac_reactive_triplets(freq, out),
         _ => unreachable!(),
     }
 }
@@ -2058,7 +2221,7 @@ fn every_stamped_position_is_declared_in_the_pattern() {
 
     store2
         .bjt1s
-        .nonlinear_stamps(&[0.0; 11], vt, &[0.0; 11], &mut t2, &mut p2);
+        .nonlinear_stamps(&[0.0; 11], vt, &be, &[0.0; 11], &mut t2, &mut p2);
     actual2.extend(positions_of(&t2));
 
     assert!(

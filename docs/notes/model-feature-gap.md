@@ -155,9 +155,11 @@ pub struct Bjt0Options {
 - [ ] Add `IKF`, `IKR` (beta roll-off) - important for large-signal behavior
 
 **Phase 2 (Essential - P1):**
-- [ ] Add leakage currents (`ISE`, `ISC`, `NE`, `NC`)
-- [ ] Add junction capacitances (`CJE`, `CJC`, `VJE`, `VJC`, `MJE`, `MJC`)
-- [ ] Add transit times (`TF`, `TR`) - essential for switching speed
+- [x] Add leakage currents (`ISE`, `ISC`, `NE`, `NC`)
+- [x] Add junction capacitances (`CJE`, `CJC`, `VJE`, `VJC`, `MJE`, `MJC`) -
+  landed 2026-12-29 on both BJT models (Bjt1 via serde)
+- [ ] Add transit times (`TF`, `TR`) - `TF` landed (diffusion capacitance
+  on both models); `TR` still stored-only
 - [ ] Implement full Gummel-Poon integral charge control
 
 **Phase 3 (Advanced - P2):**
@@ -381,13 +383,15 @@ impl DiodeBundle {
 **Goal:** Support dynamic behavior and capacitance
 
 **Diode:**
-- [ ] Add `CJO`, `VJ`, `M` (junction capacitance)
-- [ ] Add `TT` (diffusion capacitance)
+- [x] `CJO`, `VJ`, `M` (junction capacitance) - landed
+- [x] `TT` (diffusion capacitance) - landed
 
 **BJT:**
-- [ ] Add `ISE`, `ISC`, `NE`, `NC` (leakage)
-- [ ] Add `CJE`, `CJC`, `VJE`, `VJC`, `MJE`, `MJC`
-- [ ] Add `TF`, `TR` (transit time)
+- [x] `ISE`, `ISC`, `NE`, `NC` (leakage) - landed
+- [x] `CJE`, `CJC`, `VJE`, `VJC`, `MJE`, `MJC` - landed on both BJT models
+  (2026-12-29 for Bjt1)
+- [x] `TF` (transit time) - landed on both (drives the diffusion
+  capacitance); `TR` still stored-only
 
 **MOSFET:**
 - [ ] Add `GAMMA`, `PHI` (body effect)

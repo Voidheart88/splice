@@ -16,9 +16,7 @@ pub mod nonlinear;
 pub mod reactive;
 use super::super::*;
 use super::BJTACParams;
-use crate::models::pnjlim;
 use crate::models::spice_utils::limited_exp;
-use crate::models::terminal_utils::match_three_terminal;
 use crate::spot::*;
 use std::sync::Arc;
 
@@ -55,6 +53,20 @@ pub struct Bjt1Options {
     pub isc: Option<Numeric>,
     /// NC - B-C leakage emission coefficient.
     pub nc: Numeric,
+    /// CJE - B-E zero-bias depletion capacitance.
+    pub cje: Option<Numeric>,
+    /// CJC - B-C zero-bias depletion capacitance.
+    pub cjc: Option<Numeric>,
+    /// VJE - B-E junction potential.
+    pub vje: Numeric,
+    /// VJC - B-C junction potential.
+    pub vjc: Numeric,
+    /// MJE - B-E grading coefficient.
+    pub mje: Numeric,
+    /// MJC - B-C grading coefficient.
+    pub mjc: Numeric,
+    /// TF - forward transit time (the diffusion capacitance driver).
+    pub tf: Option<Numeric>,
 }
 
 impl Default for Bjt1Options {
@@ -74,6 +86,13 @@ impl Default for Bjt1Options {
             ne: 1.5,
             isc: None,
             nc: 2.0,
+            cje: None,
+            cjc: None,
+            vje: 0.75,
+            vjc: 0.75,
+            mje: 0.33,
+            mjc: 0.33,
+            tf: None,
         }
     }
 }

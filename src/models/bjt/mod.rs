@@ -9,9 +9,24 @@ pub use bjt1::{Bjt1Bundle, Bjt1Options};
 use crate::models::Triples;
 use crate::models::terminal_utils::match_three_terminal;
 use crate::spot::Numeric;
+use num::Zero;
 
 #[cfg(test)]
 mod tests;
+
+/// Junction depletion capacitance at `v_junction` (0 without a zero-bias
+/// value) - the depletion formula both BJT models share.
+fn junction_capacitance(
+    cj0: Option<Numeric>,
+    vj: Numeric,
+    m: Numeric,
+    v_junction: Numeric,
+) -> Numeric {
+    cj0.map_or_else(Numeric::zero, |cj0| {
+        let v_limited = v_junction.min(vj * 0.9);
+        cj0 / Numeric::powf(1.0 - v_limited / vj, m)
+    })
+}
 
 /// Small-signal conductances for the hybrid-π AC model.
 #[derive(Debug, Clone, Copy)]
