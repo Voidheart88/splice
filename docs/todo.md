@@ -894,3 +894,47 @@ ngspice layer ∩ spice grammar.
 # Working again (fixed 2026-12-15):
 test/diode_ac_simple.cir and test/zener_diode_test.cir now simulate
 correctly; see the v0.6.12 changelog entry for the six fixes involved.
+
+## 🔀 AoS -> SoA follow-ups (v0.10.0, recorded 2026-12-29)
+
+The migration shipped in v0.10.0 (D7 met: rd-ladder-1k assembly -71.7%,
+zero allocations per Newton assembly). Post-migration follow-ups - full
+context in `docs/notes/aos-soa-goal-plan-2026-12-27.md` (Open items):
+
+- [ ] **Store-direct stamp-value pins** - the retired store-vs-bundle
+  oracles (`models/tests/store.rs`, 28 tests) pinned the store's stamp
+  functions through the bundle path; the durable replacement pins the
+  store's constant/nonlinear/time-variant/AC stamp values directly
+  (dispatch-style, no bundle oracle). The mutation triage scoped the
+  worklist: `Elements::len`/`is_empty`/`has_nonlinear` pins, CSW
+  control-branch + coupled-ownership pins, BJT guess-contribution pins,
+  per-family AC stamp pins, pattern `push_*` pins, Summer/Gain/VCCS/
+  Integrator stamp pins (~350 lines total).
+- [ ] **AC value-verification gap** (surfaced by the mutation triage) -
+  no in-suite AC *value* verification exists for MOS/JFET/SW/CSW (no AC
+  vendor decks for those families; the corpus AC decks are smoke-only).
+  Close via new AC vendor decks (strongest) or the store-direct AC pins
+  above. Diode/BJT AC are already covered by the vendor decks.
+- [ ] **Family-level pattern-completeness test** - the retired
+  `pattern_completeness.rs` guarded the bundle `get_stamp_indices`
+  declarations; the store-side invariant ("every position a family
+  stamps is declared in `stamp_patterns`") deserves the same guard per
+  family. Today it is covered only reactively (in-range sweeps + the
+  end-to-end references).
+- [ ] **Bundle dispatch cleanup** (gated on the pins landing) - retire
+  the cfg(test) AoS dispatch helpers (`get_constant_triples`,
+  `get_time_variant_*`, `get_nonlinear_stamps`, `Stamps`,
+  `triples_to_16`, `pairs2_to_4`, `is_vsource_with_name`,
+  `get_vsource_value`, the bundle `triples()`/`pairs()`/`get_ac_*`
+  methods) plus `dispatch_coverage.rs`. Production no longer calls any
+  of them; they survive only as test targets.
+- [ ] **Mutation tiers - reinstatement decision** (descoped 2026-12-29)
+  - if reinstated: the store-batch triage is done (worklist above); the
+    sim-core / frontends-core / models-core / frontend-spice / api
+    batches have never run. Tier batches live in
+    `scripts/mutants_batch.py`; results accumulate in `mutants.out/`.
+
+Not todos (decided): the deck-order `Element` view projection is
+dropped (the construction-type role is the confirmed interpretation of
+the read-only-view criterion); `resolve_variables` stays for the public
+API construction path.
