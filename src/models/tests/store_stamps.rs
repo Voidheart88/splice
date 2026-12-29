@@ -1684,6 +1684,175 @@ fn every_stamped_position_is_declared_in_the_pattern() {
     assert_pattern_covers("extra families", &store2, &actual2);
 }
 
+/// MOSFET AC Constant Stamps Pin The Hand-Derived Small-Signal Values
+///
+/// **Given** an NMOS (KP = 1e-3, VTO = 1.0, LAMBDA = 0.02) with
+/// gate/drain/source/bulk on variables 0-3, biased at V_GS = 2.5, V_DS =
+/// 3.0 with the body tied to the source (V_BS = 0, as the store assumes)
+/// **When** it is linearized and its AC constant triplets are emitted
+/// **Then** they stamp the Shichman-Hodges small-signal model with
+/// hand-computed values: V_OV = V_GS - VTO = 1.5, CLM = 1 + LAMBDA*V_DS =
+/// 1.06, I_D = KP/2 * V_OV^2 * CLM = 1.1925e-3, g_m = 2*I_D/V_OV =
+/// 1.59e-3, g_ds = LAMBDA*I_D = 2.385e-5 - the g_ds conductance across
+/// drain-source plus the g_m VCCS sensing gate-source and driving
+/// drain-source, in the exact 4+4 pattern, all purely real
+///
+/// **Characterization**
+/// - The textbook saturation small-signal (g_m = 2*I_D/V_OV, g_ds =
+///   LAMBDA*I_D) at a fixed bias, hand-computed; store-direct. Closes the
+///   MOS half of the criterion-2 AC value gap with independently derived
+///   values (never store output). The reactive j*omega*C susceptances stay
+///   with the structural non-emptiness pin.
+///
+/// Tags: [contract,models]
+#[test]
+fn mos_ac_stamps_pin_the_small_signal_values() {
+    let mos = Element::Mos0(Mos0Bundle::new(
+        Arc::from("M1"),
+        Some(var("1", 0)),
+        Some(var("2", 1)),
+        Some(var("3", 2)),
+        Some(var("4", 3)),
+        Some(Mos0Options {
+            kp: 1e-3,
+            vt0: 1.0,
+            lambda: Some(0.02),
+            ..Default::default()
+        }),
+    ));
+    let mut store = Elements::from_elements(&[mos]);
+    let mut op_voltages = vec![0.0; 4];
+    op_voltages[0] = 2.5; // gate
+    op_voltages[1] = 3.0; // drain
+    // source (idx 2) and bulk (idx 3) stay at ground -> V_BS = 0
+    store.extract_ac_modes(&op_voltages, &[], 300.0);
+
+    // Hand-derived Shichman-Hodges small-signal at this bias point:
+    //   V_OV = 2.5 - 1.0 = 1.5;   CLM = 1 + 0.02 * 3.0 = 1.06
+    //   I_D = (1e-3 / 2) * 1.5^2 * 1.06 = 1.1925e-3
+    //   g_m = 2 * I_D / V_OV = 1.59e-3;   g_ds = LAMBDA * I_D = 2.385e-5
+    let gm = 1.59e-3;
+    let gds = 2.385e-5;
+
+    let mut constant = Vec::new();
+    store.mosfets.ac_constant_triplets(&mut constant);
+    assert_eq!(constant.len(), 8, "g_ds (4 entries) + g_m VCCS (4)");
+
+    // Stamp order: the g_ds conductance block, then the g_m VCCS block.
+    let expected: [(usize, usize, f64); 8] = [
+        (1, 1, gds),
+        (2, 2, gds),
+        (1, 2, -gds),
+        (2, 1, -gds),
+        (1, 0, gm),
+        (1, 2, -gm),
+        (2, 0, -gm),
+        (2, 2, gm),
+    ];
+    constant.iter().zip(expected).for_each(|(entry, exp)| {
+        let (r, c, y) = entry;
+        let (er, ec, ev) = exp;
+        assert_eq!((*r, *c), (er, ec), "stamp position");
+        assert!(
+            y.im.abs() < 1e-18,
+            "the AC constant stamp must be real, got {y:?}"
+        );
+        assert!(
+            (y.re - ev).abs() <= 1e-9 * ev.abs(),
+            "at ({er}, {ec}): expected {ev}, got {y:?}"
+        );
+    });
+}
+
+/// JFET AC Constant Stamps Pin The Hand-Derived Small-Signal Values
+///
+/// **Given** an NJFET (BETA = 1e-4, VTO = -2.0, LAMBDA = 0.02) with
+/// drain/gate/source on variables 0-2, biased at V_GS = -1.0 (gate junction
+/// reverse-biased) and V_DS = 3.0 (saturation, since V_DS >= V_OV = 1.0)
+/// **When** it is linearized and its AC constant triplets are emitted
+/// **Then** the channel stamps the hand-computed Shichman-Hodges values
+/// g_m = BETA * V_OV * CLM = 1.06e-4 and g_ds = LAMBDA * I_base = 1e-6
+/// (I_base = BETA/2 * V_OV^2 = 5e-5, CLM = 1 + LAMBDA*V_DS = 1.06), while
+/// the reverse-biased gate junctions contribute only ~1e-30 conductances
+///
+/// **Characterization**
+/// - The textbook JFET saturation small-signal at a fixed bias,
+///   hand-computed; store-direct. Closes the JFET half of the criterion-2
+///   AC value gap. The negligible gate-junction conductances are filtered
+///   out; the reactive j*omega*C gate susceptances stay with the structural
+///   pin.
+///
+/// Tags: [contract,models]
+#[test]
+fn jfet_ac_stamps_pin_the_small_signal_values() {
+    let jfet = Element::Jfet0(Jfet0Bundle {
+        name: Arc::from("J1"),
+        drain: Some(var("1", 0)),
+        gate: Some(var("2", 1)),
+        source: Some(var("3", 2)),
+        model_name: None,
+        options: JfetOptions {
+            beta: 1e-4,
+            vto: -2.0,
+            lambda: 0.02,
+            ..Default::default()
+        },
+        channel: ChannelType::NChannel,
+        ac_mode: None,
+    });
+    let mut store = Elements::from_elements(&[jfet]);
+    let mut op_voltages = vec![0.0; 3];
+    op_voltages[0] = 3.0; // drain
+    op_voltages[1] = -1.0; // gate (reverse-biased junction)
+    // source (idx 2) at ground
+    store.extract_ac_modes(&op_voltages, &[], 300.0);
+
+    // Hand-derived Shichman-Hodges JFET small-signal (reverse-biased gate,
+    // saturation):
+    //   V_OV = V_GS - VTO = -1 - (-2) = 1.0;   CLM = 1 + 0.02 * 3.0 = 1.06
+    //   I_base = BETA/2 * V_OV^2 = 5e-5
+    //   g_m = BETA * V_OV * CLM = 1.06e-4;   g_ds = LAMBDA * I_base = 1e-6
+    let gm = 1.06e-4;
+    let gds = 1e-6;
+
+    let mut constant = Vec::new();
+    store.jfets.ac_constant_triplets(&mut constant);
+    // The reverse-biased gate junctions stamp ~1e-30 conductances; drop them
+    // so the channel entries (g_ds + g_m) stand alone.
+    let significant: Vec<(usize, usize, ComplexNumeric)> = constant
+        .iter()
+        .copied()
+        .filter(|entry| entry.2.re.abs() > 1e-15)
+        .collect();
+    assert_eq!(significant.len(), 8, "g_ds (4) + g_m VCCS (4)");
+
+    // Stamp order: the g_ds conductance block (drain-source), then the g_m
+    // VCCS block. drain=0, gate=1, source=2.
+    let expected: [(usize, usize, f64); 8] = [
+        (0, 0, gds),
+        (2, 2, gds),
+        (0, 2, -gds),
+        (2, 0, -gds),
+        (0, 1, gm),
+        (0, 2, -gm),
+        (2, 1, -gm),
+        (2, 2, gm),
+    ];
+    significant.iter().zip(expected).for_each(|(entry, exp)| {
+        let (r, c, y) = entry;
+        let (er, ec, ev) = exp;
+        assert_eq!((*r, *c), (er, ec), "stamp position");
+        assert!(
+            y.im.abs() < 1e-18,
+            "the AC constant stamp must be real, got {y:?}"
+        );
+        assert!(
+            (y.re - ev).abs() <= 1e-9 * ev.abs(),
+            "at ({er}, {ec}): expected {ev}, got {y:?}"
+        );
+    });
+}
+
 /// The (row, col) positions of a triplet list.
 fn positions_of(triplets: &[(usize, usize, Numeric)]) -> Vec<(usize, usize)> {
     triplets.iter().map(|&(r, c, _)| (r, c)).collect()

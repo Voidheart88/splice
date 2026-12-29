@@ -121,8 +121,15 @@ were timeout-detected). B6 push_* entries folded into Phase D.
   (branch, ac + 0j); unexcited step stamps nothing.
 - `nonlinear_device_ac_stamps_are_nonempty_after_linearization` - MOS/JFET/
   BJT0 stamp non-empty, terminal-confined, purely-imaginary reactive
-  (guards the `ac_constant_triplets -> ()` mutants the triage flagged;
-  level-dependent small-signal values stay with the vendor decks).
+  (guards the `ac_constant_triplets -> ()` mutants the triage flagged).
+- `mos_ac_stamps_pin_the_small_signal_values` +
+  `jfet_ac_stamps_pin_the_small_signal_values` - the MOS/JFET
+  bias-dependent VALUE pins closing criterion 2: hand-derived
+  Shichman-Hodges small-signal at a fixed bias (MOS g_m = 2*I_D/V_OV =
+  1.59e-3, g_ds = lambda*I_D = 2.385e-5; JFET g_m = beta*V_OV*CLM =
+  1.06e-4, g_ds = lambda*I_base = 1e-6), pinned against the 8-entry
+  constant stamps. Expected values computed from textbook physics, never
+  store output.
 
 ### Phase D - pattern completeness (2026-12-29) - done, green
 
