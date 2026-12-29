@@ -63,6 +63,12 @@ H1 2 0 V1 10
     // The frontend built the store as it parsed (slice 4) - the test reads
     // it directly instead of collecting a second time.
     let store = &simulation.store;
+    // The exact device count pins every family term of `Elements::len`:
+    // this 21-family deck leaves no all-zero adjacent pair except the
+    // gains/summers and coupled/integrator tails (no SPICE rule populates
+    // them), so the sum junctions are not equivalent under `+ -> -` /
+    // `+ -> *` the way resistor-only stores leave them.
+    assert_eq!(store.len(), 22, "22 devices across 21 families");
     let mut triplets = Vec::new();
     store.resistors.constant_triplets(&mut triplets);
     // R1 (1 kOhm, 4 triplets) first, then R2 (2 kOhm, 1 diagonal) - deck order.

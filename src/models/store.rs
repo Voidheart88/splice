@@ -2882,6 +2882,12 @@ pub struct SetupSnapshot {
     /// K elements: `(nodes, (l1, l2, mutual))` per element, with the node
     /// references flattened to variable indices (`None` = ground).
     pub coupled: Vec<([Option<usize>; 4], [Numeric; 3])>,
+    /// Whether each inductor is owned by a coupling (it stamps through its
+    /// K element only).
+    pub inductor_coupled: Vec<bool>,
+    /// The resolved control branch variable index per current-controlled
+    /// switch (`None` = unresolved).
+    pub csw_control: Vec<Option<usize>>,
 }
 
 #[cfg(test)]
@@ -2946,6 +2952,13 @@ impl Elements {
                 .iter()
                 .zip(&self.coupled_inductors.inductances)
                 .map(|(nodes, inductances)| (nodes.map(node_index), *inductances))
+                .collect(),
+            inductor_coupled: self.inductors.coupled.clone(),
+            csw_control: self
+                .csws
+                .nodes
+                .iter()
+                .map(|nodes| node_index(nodes[2]))
                 .collect(),
         }
     }
