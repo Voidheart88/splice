@@ -26,6 +26,7 @@ use crate::models::bjt::bjt0::bjt0_resolve_model;
 use crate::models::bjt::bjt0::nonlinear::nonlinear_stamps_for as bjt0_stamps;
 use crate::models::bjt::bjt0::reactive::bjt0_ac_params;
 use crate::models::bjt::bjt0::reactive::bjt0_ac_reactive_triplets;
+use crate::models::bjt::bjt1::bjt1_resolve_model;
 use crate::models::bjt::bjt1::nonlinear::nonlinear_stamps_for as bjt1_stamps;
 use crate::models::bjt::bjt1::reactive::bjt1_ac_params;
 use crate::models::bjt::bjt1::reactive::bjt1_ac_reactive_triplets;
@@ -664,8 +665,8 @@ impl Bjt0Family {
 /// device, in deck order. Serves the Newton hot path and the AC pass
 /// (`ac_mode` holds the operating-point small-signal parameters the AC sweep
 /// freezes; `None` = not linearized). Outside DC the stated junction
-/// capacitances add their companions. The spice frontend produces Bjt0
-/// only; Bjt1 elements arrive via the serde/network path.
+/// capacitances add their companions. The spice and serde frontends both
+/// produce Bjt1.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Bjt1Family {
     /// `(base, collector, emitter)` per BJT.
@@ -674,6 +675,8 @@ pub struct Bjt1Family {
     options: Vec<Bjt1Options>,
     /// Element names (cold metadata).
     pub(crate) names: Vec<Arc<str>>,
+    /// Model name per device (cold metadata for the setup resolve).
+    pub(crate) model_names: Vec<Option<Arc<str>>>,
     /// Small-signal AC parameters per BJT (`None` = not linearized).
     ac_mode: Vec<Option<BJTACParams>>,
     /// Per-device reactive-free flag: no junction capacitance parameter
@@ -696,6 +699,7 @@ impl Bjt1Family {
         ]);
         self.options.push(element.options().clone());
         self.names.push(element.name());
+        self.model_names.push(element.model_name().cloned());
         self.ac_mode.push(None);
         let reactive_free = bjt1_reactive_free(element.options());
         self.reactive_free.push(reactive_free);
@@ -3282,6 +3286,13 @@ impl Elements {
             .zip(self.bjt0s.options.iter_mut())
             .for_each(|(name, options)| {
                 bjt0_resolve_model(name.as_deref(), models, options);
+            });
+        self.bjt1s
+            .model_names
+            .iter()
+            .zip(self.bjt1s.options.iter_mut())
+            .for_each(|(name, options)| {
+                bjt1_resolve_model(name.as_deref(), models, options);
             });
         self.jfets
             .model_names

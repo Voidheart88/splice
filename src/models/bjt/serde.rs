@@ -136,6 +136,7 @@ impl ProcessSerdeElement for SerdeBjt1 {
             get_variable(self.collector.as_str(), Unit::Volt, variables, var_map),
             get_variable(self.emitter.as_str(), Unit::Volt, variables, var_map),
             options,
+            None,
         );
         Element::Bjt1(bjt)
     }

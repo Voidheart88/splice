@@ -21,6 +21,8 @@ use crate::spot::*;
 use std::sync::Arc;
 
 use super::bjt0::TransistorType;
+use crate::frontends::spice::{ModelParams, ModelType};
+use std::collections::HashMap;
 
 /// Options for the extended BJT (Gummel-Poon) model.
 #[derive(Debug, Clone, PartialEq, PartialOrd)]
@@ -99,6 +101,94 @@ impl Default for Bjt1Options {
     }
 }
 
+/// Resolves model parameters from the registry (free function).
+///
+/// The established free-function pattern: the device store's setup path
+/// calls it per device, the bundle's `resolve_model` delegates to it.
+///
+/// Copies the Gummel-Poon card parameters `Bjt1Options` models. Parameters
+/// outside the model's surface (`RB`/`RE`/`RC`, `TR`, `CJS`, `XTF`/`VTF`/
+/// `ITF`/`PTF`, `EG`/`XTI`/`TNOM`, ...) stay in the registry bag unapplied -
+/// the same treatment they had in the Bjt0 spice path (docs/todo.md, model
+/// parity).
+pub fn bjt1_resolve_model(
+    model_name: Option<&str>,
+    model_registry: &HashMap<String, ModelParams>,
+    options: &mut Bjt1Options,
+) {
+    if let Some(model_name) = model_name
+        && let Some(model_params) = model_registry.get(model_name)
+    {
+        // Set transistor type from model type
+        if model_params.model_type == ModelType::Pnp {
+            options.transistor_type = TransistorType::Pnp;
+        } else {
+            options.transistor_type = TransistorType::Npn;
+        }
+
+        if let Some(bf) = model_params.params.get("bf").copied() {
+            options.beta = bf;
+        }
+        if let Some(br) = model_params.params.get("br").copied() {
+            options.br = br;
+        }
+        if let Some(nf) = model_params.params.get("nf").copied() {
+            options.n = nf;
+        }
+        if let Some(nr) = model_params.params.get("nr").copied() {
+            options.nr = nr;
+        }
+        if let Some(is) = model_params.params.get("is").copied() {
+            options.is = is;
+        }
+        if let Some(vaf) = model_params.params.get("vaf").copied() {
+            options.va = vaf;
+        }
+        if let Some(var) = model_params.params.get("var").copied() {
+            options.var = var;
+        }
+        if let Some(ikf) = model_params.params.get("ikf").copied() {
+            options.ikf = Some(ikf);
+        }
+        if let Some(ikr) = model_params.params.get("ikr").copied() {
+            options.ikr = Some(ikr);
+        }
+        if let Some(ise) = model_params.params.get("ise").copied() {
+            options.ise = Some(ise);
+        }
+        if let Some(isc) = model_params.params.get("isc").copied() {
+            options.isc = Some(isc);
+        }
+        if let Some(ne) = model_params.params.get("ne").copied() {
+            options.ne = ne;
+        }
+        if let Some(nc) = model_params.params.get("nc").copied() {
+            options.nc = nc;
+        }
+        if let Some(cje) = model_params.params.get("cje").copied() {
+            options.cje = Some(cje);
+        }
+        if let Some(cjc) = model_params.params.get("cjc").copied() {
+            options.cjc = Some(cjc);
+        }
+        if let Some(vje) = model_params.params.get("vje").copied() {
+            options.vje = vje;
+        }
+        if let Some(vjc) = model_params.params.get("vjc").copied() {
+            options.vjc = vjc;
+        }
+        if let Some(mje) = model_params.params.get("mje").copied() {
+            options.mje = mje;
+        }
+        if let Some(mjc) = model_params.params.get("mjc").copied() {
+            options.mjc = mjc;
+        }
+        if let Some(tf) = model_params.params.get("tf").copied() {
+            options.tf = Some(tf);
+        }
+    }
+}
+
 /// Gummel-Poon evaluation at one bias point (NPN-normalized).
 ///
 /// All values refer to the normalized junction voltages `v_be` and `v_bc`;
@@ -127,6 +217,8 @@ pub struct Bjt1Bundle {
     collector: Option<Variable>,
     emitter: Option<Variable>,
     value: Bjt1Options,
+    /// Model card name (`None` = bare instance); resolved once at setup.
+    model_name: Option<Arc<str>>,
     ac_mode: Option<BJTACParams>,
 }
 
@@ -138,6 +230,7 @@ impl Bjt1Bundle {
         collector: Option<Variable>,
         emitter: Option<Variable>,
         value: Option<Bjt1Options>,
+        model_name: Option<Arc<str>>,
     ) -> Self {
         Self {
             name,
@@ -145,6 +238,7 @@ impl Bjt1Bundle {
             collector,
             emitter,
             value: value.unwrap_or_default(),
+            model_name,
             ac_mode: None,
         }
     }
@@ -152,6 +246,16 @@ impl Bjt1Bundle {
     /// The element name.
     pub fn name(&self) -> Arc<str> {
         self.name.clone()
+    }
+
+    /// The model card name, if any.
+    pub const fn model_name(&self) -> Option<&Arc<str>> {
+        self.model_name.as_ref()
+    }
+
+    /// Copies the model card's Gummel-Poon parameters into the options.
+    pub fn resolve_model(&mut self, model_registry: &HashMap<String, ModelParams>) {
+        bjt1_resolve_model(self.model_name.as_deref(), model_registry, &mut self.value);
     }
 
     /// The model options.

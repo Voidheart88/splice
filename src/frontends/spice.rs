@@ -27,7 +27,7 @@ use pest::{Parser, iterators::Pair};
 use pest_derive::Parser;
 
 use super::{
-    Bjt0Bundle, CCCSBundle, CCVSBundle, CapacitorBundle, CoupledInductorsBundle, CswBundle,
+    Bjt1Bundle, CCCSBundle, CCVSBundle, CapacitorBundle, CoupledInductorsBundle, CswBundle,
     DiodeBundle, Element, GainBundle, ISourceBundle, ISourcePulseBundle, ISourceSinBundle,
     ISourceStepBundle, InductorBundle, Jfet0Bundle, Mos0Bundle, ResistorBundle, SwBundle, Unit,
     VCCSBundle, VCVSBundle, Variable, get_variable,
@@ -898,7 +898,7 @@ impl SpiceFrontend {
             "D" => Self::diode_element(uname_arc, n_pos_var, n_neg_var),
             "Q" => {
                 let emitter_var = Self::node_var(state, &map_node(&elem.value));
-                Self::bjt0_element(uname_arc, n_pos_var, n_neg_var, emitter_var)
+                Self::bjt1_element(uname_arc, n_pos_var, n_neg_var, emitter_var)
             }
             "M" => {
                 let source_var = Self::node_var(state, &map_node(&elem.value));
@@ -929,13 +929,13 @@ impl SpiceFrontend {
         Element::Diode(DiodeBundle::new(uname, n_pos, n_neg, None, None))
     }
 
-    fn bjt0_element(
+    fn bjt1_element(
         uname: Arc<str>,
         n_pos: Option<Variable>,
         n_neg: Option<Variable>,
         emitter: Option<Variable>,
     ) -> Element {
-        Element::Bjt0(Bjt0Bundle::new(uname, n_pos, n_neg, emitter, None, None))
+        Element::Bjt1(Bjt1Bundle::new(uname, n_pos, n_neg, emitter, None, None))
     }
 
     fn mos0_element(
@@ -1020,7 +1020,7 @@ impl SpiceFrontend {
                 Mos0Bundle::process(element, &mut state.variables, &mut state.var_map)?
             }
             Rule::ELE_BJT => {
-                Bjt0Bundle::process(element, &mut state.variables, &mut state.var_map)?
+                Bjt1Bundle::process(element, &mut state.variables, &mut state.var_map)?
             }
             Rule::ELE_JFET => {
                 Jfet0Bundle::process(element, &mut state.variables, &mut state.var_map)?

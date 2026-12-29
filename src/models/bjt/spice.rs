@@ -6,9 +6,9 @@ use crate::frontends::spice::ProcessSpiceElement;
 use crate::frontends::spice::Rule;
 use crate::frontends::spice_parser_helpers::SpiceElementParser;
 use crate::models::Variable;
-use crate::models::{Bjt0Bundle, Element, Unit};
+use crate::models::{Bjt1Bundle, Element, Unit};
 
-impl ProcessSpiceElement for Bjt0Bundle {
+impl ProcessSpiceElement for Bjt1Bundle {
     fn process(
         element: pest::iterators::Pair<Rule>,
         variables: &mut Vec<Variable>,
@@ -40,6 +40,6 @@ impl ProcessSpiceElement for Bjt0Bundle {
             None,
             model_name,
         );
-        Ok(Element::Bjt0(bjt))
+        Ok(Element::Bjt1(bjt))
     }
 }

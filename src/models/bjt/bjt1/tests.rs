@@ -13,6 +13,7 @@ fn bjt1() -> Bjt1Bundle {
         Some(Variable::new(Arc::from("C"), Unit::Volt, 5)),
         Some(Variable::new(Arc::from("E"), Unit::Volt, 7)),
         None,
+        None,
     )
 }
 
@@ -262,6 +263,7 @@ fn parameterized_bjt1() -> Bjt1Bundle {
             nc: 2.0,
             ..Bjt1Options::default()
         }),
+        None,
     )
 }
 

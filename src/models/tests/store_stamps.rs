@@ -1424,6 +1424,7 @@ fn nonlinear_device_ac_stamps_match_the_reactive_free_contract() {
         Some(var("2", 1)),
         Some(var("3", 2)),
         Some(Bjt1Options::default()),
+        None,
     ));
     let bjt1_caps = Element::Bjt1(Bjt1Bundle::new(
         Arc::from("Q3"),
@@ -1435,6 +1436,7 @@ fn nonlinear_device_ac_stamps_match_the_reactive_free_contract() {
             cjc: Some(5e-13),
             ..Bjt1Options::default()
         }),
+        None,
     ));
 
     let checks: Vec<(&str, Element, Vec<Numeric>, usize, bool)> = vec![
@@ -1691,6 +1693,7 @@ fn bjt1_tran_capacitance_companions_pin_the_c_over_dt_stamps() {
                 cjc: if cjc <= 0.0 { None } else { Some(cjc) },
                 ..Bjt1Options::default()
             }),
+            None,
         ))
     };
 
@@ -2185,6 +2188,7 @@ fn every_stamped_position_is_declared_in_the_pattern() {
             Arc::from("Q2"),
             Some(var("1", 0)),
             Some(var("2", 1)),
+            None,
             None,
             None,
         )),

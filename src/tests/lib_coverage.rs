@@ -82,7 +82,8 @@ fn test_run_sim_for_benchmark_with_bjt1_ac() {
         Some(Variable::new(Arc::from("C"), Unit::Volt, 0)),
         Some(Variable::new(Arc::from("B"), Unit::Volt, 1)),
         Some(Variable::new(Arc::from("E"), Unit::Volt, 2)),
-        None, // Use default options
+        None,
+        None, // default options, no model
     );
 
     let sim = Simulation::new(
@@ -230,7 +231,8 @@ fn test_run_sim_with_results_with_bjt1_ac() {
         Some(Variable::new(Arc::from("C"), Unit::Volt, 0)),
         Some(Variable::new(Arc::from("B"), Unit::Volt, 1)),
         Some(Variable::new(Arc::from("E"), Unit::Volt, 2)),
-        None, // Use default options
+        None,
+        None, // default options, no model
     );
 
     let sim = Simulation::new(

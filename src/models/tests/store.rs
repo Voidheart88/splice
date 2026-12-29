@@ -126,10 +126,11 @@ H1 2 0 V1 10
 
     // The BJT also migrates: one device with base+collector on nodes and
     // the emitter grounded stamps 4 triplets (the present-terminal cross
-    // product) and 2 pairs in DC.
+    // product) and 2 pairs in DC. Spice Q instances are Gummel-Poon
+    // (Bjt1) since the GP surface migration.
     let mut bjt_triplets = Vec::new();
     let mut bjt_pairs = Vec::new();
-    store.bjt0s.nonlinear_stamps(
+    store.bjt1s.nonlinear_stamps(
         &x_vec,
         25.9e-3,
         &CompanionCoeffs::dc(),

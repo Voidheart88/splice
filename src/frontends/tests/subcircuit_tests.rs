@@ -475,6 +475,6 @@ X1 1 2 BLK
     assert!(!store.vsources.names.is_empty(), "V");
     assert!(!store.isources.names.is_empty(), "I");
     assert!(!store.diodes.names.is_empty(), "D");
-    assert!(!store.bjt0s.names.is_empty(), "Q");
+    assert!(!store.bjt1s.names.is_empty(), "Q");
     assert!(!store.mosfets.names.is_empty(), "M");
 }

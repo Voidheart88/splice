@@ -75,6 +75,7 @@ fn test_bjt1_basic_properties() {
         Some(var("C", 1)),
         Some(var("E", 2)),
         Some(opts.clone()),
+        None,
     );
 
     // Then: the options, name, and terminal indices are accessible
@@ -110,6 +111,7 @@ fn test_bjt1_base_charge_effects() {
             Some(var("C", 1)),
             Some(var("E", 2)),
             Some(opts),
+            None,
         )
     };
 
@@ -196,6 +198,7 @@ fn test_bjt1_jacobian_matches_numeric_derivative() {
             ise: Some(1e-13),
             ..Default::default()
         }),
+        None,
     );
     let x = [0.65, 0.3, 0.0];
     let (_, jac, _) = bjt1.terminal_model(&x, &x, UT);
@@ -257,6 +260,7 @@ fn test_bjt1_pnp_polarity() {
         Some(var("C", 1)),
         Some(var("E", 2)),
         Some(Bjt1Options::default()),
+        None,
     );
     let pnp = Bjt1Bundle::new(
         Arc::from("QP".to_string()),
@@ -267,6 +271,7 @@ fn test_bjt1_pnp_polarity() {
             transistor_type: TransistorType::Pnp,
             ..Default::default()
         }),
+        None,
     );
 
     let (i_npn, _, _) = npn.terminal_model(&[0.6, 0.0, 0.0], &[0.6, 0.0, 0.0], UT);
@@ -498,6 +503,7 @@ fn test_bjt1_pnjlim_engages() {
         Some(var("C", 1)),
         Some(var("E", 2)),
         Some(Bjt1Options::default()),
+        None,
     );
     let x = [0.9, 0.0, 0.0];
     let previous = [0.5, 0.0, 0.0];

@@ -61,6 +61,7 @@ fn bjt1_elements(options: &Bjt1Options, n: usize) -> Vec<Element> {
                 collector,
                 emitter,
                 Some(options.clone()),
+                None,
             ))
         })
         .collect()

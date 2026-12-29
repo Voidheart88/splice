@@ -1114,7 +1114,7 @@ fn all_spice_element_kinds_are_dispatched() {
     assert!(!store.isources.names.is_empty(), "I");
     assert!(!store.resistors.names.is_empty(), "R");
     assert!(!store.diodes.names.is_empty(), "D");
-    assert!(!store.bjt0s.names.is_empty(), "Q");
+    assert!(!store.bjt1s.names.is_empty(), "Q");
     assert!(!store.mosfets.names.is_empty(), "M");
     assert!(!store.vccss.names.is_empty(), "G");
     assert!(!store.cccss.names.is_empty(), "F");
