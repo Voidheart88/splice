@@ -113,9 +113,10 @@ fn test_allocation_counter_detects_allocations() {
 
 /// Element nonlinear stamping does not allocate
 ///
-/// **Given** an `Elements` store built from a MOSFET bundle with all four
-/// terminals connected, plus reused triplet/pair buffers
-/// **When** `store.mosfets.nonlinear_stamps()` is called repeatedly into
+/// **Given** `Elements` stores built from bundles with all terminals
+/// connected (a MOSFET, a Gummel-Poon Bjt1 and an Ebers-Moll Bjt0), plus
+/// reused triplet/pair buffers
+/// **When** each family's `nonlinear_stamps()` is called repeatedly into
 /// those buffers (after one warm-up)
 /// **Then** no heap allocation happens
 ///
@@ -123,6 +124,9 @@ fn test_allocation_counter_detects_allocations() {
 /// - `src/models/mosfet/mos0/nonlinear.rs` - `nonlinear_stamps_for`,
 ///   `triples_from`, `pairs_from`
 ///   (kills replacements that reintroduce `Vec` building)
+/// - `src/models/bjt/bjt1/nonlinear.rs` - `build_triples`, `build_pairs`
+///   (kills the boxed `ThreeTerminalBuilder` handlers that allocated 14
+///   times per device per Newton iteration)
 ///
 /// **Characterization**
 /// - Repeated nonlinear stamping after warm-up must make zero allocations.
@@ -134,51 +138,89 @@ fn test_allocation_counter_detects_allocations() {
 /// Tags: [resource,models]
 #[test]
 fn test_element_stamping_does_not_allocate() {
+    use crate::models::bjt::bjt0::Bjt0Bundle;
+    use crate::models::bjt::bjt1::Bjt1Bundle;
     use crate::models::{Element, Elements, Unit, Variable};
     use std::sync::Arc;
 
-    // Given: a MOSFET with all terminals connected, stamped via the store
+    // Given: devices with all terminals connected, stamped via the store
     let var = |name: &str, idx: usize| Variable::new(Arc::from(name), Unit::Volt, idx);
-    let store = Elements::from_elements(&[Element::Mos0(Mos0Bundle::new(
-        Arc::from("M1"),
-        Some(var("G", 0)),
-        Some(var("D", 1)),
-        Some(var("S", 2)),
-        Some(var("B", 3)),
-        None,
-    ))]);
+    let stores = [
+        (
+            "mos0",
+            Elements::from_elements(&[Element::Mos0(Mos0Bundle::new(
+                Arc::from("M1"),
+                Some(var("G", 0)),
+                Some(var("D", 1)),
+                Some(var("S", 2)),
+                Some(var("B", 3)),
+                None,
+            ))]),
+        ),
+        (
+            "bjt1",
+            Elements::from_elements(&[Element::Bjt1(Bjt1Bundle::new(
+                Arc::from("Q1"),
+                Some(var("B", 0)),
+                Some(var("C", 1)),
+                Some(var("E", 2)),
+                None,
+                None,
+            ))]),
+        ),
+        (
+            "bjt0",
+            Elements::from_elements(&[Element::Bjt0(Bjt0Bundle::new(
+                Arc::from("Q2"),
+                Some(var("B", 0)),
+                Some(var("C", 1)),
+                Some(var("E", 2)),
+                None,
+                None,
+            ))]),
+        ),
+    ];
     let x = [0.5, 2.0, 0.0, 0.0];
     let mut triplets = Vec::new();
     let mut pairs = Vec::new();
 
-    // Warm-up: the buffers grow to their final capacity once.
-    store.mosfets.nonlinear_stamps(
-        &x,
-        UT,
-        &CompanionCoeffs::dc(),
-        &x,
-        &mut triplets,
-        &mut pairs,
-    );
+    stores.into_iter().for_each(|(family, store)| {
+        // Warm-up: the buffers grow to their final capacity once.
+        stamp_family(family, &store, &x, &mut triplets, &mut pairs);
 
-    // When: stamping repeatedly into the same (cleared) buffers
-    let stats = measure_allocations(|| {
-        (0..REPEATS).for_each(|_| {
-            triplets.clear();
-            pairs.clear();
-            store.mosfets.nonlinear_stamps(
-                &x,
-                UT,
-                &CompanionCoeffs::dc(),
-                &x,
-                &mut triplets,
-                &mut pairs,
-            );
-        })
+        // When: stamping repeatedly into the same (cleared) buffers
+        let stats = measure_allocations(|| {
+            (0..REPEATS).for_each(|_| {
+                triplets.clear();
+                pairs.clear();
+                stamp_family(family, &store, &x, &mut triplets, &mut pairs);
+            })
+        });
+
+        // Then: no allocation happens
+        assert_no_allocations(stats);
     });
+}
 
-    // Then: no allocation happens
-    assert_no_allocations(stats);
+/// Stamps one family's nonlinear stamps into the reused buffers.
+fn stamp_family(
+    family: &str,
+    store: &crate::models::Elements,
+    x: &[Numeric],
+    triplets: &mut Vec<(usize, usize, Numeric)>,
+    pairs: &mut Vec<(usize, Numeric)>,
+) {
+    match family {
+        "mos0" => store
+            .mosfets
+            .nonlinear_stamps(x, UT, &CompanionCoeffs::dc(), x, triplets, pairs),
+        "bjt1" => store
+            .bjt1s
+            .nonlinear_stamps(x, UT, &CompanionCoeffs::dc(), x, triplets, pairs),
+        _ => store
+            .bjt0s
+            .nonlinear_stamps(x, UT, &CompanionCoeffs::dc(), x, triplets, pairs),
+    }
 }
 
 /// System assembly reuses its buffers

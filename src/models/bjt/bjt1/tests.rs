@@ -189,6 +189,72 @@ fn gp_neutral_evaluation_is_exactly_the_reduced_em_form() {
     });
 }
 
+/// [Bjt1] the GP-lite fast path is bit-identical to the full chain
+///
+/// **Given** GP-neutral options (the ngspice-aligned defaults) and a grid
+/// over the two normalized junction voltages, plus a stated-GP instance
+/// (finite Early voltage, knee current, leakage)
+/// **When** the reduced evaluation runs against the full Gummel-Poon
+/// chain
+/// **Then** the two are bit-identical on every neutral grid point, and
+/// the neutrality gate rejects the stated instance
+///
+/// **Mutation coverage**
+/// - `src/models/bjt/bjt1/nonlinear.rs` - `evaluate_neutral` (kills
+///   arithmetic mutations in the reduced chain) and `gp_neutral` (kills
+///   filter removals and constant returns, which would either dispatch
+///   stated-GP instances to the reduced chain or never take the fast
+///   path)
+///
+/// **Characterization**
+/// - The 2026-12-29 GP-lite fast path: `terminal_record` dispatches
+///   neutral instances to the reduced evaluation, so the Newton hot loop
+///   skips the q-chain and the leakage calls. Result-neutral by
+///   construction - this pin is what makes that claim checkable.
+///
+/// Tags: [invariant,models,numerical]
+#[test]
+fn gp_lite_fast_path_is_bit_identical_to_the_full_chain() {
+    let neutral = Bjt1Options::default();
+    assert!(nonlinear::gp_neutral(&neutral));
+    let stated = Bjt1Options {
+        va: 105.0,
+        ikf: Some(0.42),
+        ise: Some(3.279e-14),
+        ..Bjt1Options::default()
+    };
+    assert!(!nonlinear::gp_neutral(&stated));
+
+    let vt = 0.025;
+    let v_be_grid = [-2.0, -0.6, 0.0, 0.3, 0.65, 0.9];
+    let v_bc_grid = [-5.0, -2.3, -0.4, 0.0, 0.5, 0.75];
+
+    v_be_grid.into_iter().for_each(|v_be| {
+        v_bc_grid.into_iter().for_each(|v_bc| {
+            let fast = nonlinear::evaluate_neutral(&neutral, v_be, v_bc, vt);
+            let full = bjt1().evaluate(v_be, v_bc, vt);
+            assert_eq!(fast.i_b, full.i_b, "i_b at ({v_be}, {v_bc})");
+            assert_eq!(fast.i_c, full.i_c, "i_c at ({v_be}, {v_bc})");
+            assert_eq!(
+                fast.d_ib_dvbe, full.d_ib_dvbe,
+                "d_ib/dvbe at ({v_be}, {v_bc})"
+            );
+            assert_eq!(
+                fast.d_ib_dvbc, full.d_ib_dvbc,
+                "d_ib/dvbc at ({v_be}, {v_bc})"
+            );
+            assert_eq!(
+                fast.d_ic_dvbe, full.d_ic_dvbe,
+                "d_ic/dvbe at ({v_be}, {v_bc})"
+            );
+            assert_eq!(
+                fast.d_ic_dvbc, full.d_ic_dvbc,
+                "d_ic/dvbc at ({v_be}, {v_bc})"
+            );
+        });
+    });
+}
+
 /// [Bjt1] `terminal_model` matches the Gummel-Poon derivatives exactly
 ///
 /// **Given** a BJT1 with b=3, c=5, e=7 at (1.2, 5.0, 0.2) V and a previous

@@ -12,7 +12,6 @@
 use super::*;
 use crate::models::bjt::junction_capacitance;
 use crate::models::pnjlim;
-use crate::models::terminal_utils::match_three_terminal;
 use crate::sim::integration::CompanionCoeffs;
 use crate::spot::*;
 
@@ -73,6 +72,61 @@ pub(super) fn evaluate(
         d_ib_dvbc: g_bc + g_le_bc,
         d_ic_dvbe: d_icc_dvbe,
         d_ic_dvbc: d_icc_dvbc - g_bc - g_le_bc,
+    }
+}
+
+/// True when the Gummel-Poon charge chain is exactly neutral: infinite
+/// Early voltages (q1 = 1) and no knee currents or leakage diodes (q2 = 0,
+/// no leakage terms). The evaluation then degenerates to the reduced
+/// Ebers-Moll transport form bit-identically (locked by the
+/// `gp_neutral_evaluation_is_exactly_the_reduced_em_form` pin), so
+/// [`evaluate_neutral`] substitutes for the full chain in the Newton hot
+/// path.
+pub(super) const fn gp_neutral(options: &Bjt1Options) -> bool {
+    options.va.is_infinite()
+        && options.var.is_infinite()
+        && options.ikf.is_none()
+        && options.ikr.is_none()
+        && options.ise.is_none()
+        && options.isc.is_none()
+}
+
+/// The reduced Ebers-Moll transport evaluation for GP-neutral options -
+/// the full [`evaluate`] chain with q1 = 1, q2 = 0 and qb = 1 folded.
+///
+/// Every expression mirrors the full chain's surviving arithmetic in the
+/// same operation order, so the two are bit-identical on neutral options
+/// (the leakage zeros are added in the production positions to keep even
+/// the sign of zero). Stated Early voltages, knee currents or leakage
+/// diodes make this function inapplicable - gated by [`gp_neutral`].
+pub(super) fn evaluate_neutral(
+    options: &Bjt1Options,
+    v_be: Numeric,
+    v_bc: Numeric,
+    vt: Numeric,
+) -> GpEvaluation {
+    let o = options;
+    let vt_f = o.n * vt;
+    let vt_r = o.nr * vt;
+
+    let e_be = Numeric::exp((v_be / vt_f).min(MAX_JUNCTION_EXPONENT));
+    let e_bc = Numeric::exp((v_bc / vt_r).min(MAX_JUNCTION_EXPONENT));
+
+    let i_be = o.is / o.beta * (e_be - Numeric::one());
+    let i_bc = o.is / o.br * (e_bc - Numeric::one());
+    let g_be = o.is / o.beta * e_be / vt_f;
+    let g_bc = o.is / o.br * e_bc / vt_r;
+    let i_cc = o.is * (e_be - e_bc);
+    let d_icc_dvbe = o.is * (e_be / vt_f);
+    let d_icc_dvbc = o.is * (-e_bc / vt_r);
+
+    GpEvaluation {
+        i_b: i_be + i_bc + 0.0 + 0.0,
+        i_c: i_cc - i_bc - 0.0,
+        d_ib_dvbe: g_be + 0.0,
+        d_ib_dvbc: g_bc + 0.0,
+        d_ic_dvbe: d_icc_dvbe,
+        d_ic_dvbc: d_icc_dvbc - g_bc - 0.0,
     }
 }
 
@@ -156,7 +210,11 @@ fn terminal_record(
 ) -> TerminalRecord {
     let ([v_b, v_c, v_e], (v_be, v_bc)) = junction_record(options, terminals, x_vec, previous, vt);
     let sign = options.transistor_type.sign();
-    let gp = evaluate(options, v_be, v_bc, vt);
+    let gp = if gp_neutral(options) {
+        evaluate_neutral(options, v_be, v_bc, vt)
+    } else {
+        evaluate(options, v_be, v_bc, vt)
+    };
 
     let i_b = gp.i_b * sign;
     let i_c = gp.i_c * sign;
@@ -177,84 +235,49 @@ fn terminal_record(
     ([i_b, i_c, i_e], jac, [v_b, v_c, v_e], gp, (v_be, v_bc))
 }
 
-/// Stamps the sub-matrix of `jac` for the connected terminals.
-///
-/// `terminals` maps matrix slots (0 = base, 1 = collector, 2 = emitter)
-/// to node indices.
-fn stamp_block(jac: &[[Numeric; 3]; 3], terminals: &[(usize, usize)]) -> Triples<Numeric, 16> {
-    let n = terminals.len();
-    let entries: [(usize, usize, Numeric); 9] =
-        std::array::from_fn(|i| block_entry(jac, terminals, i));
-    Triples::new(&entries[..n * n])
-}
-
-/// Entry of the terminal sub-matrix at flat position `i`.
-fn block_entry(
-    jac: &[[Numeric; 3]; 3],
-    terminals: &[(usize, usize)],
-    i: usize,
-) -> (usize, usize, Numeric) {
-    let n = terminals.len();
-    let pair = (terminals.get(i / n), terminals.get(i % n));
-    match pair {
-        (Some(&(row_slot, row_node)), Some(&(col_slot, col_node))) => {
-            (row_node, col_node, jac[row_slot][col_slot])
-        }
-        _ => (0, 0, Numeric::zero()),
-    }
-}
-
-/// Stamps the Newton companion currents for the connected terminals.
-///
-/// `ieq[slot] = I(slot) - Σ_j J(slot, j)·v_j`; the MNA right-hand side
-/// receives `-ieq`.
-fn stamp_rhs(ieq: &[Numeric; 3], terminals: &[(usize, usize)]) -> Pairs<Numeric, 3> {
-    let entries: [(usize, Numeric); 3] = std::array::from_fn(|i| {
-        terminals
-            .get(i)
-            .map_or_else(|| (0, Numeric::zero()), |&(slot, node)| (node, -ieq[slot]))
-    });
-    Pairs::new(&entries[..terminals.len()])
-}
-
 /// Builds the Jacobian stamps from the terminal Jacobian.
+///
+/// Direct grounded-terminal skip (the Bjt0 pattern): the present-terminal
+/// cross product of the 3x3 block, no per-call heap traffic.
 fn build_triples(
     jac: &[[Numeric; 3]; 3],
     b: Option<usize>,
     c: Option<usize>,
     e: Option<usize>,
 ) -> Triples<Numeric, 16> {
-    let jac = *jac;
-    match_three_terminal(b, c, e)
-        .all(move |b, c, e| stamp_block(&jac, &[(0, b), (1, c), (2, e)]))
-        .first_second(move |b, c| stamp_block(&jac, &[(0, b), (1, c)]))
-        .first_third(move |b, e| stamp_block(&jac, &[(0, b), (2, e)]))
-        .second_third(move |c, e| stamp_block(&jac, &[(1, c), (2, e)]))
-        .first_only(move |b| stamp_block(&jac, &[(0, b)]))
-        .second_only(move |c| stamp_block(&jac, &[(1, c)]))
-        .third_only(move |e| stamp_block(&jac, &[(2, e)]))
-        .none(|| Triples::new(&[]))
-        .build()
+    let terminals = [b, c, e];
+    let mut entries = [(0usize, 0usize, Numeric::zero()); 9];
+    let mut n = 0usize;
+    (0..9).for_each(|i| {
+        let (row, col) = (i / 3, i % 3);
+        if let (Some(r), Some(c)) = (terminals[row], terminals[col]) {
+            entries[n] = (r, c, jac[row][col]);
+            n += 1;
+        }
+    });
+    Triples::new(&entries[..n])
 }
 
 /// Builds the RHS companion-current stamps from `ieq`.
+///
+/// `ieq[slot] = I(slot) - Σ_j J(slot, j)·v_j`; the MNA right-hand side
+/// receives `-ieq`.
 fn build_pairs(
     ieq: &[Numeric; 3],
     b: Option<usize>,
     c: Option<usize>,
     e: Option<usize>,
 ) -> Pairs<Numeric, 3> {
-    let ieq = *ieq;
-    match_three_terminal(b, c, e)
-        .all(move |b, c, e| stamp_rhs(&ieq, &[(0, b), (1, c), (2, e)]))
-        .first_second(move |b, c| stamp_rhs(&ieq, &[(0, b), (1, c)]))
-        .first_third(move |b, e| stamp_rhs(&ieq, &[(0, b), (2, e)]))
-        .second_third(move |c, e| stamp_rhs(&ieq, &[(1, c), (2, e)]))
-        .first_only(move |b| stamp_rhs(&ieq, &[(0, b)]))
-        .second_only(move |c| stamp_rhs(&ieq, &[(1, c)]))
-        .third_only(move |e| stamp_rhs(&ieq, &[(2, e)]))
-        .none(|| Pairs::new(&[]))
-        .build()
+    let terminals = [b, c, e];
+    let mut entries = [(0usize, Numeric::zero()); 3];
+    let mut n = 0usize;
+    terminals.iter().enumerate().for_each(|(slot, node)| {
+        if let Some(node) = *node {
+            entries[n] = (node, -ieq[slot]);
+            n += 1;
+        }
+    });
+    Pairs::new(&entries[..n])
 }
 
 /// The data-taking form of the BJT1's Newton stamps: the Jacobian
