@@ -255,6 +255,23 @@ accessors, defaults and serde do not count).
   intrinsic channel caps need `TOX` and a mobility.
 - [ ] **BJT1 junction capacitances** - `Bjt1Options` has 14 fields vs
   `Bjt0Options`' 37.
+- [ ] **BJT GP surface + level fast path (compute rider on parity,
+  2026-12-29)** - real ngspice's BJT *is* Gummel-Poon, but splice maps
+  every `Q` to Bjt0 (`store.rs:626`) and silently ignores the GP-relevant
+  card params in DC (VAF affects AC `go` only, IKF/IKR/RB/RE/RC/TR/XTF...
+  stored-never-applied). Measured (leveling_timing): the Bjt1 GP chain
+  costs ~690-735 ns/device/Newton-iteration vs ~470-525 for the Bjt0
+  transport core - a 2.4x overhead that only serde-stated Bjt1 instances
+  pay today (zero decks). Unlock recipe: 1) give `Q` a real GP surface
+  (Bjt1 default or a LEVEL key) and align Early defaults to ngspice
+  (`va`/`var` = infinity; Bjt1 currently defaults 100, so its Early chain
+  is semantically always-on); with those defaults GP-neutral evaluates
+  bit-identically to the reduced EM form (q1=1, q2=0 exactly), making a
+  GP-lite fast path result-neutral by construction; 2) dispatch
+  GP-neutral instances to it; 3) verify with the committed harness.
+  Consequence to accept: existing BJT deck results change (bjt_bc546's
+  VAF/IKF finally act in DC) - vendor references regenerate as part of the
+  parity migration, not as a compute patch.
 - [ ] **Frontend model-statement surprises (2026-12-29 audit)** - model-name
   lookup is case-sensitive end-to-end (`DM` vs `.model dm` silently yields
   defaults); `.subckt`-internal D/Q/M devices cannot reference `.model`
