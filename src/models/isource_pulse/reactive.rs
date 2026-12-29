@@ -8,8 +8,6 @@
 //! methods delegate to them.
 
 use super::ISourcePulseBundle;
-use crate::models::Pairs;
-use crate::models::terminal_utils::isource_pairs;
 use crate::spot::Numeric;
 use num::Zero;
 
@@ -97,13 +95,6 @@ impl ISourcePulseBundle {
             self.pulse_width,
             self.period,
         ]
-    }
-
-    /// Returns the pairs representing the current source contributions to the vector b.
-    /// For transient analysis, uses the current value at the given time.
-    pub fn pairs_at_time(&self, time: Option<&Numeric>) -> Pairs<Numeric, 2> {
-        let value = pulse_current_value(self.pulse_params(), time);
-        isource_pairs([self.node0_idx(), self.node1_idx()], value)
     }
 
     /// Returns the current value at a given time for transient analysis

@@ -45,17 +45,14 @@
 //! - [`IntegratorBundle`] - Continuous-time integration
 //! - [`SummerBundle`] - Signal summation with gains
 //!
-//! ## The Element Trait
+//! ## The Element Type
 //!
-//! While `Element` is an enum, it provides trait-like methods for MNA contributions:
-//!
-//! - **`get_constant_triples()`**: Linear time-invariant matrix contributions
-//! - **`get_time_variant_triples()`**: Dynamic elements (C, L) with timestep Δt
-//! - **`get_nonlinear_triples()`**: Semiconductor devices (D, MOS, BJT)
-//! - **`get_ac_triples()`**: Small-signal AC analysis at frequency f
-//! - **`get_stamp_indices()`**: Sparsity pattern for matrix assembly
-//!
-//! Contributions use [`Triples`] (row, col, value) for matrix A and [`Pairs`] (row, value) for vector b.
+//! `Element` is a construction/envelope type: it wraps one device bundle
+//! (name, nodes, value, options) and exposes metadata such as
+//! [`Element::model_kind`], but it does not stamp itself. MNA stamping
+//! lives in the [`Elements`] store (`store.rs`), whose per-device family
+//! functions evaluate bundles into matrix (`Triples`) and right-hand-side
+//! (`Pairs`) contributions.
 //!
 //! ## Creating Elements
 //!
@@ -156,7 +153,6 @@ use std::sync::Arc;
 
 use num::{Complex, One, Zero};
 
-use crate::sim::integration::CompanionCoeffs;
 use crate::spot::*;
 use serde::Serialize;
 
@@ -181,7 +177,7 @@ pub use self::pairs::Pairs;
 pub use self::resistor::ResistorBundle;
 pub use self::summer::SummerBundle;
 pub use self::switch::{CswBundle, SwBundle};
-pub use self::triples::{StampIndices, Triples};
+pub use self::triples::Triples;
 pub use self::vsource::VSourceBundle;
 pub use self::vsource_pulse::VSourcePulseBundle;
 pub use self::vsource_sine::VSourceSinBundle;
@@ -392,44 +388,6 @@ pub fn pnjlim(v_new: Numeric, v_old: Numeric, vt: Numeric, is: Numeric) -> Numer
     }
 }
 
-#[cfg(test)]
-fn triples_to_16<T: Copy + Default, const N: usize>(t: Triples<T, N>) -> Triples<T, 16> {
-    // Only convert the valid entries: `data()` exposes the full fixed
-    // capacity, whose unfilled slots default to (0, 0, T::default()) and
-    // would inject phantom stamps at (0, 0).
-    let d = t.as_slice();
-    Triples::new(d)
-}
-
-#[cfg(test)]
-fn pairs2_to_4<T: Copy + Default>(p: Pairs<T, 2>) -> Pairs<T, 4> {
-    let d = p.as_slice();
-    match d {
-        [a, b] => Pairs::new(&[*a, *b]),
-        [a] => Pairs::new(&[*a]),
-        _ => Pairs::new(&[]),
-    }
-}
-
-/// Convert Triples<Numeric, N> to Triples<ComplexNumeric, 16>.
-///
-/// Only the valid entries are converted: padding the fixed-capacity array
-/// with `(0, 0)` defaults would inject phantom stamps at `(0, 0)`.
-/// Test-only: the AC migration (slice 2) moved the production stamp path
-/// into the store.
-#[cfg(test)]
-fn numeric_triples_to_complex<const N: usize>(
-    t: &Triples<Numeric, N>,
-) -> Triples<ComplexNumeric, 16> {
-    let complex_data: Vec<(usize, usize, ComplexNumeric)> = t
-        .as_slice()
-        .iter()
-        .take(16)
-        .map(|&(r, c, v)| (r, c, Complex::new(v, 0.0)))
-        .collect();
-    Triples::new(&complex_data)
-}
-
 /// Expands an exhaustive `match` over `Element` variants for uniform dispatch.
 ///
 /// This collapses the repetitive per-variant arms of the `Element` dispatch
@@ -471,259 +429,7 @@ macro_rules! element_dispatch {
     };
 }
 
-/// Stamp contributions of one element: matrix (A) entries and right-hand
-/// side (b) entries.
-///
-/// Fixed-capacity, so stamping never allocates in the Newton hot loop.
-/// Both parts come from a single model evaluation, so work shared between the
-/// Jacobian and the companion currents is done only once.
-#[cfg(test)]
-#[derive(Debug, Clone, PartialEq)]
-pub struct Stamps {
-    triples: Triples<Numeric, MAX_STAMP_TRIPLES>,
-    pairs: Pairs<Numeric, MAX_STAMP_PAIRS>,
-}
-
-/// Maximum matrix entries one element stamps (MOSFET nonlinear stamps).
-#[cfg(test)]
-const MAX_STAMP_TRIPLES: usize = 48;
-/// Maximum right-hand-side entries one element stamps.
-#[cfg(test)]
-const MAX_STAMP_PAIRS: usize = 16;
-
-#[cfg(test)]
-impl Stamps {
-    /// Build stamps from fixed-size model contributions.
-    fn new<const TN: usize, const PN: usize>(
-        (triples, pairs): (Triples<Numeric, TN>, Pairs<Numeric, PN>),
-    ) -> Self {
-        Self {
-            triples: Triples::new(triples.as_slice()),
-            pairs: Pairs::new(pairs.as_slice()),
-        }
-    }
-
-    /// Matrix entries.
-    pub fn triples(&self) -> &[(usize, usize, Numeric)] {
-        self.triples.as_slice()
-    }
-
-    /// Right-hand-side entries.
-    pub fn pairs(&self) -> &[(usize, Numeric)] {
-        self.pairs.as_slice()
-    }
-}
-
 impl Element {
-    /// Returns the constant triples of the element, if applicable.
-    ///
-    /// Test-only: the production constant stamps come from the store families
-    /// (slice 3b deleted the `Vec<Element>` walk that used this).
-    #[cfg(test)]
-    pub(crate) fn get_constant_triples(&self) -> Option<Triples<Numeric, 16>> {
-        match self {
-            Self::VSourceSin(ele) => Some(triples_to_16(ele.triples())),
-            Self::VSource(ele) => Some(triples_to_16(ele.triples())),
-            Self::VSourceStep(ele) => Some(triples_to_16(ele.triples())),
-            Self::VSourcePulse(ele) => Some(triples_to_16(ele.triples())),
-            Self::Resistor(ele) => Some(triples_to_16(ele.triples())),
-            Self::Gain(ele) => Some(triples_to_16(ele.triples())), // Gain ist linear und konstant
-            Self::Summer(ele) => Some(triples_to_16(ele.triples())), // Summer ist linear und konstant
-            Self::VCVS(ele) => Some(triples_to_16(ele.triples())),
-            Self::VCCS(ele) => Some(triples_to_16(ele.triples())),
-            Self::CCCS(ele) => Some(triples_to_16(ele.triples())),
-            Self::CCVS(ele) => Some(triples_to_16(ele.triples())),
-            _ => None,
-        }
-    }
-
-    /// Returns the constant pairs of the element, if applicable.
-    ///
-    /// Test-only: the production constant pairs come from the store families
-    /// (slice 3b deleted the `Vec<Element>` walk). Time-dependent sources
-    /// provide their DC/initial value through the time-variant path
-    /// (`time = None`); stamping it here too would count it twice.
-    #[cfg(test)]
-    pub(crate) fn get_constant_pairs(&self) -> Option<Pairs<Numeric, 2>> {
-        match self {
-            Self::VSource(ele) => Some(ele.pairs()),
-            Self::ISource(ele) => Some(ele.pairs()),
-            _ => None,
-        }
-    }
-
-    /// Returns the time variant triples of the element, if applicable.
-    ///
-    /// Test-only: the production reactive stamps come from the store families
-    /// (slice 3b deleted the `Vec<Element>` walk). The coherence test still
-    /// exercises this dispatch.
-    #[cfg(test)]
-    pub(crate) fn get_time_variant_triples(
-        &self,
-        coeffs: &CompanionCoeffs,
-    ) -> Option<Triples<Numeric, 16>> {
-        match self {
-            Self::Capacitor(ele) => Some(triples_to_16(ele.triples(coeffs))),
-            Self::Inductor(ele) => Some(triples_to_16(ele.triples(coeffs))),
-            Self::CoupledInductors(ele) => Some(ele.get_time_variant_triples(coeffs)),
-            Self::Integrator(ele) => Some(triples_to_16(ele.triples(coeffs))),
-            _ => None,
-        }
-    }
-
-    /// Returns the time variant pairs of the element, if applicable.
-    ///
-    /// Test-only: see [`Self::get_time_variant_triples`].
-    #[cfg(test)]
-    pub(crate) fn get_time_variant_pairs(
-        &self,
-        time: Option<&Numeric>,
-        coeffs: &CompanionCoeffs,
-    ) -> Option<Pairs<Numeric, 4>> {
-        match self {
-            Self::VSourceSin(ele) => Some(pairs2_to_4(ele.pairs(time))),
-            Self::VSourceStep(ele) => Some(pairs2_to_4(ele.pairs(time))),
-            Self::VSourcePulse(ele) => Some(pairs2_to_4(ele.pairs(time))),
-            Self::ISourceSin(ele) => Some(pairs2_to_4(ele.pairs_at_time(time))),
-            Self::ISourceStep(ele) => Some(pairs2_to_4(ele.pairs_at_time(time))),
-            Self::ISourcePulse(ele) => Some(pairs2_to_4(ele.pairs_at_time(time))),
-            Self::Capacitor(ele) => Some(pairs2_to_4(ele.pairs(coeffs))),
-            Self::Inductor(ele) => Some(pairs2_to_4(ele.pairs(coeffs))),
-            Self::CoupledInductors(ele) => Some(ele.get_pairs(coeffs)),
-            _ => None,
-        }
-    }
-
-    /// Returns the nonlinear stamp contributions, evaluated once.
-    ///
-    /// This is the Newton hot path: models that share work between the
-    /// Jacobian (triples) and the companion currents (pairs) evaluate it only
-    /// once and hand both parts back together. `vt` is the thermal voltage
-    /// `k·T/q` of the circuit temperature.
-    ///
-    /// `coeffs` is the companion context of the analysis: the DC coefficients
-    /// in the operating point, the timestep's in transient - models decide
-    /// from it which reactive-looking parts they may contribute.
-    ///
-    /// Test-only: the production Newton hot path stamps from the store
-    /// families (slice 3b deleted the `Vec<Element>` walk); this dispatch
-    /// backs the allocation + coherence tests.
-    #[cfg(test)]
-    pub(crate) fn get_nonlinear_stamps(
-        &self,
-        x_vec: &[Numeric],
-        vt: Numeric,
-        coeffs: &CompanionCoeffs,
-        previous: &[Numeric],
-    ) -> Option<Stamps> {
-        match self {
-            Self::Diode(ele) => Some(Stamps::new(
-                ele.nonlinear_stamps(x_vec, vt, coeffs, previous),
-            )),
-            Self::Mos0(ele) => Some(Stamps::new(
-                ele.nonlinear_stamps(x_vec, vt, coeffs, previous),
-            )),
-            Self::Bjt0(ele) => Some(Stamps::new(
-                ele.nonlinear_stamps(x_vec, vt, coeffs, previous),
-            )),
-            Self::Bjt1(ele) => Some(Stamps::new(
-                ele.nonlinear_stamps(x_vec, vt, coeffs, previous),
-            )),
-            Self::Jfet0(ele) => Some(Stamps::new(
-                ele.nonlinear_stamps(x_vec, vt, coeffs, previous),
-            )),
-            Self::Sw(ele) => Some(Stamps::new(ele.nonlinear_stamps(x_vec, coeffs, previous))),
-            Self::Csw(ele) => Some(Stamps::new(ele.nonlinear_stamps(x_vec, coeffs, previous))),
-            _ => None,
-        }
-    }
-
-    /// Returns the nonlinear triples. Nonlinear Triples are dependent on Vector x.
-    #[cfg(test)]
-    pub(crate) fn get_nonlinear_triples(
-        &self,
-        x_vec: &[Numeric],
-        vt: Numeric,
-    ) -> Option<Vec<(usize, usize, Numeric)>> {
-        self.get_nonlinear_stamps(x_vec, vt, &CompanionCoeffs::dc(), x_vec)
-            .map(|stamps| stamps.triples().to_vec())
-    }
-
-    /// Returns the nonlinear pairs of the element, if applicable.
-    #[cfg(test)]
-    pub(crate) fn get_nonlinear_pairs(&self, x_vec: &[Numeric]) -> Option<Vec<(usize, Numeric)>> {
-        self.get_nonlinear_stamps(x_vec, UT, &CompanionCoeffs::dc(), x_vec)
-            .map(|stamps| stamps.pairs().to_vec())
-    }
-
-    /// Checks if the element is nonlinear.
-    ///
-    /// Test-only: the production `has_nonlinear_elements` check moved to the
-    /// store's per-family `has_nonlinear` (slice 3); this predicate stays for
-    /// its characterization tests until the element vector is deleted.
-    #[cfg(test)]
-    pub(crate) const fn is_nonlinear(&self) -> bool {
-        matches!(
-            self,
-            Self::Diode(_)
-                | Self::Mos0(_)
-                | Self::Bjt0(_)
-                | Self::Bjt1(_)
-                | Self::Jfet0(_)
-                | Self::Sw(_)
-                | Self::Csw(_)
-        )
-    }
-
-    /// Returns the frequency-independent AC triples.
-    ///
-    /// These are assembled once per sweep; only reactive elements
-    /// ([`ModelKind::is_reactive`]) contribute frequency-dependent stamps on
-    /// top of them. Test-only: the AC migration (slice 2) moved the
-    /// production stamp path into the store; this element dispatch is the
-    /// dual-write pin's oracle and is deleted with the element vector in
-    /// slice 4.
-    #[cfg(test)]
-    pub(crate) fn get_ac_constant_triples(&self) -> Option<Triples<ComplexNumeric, 16>> {
-        match self {
-            Self::Diode(diode) => {
-                // Diode should be linearized before AC analysis
-                // Use the conductance part; the susceptance is frequency-dependent
-                Some(triples_to_16(diode.ac_conductance_triples()))
-            }
-            Self::Mos0(mos) => Some(triples_to_16(mos.ac_triples())),
-            Self::Bjt0(bjt) => {
-                // BJT should be linearized before AC analysis
-                // Use triples() which checks ac_mode internally
-                Some(numeric_triples_to_complex(&bjt.triples(&[])))
-            }
-            Self::Bjt1(bjt) => Some(numeric_triples_to_complex(&bjt.triples(&[]))),
-            Self::Jfet0(jfet) => Some(jfet.ac_triples()),
-            Self::Sw(sw) => Some(numeric_triples_to_complex(&sw.ac_triples())),
-            Self::Csw(csw) => Some(numeric_triples_to_complex(&csw.ac_triples())),
-            Self::Resistor(res) => Some(triples_to_16(res.ac_triples())),
-            Self::VSource(vsource) => Some(triples_to_16(vsource.ac_triples())),
-            Self::VSourceSin(ele) => Some(triples_to_16(ele.ac_triples())),
-            Self::VSourceStep(ele) => Some(numeric_triples_to_complex(&ele.triples())),
-            Self::VSourcePulse(ele) => Some(triples_to_16(ele.ac_triples())),
-            Self::Gain(gain) => Some(triples_to_16(gain.ac_triples())),
-            Self::Summer(ele) => Some(triples_to_16(ele.ac_triples())),
-            Self::VCVS(vcvs) => Some(triples_to_16(vcvs.ac_triples())),
-            Self::VCCS(vccs) => Some(triples_to_16(vccs.ac_triples())),
-            Self::CCCS(cccs) => Some(triples_to_16(cccs.ac_triples())),
-            Self::CCVS(ccvs) => Some(triples_to_16(ccvs.ac_triples())),
-            // Reactive elements have no frequency-independent AC stamp.
-            Self::Capacitor(_)
-            | Self::Inductor(_)
-            | Self::CoupledInductors(_)
-            | Self::Integrator(_)
-            | Self::ISource(_)
-            | Self::ISourcePulse(_)
-            | Self::ISourceSin(_)
-            | Self::ISourceStep(_) => None,
-        }
-    }
-
     /// Returns the name of the element.
     pub(crate) fn name(&self) -> Arc<str> {
         element_dispatch!(
@@ -735,59 +441,6 @@ impl Element {
                 ISource, ISourcePulse, ISourceSin, ISourceStep, Gain, Integrator,
                 Summer, VCVS, VCCS, CCCS, CCVS,
             ]
-        )
-    }
-
-    /// Returns the `(row, col)` positions the element stamps into matrix A.
-    ///
-    /// These are the structural positions only (no values). Test-only: the
-    /// production sparsity pattern moved to the store's `stamp_patterns`
-    /// (slice 3b); this AoS dispatch is the equivalence test's oracle and the
-    /// pattern-completeness characterization, deleted with the element vector.
-    #[cfg(test)]
-    pub(crate) fn get_stamp_indices(&self) -> Option<Vec<(usize, usize)>> {
-        fn to_vec<const N: usize>(idx: StampIndices<N>) -> Vec<(usize, usize)> {
-            idx.as_slice().to_vec()
-        }
-        element_dispatch!(
-            self;
-            ele => ele.stamp_indices().map(to_vec);
-            extra CoupledInductors => ele.get_stamp_indices().map(to_vec);
-            some [
-                Capacitor, Inductor, Resistor, Diode, Mos0, Bjt0, Bjt1, Jfet0, Sw,
-                Csw, VSource, VSourceStep, VSourcePulse, VSourceSin, Gain,
-                Integrator, Summer, VCVS, VCCS, CCCS, CCVS,
-            ]
-            none [ISource, ISourcePulse, ISourceSin, ISourceStep]
-        )
-    }
-
-    /// Returns the `(row, col)` positions the element stamps into the
-    /// complex matrix during AC analysis.
-    ///
-    /// The declared complex pattern must be a superset of every position the
-    /// element can stamp during AC analysis. Nonlinear devices (Diode, Bjt0,
-    /// Jfet0, Sw, Csw) contribute no complex entries in nonlinear mode, but
-    /// after small-signal linearization their AC admittance stamps land on
-    /// the same terminal positions as the real stamps - so they declare
-    /// their `stamp_indices` here. Bjt1 has no AC path and stays excluded.
-    ///
-    /// Test-only: see [`Self::get_stamp_indices`].
-    #[cfg(test)]
-    pub(crate) fn get_cplx_stamp_indices(&self) -> Option<Vec<(usize, usize)>> {
-        fn to_vec<const N: usize>(idx: StampIndices<N>) -> Vec<(usize, usize)> {
-            idx.as_slice().to_vec()
-        }
-        element_dispatch!(
-            self;
-            ele => ele.stamp_indices().map(to_vec);
-            extra CoupledInductors => ele.get_cplx_stamp_indices().map(to_vec);
-            some [
-                Mos0, Capacitor, Inductor, Resistor, VSource, VSourceStep,
-                VSourcePulse, VSourceSin, Gain, Integrator, Summer, VCVS, VCCS,
-                CCCS, CCVS, Diode, Bjt0, Jfet0, Sw, Csw,
-            ]
-            none [Bjt1, ISource, ISourcePulse, ISourceSin, ISourceStep]
         )
     }
 

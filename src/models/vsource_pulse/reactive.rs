@@ -9,7 +9,6 @@
 //! methods delegate to them.
 
 use super::VSourcePulseBundle;
-use crate::models::Pairs;
 use crate::spot::Numeric;
 use num::Zero;
 
@@ -95,10 +94,5 @@ impl VSourcePulseBundle {
     /// Voltage of the pulse waveform at `time` (see the free function).
     pub fn voltage_at_time(&self, time: Numeric) -> Numeric {
         pulse_at(self.pulse_params(), time)
-    }
-
-    /// Returns the pairs representing vector b.
-    pub fn pairs(&self, time: Option<&Numeric>) -> Pairs<Numeric, 2> {
-        Pairs::new(&[(self.branch.idx(), pulse_value(self.pulse_params(), time))])
     }
 }

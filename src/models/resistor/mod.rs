@@ -1,12 +1,10 @@
 /// The Resistor Module. As every module this module encapsulates everything regarding a resistor bundle
 /// This includes parsing from various formats as well as the conductance-behaviour.
 ///
-/// The stamps are grouped by contribution in [`constant`] - a resistor has no
-/// reactive or nonlinear part.
+/// The MNA stamps live in the `Elements` store (its resistor family stamps
+/// conductances directly); a resistor has no reactive or nonlinear part.
 pub mod serde;
 pub mod spice;
-
-mod constant;
 
 use std::sync::Arc;
 

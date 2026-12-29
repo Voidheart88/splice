@@ -4,7 +4,7 @@
 //! sweep; the terminal capacitances are stamped per frequency as
 //! susceptances ([`Mos0Bundle::ac_reactive_triples`]).
 
-use super::{MAX_MOS_TRIPLES, MOSFETACParams, Mos0Bundle, Mos0Options};
+use super::{MOSFETACParams, Mos0Bundle, Mos0Options};
 use crate::models::mosfet::mos0::nonlinear::capacitances;
 use crate::models::*;
 use crate::spot::NUMERIC_PI;
@@ -221,68 +221,6 @@ impl Mos0Bundle {
     /// Small-signal AC parameters at the operating point.
     pub fn ac_params(&self, v_gs: Numeric, v_ds: Numeric, v_bs: Numeric) -> MOSFETACParams {
         mos0_ac_params(&self.options, v_gs, v_ds, v_bs)
-    }
-
-    /// Returns AC triples for small-signal analysis (Numeric version).
-    /// Models the MOSFET as:
-    /// - Drain-source conductance gds
-    /// - VCCS from gate-source to drain-source with transconductance gm
-    pub(super) fn ac_triples_numeric(
-        &self,
-        params: &MOSFETACParams,
-    ) -> Triples<Numeric, MAX_MOS_TRIPLES> {
-        let gds = params.gds;
-        let gm = params.gm;
-
-        let (d_idx, s_idx, g_idx) = (self.d_idx(), self.s_idx(), self.g_idx());
-
-        let mut triples = Vec::new();
-
-        // Drain-source conductance (gds)
-        if let (Some(d), Some(s)) = (d_idx, s_idx) {
-            triples.push((d, d, gds));
-            triples.push((s, s, gds));
-            triples.push((d, s, -gds));
-            triples.push((s, d, -gds));
-        } else if let Some(d) = d_idx {
-            triples.push((d, d, gds));
-        } else if let Some(s) = s_idx {
-            triples.push((s, s, gds));
-        }
-
-        // VCCS from gate-source to drain-source (gm)
-        // I_ds = gm * (V_g - V_s)
-        // Contributes: +gm to (d,g), -gm to (d,s), -gm to (s,g), +gm to (s,s)
-        if let (Some(d), Some(s), Some(g)) = (d_idx, s_idx, g_idx) {
-            triples.push((d, g, gm));
-            triples.push((d, s, -gm));
-            triples.push((s, g, -gm));
-            triples.push((s, s, gm));
-        } else if let (Some(d), Some(g)) = (d_idx, g_idx) {
-            // The all-three case is handled above, so `s` is `None` here.
-            triples.push((d, g, gm));
-        }
-
-        Triples::new(&triples)
-    }
-
-    /// Returns AC triples for small-signal analysis.
-    /// Models the MOSFET as:
-    /// - Drain-source conductance gds
-    /// - VCCS from gate-source to drain-source with transconductance gm
-    ///
-    /// Capacity 8: the gds block stamps up to 4 entries and the gm block
-    /// up to 4 more when all of drain, source and gate are connected.
-    pub fn ac_triples(&self) -> Triples<ComplexNumeric, 8> {
-        // Use stored AC parameters if available, otherwise compute from default operating point
-        let fallback = MOSFETACParams {
-            gm: 1e-6,
-            gds: 1e-6,
-            gmb: 1e-6,
-            ..MOSFETACParams::default()
-        };
-        let params = self.ac_mode.as_ref().unwrap_or(&fallback);
-        mos0_ac_triples(self.g_idx(), self.d_idx(), self.s_idx(), params)
     }
 
     /// Reactive AC stamps: the terminal susceptances `jωC` at the operating

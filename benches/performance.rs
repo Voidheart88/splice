@@ -1,7 +1,6 @@
 mod faer;
 mod faer_sparse;
 mod hash_map;
-mod models;
 mod nalgebra;
 mod network;
 mod real_world;
@@ -12,7 +11,6 @@ use criterion::{criterion_group, criterion_main};
 use crate::faer::*;
 use crate::faer_sparse::*;
 use crate::hash_map::*;
-use crate::models::*;
 use crate::nalgebra::*;
 use crate::network::*;
 use crate::real_world::*;
@@ -25,8 +23,6 @@ criterion_group!(
 );
 
 criterion_group!(hashmap_benches, bench_hashmap_insert, bench_hashmap_get_mut,);
-
-criterion_group!(model_benches, models_benchmark_group,);
 
 criterion_group!(
     backend_benches,

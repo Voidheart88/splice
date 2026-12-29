@@ -4,13 +4,9 @@
 //! its stamps depend on the integration coefficients or the frequency.
 //!
 //! The BDF companion stamp is data-taking: the free function below works on
-//! the terminal indices, the gain and the coefficients, the device store
-//! calls it per integrator; the [`IntegratorBundle`] method delegates to
-//! it. The integrator's `pairs` (the history right-hand side) is not part
-//! of the production time-variant dispatch - the bundle keeps it for its
-//! own tests.
+//! the terminal indices, the gain and the coefficients, and the device store
+//! calls it per integrator.
 
-use super::IntegratorBundle;
 use crate::models::*;
 use crate::sim::integration::CompanionCoeffs;
 use crate::spot::*;
@@ -68,59 +64,4 @@ pub fn integrator_ac_triples(
             ComplexNumeric::new(NUMERIC_ZERO, gain / omega),
         ),
     ])
-}
-
-impl IntegratorBundle {
-    /// Returns the indices for the triples in matrix A.
-    pub fn stamp_indices(&self) -> Option<StampIndices<4>> {
-        match (self.input_idx(), self.output_idx()) {
-            (Some(input_idx), Some(output_idx)) => Some(StampIndices::new(&[
-                (output_idx, output_idx),
-                (output_idx, input_idx),
-            ])),
-            _ => None,
-        }
-    }
-
-    /// Returns the triples representing the matrix A for the integrator.
-    ///
-    /// For the BDF family with coefficients `a0, a1, …`:
-    /// `output[n] - (Δt/a0)·gain·input[n] = -(1/a0)·Σ a_i·output[n-i]`
-    ///
-    /// Matrix form:
-    /// [`output_idx`, `output_idx`] = 1
-    /// [`output_idx`, `input_idx`] = -(Δt/a0)·gain
-    pub fn triples(&self, coeffs: &CompanionCoeffs) -> Triples<Numeric, 4> {
-        integrator_triples(self.input_idx(), self.output_idx(), self.gain, coeffs)
-    }
-
-    /// Returns the pairs representing the vector b (RHS) for the integrator.
-    ///
-    /// The RHS contains the BDF history term plus - for the trapezoidal rule -
-    /// the previous input contribution.
-    pub fn pairs(&self, coeffs: &CompanionCoeffs) -> Pairs<Numeric, 2> {
-        let Some(output_idx) = self.output_idx() else {
-            return Pairs::new(&[]);
-        };
-
-        let history = coeffs.bdf_history_current(&self.output_history);
-
-        match self.input_idx() {
-            Some(input_idx) if !coeffs.trapezoidal_weight().is_zero() => {
-                let input_term = self.trapezoidal_input_term(coeffs);
-                Pairs::new(&[(output_idx, history), (input_idx, input_term)])
-            }
-            _ => Pairs::new(&[(output_idx, history)]),
-        }
-    }
-
-    /// Returns the AC triples for small-signal analysis.
-    ///
-    /// In the frequency domain an integrator has transfer function
-    /// `H(jω) = gain / (jω)` with `ω = 2πf`, so the MNA row is
-    /// `V(out) - H·V(in) = 0`. Returns no triples for non-positive
-    /// frequencies, where the integrator gain is unbounded.
-    pub fn ac_triples(&self, freq: Numeric) -> Triples<ComplexNumeric, 4> {
-        integrator_ac_triples(self.input_idx(), self.output_idx(), self.gain, freq)
-    }
 }

@@ -32,50 +32,6 @@ fn test_isource_pulse_creation() {
     assert_eq!(isource.name(), "I1".into());
 }
 
-/// [ISourcePulseBundle] Verify pairs (DC current) for a pulse current source mutation coverage
-///
-/// **Given** a pulse current source with initial=2A and two nodes
-/// **When** pairs are generated
-/// **Then** node0 gets -2A and node1 gets +2A (initial value)
-///
-/// **Mutation coverage**
-/// - `src/models/isource_pulse.rs` — `ISourcePulseBundle::pairs`
-///   (kills literal substitutions; tests pairs generation)
-///
-/// **Characterization**
-/// - Catches wrong DC KCL entries; exact (-2, +2) oracle.
-///
-/// Tags: [contract,models,numerical]
-#[test]
-fn test_isource_pulse_pairs() {
-    use crate::models::Unit;
-
-    // Given: a pulse current source with initial=2A and two nodes
-    let node0 = Variable::new("1".into(), Unit::Ampere, 0);
-    let node1 = Variable::new("2".into(), Unit::Ampere, 1);
-
-    let isource = ISourcePulseBundle::builder("I1".into())
-        .nodes(Some(node0), Some(node1))
-        .initial_value(2.0)
-        .pulsed_value(5.0)
-        .delay_time(1.0)
-        .rise_time(0.1)
-        .fall_time(0.1)
-        .pulse_width(2.0)
-        .period(10.0)
-        .build();
-
-    // When: pairs are generated
-    let pairs = isource.pairs();
-
-    // Then: node0 gets -2A and node1 gets +2A (initial value)
-    assert_eq!(pairs.len(), 2);
-
-    let data = pairs.data();
-    assert_eq!(data[0], (0, -2.0)); // node0 gets -initial_value
-    assert_eq!(data[1], (1, 2.0)); // node1 gets +initial_value
-}
-
 /// [ISourcePulseBundle] Verify current before delay time
 ///
 /// **Given** a pulse current source with initial=1A, delay=10s
@@ -376,75 +332,6 @@ fn test_isource_pulse_zero_rise_boundary() {
         .period(0.0)
         .build();
     assert_eq!(isource.current_at_time(1.0), 10.0);
-}
-
-/// [ISourcePulseBundle] pairs_at_time stamps the time-dependent value
-///
-/// **Given** a pulse with initial=2 on nodes (0,1), then on node 0 only
-/// **When** `pairs_at_time(None)` is evaluated
-/// **Then** the entries are [-2, +2], then [-2]
-///
-/// **Mutation coverage**
-/// - `src/models/isource_pulse/reactive.rs` -
-///   `ISourcePulseBundle::pairs_at_time`
-///   (kills the Pairs FnValue replacement and the `-` deletions on the node0 arms)
-///
-/// **Characterization**
-/// - Catches wrong time-dependent stamp signs; exact pair arrays.
-///
-/// Tags: [contract,models,numerical]
-#[test]
-fn test_isource_pulse_pairs_at_time_signs() {
-    let both = ISourcePulseBundle::builder("I1".into())
-        .nodes(
-            Some(Variable::new("1".into(), Unit::Ampere, 0)),
-            Some(Variable::new("2".into(), Unit::Ampere, 1)),
-        )
-        .initial_value(2.0)
-        .pulsed_value(5.0)
-        .delay_time(1.0)
-        .rise_time(0.1)
-        .fall_time(0.1)
-        .pulse_width(2.0)
-        .period(10.0)
-        .build();
-    assert_eq!(both.pairs_at_time(None).as_slice(), &[(0, -2.0), (1, 2.0)]);
-
-    let single = ISourcePulseBundle::builder("I1".into())
-        .nodes(Some(Variable::new("1".into(), Unit::Ampere, 0)), None)
-        .initial_value(2.0)
-        .pulsed_value(5.0)
-        .delay_time(1.0)
-        .rise_time(0.1)
-        .fall_time(0.1)
-        .pulse_width(2.0)
-        .period(10.0)
-        .build();
-    assert_eq!(single.pairs_at_time(None).as_slice(), &[(0, -2.0)]);
-}
-
-/// [ISourcePulseBundle] the constant single-node pair keeps the KCL sign
-///
-/// **Given** a pulse source with initial=2 on node 0 only
-/// **When** `pairs` is generated
-/// **Then** node 0 gets -2 A
-///
-/// **Mutation coverage**
-/// - `src/models/isource_pulse/constant.rs` - `ISourcePulseBundle::pairs`
-///   (kills the `-` deletion on the node0 arm)
-#[test]
-fn test_isource_pulse_pairs_single_node_sign() {
-    let source = ISourcePulseBundle::builder("I1".into())
-        .nodes(Some(Variable::new("1".into(), Unit::Ampere, 0)), None)
-        .initial_value(2.0)
-        .pulsed_value(5.0)
-        .delay_time(1.0)
-        .rise_time(0.1)
-        .fall_time(0.1)
-        .pulse_width(2.0)
-        .period(10.0)
-        .build();
-    assert_eq!(source.pairs().as_slice(), &[(0, -2.0)]);
 }
 
 /// [SerdeISourcePulse] processing carries every waveform parameter

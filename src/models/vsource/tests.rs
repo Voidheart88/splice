@@ -8,11 +8,10 @@ fn create_variable(name: &str, unit: Unit, idx: usize) -> Variable {
 ///
 /// **Given** a voltage source bundle with name "VSourceBundle1", branch current, two nodes, and voltage 5.0V
 /// **When** the voltage source bundle is created
-/// **Then** the name, triples count, pairs count, and voltage value are correct
+/// **Then** the name and voltage value are correct
 ///
 /// **Characterization**
-/// - Catches a wrong constructor field or stamp counts; oracle asserts
-///   name, value and triple/pair lengths, not the stamp entries.
+/// - Catches a wrong constructor field; oracle asserts name and value.
 ///
 /// Tags: [contract,models,boundary]
 #[test]
@@ -27,10 +26,8 @@ fn test_new_vsource_bundle() {
         None,
     );
 
-    // Then: the name, triples count, pairs count, and voltage value are correct
+    // Then: the name and voltage value are correct
     assert_eq!(*vsource_bundle.name(), *"VSourceBundle1");
-    assert_eq!(vsource_bundle.triples().len(), 4);
-    assert_eq!(vsource_bundle.pairs().len(), 1);
     assert_eq!(vsource_bundle.value(), 5.0);
 }
 
@@ -61,117 +58,26 @@ fn test_name() {
     assert_eq!(*vsource_bundle.name(), *"VSourceBundle2");
 }
 
-/// [VSourceBundle] Verify the triples count for a voltage source bundle
+/// [VSourceBundle] the AC pairs carry the branch entry with the AC amplitude
 ///
-/// **Given** a voltage source bundle with branch current and two nodes
-/// **When** the triples matrix is generated
-/// **Then** it contains 4 entries (MNA stamp for voltage source)
-///
-/// **Characterization**
-/// - Count-only oracle: catches a collapsed MNA stamp but no wrong
-///   entry values (those need an exact-array assertion).
-///
-/// Tags: [invariant,models,boundary]
-#[test]
-fn test_triples() {
-    // Given: a voltage source bundle with branch current and two nodes
-    let vsource_bundle = VSourceBundle::new(
-        Arc::from("VSourceBundle3".to_string()),
-        create_variable("Branch3", Unit::Ampere, 0),
-        Some(create_variable("Node0", Unit::Volt, 1)),
-        Some(create_variable("Node1", Unit::Volt, 2)),
-        10.0,
-        None,
-    );
-
-    // Then: it contains 4 entries (MNA stamp for voltage source)
-    assert_eq!(vsource_bundle.triples().len(), 4);
-}
-
-/// [VSourceBundle] Verify the pairs count for a voltage source bundle
-///
-/// **Given** a voltage source bundle with branch current and two nodes
-/// **When** the pairs (RHS contributions) are generated
-/// **Then** it contains 1 entry (voltage constraint equation)
+/// **Given** a voltage source with branch 0, both nodes (1, 2) and AC amplitude 3.0
+/// **When** `ac_pairs` is evaluated
+/// **Then** the branch row carries (0, 3.0)
 ///
 /// **Characterization**
-/// - Count-only oracle for the RHS entry; entry content unchecked.
-///
-/// Tags: [invariant,models,boundary]
-#[test]
-fn test_pairs() {
-    // Given: a voltage source bundle with branch current and two nodes
-    let vsource_bundle = VSourceBundle::new(
-        Arc::from("VSourceBundle4".to_string()),
-        create_variable("Branch4", Unit::Ampere, 0),
-        Some(create_variable("Node0", Unit::Volt, 1)),
-        Some(create_variable("Node1", Unit::Volt, 2)),
-        0.0,
-        None,
-    );
-
-    // Then: it contains 1 entry (voltage constraint equation)
-    assert_eq!(vsource_bundle.pairs().len(), 1);
-}
-
-/// [VSourceBundle] the MNA stamps are exact in every connection case
-///
-/// **Given** a voltage source with branch 0 and node 1 only, node 0 only,
-/// and both nodes (1, 2) with an AC amplitude
-/// **When** `triples`, `ac_triples` and `ac_pairs` are evaluated
-/// **Then** the entries carry the correct signs for the voltage constraint
-///
-/// **Mutation coverage**
-/// - `src/models/vsource/constant.rs` - `VSourceBundle::triples`,
-///   `VSourceBundle::ac_triples`
-///   (kills the `-` deletions on the negative stamps)
-///
-/// **Characterization**
-/// - Catches wrong MNA signs in any connection case; exact arrays.
+/// - Exact AC pair entry for a two-node source with AC amplitude.
 ///
 /// Tags: [contract,models,numerical]
 #[test]
-fn test_vsource_stamp_signs() {
-    let branch = Variable::new(Arc::from("V1#branch"), Unit::Ampere, 0);
-
-    let node1_only = VSourceBundle::new(
-        Arc::from("V1"),
-        branch.clone(),
-        None,
-        Some(Variable::new(Arc::from("n"), Unit::Volt, 1)),
-        5.0,
-        None,
-    );
-    assert_eq!(
-        node1_only.triples().as_slice(),
-        &[(0, 1, -1.0), (1, 0, -1.0)]
-    );
-
-    let node0_only = VSourceBundle::new(
-        Arc::from("V1"),
-        branch.clone(),
-        Some(Variable::new(Arc::from("n"), Unit::Volt, 1)),
-        None,
-        5.0,
-        None,
-    );
-    assert_eq!(node0_only.triples().as_slice(), &[(0, 1, 1.0), (1, 0, 1.0)]);
-
+fn test_vsource_ac_pairs() {
     let both = VSourceBundle::new(
         Arc::from("V1"),
-        branch,
+        Variable::new(Arc::from("V1#branch"), Unit::Ampere, 0),
         Some(Variable::new(Arc::from("p"), Unit::Volt, 1)),
         Some(Variable::new(Arc::from("n"), Unit::Volt, 2)),
         5.0,
         Some(3.0),
     );
-    assert_eq!(
-        both.triples().as_slice(),
-        &[(0, 1, 1.0), (1, 0, 1.0), (0, 2, -1.0), (2, 0, -1.0)]
-    );
-    let ac = both.ac_triples();
-    assert_eq!(ac.as_slice()[2].2.re, -1.0);
-    assert_eq!(ac.as_slice()[3].2.re, -1.0);
     assert_eq!(both.ac_pairs().as_slice(), &[(0, Complex::new(3.0, 0.0))]);
 }
 

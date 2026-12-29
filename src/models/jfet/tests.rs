@@ -2,8 +2,6 @@
 
 use super::*;
 use crate::models::{Unit, Variable};
-use crate::sim::integration::CompanionCoeffs;
-use crate::spot::UT;
 use num::Complex;
 use std::sync::Arc;
 
@@ -33,187 +31,6 @@ fn create_test_jfet(channel: ChannelType) -> Jfet0Bundle {
         options,
         None,
     )
-}
-
-/// [JFET] N-channel is in cutoff below the threshold
-///
-/// **Given** an N-JFET with Vd=0, Vg=-3 (below Vto) and Vs=0
-/// **When** `pairs()` is evaluated
-/// **Then** the drain current is ~0 (only the gate diode may conduct)
-///
-/// **Characterization**
-/// - Cutoff region: drain current below 1e-12 for Vg below Vto.
-///
-/// Tags: [contract,models,numerical]
-#[test]
-fn test_njf_cutoff() {
-    let jfet = create_test_jfet(ChannelType::NChannel);
-    let x_vec = vec![0.0, -3.0, 0.0]; // Vd=0, Vg=-3 (below Vto), Vs=0
-
-    let pairs = jfet.pairs(&x_vec);
-    let pairs_slice = pairs.as_slice();
-
-    // In cutoff, channel current should be ~0 (gate diode current may be non-zero)
-    let i_d = pairs_slice
-        .iter()
-        .find(|(idx, _)| *idx == 0)
-        .map(|(_, i)| *i)
-        .unwrap_or(0.0);
-    assert!(
-        i_d.abs() < 1e-12,
-        "NJF channel should be in cutoff (i_d={})",
-        i_d
-    );
-}
-
-/// [JFET] N-channel conducts in the triode region
-///
-/// **Given** an N-JFET with Vd=0.5, Vg=0 and Vs=0
-/// **When** `pairs()` is evaluated
-/// **Then** the drain current is significant
-///
-/// **Characterization**
-/// - Triode bias must carry a significant drain current.
-///
-/// Tags: [contract,models,numerical]
-#[test]
-fn test_njf_triode() {
-    let jfet = create_test_jfet(ChannelType::NChannel);
-    let x_vec = vec![0.5, 0.0, 0.0]; // Vd=0.5, Vg=0, Vs=0
-
-    let pairs = jfet.pairs(&x_vec);
-    let pairs_slice = pairs.as_slice();
-
-    // In triode region, should have significant current
-    let i_d = pairs_slice
-        .iter()
-        .find(|(idx, _)| *idx == 0)
-        .map(|(_, i)| *i)
-        .unwrap_or(0.0);
-    assert!(i_d.abs() > 1e-6, "JFET should conduct in triode region");
-}
-
-/// [JFET] N-channel conducts in saturation
-///
-/// **Given** an N-JFET with Vd=5, Vg=0 and Vs=0
-/// **When** `pairs()` is evaluated
-/// **Then** the drain current is significant
-///
-/// **Characterization**
-/// - Saturation bias must carry a significant drain current.
-///
-/// Tags: [contract,models,numerical]
-#[test]
-fn test_njf_saturation() {
-    let jfet = create_test_jfet(ChannelType::NChannel);
-    let x_vec = vec![5.0, 0.0, 0.0]; // Vd=5, Vg=0, Vs=0
-
-    let pairs = jfet.pairs(&x_vec);
-    let pairs_slice = pairs.as_slice();
-
-    // In saturation, should have significant current
-    let i_d = pairs_slice
-        .iter()
-        .find(|(idx, _)| *idx == 0)
-        .map(|(_, i)| *i)
-        .unwrap_or(0.0);
-    assert!(i_d.abs() > 1e-6, "JFET should conduct in saturation");
-}
-
-/// [JFET] P-channel is in cutoff above the threshold
-///
-/// **Given** a P-JFET with Vto=2, Vd=3, Vg=3 and Vs=0 (gate-drain junction at 0 V)
-/// **When** `pairs()` is evaluated
-/// **Then** the drain current is ~0 - the channel is cut off and only the
-/// gate-source diode conducts (on the gate row)
-///
-/// **Characterization**
-/// - P-channel cutoff above Vto: drain current below 1e-11.
-///
-/// Tags: [contract,models,numerical]
-#[test]
-fn test_pjf_cutoff() {
-    let mut jfet = create_test_jfet(ChannelType::PChannel);
-    // PJF has opposite polarity
-    jfet.options.vto = 2.0;
-
-    let x_vec = vec![3.0, 3.0, 0.0]; // Vd=3, Vg=3 (above Vto for PJF), Vs=0
-
-    let pairs = jfet.pairs(&x_vec);
-    let pairs_slice = pairs.as_slice();
-
-    // In cutoff, channel current should be ~0 (gate diode current may be non-zero)
-    // Drain current is at index 0
-    let i_d = pairs_slice
-        .iter()
-        .find(|(idx, _)| *idx == 0)
-        .map(|(_, i)| *i)
-        .unwrap_or(0.0);
-    assert!(
-        i_d.abs() < 1e-11,
-        "PJF channel should be in cutoff (i_d={})",
-        i_d
-    );
-}
-
-/// [JFET] P-channel conducts in the triode region
-///
-/// **Given** a P-JFET with Vto=2, Vd=-0.5, Vg=0 and Vs=0
-/// **When** `pairs()` is evaluated
-/// **Then** the (negative) drain current is significant
-///
-/// **Characterization**
-/// - P-channel triode: significant and negative drain current.
-///
-/// Tags: [contract,models,numerical]
-#[test]
-fn test_pjf_triode() {
-    let mut jfet = create_test_jfet(ChannelType::PChannel);
-    jfet.options.vto = 2.0;
-
-    let x_vec = vec![-0.5, 0.0, 0.0]; // Vd=-0.5, Vg=0, Vs=0
-
-    let pairs = jfet.pairs(&x_vec);
-    let pairs_slice = pairs.as_slice();
-
-    // In triode region, should have significant current (negative for PJF)
-    let i_d = pairs_slice
-        .iter()
-        .find(|(idx, _)| *idx == 0)
-        .map(|(_, i)| *i)
-        .unwrap_or(0.0);
-    assert!(i_d.abs() > 1e-6, "PJF should conduct in triode region");
-    assert!(i_d < 0.0, "PJF drain current should be negative");
-}
-
-/// [JFET] Conductance stamps are present and diagonally positive
-///
-/// **Given** an N-JFET biased at Vd=0.5, Vg=0, Vs=0
-/// **When** `triples()` is evaluated
-/// **Then** the stamp set is non-empty and every diagonal entry is positive
-///
-/// **Characterization**
-/// - Stamp set non-empty and every diagonal non-negative; a stability property, not exact values.
-///
-/// Tags: [invariant,models]
-#[test]
-fn test_jfet_conductances() {
-    let jfet = create_test_jfet(ChannelType::NChannel);
-    let x_vec = vec![0.5, 0.0, 0.0]; // Vd=0.5, Vg=0, Vs=0
-
-    let triples = jfet.triples(&x_vec);
-    let triples_slice = triples.as_slice();
-
-    // Should have non-zero conductances
-    assert!(!triples_slice.is_empty(), "Should have conductance entries");
-
-    // Check that diagonal entries are positive (for stability)
-    triples_slice
-        .iter()
-        .filter(|(row, col, _)| row == col)
-        .for_each(|(_, _, val)| {
-            assert!(*val >= 0.0, "Diagonal conductance should be non-negative");
-        });
 }
 
 /// [JFET] Model parameters resolve from an NJF model card
@@ -289,18 +106,18 @@ fn test_pjf_model_resolution() {
     assert_eq!(jfet.options.vto, 2.0);
 }
 
-/// [JFET] AC triples use the stored small-signal parameters
+/// [JFET] AC reactive triples use the stored small-signal parameters
 ///
-/// **Given** an N-JFET with AC parameters gm=2mS, gds=10uS and a gate-source conductance
-/// **When** `ac_triples()` is called
-/// **Then** the stamp carries the transconductance and the junction conductances
+/// **Given** an N-JFET with AC parameters including gate capacitances
+/// **When** `ac_reactive_triples()` is called at 100 Hz
+/// **Then** the reactive stamp carries the gate susceptances jwC
 ///
 /// **Characterization**
-/// - Exact gm/gds and jwC entries for known AC parameters.
+/// - Exact jwC entries for known AC parameters.
 ///
 /// Tags: [contract,models,numerical]
 #[test]
-fn test_jfet0_ac_triples() {
+fn test_jfet0_ac_reactive_triples() {
     // Given: an N-JFET in AC mode (nodes d=0, g=1, s=2)
     let mut jfet = create_test_jfet(ChannelType::NChannel);
     jfet.set_ac_mode(JFETACParams {
@@ -312,29 +129,8 @@ fn test_jfet0_ac_triples() {
         c_gate_s: 2e-12,
     });
 
-    // When: ac_triples() is called
-    let triples = jfet.ac_triples();
-    let entries = triples.as_slice();
-
-    // Then: the stamp carries the transconductance and the junction conductances
-    assert!(
-        entries.contains(&(0, 1, Complex::new(2e-3, 0.0))),
-        "gm from gate to drain: {entries:?}"
-    );
-    assert!(
-        entries.contains(&(2, 1, Complex::new(-2e-3, 0.0))),
-        "gm into the source: {entries:?}"
-    );
-    assert!(
-        entries.contains(&(1, 1, Complex::new(4e-5, 0.0))),
-        "gate-source diode: {entries:?}"
-    );
-    assert!(
-        entries.contains(&(0, 0, Complex::new(1e-5, 0.0))),
-        "gds on the drain: {entries:?}"
-    );
-
-    // Then: the reactive stamp carries the gate susceptances jwC
+    // When: the reactive stamp is built at 100 Hz
+    // Then: it carries the gate susceptances jwC
     let omega = 2.0 * crate::spot::NUMERIC_PI * 100.0;
     let reactive = jfet.ac_reactive_triples(100.0).as_slice().to_vec();
     assert!(
@@ -353,109 +149,6 @@ fn test_jfet0_ac_triples() {
         reactive.contains(&(2, 2, Complex::new(0.0, omega * 2e-12))),
         "gate-source susceptance on the source: {reactive:?}"
     );
-}
-
-/// [Jfet0Bundle] Jacobian matches numerical differentiation
-///
-/// **Given** an N-JFET at a triode bias point
-/// **When** the analytic Jacobian is compared with central differences of
-/// the Newton residual `F(x) = A(x)*x - b(x)`
-/// **Then** every entry agrees within tolerance - the Jacobian is the exact
-/// derivative of the residual the Newton loop minimises
-///
-/// **Characterization**
-/// - Strong oracle: analytic Jacobian vs central differences of the Newton residual.
-///
-/// Tags: [invariant,models,numerical]
-#[test]
-fn test_jfet_jacobian_matches_numeric_derivative() {
-    // Given: an N-JFET at a triode bias point (Vd, Vg, Vs)
-    let jfet = create_test_jfet(ChannelType::NChannel);
-    let x = [0.8, 0.1, 0.0];
-
-    let residual = |point: &[Numeric; 3]| -> [Numeric; 3] {
-        let (triples, pairs) = jfet.nonlinear_stamps(point, UT, &CompanionCoeffs::dc(), point);
-        let mut f = [0.0; 3];
-        pairs
-            .as_slice()
-            .iter()
-            .for_each(|&(row, value)| f[row] -= value);
-        triples
-            .as_slice()
-            .iter()
-            .for_each(|&(row, col, value)| f[row] = value.mul_add(point[col], f[row]));
-        f
-    };
-
-    // When: central differences are computed for every entry
-    let h = 1e-6;
-    let numeric: [[Numeric; 3]; 3] = std::array::from_fn(|row| {
-        std::array::from_fn(|col| {
-            let mut plus = x;
-            let mut minus = x;
-            plus[col] += h;
-            minus[col] -= h;
-            (residual(&plus)[row] - residual(&minus)[row]) / (2.0 * h)
-        })
-    });
-
-    let (triples, _) = jfet.nonlinear_stamps(&x, UT, &CompanionCoeffs::dc(), &x);
-    let mut analytic = [[0.0; 3]; 3];
-    triples
-        .as_slice()
-        .iter()
-        .for_each(|&(row, col, value)| analytic[row][col] += value);
-
-    // Then: every analytic entry agrees with the numeric one
-    analytic
-        .iter()
-        .zip(numeric.iter())
-        .enumerate()
-        .flat_map(|(row, (analytic_row, numeric_row))| {
-            analytic_row
-                .iter()
-                .zip(numeric_row.iter())
-                .enumerate()
-                .map(move |(col, (&analytic, &numeric_value))| (row, col, analytic, numeric_value))
-        })
-        .for_each(|(row, col, analytic, numeric_value)| {
-            assert_entry(row, col, analytic, numeric_value);
-        });
-}
-
-/// Assert one Jacobian entry against its numerical derivative.
-fn assert_entry(row: usize, col: usize, analytic: Numeric, numeric_value: Numeric) {
-    let tolerance = 1e-4 * (1.0 + numeric_value.abs());
-    assert!(
-        (analytic - numeric_value).abs() <= tolerance,
-        "entry ({row},{col}): analytic {analytic} vs numeric {numeric_value}"
-    );
-}
-
-/// [Jfet0Bundle] pnjlim engages on a large forward gate-source step
-///
-/// **Given** an N-JFET evaluated at V_GS = 0.9 V, once with the previous
-/// iterate equal to it and once with a 0.5 V previous iterate
-/// **When** the nonlinear stamps are produced
-/// **Then** the limited evaluation differs from the unlimited one
-///
-/// **Characterization**
-/// - Limiting must change the Jacobian when the previous iterate is far; only difference, not correctness, is checked.
-///
-/// Tags: [invariant,models,boundary]
-#[test]
-fn test_jfet0_pnjlim_engages() {
-    // Given: a JFET (d=0, g=1, s=2) and two previous-iterate references
-    let jfet = create_test_jfet(ChannelType::NChannel);
-    let x = [0.0, 0.9, 0.0];
-    let previous = [0.0, 0.5, 0.0];
-
-    // When: evaluated unlimited (previous == x) and limited (previous 0.5 V)
-    let unlimited = jfet.nonlinear_stamps(&x, UT, &CompanionCoeffs::dc(), &x);
-    let limited = jfet.nonlinear_stamps(&x, UT, &CompanionCoeffs::dc(), &previous);
-
-    // Then: the limited Jacobian differs
-    assert_ne!(unlimited.0.as_slice(), limited.0.as_slice());
 }
 
 /// A JFET with gate=0, drain=1, source=2 and the given options.
@@ -524,19 +217,14 @@ fn test_jfet_capacitances_exact() {
     );
 }
 
-/// [JFET0] AC stamps carry the small-signal block exactly
+/// [JFET0] AC stamps carry the reactive block exactly
 ///
 /// **Given** a JFET with gate=0, drain=1, source=2 and AC parameters
-/// **When** `ac_triples` and `ac_reactive_triples` are evaluated at 1 kHz
-/// **Then** every admittance and transconductance entry is exact
-///
-/// **Mutation coverage**
-/// - `src/models/jfet/jfet0/reactive.rs` - `Jfet0Bundle::push_admittance`,
-///   `Jfet0Bundle::push_transconductance`
-///   (kills the `-` deletions on the off-diagonal entries)
+/// **When** `ac_reactive_triples` is evaluated at 1 kHz
+/// **Then** every susceptance entry is exact
 ///
 /// **Characterization**
-/// - Catches wrong AC admittance signs or blocks; exact arrays.
+/// - Catches wrong AC susceptance entries; exact array positions.
 ///
 /// Tags: [contract,models,numerical]
 #[test]
@@ -551,29 +239,6 @@ fn test_jfet_ac_stamps_exact() {
         c_gate_s: 1e-12,
     };
     jfet.set_ac_mode(params);
-
-    let real = |v: f64| Complex::new(v, 0.0);
-    assert_eq!(
-        jfet.ac_triples().as_slice(),
-        &[
-            (1, 1, real(0.2)),
-            (2, 2, real(0.2)),
-            (1, 2, real(-0.2)),
-            (2, 1, real(-0.2)),
-            (1, 0, real(0.5)),
-            (1, 2, real(-0.5)),
-            (2, 0, real(-0.5)),
-            (2, 2, real(0.5)),
-            (0, 0, real(0.1)),
-            (1, 1, real(0.1)),
-            (0, 1, real(-0.1)),
-            (1, 0, real(-0.1)),
-            (0, 0, real(0.05)),
-            (2, 2, real(0.05)),
-            (0, 2, real(-0.05)),
-            (2, 0, real(-0.05)),
-        ]
-    );
 
     let omega = 2.0 * std::f64::consts::PI * 1e3;
     let reactive = jfet.ac_reactive_triples(1e3);

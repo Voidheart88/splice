@@ -4,11 +4,8 @@
 //! without a time it is the initial value.
 //!
 //! The value is data-taking: the free function below works on the packed
-//! waveform parameters, the device store calls it per source; the
-//! [`VSourceStepBundle`] method delegates to it.
+//! waveform parameters and the device store calls it per source.
 
-use super::VSourceStepBundle;
-use crate::models::Pairs;
 use crate::spot::Numeric;
 
 /// The step source value at `time`: the initial value without a time,
@@ -27,14 +24,4 @@ pub fn step_value(
             initial_value
         }
     })
-}
-
-impl VSourceStepBundle {
-    /// Returns the pairs representing vector b.
-    pub fn pairs(&self, time: Option<&Numeric>) -> Pairs<Numeric, 2> {
-        Pairs::new(&[(
-            self.branch_idx(),
-            step_value(self.initial_value, self.final_value, self.step_time, time),
-        )])
-    }
 }

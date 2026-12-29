@@ -113,42 +113,67 @@ fn test_allocation_counter_detects_allocations() {
 
 /// Element nonlinear stamping does not allocate
 ///
-/// **Given** a MOSFET with all four terminals connected
-/// **When** `get_nonlinear_stamps()` is called repeatedly (after one warm-up)
+/// **Given** an `Elements` store built from a MOSFET bundle with all four
+/// terminals connected, plus reused triplet/pair buffers
+/// **When** `store.mosfets.nonlinear_stamps()` is called repeatedly into
+/// those buffers (after one warm-up)
 /// **Then** no heap allocation happens
 ///
 /// **Mutation coverage**
-/// - `src/models/mosfet/mos0.rs` - `triples_from`, `pairs_from`
+/// - `src/models/mosfet/mos0/nonlinear.rs` - `nonlinear_stamps_for`,
+///   `triples_from`, `pairs_from`
 ///   (kills replacements that reintroduce `Vec` building)
 ///
 /// **Characterization**
 /// - Repeated nonlinear stamping after warm-up must make zero allocations.
+///   The buffers are cleared between calls like the production Newton hot
+///   path does (`Simulator::stamp_nonlinear` clears its scratch buffers
+///   before stamping the families), so the append growth is absorbed by
+///   the warm-up and the measured loop reuses the capacity.
 ///
 /// Tags: [resource,models]
 #[test]
 fn test_element_stamping_does_not_allocate() {
-    use crate::models::{Element, Unit, Variable};
+    use crate::models::{Element, Elements, Unit, Variable};
     use std::sync::Arc;
 
-    // Given: a MOSFET with all terminals connected
+    // Given: a MOSFET with all terminals connected, stamped via the store
     let var = |name: &str, idx: usize| Variable::new(Arc::from(name), Unit::Volt, idx);
-    let element = Element::Mos0(Mos0Bundle::new(
+    let store = Elements::from_elements(&[Element::Mos0(Mos0Bundle::new(
         Arc::from("M1"),
         Some(var("G", 0)),
         Some(var("D", 1)),
         Some(var("S", 2)),
         Some(var("B", 3)),
         None,
-    ));
+    ))]);
     let x = [0.5, 2.0, 0.0, 0.0];
+    let mut triplets = Vec::new();
+    let mut pairs = Vec::new();
 
-    // Warm-up: any internal capacity grows once.
-    element.get_nonlinear_stamps(&x, UT, &CompanionCoeffs::dc(), &x);
+    // Warm-up: the buffers grow to their final capacity once.
+    store.mosfets.nonlinear_stamps(
+        &x,
+        UT,
+        &CompanionCoeffs::dc(),
+        &x,
+        &mut triplets,
+        &mut pairs,
+    );
 
-    // When: stamping repeatedly
+    // When: stamping repeatedly into the same (cleared) buffers
     let stats = measure_allocations(|| {
         (0..REPEATS).for_each(|_| {
-            element.get_nonlinear_stamps(&x, UT, &CompanionCoeffs::dc(), &x);
+            triplets.clear();
+            pairs.clear();
+            store.mosfets.nonlinear_stamps(
+                &x,
+                UT,
+                &CompanionCoeffs::dc(),
+                &x,
+                &mut triplets,
+                &mut pairs,
+            );
         })
     });
 

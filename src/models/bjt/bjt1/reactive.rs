@@ -6,7 +6,6 @@
 //! yet (tracked in `docs/todo.md`).
 
 use super::Bjt1Bundle;
-use crate::models::Triples;
 use crate::models::bjt::BJTACParams;
 use crate::spot::Numeric;
 
@@ -58,10 +57,5 @@ impl Bjt1Bundle {
     /// model.
     pub fn ac_params(&self, v_be: Numeric, v_bc: Numeric, vt: Numeric) -> BJTACParams {
         bjt1_ac_params(&self.value, v_be, v_bc, vt)
-    }
-
-    /// AC small-signal triples of the hybrid-π model.
-    pub fn ac_triples(&self, params: &BJTACParams) -> Triples<Numeric, 16> {
-        crate::models::bjt::hybrid_pi_triples(self.b_idx(), self.c_idx(), self.e_idx(), params)
     }
 }

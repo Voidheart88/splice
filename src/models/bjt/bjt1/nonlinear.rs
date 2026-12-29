@@ -202,7 +202,7 @@ fn build_pairs(
         .build()
 }
 
-/// The data-taking form of [`Bjt1Bundle::nonlinear_stamps`]: the Jacobian
+/// The data-taking form of the BJT1's Newton stamps: the Jacobian
 /// and companion-current stamps from one evaluation, for the given terminal
 /// indices (order: base, collector, emitter) and options. The device store
 /// calls this per BJT. The companion coefficients do not enter: the
@@ -228,66 +228,5 @@ impl Bjt1Bundle {
     #[cfg(test)]
     pub(super) fn evaluate(&self, v_be: Numeric, v_bc: Numeric, vt: Numeric) -> GpEvaluation {
         evaluate(&self.value, v_be, v_bc, vt)
-    }
-
-    /// Returns the Jacobian and companion-current stamps from one evaluation.
-    ///
-    /// This is the Newton hot path: the Gummel-Poon equations are evaluated
-    /// once for both the matrix and the right-hand side. `vt` is the thermal
-    /// voltage `k·T/q`.
-    pub fn nonlinear_stamps(
-        &self,
-        x_vec: &[Numeric],
-        vt: Numeric,
-        _: &CompanionCoeffs,
-        previous: &[Numeric],
-    ) -> (Triples<Numeric, 16>, Pairs<Numeric, 3>) {
-        nonlinear_stamps_for(
-            &self.value,
-            [self.b_idx(), self.c_idx(), self.e_idx()],
-            x_vec,
-            vt,
-            previous,
-        )
-    }
-
-    /// Returns the Newton-Raphson Jacobian stamps (Gummel-Poon).
-    pub fn triples(&self, x_vec: &[Numeric]) -> Triples<Numeric, 16> {
-        if let Some(params) = &self.ac_mode {
-            return self.ac_triples(params);
-        }
-        self.nonlinear_stamps(x_vec, UT, &CompanionCoeffs::dc(), x_vec)
-            .0
-    }
-
-    /// Returns the Newton-Raphson RHS companion currents (Gummel-Poon).
-    pub fn pairs(&self, x_vec: &[Numeric]) -> Pairs<Numeric, 3> {
-        self.nonlinear_stamps(x_vec, UT, &CompanionCoeffs::dc(), x_vec)
-            .1
-    }
-
-    /// Returns the indices for the triples representing matrix A.
-    /// Used for building the Jacobian matrix.
-    pub fn stamp_indices(&self) -> Option<StampIndices<16>> {
-        match (self.b_idx(), self.c_idx(), self.e_idx()) {
-            (Some(b), Some(c), Some(e)) => Some(StampIndices::new(&[
-                (b, b),
-                (b, c),
-                (b, e),
-                (c, b),
-                (c, c),
-                (c, e),
-                (e, b),
-                (e, c),
-                (e, e),
-            ])),
-            (Some(b), Some(c), None) => Some(StampIndices::new(&[(b, b), (b, c), (c, b), (c, c)])),
-            (Some(b), None, Some(e)) => Some(StampIndices::new(&[(b, b), (b, e), (e, b), (e, e)])),
-            (None, Some(c), Some(e)) => Some(StampIndices::new(&[(c, c), (c, e), (e, c), (e, e)])),
-            (Some(b), None, None) => Some(StampIndices::new(&[(b, b)])),
-            (None, Some(c), None) => Some(StampIndices::new(&[(c, c)])),
-            (None, None, Some(e)) => Some(StampIndices::new(&[(e, e)])),
-            (None, None, None) => None,
-        }
     }
 }

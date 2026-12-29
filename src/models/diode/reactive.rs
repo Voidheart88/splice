@@ -124,19 +124,6 @@ impl DiodeBundle {
         self.ac_mode.is_some()
     }
 
-    /// Frequency-independent AC conductance stamp (`G`).
-    pub fn ac_conductance_triples(&self) -> Triples<ComplexNumeric, 4> {
-        use num::Complex;
-
-        self.ac_mode.as_ref().map_or_else(
-            || Triples::new(&[]),
-            |params| {
-                let y = Complex::new(params.g, Numeric::zero());
-                diode_ac_admittance_triplets(self.a_idx(), self.c_idx(), y)
-            },
-        )
-    }
-
     /// Frequency-dependent AC susceptance stamp (`jωC`).
     pub fn ac_susceptance_triples(&self, freq: Numeric) -> Triples<ComplexNumeric, 4> {
         use num::Complex;

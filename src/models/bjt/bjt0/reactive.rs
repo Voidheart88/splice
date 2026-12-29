@@ -143,16 +143,6 @@ impl Bjt0Bundle {
         bjt0_ac_params(&self.value, v_be, v_ce, temp)
     }
 
-    /// Returns AC small-signal triples for hybrid-π model.
-    ///
-    /// The hybrid-π model consists of:
-    /// - Base-emitter conductance `gpi`
-    /// - Output conductance `go` between collector and emitter
-    /// - Voltage-controlled current source `gm * v_be` from collector to emitter
-    pub(super) fn ac_triples(&self, params: &BJTACParams) -> Triples<Numeric, 16> {
-        crate::models::bjt::hybrid_pi_triples(self.b_idx(), self.c_idx(), self.e_idx(), params)
-    }
-
     /// Reactive AC stamps: the junction susceptances `jωC` at the operating
     /// point stored in AC mode.
     pub fn ac_reactive_triples(&self, freq: Numeric) -> Triples<ComplexNumeric, 16> {

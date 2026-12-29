@@ -5,7 +5,7 @@ pub mod serde;
 pub mod spice;
 
 use super::*;
-use crate::sim::integration::{COMPANION_MAX_ORDER, CompanionCoeffs};
+use crate::sim::integration::COMPANION_MAX_ORDER;
 use crate::spot::*;
 use std::sync::Arc;
 
@@ -79,11 +79,6 @@ impl IntegratorBundle {
     /// Returns the index of the output variable.
     pub fn output_idx(&self) -> Option<usize> {
         self.output.as_ref().map(|v| v.idx())
-    }
-
-    /// Input history contribution of the trapezoidal rule.
-    fn trapezoidal_input_term(&self, coeffs: &CompanionCoeffs) -> Numeric {
-        coeffs.trapezoidal_weight() * (coeffs.dt() / NUMERIC_TWO) * self.gain * self.previous_input
     }
 
     /// Updates the previous output/input values for the next time step.

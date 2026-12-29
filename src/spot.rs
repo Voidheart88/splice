@@ -88,7 +88,13 @@ pub const NUMERIC_EPSILON: Numeric = 1e-12;
 #[doc(hidden)]
 pub const DEFAULT_CONDUCTANCE: Numeric = 1e8;
 
-/// The default temperature voltage
+/// The default temperature voltage.
+///
+/// Test convenience: the production stamping paths take `vt` as a parameter
+/// (the simulator derives it from the configured temperature), so `UT` has
+/// no production user and exists only for the test builds that pin stamp
+/// values at a fixed thermal voltage.
+#[cfg(test)]
 pub const UT: Numeric = KB * TEMP / ELE_CHRG;
 
 #[doc(hidden)]

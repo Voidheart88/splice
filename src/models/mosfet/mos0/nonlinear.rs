@@ -593,7 +593,7 @@ fn pairs_from(
     Pairs::new(&entries[..n])
 }
 
-/// The data-taking form of [`Mos0Bundle::nonlinear_stamps`]: the Jacobian
+/// The data-taking form of the MOSFET's Newton stamps: the Jacobian
 /// and companion-current stamps from one evaluation, for the given terminal
 /// indices (order: gate, drain, source, bulk) and options. The device store
 /// calls this per MOSFET.
@@ -630,121 +630,6 @@ impl Mos0Bundle {
         v_bs: Numeric,
     ) -> (Numeric, Numeric, Numeric, Numeric, Numeric) {
         capacitances(&self.options, v_gs, v_gd, v_bd, v_bs)
-    }
-
-    /// Returns a reference to the triples representing matrix A.
-    /// Implements complete MOSFET model with LEVEL switching and capacitance stamping.
-    pub fn triples(&self, x_vec: &[Numeric]) -> Triples<Numeric, MAX_MOS_TRIPLES> {
-        // Check AC mode first
-        if let Some(params) = &self.ac_mode {
-            return self.ac_triples_numeric(params);
-        }
-
-        self.triples_from(&self.evaluate(x_vec), &CompanionCoeffs::dc(), UT)
-    }
-
-    /// Evaluates channel and junction voltages at the solution `x_vec`
-    /// (see the free function).
-    fn evaluate(&self, x_vec: &[Numeric]) -> MosEvaluation {
-        evaluate(
-            &self.options,
-            [self.g_idx(), self.d_idx(), self.s_idx(), self.b_idx()],
-            x_vec,
-        )
-    }
-
-    /// Returns the Jacobian and companion-current stamps from one evaluation.
-    ///
-    /// In AC mode only the small-signal Jacobian is meaningful, so the pairs
-    /// are empty. `vt` is the thermal voltage `k·T/q`.
-    pub fn nonlinear_stamps(
-        &self,
-        x_vec: &[Numeric],
-        vt: Numeric,
-        coeffs: &CompanionCoeffs,
-        previous: &[Numeric],
-    ) -> (
-        Triples<Numeric, MAX_MOS_TRIPLES>,
-        Pairs<Numeric, MAX_MOS_PAIRS>,
-    ) {
-        if let Some(params) = &self.ac_mode {
-            return (self.ac_triples_numeric(params), Pairs::new(&[]));
-        }
-        nonlinear_stamps_for(
-            &self.options,
-            [self.g_idx(), self.d_idx(), self.s_idx(), self.b_idx()],
-            x_vec,
-            vt,
-            coeffs,
-            previous,
-        )
-    }
-
-    /// Builds the Jacobian stamps for an evaluated bias point
-    /// (see the free function).
-    fn triples_from(
-        &self,
-        eval: &MosEvaluation,
-        coeffs: &CompanionCoeffs,
-        vt: Numeric,
-    ) -> Triples<Numeric, MAX_MOS_TRIPLES> {
-        triples_from(
-            &self.options,
-            [self.g_idx(), self.d_idx(), self.s_idx(), self.b_idx()],
-            eval,
-            coeffs,
-            vt,
-        )
-    }
-
-    /// Returns a reference to the triples representing matrix A.
-    ///
-    /// The stamps (channel conductances, transconductances and the
-    /// capacitance companions) always land inside the terminal block
-    /// `{d, g, s, b} × {d, g, s, b}`, independent of which terminals are
-    /// grounded. The declared pattern is therefore the full cross product
-    /// of the present terminals - a structural superset for every
-    /// operating point, AC mode and partial connection.
-    pub fn stamp_indices(&self) -> Option<StampIndices<16>> {
-        let terminals = [self.d_idx(), self.g_idx(), self.s_idx(), self.b_idx()];
-        let present: Vec<usize> = terminals.iter().flatten().copied().collect();
-        if present.is_empty() {
-            return None;
-        }
-
-        let mut indices = Vec::with_capacity(present.len() * present.len());
-        present.iter().for_each(|&row| {
-            present.iter().for_each(|&col| indices.push((row, col)));
-        });
-        Some(StampIndices::new(&indices))
-    }
-
-    /// Returns a reference to the pairs representing vector b.
-    /// Implements complete MOSFET model with:
-    /// - Channel current (LEVEL=1/2/3)
-    /// - Bulk junction diode currents
-    /// - Capacitance companion currents
-    pub fn pairs(&self, x_vec: &[Numeric]) -> Pairs<Numeric, MAX_MOS_PAIRS> {
-        self.pairs_from(&self.evaluate(x_vec), UT, &CompanionCoeffs::dc(), x_vec)
-    }
-
-    /// Builds the companion-current stamps for an evaluated bias point
-    /// (see the free function).
-    fn pairs_from(
-        &self,
-        eval: &MosEvaluation,
-        vt: Numeric,
-        coeffs: &CompanionCoeffs,
-        previous: &[Numeric],
-    ) -> Pairs<Numeric, MAX_MOS_PAIRS> {
-        pairs_from(
-            &self.options,
-            [self.g_idx(), self.d_idx(), self.s_idx(), self.b_idx()],
-            eval,
-            vt,
-            coeffs,
-            previous,
-        )
     }
 }
 

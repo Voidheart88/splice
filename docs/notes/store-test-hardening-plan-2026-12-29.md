@@ -100,5 +100,95 @@ reference `--verify`; ngspice corpus harness. No mutants batches (non-goal).
 - **B4c**: integrator companion row at DC (inert) and BE.
 - **B5**: sine/step/pulse time-variant pairs sampled by hand.
 
-Not yet done: coupled-inductor stamp pin (B4d - complex K matrix; its
-mutants were timeout-detected), B6 push_* entries (folded into Phase D).
+Not done: coupled-inductor stamp pin (B4d - complex K matrix; its mutants
+were timeout-detected). B6 push_* entries folded into Phase D.
+
+### Phase C - AC pins (2026-12-29) - done, suite green
+
+`store_stamps.rs` gained:
+
+- `diode_ac_stamps_pin_the_admittance_at_a_known_bias` - BOTH terminals
+  floating (the equivalence class the vendor deck's grounded cathode never
+  reached - the surviving diode-AC index mutant's home turf). Constant
+  stamp = real g = Is/Vt in the 4-entry pattern; reactive = j*omega*C_d
+  with C_d = total_capacitance at the bias, Vt = k_B*T/q hand-computed.
+- `switch_ac_stamps_pin_the_frozen_conductance` - SW/CSW frozen at the op
+  point: exactly 1/ron when on, 1/roff when off, 4-entry pattern, both
+  states (the triage's "no in-suite SW/CSW AC value verification" gap).
+- `capacitor_and_inductor_ac_reactive_pins` - j*omega*C and -j/(omega*L),
+  purely imaginary, 4-entry pattern.
+- `waveform_ac_pairs_pin_the_ac_excitation` - excited sin/pulse stamp
+  (branch, ac + 0j); unexcited step stamps nothing.
+- `nonlinear_device_ac_stamps_are_nonempty_after_linearization` - MOS/JFET/
+  BJT0 stamp non-empty, terminal-confined, purely-imaginary reactive
+  (guards the `ac_constant_triplets -> ()` mutants the triage flagged;
+  level-dependent small-signal values stay with the vendor decks).
+
+### Phase D - pattern completeness (2026-12-29) - done, green
+
+`every_stamped_position_is_declared_in_the_pattern` - the retired
+bundle-side invariant, store-side: a 21-family parsed deck plus a
+bundle-built store for the grammar-inexpressible families (gain, summer,
+integrator, BJT1, coupled pair); every position the constant + nonlinear
++ time-variant stamp functions emit is declared in `stamp_patterns`.
+
+### Phase E - dispatch retirement (2026-12-29) - done, all gates green
+
+Checkpoint: pins committed as `4e79ea2` (criteria 1-3) before the
+retirement, so the safety net survives the cleanup.
+
+**Scope correction (user confirmed full retirement):** the dead surface is
+larger than the initial "44 methods" estimate. Beyond the cfg(test) Element
+helpers, the cascade pulls in the bundle `ac_triples()` family,
+`pairs_at_time`, bundle `nonlinear_stamps` wrappers, coupled
+`get_time_variant_triples`/`get_ac_triples`, and the Element
+`get_stamp_indices`/`get_cplx_stamp_indices`/`is_nonlinear` - ~70 methods,
+~36 files, ~300 test call sites. Verified: the store calls ZERO bundle
+methods (only free functions like `nonlinear_stamps_for`,
+`capacitor_ac_triples`), and the `splice` name on crates.io is an unrelated
+project, so there are no external lib consumers. User chose "full
+retirement" over strict cfg(test)-only.
+
+Execution split:
+- **Part A (structural)**: Element cfg(test) dispatch + `Stamps` + helper
+  fns from `models/mod.rs` (keep production `name()` + `setup_coupled_inductors`
+  + the `element_dispatch!` macro); `is_vsource_with_name`/`get_vsource_value`
+  from `sim/mod.rs`; delete `dispatch_coverage.rs` + registration; drop the
+  two superseded `regression.rs` wiring tests + the two `op.rs` vsource-helper
+  tests; PORT `allocation.rs`'s zero-alloc test to the store's production
+  stamp path (the guarantee must track what production runs); update the
+  `## The Element Trait` module doc.
+- **Part B (bundle methods)**: remove the dead `triples`/`pairs`/
+  `pairs_at_time`/`ac_triples`/`ac_conductance_triples`/`get_ac_triples`/
+  `get_time_variant_triples`/`get_pairs`/bundle `nonlinear_stamps` methods +
+  their dedicated tests, family by family, compiler-guided. KEEP every
+  free function the store imports, all constructors/getters/value fns, and
+  `store_stamps.rs`/`store.rs`.
+
+Execution (delegated, then finished + gated by the orchestrator):
+- **Production side** (implementer subagent): Part A structural retirement +
+  Part B bundle-method removal across all 25 families. `cargo build` clean.
+  Kept: every store-imported free function, constructors/getters/value fns,
+  `name()`/`setup_coupled_inductors`/`element_dispatch!`. The `StampIndices`
+  type + `terminal_utils::symmetric_conductance_pairs` were deleted (dead
+  cascade); `UT` re-gated `#[cfg(test)]` (test-only now, no prod user).
+- **Test side** (test_engineer + orchestrator): the 26 `**/tests.rs` files +
+  `triples.rs` - removed/trimmed the ~166 dead tests, keeping every
+  kept-functionality test; `allocation.rs`'s zero-alloc test ported to the
+  store path; the two superseded `regression.rs` wiring tests dropped.
+- **Gate fixes** (orchestrator): deleted `benches/models.rs` (it benchmarked
+  retired methods; benches are external to the lib, so they cannot reach the
+  pub(crate) store) + unhooked it from `performance.rs`; store_stamps.rs
+  clippy-nursery cleanups (mul_add / struct_update / useless_vec /
+  deep-indent).
+
+Phase F gates - all green:
+- `just check`: 994 lib tests pass / 0 fail / 11 ignored; clippy
+  `-D warnings -D clippy::nursery` clean; `cargo doc` ok; ci.py total=0.
+- vendor reference `--verify`: 9/9 (op/dc/ac/tran bit-identical to refs).
+- ngspice MOS corpus harness: 8/9 - the single FAIL is the documented
+  pre-existing `mos_common_source_ac.cir` AC deviation (todo.md), not a
+  regression.
+
+No simulation behavior changed: the store (the production stamp path) is
+byte-identical; only the dead AoS dispatch + its oracles were removed.

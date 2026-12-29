@@ -2,7 +2,6 @@
 pub mod serde;
 pub mod spice;
 
-mod constant;
 pub mod reactive;
 
 use super::*;

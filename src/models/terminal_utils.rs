@@ -22,7 +22,7 @@
 use crate::models::pairs::Pairs;
 use crate::models::triples::Triples;
 use crate::spot::Numeric;
-use num::{One, Zero};
+use num::One;
 
 /// The node injection of a current source: `value` leaves node0 and enters
 /// node1 (a source with one node grounded stamps the matching entry).
@@ -246,23 +246,4 @@ pub fn match_three_terminal<T>(
     term3: Option<usize>,
 ) -> ThreeTerminalBuilder<T> {
     ThreeTerminalBuilder::new(term1, term2, term3)
-}
-
-/// Helper to create a symmetric conductance pair for two terminals
-///
-/// Creates the pattern: [(t1, t1, g), (t2, t2, g), (t1, t2, -g), (t2, t1, -g)]
-///
-/// # Arguments
-/// * `t1` - First terminal index
-/// * `t2` - Second terminal index
-/// * `g` - Conductance value
-///
-/// # Returns
-/// Array of 4 triples representing the conductance matrix
-pub fn symmetric_conductance_pairs<N: Copy + Zero + std::ops::Neg<Output = N>>(
-    t1: usize,
-    t2: usize,
-    g: N,
-) -> [(usize, usize, N); 4] {
-    [(t1, t1, g), (t2, t2, g), (t1, t2, -g), (t2, t1, -g)]
 }

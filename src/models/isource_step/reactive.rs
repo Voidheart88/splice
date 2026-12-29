@@ -7,8 +7,6 @@
 //! [`ISourceStepBundle`] methods delegate to it.
 
 use super::ISourceStepBundle;
-use crate::models::Pairs;
-use crate::models::terminal_utils::isource_pairs;
 use crate::spot::Numeric;
 
 /// The step source value at `time`: the initial value before `delay_time`,
@@ -39,12 +37,5 @@ impl ISourceStepBundle {
             self.delay_time,
             Some(&time),
         )
-    }
-
-    /// Returns the pairs representing the current source contributions to the vector b.
-    /// For transient analysis, uses the current value at the given time.
-    pub fn pairs_at_time(&self, time: Option<&Numeric>) -> Pairs<Numeric, 2> {
-        let value = step_current_value(self.initial_value, self.final_value, self.delay_time, time);
-        isource_pairs([self.node0_idx(), self.node1_idx()], value)
     }
 }

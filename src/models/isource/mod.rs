@@ -1,12 +1,10 @@
 /// The Isource Module. As every module this module encapsulates everything regarding this bundle
 /// This includes parsing from various formats as well as the conductance-behaviour.
 ///
-/// The stamps are grouped by contribution in [`constant`] - a current source
-/// has no reactive or nonlinear part.
+/// The MNA stamps live in the `Elements` store (its current-source families
+/// stamp the node pairs); a current source has no reactive or nonlinear part.
 pub mod serde;
 pub mod spice;
-
-mod constant;
 
 use std::sync::Arc;
 

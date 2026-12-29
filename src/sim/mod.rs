@@ -108,8 +108,6 @@ use num::{Complex, Zero};
 use thiserror::Error;
 
 use crate::frontends::FrontendError;
-#[cfg(test)]
-use crate::models::Element;
 use crate::models::NodeRef;
 use crate::prelude::*;
 use crate::sim::integration::CompanionCoeffs;
@@ -872,30 +870,6 @@ impl<SO: Solver> TryFrom<PreparedSimulation> for Simulator<SO> {
             triplet_scratch: std::cell::RefCell::new(Vec::new()),
             pair_scratch: std::cell::RefCell::new(Vec::new()),
         })
-    }
-}
-
-/// Test-only: the store's `vsources.index_of_name` backs the DC sweep's
-/// source lookup; this element-dispatch twin stays a characterization
-/// target until slice 4 deletes the element vector.
-#[cfg(test)]
-fn is_vsource_with_name(element: &Element, srcnam: &Arc<str>) -> bool {
-    if let Element::VSource(vs) = element {
-        vs.name() == *srcnam
-    } else {
-        false
-    }
-}
-
-/// Test-only: the DC sweep's restore reads moved to the store
-/// (`VSourceFamily::value`); this bundle reader stays for its unit test
-/// until the element vector is deleted in slice 4.
-#[cfg(test)]
-const fn get_vsource_value(element: &mut Element) -> Option<Numeric> {
-    if let Element::VSource(vs) = element {
-        Some(vs.value())
-    } else {
-        None
     }
 }
 

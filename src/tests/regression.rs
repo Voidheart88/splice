@@ -7,13 +7,10 @@ use crate::SimulationResults;
 use crate::api::{Schematic, SimOptions, simulate};
 use crate::frontends::create_simulation_from_spice;
 use crate::models::Element;
-use crate::models::Unit;
-use crate::sim::integration::CompanionCoeffs;
 use crate::sim::simulation_result::VariableTable;
 use crate::sim::{PreparedSimulation, Simulator, simulation_result::Sim};
 use crate::solver::FaerSolver;
 use crate::spot::ComplexNumeric;
-use crate::spot::UT;
 
 // ============================================================================
 // CRITICAL: API with constructed elements
@@ -109,43 +106,6 @@ fn test_vsource_constructor_nodes_resolved() {
 // ============================================================================
 // CRITICAL: BJT Not Wired to Simulator
 // ============================================================================
-
-/// [Regression] BJT nonlinear stamping wired
-///
-/// **Given** a BJT element with all terminals connected
-/// **When** get_nonlinear_triples/pairs are called
-/// **Then** they return Some (BJT is wired into simulator)
-///
-/// **Characterization**
-/// - Wiring check: BJT is nonlinear and yields indices, triples and pairs; values unchecked.
-///
-/// Tags: [regression,models]
-#[test]
-fn test_bjt_nonlinear_stamping_wired() {
-    use crate::models::Variable;
-    use crate::models::bjt::{Bjt0Bundle, Bjt0Options};
-    use std::sync::Arc;
-
-    // Given: BJT with base, collector, emitter connected
-    let bjt = Bjt0Bundle::new(
-        Arc::from("Q1"),
-        Some(Variable::new(Arc::from("C"), Unit::Volt, 0)),
-        Some(Variable::new(Arc::from("B"), Unit::Volt, 1)),
-        Some(Variable::new(Arc::from("E"), Unit::Volt, 2)),
-        Some(Bjt0Options::default()),
-        None,
-    );
-
-    let elem = Element::Bjt0(bjt);
-    // Then: BJT is marked nonlinear and returns stamping data
-    assert!(elem.is_nonlinear(), "BJT should be nonlinear");
-    assert!(
-        elem.get_stamp_indices().is_some(),
-        "BJT should expose triple indices"
-    );
-    assert!(elem.get_nonlinear_triples(&[0.0, 0.0, 0.0], UT).is_some());
-    assert!(elem.get_nonlinear_pairs(&[0.0, 0.0, 0.0]).is_some());
-}
 
 /// [Regression] BJT SPICE simulation converges
 ///
@@ -314,63 +274,6 @@ fn ac_node_magnitude(values: &[(usize, ComplexNumeric)], idx: usize) -> f64 {
         .find(|(i, _)| *i == idx)
         .map(|(_, v)| v.norm())
         .expect("node in AC values")
-}
-
-// ============================================================================
-// VSourcePulse wiring (fixed 2026-12-18)
-// ============================================================================
-
-/// [Regression] VSourcePulse is wired through Element
-///
-/// **Given** a configured VSourcePulse element
-/// **When** get_constant_triples and the time-variant pairs are called
-/// **Then** the branch row is stamped and the source value comes from the
-/// time-variant path (`None` time = DC/initial value)
-///
-/// **Characterization**
-/// - Wiring check only: constant triples and time-variant pairs are non-empty.
-///
-/// Tags: [regression,models]
-#[test]
-fn test_vsource_pulse_is_wired_through_element() {
-    use crate::models::Variable;
-    use crate::models::vsource_pulse::VSourcePulseBundle;
-    use std::sync::Arc;
-
-    // Given: configured VSourcePulse
-    let pulse = VSourcePulseBundle::builder(
-        Arc::from("V1"),
-        Variable::new(Arc::from("V1#branch"), Unit::Ampere, 0),
-    )
-    .nodes(
-        Some(Variable::new(Arc::from("0"), Unit::Volt, 1)),
-        Some(Variable::new(Arc::from("out"), Unit::Volt, 2)),
-    )
-    .initial_value(0.0)
-    .pulsed_value(5.0)
-    .delay_time(1e-6)
-    .rise_time(1e-9)
-    .fall_time(1e-9)
-    .pulse_width(1e-6)
-    .period(10e-6)
-    .build();
-
-    let elem = Element::VSourcePulse(pulse);
-
-    // Then: the branch row is part of the constant triples ...
-    let triples = elem
-        .get_constant_triples()
-        .expect("VSourcePulse stamps its branch row");
-    assert!(
-        !triples.as_slice().is_empty(),
-        "branch row triples: {triples:?}"
-    );
-
-    // ... and the source value lives in the time-variant path.
-    let pairs = elem
-        .get_time_variant_pairs(None, &CompanionCoeffs::dc())
-        .expect("VSourcePulse provides its value at the given time");
-    assert!(!pairs.as_slice().is_empty(), "pairs: {pairs:?}");
 }
 
 // ============================================================================

@@ -344,97 +344,18 @@ fn pulse_with_nodes(node0: Option<Variable>, node1: Option<Variable>) -> VSource
     pulse_with_nodes_and_ac(node0, node1, None)
 }
 
-/// [VSourcePulseBundle] Triples for every node configuration
-///
-/// **Given** pulse sources between two nodes, to ground via one node, or floating
-/// **When** triples() is called
-/// **Then** the MNA branch-node incidence entries match the connection
-///
-/// **Mutation coverage**
-/// - `src/models/vsource_pulse/mod.rs` - `VSourcePulseBundle::triples`
-///   (kills match-arm deletions and sign substitutions)
-///
-/// **Characterization**
-/// - Exact MNA incidence entries for two-node, grounded and floating configurations.
-///
-/// Tags: [contract,models]
-#[test]
-fn test_vsource_pulse_triples_all_connections() {
-    // Given: node variables
-    use crate::models::Variable;
-    let n0 = Variable::new("1".into(), Unit::Volt, 0);
-    let n1 = Variable::new("2".into(), Unit::Volt, 1);
-
-    // When/Then: two nodes -> full incidence matrix entries
-    assert_eq!(
-        pulse_with_nodes(Some(n0.clone()), Some(n1.clone())).triples(),
-        Triples::new(&[(3, 0, 1.0), (0, 3, 1.0), (3, 1, -1.0), (1, 3, -1.0)])
-    );
-    // When/Then: node0 only
-    assert_eq!(
-        pulse_with_nodes(Some(n0), None).triples(),
-        Triples::new(&[(3, 0, 1.0), (0, 3, 1.0)])
-    );
-    // When/Then: node1 only
-    assert_eq!(
-        pulse_with_nodes(None, Some(n1)).triples(),
-        Triples::new(&[(3, 1, 1.0), (1, 3, 1.0)])
-    );
-    // When/Then: floating source stamps nothing
-    assert_eq!(pulse_with_nodes(None, None).triples(), Triples::new(&[]));
-}
-
-/// [VSourcePulseBundle] Triple indices for every node configuration
-///
-/// **Given** pulse sources between two nodes, to ground via one node, or floating
-/// **When** stamp_indices() is called
-/// **Then** the indices cover exactly the positions stamped by triples()
-///       (off-diagonal branch/node incidence pairs), or None when floating
-///
-/// **Mutation coverage**
-/// - `src/models/vsource_pulse/mod.rs` - `VSourcePulseBundle::stamp_indices`
-///   (kills match-arm deletions)
-///
-/// **Characterization**
-/// - Stamp indices match the triples positions; floating yields None.
-///
-/// Tags: [contract,models]
-#[test]
-fn test_vsource_pulse_stamp_indices_all_connections() {
-    // Given: node variables
-    let n0 = Variable::new("1".into(), Unit::Volt, 0);
-    let n1 = Variable::new("2".into(), Unit::Volt, 1);
-
-    // When/Then: each connection shape mirrors triples() positions
-    assert_eq!(
-        pulse_with_nodes(Some(n0.clone()), Some(n1.clone())).stamp_indices(),
-        Some(StampIndices::new(&[(3, 0), (0, 3), (3, 1), (1, 3)]))
-    );
-    assert_eq!(
-        pulse_with_nodes(Some(n0), None).stamp_indices(),
-        Some(StampIndices::new(&[(3, 0), (0, 3)]))
-    );
-    assert_eq!(
-        pulse_with_nodes(None, Some(n1)).stamp_indices(),
-        Some(StampIndices::new(&[(3, 1), (1, 3)]))
-    );
-    assert_eq!(pulse_with_nodes(None, None).stamp_indices(), None);
-}
-
-/// [VSourcePulseBundle] AC triples and pairs
+/// [VSourcePulseBundle] AC pairs
 ///
 /// **Given** pulse sources with and without an AC value
-/// **When** ac_triples() and ac_pairs() are called
-/// **Then** the complex incidence entries and AC pair are correct
+/// **When** ac_pairs() is called
+/// **Then** the AC pair is correct: the branch entry exists only with an AC value
 ///
 /// **Mutation coverage**
-/// - `src/models/vsource_pulse/mod.rs` - `VSourcePulseBundle::ac_triples`
-///   (kills match-arm deletions and sign substitutions)
 /// - `src/models/vsource_pulse/mod.rs` - `VSourcePulseBundle::ac_pairs`
 ///   (kills empty-pair and value substitutions)
 ///
 /// **Characterization**
-/// - Exact complex incidence entries and the AC branch pair, empty without AC.
+/// - The AC branch pair, empty without AC.
 ///
 /// Tags: [contract,models,numerical]
 #[test]
@@ -444,20 +365,6 @@ fn test_vsource_pulse_ac_stamps() {
     let n1 = Variable::new("2".into(), Unit::Volt, 1);
     let with_ac = pulse_with_nodes_and_ac(Some(n0.clone()), Some(n1.clone()), Some(2.5));
     let without_ac = pulse_with_nodes_and_ac(Some(n0), Some(n1), None);
-
-    // When/Then: AC triples are the complex incidence entries
-    let one = ComplexNumeric { re: 1.0, im: 0.0 };
-    let minus_one = ComplexNumeric { re: -1.0, im: 0.0 };
-    assert_eq!(
-        with_ac.ac_triples(),
-        Triples::new(&[
-            (3, 0, one),
-            (0, 3, one),
-            (3, 1, minus_one),
-            (1, 3, minus_one)
-        ])
-    );
-    assert_eq!(pulse_with_nodes(None, None).ac_triples(), Triples::new(&[]));
 
     // When/Then: AC pairs contain the branch entry only when an AC value exists
     assert_eq!(
@@ -660,29 +567,6 @@ fn test_vsource_pulse_zero_period_is_single_pulse() {
 
     // When/Then: inside the pulse -> pulsed value
     assert_eq!(pulse.voltage_at_time(2.0), 6.0);
-}
-
-/// [VSourcePulseBundle] pairs() contains the branch value
-///
-/// **Given** a pulse source with branch index 3 and initial value 2
-/// **When** pairs(None) is called
-/// **Then** one pair (3, 2.0) is returned
-///
-/// **Mutation coverage**
-/// - `src/models/vsource_pulse/mod.rs` - `VSourcePulseBundle::pairs`
-///   (kills replacement with default/empty pairs)
-///
-/// **Characterization**
-/// - Exact branch RHS pair (branch index, initial value).
-///
-/// Tags: [contract,models]
-#[test]
-fn test_vsource_pulse_pairs() {
-    // Given: branch index 3, initial value 2
-    let pulse = pulse_with_nodes(None, None);
-
-    // When/Then: the branch pair carries the initial value
-    assert_eq!(pulse.pairs(None), Pairs::new(&[(3, 2.0)]));
 }
 
 /// [VSourcePulseBundle] Zero fall time at the pulse end boundary

@@ -18,7 +18,6 @@ use crate::models::Variable;
 use crate::models::bjt::bjt0::Bjt0Bundle;
 use crate::models::bjt::bjt1::Bjt1Bundle;
 use crate::models::capacitor::CapacitorBundle;
-use crate::models::coupled_inductors::CoupledInductorsBundle;
 use crate::models::controlled_sources::CCCSBundle;
 use crate::models::controlled_sources::CCCSOptions;
 use crate::models::controlled_sources::CCVSBundle;
@@ -27,6 +26,7 @@ use crate::models::controlled_sources::VCCSBundle;
 use crate::models::controlled_sources::VCCSOptions;
 use crate::models::controlled_sources::VCVSBundle;
 use crate::models::controlled_sources::VCVSOptions;
+use crate::models::coupled_inductors::CoupledInductorsBundle;
 use crate::models::diode::DiodeBundle;
 use crate::models::diode::DiodeOptions;
 use crate::models::gain::GainBundle;
@@ -217,8 +217,7 @@ fn guess_contribution_pins_the_initial_guess_values() {
     let mut acc = vec![0.0; 1];
     store.diodes.guess_contribution(&mut acc);
     assert_eq!(
-        acc[0],
-        DIO_GUESS,
+        acc[0], DIO_GUESS,
         "grounded-cathode diode takes the full guess"
     );
 
@@ -310,12 +309,7 @@ fn resistor_constant_triplets_pin_the_mna_conductance_stamp() {
             None,
             2000.0,
         )),
-        Element::Resistor(ResistorBundle::new(
-            Arc::from("R3"),
-            None,
-            None,
-            3000.0,
-        )),
+        Element::Resistor(ResistorBundle::new(Arc::from("R3"), None, None, 3000.0)),
     ];
     let store = Elements::from_elements(&elements);
     let mut triplets = Vec::new();
@@ -383,9 +377,11 @@ fn capacitor_and_inductor_time_variant_pins_at_dc_and_backward_euler() {
 
     let mut ind_dc_triplets = Vec::new();
     let mut ind_dc_pairs = Vec::new();
-    store
-        .inductors
-        .time_variant_stamps(&CompanionCoeffs::dc(), &mut ind_dc_triplets, &mut ind_dc_pairs);
+    store.inductors.time_variant_stamps(
+        &CompanionCoeffs::dc(),
+        &mut ind_dc_triplets,
+        &mut ind_dc_pairs,
+    );
     let short = 1e8;
     assert_eq!(
         ind_dc_triplets,
@@ -483,7 +479,11 @@ fn vsource_and_isource_stamps_pin_the_source_rows() {
 
     let mut pairs = Vec::new();
     store.vsources.constant_pairs(&mut pairs);
-    assert_eq!(pairs, vec![(5, 5.0), (6, 2.0)], "the values ride the branch rows");
+    assert_eq!(
+        pairs,
+        vec![(5, 5.0), (6, 2.0)],
+        "the values ride the branch rows"
+    );
 
     let mut i_pairs = Vec::new();
     store.isources.constant_pairs(&mut i_pairs);
@@ -527,7 +527,11 @@ fn gain_and_summer_stamps_pin_the_control_block_rows() {
 
     let mut gain_triplets = Vec::new();
     store.gains.constant_triplets(&mut gain_triplets);
-    assert_eq!(gain_triplets, vec![(1, 0, -2.5)], "out = gain*in as one entry");
+    assert_eq!(
+        gain_triplets,
+        vec![(1, 0, -2.5)],
+        "out = gain*in as one entry"
+    );
 
     let mut summer_triplets = Vec::new();
     store.summers.constant_triplets(&mut summer_triplets);
@@ -596,26 +600,30 @@ fn diode_nonlinear_stamps_pin_the_jacobian_at_a_known_bias() {
     let current = is;
     let approx = |actual: Numeric, expected: Numeric| {
         assert!(
-            (actual - expected).abs() <= 1e-9 * expected.abs() + 1e-24,
+            (actual - expected).abs() <= 1e-9f64.mul_add(expected.abs(), 1e-24),
             "expected {expected}, got {actual}"
         );
     };
     assert_eq!(triplets.len(), 4, "the 4-entry conductance pattern");
-    let positions: Vec<(usize, usize)> =
-        triplets.iter().map(|&(r, c, _)| (r, c)).collect();
+    let positions: Vec<(usize, usize)> = triplets.iter().map(|&(r, c, _)| (r, c)).collect();
     assert_eq!(
         positions,
         vec![(0, 0), (1, 1), (0, 1), (1, 0)],
         "diagonals first, then the couplings"
     );
-    let signs: Vec<Numeric> = triplets.iter().map(|&(_, _, v)| if v > 0.0 { 1.0 } else { -1.0 }).collect();
-    assert_eq!(signs, vec![1.0, 1.0, -1.0, -1.0], "+G on the diagonals, -G on the couplings");
-    triplets
+    let signs: Vec<Numeric> = triplets
         .iter()
-        .for_each(|&(_, _, v)| approx(v.abs(), g));
+        .map(|&(_, _, v)| if v > 0.0 { 1.0 } else { -1.0 })
+        .collect();
+    assert_eq!(
+        signs,
+        vec![1.0, 1.0, -1.0, -1.0],
+        "+G on the diagonals, -G on the couplings"
+    );
+    triplets.iter().for_each(|&(_, _, v)| approx(v.abs(), g));
 
     // Norton companion: ca = g*V - I = Is*ln2 - Is on the anode.
-    let ca = g * v_bias - current;
+    let ca = f64::mul_add(g, v_bias, -current);
     assert_eq!(pairs.len(), 2);
     assert_eq!(pairs[0].0, 0, "the anode carries ca");
     assert_eq!(pairs[1].0, 1, "the cathode carries -ca");
@@ -641,22 +649,12 @@ fn diode_nonlinear_stamps_pin_the_jacobian_at_a_known_bias() {
 /// Tags: [contract,models]
 #[test]
 fn controlled_source_stamps_pin_the_egfh_rows() {
-    let vcvs_options = VCVSOptions {
-        gain: 2.5,
-        ..Default::default()
-    };
+    let vcvs_options = VCVSOptions { gain: 2.5 };
     let vccs_options = VCCSOptions {
         transconductance: 1e-3,
-        ..Default::default()
     };
-    let cccs_options = CCCSOptions {
-        gain: 10.0,
-        ..Default::default()
-    };
-    let ccvs_options = CCVSOptions {
-        gain: 100.0,
-        ..Default::default()
-    };
+    let cccs_options = CCCSOptions { gain: 10.0 };
+    let ccvs_options = CCVSOptions { gain: 100.0 };
     let elements = [
         Element::VCVS(VCVSBundle::new(
             Arc::from("E1"),
@@ -788,17 +786,23 @@ fn switch_stamps_pin_the_conductance_at_both_states() {
     let x_on = vec![0.0, 0.0, 2.0, 0.0, 0.0, 0.01];
     let mut sw_triplets = Vec::new();
     let mut sw_pairs = Vec::new();
-    store.sws.nonlinear_stamps(&x_on, &mut sw_triplets, &mut sw_pairs);
+    store
+        .sws
+        .nonlinear_stamps(&x_on, &mut sw_triplets, &mut sw_pairs);
     assert_eq!(
         sw_triplets,
         vec![(0, 0, 0.01), (0, 1, -0.01), (1, 0, -0.01), (1, 1, 0.01)],
         "the on switch stamps 1/ron"
     );
-    sw_pairs.iter().for_each(|&(_, v)| assert_eq!(v, 0.0, "a switch is a pure conductance"));
+    sw_pairs
+        .iter()
+        .for_each(|&(_, v)| assert_eq!(v, 0.0, "a switch is a pure conductance"));
 
     let mut csw_triplets = Vec::new();
     let mut csw_pairs = Vec::new();
-    store.csws.nonlinear_stamps(&x_on, &mut csw_triplets, &mut csw_pairs);
+    store
+        .csws
+        .nonlinear_stamps(&x_on, &mut csw_triplets, &mut csw_pairs);
     assert_eq!(
         csw_triplets,
         vec![(0, 0, 0.02), (0, 1, -0.02), (1, 0, -0.02), (1, 1, 0.02)],
@@ -808,7 +812,9 @@ fn switch_stamps_pin_the_conductance_at_both_states() {
     // OFF: control voltage 0.5V < vt; control current 0.1mA < threshold.
     let x_off = vec![0.0, 0.0, 0.5, 0.0, 0.0, 1e-4];
     let mut sw_off = Vec::new();
-    store.sws.nonlinear_stamps(&x_off, &mut sw_off, &mut Vec::new());
+    store
+        .sws
+        .nonlinear_stamps(&x_off, &mut sw_off, &mut Vec::new());
     assert_eq!(
         sw_off,
         vec![(0, 0, 1e-6), (0, 1, -1e-6), (1, 0, -1e-6), (1, 1, 1e-6)],
@@ -816,7 +822,9 @@ fn switch_stamps_pin_the_conductance_at_both_states() {
     );
 
     let mut csw_off = Vec::new();
-    store.csws.nonlinear_stamps(&x_off, &mut csw_off, &mut Vec::new());
+    store
+        .csws
+        .nonlinear_stamps(&x_off, &mut csw_off, &mut Vec::new());
     assert_eq!(
         csw_off,
         vec![(0, 0, 1e-6), (0, 1, -1e-6), (1, 0, -1e-6), (1, 1, 1e-6)],
@@ -930,16 +938,30 @@ fn waveform_source_time_variant_pairs_pin_the_sampled_values() {
     store.vsource_sins.time_variant_pairs(None, &mut pairs);
     assert_eq!(pairs, vec![(5, 1.0)], "the sine samples its DC offset");
     let mut step_pairs = Vec::new();
-    store.vsource_steps.time_variant_pairs(None, &mut step_pairs);
-    assert_eq!(step_pairs, vec![(6, 0.0)], "the step samples its initial value");
+    store
+        .vsource_steps
+        .time_variant_pairs(None, &mut step_pairs);
+    assert_eq!(
+        step_pairs,
+        vec![(6, 0.0)],
+        "the step samples its initial value"
+    );
     let mut pulse_pairs = Vec::new();
-    store.vsource_pulses.time_variant_pairs(None, &mut pulse_pairs);
-    assert_eq!(pulse_pairs, vec![(7, 0.0)], "the pulse samples its initial value");
+    store
+        .vsource_pulses
+        .time_variant_pairs(None, &mut pulse_pairs);
+    assert_eq!(
+        pulse_pairs,
+        vec![(7, 0.0)],
+        "the pulse samples its initial value"
+    );
 
     // Sine at t = 0.25 s: sin(2*pi*1*0.25) = sin(pi/2) = 1 -> 2*1 + 1 = 3.
     let t = 0.25;
     let mut sin_pairs = Vec::new();
-    store.vsource_sins.time_variant_pairs(Some(&t), &mut sin_pairs);
+    store
+        .vsource_sins
+        .time_variant_pairs(Some(&t), &mut sin_pairs);
     assert_eq!(sin_pairs.len(), 1);
     assert!(
         (sin_pairs[0].1 - 3.0).abs() < 1e-9,
@@ -950,11 +972,15 @@ fn waveform_source_time_variant_pairs_pin_the_sampled_values() {
     // Step across the transition: before -> initial, at/after -> final.
     let before = 0.5e-3;
     let mut step_before = Vec::new();
-    store.vsource_steps.time_variant_pairs(Some(&before), &mut step_before);
+    store
+        .vsource_steps
+        .time_variant_pairs(Some(&before), &mut step_before);
     assert_eq!(step_before, vec![(6, 0.0)]);
     let after = 2e-3;
     let mut step_after = Vec::new();
-    store.vsource_steps.time_variant_pairs(Some(&after), &mut step_after);
+    store
+        .vsource_steps
+        .time_variant_pairs(Some(&after), &mut step_after);
     assert_eq!(step_after, vec![(6, 5.0)]);
 
     // Pulse: before the delay -> initial; on the flat top -> pulsed;
@@ -1032,15 +1058,17 @@ fn diode_ac_stamps_pin_the_admittance_at_a_known_bias() {
     let mut constant = Vec::new();
     store.diodes.ac_constant_triplets(&mut constant);
     let g = is / vt;
-    assert_eq!(constant.len(), 4, "the floating diode stamps all four positions");
-    let positions: Vec<(usize, usize)> =
-        constant.iter().map(|&(r, c, _)| (r, c)).collect();
+    assert_eq!(
+        constant.len(),
+        4,
+        "the floating diode stamps all four positions"
+    );
+    let positions: Vec<(usize, usize)> = constant.iter().map(|&(r, c, _)| (r, c)).collect();
     assert_eq!(positions, vec![(0, 0), (1, 1), (0, 1), (1, 0)]);
     constant.iter().for_each(|&(r, c, y)| {
         let expected = if r == c { g } else { -g };
         assert!(
-            (y.re - expected).abs() < 1e-9 * expected.abs() + 1e-24
-                && y.im.abs() < 1e-24,
+            (y.re - expected).abs() < 1e-9f64.mul_add(expected.abs(), 1e-24) && y.im.abs() < 1e-24,
             "at ({r}, {c}): expected real {expected}, got {y:?}"
         );
     });
@@ -1055,7 +1083,7 @@ fn diode_ac_stamps_pin_the_admittance_at_a_known_bias() {
     reactive.iter().for_each(|&(r, c, y)| {
         let expected = if r == c { omega_c } else { -omega_c };
         assert!(
-            y.re.abs() < 1e-24 && (y.im - expected).abs() < 1e-9 * expected.abs() + 1e-24,
+            y.re.abs() < 1e-24 && (y.im - expected).abs() < 1e-9f64.mul_add(expected.abs(), 1e-24),
             "at ({r}, {c}): expected imaginary {expected}, got {y:?}"
         );
     });
@@ -1272,7 +1300,10 @@ fn waveform_ac_pairs_pin_the_ac_excitation() {
 
     let mut step_pairs = Vec::new();
     store.vsource_steps.ac_pairs(&mut step_pairs);
-    assert!(step_pairs.is_empty(), "a source without AC excitation stamps nothing");
+    assert!(
+        step_pairs.is_empty(),
+        "a source without AC excitation stamps nothing"
+    );
 
     let mut pulse_pairs = Vec::new();
     store.vsource_pulses.ac_pairs(&mut pulse_pairs);
@@ -1349,38 +1380,45 @@ fn nonlinear_device_ac_stamps_are_nonempty_after_linearization() {
         ("bjt0", bjt, vec![0.7, 5.0, 0.0], 3),
     ];
 
-    checks.into_iter().for_each(|(family, device, biases, terminals)| {
-        let mut store = Elements::from_elements(&[device, far_resistor()]);
-        let mut op_voltages = vec![0.0; 11];
-        biases.iter().enumerate().for_each(|(idx, &v)| op_voltages[idx] = v);
-        store.extract_ac_modes(&op_voltages, &[], 300.0);
+    checks
+        .into_iter()
+        .for_each(|(family, device, biases, terminals)| {
+            let mut store = Elements::from_elements(&[device, far_resistor()]);
+            let mut op_voltages = vec![0.0; 11];
+            biases
+                .iter()
+                .enumerate()
+                .for_each(|(idx, &v)| op_voltages[idx] = v);
+            store.extract_ac_modes(&op_voltages, &[], 300.0);
 
-        let terminal_set: std::collections::HashSet<usize> =
-            (0..terminals).collect();
+            let terminal_set: std::collections::HashSet<usize> = (0..terminals).collect();
 
-        let mut constant = Vec::new();
-        store_ac_constant(family, &store, &mut constant);
-        assert!(
-            !constant.is_empty(),
-            "the {family} must stamp a non-empty AC admittance when linearized"
-        );
-        constant.iter().for_each(|&(r, c, _)| {
+            let mut constant = Vec::new();
+            store_ac_constant(family, &store, &mut constant);
             assert!(
-                terminal_set.contains(&r) && terminal_set.contains(&c),
-                "the {family} AC stamp at ({r}, {c}) references a non-terminal variable"
+                !constant.is_empty(),
+                "the {family} must stamp a non-empty AC admittance when linearized"
+            );
+            let strayer = constant
+                .iter()
+                .find(|&&(r, c, _)| !terminal_set.contains(&r) || !terminal_set.contains(&c));
+            assert!(
+                strayer.is_none(),
+                "the {family} AC stamp references a non-terminal variable: {strayer:?}"
+            );
+
+            let mut reactive = Vec::new();
+            store_ac_reactive(family, &store, 1000.0, &mut reactive);
+            assert!(
+                !reactive.is_empty(),
+                "the {family} must stamp a non-empty AC susceptance"
+            );
+            let real_part = reactive.iter().find(|&(_, _, y)| y.re.abs() >= 1e-24);
+            assert!(
+                real_part.is_none(),
+                "the {family} AC susceptance must be imaginary, got {real_part:?}"
             );
         });
-
-        let mut reactive = Vec::new();
-        store_ac_reactive(family, &store, 1000.0, &mut reactive);
-        assert!(
-            !reactive.is_empty(),
-            "the {family} must stamp a non-empty AC susceptance"
-        );
-        reactive.iter().for_each(|&(_, _, y)| {
-            assert!(y.re.abs() < 1e-24, "the {family} AC susceptance must be imaginary, got {y:?}");
-        });
-    });
 }
 
 /// Dispatches the per-family AC emitters for the sanity pin above.
@@ -1452,42 +1490,68 @@ fn every_stamped_position_is_declared_in_the_pattern() {
     actual.extend(positions_of(&buf_triplets));
     buf_triplets.clear();
 
-    store.diodes.nonlinear_stamps(&x_vec, vt, &be, &previous, &mut buf_triplets, &mut buf_pairs);
+    store.diodes.nonlinear_stamps(
+        &x_vec,
+        vt,
+        &be,
+        &previous,
+        &mut buf_triplets,
+        &mut buf_pairs,
+    );
     actual.extend(positions_of(&buf_triplets));
     buf_triplets.clear();
     buf_pairs.clear();
 
-    store.mosfets.nonlinear_stamps(&x_vec, vt, &be, &previous, &mut buf_triplets, &mut buf_pairs);
+    store.mosfets.nonlinear_stamps(
+        &x_vec,
+        vt,
+        &be,
+        &previous,
+        &mut buf_triplets,
+        &mut buf_pairs,
+    );
     actual.extend(positions_of(&buf_triplets));
     buf_triplets.clear();
     buf_pairs.clear();
 
-    store.bjt0s.nonlinear_stamps(&x_vec, vt, &previous, &mut buf_triplets, &mut buf_pairs);
+    store
+        .bjt0s
+        .nonlinear_stamps(&x_vec, vt, &previous, &mut buf_triplets, &mut buf_pairs);
     actual.extend(positions_of(&buf_triplets));
     buf_triplets.clear();
     buf_pairs.clear();
 
-    store.jfets.nonlinear_stamps(&x_vec, vt, &previous, &mut buf_triplets, &mut buf_pairs);
+    store
+        .jfets
+        .nonlinear_stamps(&x_vec, vt, &previous, &mut buf_triplets, &mut buf_pairs);
     actual.extend(positions_of(&buf_triplets));
     buf_triplets.clear();
     buf_pairs.clear();
 
-    store.sws.nonlinear_stamps(&x_vec, &mut buf_triplets, &mut buf_pairs);
+    store
+        .sws
+        .nonlinear_stamps(&x_vec, &mut buf_triplets, &mut buf_pairs);
     actual.extend(positions_of(&buf_triplets));
     buf_triplets.clear();
     buf_pairs.clear();
 
-    store.csws.nonlinear_stamps(&x_vec, &mut buf_triplets, &mut buf_pairs);
+    store
+        .csws
+        .nonlinear_stamps(&x_vec, &mut buf_triplets, &mut buf_pairs);
     actual.extend(positions_of(&buf_triplets));
     buf_triplets.clear();
     buf_pairs.clear();
 
-    store.capacitors.time_variant_stamps(&be, &mut buf_triplets, &mut buf_pairs);
+    store
+        .capacitors
+        .time_variant_stamps(&be, &mut buf_triplets, &mut buf_pairs);
     actual.extend(positions_of(&buf_triplets));
     buf_triplets.clear();
     buf_pairs.clear();
 
-    store.inductors.time_variant_stamps(&be, &mut buf_triplets, &mut buf_pairs);
+    store
+        .inductors
+        .time_variant_stamps(&be, &mut buf_triplets, &mut buf_pairs);
     actual.extend(positions_of(&buf_triplets));
     buf_triplets.clear();
     buf_pairs.clear();
@@ -1589,7 +1653,9 @@ fn every_stamped_position_is_declared_in_the_pattern() {
     t2.clear();
     p2.clear();
 
-    store2.coupled_inductors.time_variant_stamps(&be, &mut t2, &mut p2);
+    store2
+        .coupled_inductors
+        .time_variant_stamps(&be, &mut t2, &mut p2);
     actual2.extend(positions_of(&t2));
     t2.clear();
     p2.clear();
@@ -1606,7 +1672,9 @@ fn every_stamped_position_is_declared_in_the_pattern() {
     actual2.extend(positions_of(&t2));
     t2.clear();
 
-    store2.bjt1s.nonlinear_stamps(&vec![0.0; 11], vt, &vec![0.0; 11], &mut t2, &mut p2);
+    store2
+        .bjt1s
+        .nonlinear_stamps(&[0.0; 11], vt, &[0.0; 11], &mut t2, &mut p2);
     actual2.extend(positions_of(&t2));
 
     assert!(

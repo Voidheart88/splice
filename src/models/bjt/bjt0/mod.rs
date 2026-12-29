@@ -348,49 +348,6 @@ impl Bjt0Bundle {
     pub fn e_idx(&self) -> Option<usize> {
         self.emitter.as_ref().map(|v| v.idx())
     }
-
-    /// Returns the indices for the triples representing matrix A.
-    /// Used for building the Jacobian matrix.
-    pub fn stamp_indices(&self) -> Option<StampIndices<12>> {
-        let b_idx = self.b_idx();
-        let c_idx = self.c_idx();
-        let e_idx = self.e_idx();
-
-        match (b_idx, c_idx, e_idx) {
-            // All three terminals connected - full BJT model
-            (Some(b), Some(c), Some(e)) => Some(StampIndices::new(&[
-                (b, b),
-                (e, e),
-                (b, e),
-                (e, b), // BE diode
-                (b, b),
-                (c, c),
-                (b, c),
-                (c, b), // BC diode
-                (c, b),
-                (b, c), // Transistor action
-                (c, e),
-                (e, c), // CE path
-            ])),
-
-            // Base and Collector connected, Emitter grounded
-            (Some(b), Some(c), None) => Some(StampIndices::new(&[(b, b), (c, c), (b, c), (c, b)])),
-
-            // Base and Emitter connected, Collector grounded
-            (Some(b), None, Some(e)) => Some(StampIndices::new(&[(b, b), (e, e), (b, e), (e, b)])),
-
-            // Collector and Emitter connected, Base grounded
-            (None, Some(c), Some(e)) => Some(StampIndices::new(&[(c, c), (e, e)])),
-
-            // Only one terminal connected
-            (Some(b), None, None) => Some(StampIndices::new(&[(b, b)])),
-            (None, Some(c), None) => Some(StampIndices::new(&[(c, c)])),
-            (None, None, Some(e)) => Some(StampIndices::new(&[(e, e)])),
-
-            // No terminals connected
-            (None, None, None) => None,
-        }
-    }
 }
 
 /// Resolves model parameters from the registry (free function).

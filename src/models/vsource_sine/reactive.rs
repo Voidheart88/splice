@@ -4,11 +4,8 @@
 //! without a time it is the DC offset.
 //!
 //! The value is data-taking: the free function below works on the packed
-//! waveform parameters, the device store calls it per source; the
-//! [`VSourceSinBundle`] method delegates to it.
+//! waveform parameters and the device store calls it per source.
 
-use super::VSourceSinBundle;
-use crate::models::Pairs;
 use crate::spot::{NUMERIC_PI, Numeric};
 
 /// The sinusoidal source value at `time`: the DC offset without a time,
@@ -27,20 +24,4 @@ pub fn sine_value(
         let phase_angle = angular_freq.mul_add(*t, phase);
         amplitude.mul_add(phase_angle.sin(), dc_offset)
     })
-}
-
-impl VSourceSinBundle {
-    /// Returns the pairs representing vector b.
-    pub fn pairs(&self, time: Option<&Numeric>) -> Pairs<Numeric, 2> {
-        Pairs::new(&[(
-            self.branch_idx(),
-            sine_value(
-                self.dc_offset,
-                self.amplitude,
-                self.frequency,
-                self.phase,
-                time,
-            ),
-        )])
-    }
 }

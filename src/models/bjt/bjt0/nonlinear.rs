@@ -112,7 +112,7 @@ fn pairs_from(
     Pairs::new(&entries)
 }
 
-/// The data-taking form of [`Bjt0Bundle::nonlinear_stamps`]: the Jacobian
+/// The data-taking form of the BJT0's Newton stamps: the Jacobian
 /// and companion-current stamps from one evaluation, for the given terminal
 /// indices (order: base, collector, emitter) and options. The device store
 /// calls this per BJT. The companion coefficients do not enter: BJT0
@@ -129,55 +129,4 @@ pub fn nonlinear_stamps_for(
         triples_from(options, terminals, &eval),
         pairs_from(options, terminals, &eval),
     )
-}
-
-impl Bjt0Bundle {
-    /// Returns the Jacobian and companion-current stamps from one evaluation.
-    ///
-    /// In AC mode only the small-signal Jacobian is meaningful, so the pairs
-    /// are empty. `vt` is the thermal voltage `k·T/q`.
-    pub fn nonlinear_stamps(
-        &self,
-        x_vec: &[Numeric],
-        vt: Numeric,
-        _: &CompanionCoeffs,
-        previous: &[Numeric],
-    ) -> (Triples<Numeric, 16>, Pairs<Numeric, 3>) {
-        if let Some(params) = &self.ac_mode {
-            return (self.ac_triples(params), Pairs::new(&[]));
-        }
-        nonlinear_stamps_for(
-            &self.value,
-            [self.b_idx(), self.c_idx(), self.e_idx()],
-            x_vec,
-            vt,
-            previous,
-        )
-    }
-
-    /// Returns NR Jacobian stamps for Ebers-Moll BJT (supports both NPN and PNP).
-    pub fn triples(&self, x_vec: &[Numeric]) -> Triples<Numeric, 16> {
-        // Check for AC mode first
-        if let Some(params) = &self.ac_mode {
-            return self.ac_triples(params);
-        }
-
-        let terminals = [self.b_idx(), self.c_idx(), self.e_idx()];
-        triples_from(
-            &self.value,
-            terminals,
-            &evaluate(&self.value, terminals, x_vec, x_vec, UT),
-        )
-    }
-
-    /// Returns Newton-Raphson RHS companion current sources for the Ebers-Moll BJT (NPN/PNP).
-    /// Uses Ieq = I(v) - G(v)*v for each nonlinear element.
-    pub fn pairs(&self, x_vec: &[Numeric]) -> Pairs<Numeric, 3> {
-        let terminals = [self.b_idx(), self.c_idx(), self.e_idx()];
-        pairs_from(
-            &self.value,
-            terminals,
-            &evaluate(&self.value, terminals, x_vec, x_vec, UT),
-        )
-    }
 }

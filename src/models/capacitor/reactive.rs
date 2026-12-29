@@ -6,11 +6,10 @@
 //!
 //! The companion stamps are data-taking: the free functions below work on
 //! the terminal indices, the packed value and the per-timestep state
-//! (history, previous current), the device store calls them per capacitor;
-//! the [`CapacitorBundle`] methods delegate to them.
+//! (history, previous current), and the device store calls them per
+//! capacitor.
 
-use super::CapacitorBundle;
-use crate::models::{Pairs, StampIndices, Triples};
+use crate::models::{Pairs, Triples};
 use crate::sim::integration::CompanionCoeffs;
 use crate::spot::{ComplexNumeric, Numeric};
 use num::traits::FloatConst;
@@ -84,50 +83,5 @@ pub fn capacitor_ac_triples(
             (node1_idx, node0_idx, -complex_admittance),
         ]),
         [None, None] => Triples::new(&[]),
-    }
-}
-
-impl CapacitorBundle {
-    /// Returns the triples representing matrix A for the given companion coefficients.
-    ///
-    /// The capacitor becomes a conductance `g = a0·C/Δt` between its nodes
-    /// (or to ground if one node is missing).
-    pub fn triples(&self, coeffs: &CompanionCoeffs) -> Triples<Numeric, 4> {
-        capacitor_triples([self.node0_idx(), self.node1_idx()], self.value, coeffs)
-    }
-
-    /// Returns a reference to the triples representing matrix A.
-    pub fn ac_triples(&self, freq: Numeric) -> Triples<ComplexNumeric, 4> {
-        capacitor_ac_triples([self.node0_idx(), self.node1_idx()], self.value, freq)
-    }
-
-    /// Returns the (row, col) positions the capacitor stamps.
-    pub fn stamp_indices(&self) -> Option<StampIndices<4>> {
-        match (self.node0_idx(), self.node1_idx()) {
-            (None, None) => None,
-            (None, Some(idx_1)) => Some(StampIndices::new(&[(idx_1, idx_1)])),
-            (Some(idx_0), None) => Some(StampIndices::new(&[(idx_0, idx_0)])),
-            (Some(idx_0), Some(idx_1)) => Some(StampIndices::new(&[
-                (idx_0, idx_0),
-                (idx_1, idx_1),
-                (idx_0, idx_1),
-                (idx_1, idx_0),
-            ])),
-        }
-    }
-
-    /// Returns the pairs representing the right-hand side (RHS) for the
-    /// given companion coefficients.
-    ///
-    /// The history current source is stamped with opposite signs on the two
-    /// nodes (single-node capacitors to ground use one entry).
-    pub fn pairs(&self, coeffs: &CompanionCoeffs) -> Pairs<Numeric, 2> {
-        capacitor_pairs(
-            [self.node0_idx(), self.node1_idx()],
-            self.value,
-            &self.voltage_history,
-            self.previous_current,
-            coeffs,
-        )
     }
 }

@@ -37,20 +37,6 @@ pub fn isource_sin_ac_pairs(
 }
 
 impl ISourceSinBundle {
-    /// Returns the pairs representing the current source contributions to the vector b.
-    /// For DC/OP analysis, uses the DC offset value.
-    pub fn pairs(&self) -> Pairs<Numeric, 2> {
-        match (&self.node0, &self.node1) {
-            (None, None) => Pairs::new(&[]),
-            (Some(node0), None) => Pairs::new(&[(node0.idx(), -self.dc_offset)]),
-            (None, Some(node1)) => Pairs::new(&[(node1.idx(), self.dc_offset)]),
-            (Some(node0), Some(node1)) => Pairs::new(&[
-                (node0.idx(), -self.dc_offset),
-                (node1.idx(), self.dc_offset),
-            ]),
-        }
-    }
-
     /// Returns the AC pairs for AC analysis.
     /// Uses the AC value if provided, otherwise uses amplitude with phase.
     pub fn ac_pairs(&self) -> Pairs<ComplexNumeric, 2> {

@@ -1,6 +1,6 @@
 use num::One;
 
-use crate::models::{StampIndices, Triples};
+use crate::models::Triples;
 use crate::spot::*;
 
 /// Test Triples initialization with one element
@@ -287,55 +287,6 @@ fn iterator_size_hint_counts_down() {
     assert_eq!(iter.len(), 0);
 }
 
-/// Test StampIndices accessors
-///
-/// **Given** a StampIndices with two entries
-/// **When** len, is_empty, as_slice, to_vec and data are called
-/// **Then** they expose exactly the valid entries and padded data
-///
-/// **Mutation coverage**
-/// - `src/models/triples.rs` - `StampIndices<N>::to_vec`
-///   (kills `vec![]` and element substitutions)
-///
-/// **Characterization**
-/// - StampIndices accessors expose valid entries and padded data.
-///
-/// Tags: [contract,models]
-#[test]
-fn stamp_indices_exposes_valid_entries() {
-    // Given: two entries
-    let idx: StampIndices<4> = StampIndices::new(&[(1, 2), (3, 4)]);
-
-    // When/Then: accessors expose the valid entries
-    assert_eq!(idx.len(), 2);
-    assert!(!idx.is_empty());
-    assert_eq!(idx.as_slice(), &[(1, 2), (3, 4)]);
-    assert_eq!(idx.to_vec(), vec![(1, 2), (3, 4)]);
-    assert_eq!(idx.data(), [(1, 2), (3, 4), (0, 0), (0, 0)]);
-}
-
-/// Test empty StampIndices
-///
-/// **Given** an empty StampIndices
-/// **When** accessors are called
-/// **Then** it reports empty with no entries
-///
-/// **Characterization**
-/// - Empty StampIndices: len 0, is_empty, empty slice and vec.
-///
-/// Tags: [contract,models,boundary]
-#[test]
-fn stamp_indices_empty() {
-    // Given: an empty StampIndices
-    let idx: StampIndices<2> = StampIndices::new(&[]);
-
-    // When/Then: it is empty
-    assert_eq!(idx.len(), 0);
-    assert!(idx.is_empty());
-    assert_eq!(idx.as_slice(), &[]);
-    assert_eq!(idx.to_vec(), Vec::<(usize, usize)>::new());
-}
-
 /// Test Triples capacity assertion
 ///
 /// **Given** three entries for a capacity-2 Triples
@@ -350,20 +301,4 @@ fn stamp_indices_empty() {
 #[should_panic(expected = "Initial data length exceeds the capacity N")]
 fn triples_new_panics_when_capacity_exceeded() {
     let _: Triples<Numeric, 2> = Triples::new(&[(0, 0, 1.0), (1, 1, 1.0), (2, 2, 1.0)]);
-}
-
-/// Test StampIndices capacity assertion
-///
-/// **Given** three entries for a capacity-2 StampIndices
-/// **When** StampIndices::new() is called
-/// **Then** it panics with the capacity message
-///
-/// **Characterization**
-/// - Capacity overflow panics with the documented message.
-///
-/// Tags: [contract,models,boundary]
-#[test]
-#[should_panic(expected = "Initial data length exceeds the capacity N")]
-fn stamp_indices_new_panics_when_capacity_exceeded() {
-    let _: StampIndices<2> = StampIndices::new(&[(0, 0), (1, 1), (2, 2)]);
 }

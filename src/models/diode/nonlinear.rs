@@ -7,9 +7,9 @@ use super::{DiodeBundle, DiodeOptions, total_capacitance};
 use crate::models::limited_exp;
 use crate::models::pnjlim;
 use crate::models::terminal_utils::match_two_terminal;
-use crate::models::{Pairs, StampIndices, Triples};
+use crate::models::{Pairs, Triples};
 use crate::sim::integration::CompanionCoeffs;
-use crate::spot::{Numeric, UT};
+use crate::spot::Numeric;
 use num::{One, Zero};
 
 /// Symmetric conductance pattern between two terminals.
@@ -73,11 +73,6 @@ fn recombination_conductance(v_diode: Numeric, isr: Numeric, nr: Numeric, vt: Nu
     let exp_arg = v_diode / (nr * vt);
     let exp_v = limited_exp(exp_arg);
     (isr * exp_v) / (nr * vt)
-}
-
-/// Symmetric conductance index pattern between two terminals.
-fn conductance_idx(a: usize, c: usize) -> StampIndices<4> {
-    StampIndices::new(&[(a, a), (c, c), (a, c), (c, a)])
 }
 
 /// Fixed-size stamp accumulator for the Newton hot loop.
@@ -162,63 +157,6 @@ impl StampAccumulator {
 }
 
 impl DiodeBundle {
-    /// Conductance stamps for a given total conductance.
-    fn conductance_stamps(&self, total_cond: Numeric) -> Triples<Numeric, 4> {
-        conductance_stamps(self.a_idx(), self.c_idx(), total_cond)
-    }
-
-    /// Returns the Jacobian and companion-current stamps from one evaluation.
-    ///
-    /// `vt` is the thermal voltage `k·T/q` of the circuit temperature.
-    pub fn nonlinear_stamps(
-        &self,
-        x_vec: &[Numeric],
-        vt: Numeric,
-        coeffs: &CompanionCoeffs,
-        previous: &[Numeric],
-    ) -> (Triples<Numeric, 8>, Pairs<Numeric, 4>) {
-        nonlinear_stamps_for(
-            self.a_idx(),
-            self.c_idx(),
-            &self.value,
-            x_vec,
-            vt,
-            coeffs,
-            previous,
-        )
-    }
-
-    /// Returns a reference to the triples representing matrix A.
-    pub fn triples(&self, x_vec: &[Numeric]) -> Triples<Numeric, 8> {
-        // Check AC mode first
-        if let Some(params) = &self.ac_mode {
-            // AC mode: conductance only (capacitance handled in complex domain)
-            // Note: Capacitive susceptance jωC is added in the AC assembly
-            return Triples::new(self.conductance_stamps(params.g).as_slice());
-        }
-
-        self.nonlinear_stamps(x_vec, UT, &CompanionCoeffs::dc(), x_vec)
-            .0
-    }
-
-    /// Returns the (row, col) positions the diode stamps.
-    pub fn stamp_indices(&self) -> Option<StampIndices<4>> {
-        match_two_terminal(
-            self.a_idx(),
-            self.c_idx(),
-            |a_idx, c_idx| Some(conductance_idx(a_idx, c_idx)),
-            |a_idx| Some(StampIndices::new(&[(a_idx, a_idx)])),
-            |c_idx| Some(StampIndices::new(&[(c_idx, c_idx)])),
-            || None,
-        )
-    }
-
-    /// Returns a reference to the pairs representing vector b.
-    pub fn pairs(&self, x_vec: &[Numeric]) -> Pairs<Numeric, 4> {
-        self.nonlinear_stamps(x_vec, UT, &CompanionCoeffs::dc(), x_vec)
-            .1
-    }
-
     /// Compute small-signal conductance at operating point.
     ///
     /// Small-signal conductance g_d = dI/dV at the operating point.
@@ -331,7 +269,7 @@ fn current_stamps(
     )
 }
 
-/// The data-taking form of [`DiodeBundle::nonlinear_stamps`]: the Jacobian
+/// The data-taking form of the diode's Newton stamps: the Jacobian
 /// and companion-current stamps from one evaluation, for the given terminal
 /// indices and options. The device store calls this per diode.
 pub fn nonlinear_stamps_for(

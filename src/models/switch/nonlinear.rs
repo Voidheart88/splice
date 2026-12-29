@@ -4,18 +4,15 @@
 //! so it depends on the solution and is evaluated per Newton iteration.
 //!
 //! The evaluation is data-taking: the free functions below work on the
-//! terminal indices and the packed [`SwitchOptions`], the device store
-//! calls them per switch; the bundle methods delegate to them. The two
-//! switches share the conductance law and the stamp shapes - Sw reads a
-//! control voltage between two nodes, Csw the branch current of a
-//! controlling voltage source.
+//! terminal indices and the packed [`SwitchOptions`], and the device store
+//! calls them per switch. The two switches share the conductance law and
+//! the stamp shapes - Sw reads a control voltage between two nodes, Csw the
+//! branch current of a controlling voltage source.
 
 use super::{CswBundle, SwBundle, SwitchOptions};
 use crate::models::pairs::Pairs;
 use crate::models::terminal_utils::match_two_terminal;
-use crate::models::triples::StampIndices;
 use crate::models::triples::Triples;
-use crate::sim::integration::CompanionCoeffs;
 use crate::spot::*;
 use num::Zero;
 
@@ -100,7 +97,7 @@ fn control_current(control_branch: Option<usize>, x_vec: &[Numeric]) -> Numeric 
     control_branch.map_or_else(Numeric::zero, |idx| x_vec[idx])
 }
 
-/// The data-taking form of [`SwBundle::nonlinear_stamps`]: the conductance
+/// The data-taking form of the Sw Newton stamps: the conductance
 /// stamps from one evaluation, for the given switch nodes `(node1, node2)`,
 /// control terminals `(ctrl_p, ctrl_n)` and options. The device store
 /// calls this per switch.
@@ -114,7 +111,7 @@ pub fn sw_nonlinear_stamps_for(
     (conductance_triples(nodes, g), zero_pairs(nodes))
 }
 
-/// The data-taking form of [`CswBundle::nonlinear_stamps`]: the
+/// The data-taking form of the Csw Newton stamps: the
 /// conductance stamps from one evaluation, for the given switch nodes
 /// `(node1, node2)`, the controlling voltage source branch and options.
 /// The device store calls this per switch.
@@ -129,55 +126,11 @@ pub fn csw_nonlinear_stamps_for(
 }
 
 impl SwBundle {
-    /// Returns the triple indices for MNA stamping
-    pub fn stamp_indices(&self) -> Option<StampIndices<4>> {
-        let n1 = self.n1_idx()?;
-        let n2 = self.n2_idx()?;
-        Some(StampIndices::new(&[(n1, n1), (n1, n2), (n2, n1), (n2, n2)]))
-    }
-
-    /// Get control voltage from control terminals (see the free function).
-    fn control_voltage(&self, x_vec: &[Numeric]) -> Numeric {
-        control_voltage([self.cp_idx(), self.cn_idx()], x_vec)
-    }
-
     /// Compute switch conductance based on control voltage
     /// Uses smooth transition for Newton-Raphson convergence
     /// (see the free function).
     fn switch_conductance(&self, v_ctrl: Numeric) -> Numeric {
         conductance(&self.options, v_ctrl)
-    }
-
-    /// Compute switch current for Newton-Raphson
-    /// For a voltage-controlled resistor: I_eq = I(V) - G(V)*V = 0
-    /// The nonlinearity is handled via triples (conductance stamping)
-    pub fn pairs(&self) -> Pairs<Numeric, 2> {
-        zero_pairs([self.n1_idx(), self.n2_idx()])
-    }
-
-    /// Compute switch conductances for Newton-Raphson
-    pub fn triples(&self, x_vec: &[Numeric]) -> Triples<Numeric, 4> {
-        let v_ctrl = self.control_voltage(x_vec);
-        let g = self.switch_conductance(v_ctrl);
-        conductance_triples([self.n1_idx(), self.n2_idx()], g)
-    }
-
-    /// Returns the Jacobian and companion-current stamps.
-    ///
-    /// The companion currents of the switch are zero (pure conductance), so
-    /// only the conductance needs the solution.
-    pub fn nonlinear_stamps(
-        &self,
-        x_vec: &[Numeric],
-        _: &CompanionCoeffs,
-        _: &[Numeric],
-    ) -> (Triples<Numeric, 4>, Pairs<Numeric, 2>) {
-        sw_nonlinear_stamps_for(
-            &self.options,
-            [self.n1_idx(), self.n2_idx()],
-            [self.cp_idx(), self.cn_idx()],
-            x_vec,
-        )
     }
 
     /// Small-signal parameter: the conductance at the control voltage `v_ctrl`.
@@ -189,76 +142,14 @@ impl SwBundle {
     pub const fn set_ac_mode(&mut self, conductance: Numeric) {
         self.ac_mode = Some(conductance);
     }
-
-    /// Conductance triples for AC analysis: the OP-frozen conductance.
-    ///
-    /// Without an extracted operating point (direct calls outside the AC
-    /// flow) the zero-control conductance keeps the previous behaviour.
-    pub fn ac_triples(&self) -> Triples<Numeric, 4> {
-        let g = self
-            .ac_mode
-            .unwrap_or_else(|| self.switch_conductance(Numeric::zero()));
-        self.conductance_triples(g)
-    }
-
-    /// Conductance triples for a given conductance value
-    /// (see the free function).
-    fn conductance_triples(&self, g: Numeric) -> Triples<Numeric, 4> {
-        conductance_triples([self.n1_idx(), self.n2_idx()], g)
-    }
 }
 
 impl CswBundle {
-    /// Returns the triple indices for MNA stamping
-    pub fn stamp_indices(&self) -> Option<StampIndices<4>> {
-        let n1 = self.n1_idx()?;
-        let n2 = self.n2_idx()?;
-        Some(StampIndices::new(&[(n1, n1), (n1, n2), (n2, n1), (n2, n2)]))
-    }
-
-    /// Get control current from the controlling voltage source branch
-    /// (see the free function).
-    fn control_current(&self, x_vec: &[Numeric]) -> Numeric {
-        control_current(self.control_branch_idx, x_vec)
-    }
-
     /// Compute switch conductance based on control current
     /// Uses smooth transition for Newton-Raphson convergence
     /// (see the free function).
     fn switch_conductance(&self, i_ctrl: Numeric) -> Numeric {
         conductance(&self.options, i_ctrl)
-    }
-
-    /// Compute switch current for Newton-Raphson
-    /// For a current-controlled resistor: I_eq = I(V) - G(V)*V = 0
-    /// The nonlinearity is handled via triples (conductance stamping)
-    pub fn pairs(&self) -> Pairs<Numeric, 2> {
-        zero_pairs([self.n1_idx(), self.n2_idx()])
-    }
-
-    /// Compute switch conductances for Newton-Raphson
-    pub fn triples(&self, x_vec: &[Numeric]) -> Triples<Numeric, 4> {
-        let i_ctrl = self.control_current(x_vec);
-        let g = self.switch_conductance(i_ctrl);
-        conductance_triples([self.n1_idx(), self.n2_idx()], g)
-    }
-
-    /// Returns the Jacobian and companion-current stamps.
-    ///
-    /// The companion currents of the switch are zero (pure conductance), so
-    /// only the conductance needs the solution.
-    pub fn nonlinear_stamps(
-        &self,
-        x_vec: &[Numeric],
-        _: &CompanionCoeffs,
-        _: &[Numeric],
-    ) -> (Triples<Numeric, 4>, Pairs<Numeric, 2>) {
-        csw_nonlinear_stamps_for(
-            &self.options,
-            [self.n1_idx(), self.n2_idx()],
-            self.control_branch_idx,
-            x_vec,
-        )
     }
 
     /// Small-signal parameter: the conductance at the control current `i_ctrl`.
@@ -269,23 +160,6 @@ impl CswBundle {
     /// Freeze the conductance extracted at the operating point.
     pub const fn set_ac_mode(&mut self, conductance: Numeric) {
         self.ac_mode = Some(conductance);
-    }
-
-    /// Conductance triples for AC analysis: the OP-frozen conductance.
-    ///
-    /// Without an extracted operating point (direct calls outside the AC
-    /// flow) the zero-control conductance keeps the previous behaviour.
-    pub fn ac_triples(&self) -> Triples<Numeric, 4> {
-        let g = self
-            .ac_mode
-            .unwrap_or_else(|| self.switch_conductance(Numeric::zero()));
-        self.conductance_triples(g)
-    }
-
-    /// Conductance triples for a given conductance value
-    /// (see the free function).
-    fn conductance_triples(&self, g: Numeric) -> Triples<Numeric, 4> {
-        conductance_triples([self.n1_idx(), self.n2_idx()], g)
     }
 }
 

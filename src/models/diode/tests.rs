@@ -1,21 +1,19 @@
 use super::*;
 use crate::frontends::spice::ModelType;
-use crate::sim::integration::CompanionCoeffs;
-use crate::sim::options::IntegrationMethodEnum;
 use crate::spot::TEMP_NOMINAL;
 
 /// [DiodeBundle] Create a new diode bundle and verify its properties mutation coverage
 ///
 /// **Given** a diode bundle with name "DiodeBundle1", two nodes, and default options
 /// **When** the diode bundle is created
-/// **Then** the name, triples count, pairs count, and options are correct
+/// **Then** the name and options are correct
 ///
 /// **Mutation coverage**
 /// - `src/models/diode/mod.rs` — `DiodeBundle::new`
 ///   (kills literal substitutions; tests constructor return paths)
 ///
 /// **Characterization**
-/// - Constructor: name, 4 triples, 2 pairs and default options.
+/// - Constructor: name and default options.
 ///
 /// Tags: [contract,models]
 #[test]
@@ -29,10 +27,8 @@ fn test_new_diode_bundle() {
         None, // model_name
     );
 
-    // Then: the name, triples count, pairs count, and options are correct
+    // Then: the name and options are correct
     assert_eq!(*diode_bundle.name(), *"DiodeBundle1");
-    assert_eq!(diode_bundle.triples(&[0.0, 0.0]).len(), 4);
-    assert_eq!(diode_bundle.pairs(&[0.0, 0.0]).len(), 2);
     assert_eq!(diode_bundle.value, DiodeOptions::default());
 }
 
@@ -63,250 +59,6 @@ fn test_name() {
 
     // Then: the name is correctly set to "DiodeBundle2"
     assert_eq!(*diode_bundle.name(), *"DiodeBundle2");
-}
-
-/// [DiodeBundle] Verify the triples count for a diode bundle mutation coverage
-///
-/// **Given** a diode bundle with two nodes and default options
-/// **When** the triples matrix is generated
-/// **Then** it contains 4 entries (full 2x2 matrix)
-///
-/// **Mutation coverage**
-/// - `src/models/diode/mod.rs` — `DiodeBundle::triples`
-///   (kills literal substitutions; tests triples generation)
-///
-/// **Characterization**
-/// - Counts the 2x2 triples (4) only; a wrong but 4-entry stamp passes.
-///
-/// Tags: [contract,models,fragile]
-#[test]
-fn test_triples() {
-    // Given: a diode bundle with two nodes and default options
-    let diode_bundle = DiodeBundle::new(
-        Arc::from("DiodeBundle3"),
-        Some(Variable::new(Arc::from("Node0"), Unit::Volt, 0)),
-        Some(Variable::new(Arc::from("Node1"), Unit::Volt, 1)),
-        Some(DiodeOptions::default()),
-        None, // model_name
-    );
-
-    // Then: it contains 4 entries (full 2x2 matrix)
-    assert_eq!(diode_bundle.triples(&[0.0, 0.0]).len(), 4);
-}
-
-/// [DiodeBundle] Verify the pairs count for a diode with both nodes connected
-///
-/// **Given** a diode bundle with both nodes connected and voltage [0.7, 0.0]
-/// **When** the pairs (RHS contributions) are generated
-/// **Then** it contains 2 entries
-///
-/// **Characterization**
-/// - Counts the RHS pairs (2) only; values are not checked.
-///
-/// Tags: [contract,models]
-#[test]
-fn test_pairs() {
-    // Given: a diode bundle with both nodes connected and voltage [0.7, 0.0]
-    let diode_bundle = DiodeBundle::new(
-        Arc::from("DiodeBundle4"),
-        Some(Variable::new(Arc::from("Node0"), Unit::Volt, 0)),
-        Some(Variable::new(Arc::from("Node1"), Unit::Volt, 1)),
-        Some(DiodeOptions::default()),
-        None, // model_name
-    );
-
-    // When: the pairs (RHS contributions) are generated
-    // Then: it contains 2 entries
-    assert_eq!(diode_bundle.pairs(&[0.7, 0.0]).len(), 2);
-}
-
-/// [DiodeBundle] Verify pairs count when node1 is None
-///
-/// **Given** a diode bundle with only node0 connected
-/// **When** the pairs (RHS contributions) are generated
-/// **Then** it contains 1 entry (only for connected node)
-///
-/// **Characterization**
-/// - Cathode grounded: exactly one pair for the connected node.
-///
-/// Tags: [contract,models,boundary]
-#[test]
-fn test_pairs2() {
-    // Given: a diode bundle with only node0 connected
-    let diode_bundle = DiodeBundle::new(
-        Arc::from("DiodeBundle4"),
-        Some(Variable::new(Arc::from("Node0"), Unit::Volt, 0)),
-        None,
-        Some(DiodeOptions::default()),
-        None, // model_name
-    );
-
-    // When: the pairs (RHS contributions) are generated
-    // Then: it contains 1 entry (only for connected node)
-    assert_eq!(diode_bundle.pairs(&[0.7, 0.0]).len(), 1);
-}
-
-/// [DiodeBundle] Verify pairs count when node0 is None
-///
-/// **Given** a diode bundle with only node1 connected
-/// **When** the pairs (RHS contributions) are generated
-/// **Then** it contains 1 entry (only for connected node)
-///
-/// **Characterization**
-/// - Anode grounded: exactly one pair for the connected node.
-///
-/// Tags: [contract,models,boundary]
-#[test]
-fn test_pairs3() {
-    // Given: a diode bundle with only node1 connected
-    let diode_bundle = DiodeBundle::new(
-        Arc::from("DiodeBundle4"),
-        None,
-        Some(Variable::new(Arc::from("Node0"), Unit::Volt, 0)),
-        Some(DiodeOptions::default()),
-        None, // model_name
-    );
-
-    // When: the pairs (RHS contributions) are generated
-    // Then: it contains 1 entry (only for connected node)
-    assert_eq!(diode_bundle.pairs(&[0.7, 0.0]).len(), 1);
-}
-
-/// [DiodeBundle] Reverse breakdown produces the breakdown current
-///
-/// **Given** a diode with BV=5 V, IBV=1 mA at Vd=-6 V (past breakdown)
-/// **When** `pairs()` is evaluated
-/// **Then** the companion current magnitude exceeds 0.1 mA and the two terminal stamps are antisymmetric
-///
-/// **Characterization**
-/// - Past BV: breakdown current magnitude > 0.1 mA and terminal stamps antisymmetric.
-///
-/// Tags: [contract,models,numerical]
-#[test]
-fn test_breakdown_current() {
-    let options = DiodeOptions {
-        is: 1e-14,
-        n: 1.0,
-        rs: None,
-        bv: Some(5.0),
-        ibv: Some(1e-3),
-        cjo: 1e-12,
-        vj: 0.8,
-        m: 0.5,
-        tt: 1e-7,
-        eg: 1.11,
-        xti: 3.0,
-        tnom: TEMP_NOMINAL,
-        ikf: None,
-        isr: None,
-        nr: 2.0,
-        kf: None,
-        af: None,
-    };
-    let diode = DiodeBundle::new(
-        Arc::from("D1"),
-        Some(Variable::new(Arc::from("A"), Unit::Volt, 0)),
-        Some(Variable::new(Arc::from("K"), Unit::Volt, 1)),
-        Some(options),
-        None,
-    );
-
-    let pairs = diode.pairs(&[-6.0, 0.0]);
-    // Companion stamp is -I_eq; the magnitude is the invariant
-    assert!(pairs[0].1.abs() > 1e-4);
-    assert_eq!(pairs[0].1, -pairs[1].1);
-}
-
-/// [DiodeBundle] Breakdown current stays bounded below BV
-///
-/// **Given** a diode with BV=5 V, IBV=1 mA at Vd=-3 V (below breakdown)
-/// **When** `pairs()` is evaluated
-/// **Then** the exponential breakdown model conducts but stays well under 10 mA
-///
-/// **Characterization**
-/// - Below BV: breakdown conduction stays under 10 mA (bounded, not zero).
-///
-/// Tags: [contract,models,numerical]
-#[test]
-fn test_no_breakdown_below_threshold() {
-    let options = DiodeOptions {
-        is: 1e-14,
-        n: 1.0,
-        rs: None,
-        bv: Some(5.0),
-        ibv: Some(1e-3),
-        cjo: 1e-12,
-        vj: 0.8,
-        m: 0.5,
-        tt: 1e-7,
-        eg: 1.11,
-        xti: 3.0,
-        tnom: TEMP_NOMINAL,
-        ikf: None,
-        isr: None,
-        nr: 2.0,
-        kf: None,
-        af: None,
-    };
-    let diode = DiodeBundle::new(
-        Arc::from("D1"),
-        Some(Variable::new(Arc::from("A"), Unit::Volt, 0)),
-        Some(Variable::new(Arc::from("K"), Unit::Volt, 1)),
-        Some(options),
-        None,
-    );
-
-    let pairs = diode.pairs(&[-3.0, 0.0]);
-    // Exponential breakdown model conducts even below nominal BV
-    // At V=-3V, BV=5V: I ≈ -IBV * exp((V+BV)/BV) = -1e-3 * exp(0.4) ≈ -1.5e-3 A
-    assert!(pairs[0].1.abs() < 1e-2);
-}
-
-/// [DiodeBundle] Breakdown conductance is significant past BV
-///
-/// **Given** a diode with BV=5 V, IBV=1 mA at Vd=-7 V
-/// **When** `triples()` is evaluated
-/// **Then** the junction conductance magnitude exceeds 1 uS (the breakdown derivative)
-///
-/// **Characterization**
-/// - Past BV: junction conductance magnitude above 1 uS.
-///
-/// Tags: [contract,models,numerical]
-#[test]
-fn test_breakdown_conductance() {
-    let options = DiodeOptions {
-        is: 1e-14,
-        n: 1.0,
-        rs: None,
-        bv: Some(5.0),
-        ibv: Some(1e-3),
-        cjo: 1e-12,
-        vj: 0.8,
-        m: 0.5,
-        tt: 1e-7,
-        eg: 1.11,
-        xti: 3.0,
-        tnom: TEMP_NOMINAL,
-        ikf: None,
-        isr: None,
-        nr: 2.0,
-        kf: None,
-        af: None,
-    };
-    let diode = DiodeBundle::new(
-        Arc::from("D1"),
-        Some(Variable::new(Arc::from("A"), Unit::Volt, 0)),
-        Some(Variable::new(Arc::from("K"), Unit::Volt, 1)),
-        Some(options),
-        None,
-    );
-
-    let triples = diode.triples(&[-7.0, 0.0]);
-    let conductance = triples[0].2;
-    // Breakdown conductance at V=-7V, BV=5V, IBV=1e-3:
-    // g_bd = -(IBV/BV) * exp((V+BV)/BV) ≈ -1.3e-4 S (negative derivative)
-    // Check magnitude is significant
-    assert!(conductance.abs() > 1e-6);
 }
 
 /// [DiodeBundle] Model parameters resolve with breakdown values
@@ -410,99 +162,6 @@ fn junction_temperature_scaling_matches_ngspice_reference() {
     assert!((cjo - 1.008_608_6e-12).abs() < 1e-17, "cjo = {cjo}");
 }
 
-/// [DiodeBundle] Recombination current conducts at low forward bias
-///
-/// **Given** a diode with ISR=1 nA, NR=2 at Vd=0.5 V
-/// **When** `pairs()` is evaluated
-/// **Then** the companion current exceeds 1 uA
-///
-/// **Characterization**
-/// - Recombination current at 0.5 V exceeds 1 uA.
-///
-/// Tags: [contract,models,numerical]
-#[test]
-fn test_recombination_current() {
-    let options = DiodeOptions {
-        is: 1e-14,
-        n: 1.0,
-        rs: None,
-        bv: None,
-        ibv: None,
-        cjo: 1e-12,
-        vj: 0.8,
-        m: 0.5,
-        tt: 1e-7,
-        eg: 1.11,
-        xti: 3.0,
-        tnom: TEMP_NOMINAL,
-        ikf: None,
-        isr: Some(1e-9), // Recombination current
-        nr: 2.0,         // Recombination emission coefficient
-        kf: None,
-        af: None,
-    };
-    let diode = DiodeBundle::new(
-        Arc::from("D1"),
-        Some(Variable::new(Arc::from("A"), Unit::Volt, 0)),
-        Some(Variable::new(Arc::from("K"), Unit::Volt, 1)),
-        Some(options),
-        None,
-    );
-
-    // At V=0.5V, recombination current should be significant
-    // I_rec = ISR * (exp(V/(NR*VT)) - 1) = 1e-9 * (exp(0.5/(2*0.026)) - 1)
-    // ≈ 1e-9 * (exp(9.6) - 1) ≈ 1e-9 * 1.5e4 ≈ 15 µA
-    let pairs = diode.pairs(&[0.5, 0.0]);
-    assert!(pairs[0].1.abs() > 1e-6); // Should conduct > 1 µA
-}
-
-/// [DiodeBundle] Recombination conductance is significant
-///
-/// **Given** a diode with ISR=1 nA, NR=2 at Vd=0.5 V
-/// **When** `triples()` is evaluated
-/// **Then** the junction conductance exceeds 1 uS
-///
-/// **Characterization**
-/// - Recombination conductance at 0.5 V exceeds 1 uS.
-///
-/// Tags: [contract,models,numerical]
-#[test]
-fn test_recombination_conductance() {
-    let options = DiodeOptions {
-        is: 1e-14,
-        n: 1.0,
-        rs: None,
-        bv: None,
-        ibv: None,
-        cjo: 1e-12,
-        vj: 0.8,
-        m: 0.5,
-        tt: 1e-7,
-        eg: 1.11,
-        xti: 3.0,
-        tnom: TEMP_NOMINAL,
-        ikf: None,
-        isr: Some(1e-9),
-        nr: 2.0,
-        kf: None,
-        af: None,
-    };
-    let diode = DiodeBundle::new(
-        Arc::from("D1"),
-        Some(Variable::new(Arc::from("A"), Unit::Volt, 0)),
-        Some(Variable::new(Arc::from("K"), Unit::Volt, 1)),
-        Some(options),
-        None,
-    );
-
-    // Recombination conductance at V=0.5V
-    // g_rec = ISR/(NR*VT) * exp(V/(NR*VT))
-    let triples = diode.triples(&[0.5, 0.0]);
-    let conductance = triples[0].2;
-    // Should have significant conductance due to recombination
-    assert!(conductance > 1e-6);
-}
-
 /// [DiodeBundle] Model parameters resolve with recombination values
 ///
 /// **Given** a DREC model card with ISR=1e-8 and NR=2
@@ -541,96 +200,6 @@ fn test_model_resolution_with_recombination() {
 
     assert_eq!(diode.value.isr, Some(1e-8));
     assert_eq!(diode.value.nr, 2.0);
-}
-
-/// [DiodeBundle] The junction capacitance stamps only outside the DC point
-///
-/// **Given** a diode with CJO and backward-Euler coefficients (dt = 1 us)
-/// **When** `nonlinear_stamps` is evaluated in TRAN and in DC
-/// **Then** TRAN adds the C/dt companion (4 triples, 2 history pairs) and
-/// DC adds none
-///
-/// **Characterization**
-/// - TRAN adds exactly 4 triples and 2 history pairs over DC; expected
-/// - entries reuse production coefficient helpers.
-///
-/// Tags: [contract,models,numerical]
-#[test]
-fn test_capacitance_companion_only_in_transient() {
-    // Given: a two-node diode with a known CJO
-    let cjo = 2e-12;
-    let diode = DiodeBundle::new(
-        Arc::from("D1"),
-        Some(Variable::new(Arc::from("a"), Unit::Volt, 0)),
-        Some(Variable::new(Arc::from("c"), Unit::Volt, 1)),
-        Some(DiodeOptions {
-            cjo,
-            ..DiodeOptions::default()
-        }),
-        None,
-    );
-    let x = [0.2, 0.0];
-    let previous = [0.1, 0.0];
-    let coeffs = CompanionCoeffs::for_method(&IntegrationMethodEnum::BackwardEuler, 1e-6);
-
-    // When: the stamps are built in TRAN and in DC
-    let (tran_triples, tran_pairs) = diode.nonlinear_stamps(&x, UT, &coeffs, &previous);
-    let (dc_triples, dc_pairs) = diode.nonlinear_stamps(&x, UT, &CompanionCoeffs::dc(), &previous);
-
-    // Then: TRAN adds the C/dt companion, DC adds nothing
-    assert_eq!(tran_triples.len(), dc_triples.len() + 4, "C/dt triples");
-    assert_eq!(tran_pairs.len(), dc_pairs.len() + 2, "history pairs");
-
-    let capacitance = total_capacitance(x[0] - x[1], diode.options(), UT);
-    let g = coeffs.capacitor_conductance(capacitance);
-    let i_hist = coeffs.capacitor_history_current(capacitance, &[previous[0] - previous[1]], 0.0);
-    let entries = tran_triples.as_slice();
-    assert!(
-        entries.contains(&(0, 0, g)) && entries.contains(&(1, 1, g)),
-        "conductance on both nodes: {entries:?}"
-    );
-    assert!(
-        entries.contains(&(0, 1, -g)) && entries.contains(&(1, 0, -g)),
-        "off-diagonal conductance: {entries:?}"
-    );
-    let pairs = tran_pairs.as_slice();
-    assert!(
-        pairs.contains(&(0, i_hist)) && pairs.contains(&(1, -i_hist)),
-        "history current: {pairs:?} (i_hist={i_hist})"
-    );
-}
-
-/// [DiodeBundle] pnjlim engages on a large forward junction step
-///
-/// **Given** a diode evaluated at a 1.2 V junction voltage, once with the
-/// previous iterate equal to it and once with a 0.6 V previous iterate
-/// **When** the nonlinear stamps are produced
-/// **Then** the limited evaluation differs from the unlimited one
-///
-/// **Characterization**
-/// - pnjlim must change both Jacobian and current for a large step; only difference is checked.
-///
-/// Tags: [invariant,models,boundary]
-#[test]
-fn test_pnjlim_engages_on_large_junction_step() {
-    // Given: a diode and two references for the previous iterate
-    let diode = DiodeBundle::new(
-        Arc::from("D1"),
-        Some(Variable::new(Arc::from("A"), Unit::Volt, 0)),
-        Some(Variable::new(Arc::from("K"), Unit::Volt, 1)),
-        Some(DiodeOptions::default()),
-        None,
-    );
-    let x = [1.2, 0.0];
-    let coeffs = CompanionCoeffs::dc();
-
-    // When: evaluated unlimited (previous == x) and limited (previous 0.6 V)
-    let unlimited = diode.nonlinear_stamps(&x, crate::spot::UT, &coeffs, &x);
-    let limited = diode.nonlinear_stamps(&x, crate::spot::UT, &coeffs, &[0.6, 0.0]);
-
-    // Then: the limited Jacobian and current differ
-    assert_ne!(unlimited.0.as_slice(), limited.0.as_slice());
-    assert_ne!(unlimited.1.as_slice(), limited.1.as_slice());
 }
 
 /// Junction capacitance matches the depletion formula in both regions
@@ -730,21 +299,16 @@ fn test_diffusion_capacitance() {
     assert_eq!(total_capacitance(-0.2, &options, vt), 0.0);
 }
 
-/// AC mode stamps the small-signal conductance and susceptance
+/// AC mode toggling and susceptance stamping
 ///
 /// **Given** a diode with AC parameters g=0.5 S, c=2 nF
-/// **When** the conductance and susceptance stamps are requested at 1 kHz
-/// **Then** they are [[g, -g], [-g, g]] and j*2*pi*f*c, and empty after
-/// `clear_ac_mode`
-///
-/// **Mutation coverage**
-/// - `src/models/diode/reactive.rs` - `DiodeBundle::ac_conductance_triples`,
-///   `DiodeBundle::stamp_ac_admittance`, `DiodeBundle::is_in_ac_mode`,
-///   `DiodeBundle::clear_ac_mode`
-///   (kills the FnValue replacements and the `-` deletion on the off-diagonal)
+/// **When** AC mode is set, the susceptance stamp is requested at 1 kHz, and
+/// AC mode is cleared
+/// **Then** is_in_ac_mode tracks the mode, the susceptance stamp carries
+/// j*2*pi*f*c on the diagonal, and clearing turns the mode off
 ///
 /// **Characterization**
-/// - Exact AC conductance stamps, jwC susceptance and clearing behavior.
+/// - AC-mode toggle plus the exact jwC susceptance entry.
 ///
 /// Tags: [contract,models,numerical]
 #[test]
@@ -759,20 +323,9 @@ fn test_ac_mode_stamps() {
         None,
     );
     assert!(!diode.is_in_ac_mode());
-    assert!(diode.ac_conductance_triples().is_empty());
 
     diode.set_ac_mode(0.5, 2e-9);
     assert!(diode.is_in_ac_mode());
-    let g = diode.ac_conductance_triples();
-    assert_eq!(
-        g.as_slice(),
-        &[
-            (0, 0, Complex::new(0.5, 0.0)),
-            (1, 1, Complex::new(0.5, 0.0)),
-            (0, 1, Complex::new(-0.5, 0.0)),
-            (1, 0, Complex::new(-0.5, 0.0)),
-        ]
-    );
 
     let susceptance = 2.0 * std::f64::consts::PI * 1e3 * 2e-9;
     let b = diode.ac_susceptance_triples(1e3);
@@ -780,7 +333,6 @@ fn test_ac_mode_stamps() {
 
     diode.clear_ac_mode();
     assert!(!diode.is_in_ac_mode());
-    assert!(diode.ac_conductance_triples().is_empty());
 }
 
 /// Terminal indices and AC parameters are exact

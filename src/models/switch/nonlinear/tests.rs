@@ -49,46 +49,31 @@ fn expected_transition(v: f64, gon: f64, goff: f64, v_low: f64, v_high: f64) -> 
 
 /// [Switch] AC analysis uses the conductance frozen at the operating point
 ///
-/// **Given** a switch with VT=1 (zero control voltage is OFF) whose AC mode
-/// was set from an operating point where the control voltage is ON
-/// **When** `ac_triples()` is evaluated
-/// **Then** the stamp carries the ON conductance, not the zero-control
-/// OFF conductance the old `triples(&[])` path produced
-///
-/// **Mutation coverage**
-/// - `src/models/switch/nonlinear.rs` - `SwBundle::ac_triples` /
-///   `CswBundle::ac_triples` (kills a deleted `ac_mode` read and the
-///   fallback replacement)
+/// **Given** a switch with VT=1 (zero control voltage is OFF) whose control
+/// is 2.0 V (ON) at the operating point
+/// **When** `ac_params` extracts the ON conductance and `set_ac_mode` freezes it
+/// **Then** ac_params carries GON = 1/RON and ac_mode holds the frozen value
 ///
 /// **Characterization**
-/// - Direct stamp inspection of the frozen conductance for Sw and Csw.
+/// - Direct check of the extracted operating-point conductance for Sw and Csw.
 ///
 /// Tags: [contract,model,ac]
 #[test]
-fn ac_triples_use_the_frozen_operating_point_conductance() {
-    // Given: VT=1 -> zero control voltage evaluates OFF (1/ROFF)
+fn ac_params_and_set_ac_mode_freeze_the_operating_point_conductance() {
+    // Given: VT=1 -> zero control evaluates OFF (1/ROFF), control 2.0 V is ON
     let mut sw_on = sw(2.0, 1e12, 1.0, 0.0);
     let mut csw_on = csw(2.0, 1e12, 1.0, 0.0);
 
-    // When: the operating point linearization freezes the ON conductance
+    // When: the operating point linearization extracts the ON conductance
+    let gon = 1.0 / 2.0;
+    assert_eq!(sw_on.ac_params(2.0), gon);
+    assert_eq!(csw_on.ac_params(2.0), gon);
+
+    // Then: set_ac_mode freezes the extracted conductance
     sw_on.set_ac_mode(sw_on.ac_params(2.0));
     csw_on.set_ac_mode(csw_on.ac_params(2.0));
-
-    // Then: the AC stamps carry GON = 1/RON on the main diagonal
-    let gon = 1.0 / 2.0;
-    let sw_triples = sw_on.ac_triples();
-    assert_eq!(sw_triples.as_slice()[0], (0, 0, gon));
-    assert_eq!(sw_triples.as_slice()[1], (0, 1, -gon));
-    let csw_triples = csw_on.ac_triples();
-    assert_eq!(csw_triples.as_slice()[0], (0, 0, gon));
-
-    // And: without an extracted operating point the zero-control fallback
-    // keeps the previous OFF behaviour
-    let fresh = sw(2.0, 1e12, 1.0, 0.0);
-    assert!(
-        (fresh.ac_triples().as_slice()[0].2 - 1e-12).abs() < 1e-18,
-        "fallback must keep the zero-control conductance"
-    );
+    assert_eq!(sw_on.ac_mode, Some(gon));
+    assert_eq!(csw_on.ac_mode, Some(gon));
 }
 
 /// [Switch] voltage-controlled conductance across the regions
@@ -165,69 +150,4 @@ fn csw_conductance_regions() {
     let sharp = csw(2.0, 1e12, 1.0, 0.0);
     assert_eq!(sharp.switch_conductance(2.0), gon);
     assert_eq!(sharp.switch_conductance(1.0), goff);
-}
-
-/// [Switch] the voltage-controlled stamps are exact
-///
-/// **Given** a switch on (0,1) controlled by V(2)-V(3) = 0.75 V
-/// **When** `triples`, `pairs` and `nonlinear_stamps` are evaluated
-/// **Then** the conductance matrix is [[g,-g],[-g,g]], the companion pairs
-/// are zero and `nonlinear_stamps` returns both
-///
-/// **Mutation coverage**
-/// - `src/models/switch/nonlinear.rs` - `SwBundle::control_voltage`,
-///   `SwBundle::triples`, `SwBundle::pairs`, `SwBundle::nonlinear_stamps`
-///   (kills the `-` deletion on the off-diagonals, the `v_cp - v_cn` sign and
-///   the Pairs/Triples FnValue replacements)
-///
-/// **Characterization**
-/// - Catches wrong conductance matrix signs or a broken control
-///   voltage; exact stamp array.
-///
-/// Tags: [contract,models,numerical]
-#[test]
-fn sw_stamps_are_exact() {
-    let switch = sw(2.0, 1e12, 1.0, 0.5);
-    let x_vec = [0.0, 0.0, 1.0, 0.25]; // v_ctrl = 0.75
-    let g = switch.switch_conductance(0.75);
-    assert_eq!(
-        switch.triples(&x_vec).as_slice(),
-        &[(0, 0, g), (0, 1, -g), (1, 0, -g), (1, 1, g)]
-    );
-    assert_eq!(switch.pairs().as_slice(), &[(0, 0.0), (1, 0.0)]);
-    let (triples, pairs) = switch.nonlinear_stamps(&x_vec, &CompanionCoeffs::dc(), &[]);
-    assert_eq!(triples.as_slice(), switch.triples(&x_vec).as_slice());
-    assert_eq!(pairs.as_slice(), switch.pairs().as_slice());
-}
-
-/// [Switch] the current-controlled stamps are exact
-///
-/// **Given** a switch on (0,1) controlled by branch current 0.75 A
-/// **When** `triples`, `pairs` and `nonlinear_stamps` are evaluated
-/// **Then** the conductance matrix is [[g,-g],[-g,g]], the companion pairs
-/// are zero and `nonlinear_stamps` returns both
-///
-/// **Mutation coverage**
-/// - `src/models/switch/nonlinear.rs` - `CswBundle::control_current`,
-///   `CswBundle::triples`, `CswBundle::pairs`, `CswBundle::nonlinear_stamps`
-///   (kills the `-` deletion on the off-diagonals and the Pairs/Triples
-///   FnValue replacements)
-///
-/// **Characterization**
-/// - Exact stamp array for the current-controlled switch.
-///
-/// Tags: [contract,models,numerical]
-#[test]
-fn csw_stamps_are_exact() {
-    let switch = csw(2.0, 1e12, 1.0, 0.5);
-    let x_vec = [0.0, 0.0, 0.0, 0.0, 0.75]; // branch current = 0.75
-    let g = switch.switch_conductance(0.75);
-    assert_eq!(
-        switch.triples(&x_vec).as_slice(),
-        &[(0, 0, g), (0, 1, -g), (1, 0, -g), (1, 1, g)]
-    );
-    assert_eq!(switch.pairs().as_slice(), &[(0, 0.0), (1, 0.0)]);
-    let (triples, pairs) = switch.nonlinear_stamps(&x_vec, &CompanionCoeffs::dc(), &[]);
-    assert_eq!(triples.as_slice(), switch.triples(&x_vec).as_slice());
-    assert_eq!(pairs.as_slice(), switch.pairs().as_slice());
 }

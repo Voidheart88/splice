@@ -14,7 +14,6 @@ use crate::models::pairs::Pairs;
 use crate::models::pnjlim;
 use crate::models::terminal_utils::match_three_terminal;
 use crate::models::triples::Triples;
-use crate::sim::integration::CompanionCoeffs;
 use crate::spot::*;
 use num::Zero;
 
@@ -252,7 +251,7 @@ fn triples_from(terminals: [Option<usize>; 3], eval: &JfetEvaluation) -> Triples
         .build()
 }
 
-/// The data-taking form of [`Jfet0Bundle::nonlinear_stamps`]: the Jacobian
+/// The data-taking form of the JFET's Newton stamps: the Jacobian
 /// and companion-current stamps from one evaluation, for the given terminal
 /// indices (order: drain, gate, source), options and channel polarity. The
 /// device store calls this per JFET. The companion coefficients do not
@@ -348,19 +347,6 @@ impl Jfet0Bundle {
         ])
     }
 
-    /// Evaluates the Shichman-Hodges channel and gate diodes at `x_vec`
-    /// (see the free function).
-    fn evaluate(&self, x_vec: &[Numeric], previous: &[Numeric], vt: Numeric) -> JfetEvaluation {
-        evaluate(
-            &self.options,
-            self.channel,
-            [self.d_idx(), self.g_idx(), self.s_idx()],
-            x_vec,
-            previous,
-            vt,
-        )
-    }
-
     /// Evaluates the channel and gate diodes at explicit terminal voltages
     /// (see the free function).
     #[cfg(test)]
@@ -381,48 +367,6 @@ impl Jfet0Bundle {
             previous,
             vt,
         )
-    }
-
-    /// Returns the Jacobian and companion-current stamps from one evaluation.
-    ///
-    /// `vt` is the thermal voltage `k·T/q`.
-    pub fn nonlinear_stamps(
-        &self,
-        x_vec: &[Numeric],
-        vt: Numeric,
-        _: &CompanionCoeffs,
-        previous: &[Numeric],
-    ) -> (Triples<Numeric, 16>, Pairs<Numeric, 4>) {
-        nonlinear_stamps_for(
-            &self.options,
-            self.channel,
-            [self.d_idx(), self.g_idx(), self.s_idx()],
-            x_vec,
-            vt,
-            previous,
-        )
-    }
-
-    /// Compute DC currents using Shichman-Hodges model
-    /// Supports both NJF and PJF with automatic polarity handling
-    pub fn pairs(&self, x_vec: &[Numeric]) -> Pairs<Numeric, 4> {
-        self.pairs_from(&self.evaluate(x_vec, x_vec, UT))
-    }
-
-    /// Companion-current stamps for an evaluated bias point
-    /// (see the free function).
-    fn pairs_from(&self, eval: &JfetEvaluation) -> Pairs<Numeric, 4> {
-        pairs_from([self.d_idx(), self.g_idx(), self.s_idx()], eval)
-    }
-
-    /// Compute conductances for Newton-Raphson
-    pub fn triples(&self, x_vec: &[Numeric]) -> Triples<Numeric, 16> {
-        self.triples_from(&self.evaluate(x_vec, x_vec, UT))
-    }
-
-    /// Jacobian stamps for an evaluated bias point (see the free function).
-    fn triples_from(&self, eval: &JfetEvaluation) -> Triples<Numeric, 16> {
-        triples_from([self.d_idx(), self.g_idx(), self.s_idx()], eval)
     }
 
     /// Small-signal parameters at the given terminal voltages.

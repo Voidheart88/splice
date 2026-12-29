@@ -1,18 +1,10 @@
 use crate::models::InductorBundle;
 use crate::models::Unit;
 use crate::models::coupled_inductors::CoupledInductorsBundle;
-use crate::sim::integration::CompanionCoeffs;
-use crate::sim::options::IntegrationMethodEnum;
 use crate::spot::Numeric;
 use crate::{Element, Variable};
-use num::Complex;
 use num::Zero;
 use std::sync::Arc;
-
-/// Backward Euler companion coefficients for a timestep.
-fn be(delta_t: Numeric) -> CompanionCoeffs {
-    CompanionCoeffs::for_method(&IntegrationMethodEnum::BackwardEuler, delta_t)
-}
 
 fn create_test_inductor(
     name: &str,
@@ -141,101 +133,6 @@ fn test_update_previous_currents() {
     assert!((current2 - 0.002).abs() < 1e-12);
 }
 
-/// [CoupledInductorsBundle] Get triple indices when no node indices are set
-///
-/// **Given** coupled inductors with no node indices set
-/// **When** triple indices are requested
-/// **Then** None is returned (no matrix entries without node indices)
-///
-/// **Characterization**
-/// - No node indices means no stamp indices; boundary case.
-///
-/// Tags: [contract,models,boundary]
-#[test]
-fn test_get_stamp_indices_no_indices() {
-    // Given: coupled inductors with no node indices set
-    let coupled =
-        CoupledInductorsBundle::new(Arc::from("K1"), Arc::from("L1"), Arc::from("L2"), 0.999);
-
-    // When: triple indices are requested
-    // Then: None is returned (no matrix entries without node indices)
-    assert!(coupled.get_stamp_indices().is_none());
-}
-
-/// [CoupledInductorsBundle] Get triple indices when node indices are set
-///
-/// **Given** coupled inductors with node indices set for both inductors
-/// **When** triple indices are requested
-/// **Then** Some is returned with 4 entries (limited by StampIndices<4>)
-///
-/// **Characterization**
-/// - With indices the stamp set has the full 16 entries (2x2 blocks).
-///
-/// Tags: [contract,models]
-#[test]
-fn test_get_stamp_indices_with_indices() {
-    // Given: coupled inductors with node indices set and mutual inductance calculated
-    let mut coupled =
-        CoupledInductorsBundle::new(Arc::from("K1"), Arc::from("L1"), Arc::from("L2"), 0.999);
-
-    coupled.set_node_indices(Some(0), Some(1), Some(2), Some(3));
-    coupled.calculate_mutual_inductance(1e-3, 1e-3);
-
-    // When: triple indices are requested
-    let indices = coupled.get_stamp_indices();
-
-    // Then: Some is returned with 16 entries (full 2x2 coupling)
-    assert!(indices.is_some());
-    let idx = indices.expect("stamp indices");
-    assert_eq!(idx.data().len(), 16);
-}
-
-/// [CoupledInductorsBundle] Get time variant triples without node indices
-///
-/// **Given** coupled inductors with no node indices set
-/// **When** time variant triples are requested with delta_t
-/// **Then** empty triples are returned (no entries without node indices)
-///
-/// **Characterization**
-/// - Without indices the transient stamp is empty.
-///
-/// Tags: [contract,models,boundary]
-#[test]
-fn test_get_time_variant_triples_no_indices() {
-    // Given: coupled inductors with no node indices set
-    let coupled =
-        CoupledInductorsBundle::new(Arc::from("K1"), Arc::from("L1"), Arc::from("L2"), 0.999);
-
-    // When: time variant triples are requested with delta_t
-    let triples = coupled.get_time_variant_triples(&be(1e-6));
-
-    // Then: empty triples are returned (no entries without node indices)
-    assert_eq!(triples.len(), 0);
-}
-
-/// [CoupledInductorsBundle] Get AC triples without node indices
-///
-/// **Given** coupled inductors with no node indices set
-/// **When** AC triples are requested at 1kHz
-/// **Then** empty triples are returned (no entries without node indices)
-///
-/// **Characterization**
-/// - Without indices the AC stamp is empty.
-///
-/// Tags: [contract,models,boundary]
-#[test]
-fn test_get_ac_triples_no_indices() {
-    // Given: coupled inductors with no node indices set
-    let coupled =
-        CoupledInductorsBundle::new(Arc::from("K1"), Arc::from("L1"), Arc::from("L2"), 0.999);
-
-    // When: AC triples are requested at 1kHz
-    let triples = coupled.get_ac_triples(1000.0);
-
-    // Then: empty triples are returned (no entries without node indices)
-    assert_eq!(triples.len(), 0);
-}
-
 /// [CoupledInductorsBundle] Validate coupled inductors setup with invalid coupling
 ///
 /// **Given** a circuit with coupled inductors having invalid coupling factor 1.2 (> 1.0)
@@ -351,42 +248,6 @@ fn test_setup_coupled_inductors_successful() {
     }
 }
 
-/// [CoupledInductorsBundle] Verify MNA contributions for coupled inductors
-///
-/// **Given** coupled inductors with mutual inductance calculated and node indices set
-/// **When** transient triples, AC triples, and triple indices are requested
-/// **Then** all return 4 entries (limited by Triples<StampIndices<4>)
-///
-/// **Characterization**
-/// - Checks only the entry counts (16/16/16), not values; a wrong-but-sized stamp passes.
-///
-/// Tags: [contract,models,fragile]
-#[test]
-fn test_coupled_inductors_mna_contributions() {
-    // Given: coupled inductors with mutual inductance calculated and node indices set
-    let mut coupled =
-        CoupledInductorsBundle::new(Arc::from("K1"), Arc::from("L1"), Arc::from("L2"), 0.999);
-
-    // Set up mutual inductance
-    coupled.calculate_mutual_inductance(10e-6, 15e-6);
-    coupled.set_node_indices(Some(0), Some(1), Some(2), Some(3));
-
-    // When: transient triples, AC triples, and triple indices are requested
-    let transient_triples = coupled.get_time_variant_triples(&be(1e-6));
-
-    // Then: full 2x2 coupling stamps are emitted (4 blocks * 4 entries)
-    assert_eq!(transient_triples.len(), 16);
-
-    // Test AC triples
-    let ac_triples = coupled.get_ac_triples(1000.0);
-    assert_eq!(ac_triples.len(), 16);
-
-    // Test triple indices
-    let indices = coupled.get_stamp_indices();
-    assert!(indices.is_some());
-    assert_eq!(indices.expect("stamp indices").len(), 16);
-}
-
 /// A coupled inductor pair on nodes (0,1) and (2,3) with explicit L1, L2, M.
 fn coupled(l1: f64, l2: f64, mutual: f64) -> CoupledInductorsBundle {
     let mut bundle = CoupledInductorsBundle::new("K1".into(), "L1".into(), "L2".into(), 0.5);
@@ -397,233 +258,21 @@ fn coupled(l1: f64, l2: f64, mutual: f64) -> CoupledInductorsBundle {
     bundle
 }
 
-/// Relative closeness for formula values.
-fn assert_close(got: f64, want: f64, what: &str) {
-    assert!(
-        (got - want).abs() <= 1e-12 * want.abs().max(1e-18),
-        "{what}: {got} vs {want}"
-    );
-}
-
-/// [CoupledInductors] the transient conductance block is exact
+/// [CoupledInductors] a linearly coupled pair is not flagged nonlinear
 ///
-/// **Given** L1=2m, L2=4m, M=1m on nodes (0,1) and (2,3), Backward Euler
-/// at dt=1ms
-/// **When** `get_time_variant_triples` is evaluated
-/// **Then** the 4 blocks are (dt/K)·[[L2, -M], [-M, L1]] in terminal order
-///
-/// **Mutation coverage**
-/// - `src/models/coupled_inductors/reactive.rs` - `determinant`,
-///   `conductance_matrix`, `stamp_conductance_block`
-///   (kills the arithmetic replacements and the sign deletions)
+/// **Given** a coupled pair with current histories and previous voltages set
+/// **When** `is_nonlinear` is evaluated
+/// **Then** it returns false (linear magnetic coupling)
 ///
 /// **Characterization**
-/// - Catches wrong coupled-inductor transient blocks; independent
-///   (dt/K)*[[L2,-M],[-M,L1]] oracle with tolerance.
+/// - Linear coupled inductors must not be flagged as nonlinear.
 ///
-/// Tags: [contract,models,numerical]
+/// Tags: [contract,models]
 #[test]
-fn test_coupled_transient_triples_exact() {
-    let bundle = coupled(2e-3, 4e-3, 1e-3);
-    let coeffs = CompanionCoeffs::for_method(&IntegrationMethodEnum::BackwardEuler, 1e-3);
-    let k = 1e-3f64.mul_add(-1e-3, 2e-3 * 4e-3);
-    let scale = 1e-3 / k;
-    let (g11, g22, g12) = (scale * 4e-3, scale * 2e-3, -(scale * 1e-3));
-    let expected = [
-        (0, 0, g11),
-        (0, 1, -g11),
-        (1, 0, -g11),
-        (1, 1, g11),
-        (2, 2, g22),
-        (2, 3, -g22),
-        (3, 2, -g22),
-        (3, 3, g22),
-        (0, 2, g12),
-        (0, 3, -g12),
-        (1, 2, -g12),
-        (1, 3, g12),
-        (2, 0, g12),
-        (2, 1, -g12),
-        (3, 0, -g12),
-        (3, 1, g12),
-    ];
-    let got = bundle.get_time_variant_triples(&coeffs);
-    assert_eq!(got.len(), expected.len());
-    got.as_slice()
-        .iter()
-        .zip(expected.iter())
-        .for_each(|(g, w)| {
-            assert_eq!((g.0, g.1), (w.0, w.1), "position");
-            assert_close(g.2, w.2, "conductance");
-        });
-}
-
-/// [CoupledInductors] the AC admittance block is exact
-///
-/// **Given** L1=2m, L2=4m, M=1m on nodes (0,1) and (2,3) at 1 kHz
-/// **When** `get_ac_triples` is evaluated
-/// **Then** the 4 blocks are -j/(ωK)·[[L2, -M], [-M, L1]] in terminal order
-///
-/// **Mutation coverage**
-/// - `src/models/coupled_inductors/reactive.rs` -
-///   `CoupledInductorsBundle::get_ac_triples`
-///   (kills the arithmetic replacements and the sign deletions in both
-///   blocks)
-///
-/// **Characterization**
-/// - Catches wrong AC admittance blocks; independent -j/(wK) oracle.
-///
-/// Tags: [contract,models,numerical]
-#[test]
-fn test_coupled_ac_triples_exact() {
-    let bundle = coupled(2e-3, 4e-3, 1e-3);
-    let freq = 1e3;
-    let k = 1e-3f64.mul_add(-1e-3, 2e-3 * 4e-3);
-    let omega = 2.0 * std::f64::consts::PI * freq;
-    let scale = -1.0 / (omega * k);
-    let y11 = Complex::new(0.0, scale * 4e-3);
-    let y22 = Complex::new(0.0, scale * 2e-3);
-    let y12 = Complex::new(0.0, -(scale * 1e-3));
-    let expected = [
-        (0, 0, y11),
-        (0, 1, -y11),
-        (1, 0, -y11),
-        (1, 1, y11),
-        (2, 2, y22),
-        (2, 3, -y22),
-        (3, 2, -y22),
-        (3, 3, y22),
-        (0, 2, y12),
-        (0, 3, -y12),
-        (1, 2, -y12),
-        (1, 3, y12),
-        (2, 0, y12),
-        (2, 1, -y12),
-        (3, 0, -y12),
-        (3, 1, y12),
-    ];
-    let got = bundle.get_ac_triples(freq);
-    assert_eq!(got.len(), expected.len());
-    got.as_slice()
-        .iter()
-        .zip(expected.iter())
-        .for_each(|(g, w)| {
-            assert_eq!((g.0, g.1), (w.0, w.1), "position");
-            assert_close(g.2.re, w.2.re, "re");
-            assert_close(g.2.im, w.2.im, "im");
-        });
-}
-
-/// [CoupledInductors] the RHS history currents are exact
-///
-/// **Given** current histories [0.5] and [0.3], previous voltages
-/// (0.25, -0.1), Trapezoidal at dt=1ms
-/// **When** `get_pairs` is evaluated
-/// **Then** each node receives the companion current with opposite signs
-///
-/// **Mutation coverage**
-/// - `src/models/coupled_inductors/reactive.rs` -
-///   `CoupledInductorsBundle::history_currents`,
-///   `CoupledInductorsBundle::get_pairs`
-///   (kills the arithmetic replacements in the trapezoidal voltage terms and
-///   the sign deletions)
-///
-/// **Characterization**
-/// - Catches wrong trapezoidal history terms or signs; independent
-///   companion-current formula.
-///
-/// Tags: [contract,models,numerical]
-#[test]
-fn test_coupled_pairs_exact() {
+fn test_coupled_is_nonlinear_false_for_linear() {
     let mut bundle = coupled(2e-3, 4e-3, 1e-3);
     bundle.current_history1 = vec![0.5];
     bundle.current_history2 = vec![0.3];
     bundle.update_previous_voltages(0.25, -0.1);
     assert!(!bundle.is_nonlinear());
-
-    let coeffs = CompanionCoeffs::for_method(&IntegrationMethodEnum::Trapezoidal, 1e-3);
-    let k = 1e-3f64.mul_add(-1e-3, 2e-3 * 4e-3);
-    let scale = (1e-3 / 2.0) / k;
-    let (g11, g22, g12) = (scale * 4e-3, scale * 2e-3, -(scale * 1e-3));
-    let v1 = f64::mul_add(g12, -0.1, g11 * 0.25);
-    let v2 = f64::mul_add(g22, -0.1, g12 * 0.25);
-    let (i1, i2) = (v1 + 0.5, v2 + 0.3);
-
-    let got = bundle.get_pairs(&coeffs);
-    let expected = [(0, -i1), (1, i1), (2, -i2), (3, i2)];
-    assert_eq!(got.len(), expected.len());
-    got.as_slice()
-        .iter()
-        .zip(expected.iter())
-        .for_each(|(g, w)| {
-            assert_eq!(g.0, w.0);
-            assert_close(g.1, w.1, "pair");
-        });
-}
-
-/// [CoupledInductors] a partially connected pair stamps only its entries
-///
-/// **Given** the second inductor's negative terminal disconnected
-/// **When** `get_pairs` is evaluated
-/// **Then** the second history current is stamped on the remaining node
-///
-/// **Mutation coverage**
-/// - `src/models/coupled_inductors/reactive.rs` -
-///   `CoupledInductorsBundle::get_pairs`
-///   (kills the single-node arm sign deletions)
-///
-/// **Characterization**
-/// - Catches wrong single-node stamping; exact pair array.
-///
-/// Tags: [invariant,models,boundary]
-#[test]
-fn test_coupled_pairs_partial_connection() {
-    let mut bundle = coupled(2e-3, 4e-3, 1e-3);
-    bundle.set_node_indices(Some(0), None, Some(2), None);
-    bundle.current_history1 = vec![0.5];
-    bundle.current_history2 = vec![0.3];
-    let coeffs = CompanionCoeffs::for_method(&IntegrationMethodEnum::BackwardEuler, 1e-3);
-    let k = 1e-3f64.mul_add(-1e-3, 2e-3 * 4e-3);
-    let scale = 1e-3 / k;
-    let (g11, g22, g12) = (scale * 4e-3, scale * 2e-3, -(scale * 1e-3));
-    let v1 = f64::mul_add(g12, 0.0, g11 * 0.0);
-    let v2 = f64::mul_add(g22, 0.0, g12 * 0.0);
-    let (i1, i2) = (v1 + 0.5, v2 + 0.3);
-    let got = bundle.get_pairs(&coeffs);
-    assert_eq!(got.as_slice(), &[(0, -i1), (2, -i2)]);
-}
-
-/// [CoupledInductors] degenerate configurations stamp nothing
-///
-/// **Given** a negative frequency, a zero determinant and a zero frequency
-/// **When** `get_ac_triples` is evaluated
-/// **Then** it returns empty triples in every case
-///
-/// **Mutation coverage**
-/// - `src/models/coupled_inductors/reactive.rs` -
-///   `CoupledInductorsBundle::get_ac_triples`
-///   (kills `freq < 0` -> `==`/`<=` and both `||` -> `&&` guards)
-///
-/// **Characterization**
-/// - Catches stamps produced for negative/zero frequency or a singular
-///   coupling; guards in all companion paths.
-///
-/// Tags: [invariant,models,boundary]
-#[test]
-fn test_coupled_ac_degenerate_is_empty() {
-    let bundle = coupled(2e-3, 4e-3, 1e-3);
-    assert!(bundle.get_ac_triples(-1.0).is_empty());
-
-    let singular = coupled(0.0, 4e-3, 0.0);
-    assert!(singular.get_ac_triples(1e3).is_empty());
-    // The companion paths guard the same non-positive determinant.
-    let coeffs = CompanionCoeffs::for_method(&IntegrationMethodEnum::BackwardEuler, 1e-3);
-    assert!(singular.get_time_variant_triples(&coeffs).is_empty());
-    let pairs = singular.get_pairs(&coeffs);
-    assert!(
-        pairs.as_slice().iter().all(|(_, value)| *value == 0.0),
-        "history currents must be zero: {pairs:?}"
-    );
-
-    assert!(bundle.get_ac_triples(0.0).is_empty());
 }

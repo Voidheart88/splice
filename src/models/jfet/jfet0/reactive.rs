@@ -57,15 +57,6 @@ impl Jfet0Bundle {
         self.ac_mode = Some(params);
     }
 
-    /// Linearized AC stamps: channel transconductance and gate junctions.
-    ///
-    /// Uses the stored operating-point parameters; without them the element
-    /// is stamped as an unbiased device.
-    pub fn ac_triples(&self) -> Triples<ComplexNumeric, 16> {
-        let params = self.ac_mode.clone().unwrap_or_default();
-        jfet0_ac_triples(self.d_idx(), self.g_idx(), self.s_idx(), &params)
-    }
-
     /// Reactive AC stamps: the gate junction susceptances `jωC` at the
     /// operating point stored in AC mode.
     pub fn ac_reactive_triples(&self, freq: Numeric) -> Triples<ComplexNumeric, 16> {

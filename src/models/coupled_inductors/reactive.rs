@@ -6,12 +6,10 @@
 //!
 //! The companion stamps are data-taking: the free functions below work on
 //! the four node indices, the packed inductances `(l1, l2, mutual)` and the
-//! per-timestep state (both BDF histories, both previous voltages), the
-//! device store calls them per K element; the [`CoupledInductorsBundle`]
-//! methods delegate to them.
+//! per-timestep state (both BDF histories, both previous voltages), and the
+//! device store calls them per K element.
 
-use super::CoupledInductorsBundle;
-use crate::models::{Pairs, StampIndices, Triples};
+use crate::models::{Pairs, Triples};
 use crate::sim::integration::CompanionCoeffs;
 use crate::spot::{ComplexNumeric, Numeric};
 use num::traits::FloatConst;
@@ -206,62 +204,4 @@ pub fn coupled_ac_triples(
     stamp_c(&mut out, n00, n01, n10, n11, y12);
     stamp_c(&mut out, n10, n11, n00, n01, y12);
     Triples::new(&out)
-}
-
-impl CoupledInductorsBundle {
-    fn history_currents(&self, coeffs: &CompanionCoeffs) -> (Numeric, Numeric) {
-        coupled_history_currents(
-            self.inductances(),
-            &self.current_history1,
-            &self.current_history2,
-            self.previous_voltage1,
-            self.previous_voltage2,
-            coeffs,
-        )
-    }
-
-    /// Get the triple indices for MNA matrix contributions.
-    pub fn get_stamp_indices(&self) -> Option<StampIndices<16>> {
-        let triples = coupled_stamp_entries(
-            self.node_indices(),
-            self.inductances(),
-            &CompanionCoeffs::dc(),
-        );
-        if triples.is_empty() {
-            return None;
-        }
-        let mut idx = [(0usize, 0usize); 16];
-        let len = triples.len().min(16);
-        triples
-            .into_iter()
-            .take(16)
-            .enumerate()
-            .for_each(|(slot, (r, c, _))| idx[slot] = (r, c));
-        Some(StampIndices::new(&idx[..len]))
-    }
-
-    /// Get time-variant triples for transient/DC companion stamping.
-    pub fn get_time_variant_triples(&self, coeffs: &CompanionCoeffs) -> Triples<Numeric, 16> {
-        Triples::new(&coupled_stamp_entries(
-            self.node_indices(),
-            self.inductances(),
-            coeffs,
-        ))
-    }
-
-    /// Get RHS current-source contributions (history terms).
-    pub fn get_pairs(&self, coeffs: &CompanionCoeffs) -> Pairs<Numeric, 4> {
-        let (i1, i2) = self.history_currents(coeffs);
-        coupled_history_pairs(self.node_indices(), i1, i2)
-    }
-
-    /// Get AC triples for AC analysis.
-    pub fn get_ac_triples(&self, freq: Numeric) -> Triples<ComplexNumeric, 16> {
-        coupled_ac_triples(self.node_indices(), self.inductances(), freq)
-    }
-
-    /// Get complex triple indices for AC analysis.
-    pub fn get_cplx_stamp_indices(&self) -> Option<StampIndices<16>> {
-        self.get_stamp_indices()
-    }
 }
