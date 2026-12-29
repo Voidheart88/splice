@@ -2,6 +2,42 @@
 
 All notable changes to Splice will be documented in this file.
 
+## [0.10.2] - 2026-12-29
+
+### Added
+- **Transient capacitance companions for the JFET and the Ebers-Moll BJT**
+  (parity fix): the stated `CGS`/`CGD` and `CJE`/`CJC`/`TF` previously
+  reached the AC small-signal path only, so `.tran` ignored them where
+  ngspice includes them. Both families now stamp the junction
+  capacitances' C/dt companion conductances and history currents outside
+  DC, through the same `CompanionCoeffs` pattern the MOSFET and the diode
+  already use, gated by reactive-free flags so cap-less devices skip the
+  evaluation entirely. Bjt0's stamp builders also dropped a hidden
+  per-iteration `Vec` allocation. Hand-derived companion pins guard both
+  families; the committed corpus is result-neutral (no deck states these
+  capacitances in `.tran`).
+
+### Changed
+- **Reactive-free model evaluation** (compute savings): the MOSFET/JFET
+  stores carry a per-device reactive-free flag resolved from the final
+  model parameters. With no capacitance parameter stated, every
+  capacitance sub-model provably evaluates to exactly zero, so the AC
+  sweep skips the dead susceptance stamping entirely (measured
+  ~440-500 ns/device per frequency point on the MOSFET family, 14 explicit
+  zero entries per device per frequency, gone) and the transient path
+  skips the per-iteration capacitance evaluation (~20-36 ns/device per
+  Newton iteration). No simulation results change: the skipped stamps were
+  exactly zero, the sparsity pattern is terminal-pair-based and unchanged
+  (vendor references 9/9, corpus 8/9 with the one documented deviation).
+- **Model-evaluation compute-savings evaluation** (Phase A, recorded in
+  `docs/notes/model-eval-compute-savings-plan-2026-12-29.md`): the BJT
+  level-dispatch premise inverted on measurement - the SPICE frontend maps
+  every `Q` to the Ebers-Moll Bjt0, Bjt1 is only serde-reachable and
+  `Bjt1Options` is a strict subset of `Bjt0Options`, so no deck can state
+  the Gummel-Poon level; its compute upside is registered as a rider on
+  the BJT parity track. MOS per-level slice dispatch measured at noise
+  level and was closed.
+
 ## [0.10.1] - 2026-12-29
 
 ### Added
