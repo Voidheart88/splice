@@ -25,6 +25,8 @@ pub struct Bjt1AcMode {
     /// XCJC-external B-C depletion capacitance stamped directly at external
     /// b-c terminals (zero when no resistances or XCJC==1).
     pub c_bc_external: Numeric,
+    /// Excess-phase delay TD = (PTF*pi/180)*TF (seconds), 0 when inactive.
+    pub excess_phase_td: Numeric,
 }
 
 impl Bjt1AcMode {
@@ -178,17 +180,18 @@ pub fn bjt1_ac_condensed_triplets(
 
     // Intrinsic nodal admittance: hybrid-pi conductances plus junction
     // susceptances, in (base, collector, emitter) slot order.
+    let (gm_eff, xgm) = excess_phase_gm(p.gm, p.go, mode.excess_phase_td, omega);
     let y_int = [
         [real(p.gpi) + y_be + y_bc, -y_bc, -real(p.gpi) - y_be],
         [
-            real(p.gm) - y_bc,
+            real(gm_eff) - y_bc + Complex::new(0.0, xgm),
             real(p.go) + y_bc + y_cs,
-            -real(p.gm + p.go),
+            -real(gm_eff + p.go) - Complex::new(0.0, xgm),
         ],
         [
-            -real(p.gpi + p.gm) - y_be,
+            -real(p.gpi + gm_eff) - y_be - Complex::new(0.0, xgm),
             -real(p.go),
-            real(p.gpi + p.gm + p.go) + y_be,
+            real(p.gpi + gm_eff + p.go) + y_be + Complex::new(0.0, xgm),
         ],
     ];
 
@@ -222,6 +225,15 @@ pub fn bjt1_ac_condensed_triplets(
         }
     });
     Triples::new(&entries[..n])
+}
+
+fn excess_phase_gm(gm: Numeric, go: Numeric, td: Numeric, omega: Numeric) -> (Numeric, Numeric) {
+    if td == 0.0 {
+        return (gm, 0.0);
+    }
+    let arg = td * omega;
+    let g = gm + go;
+    (g.mul_add(arg.cos(), -go), -(g * arg.sin()))
 }
 
 /// Solves `m·x = rhs` for the three columns of `rhs` (3x3 Gaussian

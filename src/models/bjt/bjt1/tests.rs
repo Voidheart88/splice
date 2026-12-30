@@ -963,6 +963,7 @@ fn ac_condensation_matches_direct_network() {
         params: p,
         r_t,
         c_bc_external: 0.0,
+        excess_phase_td: 0.0,
     };
     let stamps = bjt1_ac_condensed_triplets(Some(0), Some(1), Some(2), &mode, freq);
     let y_term = matrix_from_complex_triplets(stamps.as_slice());
@@ -995,6 +996,7 @@ fn ac_condensation_matches_direct_network() {
         params: p,
         r_t: [0.0; 3],
         c_bc_external: 0.0,
+        excess_phase_td: 0.0,
     };
     let free_stamps = bjt1_ac_condensed_triplets(Some(0), Some(1), Some(2), &free, freq);
     let mut free_split: Vec<(usize, usize, ComplexNumeric)> =
@@ -1294,6 +1296,7 @@ fn cjs_grounded_collector_capacitance_adds_susceptance() {
                 params: base_params,
                 r_t: [0.0; 3],
                 c_bc_external: 0.0,
+                excess_phase_td: 0.0,
             },
             freq,
         )
@@ -1308,6 +1311,7 @@ fn cjs_grounded_collector_capacitance_adds_susceptance() {
                 params: with_cs,
                 r_t: [0.0; 3],
                 c_bc_external: 0.0,
+                excess_phase_td: 0.0,
             },
             freq,
         )
@@ -1347,11 +1351,13 @@ fn xcjc_external_bc_capacitance_stamps_directly_at_external_terminals() {
         params: p,
         r_t: [100.0, 10.0, 1.0],
         c_bc_external: 0.0,
+        excess_phase_td: 0.0,
     };
     let split = Bjt1AcMode {
         params: p,
         r_t: [100.0, 10.0, 1.0],
         c_bc_external: 3e-13,
+        excess_phase_td: 0.0,
     };
     let y_base = matrix_from_complex_triplets(
         bjt1_ac_condensed_triplets(Some(0), Some(1), Some(2), &base, freq).as_slice(),
@@ -1487,4 +1493,51 @@ fn temperature_scaled_dc_matches_ngspice_operating_point() {
     let gp = evaluate(&o, 0.7, 0.674_864_2, vt);
     assert!((gp.i_c - 4.974_864e-3).abs() <= 2e-5);
     assert!((gp.i_b - 8.133_157e-3).abs() <= 2e-5);
+}
+
+#[test]
+fn ptf_excess_phase_rotates_gm_in_ac_stamp_like_ngspice() {
+    // ngspice bjtacld.c: td=(PTF*pi/180)*TF, arg=td*omega,
+    // gm'=(gm+go)*cos(arg)-go, xgm=-(gm+go)*sin(arg). AC-only.
+    let tf = 1e-6;
+    let ptf_deg: f64 = 30.0;
+    let td = ptf_deg.to_radians() * tf;
+    let freq = 100_000.0;
+    let omega = 2.0 * std::f64::consts::PI * freq;
+    let (gm, go, gpi) = (0.01, 0.001, 0.002);
+    let params = BJTACParams {
+        gm,
+        gpi,
+        go,
+        c_be: 0.0,
+        c_bc: 0.0,
+        c_cs: 0.0,
+    };
+    let mode = Bjt1AcMode {
+        params,
+        r_t: [0.0; 3],
+        c_bc_external: 0.0,
+        excess_phase_td: td,
+    };
+    let y = bjt1_ac_condensed_triplets(Some(0), Some(1), Some(2), &mode, freq);
+    let arg = td * omega;
+    let g = gm + go;
+    let gm_eff = g.mul_add(arg.cos(), -go);
+    let xgm = -(g * arg.sin());
+    let cb = y
+        .as_slice()
+        .iter()
+        .find(|(r, c, _)| *r == 1 && *c == 0)
+        .unwrap()
+        .2;
+    assert!((cb.re - gm_eff).abs() <= 1e-15);
+    assert!((cb.im - xgm).abs() <= 1e-15);
+    let ce = y
+        .as_slice()
+        .iter()
+        .find(|(r, c, _)| *r == 1 && *c == 2)
+        .unwrap()
+        .2;
+    assert!((ce.re + (gm_eff + go)).abs() <= 1e-15);
+    assert!((ce.im + xgm).abs() <= 1e-15);
 }

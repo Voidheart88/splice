@@ -311,14 +311,20 @@ accessors, defaults and serde do not count).
     formula `TF_eff = TF*(1 + XTF*x^2*exp(VBC/(1.44*VTF)))` (x=IF/(IF+ITF),
     VTF<=0/ITF<=0 disable terms) wired into Bjt1 diffusion cap (AC/TRAN).
     Validated against ngspice qbe/cpi ratios (local ngspice); BC546B no
-    regression. `PTF` excess phase still parser-surface only.
+    regression.
+  - [x] `PTF` AC excess phase - DONE 2026-12-30: ngspice `bjtacld.c`
+    `TD=(PTF*pi/180)*TF`, `gm'=(gm+go)*cos(TD*omega)-go`,
+    `xgm=-(gm+go)*sin(TD*omega)` wired into Bjt1 AC (condensed + R-free
+    complex path). Hand-derived pin; local ngspice confirms phase shift
+    (`TF=1e-6,PTF=30,f=100kHz`: phase delta -0.329 rad, magnitude unchanged).
+    TRAN excess-phase delay not wired (needs ngspice-validated TRAN form).
   - [x] `EG`/`XTI`/`XTB`/`TNOM` temperature scaling - DONE 2026-12-30:
     ngspice `bjttemp.c` TLEV=0/TLEVC=0 applied to Bjt1 (IS/BF/BR/ISE/ISC +
     junction V/C scaling) via store `apply_temperature()` (DC/AC/TRAN
     consistent). Hand-derived formula pin + local ngspice `.temp 50`
     saturated-operating-point match (`ic/ib`); BC546B no regression.
-  - [ ] GP extensions (remaining): `PTF` excess phase, quasisaturation.
-    Parser/resolve/serde surface added for these names; simulator wiring
+  - [ ] GP extensions (remaining): PTF TRAN excess-phase delay,
+    quasisaturation. Parser/resolve/serde surface present; simulator wiring
     still pending/validated.
   - [ ] **4-terminal BJT substrate node (`Q` C B E S):** add optional 4th
     substrate terminal (parser + Bjt1/store/builder/stamping/sparsity/serde)

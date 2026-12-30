@@ -781,7 +781,8 @@ fn push_bjt1_ac_constant_triplets(
     ac_mode: Option<&Bjt1AcMode>,
     out: &mut Vec<(usize, usize, ComplexNumeric)>,
 ) {
-    let Some(mode) = ac_mode.filter(|mode| !mode.has_resistances()) else {
+    let Some(mode) = ac_mode.filter(|mode| !mode.has_resistances() && mode.excess_phase_td == 0.0)
+    else {
         return;
     };
     let [b, c, e] = nodes.map(|node| node.map(|n| n.get() as usize - 1));
@@ -801,7 +802,7 @@ fn push_bjt1_ac_triplets(
     };
     // (base, collector, emitter) variable indices.
     let [b, c, e] = nodes.map(|node| node.map(|n| n.get() as usize - 1));
-    if mode.has_resistances() {
+    if mode.has_resistances() || mode.excess_phase_td != 0.0 {
         let triplets = bjt1_ac_condensed_triplets(b, c, e, mode, freq);
         out.extend_from_slice(triplets.as_slice());
     } else if !reactive_free {
@@ -2722,10 +2723,12 @@ fn bjt1_ac_mode(
         0.0
     };
     params.c_bc -= c_bc_external;
+    let excess_phase_td = options.ptf.unwrap_or(0.0).to_radians() * options.tf.unwrap_or(0.0);
     Some(Bjt1AcMode {
         params,
         r_t,
         c_bc_external,
+        excess_phase_td,
     })
 }
 
