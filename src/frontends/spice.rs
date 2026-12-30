@@ -252,6 +252,7 @@ impl SpiceFrontend {
             Rule::CMD_INCLUDE => self.process_include(command, state)?,
             Rule::CMD_OUT => self.process_out(command, &mut state.options)?,
             Rule::CMD_OPTIONS => self.process_options(command, &mut state.options)?,
+            Rule::CMD_TEMP => self.process_temp(command, &mut state.options)?,
             Rule::CMD_MODEL => self.process_model(command, &mut state.models)?,
             _ => {}
         }
@@ -519,6 +520,22 @@ impl SpiceFrontend {
         }
 
         options.push(SimulationOption::Out(nodes));
+        Ok(())
+    }
+
+    fn process_temp(
+        &self,
+        command: Pair<Rule>,
+        options: &mut Vec<SimulationOption>,
+    ) -> Result<(), FrontendError> {
+        let value = command
+            .into_inner()
+            .find(|pair| pair.as_rule() == Rule::VALUE)
+            .ok_or_else(|| FrontendError::ParseError("Invalid .temp command format".to_string()))?
+            .as_str()
+            .parse::<Numeric>()
+            .map_err(|e| FrontendError::ParseError(format!("Invalid .temp value: {e}")))?;
+        options.push(SimulationOption::Temp(value));
         Ok(())
     }
 

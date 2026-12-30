@@ -347,6 +347,7 @@ COMMAND = {
   | CMD_INCLUDE
   | CMD_OUT
   | CMD_OPTIONS
+  | CMD_TEMP
   | CMD_MODEL
   | CMD_END
 }
@@ -413,6 +414,10 @@ CMD_OUT     = { ^".out" ~ WHITE_SPACE+ ~ OUT_TARGET ~ ((WHITE_SPACE+ ~ OUT_TARGE
 
 // One output target: a bare node name or the voltage-function form V(node).
 OUT_TARGET  = { NODE ~ ("(" ~ NODE ~ ")")? }
+
+// Temperature command - sets simulation temperature (Celsius), like .options temp=
+// Syntax: .temp <value>
+CMD_TEMP = { ^".temp" ~ WHITE_SPACE+ ~ VALUE }
 
 // Options command - supports GMIN, RSHUNT and TEMP
 // Syntax: .options gmin=<value> rshunt=<value> temp=<value>

@@ -1060,6 +1060,18 @@ fn parse_options_multiple_keys() {
     );
 }
 
+/// `.temp` directive sets simulation temperature
+///
+/// **Given** a netlist with a standalone `.temp 50` directive
+/// **When** the SPICE frontend parses it
+/// **Then** a `SimulationOption::Temp(50.0)` is produced
+#[test]
+fn parse_temp_directive() {
+    let code = "R1 1 0 1k\nV1 1 0 1\n.temp 50\n.op";
+    let sim = SpiceFrontend::parse_spice_code(code).expect("parse");
+    assert_eq!(sim.options, vec![SimulationOption::Temp(50.0)]);
+}
+
 /// `.end` terminates a netlist without error
 ///
 /// **Given** a netlist ending with a `.end` line
