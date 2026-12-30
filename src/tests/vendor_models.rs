@@ -308,7 +308,9 @@ const VENDOR_MODELS: [(&str, &str, ModelType, &str, &[&str]); 3] = [
 fn applied_params(model: &str) -> &'static str {
     match model {
         "1N4148" => "is n bv ibv cjo vj m tt eg xti ikf isr nr kf af tnom",
-        "BC546B" => "is bf nf br nr vaf var ikf ikr ise isc ne nc cje cjc vje vjc mje mjc tf",
+        "BC546B" => {
+            "is bf nf br nr vaf var ikf ikr ise isc ne nc rb irb rbm re rc cje cjc vje vjc mje mjc tf"
+        }
         "2N7000" => {
             "vto kp lambda level l w gamma phi tox cgso cgdo cgbo cbd cbs pb mj is nsub uo ld theta delta rds xti eg tnom"
         }

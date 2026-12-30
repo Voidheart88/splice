@@ -27,7 +27,10 @@ use crate::models::bjt::bjt0::nonlinear::nonlinear_stamps_for as bjt0_stamps;
 use crate::models::bjt::bjt0::reactive::bjt0_ac_params;
 use crate::models::bjt::bjt0::reactive::bjt0_ac_reactive_triplets;
 use crate::models::bjt::bjt1::bjt1_resolve_model;
+use crate::models::bjt::bjt1::nonlinear::ac_operating_point;
 use crate::models::bjt::bjt1::nonlinear::nonlinear_stamps_for as bjt1_stamps;
+use crate::models::bjt::bjt1::reactive::Bjt1AcMode;
+use crate::models::bjt::bjt1::reactive::bjt1_ac_condensed_triplets;
 use crate::models::bjt::bjt1::reactive::bjt1_ac_params;
 use crate::models::bjt::bjt1::reactive::bjt1_ac_reactive_triplets;
 use crate::models::bjt::bjt1::reactive::reactive_free as bjt1_reactive_free;
@@ -677,8 +680,9 @@ pub struct Bjt1Family {
     pub(crate) names: Vec<Arc<str>>,
     /// Model name per device (cold metadata for the setup resolve).
     pub(crate) model_names: Vec<Option<Arc<str>>>,
-    /// Small-signal AC parameters per BJT (`None` = not linearized).
-    ac_mode: Vec<Option<BJTACParams>>,
+    /// Small-signal AC state per BJT (`None` = not linearized; resistive
+    /// devices carry their frozen series resistances for condensation).
+    ac_mode: Vec<Option<Bjt1AcMode>>,
     /// Per-device reactive-free flag: no junction capacitance parameter
     /// stated, so the capacitance model provably evaluates to exactly zero
     /// and the AC susceptance stamping plus the transient capacitance
@@ -732,45 +736,77 @@ impl Bjt1Family {
     }
 
     /// Appends the frequency-independent AC stamps (the hybrid-π
-    /// conductances) of every linearized BJT to `out`.
+    /// conductances) of every resistance-free linearized BJT to `out`.
+    /// Resistive devices stamp their full condensed real+reactive admittance
+    /// per frequency in [`Self::ac_reactive_triplets`].
     pub(crate) fn ac_constant_triplets(&self, out: &mut Vec<(usize, usize, ComplexNumeric)>) {
         self.nodes
             .iter()
             .zip(&self.ac_mode)
-            .filter_map(|(&nodes, ac_mode)| ac_mode.as_ref().map(|params| (nodes, params)))
-            .for_each(|(nodes, params)| {
-                // (base, collector, emitter) variable indices.
-                let [b, c, e] = nodes.map(|node| node.map(|n| n.get() as usize - 1));
-                let triplets = hybrid_pi_triples(b, c, e, params);
-                push_complex_triplets(out, triplets.as_slice());
+            .for_each(|(&nodes, ac_mode)| {
+                push_bjt1_ac_constant_triplets(nodes, ac_mode.as_ref(), out);
             });
     }
 
-    /// Appends the frequency-dependent AC susceptance stamps (`jωC`) of
-    /// every linearized BJT to `out`. A reactive-free family skips
-    /// outright (with no capacitance parameter stated the susceptances are
-    /// exactly zero - compute-savings plan pattern).
+    /// Appends the frequency-dependent AC admittance of every linearized BJT
+    /// to `out`: reactive susceptances (`jωC`) for resistance-free devices,
+    /// or the full condensed `(I + Y_int·R_t)⁻¹·Y_int` for resistive ones.
     pub(crate) fn ac_reactive_triplets(
         &self,
         freq: Numeric,
         out: &mut Vec<(usize, usize, ComplexNumeric)>,
     ) {
-        if self.all_reactive_free {
+        if self.all_reactive_free
+            && self
+                .ac_mode
+                .iter()
+                .flatten()
+                .all(|mode| !mode.has_resistances())
+        {
             return;
         }
-        let devices = self
-            .nodes
+        self.nodes
             .iter()
             .zip(&self.ac_mode)
             .zip(&self.reactive_free)
-            .filter(|&((_, _), &reactive_free)| !reactive_free)
-            .filter_map(|((&nodes, ac_mode), _)| ac_mode.as_ref().map(|params| (nodes, params)));
-        devices.for_each(|(nodes, params)| {
-            // (base, collector, emitter) variable indices.
-            let [b, c, e] = nodes.map(|node| node.map(|n| n.get() as usize - 1));
-            let triplets = bjt1_ac_reactive_triplets(b, c, e, params, freq);
-            out.extend_from_slice(triplets.as_slice());
-        });
+            .for_each(|((&nodes, ac_mode), &reactive_free)| {
+                push_bjt1_ac_triplets(nodes, ac_mode.as_ref(), reactive_free, freq, out);
+            });
+    }
+}
+
+/// Appends one resistance-free Bjt1's constant AC admittance to `out`.
+fn push_bjt1_ac_constant_triplets(
+    nodes: [NodeRef; 3],
+    ac_mode: Option<&Bjt1AcMode>,
+    out: &mut Vec<(usize, usize, ComplexNumeric)>,
+) {
+    let Some(mode) = ac_mode.filter(|mode| !mode.has_resistances()) else {
+        return;
+    };
+    let [b, c, e] = nodes.map(|node| node.map(|n| n.get() as usize - 1));
+    push_complex_triplets(out, hybrid_pi_triples(b, c, e, &mode.params).as_slice());
+}
+
+/// Appends one Bjt1's frequency-dependent AC admittance to `out`.
+fn push_bjt1_ac_triplets(
+    nodes: [NodeRef; 3],
+    ac_mode: Option<&Bjt1AcMode>,
+    reactive_free: bool,
+    freq: Numeric,
+    out: &mut Vec<(usize, usize, ComplexNumeric)>,
+) {
+    let Some(mode) = ac_mode else {
+        return;
+    };
+    // (base, collector, emitter) variable indices.
+    let [b, c, e] = nodes.map(|node| node.map(|n| n.get() as usize - 1));
+    if mode.has_resistances() {
+        let triplets = bjt1_ac_condensed_triplets(b, c, e, mode, freq);
+        out.extend_from_slice(triplets.as_slice());
+    } else if !reactive_free {
+        let triplets = bjt1_ac_reactive_triplets(b, c, e, &mode.params, freq);
+        out.extend_from_slice(triplets.as_slice());
     }
 }
 
@@ -2646,13 +2682,15 @@ fn bjt0_ac_mode(
 }
 
 /// BJT1 small-signal extraction at the operating point (`None` when base,
-/// collector and emitter are all grounded).
+/// collector and emitter are all grounded). With series resistances stated,
+/// the hybrid-π parameters come from the internal junctions and the frozen
+/// resistances are carried alongside for the AC condensation.
 fn bjt1_ac_mode(
     nodes: [NodeRef; 3],
     options: &Bjt1Options,
     op_voltages: &[Numeric],
     temp: Numeric,
-) -> Option<BJTACParams> {
+) -> Option<Bjt1AcMode> {
     let [b, c, e] = nodes;
     if b.is_none() && c.is_none() && e.is_none() {
         return None;
@@ -2660,7 +2698,11 @@ fn bjt1_ac_mode(
     let v_be = node_voltage(op_voltages, b) - node_voltage(op_voltages, e);
     let v_bc = node_voltage(op_voltages, b) - node_voltage(op_voltages, c);
     let vt = KB * temp / ELE_CHRG;
-    Some(bjt1_ac_params(options, v_be, v_bc, vt))
+    let (v_be_int, v_bc_int, r_t) = ac_operating_point(options, v_be, v_bc, vt);
+    Some(Bjt1AcMode {
+        params: bjt1_ac_params(options, v_be_int, v_bc_int, vt),
+        r_t,
+    })
 }
 
 /// JFET small-signal extraction at the operating point (`None` when drain,
@@ -3131,10 +3173,11 @@ impl Elements {
 
     /// Pushes every family's sparsity-pattern positions into `out`.
     ///
-    /// `include_bjt1` separates the real pattern (Bjt1 stamps in the real
-    /// matrix) from the complex pattern (Bjt1 has no AC path). The per-family
-    /// logic mirrors each bundle's `stamp_indices`; the equivalence test pins
-    /// the store positions against the AoS dispatch multisets.
+    /// Pushes every family's pattern positions into `out`. The `include_bjt1`
+    /// switch is retained for callers that want the legacy real-only subset;
+    /// both the real and the complex solver patterns include Bjt1. The
+    /// per-family logic mirrors each bundle's `stamp_indices`; the
+    /// equivalence test pins the store positions against the AoS multisets.
     fn push_patterns(&self, out: &mut Vec<(usize, usize)>, include_bjt1: bool) {
         self.deck
             .iter()
@@ -3255,16 +3298,19 @@ impl Elements {
 
     /// Computes the store's real and complex sparsity patterns.
     ///
-    /// The complex pattern equals the real one for every family except Bjt1
-    /// (no AC path). Computed once per simulation - the store-side
-    /// replacement for the AoS `get_stamp_indices` walk (slice 3b).
+    /// The complex pattern covers the same families as the real one: Bjt1
+    /// has an AC path (hybrid-π plus, with series resistances, the condensed
+    /// full 3x3 admittance), so pattern-based solvers must reserve its
+    /// terminal cross product in the complex matrix too. Computed once per
+    /// simulation - the store-side replacement for the AoS
+    /// `get_stamp_indices` walk (slice 3b).
     pub(crate) fn stamp_patterns(
         &self,
         real: &mut Vec<(usize, usize)>,
         cplx: &mut Vec<(usize, usize)>,
     ) {
         self.push_patterns(real, true);
-        self.push_patterns(cplx, false);
+        self.push_patterns(cplx, true);
     }
 
     /// Resolves the model parameters of every model-carrying device from the

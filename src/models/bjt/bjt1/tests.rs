@@ -1,7 +1,19 @@
 //! Unit tests for the Gummel-Poon BJT internals.
 
 use super::*;
+use crate::models::bjt::bjt1::nonlinear::{
+    base_conductance, eval_dispatch, evaluate, frozen_base_resistance, junction_record,
+    nonlinear_stamps_for, resistive_wrap,
+};
+use crate::models::bjt::bjt1::reactive::{
+    Bjt1AcMode, bjt1_ac_condensed_triplets, bjt1_ac_reactive_triplets,
+};
+use crate::models::bjt::{BJTACParams, hybrid_pi_triples, junction_capacitance};
 use crate::models::{Unit, Variable};
+use crate::sim::integration::CompanionCoeffs;
+use crate::sim::options::IntegrationMethodEnum;
+use crate::spot::ComplexNumeric;
+use num::Complex;
 use std::sync::Arc;
 
 /// A BJT1 with base=3, collector=5, emitter=7 connected (distinct,
@@ -71,12 +83,14 @@ fn ac_mode_round_trips() {
 /// **Given** a BJT1 at v_be=0.3, v_bc=-0.2, vt=0.025
 /// **When** `ac_params` is evaluated
 /// **Then** gm/gpi are the sums of the two junction derivatives and go is
-/// the base-collector derivative of the collector current
+/// the positive output conductance `-dI_c/dv_bc` (matching the terminal
+/// Jacobian's collector diagonal and `BJTACParams::go` in Bjt0)
 ///
 /// **Mutation coverage**
-/// - `src/models/bjt/bjt1/reactive.rs` - `Bjt1Bundle::ac_params`
-///   (kills `+` -> `-`/`*` on both sums and the gm field deletion; the
-///   `* sign` -> `/ sign` variants are equivalent because sign is ±1)
+/// - `src/models/bjt/bjt1/reactive.rs` - `Bjt1Bundle::ac_params`, `bjt1_ac_params`
+///   (kills `+` -> `-`/`*` on both sums, the gm field deletion and the `go`
+///   sign flip; the `* sign` -> `/ sign` variants are equivalent because
+///   sign is ±1)
 ///
 /// **Characterization**
 /// - Catches wrong derivative combination signs, but derives the expected
@@ -92,7 +106,7 @@ fn ac_params_combines_derivatives() {
     let got = bjt.ac_params(v_be, v_bc, vt);
     assert_eq!(got.gm, gp.d_ic_dvbe + gp.d_ic_dvbc);
     assert_eq!(got.gpi, gp.d_ib_dvbe + gp.d_ib_dvbc);
-    assert_eq!(got.go, gp.d_ic_dvbc);
+    assert_eq!(got.go, -gp.d_ic_dvbc);
     assert_ne!(
         gp.d_ic_dvbe, gp.d_ic_dvbc,
         "the bias must make the two derivatives distinct, or the sum mutants are not distinguished"
@@ -401,4 +415,769 @@ fn evaluate_matches_gummel_poon() {
     close(got.d_ib_dvbc, g_bc + g_le_bc, "d_ib_dvbc");
     close(got.d_ic_dvbe, d_icc_dvbe, "d_ic_dvbe");
     close(got.d_ic_dvbc, d_icc_dvbc - g_bc - g_le_bc, "d_ic_dvbc");
+}
+
+/// The BC546B-like Gummel-Poon options with the full series-resistance
+/// set (the vendor card's RB/IRB/RBM/RE/RC).
+fn bc546_like() -> Bjt1Options {
+    Bjt1Options {
+        is: 1.822e-14,
+        beta: 230.0,
+        va: 105.0,
+        ikf: Some(0.42),
+        ise: Some(3.279e-14),
+        ne: 1.906,
+        br: 4.0,
+        var: 2.5,
+        ikr: Some(0.03),
+        isc: Some(6.728e-15),
+        nc: 1.242,
+        rb: Some(250.0),
+        irb: Some(1e-5),
+        rbm: Some(40.0),
+        re: Some(0.585),
+        rc: Some(70.0),
+        ..Bjt1Options::default()
+    }
+}
+
+/// [Bjt1] the series-resistance wrap is self-consistent
+///
+/// **Given** BC546B-like options (RB=250 with IRB/RBM roll-off, RE=0.585,
+/// RC=70) at forward-active biases
+/// **When** the terminal evaluation runs through the resistive wrap
+/// **Then** the returned currents satisfy the drop equations exactly - the
+/// internal junction voltages reconstructed from the returned currents
+/// with the base resistance frozen at the solution (`base_conductance` of
+/// the re-evaluation, approached by fixed-point since it depends on the
+/// currents) re-evaluate to the same currents within the inner-solve
+/// tolerance
+///
+/// **Mutation coverage**
+/// - `src/models/bjt/bjt1/nonlinear.rs` - `resistive_wrap` (kills sign
+///   flips and dropped resistance terms in the inner solve, and the
+///   convergence loop)
+///
+/// **Characterization**
+/// - The 2026-12-29 series-resistance work: ngspice stamps RB/RE/RC as
+///   conductances between external and internal (prime) nodes; splice
+///   eliminates them algebraically, so the terminal currents must close
+///   the drop equations at the converged internal point.
+///
+/// Tags: [invariant,models,numerical]
+#[test]
+fn series_resistance_wrap_is_self_consistent() {
+    let options = bc546_like();
+    let bjt = Bjt1Bundle::new(
+        Arc::from("Q1"),
+        Some(Variable::new(Arc::from("B"), Unit::Volt, 0)),
+        Some(Variable::new(Arc::from("C"), Unit::Volt, 1)),
+        Some(Variable::new(Arc::from("E"), Unit::Volt, 2)),
+        Some(options.clone()),
+        None,
+    );
+    let vt = 0.025;
+    let re = options.re.expect("re");
+    let rc = options.rc.expect("rc");
+    [
+        (0.8, 1.5, 0.0),
+        (0.75, 3.0, 0.0),
+        (0.7, 5.0, 0.0),
+        (0.65, 2.0, 0.3),
+    ]
+    .into_iter()
+    .for_each(|(vb, vc, ve)| {
+        let x = [vb, vc, ve];
+        let (currents, _, v) = bjt.terminal_model(&x, &x, vt);
+        let v_be_ext = v[0] - v[2];
+        let v_bc_ext = v[0] - v[1];
+        let (i_b, i_c) = (currents[0], currents[1]);
+        // The wrap freezes the base resistance at the external start
+        // point (ngspice's per-outer-iterate freeze), so the drop
+        // equations close exactly with rb0 = frozen_base_resistance of
+        // the external-point evaluation - the same value the wrap and
+        // the condensation use.
+        let recheck = {
+            let gp0 = bjt.evaluate(v_be_ext, v_bc_ext, vt);
+            let rb0 = frozen_base_resistance(&options, &gp0);
+            let v_be_int = (-re).mul_add(i_b + i_c, (-rb0).mul_add(i_b, v_be_ext));
+            let v_bc_int = i_c.mul_add(rc, (-rb0).mul_add(i_b, v_bc_ext));
+            bjt.evaluate(v_be_int, v_bc_int, vt)
+        };
+        let close = |got: f64, want: f64, what: &str| {
+            assert!(
+                (got - want).abs() <= 1e-6 * want.abs().max(1e-12),
+                "{what} at ({vb}, {vc}, {ve}): {got} vs {want}"
+            );
+        };
+        close(currents[0], recheck.i_b, "i_b closure");
+        close(currents[1], recheck.i_c, "i_c closure");
+    });
+}
+
+/// [Bjt1] the resistive terminal Jacobian matches numerical differentiation
+///
+/// **Given** (a) constant-RB options (no IRB, RBM defaults to RB) and (b)
+/// BC546B-like options with the IRB/RBM roll-off, at forward-active biases
+/// **When** the stamped terminal Jacobian is compared against central
+/// finite differences of the terminal currents through the same wrap
+/// **Then** every entry of both cases agrees tightly: in (a) the end-to-end
+/// stamped path is the map (the base resistance is constant, so the map
+/// is smooth); in (b) the finite differences hold the base resistance at
+/// the center's frozen value - the stamp is the exact derivative of the
+/// frozen-resistance map, which is what production freezes per call
+/// (ngspice likewise drops d(RB)/dv from its stamp, so the end-to-end map
+/// of a modulated RB is not differentiable at FD scale and is pinned by
+/// the self-consistency test instead)
+///
+/// **Mutation coverage**
+/// - `src/models/bjt/bjt1/nonlinear.rs` - `solve3`, the condensation in
+///   `resistive_wrap`, `base_conductance`, `frozen_base_resistance` (kills
+///   arithmetic, sign and pivot mutations that survive the current-level
+///   pins)
+///
+/// **Characterization**
+/// - The implicit-function derivative of the eliminated internal-node
+///   network; the finite differences run through the same wrap, so the
+///   inner solve's tolerance is shared by both sides.
+///
+/// Tags: [mirror,models,numerical]
+#[test]
+fn resistive_jacobian_matches_numerical_differentiation() {
+    let vt = 0.025;
+    let h = 1e-6;
+    let biases = [(0.8, 1.5, 0.0), (0.75, 3.0, 0.0), (0.7, 5.0, 0.0)];
+    // (a) constant RB: end-to-end stamped path, tight tolerance.
+    let constant_rb = Bjt1Options {
+        is: 1.822e-14,
+        beta: 230.0,
+        va: 105.0,
+        ikf: Some(0.42),
+        ise: Some(3.279e-14),
+        ne: 1.906,
+        br: 4.0,
+        var: 2.5,
+        ikr: Some(0.03),
+        isc: Some(6.728e-15),
+        nc: 1.242,
+        rb: Some(250.0),
+        re: Some(0.585),
+        rc: Some(70.0),
+        ..Bjt1Options::default()
+    };
+    let bjt = Bjt1Bundle::new(
+        Arc::from("Q1"),
+        Some(Variable::new(Arc::from("B"), Unit::Volt, 0)),
+        Some(Variable::new(Arc::from("C"), Unit::Volt, 1)),
+        Some(Variable::new(Arc::from("E"), Unit::Volt, 2)),
+        Some(constant_rb),
+        None,
+    );
+    biases.into_iter().for_each(|(vb, vc, ve)| {
+        let x = [vb, vc, ve];
+        let (_, jac, _) = bjt.terminal_model(&x, &x, vt);
+        let column = |slot: usize| {
+            let mut plus = x;
+            plus[slot] += h;
+            let mut minus = x;
+            minus[slot] -= h;
+            let (i_plus, _, _) = bjt.terminal_model(&plus, &x, vt);
+            let (i_minus, _, _) = bjt.terminal_model(&minus, &x, vt);
+            [
+                (i_plus[0] - i_minus[0]) / (2.0 * h),
+                (i_plus[1] - i_minus[1]) / (2.0 * h),
+                (i_plus[2] - i_minus[2]) / (2.0 * h),
+            ]
+        };
+        (0..3).for_each(|col| {
+            let fd = column(col);
+            (0..3).for_each(|row| {
+                let label = format!("constant-rb jac[{row}][{col}] at ({vb}, {vc}, {ve})");
+                assert_real_close(jac[row][col], fd[row], 1e-5, &label);
+            });
+        });
+    });
+    // (b) modulated RB: the frozen-resistance map, tight tolerance - the
+    // finite differences hold the base resistance at the center value, so
+    // they differentiate exactly the map the stamp differentiates.
+    let modulated_rb = bc546_like();
+    let currents_at = |x: [Numeric; 3], rb_frozen: Numeric| {
+        let (v_be_ext, v_bc_ext) = (x[0] - x[2], x[0] - x[1]);
+        let gp0 = eval_dispatch(&modulated_rb, v_be_ext, v_bc_ext, vt);
+        let (gp, _, _, _) = resistive_wrap(&modulated_rb, v_be_ext, v_bc_ext, vt, gp0, rb_frozen);
+        [gp.i_b, gp.i_c, -(gp.i_b + gp.i_c)]
+    };
+    biases.into_iter().for_each(|(vb, vc, ve)| {
+        let x = [vb, vc, ve];
+        let (v_be_ext, v_bc_ext) = (x[0] - x[2], x[0] - x[1]);
+        let gp0 = eval_dispatch(&modulated_rb, v_be_ext, v_bc_ext, vt);
+        let rb_frozen = frozen_base_resistance(&modulated_rb, &gp0);
+        let (_, jac, _, _) = resistive_wrap(&modulated_rb, v_be_ext, v_bc_ext, vt, gp0, rb_frozen);
+        let fd = |slot: usize| {
+            let mut plus = x;
+            plus[slot] += h;
+            let mut minus = x;
+            minus[slot] -= h;
+            let (i_plus, i_minus) = (currents_at(plus, rb_frozen), currents_at(minus, rb_frozen));
+            [
+                (i_plus[0] - i_minus[0]) / (2.0 * h),
+                (i_plus[1] - i_minus[1]) / (2.0 * h),
+                (i_plus[2] - i_minus[2]) / (2.0 * h),
+            ]
+        };
+        (0..3).for_each(|col| {
+            let fd = fd(col);
+            (0..3).for_each(|row| {
+                let label = format!("modulated-rb jac[{row}][{col}] at ({vb}, {vc}, {ve})");
+                assert_real_close(jac[row][col], fd[row], 1e-5, &label);
+            });
+        });
+    });
+}
+
+/// [Bjt1] the base resistance follows ngspice's formulas
+///
+/// **Given** RB=250 with RBM=40 (a) without IRB at qb=2 and (b) with
+/// IRB=1e-5 at the BC546-like base current
+/// **When** the base conductance is evaluated
+/// **Then** (a) is the charge-modulated resistance 40 + 210/qb and (b) is
+/// the SPICE2 tan roll-off with the exact source constants
+///
+/// **Mutation coverage**
+/// - `src/models/bjt/bjt1/nonlinear.rs` - `base_conductance` (kills the
+///   formula-structure and constant mutations)
+///
+/// **Characterization**
+/// - Mirrors the ngspice `bjtload.c` expressions term by term; the
+///   constants 14.59025 / 2.4317 are copied from the source and validated
+///   end-to-end by the BC546B vendor comparison.
+///
+/// Tags: [contract,models,numerical]
+#[test]
+fn base_resistance_follows_ngspice_formulas() {
+    let charge_modulated = Bjt1Options {
+        rb: Some(250.0),
+        rbm: Some(40.0),
+        ..Bjt1Options::default()
+    };
+    let gx = base_conductance(&charge_modulated, 2.0, 1e-3).expect("conductance");
+    assert!((gx - 1.0 / (40.0 + 210.0 / 2.0)).abs() <= 1e-12 * gx);
+
+    let rolled_off = Bjt1Options {
+        rb: Some(250.0),
+        rbm: Some(40.0),
+        irb: Some(1e-5),
+        ..Bjt1Options::default()
+    };
+    let i_b: f64 = 2.4e-3;
+    let arg1: f64 = (i_b / 1e-5).max(1e-9);
+    let arg2: f64 = (-1.0 + 14.59025f64.mul_add(arg1, 1.0).sqrt()) / 2.4317 / arg1.sqrt();
+    let tan_arg2: f64 = arg2.tan();
+    let resistance: f64 = 40.0 + 3.0 * 210.0 * (tan_arg2 - arg2) / arg2 / tan_arg2 / tan_arg2;
+    let gx_rolled = base_conductance(&rolled_off, 1.0, i_b).expect("conductance");
+    assert!((gx_rolled - 1.0 / resistance).abs() <= 1e-12 * gx_rolled);
+
+    // No RB stated: no base resistance, the intrinsic base merges.
+    assert!(base_conductance(&Bjt1Options::default(), 1.0, 1e-3).is_none());
+}
+
+/// [Bjt1] zero-valued resistances mean no resistances
+///
+/// **Given** options with RB/RE/RC stated as 0
+/// **When** the terminal evaluation runs
+/// **Then** the stamps are bit-identical to the unstated case - the
+/// resistive wrap is gated on strictly positive resistances
+///
+/// **Mutation coverage**
+/// - `src/models/bjt/bjt1/nonlinear.rs` - `has_resistances` (kills the
+///   `> 0` -> `>= 0` boundary mutations, which would route zero-resistance
+///   devices through the wrap)
+///
+/// **Characterization**
+/// - ngspice treats RC/RE/RB 0 as no series resistance; the wrap's
+///   algebra degenerates to it, but the direct path is cheaper and
+///   bit-stable.
+///
+/// Tags: [invariant,models]
+#[test]
+fn zero_resistances_are_no_resistances() {
+    let explicit_zero = Bjt1Options {
+        rb: Some(0.0),
+        re: Some(0.0),
+        rc: Some(0.0),
+        ..Bjt1Options::default()
+    };
+    let absent = Bjt1Options::default();
+    let x = [0.75, 2.0, 0.0];
+    let previous = [0.0, 0.0, 0.0];
+    let bjt_zero = Bjt1Bundle::new(
+        Arc::from("Q1"),
+        Some(Variable::new(Arc::from("B"), Unit::Volt, 0)),
+        Some(Variable::new(Arc::from("C"), Unit::Volt, 1)),
+        Some(Variable::new(Arc::from("E"), Unit::Volt, 2)),
+        Some(explicit_zero),
+        None,
+    );
+    let bjt_absent = Bjt1Bundle::new(
+        Arc::from("Q2"),
+        Some(Variable::new(Arc::from("B"), Unit::Volt, 0)),
+        Some(Variable::new(Arc::from("C"), Unit::Volt, 1)),
+        Some(Variable::new(Arc::from("E"), Unit::Volt, 2)),
+        Some(absent),
+        None,
+    );
+    let (currents_zero, jac_zero, _) = bjt_zero.terminal_model(&x, &previous, 0.025);
+    let (currents_absent, jac_absent, _) = bjt_absent.terminal_model(&x, &previous, 0.025);
+    assert_eq!(currents_zero, currents_absent);
+    assert_eq!(jac_zero, jac_absent);
+}
+
+/// Asserts a stamped real entry agrees with its oracle within `tol`.
+fn assert_real_close(got: Numeric, want: Numeric, tol: Numeric, label: &str) {
+    assert!(
+        (got - want).abs() <= tol * want.abs().max(1e-12),
+        "{label}: {got} vs {want}"
+    );
+}
+
+/// Asserts a stamped complex entry agrees with its oracle within `tol`.
+fn assert_complex_close(got: ComplexNumeric, want: ComplexNumeric, tol: Numeric, label: &str) {
+    assert!(
+        (got - want).norm() <= tol * want.norm().max(1e-12),
+        "{label}: {got} vs {want}"
+    );
+}
+
+/// Dense 3x3 real solve with partial pivoting (independent test oracle).
+fn dense_solve3_real(m: &[[Numeric; 3]; 3], rhs: &[Numeric; 3]) -> [Numeric; 3] {
+    let mut a = *m;
+    let mut b = *rhs;
+    (0..3).for_each(|col| {
+        let pivot = (col..3).fold(col, |best, row| {
+            if a[row][col].abs() > a[best][col].abs() {
+                row
+            } else {
+                best
+            }
+        });
+        a.swap(pivot, col);
+        b.swap(pivot, col);
+        (col + 1..3).for_each(|row| {
+            let neg_factor = -(a[row][col] / a[col][col]);
+            (col..3).for_each(|k| a[row][k] = neg_factor.mul_add(a[col][k], a[row][k]));
+            b[row] = neg_factor.mul_add(b[col], b[row]);
+        });
+    });
+    let mut x = [0.0; 3];
+    (0..3).rev().for_each(|row| {
+        x[row] = (b[row] - (row + 1..3).map(|k| a[row][k] * x[k]).sum::<Numeric>()) / a[row][row];
+    });
+    x
+}
+
+/// Dense 3x3 complex solve with partial pivoting (independent test oracle).
+fn dense_solve3_complex(
+    m: &[[ComplexNumeric; 3]; 3],
+    rhs: &[ComplexNumeric; 3],
+) -> [ComplexNumeric; 3] {
+    let mut a = *m;
+    let mut b = *rhs;
+    (0..3).for_each(|col| {
+        let pivot = (col..3).fold(col, |best, row| {
+            if a[row][col].norm_sqr() > a[best][col].norm_sqr() {
+                row
+            } else {
+                best
+            }
+        });
+        a.swap(pivot, col);
+        b.swap(pivot, col);
+        (col + 1..3).for_each(|row| {
+            let factor = a[row][col] / a[col][col];
+            (col..3).for_each(|k| a[row][k] -= factor * a[col][k]);
+            b[row] -= factor * b[col];
+        });
+    });
+    let zero = Complex::new(0.0, 0.0);
+    let mut x = [zero; 3];
+    (0..3).rev().for_each(|row| {
+        let rest: ComplexNumeric = (row + 1..3).map(|k| a[row][k] * x[k]).sum();
+        x[row] = (b[row] - rest) / a[row][row];
+    });
+    x
+}
+
+/// Collects complex triplets into a 3x3 matrix keyed by slot indices.
+fn matrix_from_complex_triplets(
+    triples: &[(usize, usize, ComplexNumeric)],
+) -> [[ComplexNumeric; 3]; 3] {
+    let zero = Complex::new(0.0, 0.0);
+    let mut m = [[zero; 3]; 3];
+    triples.iter().for_each(|&(row, col, value)| {
+        m[row][col] += value;
+    });
+    m
+}
+
+/// [Bjt1] the condensed AC admittance equals the direct network
+///
+/// **Given** a resistive Bjt1 small-signal model with distinct hand-picked
+/// `gm`, `gpi`, `go`, `c_be`, `c_bc` and `R_t = [107.9, 70, 0.585]` at 1 MHz
+/// **When** `bjt1_ac_condensed_triplets` is compared against a direct nodal
+/// solve of the 6-node network (external terminals joined to the intrinsic
+/// hybrid-π core by RB/RC/RE) driven by all three basis excitations
+/// **Then** every entry of the 3x3 condensed admittance matches the physical
+/// terminal currents; grounded terminals drop the right row/column, and
+/// zero resistances give the uncondensed `hybrid_pi_triples` +
+/// `bjt1_ac_reactive_triplets` sum
+///
+/// **Mutation coverage**
+/// - `src/models/bjt/bjt1/reactive.rs` - `bjt1_ac_condensed_triplets`,
+///   `solve3_complex`, `bjt1_ac_params`'s `go` sign (kills `Y_int` entry,
+///   pivot, column-scaling and row/column drop mutations)
+/// - `src/models/store.rs` - `stamp_patterns` (the complex pattern must
+///   include the Bjt1 terminal cross product)
+///
+/// **Characterization**
+/// - Independent dense solve of the direct network with external Dirichlet
+///   boundaries; the hybrid-π branch equations are written out by hand,
+///   not reused from production.
+///
+/// Tags: [mirror,models,numerical]
+#[test]
+fn ac_condensation_matches_direct_network() {
+    let p = BJTACParams {
+        gm: 0.2,
+        gpi: 0.0012,
+        go: 6.05e-5,
+        c_be: 1.026e-10,
+        c_bc: 1.864e-14,
+    };
+    let r_t = [107.9, 70.0, 0.585];
+    let freq = 1e6;
+    let omega = 2.0 * NUMERIC_PI * freq;
+    let y_be = Complex::new(0.0, omega * p.c_be);
+    let y_bc = Complex::new(0.0, omega * p.c_bc);
+    let z = Complex::new(0.0, 0.0);
+    let one = Complex::new(1.0, 0.0);
+    let real = |v: Numeric| Complex::new(v, 0.0);
+    // Intrinsic nodal admittance from the branch equations
+    // i_b = (gpi + y_be)(v_b - v_e) + y_bc(v_b - v_c),
+    // i_c = gm(v_b - v_e) + go(v_c - v_e) - y_bc(v_b - v_c),
+    // i_e = -(i_b + i_c).
+    let y_int = [
+        [real(p.gpi) + y_be + y_bc, -y_bc, -real(p.gpi) - y_be],
+        [real(p.gm) - y_bc, real(p.go) + y_bc, -real(p.gm + p.go)],
+        [
+            -real(p.gpi + p.gm) - y_be,
+            -real(p.go),
+            real(p.gpi + p.gm + p.go) + y_be,
+        ],
+    ];
+    let mut a = [[z; 3]; 3];
+    (0..3).for_each(|row| {
+        (0..3).for_each(|col| {
+            a[row][col] = y_int[row][col] + if row == col { one / real(r_t[row]) } else { z };
+        });
+    });
+    let mode = Bjt1AcMode {
+        params: p.clone(),
+        r_t,
+    };
+    let stamps = bjt1_ac_condensed_triplets(Some(0), Some(1), Some(2), &mode, freq);
+    let y_term = matrix_from_complex_triplets(stamps.as_slice());
+    let basis = [[one, z, z], [z, one, z], [z, z, one]];
+    basis.into_iter().enumerate().for_each(|(col, excitation)| {
+        let rhs = std::array::from_fn(|row| one / real(r_t[row]) * excitation[row]);
+        let v_int = dense_solve3_complex(&a, &rhs);
+        let i_ext: [ComplexNumeric; 3] =
+            std::array::from_fn(|row| (excitation[row] - v_int[row]) / real(r_t[row]));
+        (0..3).for_each(|row| {
+            let stamp = (0..3)
+                .map(|k| y_term[row][k] * excitation[k])
+                .sum::<ComplexNumeric>();
+            assert!(
+                (stamp - i_ext[row]).norm() <= 1e-9 * i_ext[row].norm().max(1e-12),
+                "condensed AC row {row}, excitation {col}: {stamp} vs direct {i_ext:?}"
+            );
+        });
+    });
+
+    // Grounded emitter: only the (b, c) block is stamped.
+    let ground_e = bjt1_ac_condensed_triplets(Some(0), Some(1), None, &mode, freq);
+    assert_eq!(ground_e.as_slice().len(), 4);
+    ground_e.as_slice().iter().for_each(|&(row, col, value)| {
+        assert!((value - y_term[row][col]).norm() <= 1e-12 * value.norm().max(1e-12));
+    });
+
+    // Zero resistances: the condensation degenerates to the R-free split.
+    let free = Bjt1AcMode {
+        params: p.clone(),
+        r_t: [0.0; 3],
+    };
+    let free_stamps = bjt1_ac_condensed_triplets(Some(0), Some(1), Some(2), &free, freq);
+    let mut free_split: Vec<(usize, usize, ComplexNumeric)> =
+        hybrid_pi_triples(Some(0), Some(1), Some(2), &p)
+            .as_slice()
+            .iter()
+            .map(|&(r, c, v)| (r, c, real(v)))
+            .collect();
+    let reactive = bjt1_ac_reactive_triplets(Some(0), Some(1), Some(2), &p, freq);
+    free_split.extend(reactive.as_slice().iter().copied());
+    let condensed = matrix_from_complex_triplets(free_stamps.as_slice());
+    let split = matrix_from_complex_triplets(&free_split);
+    (0..3).for_each(|row| {
+        (0..3).for_each(|col| {
+            let label = format!("R-free AC [{row}][{col}]");
+            assert_complex_close(condensed[row][col], split[row][col], 1e-12, &label);
+        });
+    });
+}
+
+/// Independent 2x2 Newton solve of the intrinsic drop equations in
+/// normalized junction-voltage space, with optional frozen capacitance
+/// companions `[g_be, g_bc, h_be, h_bc]` and constant base resistance `rb`.
+fn direct_drop_newton(
+    options: &Bjt1Options,
+    v_be_ext: Numeric,
+    v_bc_ext: Numeric,
+    vt: Numeric,
+    r: [Numeric; 3],
+    caps: Option<[Numeric; 4]>,
+    start: (Numeric, Numeric),
+) -> (Numeric, Numeric) {
+    let [rb, rc, re] = r;
+    let [g_be, g_bc, h_be, h_bc] = caps.unwrap_or([0.0; 4]);
+    let mut v_be = start.0;
+    let mut v_bc = start.1;
+    let mut steps = 0usize;
+    while steps < 256 {
+        steps += 1;
+        let gp = evaluate(options, v_be, v_bc, vt);
+        let i_cap_be = g_be.mul_add(v_be, -h_be);
+        let i_cap_bc = g_bc.mul_add(v_bc, -h_bc);
+        let (i_b, i_c) = (gp.i_b + i_cap_be + i_cap_bc, gp.i_c - i_cap_bc);
+        let f1 = (i_b + i_c).mul_add(re, i_b.mul_add(rb, v_be - v_be_ext));
+        let f2 = i_c.mul_add(-rc, i_b.mul_add(rb, v_bc - v_bc_ext));
+        let ab = [gp.d_ib_dvbe + g_be + g_bc, gp.d_ib_dvbc + g_bc];
+        let ac = [gp.d_ic_dvbe - g_bc, gp.d_ic_dvbc + g_bc];
+        let j11 = (ab[0] + ac[0]).mul_add(re, ab[0].mul_add(rb, 1.0));
+        let j12 = (ab[1] + ac[1]).mul_add(re, ab[1] * rb);
+        let j21 = ac[0].mul_add(-rc, ab[0] * rb);
+        let j22 = ac[1].mul_add(-rc, ab[1].mul_add(rb, 1.0));
+        let det = j12.mul_add(-j21, j11 * j22);
+        if det.abs() <= 1e-300 {
+            break;
+        }
+        let du_be = (f2.mul_add(j12, -f1 * j22) / det).clamp(-0.4, 0.4);
+        let du_bc = (f1.mul_add(j21, -f2 * j11) / det).clamp(-0.4, 0.4);
+        v_be = (v_be + du_be).min(0.9);
+        v_bc = (v_bc + du_bc).min(0.9);
+        if du_be.abs() + du_bc.abs() <= 1e-13 {
+            break;
+        }
+    }
+    (v_be, v_bc)
+}
+
+/// Direct 6-node linear-network solution of a resistive Bjt1 with frozen
+/// capacitance companions: external nodes are connected to the intrinsic
+/// nodes by RB/RC/RE and driven by Dirichlet voltages; returns the external
+/// condensed Jacobian and companion RHS obtained by four direct solves.
+fn direct_transient_network(
+    options: &Bjt1Options,
+    v_ext: [Numeric; 3],
+    v_prev_ext: [Numeric; 3],
+    coeffs: &CompanionCoeffs,
+    vt: Numeric,
+) -> ([[Numeric; 3]; 3], [Numeric; 3]) {
+    let sign = options.transistor_type.sign();
+    let rb = options.rb.filter(|r| *r > 0.0).unwrap_or(0.0);
+    let rc = options.rc.filter(|r| *r > 0.0).unwrap_or(0.0);
+    let re = options.re.filter(|r| *r > 0.0).unwrap_or(0.0);
+    let r_inv = [1.0 / rb, 1.0 / rc, 1.0 / re];
+    let external_junctions = |v: [Numeric; 3]| ((v[0] - v[2]) * sign, (v[0] - v[1]) * sign);
+    let (v_be_ext, v_bc_ext) = external_junctions(v_ext);
+    let (v_be_prev_ext, v_bc_prev_ext) = external_junctions(v_prev_ext);
+    // DC internal voltages at the current and previous timepoints.
+    let r = [rb, rc, re];
+    let (v_be_dc, v_bc_dc) = direct_drop_newton(
+        options,
+        v_be_ext,
+        v_bc_ext,
+        vt,
+        r,
+        None,
+        (v_be_ext, v_bc_ext),
+    );
+    let (v_be_prev, v_bc_prev) = direct_drop_newton(
+        options,
+        v_be_prev_ext,
+        v_bc_prev_ext,
+        vt,
+        r,
+        None,
+        (v_be_prev_ext, v_bc_prev_ext),
+    );
+    let gp_dc = evaluate(options, v_be_dc, v_bc_dc, vt);
+    let c_be = junction_capacitance(options.cje, options.vje, options.mje, v_be_dc)
+        + options.tf.map_or(0.0, |tf| tf * gp_dc.d_ic_dvbe);
+    let c_bc = junction_capacitance(options.cjc, options.vjc, options.mjc, v_bc_dc);
+    let caps = [
+        coeffs.capacitor_conductance(c_be),
+        coeffs.capacitor_conductance(c_bc),
+        coeffs.capacitor_history_current(c_be, &[v_be_prev], 0.0),
+        coeffs.capacitor_history_current(c_bc, &[v_bc_prev], 0.0),
+    ];
+    let (v_be, v_bc) = direct_drop_newton(
+        options,
+        v_be_ext,
+        v_bc_ext,
+        vt,
+        r,
+        Some(caps),
+        (v_be_dc, v_bc_dc),
+    );
+    let gp = evaluate(options, v_be, v_bc, vt);
+    let [g_be, g_bc, h_be, h_bc] = caps;
+    let ab = [gp.d_ib_dvbe + g_be + g_bc, gp.d_ib_dvbc + g_bc];
+    let ac = [gp.d_ic_dvbe - g_bc, gp.d_ic_dvbc + g_bc];
+    let j_int = [
+        [ab[0] + ab[1], -ab[1], -ab[0]],
+        [ac[0] + ac[1], -ac[1], -ac[0]],
+        [
+            -(ab[0] + ab[1] + ac[0] + ac[1]),
+            ab[1] + ac[1],
+            ab[0] + ac[0],
+        ],
+    ];
+    let i_cap_bc = g_bc.mul_add(v_bc, -h_bc);
+    let i_cap_be = g_be.mul_add(v_be, -h_be);
+    let (i_b, i_c) = (
+        (gp.i_b + i_cap_be + i_cap_bc) * sign,
+        (gp.i_c - i_cap_bc) * sign,
+    );
+    let currents_int = [i_b, i_c, -(i_b + i_c)];
+    // Intrinsic nodal voltages in the reference v_e' = 0.
+    let v_int = [v_be, v_be - v_bc, 0.0];
+    let ieq_int: [Numeric; 3] = std::array::from_fn(|row| {
+        currents_int[row]
+            - (0..3)
+                .map(|col| j_int[row][col] * v_int[col])
+                .sum::<Numeric>()
+    });
+    // Internal KCL: (J_int + diag(1/R)) v_int = diag(1/R) v_ext - ieq_int.
+    let mut a = [[0.0; 3]; 3];
+    (0..3).for_each(|row| {
+        (0..3).for_each(|col| {
+            a[row][col] = j_int[row][col] + if row == col { r_inv[row] } else { 0.0 };
+        });
+    });
+    let terminal_currents = |v_drive: [Numeric; 3]| {
+        let rhs = std::array::from_fn(|row| r_inv[row].mul_add(v_drive[row], -ieq_int[row]));
+        let v_internal = dense_solve3_real(&a, &rhs);
+        std::array::from_fn(|row| r_inv[row] * (v_drive[row] - v_internal[row]))
+    };
+    let ieq_ext = terminal_currents([0.0; 3]);
+    let basis = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
+    let mut j_ext = [[0.0; 3]; 3];
+    basis.into_iter().enumerate().for_each(|(col, drive)| {
+        let column = terminal_currents(drive);
+        (0..3).for_each(|row| j_ext[row][col] = column[row] - ieq_ext[row]);
+    });
+    (j_ext, ieq_ext)
+}
+
+/// [Bjt1] transient capacitance companions fold through series resistances
+///
+/// **Given** a resistive Bjt1 with constant RB/RC/RE and stated CJE/CJC/TF
+/// at a non-DC timestep, plus a different previous timepoint
+/// **When** `nonlinear_stamps_for` is compared against a direct 6-node
+/// network solve (series resistors to the internal junctions carrying the
+/// transport and capacitance-companion currents)
+/// **Then** the condensed Jacobian and companion RHS agree, and the R-free
+/// companion path stays bit-identical to direct terminal stamping
+///
+/// **Mutation coverage**
+/// - `src/models/bjt/bjt1/nonlinear.rs` - `CapCompanion`,
+///   `resistive_wrap_inner`, `fold_capacitors_into_resistive_wrap`,
+///   `previous_internal_junctions`, `nonlinear_stamps_for` (kills companion
+///   conductance/history sign flips, routing companions around RB/RC/RE,
+///   and dropping the previous-timepoint reconstruction)
+///
+/// **Characterization**
+/// - Independent 2x2 Newton on the drop equations plus four dense solves of
+///   the direct internal-KCL network; the companion freeze at the DC-wrap
+///   internal voltage is shared with the production design.
+///
+/// Tags: [mirror,models,numerical]
+#[test]
+fn transient_capacitors_fold_through_series_resistances() {
+    let mut options = bc546_like();
+    options.irb = None;
+    options.rbm = None;
+    options.cje = Some(1.35e-14);
+    options.cjc = Some(4.28e-14);
+    options.tf = Some(5.088e-10);
+    let coeffs = CompanionCoeffs::for_method(&IntegrationMethodEnum::BackwardEuler, 1e-9);
+    let vt = 0.025;
+    let x = [0.8, 3.0, 0.0];
+    let previous = [0.78, 2.7, 0.0];
+    let terminals = [Some(0), Some(1), Some(2)];
+    let (jac_direct, ieq_direct) = direct_transient_network(&options, x, previous, &coeffs, vt);
+    let (triples, pairs) = nonlinear_stamps_for(&options, terminals, &x, vt, &coeffs, &previous);
+    let mut jac_stamped = [[0.0; 3]; 3];
+    triples
+        .as_slice()
+        .iter()
+        .for_each(|&(r, c, v)| jac_stamped[r][c] += v);
+    let mut b_stamped = [0.0; 3];
+    pairs
+        .as_slice()
+        .iter()
+        .for_each(|&(r, v)| b_stamped[r] += v);
+    (0..3).for_each(|row| {
+        assert!(
+            (b_stamped[row] + ieq_direct[row]).abs() <= 1e-9 * ieq_direct[row].abs().max(1e-15),
+            "companion RHS row {row}: {} vs direct {}",
+            b_stamped[row],
+            ieq_direct[row]
+        );
+        (0..3).for_each(|col| {
+            let label = format!("condensed Jacobian [{row}][{col}]");
+            assert_real_close(jac_stamped[row][col], jac_direct[row][col], 1e-8, &label);
+        });
+    });
+
+    // R-free path: capacitance companions are stamped directly at the
+    // terminals, bit-identical to the pre-fold-in companion stamping.
+    let free = Bjt1Options {
+        rb: None,
+        rc: None,
+        re: None,
+        ..options
+    };
+    let (_, (v_be, v_bc)) = junction_record(&free, terminals, &x, &previous, vt);
+    let gp = eval_dispatch(&free, v_be, v_bc, vt);
+    let c_be = junction_capacitance(free.cje, free.vje, free.mje, v_be)
+        + free.tf.map_or(0.0, |tf| tf * gp.d_ic_dvbe);
+    let c_bc = junction_capacitance(free.cjc, free.vjc, free.mjc, v_bc);
+    let (_, pairs_free) = nonlinear_stamps_for(&free, terminals, &x, vt, &coeffs, &previous);
+    let history = |cap: Numeric, a: Option<usize>, b: Option<usize>| {
+        let v_prev = a.map_or(0.0, |i| previous[i]) - b.map_or(0.0, |i| previous[i]);
+        coeffs.capacitor_history_current(cap, &[v_prev], 0.0)
+    };
+    let expected_history = [
+        history(c_be, Some(0), Some(2)),
+        history(c_bc, Some(0), Some(1)),
+    ];
+    assert_eq!(pairs_free.as_slice().len(), 7);
+    assert_eq!(pairs_free.as_slice()[3].0, 0);
+    assert!((pairs_free.as_slice()[3].1 - expected_history[0]).abs() <= 1e-18);
+    assert_eq!(pairs_free.as_slice()[4].0, 2);
+    assert!((pairs_free.as_slice()[4].1 + expected_history[0]).abs() <= 1e-18);
+    assert_eq!(pairs_free.as_slice()[5].0, 0);
+    assert!((pairs_free.as_slice()[5].1 - expected_history[1]).abs() <= 1e-18);
+    assert_eq!(pairs_free.as_slice()[6].0, 1);
+    assert!((pairs_free.as_slice()[6].1 + expected_history[1]).abs() <= 1e-18);
 }

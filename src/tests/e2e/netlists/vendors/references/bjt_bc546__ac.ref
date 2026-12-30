@@ -1,7 +1,7 @@
 # ngspice reference for bjt_bc546.cir [ac]
-# generated: 2026-12-29T16:25:43Z ngspice=****** rtol=0.001 atol=1e-06
-# known_deviation: 2=1.518219e-01
-# known_deviation: 3=1.461630e+01
+# generated: 2026-12-29T21:33:47Z ngspice=****** rtol=0.001 atol=1e-06
+# known_deviation: 2=2.129681e-03
+# known_deviation: 3=1.505442e-01
 frequency,4,3,2,1
 1,0,14.471581255301698,0.18351172899941851,1
 6.3095734448019334,0,14.471581255267617,0.18351172899863669,1

@@ -875,6 +875,20 @@ the directory).
   kinds; closed without further work.
 - [ ] Wire `check-thresholds` + `check-docs` into `just check` (needs the
   protected justfile change; CI needs an outcomes artifact).
+- [ ] Property-based tests for the evaluation-free hot loop (needs a
+  proptest or quickcheck dev-dependency - pick one): for arbitrary
+  in-bounds option sets (GP parameters, series resistances and
+  capacitances stated or not), random terminal configurations (grounded
+  terminals included) and random bias points, hold the invariants the
+  hand pins check point-wise: the reactive-free flag provably predicts
+  the skipped evaluation (a reactive-free device's AC susceptances and
+  transient capacitance companions are exactly zero, so skip and no-skip
+  stamps come out bit-identical), zero heap allocations per Newton stamp
+  (including the resistive wrap's inner solve and 3x3 condensation),
+  KCL-consistent terminal currents, the resistive drop equations closing
+  at the converged internal point, and the stamped Jacobian matching
+  numerical differentiation. Born 2026-12-29 from the Bjt1 boxed-builder
+  allocations surviving the point-wise guards.
 - [x] Clippy gate - DONE (2026-12-26): `just check`'s clippy (all-targets,
   all-features, `-D warnings -D clippy::nursery`) is green; the pre-existing
   debt (redundant `pub(crate)` in private modules, `mul_add`/`exp_m1` hints,

@@ -13,6 +13,7 @@ use std::cell::Cell;
 use crate::models::mosfet::Mos0Bundle;
 use crate::sim::Simulator;
 use crate::sim::integration::CompanionCoeffs;
+use crate::sim::options::IntegrationMethodEnum;
 use crate::solver::SolverError;
 use crate::solver::{LinearSystem, Solver};
 use crate::spot::ComplexNumeric;
@@ -111,14 +112,55 @@ fn test_allocation_counter_detects_allocations() {
     );
 }
 
+/// The BC546B-like series-resistance option set for the allocation guard.
+fn bjt1_r_options() -> crate::models::bjt::Bjt1Options {
+    crate::models::bjt::Bjt1Options {
+        is: 1.822e-14,
+        beta: 230.0,
+        va: 105.0,
+        ikf: Some(0.42),
+        ise: Some(3.279e-14),
+        ne: 1.906,
+        br: 4.0,
+        var: 2.5,
+        ikr: Some(0.03),
+        isc: Some(6.728e-15),
+        nc: 1.242,
+        rb: Some(250.0),
+        irb: Some(1e-5),
+        rbm: Some(40.0),
+        re: Some(0.585),
+        rc: Some(70.0),
+        ..Default::default()
+    }
+}
+
+/// The series-resistance set with junction capacitances stated, so the
+/// transient fold-in path (`fold_capacitors_into_resistive_wrap`) is live
+/// compute rather than the reactive-free short circuit.
+fn bjt1_r_tran_options() -> crate::models::bjt::Bjt1Options {
+    crate::models::bjt::Bjt1Options {
+        cje: Some(1.35e-14),
+        cjc: Some(4.28e-14),
+        tf: Some(5.088e-10),
+        ..bjt1_r_options()
+    }
+}
+
 /// Element nonlinear stamping does not allocate
 ///
 /// **Given** `Elements` stores built from bundles with all terminals
-/// connected (a MOSFET, a Gummel-Poon Bjt1 and an Ebers-Moll Bjt0), plus
-/// reused triplet/pair buffers
+/// connected (a MOSFET, a Gummel-Poon Bjt1 at the neutral defaults, a
+/// Bjt1 with the full series-resistance set RB/IRB/RBM/RE/RC stated, the
+/// same resistive Bjt1 with junction capacitances stated and stamped under
+/// backward-Euler coefficients, and an Ebers-Moll Bjt0), plus reused
+/// triplet/pair buffers
 /// **When** each family's `nonlinear_stamps()` is called repeatedly into
 /// those buffers (after one warm-up)
-/// **Then** no heap allocation happens
+/// **Then** no heap allocation happens - including the resistive wrap's
+/// inner solve and 3x3 condensation, and the transient capacitance
+/// fold-in (`fold_capacitors_into_resistive_wrap`), which are fixed-size
+/// stack arrays
 ///
 /// **Mutation coverage**
 /// - `src/models/mosfet/mos0/nonlinear.rs` - `nonlinear_stamps_for`,
@@ -126,7 +168,10 @@ fn test_allocation_counter_detects_allocations() {
 ///   (kills replacements that reintroduce `Vec` building)
 /// - `src/models/bjt/bjt1/nonlinear.rs` - `build_triples`, `build_pairs`
 ///   (kills the boxed `ThreeTerminalBuilder` handlers that allocated 14
-///   times per device per Newton iteration)
+///   times per device per Newton iteration), `resistive_wrap`/`solve3`
+///   (kill allocations in the series-resistance path), and
+///   `fold_capacitors_into_resistive_wrap`/`previous_internal_junctions`
+///   (kill allocations the transient capacitance fold-in would reintroduce)
 ///
 /// **Characterization**
 /// - Repeated nonlinear stamping after warm-up must make zero allocations.
@@ -165,6 +210,28 @@ fn test_element_stamping_does_not_allocate() {
                 Some(var("C", 1)),
                 Some(var("E", 2)),
                 None,
+                None,
+            ))]),
+        ),
+        (
+            "bjt1_r",
+            Elements::from_elements(&[Element::Bjt1(Bjt1Bundle::new(
+                Arc::from("Q3"),
+                Some(var("B", 0)),
+                Some(var("C", 1)),
+                Some(var("E", 2)),
+                Some(bjt1_r_options()),
+                None,
+            ))]),
+        ),
+        (
+            "bjt1_r_tran",
+            Elements::from_elements(&[Element::Bjt1(Bjt1Bundle::new(
+                Arc::from("Q4"),
+                Some(var("B", 0)),
+                Some(var("C", 1)),
+                Some(var("E", 2)),
+                Some(bjt1_r_tran_options()),
                 None,
             ))]),
         ),
@@ -214,9 +281,17 @@ fn stamp_family(
         "mos0" => store
             .mosfets
             .nonlinear_stamps(x, UT, &CompanionCoeffs::dc(), x, triplets, pairs),
-        "bjt1" => store
-            .bjt1s
-            .nonlinear_stamps(x, UT, &CompanionCoeffs::dc(), x, triplets, pairs),
+        "bjt1" | "bjt1_r" => {
+            store
+                .bjt1s
+                .nonlinear_stamps(x, UT, &CompanionCoeffs::dc(), x, triplets, pairs)
+        }
+        "bjt1_r_tran" => {
+            let coeffs = CompanionCoeffs::for_method(&IntegrationMethodEnum::BackwardEuler, 1e-9);
+            store
+                .bjt1s
+                .nonlinear_stamps(x, UT, &coeffs, x, triplets, pairs)
+        }
         _ => store
             .bjt0s
             .nonlinear_stamps(x, UT, &CompanionCoeffs::dc(), x, triplets, pairs),

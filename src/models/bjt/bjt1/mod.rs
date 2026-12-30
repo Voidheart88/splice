@@ -57,6 +57,17 @@ pub struct Bjt1Options {
     pub isc: Option<Numeric>,
     /// NC - B-C leakage emission coefficient.
     pub nc: Numeric,
+    /// RB - zero-bias base resistance (`None`/0 = no base resistance).
+    pub rb: Option<Numeric>,
+    /// IRB - base current where the base resistance falls to half of RB
+    /// (`None` = RB constant, modulated by qb only).
+    pub irb: Option<Numeric>,
+    /// RBM - minimum base resistance at high current (defaults to RB).
+    pub rbm: Option<Numeric>,
+    /// RE - emitter series resistance (`None`/0 = none).
+    pub re: Option<Numeric>,
+    /// RC - collector series resistance (`None`/0 = none).
+    pub rc: Option<Numeric>,
     /// CJE - B-E zero-bias depletion capacitance.
     pub cje: Option<Numeric>,
     /// CJC - B-C zero-bias depletion capacitance.
@@ -90,6 +101,11 @@ impl Default for Bjt1Options {
             ne: 1.5,
             isc: None,
             nc: 2.0,
+            rb: None,
+            irb: None,
+            rbm: None,
+            re: None,
+            rc: None,
             cje: None,
             cjc: None,
             vje: 0.75,
@@ -106,8 +122,9 @@ impl Default for Bjt1Options {
 /// The established free-function pattern: the device store's setup path
 /// calls it per device, the bundle's `resolve_model` delegates to it.
 ///
-/// Copies the Gummel-Poon card parameters `Bjt1Options` models. Parameters
-/// outside the model's surface (`RB`/`RE`/`RC`, `TR`, `CJS`, `XTF`/`VTF`/
+/// Copies the Gummel-Poon card parameters `Bjt1Options` models, including
+/// the series resistances (`RB`/`IRB`/`RBM`/`RE`/`RC`). Parameters outside
+/// the model's surface (`TR`, `CJS`/`MJS`/`VJS`, `XCJC`, `XTF`/`VTF`/
 /// `ITF`/`PTF`, `EG`/`XTI`/`TNOM`, ...) stay in the registry bag unapplied -
 /// the same treatment they had in the Bjt0 spice path (docs/todo.md, model
 /// parity).
@@ -165,6 +182,21 @@ pub fn bjt1_resolve_model(
         if let Some(nc) = model_params.params.get("nc").copied() {
             options.nc = nc;
         }
+        if let Some(rb) = model_params.params.get("rb").copied() {
+            options.rb = Some(rb);
+        }
+        if let Some(irb) = model_params.params.get("irb").copied() {
+            options.irb = Some(irb);
+        }
+        if let Some(rbm) = model_params.params.get("rbm").copied() {
+            options.rbm = Some(rbm);
+        }
+        if let Some(re) = model_params.params.get("re").copied() {
+            options.re = Some(re);
+        }
+        if let Some(rc) = model_params.params.get("rc").copied() {
+            options.rc = Some(rc);
+        }
         if let Some(cje) = model_params.params.get("cje").copied() {
             options.cje = Some(cje);
         }
@@ -207,6 +239,8 @@ struct GpEvaluation {
     d_ic_dvbe: Numeric,
     /// d(I_c)/d(v_bc)
     d_ic_dvbc: Numeric,
+    /// The normalized base charge qb (1 for GP-neutral options).
+    qb: Numeric,
 }
 
 /// A Gummel-Poon bipolar transistor.
