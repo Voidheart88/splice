@@ -2700,8 +2700,16 @@ fn bjt1_ac_mode(
     let vt = KB * temp / ELE_CHRG;
     let (v_be_int, v_bc_int, r_t) = ac_operating_point(options, v_be, v_bc, vt);
     let mut params = bjt1_ac_params(options, v_be_int, v_bc_int, vt);
+    let sign = options.transistor_type.sign();
+    let v_c = node_voltage(op_voltages, c);
+    params.c_cs = crate::models::bjt::junction_capacitance(
+        options.cjs,
+        options.vjs,
+        options.mjs,
+        options.fc,
+        v_c * sign,
+    );
     let c_bc_external = if crate::models::bjt::bjt1::nonlinear::has_resistances(options) {
-        let sign = options.transistor_type.sign();
         let c_dep = crate::models::bjt::junction_capacitance(
             options.cjc,
             options.vjc,

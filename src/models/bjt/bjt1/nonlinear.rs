@@ -689,14 +689,18 @@ pub fn nonlinear_stamps_for(
             v_bc,
             gp: &gp,
         });
-        match folded {
+        let (c_be_ext, c_bc_ext) = match folded {
             Some((folded_currents, folded_jac, c_bc_external)) => {
                 currents = folded_currents;
                 jac = folded_jac;
-                Some((0.0, c_bc_external))
+                (0.0, c_bc_external)
             }
-            None => Some(rfree_capacitances(options, v_be, v_bc, &gp)),
-        }
+            None => rfree_capacitances(options, v_be, v_bc, &gp),
+        };
+        let v_c_phys = v[1] * options.transistor_type.sign();
+        let c_cs =
+            junction_capacitance(options.cjs, options.vjs, options.mjs, options.fc, v_c_phys);
+        Some((c_be_ext, c_bc_ext, c_cs))
     } else {
         None
     };
@@ -731,19 +735,22 @@ pub fn nonlinear_stamps_for(
     // Resistance-free devices stamp the full junction capacitance companions
     // directly at the terminal nodes. Resistive devices stamp only the
     // XCJC-external B-C depletion portion at the external terminals (the
-    // internal portion was folded through RB/RC/RE).
-    if let Some((c_be, c_bc)) = external_caps {
+    // internal portion was folded through RB/RC/RE). CJS is stamped as a
+    // collector-substrate (ground) depletion cap.
+    if let Some((c_be, c_bc, c_cs)) = external_caps {
         let g_be = coeffs.capacitor_conductance(c_be);
         let g_bc = coeffs.capacitor_conductance(c_bc);
+        let g_cs = coeffs.capacitor_conductance(c_cs);
         push_capacitance(&mut push_t, b, e, g_be);
         push_capacitance(&mut push_t, b, c, g_bc);
+        push_capacitance(&mut push_t, c, None, g_cs);
 
         let voltage_at = |idx: Option<usize>| idx.map_or_else(Numeric::zero, |i| previous[i]);
         let history_of = |a: Option<usize>, b: Option<usize>, cap: Numeric| {
             let v_previous = voltage_at(a) - voltage_at(b);
             coeffs.capacitor_history_current(cap, &[v_previous], Numeric::zero())
         };
-        [(b, e, c_be), (b, c, c_bc)]
+        [(b, e, c_be), (b, c, c_bc), (c, None, c_cs)]
             .into_iter()
             .filter(|&(_, _, cap)| cap > Numeric::zero())
             .for_each(|(a, b, cap)| {

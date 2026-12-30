@@ -29,13 +29,14 @@ impl TransistorType {
 }
 
 /// Small-signal hybrid-π parameters for AC analysis
-#[derive(Debug, Clone, PartialEq, PartialOrd, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, PartialOrd, Default)]
 pub struct BJTACParams {
     pub gm: Numeric,   // Transconductance
     pub gpi: Numeric,  // Base-emitter conductance (1/r_π)
     pub go: Numeric,   // Output conductance (1/r_o)
     pub c_be: Numeric, // Base-emitter capacitance (depletion + diffusion)
     pub c_bc: Numeric, // Base-collector capacitance
+    pub c_cs: Numeric, // Collector-substrate capacitance (grounded when no substrate node)
 }
 
 /// A structure representing a BJT.

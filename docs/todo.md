@@ -302,12 +302,15 @@ accessors, defaults and serde do not count).
     stays internal. Structurally aligned, BC546B AC/OP unchanged/no
     regression. Not fully ngspice-exact when RC>0 (external portion uses
     c terminal, not internal c'). No dedicated ngspice XCJC deviation bound.
-  - [ ] GP extensions (remaining): `CJS`/`MJS`/`VJS` collector-substrate
-    cap (Bjt1 is 3-terminal - no substrate node/topology), `XTF`/`VTF`/
-    `ITF`/`PTF` bias-dependent TF/excess phase (formula needs ngspice
-    validation), `EG`/`XTI`/`XTB`/`TNOM` temperature scaling,
-    quasisaturation. Parser/resolve/serde surface added for these names;
-    simulator wiring still pending/validated.
+  - [x] `CJS`/`VJS`/`MJS` collector-substrate depletion cap - DONE 2026-12-30:
+    3-terminal Q (substrate defaults to ground, ngspice default). CJS
+    depletion cap stamped collector-to-ground in AC/TRAN (reactive+condensed
+    AC, R-free + resistive TRAN; RC>0 uses external collector approximation
+    same as XCJC). BC546B CJS=0 no-regression; hand-derived susceptance pin.
+  - [ ] GP extensions (remaining): `XTF`/`VTF`/`ITF`/`PTF` bias-dependent TF/
+    excess phase (formula needs ngspice validation), `EG`/`XTI`/`XTB`/`TNOM`
+    temperature scaling, quasisaturation. Parser/resolve/serde surface added
+    for these names; simulator wiring still pending/validated.
   - [ ] **4-terminal BJT substrate node (`Q` C B E S):** add optional 4th
     substrate terminal (parser + Bjt1/store/builder/stamping/sparsity/serde)
     so CJS/VJS/MJS can attach to a real non-ground substrate (ngspice 3-node

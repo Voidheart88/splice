@@ -930,6 +930,7 @@ fn ac_condensation_matches_direct_network() {
         go: 6.05e-5,
         c_be: 1.026e-10,
         c_bc: 1.864e-14,
+        c_cs: 0.0,
     };
     let r_t = [107.9, 70.0, 0.585];
     let freq = 1e6;
@@ -959,7 +960,7 @@ fn ac_condensation_matches_direct_network() {
         });
     });
     let mode = Bjt1AcMode {
-        params: p.clone(),
+        params: p,
         r_t,
         c_bc_external: 0.0,
     };
@@ -991,7 +992,7 @@ fn ac_condensation_matches_direct_network() {
 
     // Zero resistances: the condensation degenerates to the R-free split.
     let free = Bjt1AcMode {
-        params: p.clone(),
+        params: p,
         r_t: [0.0; 3],
         c_bc_external: 0.0,
     };
@@ -1265,6 +1266,68 @@ fn transient_capacitors_fold_through_series_resistances() {
 }
 
 #[test]
+fn cjs_grounded_collector_capacitance_adds_susceptance() {
+    // Hand-derived: CJS is collector-substrate depletion cap; substrate
+    // defaults to ground for 3-terminal Q. Adds j*omega*CJS from collector
+    // to ground (diagonal on collector only).
+    let base_params = BJTACParams {
+        gm: 0.01,
+        gpi: 0.001,
+        go: 1e-5,
+        c_be: 1e-12,
+        c_bc: 2e-13,
+        c_cs: 0.0,
+    };
+    let with_cs = BJTACParams {
+        c_cs: 3e-12,
+        ..base_params
+    };
+    let freq = 1e6;
+    let omega = 2.0 * NUMERIC_PI * freq;
+    let y_cs = Complex::new(0.0, omega * 3e-12);
+    let y0 = matrix_from_complex_triplets(
+        bjt1_ac_condensed_triplets(
+            Some(0),
+            Some(1),
+            Some(2),
+            &Bjt1AcMode {
+                params: base_params,
+                r_t: [0.0; 3],
+                c_bc_external: 0.0,
+            },
+            freq,
+        )
+        .as_slice(),
+    );
+    let y1 = matrix_from_complex_triplets(
+        bjt1_ac_condensed_triplets(
+            Some(0),
+            Some(1),
+            Some(2),
+            &Bjt1AcMode {
+                params: with_cs,
+                r_t: [0.0; 3],
+                c_bc_external: 0.0,
+            },
+            freq,
+        )
+        .as_slice(),
+    );
+    let mut expected = y0;
+    expected[1][1] += y_cs;
+    (0..3).for_each(|r| {
+        (0..3).for_each(|c| {
+            assert!((y1[r][c] - expected[r][c]).norm() <= 1e-18);
+        });
+    });
+    let yr = matrix_from_complex_triplets(
+        bjt1_ac_reactive_triplets(Some(0), Some(1), Some(2), &with_cs, freq).as_slice(),
+    );
+    assert!(omega.mul_add(-3.2e-12, yr[1][1].im).abs() <= 1e-18);
+    assert!(yr[1][1].re.abs() <= 1e-18);
+}
+
+#[test]
 fn xcjc_external_bc_capacitance_stamps_directly_at_external_terminals() {
     // Hand-derived: XCJC splits CJC depletion. The (1-XCJC) portion is
     // stamped directly at the external b-c terminals as susceptance
@@ -1275,12 +1338,13 @@ fn xcjc_external_bc_capacitance_stamps_directly_at_external_terminals() {
         go: 1e-5,
         c_be: 1e-12,
         c_bc: 2e-13,
+        c_cs: 0.0,
     };
     let freq = 1e6;
     let omega = 2.0 * NUMERIC_PI * freq;
     let y_ext = Complex::new(0.0, omega * 3e-13);
     let base = Bjt1AcMode {
-        params: p.clone(),
+        params: p,
         r_t: [100.0, 10.0, 1.0],
         c_bc_external: 0.0,
     };

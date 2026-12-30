@@ -82,6 +82,7 @@ pub fn bjt1_ac_params(
         go: -gp.d_ic_dvbc,
         c_be,
         c_bc,
+        c_cs: 0.0,
     }
 }
 
@@ -94,6 +95,7 @@ pub fn reactive_free(options: &crate::models::bjt::Bjt1Options) -> bool {
     let stated_zero = |cap: Option<Numeric>| cap.is_none_or(|value| value <= 0.0);
     stated_zero(options.cje)
         && stated_zero(options.cjc)
+        && stated_zero(options.cjs)
         && stated_zero(options.tf)
         && stated_zero(options.tr)
 }
@@ -113,6 +115,7 @@ pub fn bjt1_ac_reactive_triplets(
     let mut entries = Vec::new();
     push_admittance(&mut entries, b_idx, e_idx, susceptance(params.c_be));
     push_admittance(&mut entries, b_idx, c_idx, susceptance(params.c_bc));
+    push_admittance(&mut entries, c_idx, None, susceptance(params.c_cs));
     crate::models::triples::Triples::new(&entries)
 }
 
@@ -168,15 +171,20 @@ pub fn bjt1_ac_condensed_triplets(
     let omega = 2.0 * NUMERIC_PI * freq;
     let y_be = Complex::new(0.0, omega * p.c_be);
     let y_bc = Complex::new(0.0, omega * p.c_bc);
+    let y_cs = Complex::new(0.0, omega * p.c_cs);
     let zero = Complex::new(0.0, 0.0);
     let one = Complex::new(1.0, 0.0);
     let real = |v: Numeric| Complex::new(v, 0.0);
 
-    // Intrinsic nodal admittance: hybrid-pi conductances plus the two
-    // junction susceptances, in (base, collector, emitter) slot order.
+    // Intrinsic nodal admittance: hybrid-pi conductances plus junction
+    // susceptances, in (base, collector, emitter) slot order.
     let y_int = [
         [real(p.gpi) + y_be + y_bc, -y_bc, -real(p.gpi) - y_be],
-        [real(p.gm) - y_bc, real(p.go) + y_bc, -real(p.gm + p.go)],
+        [
+            real(p.gm) - y_bc,
+            real(p.go) + y_bc + y_cs,
+            -real(p.gm + p.go),
+        ],
         [
             -real(p.gpi + p.gm) - y_be,
             -real(p.go),

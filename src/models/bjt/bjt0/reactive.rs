@@ -86,6 +86,7 @@ pub fn bjt0_ac_reactive_triplets(
     let mut entries = Vec::new();
     push_admittance(&mut entries, b_idx, e_idx, susceptance(params.c_be));
     push_admittance(&mut entries, b_idx, c_idx, susceptance(params.c_bc));
+    push_admittance(&mut entries, c_idx, None, susceptance(params.c_cs));
     Triples::new(&entries)
 }
 
@@ -147,7 +148,7 @@ impl Bjt0Bundle {
     /// Reactive AC stamps: the junction susceptances `jωC` at the operating
     /// point stored in AC mode.
     pub fn ac_reactive_triples(&self, freq: Numeric) -> Triples<ComplexNumeric, 16> {
-        let params = self.ac_mode.clone().unwrap_or_default();
+        let params = self.ac_mode.unwrap_or_default();
         bjt0_ac_reactive_triplets(self.b_idx(), self.c_idx(), self.e_idx(), &params, freq)
     }
 }
