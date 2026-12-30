@@ -1072,6 +1072,20 @@ fn parse_temp_directive() {
     assert_eq!(sim.options, vec![SimulationOption::Temp(50.0)]);
 }
 
+/// Parenthesized PULSE waveform form is accepted.
+#[test]
+fn parse_pulse_parenthesized_form() {
+    let code = "V1 1 0 PULSE(0 5 0 1n 1n 1u 2u)\nR1 1 0 1k\n.tran 1n 2u\n.end\n";
+    SpiceFrontend::parse_spice_code(code).expect("parse");
+}
+
+/// Parenthesized SIN waveform form is accepted.
+#[test]
+fn parse_sin_parenthesized_form() {
+    let code = "V1 1 0 SIN(0 1 1k 0)\nR1 1 0 1k\n.tran 1u 1m\n.end\n";
+    SpiceFrontend::parse_spice_code(code).expect("parse");
+}
+
 /// `.end` terminates a netlist without error
 ///
 /// **Given** a netlist ending with a `.end` line
