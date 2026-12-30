@@ -475,6 +475,26 @@ fn model_name_lookup_is_case_insensitive() {
     assert_eq!(options.is, 1e-8);
 }
 
+/// Diode model-card RS/IKF are resolved from parsed model params.
+#[test]
+fn diode_model_card_resolves_rs_and_ikf() {
+    use crate::frontends::spice::{ModelParams, ModelType};
+    use std::collections::HashMap;
+
+    let mut options = DiodeOptions::default();
+    let mut registry = HashMap::new();
+    registry.insert(
+        "DMOD".to_string(),
+        ModelParams {
+            model_type: ModelType::Diode,
+            params: HashMap::from([("rs".to_string(), 10.0), ("ikf".to_string(), 1e-3)]),
+        },
+    );
+    super::diode_resolve_model(Some("DMOD"), &registry, &mut options);
+    assert_eq!(options.rs, Some(10.0));
+    assert_eq!(options.ikf, Some(1e-3));
+}
+
 #[test]
 fn test_serde_diode_process() {
     use crate::frontends::serde::ProcessSerdeElement;
