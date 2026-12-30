@@ -650,6 +650,19 @@ fn build_pairs(
     Pairs::new(&entries[..n])
 }
 
+fn quasisat_active(options: &Bjt1Options) -> bool {
+    options.rco.is_some_and(|v| v > 0.0)
+}
+
+fn quasisat_effective_options(options: &Bjt1Options) -> Bjt1Options {
+    let mut out = options.clone();
+    if let Some(rco) = options.rco.filter(|v| *v > 0.0) {
+        let rc = options.rc.unwrap_or(0.0);
+        out.rc = Some(rc + rco);
+    }
+    out
+}
+
 /// The data-taking form of the BJT1's Newton stamps: the Jacobian
 /// and companion-current stamps from one evaluation, for the given terminal
 /// indices (order: base, collector, emitter) and options. The device store
@@ -718,6 +731,38 @@ pub fn commit_excess_phase(
 }
 
 pub fn nonlinear_stamps_for(
+    options: &Bjt1Options,
+    terminals: [Option<usize>; 3],
+    x_vec: &[Numeric],
+    vt: Numeric,
+    coeffs: &CompanionCoeffs,
+    previous: &[Numeric],
+    excess_phase: &[Numeric; 3],
+) -> (Triples<Numeric, 20>, Pairs<Numeric, 8>) {
+    if quasisat_active(options) {
+        let eff = quasisat_effective_options(options);
+        return nonlinear_stamps_for_inner(
+            &eff,
+            terminals,
+            x_vec,
+            vt,
+            coeffs,
+            previous,
+            excess_phase,
+        );
+    }
+    nonlinear_stamps_for_inner(
+        options,
+        terminals,
+        x_vec,
+        vt,
+        coeffs,
+        previous,
+        excess_phase,
+    )
+}
+
+fn nonlinear_stamps_for_inner(
     options: &Bjt1Options,
     terminals: [Option<usize>; 3],
     x_vec: &[Numeric],

@@ -1,5 +1,4 @@
 # ngspice reference for bjt_quasisat_op.cir [op]
-# generated: 2026-12-30T13:56:31Z ngspice=****** rtol=0.001 atol=1e-06
-# known_deviation: 1=1.331608e+02
+# generated: 2026-12-30T19:50:43Z ngspice=****** rtol=0.001 atol=1e-06
 op,3,2,1
-12.935363609199705,5,1,2.5113022542930001
+-0.19792511049464473,5,0.80000000000000004,3.020084092332
