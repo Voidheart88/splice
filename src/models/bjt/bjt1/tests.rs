@@ -1426,3 +1426,65 @@ fn xtf_vtf_itf_modulates_forward_transit_time_like_ngspice() {
     assert!((tfb / tf0 - 2.8602).abs() <= 5e-4);
     assert!((tfc / tf0 - 2.3185).abs() <= 5e-4);
 }
+
+#[test]
+fn temperature_scaling_matches_ngspice_tlev0_tlevc0() {
+    // ngspice bjttemp.c (TLEV=0,TLEVC=0), TNOM=27C=300.15K, TEMP=50C=323.15K.
+    // Hand-derived from the same formula: IS*=exp(EG*ratio1/VT + XTI*ln(T/TNOM)),
+    // BF*=exp(XTB*ln(T/TNOM)), junctions via pbo/gma silicon-bandgap formula.
+    let mut o = Bjt1Options {
+        is: 1e-14,
+        beta: 100.0,
+        br: 2.0,
+        ise: None,
+        isc: None,
+        eg: 1.11,
+        xti: 3.0,
+        xtb: 1.5,
+        tnom: 300.15,
+        cje: Some(1e-12),
+        vje: 0.75,
+        mje: 0.33,
+        cjc: Some(1e-12),
+        vjc: 0.75,
+        mjc: 0.33,
+        cjs: Some(0.0),
+        vjs: 0.75,
+        mjs: 0.0,
+        ..Bjt1Options::default()
+    };
+    super::bjt1_apply_temperature(&mut o, 323.15);
+    assert!((o.is - 2.646_887_855_416_281e-13).abs() <= 1e-24);
+    assert!((o.beta - 111.711_714_920_505_09).abs() <= 1e-9);
+    assert!((o.br - 2.234_234_298_410_102).abs() <= 1e-12);
+    assert!((o.vje - 0.709_545_575_084_666_2).abs() <= 1e-12);
+    assert!((o.cje.unwrap() - 1.020_835_948_351_781_6e-12).abs() <= 1e-24);
+    assert!((o.vjc - 0.709_545_575_084_666_2).abs() <= 1e-12);
+    assert!((o.cjc.unwrap() - 1.020_835_948_351_781_6e-12).abs() <= 1e-24);
+    assert!(o.cjs.unwrap().abs() <= 1e-30);
+}
+
+#[test]
+fn temperature_scaled_dc_matches_ngspice_operating_point() {
+    // ngspice .temp 50, TNOM 27: IS=1e-14 BF=100 VAF=100 EG=1.11 XTI=3 XTB=1.5
+    // CJC=1e-12 VJC=0.75 MJC=0.33, VBE=0.7 VBC=0.6748642 => saturated.
+    // ngspice: ic=4.974864e-03, ib=8.133157e-03.
+    let mut o = Bjt1Options {
+        is: 1e-14,
+        beta: 100.0,
+        va: 100.0,
+        eg: 1.11,
+        xti: 3.0,
+        xtb: 1.5,
+        tnom: 300.15,
+        cjc: Some(1e-12),
+        vjc: 0.75,
+        mjc: 0.33,
+        ..Bjt1Options::default()
+    };
+    super::bjt1_apply_temperature(&mut o, 323.15);
+    let vt = 323.15 * crate::spot::KB / crate::spot::ELE_CHRG;
+    let gp = evaluate(&o, 0.7, 0.674_864_2, vt);
+    assert!((gp.i_c - 4.974_864e-3).abs() <= 2e-5);
+    assert!((gp.i_b - 8.133_157e-3).abs() <= 2e-5);
+}

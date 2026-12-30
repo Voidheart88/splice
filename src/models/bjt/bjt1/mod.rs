@@ -108,6 +108,8 @@ pub struct Bjt1Options {
     pub xti: Numeric,
     /// XTB - beta/IS temperature exponent.
     pub xtb: Numeric,
+    /// TNOM - nominal temperature (Kelvin).
+    pub tnom: Numeric,
 }
 
 impl Default for Bjt1Options {
@@ -152,6 +154,7 @@ impl Default for Bjt1Options {
             eg: 1.11,
             xti: 3.0,
             xtb: 0.0,
+            tnom: 300.15,
         }
     }
 }
@@ -293,6 +296,9 @@ pub fn bjt1_resolve_model(
         }
         if let Some(xtb) = model_params.params.get("xtb").copied() {
             options.xtb = xtb;
+        }
+        if let Some(tnom) = model_params.params.get("tnom").copied() {
+            options.tnom = tnom;
         }
     }
 }
@@ -452,6 +458,123 @@ fn leakage(
             (current, conductance)
         },
     )
+}
+
+/// Applies ngspice BJT temperature scaling (TLEV=0, TLEVC=0) to `Bjt1Options`.
+///
+/// Follows `bjttemp.c`: IS/ISE/ISC/BF/BR and junction V/C are scaled from
+/// TNOM to `temp` (Kelvin). Parameters without temp coefficients in this
+/// model surface (TF/TR/RE/RC/RB/...) remain unchanged.
+pub fn bjt1_apply_temperature(options: &mut Bjt1Options, temp: Numeric) {
+    use crate::spot::{ELE_CHRG, KB};
+    let tnom = options.tnom;
+    let vt = temp * KB / ELE_CHRG;
+    let vtnom = tnom * KB / ELE_CHRG;
+    let ratio1 = temp / tnom - 1.0;
+    let ratlog = (temp / tnom).ln();
+    let fact1 = tnom / 300.15;
+    let fact2 = temp / 300.15;
+
+    let factlog = options.xti.mul_add(ratlog, ratio1 * options.eg / vt);
+    let factor = factlog.exp();
+    let bfactor = (ratlog * options.xtb).exp();
+
+    let leak_be = spice2_leak(options.ise, options.is);
+    let leak_bc = spice2_leak(options.isc, options.is);
+    options.is *= factor;
+    let ise_t = leak_be * (factlog / options.ne).exp() / bfactor;
+    let isc_t = leak_bc * (factlog / options.nc).exp() / bfactor;
+    options.ise = scaled_leak(options.ise, ise_t);
+    options.isc = scaled_leak(options.isc, isc_t);
+    options.beta *= bfactor;
+    options.br *= bfactor;
+
+    let pb = junction_pb_factors(vt, vtnom, fact1, fact2, temp, tnom);
+    let (vje_t, cje_t) =
+        junction_temp_tlevc0(options.vje, options.cje.unwrap_or(0.0), options.mje, &pb);
+    options.vje = vje_t;
+    if options.cje.is_some() {
+        options.cje = Some(cje_t);
+    }
+    let (vjc_t, cjc_t) =
+        junction_temp_tlevc0(options.vjc, options.cjc.unwrap_or(0.0), options.mjc, &pb);
+    options.vjc = vjc_t;
+    if options.cjc.is_some() {
+        options.cjc = Some(cjc_t);
+    }
+    let (vjs_t, cjs_t) =
+        junction_temp_tlevc0(options.vjs, options.cjs.unwrap_or(0.0), options.mjs, &pb);
+    options.vjs = vjs_t;
+    if options.cjs.is_some() {
+        options.cjs = Some(cjs_t);
+    }
+}
+
+fn spice2_leak(leak: Option<Numeric>, is: Numeric) -> Numeric {
+    match leak {
+        Some(v) if v > 1e-4 => v * is,
+        Some(v) => v,
+        None => 0.0,
+    }
+}
+
+fn scaled_leak(original: Option<Numeric>, scaled: Numeric) -> Option<Numeric> {
+    if original.is_some() || scaled > 0.0 {
+        Some(scaled)
+    } else {
+        None
+    }
+}
+
+struct PbFactors {
+    pbfact: Numeric,
+    pbfact1: Numeric,
+    fact1: Numeric,
+    fact2: Numeric,
+    temp: Numeric,
+    tnom: Numeric,
+}
+
+fn junction_pb_factors(
+    vt: Numeric,
+    vtnom: Numeric,
+    fact1: Numeric,
+    fact2: Numeric,
+    temp: Numeric,
+    tnom: Numeric,
+) -> PbFactors {
+    use crate::spot::{ELE_CHRG, KB};
+    const REFTEMP: Numeric = 300.15;
+    let egfet = 1.16 - (7.02e-4 * temp * temp) / (temp + 1108.0);
+    let arg = -egfet / (2.0 * KB * temp) + 1.1150877 / (2.0 * KB * REFTEMP);
+    let pbfact = -2.0 * vt * ELE_CHRG.mul_add(arg, 1.5 * fact2.ln());
+    let egfet1 = 1.16 - (7.02e-4 * tnom * tnom) / (tnom + 1108.0);
+    let arg1 = -egfet1 / (2.0 * KB * tnom) + 1.1150877 / (2.0 * KB * REFTEMP);
+    let pbfact1 = -2.0 * vtnom * ELE_CHRG.mul_add(arg1, 1.5 * fact1.ln());
+    PbFactors {
+        pbfact,
+        pbfact1,
+        fact1,
+        fact2,
+        temp,
+        tnom,
+    }
+}
+
+fn junction_temp_tlevc0(
+    vj: Numeric,
+    cj: Numeric,
+    mj: Numeric,
+    pb: &PbFactors,
+) -> (Numeric, Numeric) {
+    const REFTEMP: Numeric = 300.15;
+    let pbo = (vj - pb.pbfact1) / pb.fact1;
+    let gmaold = (vj - pbo) / pbo;
+    let cj_t = cj / mj.mul_add(4e-4f64.mul_add(pb.tnom - REFTEMP, -gmaold), 1.0);
+    let vj_t = pbo.mul_add(pb.fact2, pb.pbfact);
+    let gmanew = (vj_t - pbo) / pbo;
+    let cj_t = cj_t * mj.mul_add(4e-4f64.mul_add(pb.temp - REFTEMP, -gmanew), 1.0);
+    (vj_t, cj_t)
 }
 
 #[cfg(test)]

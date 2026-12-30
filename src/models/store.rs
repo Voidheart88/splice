@@ -3397,13 +3397,17 @@ impl Elements {
             });
     }
 
-    /// Applies the model-parameter temperature scaling to every diode - the
-    /// store-side twin of the bundle `apply_temperature` (diode-only).
+    /// Applies the model-parameter temperature scaling to every diode and BJT1.
+    /// The store-side twin of the bundle `apply_temperature`.
     pub fn apply_temperature(&mut self, temp: Numeric) {
         self.diodes
             .options
             .iter_mut()
             .for_each(|options| diode_apply_temperature(options, temp));
+        self.bjt1s
+            .options
+            .iter_mut()
+            .for_each(|options| crate::models::bjt::bjt1::bjt1_apply_temperature(options, temp));
     }
 
     /// Sets up the coupled inductors: resolves every K element's node

@@ -312,8 +312,12 @@ accessors, defaults and serde do not count).
     VTF<=0/ITF<=0 disable terms) wired into Bjt1 diffusion cap (AC/TRAN).
     Validated against ngspice qbe/cpi ratios (local ngspice); BC546B no
     regression. `PTF` excess phase still parser-surface only.
-  - [ ] GP extensions (remaining): `PTF` excess phase, `EG`/`XTI`/`XTB`/`TNOM`
-    temperature scaling (ngspice-consistent formula needed), quasisaturation.
+  - [x] `EG`/`XTI`/`XTB`/`TNOM` temperature scaling - DONE 2026-12-30:
+    ngspice `bjttemp.c` TLEV=0/TLEVC=0 applied to Bjt1 (IS/BF/BR/ISE/ISC +
+    junction V/C scaling) via store `apply_temperature()` (DC/AC/TRAN
+    consistent). Hand-derived formula pin + local ngspice `.temp 50`
+    saturated-operating-point match (`ic/ib`); BC546B no regression.
+  - [ ] GP extensions (remaining): `PTF` excess phase, quasisaturation.
     Parser/resolve/serde surface added for these names; simulator wiring
     still pending/validated.
   - [ ] **4-terminal BJT substrate node (`Q` C B E S):** add optional 4th

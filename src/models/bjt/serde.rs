@@ -73,6 +73,9 @@ pub struct Bjt1OptionsSerde {
     /// XTB - beta/IS temperature exponent.
     #[serde(default)]
     pub xtb: Numeric,
+    /// TNOM - nominal temperature (Kelvin).
+    #[serde(default = "default_tnom")]
+    pub tnom: Numeric,
 }
 
 const fn default_xcjc() -> Numeric {
@@ -89,6 +92,10 @@ const fn default_eg() -> Numeric {
 
 const fn default_xti() -> Numeric {
     3.0
+}
+
+const fn default_tnom() -> Numeric {
+    300.15
 }
 
 const fn default_fc() -> Numeric {
@@ -199,6 +206,7 @@ impl ProcessSerdeElement for SerdeBjt1 {
             eg: opts.eg,
             xti: opts.xti,
             xtb: opts.xtb,
+            tnom: opts.tnom,
             ..Default::default()
         });
 
