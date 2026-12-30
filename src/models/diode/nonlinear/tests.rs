@@ -161,8 +161,8 @@ fn rs_fold_satisfies_kcl_and_thevenin_equivalent() {
     let v_ext = 0.735_282_6;
     let (ieq, geq, vd_int) = rs_fold(&opts, v_ext, 0.6, vt);
     let (i_d, g_d) = evaluate(&opts, vd_int, vt);
-    let g_rs = 0.1;
-    assert!((g_rs * (vd_int - v_ext) + i_d).abs() < 1e-9);
+    let g_rs: Numeric = 0.1;
+    assert!(g_rs.mul_add(vd_int - v_ext, i_d).abs() < 1e-9);
     let geq_expected = (g_rs * g_d) / (g_rs + g_d);
     assert!((geq - geq_expected).abs() < 1e-12);
     assert!((geq.mul_add(v_ext, ieq) - i_d).abs() < 1e-12);
