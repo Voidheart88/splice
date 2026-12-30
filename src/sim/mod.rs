@@ -760,6 +760,8 @@ impl<SO: Solver> Simulator<SO> {
             let current = coeffs.capacitor_current(value, voltage, history, previous);
             capacitors.update_state(device, voltage, current);
         });
+        let vt = crate::spot::KB * self.settings.temp / crate::spot::ELE_CHRG;
+        self.store.bjt1s.commit_excess_phase(x_vec, vt, coeffs.dt());
     }
 
     /// Resolve a store node reference's voltage, treating ground (`None`) as

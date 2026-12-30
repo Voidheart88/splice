@@ -660,6 +660,63 @@ fn build_pairs(
 /// sub-model evaluates to exactly zero, so the emitted stamps are identical.
 /// The companion currents do not enter: the Gummel-Poon Newton stamps carry
 /// no other capacitance companions.
+fn excess_phase_td(options: &Bjt1Options) -> Numeric {
+    options.ptf.unwrap_or(0.0).to_radians() * options.tf.unwrap_or(0.0)
+}
+
+fn excess_phase_cexbc_now(
+    options: &Bjt1Options,
+    v_be: Numeric,
+    vt_f: Numeric,
+    qb: Numeric,
+    dt: Numeric,
+    state: &[Numeric; 3],
+) -> Numeric {
+    let cbe = options.is * ((v_be / vt_f).min(MAX_JUNCTION_EXPONENT).exp_m1());
+    let td = excess_phase_td(options);
+    let arg1 = dt / td;
+    let arg2 = 3.0 * arg1;
+    let arg1sq = arg2 * arg1;
+    let denom = 1.0 + arg1sq + arg2;
+    let arg3 = arg1sq / denom;
+    let delta_prev = state[2];
+    let (s1, s2, dprev) = if delta_prev <= 0.0 {
+        let init = cbe / qb.max(1e-30);
+        (init, init, dt)
+    } else {
+        (state[0], state[1], delta_prev)
+    };
+    let cc = f64::mul_add(s2, -(dt / dprev), s1 * (1.0 + dt / dprev + arg2)) / denom;
+    (cbe * arg3).mul_add(1.0 / qb.max(1e-30), cc)
+}
+
+/// Commit TRAN excess-phase history after an accepted step.
+pub fn commit_excess_phase(
+    options: &Bjt1Options,
+    terminals: [Option<usize>; 3],
+    x_vec: &[Numeric],
+    vt: Numeric,
+    dt: Numeric,
+    state: &mut [Numeric; 3],
+) {
+    let td = excess_phase_td(options);
+    if td <= 0.0 || dt <= 0.0 {
+        return;
+    }
+    let sign = options.transistor_type.sign();
+    let v_b = terminals[0].map_or(0.0, |i| x_vec[i]);
+    let v_c = terminals[1].map_or(0.0, |i| x_vec[i]);
+    let v_e = terminals[2].map_or(0.0, |i| x_vec[i]);
+    let v_be = (v_b - v_e) * sign;
+    let gp = evaluate(options, v_be, (v_b - v_c) * sign, vt);
+    let vt_f = options.n * vt;
+    let cexbc = excess_phase_cexbc_now(options, v_be, vt_f, gp.qb, dt, state);
+    let was_uninit = state[2] <= 0.0;
+    state[1] = if was_uninit { cexbc } else { state[0] };
+    state[0] = cexbc;
+    state[2] = dt;
+}
+
 pub fn nonlinear_stamps_for(
     options: &Bjt1Options,
     terminals: [Option<usize>; 3],
@@ -667,9 +724,28 @@ pub fn nonlinear_stamps_for(
     vt: Numeric,
     coeffs: &CompanionCoeffs,
     previous: &[Numeric],
+    excess_phase: &[Numeric; 3],
 ) -> (Triples<Numeric, 20>, Pairs<Numeric, 8>) {
-    let (mut currents, mut jac, v, gp, (v_be, v_bc)) =
+    let (mut currents, mut jac, v, mut gp, (v_be, v_bc)) =
         terminal_record(options, terminals, x_vec, previous, vt);
+    let td = excess_phase_td(options);
+    if td > 0.0 && !coeffs.is_dc() {
+        let dt = coeffs.dt();
+        let vt_f = options.n * vt;
+        let arg1 = dt / td;
+        let arg2 = 3.0 * arg1;
+        let arg1sq = arg2 * arg1;
+        let denom = 1.0 + arg1sq + arg2;
+        let arg3 = arg1sq / denom;
+        let cexbc = excess_phase_cexbc_now(options, v_be, vt_f, gp.qb, dt, excess_phase);
+        let delta_ic = cexbc - gp.i_f;
+        let delta_gm = (arg3 - 1.0) * gp.d_ife_dvbe;
+        currents[1] += delta_ic;
+        jac[1][0] += delta_gm;
+        jac[1][2] -= delta_gm;
+        gp.i_c += delta_ic;
+        gp.d_ic_dvbe += delta_gm;
+    }
 
     // Outside the DC operating point, the stated junction capacitances add
     // C/dt companion conductances and history currents. For a resistive

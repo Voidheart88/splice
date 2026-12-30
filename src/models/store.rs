@@ -691,6 +691,8 @@ pub struct Bjt1Family {
     /// True when every device is reactive-free - the AC reactive loop
     /// skips the family outright.
     all_reactive_free: bool,
+    /// TRAN excess-phase runtime state per BJT: [cexbc_prev1, cexbc_prev2, delta_prev].
+    excess_phase_state: Vec<[Numeric; 3]>,
 }
 
 impl Bjt1Family {
@@ -708,11 +710,25 @@ impl Bjt1Family {
         let reactive_free = bjt1_reactive_free(element.options());
         self.reactive_free.push(reactive_free);
         self.all_reactive_free = self.all_reactive_free && reactive_free;
+        self.excess_phase_state.push([0.0; 3]);
     }
 
     fn refresh_reactive_flags(&mut self) {
         self.reactive_free = self.options.iter().map(bjt1_reactive_free).collect();
         self.all_reactive_free = self.reactive_free.iter().all(|v| *v);
+    }
+
+    /// Commit TRAN excess-phase runtime state after an accepted timestep.
+    pub(crate) fn commit_excess_phase(&mut self, x_vec: &[Numeric], vt: Numeric, dt: Numeric) {
+        self.nodes
+            .iter()
+            .zip(&self.options)
+            .zip(self.excess_phase_state.iter_mut())
+            .for_each(|((&nodes, options), state)| {
+                let terminals = nodes.map(|node| node.map(|n| n.get() as usize - 1));
+                let commit = crate::models::bjt::bjt1::nonlinear::commit_excess_phase;
+                commit(options, terminals, x_vec, vt, dt, state);
+            });
     }
 
     /// Appends the Newton stamps of every BJT to the flat buffers: one
@@ -731,10 +747,10 @@ impl Bjt1Family {
         self.nodes
             .iter()
             .zip(&self.options)
-            .for_each(|(&nodes, options)| {
-                // (base, collector, emitter) variable indices.
-                let terminals = nodes.map(|node| node.map(|n| n.get() as usize - 1));
-                let stamps = bjt1_stamps(options, terminals, x_vec, vt, coeffs, previous);
+            .zip(self.excess_phase_state.iter())
+            .for_each(|((&nodes, options), ep_state)| {
+                let terms = nodes.map(|node| node.map(|n| n.get() as usize - 1));
+                let stamps = bjt1_stamps(options, terms, x_vec, vt, coeffs, previous, ep_state);
                 triplets.extend_from_slice(stamps.0.as_slice());
                 pairs.extend_from_slice(stamps.1.as_slice());
             });

@@ -1209,7 +1209,8 @@ fn transient_capacitors_fold_through_series_resistances() {
     let previous = [0.78, 2.7, 0.0];
     let terminals = [Some(0), Some(1), Some(2)];
     let (jac_direct, ieq_direct) = direct_transient_network(&options, x, previous, &coeffs, vt);
-    let (triples, pairs) = nonlinear_stamps_for(&options, terminals, &x, vt, &coeffs, &previous);
+    let (triples, pairs) =
+        nonlinear_stamps_for(&options, terminals, &x, vt, &coeffs, &previous, &[0.0; 3]);
     let mut jac_stamped = [[0.0; 3]; 3];
     triples
         .as_slice()
@@ -1247,7 +1248,8 @@ fn transient_capacitors_fold_through_series_resistances() {
         + free.tf.map_or(0.0, |tf| tf * gp.d_ife_dvbe);
     let c_bc = junction_capacitance(free.cjc, free.vjc, free.mjc, free.fc, v_bc)
         + free.tr.map_or(0.0, |tr| tr * gp.d_ire_dvbc);
-    let (_, pairs_free) = nonlinear_stamps_for(&free, terminals, &x, vt, &coeffs, &previous);
+    let (_, pairs_free) =
+        nonlinear_stamps_for(&free, terminals, &x, vt, &coeffs, &previous, &[0.0; 3]);
     let history = |cap: Numeric, a: Option<usize>, b: Option<usize>| {
         let v_prev = a.map_or(0.0, |i| previous[i]) - b.map_or(0.0, |i| previous[i]);
         coeffs.capacitor_history_current(cap, &[v_prev], 0.0)
@@ -1502,6 +1504,57 @@ fn temperature_scaled_dc_matches_ngspice_operating_point() {
     let gp = evaluate(&o, 0.7, 0.674_864_2, vt);
     assert!((gp.i_c - 4.974_864e-3).abs() <= 2e-5);
     assert!((gp.i_b - 8.133_157e-3).abs() <= 2e-5);
+}
+
+#[test]
+fn ptf_transient_excess_phase_uses_ngspice_weil_state() {
+    // ngspice bjtload.c (Weil excess phase):
+    // arg1=dt/td, arg2=3*arg1, arg1=arg2*arg1, denom=1+arg1+arg2, arg3=arg1/denom
+    // cc=(state1*(1+dt/dtOld+arg2)-state2*dt/dtOld)/denom
+    // cexbc = cc + cbe*arg3/qb, gex = gbe*arg3
+    // Uninitialized or steady-state history at same bias => cexbc==i_f.
+    let options = Bjt1Options {
+        is: 1e-14,
+        beta: 100.0,
+        tf: Some(2e-9),
+        ptf: Some(50.0),
+        ..Bjt1Options::default()
+    };
+    let vt = 25.85e-3;
+    let terminals = [Some(0), Some(1), Some(2)];
+    let x = [0.7, 5.0, 0.0];
+    let coeffs = CompanionCoeffs::for_method(&IntegrationMethodEnum::BackwardEuler, 0.2e-9);
+    let previous = [0.0; 3];
+    let p0 = nonlinear_stamps_for(&options, terminals, &x, vt, &coeffs, &previous, &[0.0; 3])
+        .1
+        .as_slice()
+        .iter()
+        .find(|(n, _)| *n == 1)
+        .unwrap()
+        .1;
+    let vbe: f64 = 0.7;
+    let i_f = options.is * (vbe / vt).exp_m1();
+    let state = [i_f, i_f, 0.2e-9];
+    let p1 = nonlinear_stamps_for(&options, terminals, &x, vt, &coeffs, &previous, &state)
+        .1
+        .as_slice()
+        .iter()
+        .find(|(n, _)| *n == 1)
+        .unwrap()
+        .1;
+    assert!((p0 - p1).abs() <= 1e-12);
+
+    // A lagging history (previous cexbc lower than i_f) must reduce collector current.
+    // Pair is -ieq, so reduced collector current => less negative pair value.
+    let lag_state = [i_f * 0.5, i_f * 0.5, 0.2e-9];
+    let p2 = nonlinear_stamps_for(&options, terminals, &x, vt, &coeffs, &previous, &lag_state)
+        .1
+        .as_slice()
+        .iter()
+        .find(|(n, _)| *n == 1)
+        .unwrap()
+        .1;
+    assert!(p2 > p1);
 }
 
 #[test]
