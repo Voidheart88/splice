@@ -158,7 +158,7 @@ fn ac_params_are_exact() {
             cj0 / (1.0 - v / vj).powf(m)
         } else {
             let denom = (1.0 - fc).powf(m + 1.0);
-            cj0 / denom * (1.0 - fc * (1.0 + m) + m * v / vj)
+            cj0 / denom * (fc.mul_add(-(1.0 + m), 1.0) + m * v / vj)
         }
     };
     let c_be = 1e-9f64.mul_add(gm, junction(2e-12, 0.75, 0.33, 0.5, v_be));

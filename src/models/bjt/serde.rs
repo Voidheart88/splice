@@ -40,9 +40,58 @@ pub struct Bjt1OptionsSerde {
     /// FC - forward-bias depletion capacitance coefficient.
     #[serde(default = "default_fc")]
     pub fc: Numeric,
+    /// XCJC - fraction of CJC connected to the internal base.
+    #[serde(default = "default_xcjc")]
+    pub xcjc: Numeric,
+    /// CJS - collector-substrate zero-bias depletion capacitance.
+    #[serde(default)]
+    pub cjs: Option<Numeric>,
+    /// VJS - collector-substrate junction potential.
+    #[serde(default = "default_vjs")]
+    pub vjs: Numeric,
+    /// MJS - collector-substrate grading coefficient.
+    #[serde(default)]
+    pub mjs: Numeric,
+    /// XTF - TF bias-dependence coefficient.
+    #[serde(default)]
+    pub xtf: Option<Numeric>,
+    /// VTF - TF base-collector voltage dependence.
+    #[serde(default)]
+    pub vtf: Option<Numeric>,
+    /// ITF - TF high-current dependence.
+    #[serde(default)]
+    pub itf: Option<Numeric>,
+    /// PTF - excess phase.
+    #[serde(default)]
+    pub ptf: Option<Numeric>,
+    /// EG - activation energy.
+    #[serde(default = "default_eg")]
+    pub eg: Numeric,
+    /// XTI - IS temperature exponent.
+    #[serde(default = "default_xti")]
+    pub xti: Numeric,
+    /// XTB - beta/IS temperature exponent.
+    #[serde(default)]
+    pub xtb: Numeric,
 }
 
-fn default_fc() -> Numeric {
+const fn default_xcjc() -> Numeric {
+    1.0
+}
+
+const fn default_vjs() -> Numeric {
+    0.75
+}
+
+const fn default_eg() -> Numeric {
+    1.11
+}
+
+const fn default_xti() -> Numeric {
+    3.0
+}
+
+const fn default_fc() -> Numeric {
     0.5
 }
 
@@ -139,6 +188,17 @@ impl ProcessSerdeElement for SerdeBjt1 {
             tf: opts.tf,
             tr: opts.tr,
             fc: opts.fc,
+            xcjc: opts.xcjc,
+            cjs: opts.cjs,
+            vjs: opts.vjs,
+            mjs: opts.mjs,
+            xtf: opts.xtf,
+            vtf: opts.vtf,
+            itf: opts.itf,
+            ptf: opts.ptf,
+            eg: opts.eg,
+            xti: opts.xti,
+            xtb: opts.xtb,
             ..Default::default()
         });
 

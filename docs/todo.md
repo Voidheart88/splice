@@ -288,8 +288,21 @@ accessors, defaults and serde do not count).
     ngspice (PASS); AC residual tightened to 2.13e-3 / 0.151 (RB/RE/RC
     linearization gap). Direct-network self-consistency/Jacobian/AC/TRAN
     pins + DC/TRAN zero-allocation guard.
-  - [ ] GP extensions: `XCJC`, `CJS`/`MJS`/`VJS` (collector/body caps),
-    `TR`, `XTF`/`VTF`/`ITF`/`PTF` (bias-dependent TF), quasisaturation.
+  - [x] `TR` reverse transit time - DONE 2026-12-30: B-C diffusion
+    capacitance `TR*dIr/dVbc` applied in AC/TRAN (R-free + resistive
+    fold) symmetric to TF; options/resolve/serde + hand-derived pin;
+    BC546B refs unchanged (TR stated, reverse-biased at OP).
+  - [x] `FC` forward-bias depletion coefficient - DONE 2026-12-30:
+    ngspice FC linearization replaces hard 0.9*VJ clamp in shared
+    junction capacitance (BJT0/BJT1 AC/TRAN); BC546B `fc` applied;
+    AC bound re-measured (small shift 0.151->0.157 / 0.00213->0.00222).
+  - [ ] GP extensions (remaining): `XCJC` B-C cap split (internal/
+    external base, interacts with RB/RC fold), `CJS`/`MJS`/`VJS`
+    collector-substrate cap (Bjt1 is 3-terminal - no substrate node),
+    `XTF`/`VTF`/`ITF`/`PTF` bias-dependent TF/excess phase (formula needs
+    ngspice validation), `EG`/`XTI`/`XTB`/`TNOM` temperature scaling,
+    quasisaturation. Parser/resolve/serde surface added for these names;
+    simulator wiring still pending/validated.
   - [ ] Bjt0/Bjt1 parameter unification rider (shared core options
     struct); Bjt0 is now serde-only.
 - [ ] **Frontend model-statement surprises (2026-12-29 audit)** - model-name

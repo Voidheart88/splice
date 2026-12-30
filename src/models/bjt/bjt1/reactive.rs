@@ -49,24 +49,27 @@ pub fn bjt1_ac_params(
     let gp = crate::models::bjt::bjt1::nonlinear::evaluate(options, v_be * sign, v_bc * sign, vt);
     // Depletion capacitances at each junction (PNP-normalized voltages)
     // plus the diffusion capacitance of the forward transit time.
-    let c_be = junction_capacitance(
-        options.cje,
-        options.vje,
-        options.mje,
-        options.fc,
-        v_be * sign,
-    ) + options
-        .tf
-        .map_or_else(Numeric::zero, |tf| tf * gp.d_ife_dvbe);
-    let c_bc = junction_capacitance(
+    let c_be = super::nonlinear::effective_tf(options).mul_add(
+        gp.d_ife_dvbe,
+        junction_capacitance(
+            options.cje,
+            options.vje,
+            options.mje,
+            options.fc,
+            v_be * sign,
+        ),
+    );
+    let c_bc_dep = junction_capacitance(
         options.cjc,
         options.vjc,
         options.mjc,
         options.fc,
         v_bc * sign,
-    ) + options
+    );
+    let c_bc = options
         .tr
-        .map_or_else(Numeric::zero, |tr| tr * gp.d_ire_dvbc);
+        .map_or_else(Numeric::zero, |tr| tr * gp.d_ire_dvbc)
+        .mul_add(1.0, c_bc_dep);
     BJTACParams {
         gm: gp.d_ic_dvbe + gp.d_ic_dvbc,
         gpi: gp.d_ib_dvbe + gp.d_ib_dvbc,

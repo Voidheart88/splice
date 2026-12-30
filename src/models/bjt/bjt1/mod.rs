@@ -86,6 +86,28 @@ pub struct Bjt1Options {
     pub tr: Option<Numeric>,
     /// FC - forward-bias depletion capacitance coefficient.
     pub fc: Numeric,
+    /// XCJC - fraction of CJC connected to the internal base.
+    pub xcjc: Numeric,
+    /// CJS - collector-substrate zero-bias depletion capacitance.
+    pub cjs: Option<Numeric>,
+    /// VJS - collector-substrate junction potential.
+    pub vjs: Numeric,
+    /// MJS - collector-substrate grading coefficient.
+    pub mjs: Numeric,
+    /// XTF - TF bias-dependence coefficient.
+    pub xtf: Option<Numeric>,
+    /// VTF - TF base-collector voltage dependence.
+    pub vtf: Option<Numeric>,
+    /// ITF - TF high-current dependence.
+    pub itf: Option<Numeric>,
+    /// PTF - excess phase at 1/(2*pi*TF) Hz.
+    pub ptf: Option<Numeric>,
+    /// EG - activation energy for temperature scaling.
+    pub eg: Numeric,
+    /// XTI - IS temperature exponent.
+    pub xti: Numeric,
+    /// XTB - beta/IS temperature exponent.
+    pub xtb: Numeric,
 }
 
 impl Default for Bjt1Options {
@@ -119,6 +141,17 @@ impl Default for Bjt1Options {
             tf: None,
             tr: None,
             fc: 0.5,
+            xcjc: 1.0,
+            cjs: None,
+            vjs: 0.75,
+            mjs: 0.0,
+            xtf: None,
+            vtf: None,
+            itf: None,
+            ptf: None,
+            eg: 1.11,
+            xti: 3.0,
+            xtb: 0.0,
         }
     }
 }
@@ -129,11 +162,9 @@ impl Default for Bjt1Options {
 /// calls it per device, the bundle's `resolve_model` delegates to it.
 ///
 /// Copies the Gummel-Poon card parameters `Bjt1Options` models, including
-/// the series resistances (`RB`/`IRB`/`RBM`/`RE`/`RC`) and transit times
-/// (`TF`/`TR`). Parameters outside the model's surface (`CJS`/`MJS`/`VJS`,
-/// `XCJC`, `XTF`/`VTF`/`ITF`/`PTF`, `EG`/`XTI`/`TNOM`, ...) stay in the
-/// registry bag unapplied - the same treatment they had in the Bjt0 spice
-/// path (docs/todo.md, model parity).
+/// series resistances and the reactive/temperature parameters supported by
+/// the Bjt1 surface. Parameters outside the model's surface stay in the
+/// registry bag unapplied (docs/todo.md, model parity).
 pub fn bjt1_resolve_model(
     model_name: Option<&str>,
     model_registry: &HashMap<String, ModelParams>,
@@ -229,6 +260,39 @@ pub fn bjt1_resolve_model(
         }
         if let Some(fc) = model_params.params.get("fc").copied() {
             options.fc = fc;
+        }
+        if let Some(xcjc) = model_params.params.get("xcjc").copied() {
+            options.xcjc = xcjc;
+        }
+        if let Some(cjs) = model_params.params.get("cjs").copied() {
+            options.cjs = Some(cjs);
+        }
+        if let Some(vjs) = model_params.params.get("vjs").copied() {
+            options.vjs = vjs;
+        }
+        if let Some(mjs) = model_params.params.get("mjs").copied() {
+            options.mjs = mjs;
+        }
+        if let Some(xtf) = model_params.params.get("xtf").copied() {
+            options.xtf = Some(xtf);
+        }
+        if let Some(vtf) = model_params.params.get("vtf").copied() {
+            options.vtf = Some(vtf);
+        }
+        if let Some(itf) = model_params.params.get("itf").copied() {
+            options.itf = Some(itf);
+        }
+        if let Some(ptf) = model_params.params.get("ptf").copied() {
+            options.ptf = Some(ptf);
+        }
+        if let Some(eg) = model_params.params.get("eg").copied() {
+            options.eg = eg;
+        }
+        if let Some(xti) = model_params.params.get("xti").copied() {
+            options.xti = xti;
+        }
+        if let Some(xtb) = model_params.params.get("xtb").copied() {
+            options.xtb = xtb;
         }
     }
 }

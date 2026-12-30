@@ -1726,8 +1726,8 @@ fn bjt1_tran_capacitance_companions_pin_the_c_over_dt_stamps() {
     // The hand-derived depletion capacitances at this bias (FC=0.5 default):
     // v_be=0.7 >= fc*vje=0.375 so the linearized extension applies;
     // v_bc=-2.3 < fc*vjc so the power law applies.
-    let c_be =
-        1e-12 / (1.0 - 0.5f64).powf(1.0 + 0.33) * (1.0 - 0.5 * (1.0 + 0.33) + 0.33 * 0.7 / 0.75);
+    let c_be = 1e-12 / (1.0 - 0.5f64).powf(1.0 + 0.33)
+        * 0.5f64.mul_add(-(1.0 + 0.33), 1.0 + 0.33 * 0.7 / 0.75);
     let c_bc = 5e-13 / (1.0 - (-2.3f64) / 0.75).powf(0.33);
     let g_be = coeffs.capacitor_conductance(c_be);
     let g_bc = coeffs.capacitor_conductance(c_bc);
@@ -1867,8 +1867,8 @@ fn bjt0_tran_capacitance_companions_pin_the_c_over_dt_stamps() {
     // The hand-derived depletion capacitances at this bias (FC=0.5 default):
     // v_be=0.7 >= fc*vje=0.375 so the linearized extension applies;
     // v_bc=-2.3 < fc*vjc so the power law applies.
-    let c_be =
-        1e-12 / (1.0 - 0.5f64).powf(1.0 + 0.33) * (1.0 - 0.5 * (1.0 + 0.33) + 0.33 * 0.7 / 0.75);
+    let c_be = 1e-12 / (1.0 - 0.5f64).powf(1.0 + 0.33)
+        * 0.5f64.mul_add(-(1.0 + 0.33), 1.0 + 0.33 * 0.7 / 0.75);
     let c_bc = 5e-13 / (1.0 - (-2.3f64) / 0.75).powf(0.33);
     let g_be = coeffs.capacitor_conductance(c_be);
     let g_bc = coeffs.capacitor_conductance(c_bc);

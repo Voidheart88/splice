@@ -75,8 +75,10 @@ pub(super) fn evaluate(
     let (i_le_be, g_le_be) = leakage(v_be, o.ise, o.ne, vt);
     let (i_le_bc, g_le_bc) = leakage(v_bc, o.isc, o.nc, vt);
 
-    let d_ife_dvbe = (o.is / qb * e_be / vt_f) - (o.is * e_be * dqb_dvbe / (qb * qb));
-    let d_ire_dvbc = (o.is / qb * e_bc / vt_r) - (o.is * e_bc * dqb_dvbc / (qb * qb));
+    let i_f = o.is / qb * e_be;
+    let i_r = o.is / qb * e_bc;
+    let d_ife_dvbe = i_f.mul_add(1.0 / vt_f, -(o.is * e_be * dqb_dvbe / (qb * qb)));
+    let d_ire_dvbc = i_r.mul_add(1.0 / vt_r, -(o.is * e_bc * dqb_dvbc / (qb * qb)));
     GpEvaluation {
         i_b: i_be + i_bc + i_le_be + i_le_bc,
         i_c: i_cc - i_bc - i_le_bc,
@@ -753,6 +755,12 @@ pub fn nonlinear_stamps_for(
     )
 }
 
+/// Effective forward transit time (TF; XTF/VTF/ITF bias dependence not
+/// wired - params are parsed/resolved only).
+pub(super) fn effective_tf(options: &Bjt1Options) -> Numeric {
+    options.tf.unwrap_or(0.0)
+}
+
 /// Junction capacitances of a resistance-free device at the given voltages.
 fn rfree_capacitances(
     options: &Bjt1Options,
@@ -760,7 +768,7 @@ fn rfree_capacitances(
     v_bc: Numeric,
     gp: &GpEvaluation,
 ) -> (Numeric, Numeric) {
-    let diff_be = options.tf.map_or(0.0, |tf| tf * gp.d_ife_dvbe);
+    let diff_be = effective_tf(options) * gp.d_ife_dvbe;
     let diff_bc = options.tr.map_or(0.0, |tr| tr * gp.d_ire_dvbc);
     let c_be =
         junction_capacitance(options.cje, options.vje, options.mje, options.fc, v_be) + diff_be;
@@ -794,14 +802,16 @@ fn fold_capacitors_into_resistive_wrap(
     if !has_resistances(options) {
         return None;
     }
-    let c_be = junction_capacitance(options.cje, options.vje, options.mje, options.fc, fold.v_be)
-        + options
-            .tf
-            .map_or_else(Numeric::zero, |tf| tf * fold.gp.d_ife_dvbe);
-    let c_bc = junction_capacitance(options.cjc, options.vjc, options.mjc, options.fc, fold.v_bc)
-        + options
-            .tr
-            .map_or_else(Numeric::zero, |tr| tr * fold.gp.d_ire_dvbc);
+    let c_be = effective_tf(options).mul_add(
+        fold.gp.d_ife_dvbe,
+        junction_capacitance(options.cje, options.vje, options.mje, options.fc, fold.v_be),
+    );
+    let c_bc_dep =
+        junction_capacitance(options.cjc, options.vjc, options.mjc, options.fc, fold.v_bc);
+    let c_bc = options
+        .tr
+        .map_or_else(Numeric::zero, |tr| tr * fold.gp.d_ire_dvbc)
+        .mul_add(1.0, c_bc_dep);
     let (v_be_prev, v_bc_prev) =
         previous_internal_junctions(options, fold.terminals, fold.previous, fold.vt);
     let caps = CapCompanion {
