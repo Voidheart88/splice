@@ -1,0 +1,9 @@
+* bjt_ptf_tran - PTF excess-phase TRAN delay (ngspice Weil)
+VCC 4 0 5
+VIN 1 0 PULSE(0 0.8 1n 1n 1n 20n 40n)
+RB 1 2 1k
+RC 4 3 1k
+Q1 3 2 0 QMOD
+.model QMOD NPN(IS=1e-14 BF=100 TF=2n PTF=50)
+.tran 0.2n 20n
+.end
