@@ -1116,6 +1116,16 @@ fn sffm_waveform_parenthesized_is_rejected_not_silently_parsed() {
     SpiceFrontend::parse_spice_code(code).expect_err("must fail parse");
 }
 
+/// Diode model-card RS/IKF are parsed (model params) and resolved.
+#[test]
+fn diode_model_card_rs_ikf_parsed_and_resolved() {
+    let code = "* diode rs ikf\nV1 1 0 5\nR1 1 2 1k\nD1 2 0 DMOD\n.model DMOD D(IS=1e-14 N=1 RS=10 IKF=1e-3)\n.op\n.end\n";
+    let sim = SpiceFrontend::parse_spice_code(code).expect("parse");
+    let model = sim.models.get("DMOD").expect("model");
+    assert_eq!(model.params.get("rs").copied(), Some(10.0));
+    assert_eq!(model.params.get("ikf").copied(), Some(1e-3));
+}
+
 /// `.end` terminates a netlist without error
 ///
 /// **Given** a netlist ending with a `.end` line
