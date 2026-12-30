@@ -306,7 +306,10 @@ accessors, defaults and serde do not count).
     3-terminal Q (substrate defaults to ground, ngspice default). CJS
     depletion cap stamped collector-to-ground in AC/TRAN (reactive+condensed
     AC, R-free + resistive TRAN; RC>0 uses external collector approximation
-    same as XCJC). BC546B CJS=0 no-regression; hand-derived susceptance pin.
+    same as XCJC). BC546B CJS=0 no-regression; hand-derived susceptance pin;
+    ngspice CJS!=0 AC rolloff (5pF, 1MHz-100MHz) matched closely.
+    Follow-up fix 2026-12-30: CJS junction uses reverse-bias Vpn=-Vc and
+    Bjt1 reactive flags refresh after model resolve.
   - [x] `XTF`/`VTF`/`ITF` TF bias modulation - DONE 2026-12-30: ngspice
     formula `TF_eff = TF*(1 + XTF*x^2*exp(VBC/(1.44*VTF)))` (x=IF/(IF+ITF),
     VTF<=0/ITF<=0 disable terms) wired into Bjt1 diffusion cap (AC/TRAN).

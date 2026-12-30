@@ -1268,6 +1268,15 @@ fn transient_capacitors_fold_through_series_resistances() {
 }
 
 #[test]
+fn cjs_reverse_bias_voltage_uses_negative_collector_substrate_voltage() {
+    // 3-terminal NPN, substrate grounded: junction voltage is Vp-Vn = 0-Vc.
+    // Reverse-biased Vc=3V => vj_arg = -3V, so C = CJS/(1 - (-3/VJS))^MJS.
+    let c = junction_capacitance(Some(5e-12), 0.75, 0.33, 0.0, -3.0);
+    let expected = 5e-12 / 5.0f64.powf(0.33);
+    assert!((c - expected).abs() <= 1e-24);
+}
+
+#[test]
 fn cjs_grounded_collector_capacitance_adds_susceptance() {
     // Hand-derived: CJS is collector-substrate depletion cap; substrate
     // defaults to ground for 3-terminal Q. Adds j*omega*CJS from collector

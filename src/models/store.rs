@@ -710,6 +710,11 @@ impl Bjt1Family {
         self.all_reactive_free = self.all_reactive_free && reactive_free;
     }
 
+    fn refresh_reactive_flags(&mut self) {
+        self.reactive_free = self.options.iter().map(bjt1_reactive_free).collect();
+        self.all_reactive_free = self.reactive_free.iter().all(|v| *v);
+    }
+
     /// Appends the Newton stamps of every BJT to the flat buffers: one
     /// evaluation per device (the Gummel-Poon transport core, the leakage
     /// diodes and, outside DC, the stated junction capacitances'
@@ -2708,7 +2713,7 @@ fn bjt1_ac_mode(
         options.vjs,
         options.mjs,
         options.fc,
-        v_c * sign,
+        -(v_c * sign),
     );
     let c_bc_external = if crate::models::bjt::bjt1::nonlinear::has_resistances(options) {
         let c_dep = crate::models::bjt::junction_capacitance(
@@ -3367,6 +3372,7 @@ impl Elements {
             .for_each(|(name, options)| {
                 bjt1_resolve_model(name.as_deref(), models, options);
             });
+        self.bjt1s.refresh_reactive_flags();
         self.jfets
             .model_names
             .iter()

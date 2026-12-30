@@ -701,7 +701,7 @@ pub fn nonlinear_stamps_for(
         };
         let v_c_phys = v[1] * options.transistor_type.sign();
         let c_cs =
-            junction_capacitance(options.cjs, options.vjs, options.mjs, options.fc, v_c_phys);
+            junction_capacitance(options.cjs, options.vjs, options.mjs, options.fc, -v_c_phys);
         Some((c_be_ext, c_bc_ext, c_cs))
     } else {
         None
