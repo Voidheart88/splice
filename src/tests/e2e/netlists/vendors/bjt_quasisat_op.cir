@@ -1,0 +1,8 @@
+* bjt_quasisat_op - ngspice SGP BJT quasisaturation (RCO/VO/GAMMA/QCO)
+VCC 3 0 5
+VB 2 0 1
+RC 3 1 10
+Q1 1 2 0 QMOD
+.model QMOD NPN(IS=1e-14 BF=100 RC=10 RCO=5 GAMMA=1e-11 QCO=1e-12 VO=10)
+.op
+.end

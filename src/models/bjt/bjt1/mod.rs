@@ -68,6 +68,14 @@ pub struct Bjt1Options {
     pub re: Option<Numeric>,
     /// RC - collector series resistance (`None`/0 = none).
     pub rc: Option<Numeric>,
+    /// RCO - intrinsic collector resistance (quasisaturation), Ohms.
+    pub rco: Option<Numeric>,
+    /// VO - epitaxial drift saturation voltage (quasisaturation), V.
+    pub vo: Numeric,
+    /// GAMMA - epitaxial doping factor (quasisaturation).
+    pub gamma: Numeric,
+    /// QCO - epitaxial charge coefficient (quasisaturation), C.
+    pub qco: Numeric,
     /// CJE - B-E zero-bias depletion capacitance.
     pub cje: Option<Numeric>,
     /// CJC - B-C zero-bias depletion capacitance.
@@ -134,6 +142,10 @@ impl Default for Bjt1Options {
             rbm: None,
             re: None,
             rc: None,
+            rco: None,
+            vo: 0.0,
+            gamma: 0.0,
+            qco: 0.0,
             cje: None,
             cjc: None,
             vje: 0.75,
@@ -236,6 +248,18 @@ pub fn bjt1_resolve_model(
         }
         if let Some(rc) = model_params.params.get("rc").copied() {
             options.rc = Some(rc);
+        }
+        if let Some(rco) = model_params.params.get("rco").copied() {
+            options.rco = Some(rco);
+        }
+        if let Some(vo) = model_params.params.get("vo").copied() {
+            options.vo = vo;
+        }
+        if let Some(gamma) = model_params.params.get("gamma").copied() {
+            options.gamma = gamma;
+        }
+        if let Some(qco) = model_params.params.get("qco").copied() {
+            options.qco = qco;
         }
         if let Some(cje) = model_params.params.get("cje").copied() {
             options.cje = Some(cje);

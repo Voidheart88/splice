@@ -76,6 +76,18 @@ pub struct Bjt1OptionsSerde {
     /// TNOM - nominal temperature (Kelvin).
     #[serde(default = "default_tnom")]
     pub tnom: Numeric,
+    /// RCO - intrinsic collector resistance (quasisaturation), Ohms.
+    #[serde(default)]
+    pub rco: Option<Numeric>,
+    /// VO - epitaxial drift saturation voltage (quasisaturation), V.
+    #[serde(default)]
+    pub vo: Numeric,
+    /// GAMMA - epitaxial doping factor (quasisaturation).
+    #[serde(default)]
+    pub gamma: Numeric,
+    /// QCO - epitaxial charge coefficient (quasisaturation), C.
+    #[serde(default)]
+    pub qco: Numeric,
 }
 
 const fn default_xcjc() -> Numeric {
@@ -117,7 +129,7 @@ pub struct SerdeBjt1 {
     pub base: String,
     pub collector: String,
     pub emitter: String,
-    pub options: Option<Bjt1OptionsSerde>,
+    pub options: Option<Box<Bjt1OptionsSerde>>,
 }
 
 impl ProcessSerdeElement for SerdeBjt0 {
@@ -185,30 +197,37 @@ impl ProcessSerdeElement for SerdeBjt1 {
         variables: &mut Vec<Variable>,
         var_map: &mut HashMap<Arc<str>, usize>,
     ) -> Element {
-        let options = self.options.as_ref().map(|opts| super::bjt1::Bjt1Options {
-            is: opts.is,
-            n: opts.n,
-            beta: opts.beta,
-            va: opts.va,
-            cje: opts.cje,
-            cjc: opts.cjc,
-            tf: opts.tf,
-            tr: opts.tr,
-            fc: opts.fc,
-            xcjc: opts.xcjc,
-            cjs: opts.cjs,
-            vjs: opts.vjs,
-            mjs: opts.mjs,
-            xtf: opts.xtf,
-            vtf: opts.vtf,
-            itf: opts.itf,
-            ptf: opts.ptf,
-            eg: opts.eg,
-            xti: opts.xti,
-            xtb: opts.xtb,
-            tnom: opts.tnom,
-            ..Default::default()
-        });
+        let options = self
+            .options
+            .as_deref()
+            .map(|opts| super::bjt1::Bjt1Options {
+                is: opts.is,
+                n: opts.n,
+                beta: opts.beta,
+                va: opts.va,
+                cje: opts.cje,
+                cjc: opts.cjc,
+                tf: opts.tf,
+                tr: opts.tr,
+                fc: opts.fc,
+                xcjc: opts.xcjc,
+                cjs: opts.cjs,
+                vjs: opts.vjs,
+                mjs: opts.mjs,
+                xtf: opts.xtf,
+                vtf: opts.vtf,
+                itf: opts.itf,
+                ptf: opts.ptf,
+                eg: opts.eg,
+                xti: opts.xti,
+                xtb: opts.xtb,
+                tnom: opts.tnom,
+                rco: opts.rco,
+                vo: opts.vo,
+                gamma: opts.gamma,
+                qco: opts.qco,
+                ..Default::default()
+            });
 
         let bjt = Bjt1Bundle::new(
             Arc::from(self.name.as_str()),
