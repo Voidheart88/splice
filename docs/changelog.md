@@ -2,6 +2,43 @@
 
 All notable changes to Splice will be documented in this file.
 
+## [0.10.4] - 2026-12-30
+
+### Added
+- **BJT1 series resistances (RB/IRB/RBM/RE/RC)** - the Gummel-Poon BJT
+  applies the extrinsic base/collector/emitter resistances across DC,
+  transient and AC. The internal B/C/E nodes are eliminated algebraically
+  (Schur condensation `J_ext = (I + J_int·R_t)⁻¹·J_int`, allocation-free
+  3x3 solve with partial pivoting; the intrinsic Jacobian is singular, so
+  no `J_int⁻¹` form). `RB` is current-dependent per ngspice: frozen once
+  per Newton wrap start (secant, `d(RB)/dv` dropped) from the intrinsic
+  base charge / base current, with the SPICE2 IRB tan roll-off. Transient
+  junction-capacitance companions live at the intrinsic junctions and are
+  folded through RB/RC/RE (companion conductance frozen at the DC-wrap
+  internals; resistance-free devices keep the direct, bit-identical stamp
+  path). AC condenses the frequency-dependent hybrid-pi admittance
+  (`Y_term(f) = (I + Y_int(f)·R_t)⁻¹·Y_int(f)`). Direct-network
+  self-consistency, frozen-resistance Jacobian, AC condensation and
+  transient fold-in pins guard the math; the DC/TRAN zero-allocation
+  guard covers the resistive path.
+
+### Changed
+- **SPICE `Q` instances use the Gummel-Poon Bjt1** (post-0.10.3 migration):
+  the SPICE frontend builds `Bjt1Bundle` and resolves the GP-relevant
+  model-card parameters (IS/NF/BF/BR/NR/VAF/VAR/IKF/IKR/ISE/ISC/NE/NC and
+  junction capacitances) through `bjt1_resolve_model`; ngspice-aligned
+  defaults (VAF/VAR infinite, IS 1e-16) and a GP-neutral fast path
+  (reduced EM chain, bit-identical) remove the GP surface overhead, and
+  the per-iteration Bjt1 stamp allocations were eliminated. BC546B vendor
+  reference bounds tightened against live ngspice (OP now matches; AC
+  residual 2.13e-3 / 0.151 is the remaining RB/RE/RC linearization gap).
+
+### Fixed
+- **BJT1 AC small-signal output conductance sign**: `BJTACParams.go` uses
+  the positive output conductance `-dI_c/dv_bc` (matching the terminal
+  Jacobian), and Bjt1 is included in the complex AC sparsity pattern so
+  pattern-based solvers stamp its AC admittance.
+
 ## [0.10.3] - 2026-12-29
 
 ### Added

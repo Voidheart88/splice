@@ -1,10 +1,13 @@
 # ToDos
 
-**Last Updated:** 2026-12-29
-**Status:** v0.10.3 released; the BJT GP surface migration landed (spice
-`Q` is Gummel-Poon, ngspice-aligned defaults, GP-lite fast path, BC546B
-vendor bounds ~30-76x tighter) - the open track is RB/RE/RC series
-resistances and the GP extensions.
+**Last Updated:** 2026-12-30
+**Status:** v0.10.4 prepared; the BJT GP surface migration landed (spice
+`Q` is Gummel-Poon, ngspice-aligned defaults, GP-lite fast path) and Bjt1
+now folds the extrinsic series resistances `RB`/`IRB`/`RBM`/`RE`/`RC`
+through DC/TRAN/AC (Schur condensation, allocation-free, ngspice-validated;
+BC546B OP matches, AC residual tightened to the RB/RE/RC linearization
+gap). Open track: remaining GP extensions (area/temperature/XTF/ITF/...
+per `model-feature-gap.md`).
 
 ## ✅ Code Organisation: DONE (2026-12-03)
 
@@ -275,9 +278,16 @@ accessors, defaults and serde do not count).
   allocations per device per iteration - were the real overhead and are
   gone), and the BC546B vendor bounds tightened ~30-76x (OP 96.3 mV ->
   2.7 mV, AC node 3 1117 -> 14.6). Open on this track:
-  - [ ] `RB`/`IRB`/`RBM`/`RE`/`RC` series resistances - ngspice applies
-    them; the remaining BC546B OP gap (2.7 mV / 53 mV) is consistent
-    with them being unapplied.
+  - [x] `RB`/`IRB`/`RBM`/`RE`/`RC` series resistances - DONE 2026-12-30:
+    extrinsic parasitics folded through DC/TRAN/AC by Schur condensation
+    (`J_ext = (I + J_int·R_t)⁻¹·J_int`, allocation-free `solve3`); base
+    resistance frozen once per wrap start (SPICE2 IRB tan roll-off,
+    ngspice secant). TRAN companions live at intrinsic junctions and are
+    folded through RB/RC/RE (R-free path bit-identical); AC uses
+    `Y_term(f) = (I + Y_int(f)·R_t)⁻¹·Y_int(f)`. BC546B OP now matches
+    ngspice (PASS); AC residual tightened to 2.13e-3 / 0.151 (RB/RE/RC
+    linearization gap). Direct-network self-consistency/Jacobian/AC/TRAN
+    pins + DC/TRAN zero-allocation guard.
   - [ ] GP extensions: `XCJC`, `CJS`/`MJS`/`VJS` (collector/body caps),
     `TR`, `XTF`/`VTF`/`ITF`/`PTF` (bias-dependent TF), quasisaturation.
   - [ ] Bjt0/Bjt1 parameter unification rider (shared core options
