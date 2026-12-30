@@ -152,12 +152,17 @@ fn ac_params_are_exact() {
     let gm = i_c / vt;
     let gpi = i_b / vt;
     let go = i_c.abs() / options.early_voltage;
-    let junction = |cj0: f64, vj: f64, m: f64, v: f64| {
-        let v_limited = v.min(vj * 0.9);
-        cj0 / (1.0 - v_limited / vj).powf(m)
+    let junction = |cj0: f64, vj: f64, m: f64, fc: f64, v: f64| {
+        let fc_vj = fc * vj;
+        if v < fc_vj {
+            cj0 / (1.0 - v / vj).powf(m)
+        } else {
+            let denom = (1.0 - fc).powf(m + 1.0);
+            cj0 / denom * (1.0 - fc * (1.0 + m) + m * v / vj)
+        }
     };
-    let c_be = 1e-9f64.mul_add(gm, junction(2e-12, 0.75, 0.33, v_be));
-    let c_bc = junction(1e-12, 0.75, 0.33, v_be - v_ce);
+    let c_be = 1e-9f64.mul_add(gm, junction(2e-12, 0.75, 0.33, 0.5, v_be));
+    let c_bc = junction(1e-12, 0.75, 0.33, 0.5, v_be - v_ce);
 
     assert_close(got.gm, gm, "gm");
     assert_close(got.gpi, gpi, "gpi");

@@ -61,9 +61,9 @@ pub fn bjt0_ac_params(
 
     // Depletion capacitances at each junction plus the diffusion
     // capacitance of the forward transit time.
-    let c_be = junction_capacitance(options.cje, options.vje, options.mje, v_be)
+    let c_be = junction_capacitance(options.cje, options.vje, options.mje, 0.5, v_be)
         + options.tf.map_or_else(Numeric::zero, |tf| tf * params.gm);
-    let c_bc = junction_capacitance(options.cjc, options.vjc, options.mjc, v_be - v_ce);
+    let c_bc = junction_capacitance(options.cjc, options.vjc, options.mjc, 0.5, v_be - v_ce);
     BJTACParams {
         c_be,
         c_bc,

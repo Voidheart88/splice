@@ -16,15 +16,25 @@ mod tests;
 
 /// Junction depletion capacitance at `v_junction` (0 without a zero-bias
 /// value) - the depletion formula both BJT models share.
+///
+/// `fc` is the forward-bias depletion coefficient (ngspice default 0.5):
+/// below `fc*VJ` the classic power law applies, above it the linearized
+/// extension keeps capacitance continuous.
 fn junction_capacitance(
     cj0: Option<Numeric>,
     vj: Numeric,
     m: Numeric,
+    fc: Numeric,
     v_junction: Numeric,
 ) -> Numeric {
     cj0.map_or_else(Numeric::zero, |cj0| {
-        let v_limited = v_junction.min(vj * 0.9);
-        cj0 / Numeric::powf(1.0 - v_limited / vj, m)
+        let fc_vj = fc * vj;
+        if v_junction < fc_vj {
+            cj0 / Numeric::powf(1.0 - v_junction / vj, m)
+        } else {
+            let denom = Numeric::powf(1.0 - fc, m + 1.0);
+            cj0 / denom * (fc.mul_add(-(1.0 + m), 1.0) + m * v_junction / vj)
+        }
     })
 }
 

@@ -1723,11 +1723,12 @@ fn bjt1_tran_capacitance_companions_pin_the_c_over_dt_stamps() {
             &mut cap_pairs,
         );
 
-    // The hand-derived depletion capacitances at this bias: forward-bias
-    // limiting to 0.9*vj, then c = cjo / (1 - v/vj)^m (vje = 0.75,
-    // mje = 0.33, vjc = 0.75, mjc = 0.33).
-    let c_be = 1e-12 / (1.0 - (0.7f64).min(0.675) / 0.75).powf(0.33);
-    let c_bc = 5e-13 / (1.0 - -2.3 / 0.75f64).powf(0.33);
+    // The hand-derived depletion capacitances at this bias (FC=0.5 default):
+    // v_be=0.7 >= fc*vje=0.375 so the linearized extension applies;
+    // v_bc=-2.3 < fc*vjc so the power law applies.
+    let c_be =
+        1e-12 / (1.0 - 0.5f64).powf(1.0 + 0.33) * (1.0 - 0.5 * (1.0 + 0.33) + 0.33 * 0.7 / 0.75);
+    let c_bc = 5e-13 / (1.0 - (-2.3f64) / 0.75).powf(0.33);
     let g_be = coeffs.capacitor_conductance(c_be);
     let g_bc = coeffs.capacitor_conductance(c_bc);
 
@@ -1863,11 +1864,12 @@ fn bjt0_tran_capacitance_companions_pin_the_c_over_dt_stamps() {
             &mut cap_pairs,
         );
 
-    // The hand-derived depletion capacitances at this bias: forward-bias
-    // limiting to 0.9*vj, then c = cjo / (1 - v/vj)^m (vje = 0.75,
-    // mje = 0.33, vjc = 0.75, mjc = 0.33).
-    let c_be = 1e-12 / (1.0 - (0.7f64).min(0.675) / 0.75).powf(0.33);
-    let c_bc = 5e-13 / (1.0 - -2.3 / 0.75f64).powf(0.33);
+    // The hand-derived depletion capacitances at this bias (FC=0.5 default):
+    // v_be=0.7 >= fc*vje=0.375 so the linearized extension applies;
+    // v_bc=-2.3 < fc*vjc so the power law applies.
+    let c_be =
+        1e-12 / (1.0 - 0.5f64).powf(1.0 + 0.33) * (1.0 - 0.5 * (1.0 + 0.33) + 0.33 * 0.7 / 0.75);
+    let c_bc = 5e-13 / (1.0 - (-2.3f64) / 0.75).powf(0.33);
     let g_be = coeffs.capacitor_conductance(c_be);
     let g_bc = coeffs.capacitor_conductance(c_bc);
 

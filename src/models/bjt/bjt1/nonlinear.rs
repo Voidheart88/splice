@@ -762,8 +762,10 @@ fn rfree_capacitances(
 ) -> (Numeric, Numeric) {
     let diff_be = options.tf.map_or(0.0, |tf| tf * gp.d_ife_dvbe);
     let diff_bc = options.tr.map_or(0.0, |tr| tr * gp.d_ire_dvbc);
-    let c_be = junction_capacitance(options.cje, options.vje, options.mje, v_be) + diff_be;
-    let c_bc = junction_capacitance(options.cjc, options.vjc, options.mjc, v_bc) + diff_bc;
+    let c_be =
+        junction_capacitance(options.cje, options.vje, options.mje, options.fc, v_be) + diff_be;
+    let c_bc =
+        junction_capacitance(options.cjc, options.vjc, options.mjc, options.fc, v_bc) + diff_bc;
     (c_be, c_bc)
 }
 
@@ -792,11 +794,11 @@ fn fold_capacitors_into_resistive_wrap(
     if !has_resistances(options) {
         return None;
     }
-    let c_be = junction_capacitance(options.cje, options.vje, options.mje, fold.v_be)
+    let c_be = junction_capacitance(options.cje, options.vje, options.mje, options.fc, fold.v_be)
         + options
             .tf
             .map_or_else(Numeric::zero, |tf| tf * fold.gp.d_ife_dvbe);
-    let c_bc = junction_capacitance(options.cjc, options.vjc, options.mjc, fold.v_bc)
+    let c_bc = junction_capacitance(options.cjc, options.vjc, options.mjc, options.fc, fold.v_bc)
         + options
             .tr
             .map_or_else(Numeric::zero, |tr| tr * fold.gp.d_ire_dvbc);

@@ -37,6 +37,13 @@ pub struct Bjt1OptionsSerde {
     /// TR - reverse transit time (the B-C diffusion capacitance driver).
     #[serde(default)]
     pub tr: Option<Numeric>,
+    /// FC - forward-bias depletion capacitance coefficient.
+    #[serde(default = "default_fc")]
+    pub fc: Numeric,
+}
+
+fn default_fc() -> Numeric {
+    0.5
 }
 
 #[derive(Debug, Deserialize, Serialize)]
@@ -131,6 +138,7 @@ impl ProcessSerdeElement for SerdeBjt1 {
             cjc: opts.cjc,
             tf: opts.tf,
             tr: opts.tr,
+            fc: opts.fc,
             ..Default::default()
         });
 

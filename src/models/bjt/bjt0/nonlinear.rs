@@ -121,9 +121,9 @@ fn triples_from(
     // AC hybrid-pi model (gm = beta * g_be there).
     if !coeffs.is_dc() && !bjt0_reactive_free(options) {
         let gm = options.beta * eval.g_be;
-        let c_be = junction_capacitance(options.cje, options.vje, options.mje, eval.v_be)
+        let c_be = junction_capacitance(options.cje, options.vje, options.mje, 0.5, eval.v_be)
             + options.tf.map_or_else(Numeric::zero, |tf| tf * gm);
-        let c_bc = junction_capacitance(options.cjc, options.vjc, options.mjc, eval.v_bc);
+        let c_bc = junction_capacitance(options.cjc, options.vjc, options.mjc, 0.5, eval.v_bc);
         let [b_idx, c_idx, e_idx] = terminals;
         push_capacitance(&mut push, b_idx, e_idx, coeffs.capacitor_conductance(c_be));
         push_capacitance(&mut push, b_idx, c_idx, coeffs.capacitor_conductance(c_bc));
@@ -188,9 +188,9 @@ fn pairs_from(
     // filter emits nothing either way.
     if !coeffs.is_dc() && !bjt0_reactive_free(options) {
         let gm = options.beta * eval.g_be;
-        let c_be = junction_capacitance(options.cje, options.vje, options.mje, eval.v_be)
+        let c_be = junction_capacitance(options.cje, options.vje, options.mje, 0.5, eval.v_be)
             + options.tf.map_or_else(Numeric::zero, |tf| tf * gm);
-        let c_bc = junction_capacitance(options.cjc, options.vjc, options.mjc, eval.v_bc);
+        let c_bc = junction_capacitance(options.cjc, options.vjc, options.mjc, 0.5, eval.v_bc);
         let voltage_at = |idx: Option<usize>| idx.map_or_else(Numeric::zero, |i| previous[i]);
         let history_of = |a: Option<usize>, b: Option<usize>, c: Numeric| {
             let v_previous = voltage_at(a) - voltage_at(b);

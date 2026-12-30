@@ -84,6 +84,8 @@ pub struct Bjt1Options {
     pub tf: Option<Numeric>,
     /// TR - reverse transit time (the B-C diffusion capacitance driver).
     pub tr: Option<Numeric>,
+    /// FC - forward-bias depletion capacitance coefficient.
+    pub fc: Numeric,
 }
 
 impl Default for Bjt1Options {
@@ -116,6 +118,7 @@ impl Default for Bjt1Options {
             mjc: 0.33,
             tf: None,
             tr: None,
+            fc: 0.5,
         }
     }
 }
@@ -223,6 +226,9 @@ pub fn bjt1_resolve_model(
         }
         if let Some(tr) = model_params.params.get("tr").copied() {
             options.tr = Some(tr);
+        }
+        if let Some(fc) = model_params.params.get("fc").copied() {
+            options.fc = fc;
         }
     }
 }
