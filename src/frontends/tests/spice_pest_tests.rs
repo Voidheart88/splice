@@ -1095,6 +1095,27 @@ fn dollar_brace_name_is_rejected_not_silently_parsed() {
     assert!(!msg.is_empty());
 }
 
+/// Unsupported EXP waveform form is rejected (no silent wrong parse).
+#[test]
+fn exp_waveform_parenthesized_is_rejected_not_silently_parsed() {
+    let code = "* t\nV1 1 0 EXP(0 1 0 1u 1m 1u)\nR1 1 0 1k\n.tran 1u 2m\n.end\n";
+    SpiceFrontend::parse_spice_code(code).expect_err("must fail parse");
+}
+
+/// Unsupported PWL waveform form is rejected (no silent wrong parse).
+#[test]
+fn pwl_waveform_parenthesized_is_rejected_not_silently_parsed() {
+    let code = "* t\nV1 1 0 PWL(0 0 1m 1)\nR1 1 0 1k\n.tran 1u 1m\n.end\n";
+    SpiceFrontend::parse_spice_code(code).expect_err("must fail parse");
+}
+
+/// Unsupported SFFM waveform form is rejected (no silent wrong parse).
+#[test]
+fn sffm_waveform_parenthesized_is_rejected_not_silently_parsed() {
+    let code = "* t\nV1 1 0 SFFM(0 1 1k 10 1k)\nR1 1 0 1k\n.tran 1u 1m\n.end\n";
+    SpiceFrontend::parse_spice_code(code).expect_err("must fail parse");
+}
+
 /// `.end` terminates a netlist without error
 ///
 /// **Given** a netlist ending with a `.end` line
