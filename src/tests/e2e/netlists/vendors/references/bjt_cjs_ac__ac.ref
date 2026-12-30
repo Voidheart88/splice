@@ -1,0 +1,7 @@
+# ngspice reference for bjt_cjs_ac.cir [ac]
+# generated: 2026-12-30T12:47:01Z ngspice=****** rtol=0.001 atol=1e-06
+# known_deviation: 3=5.000000e-04
+frequency,4,1,3
+1000000,0,1,6.4287543725314347
+10000000,0,1,6.4281711753365665
+100000000,0,1,6.3706424869064344
