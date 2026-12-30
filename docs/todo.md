@@ -307,10 +307,15 @@ accessors, defaults and serde do not count).
     depletion cap stamped collector-to-ground in AC/TRAN (reactive+condensed
     AC, R-free + resistive TRAN; RC>0 uses external collector approximation
     same as XCJC). BC546B CJS=0 no-regression; hand-derived susceptance pin.
-  - [ ] GP extensions (remaining): `XTF`/`VTF`/`ITF`/`PTF` bias-dependent TF/
-    excess phase (formula needs ngspice validation), `EG`/`XTI`/`XTB`/`TNOM`
-    temperature scaling, quasisaturation. Parser/resolve/serde surface added
-    for these names; simulator wiring still pending/validated.
+  - [x] `XTF`/`VTF`/`ITF` TF bias modulation - DONE 2026-12-30: ngspice
+    formula `TF_eff = TF*(1 + XTF*x^2*exp(VBC/(1.44*VTF)))` (x=IF/(IF+ITF),
+    VTF<=0/ITF<=0 disable terms) wired into Bjt1 diffusion cap (AC/TRAN).
+    Validated against ngspice qbe/cpi ratios (local ngspice); BC546B no
+    regression. `PTF` excess phase still parser-surface only.
+  - [ ] GP extensions (remaining): `PTF` excess phase, `EG`/`XTI`/`XTB`/`TNOM`
+    temperature scaling (ngspice-consistent formula needed), quasisaturation.
+    Parser/resolve/serde surface added for these names; simulator wiring
+    still pending/validated.
   - [ ] **4-terminal BJT substrate node (`Q` C B E S):** add optional 4th
     substrate terminal (parser + Bjt1/store/builder/stamping/sparsity/serde)
     so CJS/VJS/MJS can attach to a real non-ground substrate (ngspice 3-node

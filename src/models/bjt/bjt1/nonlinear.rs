@@ -89,6 +89,7 @@ pub(super) fn evaluate(
         qb,
         d_ife_dvbe,
         d_ire_dvbc,
+        i_f,
     }
 }
 
@@ -482,6 +483,7 @@ pub(super) fn evaluate_neutral(
         qb: 1.0,
         d_ife_dvbe: o.is * e_be / vt_f,
         d_ire_dvbc: o.is * e_bc / vt_r,
+        i_f: o.is * e_be,
     }
 }
 
@@ -764,10 +766,27 @@ pub fn nonlinear_stamps_for(
     )
 }
 
-/// Effective forward transit time (TF; XTF/VTF/ITF bias dependence not
-/// wired - params are parsed/resolved only).
-pub(super) fn effective_tf(options: &Bjt1Options) -> Numeric {
-    options.tf.unwrap_or(0.0)
+/// Effective forward transit time with ngspice/SPICE XTF/VTF/ITF modulation.
+///
+/// `TF_eff = TF * (1 + XTF * x^2 * exp(VBC/(1.44*VTF)))`, where
+/// `x = IF/(IF+ITF)` when ITF>0 else 1, and the VBC term is 1 when VTF<=0.
+/// Validated against ngspice qbe/cpi (2026-12-30).
+pub(super) fn effective_tf(options: &Bjt1Options, v_bc: Numeric, i_f: Numeric) -> Numeric {
+    options.tf.map_or(0.0, |tf| {
+        let xtf = options.xtf.unwrap_or(0.0);
+        if xtf == 0.0 {
+            return tf;
+        }
+        let x = options.itf.filter(|v| *v > 0.0).map_or(1.0, |itf| {
+            let r = i_f / (i_f + itf);
+            r * r
+        });
+        let v = options
+            .vtf
+            .filter(|v| *v > 0.0)
+            .map_or(1.0, |vtf| (v_bc / (1.44 * vtf)).clamp(-40.0, 40.0).exp());
+        tf * xtf.mul_add(x * v, 1.0)
+    })
 }
 
 /// Splits the B-C depletion capacitance by XCJC.
@@ -789,7 +808,7 @@ fn rfree_capacitances(
     v_bc: Numeric,
     gp: &GpEvaluation,
 ) -> (Numeric, Numeric) {
-    let diff_be = effective_tf(options) * gp.d_ife_dvbe;
+    let diff_be = effective_tf(options, v_bc, gp.i_f) * gp.d_ife_dvbe;
     let diff_bc = options.tr.map_or(0.0, |tr| tr * gp.d_ire_dvbc);
     let c_be =
         junction_capacitance(options.cje, options.vje, options.mje, options.fc, v_be) + diff_be;
@@ -823,7 +842,7 @@ fn fold_capacitors_into_resistive_wrap(
     if !has_resistances(options) {
         return None;
     }
-    let c_be = effective_tf(options).mul_add(
+    let c_be = effective_tf(options, fold.v_bc, fold.gp.i_f).mul_add(
         fold.gp.d_ife_dvbe,
         junction_capacitance(options.cje, options.vje, options.mje, options.fc, fold.v_be),
     );

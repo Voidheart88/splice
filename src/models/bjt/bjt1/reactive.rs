@@ -52,7 +52,7 @@ pub fn bjt1_ac_params(
     let gp = crate::models::bjt::bjt1::nonlinear::evaluate(options, v_be * sign, v_bc * sign, vt);
     // Depletion capacitances at each junction (PNP-normalized voltages)
     // plus the diffusion capacitance of the forward transit time.
-    let c_be = super::nonlinear::effective_tf(options).mul_add(
+    let c_be = super::nonlinear::effective_tf(options, v_bc * sign, gp.i_f).mul_add(
         gp.d_ife_dvbe,
         junction_capacitance(
             options.cje,

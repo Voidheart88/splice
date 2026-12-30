@@ -1370,3 +1370,59 @@ fn xcjc_external_bc_capacitance_stamps_directly_at_external_terminals() {
         });
     });
 }
+
+#[test]
+fn xtf_vtf_itf_modulates_forward_transit_time_like_ngspice() {
+    // ngspice 27C, IS=1e-14 BF=100 TF=1e-7, VBE=0.8 VCE=2.0 => VBC=-1.2
+    // ngspice reports: gm=10.47094, cpi_base=1.047094e-06, qbe_base=2.708300e-08
+    // XTF=2,VTF=2,ITF=0.01 => qbe=6.029363e-08 (ratio 2.2262)
+    // XTF=2,VTF=0,ITF=0.01 => qbe=7.746010e-08 (ratio 2.8602)
+    // XTF=2,VTF=2,ITF=0    => qbe=6.279142e-08 (ratio 2.3185)
+    let v_bc = -1.2;
+    let i_f = 0.27083;
+    let tf0 = super::nonlinear::effective_tf(
+        &Bjt1Options {
+            tf: Some(1e-7),
+            ..Bjt1Options::default()
+        },
+        v_bc,
+        i_f,
+    );
+    let tfa = super::nonlinear::effective_tf(
+        &Bjt1Options {
+            tf: Some(1e-7),
+            xtf: Some(2.0),
+            vtf: Some(2.0),
+            itf: Some(0.01),
+            ..Bjt1Options::default()
+        },
+        v_bc,
+        i_f,
+    );
+    let tfb = super::nonlinear::effective_tf(
+        &Bjt1Options {
+            tf: Some(1e-7),
+            xtf: Some(2.0),
+            vtf: Some(0.0),
+            itf: Some(0.01),
+            ..Bjt1Options::default()
+        },
+        v_bc,
+        i_f,
+    );
+    let tfc = super::nonlinear::effective_tf(
+        &Bjt1Options {
+            tf: Some(1e-7),
+            xtf: Some(2.0),
+            vtf: Some(2.0),
+            itf: Some(0.0),
+            ..Bjt1Options::default()
+        },
+        v_bc,
+        i_f,
+    );
+    assert!((tf0 - 1e-7).abs() <= 1e-20);
+    assert!((tfa / tf0 - 2.2262).abs() <= 5e-4);
+    assert!((tfb / tf0 - 2.8602).abs() <= 5e-4);
+    assert!((tfc / tf0 - 2.3185).abs() <= 5e-4);
+}

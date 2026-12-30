@@ -321,6 +321,8 @@ struct GpEvaluation {
     d_ife_dvbe: Numeric,
     /// d(IS/qb * e_bc)/d(v_bc) - reverse transport conductance (TR diffusion).
     d_ire_dvbc: Numeric,
+    /// Forward transport current IF = IS/qb * (exp(v_be/(NF*VT)) - 1).
+    i_f: Numeric,
 }
 
 /// A Gummel-Poon bipolar transistor.
