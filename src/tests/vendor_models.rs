@@ -603,18 +603,17 @@ fn test_defaults_match_ngspice() {
     };
 
     // Diode (showmod: is 1e-14, n 1, rs 0, cjo 0, vj 1, m 0.5, tt 0,
-    // eg 1.11, xti 3, ikf 0). Recorded Splice deviations: cjo 1 pF,
-    // vj 0.8 V, tt 100 ns (deliberate non-zero capacitance/transit
-    // defaults); ibv None vs 1e-3 (only effective with BV).
+    // eg 1.11, xti 3, ikf 0). Recorded Splice deviation: vj 0.8 V
+    // (ngspice 1.0 V). cjo/tt default to 0 (reactive-free when unstated).
     let diode = crate::models::diode::DiodeOptions::default();
     check("diode.is", 1e-14, diode.is);
     check("diode.n", 1.0, diode.n);
     check("diode.m", 0.5, diode.m);
     check("diode.eg", 1.11, diode.eg);
     check("diode.xti", 3.0, diode.xti);
-    check("diode.cjo (deviation)", 1e-12, diode.cjo);
+    check("diode.cjo", 0.0, diode.cjo);
     check("diode.vj (deviation)", 0.8, diode.vj);
-    check("diode.tt (deviation)", 1e-7, diode.tt);
+    check("diode.tt", 0.0, diode.tt);
     assert!(diode.rs.is_none(), "diode.rs must default to open");
     assert!(diode.bv.is_none(), "diode.bv must default to none");
     assert!(diode.ibv.is_none(), "diode.ibv must default to none");
