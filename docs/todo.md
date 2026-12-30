@@ -308,6 +308,12 @@ accessors, defaults and serde do not count).
     validation), `EG`/`XTI`/`XTB`/`TNOM` temperature scaling,
     quasisaturation. Parser/resolve/serde surface added for these names;
     simulator wiring still pending/validated.
+  - [ ] **4-terminal BJT substrate node (`Q` C B E S):** add optional 4th
+    substrate terminal (parser + Bjt1/store/builder/stamping/sparsity/serde)
+    so CJS/VJS/MJS can attach to a real non-ground substrate (ngspice 3-node
+    default = ground remains supported). Note: may apply to other semiconductor
+    devices too (MOSFET bulk/body handling, diode/junction substrate cases) -
+    review device-by-device.
   - [ ] Bjt0/Bjt1 parameter unification rider (shared core options
     struct); Bjt0 is now serde-only.
 - [ ] **Frontend model-statement surprises (2026-12-29 audit)** - model-name
@@ -933,6 +939,13 @@ ngspice syntax. Full report: `docs/notes/parser-compliance-2026-12-26.md`
 Architecture: the ngspice frontend is a preprocessor (title, comments,
 continuations, `.control`, `.param`, `.options`) that delegates all
 elements and models to the spice grammar - ngspice compliance =
+
+- [ ] **Parser overhaul (explicit/less implicit; case policy):** design a
+  stricter, more explicit parser despite ngspice-compat goal (explicit
+  node/param definitions, fewer implicit defaults/position rules where
+  ambiguous). Reconsider case-insensitivity (ngspice is case-insensitive;
+  decide whether to keep a compat mode vs a stricter Splice mode). Keep
+  ngspice-compat as an explicit mode, not by silent implicitness.
 ngspice layer ∩ spice grammar.
 
 ### Spice parser vs classic SPICE
