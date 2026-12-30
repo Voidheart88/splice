@@ -198,6 +198,18 @@ fn junction_voltage(a_idx: Option<usize>, c_idx: Option<usize>, x_vec: &[Numeric
 /// Diffusion + recombination + breakdown at the given junction voltage.
 ///
 /// Returns `(total_current, total_conductance)`.
+fn apply_ikf(i: Numeric, g: Numeric, ikf: Numeric) -> (Numeric, Numeric) {
+    if ikf > 0.0 && i > 1.0e-18 {
+        let sqrt_ikx = (i / ikf).sqrt();
+        let denom = sqrt_ikx.mul_add(2.0, 1.0) + i / ikf;
+        let g_out = (sqrt_ikx + 1.0).mul_add(g, -(i * g / (2.0 * sqrt_ikx * ikf))) / denom;
+        let i_out = i / (1.0 + sqrt_ikx);
+        (i_out, g_out)
+    } else {
+        (i, g)
+    }
+}
+
 fn evaluate(options: &DiodeOptions, v_diode: Numeric, vt: Numeric) -> (Numeric, Numeric) {
     // Forward diffusion - Shockley equation (overflow-safe exponential)
     let exp_v = limited_exp(v_diode / (options.n * vt));
@@ -213,6 +225,16 @@ fn evaluate(options: &DiodeOptions, v_diode: Numeric, vt: Numeric) -> (Numeric, 
             (i, g)
         },
     );
+
+    let (forward_current, forward_cond) =
+        options.ikf.map_or((forward_current, forward_cond), |ikf| {
+            apply_ikf(forward_current, forward_cond, ikf)
+        });
+    let (recombination_current, recombination_cond) = options
+        .ikf
+        .map_or((recombination_current, recombination_cond), |ikf| {
+            apply_ikf(recombination_current, recombination_cond, ikf)
+        });
 
     // Reverse breakdown (if parameters are specified)
     let (breakdown_current, breakdown_cond) =

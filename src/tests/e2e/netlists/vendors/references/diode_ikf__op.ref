@@ -1,0 +1,4 @@
+# ngspice reference for diode_ikf.cir [op]
+# generated: 2026-12-30T21:16:42Z ngspice=****** rtol=0.001 atol=1e-06
+op,1,2
+-0.0042606401116208076,5,0.73936384070189998

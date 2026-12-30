@@ -429,9 +429,10 @@ fn check_vendor_model(
 /// Tags: [regression,models,needs-oracle]
 #[test]
 fn test_vendor_decks_match_ngspice_references() {
-    const DECKS: [&str; 11] = [
+    const DECKS: [&str; 12] = [
         "diode_1n4148",
         "diode_1n4148_tran",
+        "diode_ikf",
         "bjt_bc546",
         "bjt_cjs_ac",
         "bjt_cjs_op",
