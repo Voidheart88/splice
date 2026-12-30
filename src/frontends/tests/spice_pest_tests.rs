@@ -1086,6 +1086,15 @@ fn parse_sin_parenthesized_form() {
     SpiceFrontend::parse_spice_code(code).expect("parse");
 }
 
+/// `${name}` substitution is not silently accepted as a numeric value.
+#[test]
+fn dollar_brace_name_is_rejected_not_silently_parsed() {
+    let code = "* t\nV1 1 0 ${V}\nR1 1 0 1k\n.op\n.end\n";
+    let err = SpiceFrontend::parse_spice_code(code).expect_err("must fail parse");
+    let msg = format!("{err}");
+    assert!(!msg.is_empty());
+}
+
 /// `.end` terminates a netlist without error
 ///
 /// **Given** a netlist ending with a `.end` line
