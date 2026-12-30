@@ -304,7 +304,7 @@ pub fn nonlinear_stamps_for(
 
     // Outside the DC operating point the junction capacitance stamps its
     // companion C/dt plus the history current of the previous solution.
-    if !coeffs.is_dc() {
+    if !coeffs.is_dc() && (options.cjo != 0.0 || options.tt != 0.0) {
         let capacitance = total_capacitance(v_diode, options, vt);
         accumulator.push_capacitance(a_idx, c_idx, capacitance, coeffs, previous);
     }

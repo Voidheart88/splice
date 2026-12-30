@@ -445,6 +445,17 @@ fn test_is_temperature_factor() {
 /// - Coverage test for the serde conversion; exact name/index oracle.
 ///
 /// Tags: [contract,serde,boundary]
+/// Default diode options are reactive-free (no unstated Cj/TT caps).
+#[test]
+fn default_diode_is_reactive_free() {
+    let opts = DiodeOptions::default();
+    assert_eq!(opts.cjo, 0.0);
+    assert_eq!(opts.tt, 0.0);
+    let vt = 25.85e-3;
+    let c = super::reactive::total_capacitance(0.6, &opts, vt);
+    assert_eq!(c, 0.0);
+}
+
 #[test]
 fn test_serde_diode_process() {
     use crate::frontends::serde::ProcessSerdeElement;

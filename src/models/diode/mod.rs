@@ -76,10 +76,10 @@ impl Default for DiodeOptions {
             rs: None,
             bv: None,
             ibv: None,
-            cjo: 1e-12,         // Default 1pF zero-bias junction capacitance
+            cjo: 0.0,           // Unstated = no depletion capacitance (reactive-free)
             vj: 0.8,            // Default 0.8V junction potential
             m: 0.5,             // Default 0.5 = abrupt junction grading coefficient
-            tt: 1e-7,           // Default 1e-7 s = small transit time
+            tt: 0.0,            // Unstated = no diffusion capacitance (reactive-free)
             eg: 1.11,           // Default 1.11 eV bandgap voltage (Si)
             xti: 3.0,           // Default 3.0 IS temperature exponent
             tnom: TEMP_NOMINAL, // Model parameters are specified at 27 C
