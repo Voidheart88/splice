@@ -130,3 +130,42 @@ fn recombination_conductance_exact() {
         "{got} vs {expected}"
     );
 }
+
+/// [Diode] IKF high-injection rolloff matches ngspice formula (hand-derived)
+///
+/// **Given** i=1mA, g=0.1S, IKF=1mA
+/// **When** `apply_ikf` is evaluated
+/// **Then** sqrt_ikx=1, denom=4, i_out=0.5mA, g_out=0.0375S
+#[test]
+fn ikf_rolloff_matches_ngspice_formula() {
+    let (i_out, g_out) = apply_ikf(1e-3, 0.1, 1e-3);
+    assert!((i_out - 0.0005).abs() <= 1e-15);
+    assert!((g_out - 0.0375).abs() <= 1e-15);
+    let (i0, g0) = apply_ikf(1e-20, 0.1, 1e-3);
+    assert!((i0 - 1e-20).abs() <= 1e-30);
+    assert!((g0 - 0.1).abs() <= 1e-15);
+}
+
+/// [Diode] RS fold satisfies KCL and Thevenin equivalent (hand-derived)
+///
+/// g_rs*(vd_int-v_ext)+I_d(vd_int)=0, geq=g_rs*gd/(g_rs+gd), ieq=I_d-geq*v_ext.
+#[test]
+fn rs_fold_satisfies_kcl_and_thevenin_equivalent() {
+    let opts = DiodeOptions {
+        is: 1e-14,
+        n: 1.0,
+        rs: Some(10.0),
+        ..Default::default()
+    };
+    let vt = 25.85e-3;
+    let v_ext = 0.735_282_6;
+    let (ieq, geq, vd_int) = rs_fold(&opts, v_ext, 0.6, vt);
+    let (i_d, g_d) = evaluate(&opts, vd_int, vt);
+    let g_rs = 0.1;
+    assert!((g_rs * (vd_int - v_ext) + i_d).abs() < 1e-9);
+    let geq_expected = (g_rs * g_d) / (g_rs + g_d);
+    assert!((geq - geq_expected).abs() < 1e-12);
+    assert!((geq.mul_add(v_ext, ieq) - i_d).abs() < 1e-12);
+    assert!(vd_int < v_ext);
+    assert!(i_d > 0.0);
+}
