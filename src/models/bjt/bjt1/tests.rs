@@ -961,6 +961,7 @@ fn ac_condensation_matches_direct_network() {
     let mode = Bjt1AcMode {
         params: p.clone(),
         r_t,
+        c_bc_external: 0.0,
     };
     let stamps = bjt1_ac_condensed_triplets(Some(0), Some(1), Some(2), &mode, freq);
     let y_term = matrix_from_complex_triplets(stamps.as_slice());
@@ -992,6 +993,7 @@ fn ac_condensation_matches_direct_network() {
     let free = Bjt1AcMode {
         params: p.clone(),
         r_t: [0.0; 3],
+        c_bc_external: 0.0,
     };
     let free_stamps = bjt1_ac_condensed_triplets(Some(0), Some(1), Some(2), &free, freq);
     let mut free_split: Vec<(usize, usize, ComplexNumeric)> =
@@ -1260,4 +1262,47 @@ fn transient_capacitors_fold_through_series_resistances() {
     assert!((pairs_free.as_slice()[5].1 - expected_history[1]).abs() <= 1e-18);
     assert_eq!(pairs_free.as_slice()[6].0, 1);
     assert!((pairs_free.as_slice()[6].1 + expected_history[1]).abs() <= 1e-18);
+}
+
+#[test]
+fn xcjc_external_bc_capacitance_stamps_directly_at_external_terminals() {
+    // Hand-derived: XCJC splits CJC depletion. The (1-XCJC) portion is
+    // stamped directly at the external b-c terminals as susceptance
+    // j*omega*C_ext, in parallel with the condensed intrinsic network.
+    let p = BJTACParams {
+        gm: 0.01,
+        gpi: 0.001,
+        go: 1e-5,
+        c_be: 1e-12,
+        c_bc: 2e-13,
+    };
+    let freq = 1e6;
+    let omega = 2.0 * NUMERIC_PI * freq;
+    let y_ext = Complex::new(0.0, omega * 3e-13);
+    let base = Bjt1AcMode {
+        params: p.clone(),
+        r_t: [100.0, 10.0, 1.0],
+        c_bc_external: 0.0,
+    };
+    let split = Bjt1AcMode {
+        params: p,
+        r_t: [100.0, 10.0, 1.0],
+        c_bc_external: 3e-13,
+    };
+    let y_base = matrix_from_complex_triplets(
+        bjt1_ac_condensed_triplets(Some(0), Some(1), Some(2), &base, freq).as_slice(),
+    );
+    let y_split = matrix_from_complex_triplets(
+        bjt1_ac_condensed_triplets(Some(0), Some(1), Some(2), &split, freq).as_slice(),
+    );
+    let mut expected = y_base;
+    expected[0][0] += y_ext;
+    expected[1][1] += y_ext;
+    expected[0][1] -= y_ext;
+    expected[1][0] -= y_ext;
+    (0..3).for_each(|r| {
+        (0..3).for_each(|c| {
+            assert!((y_split[r][c] - expected[r][c]).norm() <= 1e-18);
+        });
+    });
 }

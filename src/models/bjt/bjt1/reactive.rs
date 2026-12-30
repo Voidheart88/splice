@@ -22,6 +22,9 @@ pub struct Bjt1AcMode {
     /// Extrinsic series resistances `[RB, RC, RE]` in terminal slot order.
     /// All zero when the device has no series resistances.
     pub r_t: [Numeric; 3],
+    /// XCJC-external B-C depletion capacitance stamped directly at external
+    /// b-c terminals (zero when no resistances or XCJC==1).
+    pub c_bc_external: Numeric,
 }
 
 impl Bjt1AcMode {
@@ -189,7 +192,16 @@ pub fn bjt1_ac_condensed_triplets(
                 if row == col { one } else { zero } + y_int[row][col] * real(mode.r_t[col]);
         });
     });
-    let y_term = solve3_complex(&m, &y_int);
+    let mut y_term = solve3_complex(&m, &y_int);
+    // XCJC-external B-C depletion cap sits between external base and
+    // collector terminals (not behind RB), so it adds directly in parallel.
+    let y_bc_ext = Complex::new(0.0, omega * mode.c_bc_external);
+    if y_bc_ext.im != 0.0 {
+        y_term[0][0] += y_bc_ext;
+        y_term[1][1] += y_bc_ext;
+        y_term[0][1] -= y_bc_ext;
+        y_term[1][0] -= y_bc_ext;
+    }
 
     let terminals = [b_idx, c_idx, e_idx];
     let mut entries = [(0usize, 0usize, zero); 9];

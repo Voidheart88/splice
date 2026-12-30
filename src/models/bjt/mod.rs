@@ -20,7 +20,7 @@ mod tests;
 /// `fc` is the forward-bias depletion coefficient (ngspice default 0.5):
 /// below `fc*VJ` the classic power law applies, above it the linearized
 /// extension keeps capacitance continuous.
-fn junction_capacitance(
+pub fn junction_capacitance(
     cj0: Option<Numeric>,
     vj: Numeric,
     m: Numeric,

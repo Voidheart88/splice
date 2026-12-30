@@ -124,7 +124,7 @@ pub(super) const fn gp_neutral(options: &Bjt1Options) -> bool {
 ///
 /// The resistive terminal wrap (`resistive_wrap`) is gated on this so the
 /// resistance-free path stays bit-identical to the direct evaluation.
-fn has_resistances(options: &Bjt1Options) -> bool {
+pub fn has_resistances(options: &Bjt1Options) -> bool {
     options.rb.is_some_and(|r| r > 0.0)
         || options.re.is_some_and(|r| r > 0.0)
         || options.rc.is_some_and(|r| r > 0.0)
@@ -677,7 +677,7 @@ pub fn nonlinear_stamps_for(
     // of the DC wrap (ngspice freezes it per outer iterate). A reactive-free
     // device skips the capacitance evaluation outright (no parameter stated
     // means the companion evaluates to exactly zero).
-    let separate_caps = if !coeffs.is_dc() && !reactive_free(options) {
+    let external_caps = if !coeffs.is_dc() && !reactive_free(options) {
         let folded = fold_capacitors_into_resistive_wrap(&TransientFold {
             options,
             terminals,
@@ -689,14 +689,14 @@ pub fn nonlinear_stamps_for(
             v_bc,
             gp: &gp,
         });
-        folded.map_or_else(
-            || Some(rfree_capacitances(options, v_be, v_bc, &gp)),
-            |(folded_currents, folded_jac)| {
+        match folded {
+            Some((folded_currents, folded_jac, c_bc_external)) => {
                 currents = folded_currents;
                 jac = folded_jac;
-                None
-            },
-        )
+                Some((0.0, c_bc_external))
+            }
+            None => Some(rfree_capacitances(options, v_be, v_bc, &gp)),
+        }
     } else {
         None
     };
@@ -728,9 +728,11 @@ pub fn nonlinear_stamps_for(
         .iter()
         .for_each(|&(node, value)| push_p(node, value));
 
-    // Resistance-free devices stamp the junction capacitance companions
-    // directly at the terminal nodes (bit-identical to the R-free path).
-    if let Some((c_be, c_bc)) = separate_caps {
+    // Resistance-free devices stamp the full junction capacitance companions
+    // directly at the terminal nodes. Resistive devices stamp only the
+    // XCJC-external B-C depletion portion at the external terminals (the
+    // internal portion was folded through RB/RC/RE).
+    if let Some((c_be, c_bc)) = external_caps {
         let g_be = coeffs.capacitor_conductance(c_be);
         let g_bc = coeffs.capacitor_conductance(c_bc);
         push_capacitance(&mut push_t, b, e, g_be);
@@ -759,6 +761,18 @@ pub fn nonlinear_stamps_for(
 /// wired - params are parsed/resolved only).
 pub(super) fn effective_tf(options: &Bjt1Options) -> Numeric {
     options.tf.unwrap_or(0.0)
+}
+
+/// Splits the B-C depletion capacitance by XCJC.
+///
+/// Returns `(internal, external)` depletion portions. TR diffusion belongs
+/// to the internal junction (b'-c') and is added by callers. When there are
+/// no series resistances there is no internal base node, so the full
+/// depletion capacitance is terminal (external slot, internal=0 for the
+/// split-only part; callers use total directly in that case).
+fn bc_depletion_split(options: &Bjt1Options, c_dep: Numeric) -> (Numeric, Numeric) {
+    let xcjc = options.xcjc.clamp(0.0, 1.0);
+    (xcjc * c_dep, (1.0 - xcjc) * c_dep)
 }
 
 /// Junction capacitances of a resistance-free device at the given voltages.
@@ -797,7 +811,7 @@ struct TransientFold<'a> {
 /// companions directly at the terminal nodes).
 fn fold_capacitors_into_resistive_wrap(
     fold: &TransientFold<'_>,
-) -> Option<([Numeric; 3], [[Numeric; 3]; 3])> {
+) -> Option<([Numeric; 3], [[Numeric; 3]; 3], Numeric)> {
     let options = fold.options;
     if !has_resistances(options) {
         return None;
@@ -808,10 +822,11 @@ fn fold_capacitors_into_resistive_wrap(
     );
     let c_bc_dep =
         junction_capacitance(options.cjc, options.vjc, options.mjc, options.fc, fold.v_bc);
-    let c_bc = options
+    let (c_bc_internal_dep, c_bc_external_dep) = bc_depletion_split(options, c_bc_dep);
+    let c_bc_internal = options
         .tr
         .map_or_else(Numeric::zero, |tr| tr * fold.gp.d_ire_dvbc)
-        .mul_add(1.0, c_bc_dep);
+        .mul_add(1.0, c_bc_internal_dep);
     let (v_be_prev, v_bc_prev) =
         previous_internal_junctions(options, fold.terminals, fold.previous, fold.vt);
     let caps = CapCompanion {
@@ -820,8 +835,8 @@ fn fold_capacitors_into_resistive_wrap(
         } else {
             0.0
         },
-        g_bc: if c_bc > 1e-18 {
-            fold.coeffs.capacitor_conductance(c_bc)
+        g_bc: if c_bc_internal > 1e-18 {
+            fold.coeffs.capacitor_conductance(c_bc_internal)
         } else {
             0.0
         },
@@ -831,9 +846,9 @@ fn fold_capacitors_into_resistive_wrap(
         } else {
             0.0
         },
-        i_hist_bc: if c_bc > 0.0 {
+        i_hist_bc: if c_bc_internal > 0.0 {
             fold.coeffs
-                .capacitor_history_current(c_bc, &[v_bc_prev], Numeric::zero())
+                .capacitor_history_current(c_bc_internal, &[v_bc_prev], Numeric::zero())
         } else {
             0.0
         },
@@ -847,7 +862,7 @@ fn fold_capacitors_into_resistive_wrap(
     let sign = options.transistor_type.sign();
     let i_b = currents_norm[0] * sign;
     let i_c = currents_norm[1] * sign;
-    Some(([i_b, i_c, -(i_b + i_c)], jac))
+    Some(([i_b, i_c, -(i_b + i_c)], jac, c_bc_external_dep))
 }
 
 /// The previous-timepoint internal junction voltages of a resistive device

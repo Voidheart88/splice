@@ -296,11 +296,16 @@ accessors, defaults and serde do not count).
     ngspice FC linearization replaces hard 0.9*VJ clamp in shared
     junction capacitance (BJT0/BJT1 AC/TRAN); BC546B `fc` applied;
     AC bound re-measured (small shift 0.151->0.157 / 0.00213->0.00222).
-  - [ ] GP extensions (remaining): `XCJC` B-C cap split (internal/
-    external base, interacts with RB/RC fold), `CJS`/`MJS`/`VJS`
-    collector-substrate cap (Bjt1 is 3-terminal - no substrate node),
-    `XTF`/`VTF`/`ITF`/`PTF` bias-dependent TF/excess phase (formula needs
-    ngspice validation), `EG`/`XTI`/`XTB`/`TNOM` temperature scaling,
+  - [~] `XCJC` B-C depletion split - PARTIAL 2026-12-30: XCJC splits
+    CJC depletion into internal (folded through RB/RC/RE at b'-c') and
+    external (stamped at external b-c terminals) for AC/TRAN; TR diffusion
+    stays internal. Structurally aligned, BC546B AC/OP unchanged/no
+    regression. Not fully ngspice-exact when RC>0 (external portion uses
+    c terminal, not internal c'). No dedicated ngspice XCJC deviation bound.
+  - [ ] GP extensions (remaining): `CJS`/`MJS`/`VJS` collector-substrate
+    cap (Bjt1 is 3-terminal - no substrate node/topology), `XTF`/`VTF`/
+    `ITF`/`PTF` bias-dependent TF/excess phase (formula needs ngspice
+    validation), `EG`/`XTI`/`XTB`/`TNOM` temperature scaling,
     quasisaturation. Parser/resolve/serde surface added for these names;
     simulator wiring still pending/validated.
   - [ ] Bjt0/Bjt1 parameter unification rider (shared core options
