@@ -1506,6 +1506,63 @@ fn temperature_scaled_dc_matches_ngspice_operating_point() {
     assert!((gp.i_b - 8.133_157e-3).abs() <= 2e-5);
 }
 
+fn kull_irci_ref(
+    vrci: f64,
+    vbci: f64,
+    vbcx: f64,
+    vt: f64,
+    rco: f64,
+    gamma: f64,
+    vo: f64,
+) -> (f64, f64, f64, f64) {
+    let gmin = 1e-12_f64;
+    let kbci = gamma.mul_add((vbci / vt).exp(), 1.0).sqrt();
+    let kbcx = gamma.mul_add((vbcx / vt).exp(), 1.0).sqrt();
+    if vrci > 0.0 {
+        let kbci_dvbci = gamma * (vbci / vt).exp() / (2.0 * vt * kbci);
+        let kbcx_dvbcx = gamma * (vbcx / vt).exp() / (2.0 * vt * kbcx);
+        let rkp1 = (1.0 + kbci) / (1.0 + kbcx);
+        let rkp1_dvbci = kbci_dvbci / (1.0 + kbcx);
+        let rkp1_dvbcx = -(1.0 + kbci) * kbcx_dvbcx / ((kbcx + 1.0) * (kbcx + 1.0));
+        let xvar1 = rkp1.ln();
+        let vcorr = vt * (kbci - kbcx - xvar1);
+        let vcorr_dvbci = vt * (kbci_dvbci - rkp1_dvbci / rkp1);
+        let vcorr_dvbcx = vt * (-kbcx_dvbcx - rkp1_dvbcx / rkp1);
+        let i_ohm = (vrci + vcorr) / rco;
+        let i_ohm_dvrci = 1.0 / rco;
+        let i_ohm_dvbci = vcorr_dvbci / rco;
+        let i_ohm_dvbcx = vcorr_dvbcx / rco;
+        let quot = vrci.abs() + vo;
+        let quot_dvrci = 1.0;
+        let irci = gmin.mul_add(vrci, vo * i_ohm / quot);
+        let irci_dvrci =
+            vo * i_ohm_dvrci.mul_add(quot, -(i_ohm * quot_dvrci)) / (quot * quot) + gmin;
+        let irci_dvbci = vo * i_ohm_dvbci / quot;
+        let irci_dvbcx = vo * i_ohm_dvbcx / quot;
+        (irci, irci_dvrci, irci_dvbci, irci_dvbcx)
+    } else {
+        let g = 1.0 / rco + gmin;
+        (vrci * g, g, 0.0, 0.0)
+    }
+}
+
+#[test]
+fn kull_quasisaturation_irci_matches_ngspice_formula() {
+    // ngspice bjtload.c Kull quasisaturation (vrci > 0 branch), hand-computed.
+    let (irci, dvrci, dvbci, dvbcx) = kull_irci_ref(0.5, 0.2, 0.1, 25.85e-3, 5.0, 1e-11, 10.0);
+    assert!((irci - 0.095_238_095_266_212_77).abs() <= 1e-15);
+    assert!((dvrci - 0.181_405_895_689_979_75).abs() <= 1e-15);
+    assert!((dvbci - 1.091_170_832_187_669e-9).abs() <= 1e-21);
+    assert!((dvbcx - (-2.279_484_944_097_839_3e-11)).abs() <= 1e-23);
+    // vrci <= 0 => linear RCO path.
+    let (irci2, dvrci2, dvbci2, dvbcx2) = kull_irci_ref(-0.2, 0.2, 0.1, 25.85e-3, 5.0, 1e-11, 10.0);
+    let g = 1.0 / 5.0 + 1e-12;
+    assert!(((-0.2f64).mul_add(-g, irci2)).abs() <= 1e-15);
+    assert!((dvrci2 - g).abs() <= 1e-15);
+    assert_eq!(dvbci2, 0.0);
+    assert_eq!(dvbcx2, 0.0);
+}
+
 #[test]
 fn ptf_transient_excess_phase_uses_ngspice_weil_state() {
     // ngspice bjtload.c (Weil excess phase):
