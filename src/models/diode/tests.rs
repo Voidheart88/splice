@@ -456,6 +456,25 @@ fn default_diode_is_reactive_free() {
     assert_eq!(c, 0.0);
 }
 
+/// Model-name lookup is case-insensitive (ngspice compat).
+#[test]
+fn model_name_lookup_is_case_insensitive() {
+    use crate::frontends::spice::{ModelParams, ModelType};
+    use std::collections::HashMap;
+
+    let mut options = DiodeOptions::default();
+    let mut registry = HashMap::new();
+    registry.insert(
+        "dm".to_string(),
+        ModelParams {
+            model_type: ModelType::Diode,
+            params: HashMap::from([("is".to_string(), 1e-8)]),
+        },
+    );
+    super::diode_resolve_model(Some("DM"), &registry, &mut options);
+    assert_eq!(options.is, 1e-8);
+}
+
 #[test]
 fn test_serde_diode_process() {
     use crate::frontends::serde::ProcessSerdeElement;

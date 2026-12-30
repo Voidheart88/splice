@@ -213,7 +213,12 @@ pub fn sw_resolve_model(
     options: &mut SwitchOptions,
 ) {
     if let Some(model_name) = model_name
-        && let Some(model_params) = model_registry.get(model_name)
+        && let Some(model_params) = model_registry.get(model_name).or_else(|| {
+            model_registry
+                .iter()
+                .find(|(k, _)| k.eq_ignore_ascii_case(model_name))
+                .map(|(_, value)| value)
+        })
     {
         if let Some(ron) = model_params.params.get("ron").copied() {
             options.on_resistance = ron;
@@ -247,7 +252,12 @@ pub fn csw_resolve_model(
     options: &mut SwitchOptions,
 ) {
     if let Some(model_name) = model_name
-        && let Some(model_params) = model_registry.get(model_name)
+        && let Some(model_params) = model_registry.get(model_name).or_else(|| {
+            model_registry
+                .iter()
+                .find(|(k, _)| k.eq_ignore_ascii_case(model_name))
+                .map(|(_, value)| value)
+        })
     {
         if let Some(ron) = model_params.params.get("ron").copied() {
             options.on_resistance = ron;

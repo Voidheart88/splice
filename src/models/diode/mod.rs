@@ -275,7 +275,12 @@ pub fn diode_resolve_model(
     options: &mut DiodeOptions,
 ) {
     if let Some(model_name) = model_name
-        && let Some(model_params) = model_registry.get(model_name)
+        && let Some(model_params) = model_registry.get(model_name).or_else(|| {
+            model_registry
+                .iter()
+                .find(|(k, _)| k.eq_ignore_ascii_case(model_name))
+                .map(|(_, value)| value)
+        })
     {
         if let Some(is) = model_params.params.get("is").copied() {
             options.is = is;

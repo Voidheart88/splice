@@ -282,7 +282,12 @@ pub fn mos0_resolve_model(
     let Some(model_name) = model_name else {
         return;
     };
-    let Some(model_params) = model_registry.get(model_name) else {
+    let Some(model_params) = model_registry.get(model_name).or_else(|| {
+        model_registry
+            .iter()
+            .find(|(k, _)| k.eq_ignore_ascii_case(model_name))
+            .map(|(_, value)| value)
+    }) else {
         return;
     };
 

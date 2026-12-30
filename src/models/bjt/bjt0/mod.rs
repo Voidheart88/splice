@@ -361,7 +361,12 @@ pub fn bjt0_resolve_model(
     options: &mut Bjt0Options,
 ) {
     if let Some(model_name) = model_name
-        && let Some(model_params) = model_registry.get(model_name)
+        && let Some(model_params) = model_registry.get(model_name).or_else(|| {
+            model_registry
+                .iter()
+                .find(|(k, _)| k.eq_ignore_ascii_case(model_name))
+                .map(|(_, value)| value)
+        })
     {
         // Set transistor type from model type
         if model_params.model_type == ModelType::Pnp {

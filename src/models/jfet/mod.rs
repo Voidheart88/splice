@@ -168,7 +168,12 @@ pub fn jfet_resolve_model(
     channel: &mut ChannelType,
 ) {
     if let Some(model_name) = model_name
-        && let Some(model_params) = model_registry.get(model_name)
+        && let Some(model_params) = model_registry.get(model_name).or_else(|| {
+            model_registry
+                .iter()
+                .find(|(k, _)| k.eq_ignore_ascii_case(model_name))
+                .map(|(_, value)| value)
+        })
     {
         // Set channel type from model type
         if model_params.model_type == ModelType::Pfet {
