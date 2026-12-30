@@ -113,6 +113,83 @@ fn ac_params_combines_derivatives() {
     );
 }
 
+/// [Bjt1] TR reverse transit time drives B-C diffusion capacitance
+///
+/// **Given** a Bjt1 with CJE/CJC/TF/TR stated at a forward-active bias
+/// **When** `ac_params` is evaluated
+/// **Then** C_be = depletion(CJE, VJE, MJE, Vbe) + TF*d(I_f)/dVbe and
+/// C_bc = depletion(CJC, VJC, MJC, Vbc) + TR*d(I_r)/dVbc (the forward/
+/// reverse transport conductances from the GP evaluation), so TR is the
+/// B-C diffusion-capacitance driver symmetric to TF
+///
+/// **Mutation coverage**
+/// - `src/models/bjt/bjt1/reactive.rs` - `bjt1_ac_params` (kills the TR
+///   omission / wrong-derivative wiring on the B-C diffusion term)
+/// - `src/models/bjt/bjt1/nonlinear.rs` - `evaluate`, `evaluate_neutral`
+///   (kills wrong `d_ire_dvbc` / `d_ife_dvbe` transport conductances)
+///
+/// **Characterization**
+/// - Hand-derived from ngspice GP diffusion charge: Qbe_diff = TF*If,
+///   Qbc_diff = TR*Ir => Cbe_diff = TF*dIf/dVbe, Cbc_diff = TR*dIr/dVbc.
+///   The transport conductances are taken from the production evaluation
+///   (the same formula under test for the Jacobian) and the depletion
+///   formula is the shared `junction_capacitance`.
+///
+/// Tags: [mirror,models,numerical]
+#[test]
+fn reverse_transit_time_adds_bc_diffusion_capacitance() {
+    let mut options = bc546_like();
+    options.cje = Some(1.35e-14);
+    options.vje = 1.072;
+    options.mje = 0.376;
+    options.cjc = Some(4.28e-14);
+    options.vjc = 0.672;
+    options.mjc = 0.332;
+    options.tf = Some(5.088e-10);
+    options.tr = Some(2.0e-8);
+    let bjt = Bjt1Bundle::new(
+        Arc::from("Q1"),
+        Some(Variable::new(Arc::from("B"), Unit::Volt, 0)),
+        Some(Variable::new(Arc::from("C"), Unit::Volt, 1)),
+        Some(Variable::new(Arc::from("E"), Unit::Volt, 2)),
+        Some(options.clone()),
+        None,
+    );
+    // Saturation bias: both junctions forward so reverse transport is active
+    // and TR diffusion is observable on C_bc.
+    let (v_be, v_bc, vt) = (0.72, 0.55, 0.025);
+    let gp = bjt.evaluate(v_be, v_bc, vt);
+    let got = bjt.ac_params(v_be, v_bc, vt);
+    let c_be_expected = options.tf.unwrap().mul_add(
+        gp.d_ife_dvbe,
+        junction_capacitance(options.cje, options.vje, options.mje, v_be),
+    );
+    let c_bc_expected = options.tr.unwrap().mul_add(
+        gp.d_ire_dvbc,
+        junction_capacitance(options.cjc, options.vjc, options.mjc, v_bc),
+    );
+    assert!(
+        (got.c_be - c_be_expected).abs() <= 1e-18 * c_be_expected.abs().max(1e-30),
+        "c_be: {} vs {c_be_expected}",
+        got.c_be
+    );
+    assert!(
+        (got.c_bc - c_bc_expected).abs() <= 1e-18 * c_bc_expected.abs().max(1e-30),
+        "c_bc: {} vs {c_bc_expected}",
+        got.c_bc
+    );
+    assert!(
+        gp.d_ire_dvbc > 0.0,
+        "reverse transport conductance must be positive"
+    );
+    let depletion_bc = junction_capacitance(options.cjc, options.vjc, options.mjc, v_bc);
+    assert!(
+        got.c_bc > depletion_bc,
+        "TR diffusion must add to B-C capacitance: {} vs depletion {depletion_bc}",
+        got.c_bc
+    );
+}
+
 /// [Bjt1] the leakage diode pair is exact
 ///
 /// **Given** v=0.5, IS leak=1n, emission=2, VT=0.025, and no leak parameter
@@ -1021,8 +1098,9 @@ fn direct_transient_network(
     );
     let gp_dc = evaluate(options, v_be_dc, v_bc_dc, vt);
     let c_be = junction_capacitance(options.cje, options.vje, options.mje, v_be_dc)
-        + options.tf.map_or(0.0, |tf| tf * gp_dc.d_ic_dvbe);
-    let c_bc = junction_capacitance(options.cjc, options.vjc, options.mjc, v_bc_dc);
+        + options.tf.map_or(0.0, |tf| tf * gp_dc.d_ife_dvbe);
+    let c_bc = junction_capacitance(options.cjc, options.vjc, options.mjc, v_bc_dc)
+        + options.tr.map_or(0.0, |tr| tr * gp_dc.d_ire_dvbc);
     let caps = [
         coeffs.capacitor_conductance(c_be),
         coeffs.capacitor_conductance(c_bc),
@@ -1160,8 +1238,9 @@ fn transient_capacitors_fold_through_series_resistances() {
     let (_, (v_be, v_bc)) = junction_record(&free, terminals, &x, &previous, vt);
     let gp = eval_dispatch(&free, v_be, v_bc, vt);
     let c_be = junction_capacitance(free.cje, free.vje, free.mje, v_be)
-        + free.tf.map_or(0.0, |tf| tf * gp.d_ic_dvbe);
-    let c_bc = junction_capacitance(free.cjc, free.vjc, free.mjc, v_bc);
+        + free.tf.map_or(0.0, |tf| tf * gp.d_ife_dvbe);
+    let c_bc = junction_capacitance(free.cjc, free.vjc, free.mjc, v_bc)
+        + free.tr.map_or(0.0, |tr| tr * gp.d_ire_dvbc);
     let (_, pairs_free) = nonlinear_stamps_for(&free, terminals, &x, vt, &coeffs, &previous);
     let history = |cap: Numeric, a: Option<usize>, b: Option<usize>| {
         let v_prev = a.map_or(0.0, |i| previous[i]) - b.map_or(0.0, |i| previous[i]);

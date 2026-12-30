@@ -75,6 +75,8 @@ pub(super) fn evaluate(
     let (i_le_be, g_le_be) = leakage(v_be, o.ise, o.ne, vt);
     let (i_le_bc, g_le_bc) = leakage(v_bc, o.isc, o.nc, vt);
 
+    let d_ife_dvbe = (o.is / qb * e_be / vt_f) - (o.is * e_be * dqb_dvbe / (qb * qb));
+    let d_ire_dvbc = (o.is / qb * e_bc / vt_r) - (o.is * e_bc * dqb_dvbc / (qb * qb));
     GpEvaluation {
         i_b: i_be + i_bc + i_le_be + i_le_bc,
         i_c: i_cc - i_bc - i_le_bc,
@@ -83,6 +85,8 @@ pub(super) fn evaluate(
         d_ic_dvbe: d_icc_dvbe,
         d_ic_dvbc: d_icc_dvbc - g_bc - g_le_bc,
         qb,
+        d_ife_dvbe,
+        d_ire_dvbc,
     }
 }
 
@@ -474,6 +478,8 @@ pub(super) fn evaluate_neutral(
         d_ic_dvbe: d_icc_dvbe,
         d_ic_dvbc: d_icc_dvbc - g_bc - 0.0,
         qb: 1.0,
+        d_ife_dvbe: o.is * e_be / vt_f,
+        d_ire_dvbc: o.is * e_bc / vt_r,
     }
 }
 
@@ -754,9 +760,10 @@ fn rfree_capacitances(
     v_bc: Numeric,
     gp: &GpEvaluation,
 ) -> (Numeric, Numeric) {
-    let diffusion = options.tf.map_or(0.0, |tf| tf * gp.d_ic_dvbe);
-    let c_be = junction_capacitance(options.cje, options.vje, options.mje, v_be) + diffusion;
-    let c_bc = junction_capacitance(options.cjc, options.vjc, options.mjc, v_bc);
+    let diff_be = options.tf.map_or(0.0, |tf| tf * gp.d_ife_dvbe);
+    let diff_bc = options.tr.map_or(0.0, |tr| tr * gp.d_ire_dvbc);
+    let c_be = junction_capacitance(options.cje, options.vje, options.mje, v_be) + diff_be;
+    let c_bc = junction_capacitance(options.cjc, options.vjc, options.mjc, v_bc) + diff_bc;
     (c_be, c_bc)
 }
 
@@ -788,8 +795,11 @@ fn fold_capacitors_into_resistive_wrap(
     let c_be = junction_capacitance(options.cje, options.vje, options.mje, fold.v_be)
         + options
             .tf
-            .map_or_else(Numeric::zero, |tf| tf * fold.gp.d_ic_dvbe);
-    let c_bc = junction_capacitance(options.cjc, options.vjc, options.mjc, fold.v_bc);
+            .map_or_else(Numeric::zero, |tf| tf * fold.gp.d_ife_dvbe);
+    let c_bc = junction_capacitance(options.cjc, options.vjc, options.mjc, fold.v_bc)
+        + options
+            .tr
+            .map_or_else(Numeric::zero, |tr| tr * fold.gp.d_ire_dvbc);
     let (v_be_prev, v_bc_prev) =
         previous_internal_junctions(options, fold.terminals, fold.previous, fold.vt);
     let caps = CapCompanion {

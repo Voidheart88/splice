@@ -82,6 +82,8 @@ pub struct Bjt1Options {
     pub mjc: Numeric,
     /// TF - forward transit time (the diffusion capacitance driver).
     pub tf: Option<Numeric>,
+    /// TR - reverse transit time (the B-C diffusion capacitance driver).
+    pub tr: Option<Numeric>,
 }
 
 impl Default for Bjt1Options {
@@ -113,6 +115,7 @@ impl Default for Bjt1Options {
             mje: 0.33,
             mjc: 0.33,
             tf: None,
+            tr: None,
         }
     }
 }
@@ -123,11 +126,11 @@ impl Default for Bjt1Options {
 /// calls it per device, the bundle's `resolve_model` delegates to it.
 ///
 /// Copies the Gummel-Poon card parameters `Bjt1Options` models, including
-/// the series resistances (`RB`/`IRB`/`RBM`/`RE`/`RC`). Parameters outside
-/// the model's surface (`TR`, `CJS`/`MJS`/`VJS`, `XCJC`, `XTF`/`VTF`/
-/// `ITF`/`PTF`, `EG`/`XTI`/`TNOM`, ...) stay in the registry bag unapplied -
-/// the same treatment they had in the Bjt0 spice path (docs/todo.md, model
-/// parity).
+/// the series resistances (`RB`/`IRB`/`RBM`/`RE`/`RC`) and transit times
+/// (`TF`/`TR`). Parameters outside the model's surface (`CJS`/`MJS`/`VJS`,
+/// `XCJC`, `XTF`/`VTF`/`ITF`/`PTF`, `EG`/`XTI`/`TNOM`, ...) stay in the
+/// registry bag unapplied - the same treatment they had in the Bjt0 spice
+/// path (docs/todo.md, model parity).
 pub fn bjt1_resolve_model(
     model_name: Option<&str>,
     model_registry: &HashMap<String, ModelParams>,
@@ -218,6 +221,9 @@ pub fn bjt1_resolve_model(
         if let Some(tf) = model_params.params.get("tf").copied() {
             options.tf = Some(tf);
         }
+        if let Some(tr) = model_params.params.get("tr").copied() {
+            options.tr = Some(tr);
+        }
     }
 }
 
@@ -241,6 +247,10 @@ struct GpEvaluation {
     d_ic_dvbc: Numeric,
     /// The normalized base charge qb (1 for GP-neutral options).
     qb: Numeric,
+    /// d(IS/qb * e_be)/d(v_be) - forward transport conductance (TF diffusion).
+    d_ife_dvbe: Numeric,
+    /// d(IS/qb * e_bc)/d(v_bc) - reverse transport conductance (TR diffusion).
+    d_ire_dvbc: Numeric,
 }
 
 /// A Gummel-Poon bipolar transistor.

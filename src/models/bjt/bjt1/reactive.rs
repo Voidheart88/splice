@@ -52,8 +52,11 @@ pub fn bjt1_ac_params(
     let c_be = junction_capacitance(options.cje, options.vje, options.mje, v_be * sign)
         + options
             .tf
-            .map_or_else(Numeric::zero, |tf| tf * gp.d_ic_dvbe);
-    let c_bc = junction_capacitance(options.cjc, options.vjc, options.mjc, v_bc * sign);
+            .map_or_else(Numeric::zero, |tf| tf * gp.d_ife_dvbe);
+    let c_bc = junction_capacitance(options.cjc, options.vjc, options.mjc, v_bc * sign)
+        + options
+            .tr
+            .map_or_else(Numeric::zero, |tr| tr * gp.d_ire_dvbc);
     BJTACParams {
         gm: gp.d_ic_dvbe + gp.d_ic_dvbc,
         gpi: gp.d_ib_dvbe + gp.d_ib_dvbc,
@@ -67,13 +70,16 @@ pub fn bjt1_ac_params(
 }
 
 /// True when no junction capacitance parameter is stated, so the
-/// capacitance model evaluates to exactly zero (both depletion branches
-/// scale `cj0`, and the diffusion term scales `tf`) and the AC susceptance
-/// stamping plus the transient capacitance evaluation are dead compute
-/// (the compute-savings plan's reactive-free pattern).
+/// capacitance model evaluates to exactly zero (depletion branches scale
+/// `cj0`, diffusion terms scale `tf`/`tr`) and the AC susceptance stamping
+/// plus the transient capacitance evaluation are dead compute (the
+/// compute-savings plan's reactive-free pattern).
 pub fn reactive_free(options: &crate::models::bjt::Bjt1Options) -> bool {
     let stated_zero = |cap: Option<Numeric>| cap.is_none_or(|value| value <= 0.0);
-    stated_zero(options.cje) && stated_zero(options.cjc) && stated_zero(options.tf)
+    stated_zero(options.cje)
+        && stated_zero(options.cjc)
+        && stated_zero(options.tf)
+        && stated_zero(options.tr)
 }
 
 /// Reactive AC stamps: the junction susceptances `jωC` at the operating
