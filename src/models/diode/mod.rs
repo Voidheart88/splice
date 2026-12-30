@@ -310,6 +310,10 @@ pub fn diode_resolve_model(
         if let Some(xti) = model_params.params.get("xti").copied() {
             options.xti = xti;
         }
+        // Extract series resistance
+        if let Some(rs) = model_params.params.get("rs").copied() {
+            options.rs = Some(rs);
+        }
         // Extract high-injection parameters
         if let Some(ikf) = model_params.params.get("ikf").copied() {
             options.ikf = Some(ikf);

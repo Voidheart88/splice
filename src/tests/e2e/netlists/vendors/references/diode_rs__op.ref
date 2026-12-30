@@ -1,0 +1,4 @@
+# ngspice reference for diode_rs.cir [op]
+# generated: 2026-12-30T21:21:24Z ngspice=****** rtol=0.001 atol=1e-06
+op,1,2
+-0.0042647257973254561,5,0.73528257566290001

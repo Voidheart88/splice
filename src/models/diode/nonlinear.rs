@@ -291,6 +291,35 @@ fn current_stamps(
     )
 }
 
+fn rs_fold(
+    options: &DiodeOptions,
+    v_ext: Numeric,
+    v_old: Numeric,
+    vt: Numeric,
+) -> (Numeric, Numeric, Numeric) {
+    let g_rs = options.rs.filter(|r| *r > 0.0).map_or(1.0e12, |r| 1.0 / r);
+    let mut v_d = pnjlim(v_ext, v_old, options.n * vt, options.is);
+    let mut it = 0usize;
+    while it < 20 {
+        let (i_d, g_d) = evaluate(options, v_d, vt);
+        let f = g_rs.mul_add(v_d - v_ext, i_d);
+        let df = g_rs + g_d;
+        if df.abs() < 1e-30 {
+            break;
+        }
+        let dv = (f / df).clamp(-0.5, 0.5);
+        v_d -= dv;
+        if dv.abs() <= 1e-12 * (1.0 + v_d.abs()) {
+            break;
+        }
+        it += 1;
+    }
+    let (i_d, g_d) = evaluate(options, v_d, vt);
+    let geq = (g_rs * g_d) / (g_rs + g_d);
+    let ieq = geq.mul_add(-v_ext, i_d);
+    (ieq, geq, v_d)
+}
+
 /// The data-taking form of the diode's Newton stamps: the Jacobian
 /// and companion-current stamps from one evaluation, for the given terminal
 /// indices and options. The device store calls this per diode.
@@ -303,23 +332,28 @@ pub fn nonlinear_stamps_for(
     coeffs: &CompanionCoeffs,
     previous: &[Numeric],
 ) -> (Triples<Numeric, 8>, Pairs<Numeric, 4>) {
-    // Limit the junction voltage against the previous iterate so the
-    // exponential is not evaluated far beyond the knee (SPICE pnjlim).
     let v_old = junction_voltage(a_idx, c_idx, previous);
-    let v_diode = pnjlim(
-        junction_voltage(a_idx, c_idx, x_vec),
-        v_old,
-        options.n * vt,
-        options.is,
-    );
-    let (total_current, total_cond) = evaluate(options, v_diode, vt);
+    let v_ext = junction_voltage(a_idx, c_idx, x_vec);
+    let has_rs = options.rs.is_some_and(|r| r > 0.0);
+    let (total_current, total_cond, v_diode) = if has_rs {
+        let (ieq, geq, vd_int) = rs_fold(options, v_ext, v_old, vt);
+        // rs_fold returns ieq = I - geq*v_ext (companion form component)
+        // but we need (current, conductance) in the same form as no-rs path:
+        // no-rs uses evaluate() -> (current, cond) and then current_stamps computes ca = cond*v - current.
+        // So return (ieq + geq*v_ext, geq, vd_int) == (I_d, geq, vd_int)
+        (geq.mul_add(v_ext, ieq), geq, vd_int)
+    } else {
+        let v_diode = pnjlim(v_ext, v_old, options.n * vt, options.is);
+        let (i, g) = evaluate(options, v_diode, vt);
+        (i, g, v_diode)
+    };
 
     let mut accumulator = StampAccumulator::default();
     conductance_stamps(a_idx, c_idx, total_cond)
         .as_slice()
         .iter()
         .for_each(|&entry| accumulator.push_triple(entry));
-    current_stamps(a_idx, c_idx, v_diode, total_current, total_cond)
+    current_stamps(a_idx, c_idx, v_ext, total_current, total_cond)
         .as_slice()
         .iter()
         .for_each(|&entry| accumulator.push_pair(entry));
