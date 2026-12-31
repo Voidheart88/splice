@@ -192,13 +192,18 @@ pub struct SimulationResults {
     /// Shared variable table (new for B5 - reduces memory by not duplicating variable info)
     pub variables: VariableTable,
     pub results: Vec<Sim>,
+    /// Optional per-result step identity (target name, value) for `.step`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub step_labels: Vec<Option<(String, Numeric)>>,
 }
 
 impl From<Vec<Sim>> for SimulationResults {
     fn from(results: Vec<Sim>) -> Self {
+        let step_labels = vec![None; results.len()];
         Self {
             results,
             variables: VariableTable::default(),
+            step_labels,
         }
     }
 }

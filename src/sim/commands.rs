@@ -72,3 +72,28 @@ impl AcSweep {
         }
     }
 }
+
+/// What a `.step` command sweeps.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd)]
+pub enum StepTarget {
+    /// Step an independent source DC value (V/I name).
+    Source(Arc<str>),
+    /// Step simulation temperature (degrees C).
+    Temp,
+}
+
+/// One `.step` sweep specification.
+#[derive(Debug, Clone, PartialEq, PartialOrd)]
+pub struct StepSpec {
+    /// Target being stepped.
+    pub target: StepTarget,
+    /// Values to apply, in order.
+    pub values: Vec<Numeric>,
+}
+
+impl StepSpec {
+    /// Create a new step spec.
+    pub const fn new(target: StepTarget, values: Vec<Numeric>) -> Self {
+        Self { target, values }
+    }
+}

@@ -81,6 +81,7 @@ fn test_network_backend_basic() {
     // Given: simulation results with Op data
     let results = SimulationResults {
         results: vec![Sim::Op(vec![(0, 5.0)])],
+        step_labels: Vec::new(),
         variables: VariableTable::new(&[Variable::new(Arc::from("n1"), Unit::Volt, 0)]),
     };
 

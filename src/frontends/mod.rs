@@ -191,6 +191,8 @@ pub struct Simulation {
     pub variables: Vec<Variable>,
     pub subcircuits: Vec<SubCircuit>,
     pub models: HashMap<String, ModelParams>,
+    /// Parameter sweep specifications (`.step`).
+    pub steps: Vec<crate::sim::commands::StepSpec>,
 }
 
 impl Simulation {
@@ -213,7 +215,15 @@ impl Simulation {
             variables,
             subcircuits,
             models,
+            steps: Vec::new(),
         }
+    }
+
+    /// Attach step sweep specifications.
+    #[must_use]
+    pub fn with_steps(mut self, steps: Vec<crate::sim::commands::StepSpec>) -> Self {
+        self.steps = steps;
+        self
     }
 }
 

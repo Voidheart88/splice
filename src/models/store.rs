@@ -1432,6 +1432,13 @@ impl VSourceFamily {
         self.names.iter().position(|stored| stored.as_ref() == name)
     }
 
+    /// Case-insensitive name lookup (for .step).
+    pub(crate) fn index_of_name_ignore_case(&self, name: &str) -> Option<usize> {
+        self.names
+            .iter()
+            .position(|stored| stored.as_ref().eq_ignore_ascii_case(name))
+    }
+
     /// Writes the source value at `device` - the DC sweep's per-point write
     /// (the bundle keeps a synced copy during the adapter era).
     pub(crate) fn set_value(&mut self, device: usize, value: Numeric) {
@@ -1512,8 +1519,7 @@ impl VSourceFamily {
 
 /// The current source family: `(node0, node1)`, the value and the name per
 /// source, in deck order. Serves the constant pairs (the node injection of
-/// the source value); the value is immutable after setup - the DC sweep
-/// mutates voltage sources only.
+/// the source value). The value is mutable for DC sweep / `.step`.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct ISourceFamily {
     /// `(node0, node1)` per source.
@@ -1533,6 +1539,28 @@ impl ISourceFamily {
         ]);
         self.values.push(element.value());
         self.names.push(element.name());
+    }
+
+    /// The family index of the source with `name`.
+    pub(crate) fn index_of_name(&self, name: &str) -> Option<usize> {
+        self.names.iter().position(|stored| stored.as_ref() == name)
+    }
+
+    /// Case-insensitive name lookup (for .step).
+    pub(crate) fn index_of_name_ignore_case(&self, name: &str) -> Option<usize> {
+        self.names
+            .iter()
+            .position(|stored| stored.as_ref().eq_ignore_ascii_case(name))
+    }
+
+    /// Writes the source value at `device`.
+    pub(crate) fn set_value(&mut self, device: usize, value: Numeric) {
+        self.values[device] = value;
+    }
+
+    /// The source value at `device`.
+    pub(crate) fn value(&self, device: usize) -> Numeric {
+        self.values[device]
     }
 
     /// Appends the constant pairs of every source to `out`: the node

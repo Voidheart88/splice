@@ -47,3 +47,11 @@ pub const TOPIC_TEMP: TopicHelp = TopicHelp {
     aliases: &[".temp", "temperature"],
     details: "Syntax:\n  .temp <value_celsius>\n\nDescription:\n  Sets simulation temperature in degrees Celsius.\n\nExample:\n  .temp 50\n\nNotes:\n  - Equivalent to setting `temp` via `.options temp=...`.",
 };
+
+pub const TOPIC_STEP: TopicHelp = TopicHelp {
+    name: "step",
+    kind: TopicKind::Command,
+    summary: "Parameter sweep (.step)",
+    aliases: &[".step", "sweep"],
+    details: "Syntax:\n  .step <source_name|temp> <start> <stop> <increment>\n  .step <source_name|temp> list <v1> <v2> ...\n\nDescription:\n  Repeats the requested analysis/analyses for each stepped value. Supported targets: independent voltage/current sources (V/I) and simulation temperature (temp).\n\nExamples:\n  .step V1 1 5 1\n  .step I1 list 1m 2m 5m\n  .step temp 0 100 25\n\nNotes:\n  - Source names are matched case-insensitively.\n  - Results are emitted per step and labeled with the step target/value (CSV includes a step_* column).\n  - Multiple .step directives are currently not supported (explicit error).\n  - Original source/temp value is restored after the sweep.",
+};

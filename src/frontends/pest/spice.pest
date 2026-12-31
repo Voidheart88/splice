@@ -348,6 +348,7 @@ COMMAND = {
   | CMD_OUT
   | CMD_OPTIONS
   | CMD_TEMP
+  | CMD_STEP
   | CMD_MODEL
   | CMD_END
 }
@@ -418,6 +419,17 @@ OUT_TARGET  = { NODE ~ ("(" ~ NODE ~ ")")? }
 // Temperature command - sets simulation temperature (Celsius), like .options temp=
 // Syntax: .temp <value>
 CMD_TEMP = { ^".temp" ~ WHITE_SPACE+ ~ VALUE }
+
+// Step command - parameter sweep
+// Syntax: .step <source|temp|param name> <start> <stop> <step>
+//         .step <source|temp|param name> list <v1> <v2> ...
+CMD_STEP = {
+    ^".step" ~ WHITE_SPACE+ ~ CMD_STEP_NAME ~ WHITE_SPACE+ ~ (CMD_STEP_LIST | CMD_STEP_RANGE) ~ WHITE_SPACE*
+}
+CMD_STEP_NAME = { (ASCII_ALPHANUMERIC | "_" | ".")+ }
+CMD_STEP_LIST = { ^"list" ~ (WHITE_SPACE+ ~ VALUE)+ }
+CMD_STEP_RANGE = { VALUE ~ WHITE_SPACE+ ~ VALUE ~ WHITE_SPACE+ ~ VALUE }
+
 
 // Options command - supports GMIN, RSHUNT and TEMP
 // Syntax: .options gmin=<value> rshunt=<value> temp=<value>

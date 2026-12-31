@@ -123,7 +123,7 @@ provided at evaluation time (the current threading through
 
 ## 📋 Next Steps
 
-1. **Parameter sweeps (`.step`)** - commonly used ngspice feature
+1. [x] **Parameter sweeps (`.step`)** - DONE 2026-12-31 (MVP): linear range and `list` for V/I sources and `temp`, case-insensitive target lookup, per-step labeled results (CSV `step_*` column), explicit errors for invalid/zero increment and multiple `.step` directives (nested/cartesian not yet supported).
 2. **`.tran` UIC (Use Initial Conditions)** - support `uic` on `.tran` to skip the DC OP solve and start from explicit initial conditions (`.ic` / element `ic=` values); unspecified states default to 0. Default (no `uic`) should keep OP-start behavior (now initialized from OP in `src/sim/tran.rs`).
 3. **ngspice expression evaluation** - evaluate `{...}` expressions in `.param` and element values instead of only substituting simple parameters. The ngspice input module (`src/frontends/ngspice.rs`) currently substitutes `{name}`/`${name}` and rejects everything else (e.g. `{1/sqrt(2)}`, `{rv*2}`). Scope: arithmetic operators, parentheses, common math functions (`sqrt`, `sin`, `exp`, `log`, ...), parameter references and SI suffixes; ngspice also supports vectors in control blocks (`.let`, `$&` history references) - decide whether that is in scope. Requires a small expression evaluator (or a dependency) plus tests for precedence, functions and error cases.
 

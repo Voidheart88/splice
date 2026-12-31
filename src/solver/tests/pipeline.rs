@@ -70,6 +70,7 @@ fn test_solver_output_creation() {
     // Given: OP result wrapped in SimulationResults
     let results = SimulationResults {
         results: vec![Sim::Op(vec![])],
+        step_labels: Vec::new(),
         variables: VariableTable::default(),
     };
 
@@ -101,10 +102,12 @@ fn test_solver_outputs_into_simulation_results() {
     let outputs = vec![
         SolverOutput::new(SimulationResults {
             results: vec![Sim::Op(vec![])],
+            step_labels: Vec::new(),
             variables: VariableTable::default(),
         }),
         SolverOutput::new(SimulationResults {
             results: vec![Sim::Tran(vec![])],
+            step_labels: Vec::new(),
             variables: VariableTable::default(),
         }),
     ];
@@ -165,6 +168,7 @@ fn test_solver_input_tran_command() {
 fn test_solver_output_into_simulation_result() {
     let results = SimulationResults {
         results: vec![Sim::Op(vec![(0, 1.5)]), Sim::Op(vec![(0, 2.5)])],
+        step_labels: Vec::new(),
         variables: VariableTable::new(&[Variable::new(Arc::from("V1"), Unit::Volt, 0)]),
     };
     let output = SolverOutput::from_results(results.clone());

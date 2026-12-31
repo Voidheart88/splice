@@ -1,7 +1,7 @@
 # Splice Project Status
 
 **Last Updated:** December 31, 2026
-**Version:** 0.11.0
+**Version:** 0.12.0
 
 ## Project Overview
 

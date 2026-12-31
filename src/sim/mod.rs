@@ -171,9 +171,9 @@ pub enum SimulatorError {
         tol: Numeric,
     },
 
-    #[error("Simulation failed ({phase}): voltage source '{name}' not found")]
+    #[error("Simulation failed ({phase}): source '{name}' not found")]
     #[diagnostic(help(
-        "Cause: referenced source does not exist. Source: voltage source '{name}'. Where: {phase}. Hints: check the source name in the .dc command and netlist (names are case-sensitive as parsed)."
+        "Cause: referenced source does not exist. Source: '{name}'. Where: {phase}. Hints: check the source name in the command/netlist (names are case-insensitive for .step)."
     ))]
     VoltageSourceNotFound { phase: &'static str, name: String },
 
@@ -321,23 +321,195 @@ pub struct Simulator<SO: Solver> {
     triplet_scratch: std::cell::RefCell<Vec<(usize, usize, Numeric)>>,
     /// Reusable right-hand-side buffer for the store families' stamps.
     pair_scratch: std::cell::RefCell<Vec<(usize, Numeric)>>,
+    /// Parameter sweep specs (`.step`).
+    steps: Vec<crate::sim::commands::StepSpec>,
 }
 
+#[derive(Debug)]
+struct SteppedOutcome {
+    results: Vec<Sim>,
+    labels: Vec<Option<(String, Numeric)>>,
+}
+
+fn source_original(store: &crate::models::Elements, name: &str) -> Option<(bool, usize, Numeric)> {
+    let v = store
+        .vsources
+        .index_of_name(name)
+        .or_else(|| store.vsources.index_of_name_ignore_case(name));
+    if let Some(idx) = v {
+        return Some((true, idx, store.vsources.value(idx)));
+    }
+    let i = store
+        .isources
+        .index_of_name(name)
+        .or_else(|| store.isources.index_of_name_ignore_case(name));
+    i.map(|idx| (false, idx, store.isources.value(idx)))
+}
+
+fn apply_source_step(
+    store: &mut crate::models::Elements,
+    name: &str,
+    value: Numeric,
+) -> Result<(), SimulatorError> {
+    let v = store
+        .vsources
+        .index_of_name(name)
+        .or_else(|| store.vsources.index_of_name_ignore_case(name));
+    if let Some(idx) = v {
+        store.vsources.set_value(idx, value);
+        return Ok(());
+    }
+    let i = store
+        .isources
+        .index_of_name(name)
+        .or_else(|| store.isources.index_of_name_ignore_case(name));
+    if let Some(idx) = i {
+        store.isources.set_value(idx, value);
+        return Ok(());
+    }
+    Err(SimulatorError::VoltageSourceNotFound {
+        phase: "step",
+        name: name.to_string(),
+    })
+}
+
+fn restore_source_step<SO: Solver>(
+    sim: &mut Simulator<SO>,
+    original_source: Option<(bool, usize, Numeric)>,
+) {
+    let Some((is_v, idx, value)) = original_source else {
+        return;
+    };
+    if is_v {
+        sim.store.vsources.set_value(idx, value);
+    } else {
+        sim.store.isources.set_value(idx, value);
+    }
+}
 impl<SO: Solver> Simulator<SO> {
     pub fn run(&mut self) -> Result<SimulationResults, SimulatorError> {
         // Move the commands out instead of cloning them; restored afterwards.
         let commands = std::mem::take(&mut self.commands);
-        let results = commands
-            .iter()
-            .map(|com| self.execute_command(com))
-            .collect::<Result<Vec<_>, _>>();
+        let steps = std::mem::take(&mut self.steps);
+        let (results, step_labels) = if steps.is_empty() {
+            let res = commands
+                .iter()
+                .map(|com| self.execute_command(com))
+                .collect::<Result<Vec<_>, _>>()?;
+            (res, Vec::new())
+        } else {
+            {
+                let stepped = self.run_stepped(&commands, &steps)?;
+                (stepped.results, stepped.labels)
+            }
+        };
         self.commands = commands;
-        let results = results?;
+        self.steps = steps;
 
         Ok(SimulationResults {
             variables: VariableTable::new(&self.vars),
             results,
+            step_labels,
         })
+    }
+
+    fn run_stepped(
+        &mut self,
+        commands: &[SimulationCommand],
+        steps: &[crate::sim::commands::StepSpec],
+    ) -> Result<SteppedOutcome, SimulatorError> {
+        if steps.len() != 1 {
+            return Err(SimulatorError::CircuitError {
+                phase: "step",
+                message: "multiple .step directives are not supported yet".to_string(),
+            });
+        }
+        let spec = &steps[0];
+        let mut out = Vec::new();
+        let mut labels = Vec::new();
+        let original_temp = self.settings.temp;
+        let original_source = self.step_source_original(spec);
+        let label_name = match &spec.target {
+            crate::sim::commands::StepTarget::Source(name) => name.to_string(),
+            crate::sim::commands::StepTarget::Temp => "temp".to_string(),
+        };
+        let run = spec
+            .values
+            .iter()
+            .try_for_each(|&value| -> Result<(), SimulatorError> {
+                self.apply_step_value(spec, value)?;
+                Self::push_step_results(self, commands, &label_name, value, &mut out, &mut labels)
+            });
+        self.restore_step_value(spec, original_temp, original_source);
+        run?;
+        Ok(SteppedOutcome {
+            results: out,
+            labels,
+        })
+    }
+
+    fn step_source_original(
+        &self,
+        spec: &crate::sim::commands::StepSpec,
+    ) -> Option<(bool, usize, Numeric)> {
+        match &spec.target {
+            crate::sim::commands::StepTarget::Source(name) => {
+                source_original(&self.store, name.as_ref())
+            }
+            crate::sim::commands::StepTarget::Temp => None,
+        }
+    }
+
+    fn apply_step_value(
+        &mut self,
+        spec: &crate::sim::commands::StepSpec,
+        value: Numeric,
+    ) -> Result<(), SimulatorError> {
+        match &spec.target {
+            crate::sim::commands::StepTarget::Source(name) => {
+                apply_source_step(&mut self.store, name.as_ref(), value)
+            }
+            crate::sim::commands::StepTarget::Temp => {
+                self.settings.temp = value;
+                self.store.apply_temperature(value);
+                Ok(())
+            }
+        }
+    }
+
+    fn push_step_results(
+        &mut self,
+        commands: &[SimulationCommand],
+        label_name: &str,
+        value: Numeric,
+        out: &mut Vec<Sim>,
+        labels: &mut Vec<Option<(String, Numeric)>>,
+    ) -> Result<(), SimulatorError> {
+        commands
+            .iter()
+            .try_for_each(|com| -> Result<(), SimulatorError> {
+                let sim = self.execute_command(com)?;
+                labels.push(Some((label_name.to_string(), value)));
+                out.push(sim);
+                Ok(())
+            })
+    }
+
+    fn restore_step_value(
+        &mut self,
+        spec: &crate::sim::commands::StepSpec,
+        original_temp: Numeric,
+        original_source: Option<(bool, usize, Numeric)>,
+    ) {
+        match &spec.target {
+            crate::sim::commands::StepTarget::Source(_) => {
+                restore_source_step(self, original_source);
+            }
+            crate::sim::commands::StepTarget::Temp => {
+                self.settings.temp = original_temp;
+                self.store.apply_temperature(original_temp);
+            }
+        }
     }
 
     fn execute_command(&mut self, comm: &SimulationCommand) -> Result<Sim, SimulatorError> {
@@ -1017,6 +1189,7 @@ impl<SO: Solver> TryFrom<PreparedSimulation> for Simulator<SO> {
             variables,
             models,
             mut store,
+            steps,
             ..
         } = sim.into_inner();
 
@@ -1058,6 +1231,7 @@ impl<SO: Solver> TryFrom<PreparedSimulation> for Simulator<SO> {
             floating_scratch: std::cell::RefCell::new(vec![true; vars_len]),
             triplet_scratch: std::cell::RefCell::new(Vec::new()),
             pair_scratch: std::cell::RefCell::new(Vec::new()),
+            steps,
         })
     }
 }

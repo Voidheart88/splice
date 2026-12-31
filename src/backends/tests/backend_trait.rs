@@ -83,6 +83,7 @@ fn test_backend_output_op_analysis() {
 
     let results = SimulationResults {
         results: vec![Sim::Op(vec![(0, 5.0), (1, 3.3), (2, 0.001)])],
+        step_labels: Vec::new(),
         variables: VariableTable::new(&[
             test_var("V1", Unit::Volt, 0),
             test_var("V2", Unit::Volt, 1),
@@ -141,6 +142,7 @@ fn test_backend_output_tran_analysis() {
             (0.002, vec![(0, 2.0)]),
             (0.003, vec![(0, 3.0)]),
         ])],
+        step_labels: Vec::new(),
         variables: VariableTable::new(&[test_var("Vout", Unit::Volt, 0)]),
     };
 
@@ -195,6 +197,7 @@ fn test_backend_output_ac_analysis() {
             (1000.0, vec![(0, Complex::new(0.5, 0.3))]),
             (10000.0, vec![(0, Complex::new(0.1, 0.05))]),
         ])],
+        step_labels: Vec::new(),
         variables: VariableTable::new(&[test_var("Vout", Unit::Volt, 0)]),
     };
 
@@ -251,6 +254,7 @@ fn test_backend_output_dc_analysis() {
             second_values: None,
         })],
         variables: VariableTable::new(&[test_var("Vout", Unit::Volt, 0)]),
+        step_labels: Vec::new(),
     };
 
     // When: output() is called
@@ -299,6 +303,7 @@ fn test_backend_output_empty_results() {
 
     let results = SimulationResults {
         results: vec![],
+        step_labels: Vec::new(),
         variables: VariableTable::default(),
     };
 
@@ -339,6 +344,7 @@ fn test_backend_output_multiple_analyses() {
             Sim::Tran(vec![(0.0, vec![(1, 0.0)]), (0.001, vec![(1, 1.0)])]),
             Sim::Ac(vec![(100.0, vec![(1, Complex::new(1.0, 0.0))])]),
         ],
+        step_labels: Vec::new(),
         variables: VariableTable::new(&[
             test_var("V1", Unit::Volt, 0),
             test_var("Vout", Unit::Volt, 1),
@@ -390,6 +396,7 @@ fn test_backend_output_writes_actual_data() {
     let expected_value: Numeric = 42.0;
     let results = SimulationResults {
         results: vec![Sim::Op(vec![(0, expected_value)])],
+        step_labels: Vec::new(),
         variables: VariableTable::new(&[test_var("Vtest", Unit::Volt, 0)]),
     };
 

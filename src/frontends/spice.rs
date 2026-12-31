@@ -133,6 +133,7 @@ struct SpiceState {
     /// subcircuit may be defined after its first use.
     pending_x: Vec<String>,
     models: HashMap<String, ModelParams>,
+    steps: Vec<crate::sim::commands::StepSpec>,
 }
 
 /// Element type prefixes supported inside `.subckt` blocks.
@@ -150,12 +151,53 @@ impl SpiceState {
             self.subcircuits,
             self.models,
         )
+        .with_steps(self.steps)
     }
 }
 
 #[derive(Debug)]
 pub struct SpiceFrontend {
     pth: String,
+}
+
+fn parse_step_list_value(text: &str) -> Result<f64, FrontendError> {
+    parse_spice_value(text)
+        .ok_or_else(|| FrontendError::ParseError("Invalid .step list value".into()))
+}
+
+fn parse_required_step_value(
+    vals: &[String],
+    idx: usize,
+    what: &str,
+) -> Result<f64, FrontendError> {
+    let text = vals
+        .get(idx)
+        .ok_or_else(|| FrontendError::ParseError(format!("Missing .step {what}")))?;
+    parse_spice_value(text)
+        .ok_or_else(|| FrontendError::ParseError(format!("Invalid .step {what}")))
+}
+
+fn sweep_values_inclusive(start: f64, stop: f64, step: f64) -> Result<Vec<f64>, FrontendError> {
+    if step == 0.0 {
+        return Err(FrontendError::ParseError(
+            "Invalid .step increment: step must not be zero".into(),
+        ));
+    }
+    let span = stop - start;
+    if span == 0.0 {
+        return Ok(vec![start]);
+    }
+    let same_dir = (span > 0.0 && step > 0.0) || (span < 0.0 && step < 0.0);
+    if !same_dir {
+        return Err(FrontendError::ParseError(
+            ".step range produced no values (check start/stop/step direction)".into(),
+        ));
+    }
+    let count = (span / step).floor() as usize;
+    let out = (0..=count)
+        .map(|i| (i as f64).mul_add(step, start))
+        .collect();
+    Ok(out)
 }
 
 impl SpiceFrontend {
@@ -253,6 +295,7 @@ impl SpiceFrontend {
             Rule::CMD_OUT => self.process_out(command, &mut state.options)?,
             Rule::CMD_OPTIONS => self.process_options(command, &mut state.options)?,
             Rule::CMD_TEMP => self.process_temp(command, &mut state.options)?,
+            Rule::CMD_STEP => Self::process_step(command, &mut state.steps)?,
             Rule::CMD_MODEL => self.process_model(command, &mut state.models)?,
             _ => {}
         }
@@ -536,6 +579,46 @@ impl SpiceFrontend {
             .parse::<Numeric>()
             .map_err(|e| FrontendError::ParseError(format!("Invalid .temp value: {e}")))?;
         options.push(SimulationOption::Temp(value));
+        Ok(())
+    }
+
+    fn process_step(
+        command: pest::iterators::Pair<'_, Rule>,
+        steps: &mut Vec<crate::sim::commands::StepSpec>,
+    ) -> Result<(), FrontendError> {
+        let mut inner = command.into_inner();
+        let name = inner
+            .next()
+            .ok_or_else(|| FrontendError::ParseError("Missing .step target".into()))?
+            .as_str()
+            .trim()
+            .to_string();
+        let kind = inner
+            .next()
+            .ok_or_else(|| FrontendError::ParseError("Missing .step range/list".into()))?;
+        let values = match kind.as_rule() {
+            Rule::CMD_STEP_LIST => kind
+                .into_inner()
+                .map(|v| parse_step_list_value(v.as_str()))
+                .collect::<Result<Vec<_>, _>>()?,
+            Rule::CMD_STEP_RANGE => {
+                let vals: Vec<String> = kind.into_inner().map(|v| v.as_str().to_string()).collect();
+                let start = parse_required_step_value(&vals, 0, "start")?;
+                let stop = parse_required_step_value(&vals, 1, "stop")?;
+                let step = parse_required_step_value(&vals, 2, "step")?;
+                sweep_values_inclusive(start, stop, step)?
+            }
+            _ => return Err(FrontendError::ParseError("Invalid .step syntax".into())),
+        };
+        if values.is_empty() {
+            return Err(FrontendError::ParseError(".step produced no values".into()));
+        }
+        let target = if name.eq_ignore_ascii_case("temp") {
+            crate::sim::commands::StepTarget::Temp
+        } else {
+            crate::sim::commands::StepTarget::Source(Arc::from(name))
+        };
+        steps.push(crate::sim::commands::StepSpec::new(target, values));
         Ok(())
     }
 

@@ -98,11 +98,19 @@ impl From<Vec<SolverOutput>> for SimulationResults {
             .find(|variables| !variables.is_empty())
             .cloned()
             .unwrap_or_default();
+        let step_labels = collected
+            .iter()
+            .flat_map(|sim_res| sim_res.step_labels.clone())
+            .collect();
         let results = collected
             .into_iter()
             .flat_map(|sim_res| sim_res.results)
             .collect();
 
-        Self { results, variables }
+        Self {
+            results,
+            variables,
+            step_labels,
+        }
     }
 }

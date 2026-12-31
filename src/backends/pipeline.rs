@@ -62,6 +62,10 @@ pub struct OutputData {
 
     /// Optional metadata (frequencies for AC, time points for TRAN, etc.)
     pub metadata: Option<Metadata>,
+
+    /// Optional step sweep identity (name, value) for `.step` runs.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub step: Option<(String, Numeric)>,
 }
 
 /// A variable in the output data
@@ -124,7 +128,15 @@ impl OutputData {
             variables,
             data,
             metadata,
+            step: None,
         }
+    }
+
+    /// Attach step identity metadata.
+    #[must_use]
+    pub fn with_step(mut self, step: Option<(String, Numeric)>) -> Self {
+        self.step = step;
+        self
     }
 
     /// Get the number of data points
@@ -180,11 +192,20 @@ pub fn prepare_output(results: &SimulationResults) -> Result<Vec<OutputData>, Ba
     results
         .results
         .iter()
-        .map(|sim| match sim {
-            Sim::Op(data) => prepare_op_output(data, variables),
-            Sim::Dc(data) => prepare_dc_output(data, variables),
-            Sim::Tran(data) => prepare_tran_output(data, variables),
-            Sim::Ac(data) => prepare_ac_output(data, variables),
+        .enumerate()
+        .map(|(idx, sim)| {
+            let mut out = match sim {
+                Sim::Op(data) => prepare_op_output(data, variables)?,
+                Sim::Dc(data) => prepare_dc_output(data, variables)?,
+                Sim::Tran(data) => prepare_tran_output(data, variables)?,
+                Sim::Ac(data) => prepare_ac_output(data, variables)?,
+            };
+            let step = results
+                .step_labels
+                .get(idx)
+                .and_then(|s| s.as_ref().map(|(name, value)| (name.to_string(), *value)));
+            out = out.with_step(step);
+            Ok(out)
         })
         .collect()
 }
