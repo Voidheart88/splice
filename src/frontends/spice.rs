@@ -39,7 +39,7 @@ use crate::models::spice_utils::parse_spice_value;
 use crate::models::vsource_pulse::VSourcePulseBundle;
 use crate::models::vsource_sine::VSourceSinBundle;
 use crate::models::vsource_step::VSourceStepBundle;
-use crate::sim::commands::{ACMode, AcSweep, SimulationCommand};
+use crate::sim::commands::{ACMode, AcSweep, NoiseSpec, SimulationCommand};
 use crate::sim::options::SimulationOption;
 use crate::spot::Numeric;
 
@@ -290,6 +290,7 @@ impl SpiceFrontend {
             Rule::CMD_OP => self.process_op(&mut state.commands),
             Rule::CMD_DC => self.process_dc(command, &mut state.commands)?,
             Rule::CMD_AC => self.process_ac(command, &mut state.commands)?,
+            Rule::CMD_NOISE => self.process_noise(command, &mut state.commands)?,
             Rule::CMD_TRAN => self.process_tran(command, &mut state.commands)?,
             Rule::CMD_INCLUDE => self.process_include(command, state)?,
             Rule::CMD_OUT => self.process_out(command, &mut state.options)?,
@@ -517,6 +518,73 @@ impl SpiceFrontend {
             .map_err(|_| {
                 FrontendError::ParseError("Invalid step value - must be an integer".into())
             })
+    }
+
+    fn process_noise(
+        &self,
+        command: Pair<Rule>,
+        commands: &mut Vec<SimulationCommand>,
+    ) -> Result<(), FrontendError> {
+        let mut inner = command.into_inner();
+        let out = inner
+            .next()
+            .ok_or_else(|| FrontendError::ParseError("Missing .noise output".into()))?;
+        let (output_node, output_ref) = Self::parse_noise_output(out)?;
+        let src = inner
+            .next()
+            .ok_or_else(|| FrontendError::ParseError("Missing .noise source".into()))?
+            .as_str()
+            .trim()
+            .to_string();
+        let mode = inner
+            .next()
+            .ok_or_else(|| FrontendError::ParseError("Missing .noise sweep mode".into()))?;
+        let mode = ACMode::try_from(mode.as_str())
+            .map_err(|_| FrontendError::ParseError("Invalid .noise sweep mode".into()))?;
+        let points = inner
+            .next()
+            .ok_or_else(|| FrontendError::ParseError("Missing .noise point count".into()))?
+            .as_str()
+            .parse::<usize>()
+            .map_err(|_| {
+                FrontendError::ParseError("Invalid .noise point count - must be an integer".into())
+            })?;
+        let fstart = parse_ac_value(
+            inner
+                .next()
+                .ok_or_else(|| FrontendError::ParseError("Missing .noise fstart".into()))?
+                .as_str(),
+            "fstart",
+        )?;
+        let fend = parse_ac_value(
+            inner
+                .next()
+                .ok_or_else(|| FrontendError::ParseError("Missing .noise fstop".into()))?
+                .as_str(),
+            "fstop",
+        )?;
+        // Optional ptspersum is accepted for ngspice compatibility and ignored.
+        let _ = inner.next();
+
+        commands.push(SimulationCommand::Noise(NoiseSpec::new(
+            Arc::from(output_node),
+            output_ref.map(Arc::from),
+            Arc::from(src),
+            AcSweep::new(fstart, fend, points, mode),
+        )));
+        Ok(())
+    }
+
+    fn parse_noise_output(pair: Pair<Rule>) -> Result<(String, Option<String>), FrontendError> {
+        let mut nodes = pair
+            .into_inner()
+            .filter(|p| p.as_rule() == Rule::CMD_NOISE_NODE)
+            .map(|p| p.as_str().trim().to_string());
+        let out = nodes
+            .next()
+            .ok_or_else(|| FrontendError::ParseError("Missing .noise output node".into()))?;
+        let reference = nodes.next();
+        Ok((out, reference))
     }
 
     fn process_tran(

@@ -96,6 +96,7 @@ pub mod simulation_result;
 mod ac;
 pub mod autotune;
 mod dc;
+mod noise;
 mod op;
 mod tran;
 
@@ -127,6 +128,7 @@ use crate::solver::{PatternReady, SolverState};
 use crate::spot::*;
 use ac::AcSimulation;
 use dc::DcSimulation;
+use noise::NoiseSimulation;
 use op::OpSimulation;
 use tran::TranSimulation;
 
@@ -520,6 +522,7 @@ impl<SO: Solver> Simulator<SO> {
             SimulationCommand::Dc(vs, vstart, vstop, vstep, optional) => {
                 self.run_dc(vs, vstart, vstop, vstep, optional)?
             }
+            SimulationCommand::Noise(spec) => self.run_noise(spec)?,
         };
         Ok(res)
     }

@@ -109,6 +109,9 @@ impl KicadFrontend {
             xti: Self::param_or(&params, &["xti"], 3.0),
             eg: Self::param_or(&params, &["eg"], 1.11),
             tnom: Self::param_or(&params, &["tnom"], TEMP_NOMINAL),
+            // Noise
+            kf: Self::param_or_opt(&params, &["kf"]),
+            af: Self::param_or_opt(&params, &["af"]),
         }
     }
 

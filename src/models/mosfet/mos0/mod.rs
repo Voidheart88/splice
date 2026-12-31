@@ -101,6 +101,11 @@ pub struct Mos0Options {
     pub xti: Numeric,  // XTI - IS temperature exponent
     pub eg: Numeric,   // EG - Bandgap voltage (eV)
     pub tnom: Numeric, // TNOM - Nominal temperature (K)
+    // Noise
+    /// KF - flicker noise coefficient.
+    pub kf: Option<Numeric>,
+    /// AF - flicker noise exponent.
+    pub af: Option<Numeric>,
 }
 
 impl Mos0Options {
@@ -176,6 +181,9 @@ impl Default for Mos0Options {
             xti: 3.0,     // Default XTI (IS temp exponent)
             eg: 1.11,     // Default EG (Si bandgap)
             tnom: 300.15, // Default TNOM (27°C in Kelvin)
+            // Noise
+            kf: None,
+            af: None,
         }
     }
 }
@@ -375,6 +383,12 @@ pub fn mos0_resolve_model(
     }
     if let Some(is) = params.get("is").copied() {
         options.is = Some(is);
+    }
+    if let Some(kf) = params.get("kf").copied() {
+        options.kf = Some(kf);
+    }
+    if let Some(af) = params.get("af").copied() {
+        options.af = Some(af);
     }
 
     // Derived process parameters, as ngspice does when the card gives

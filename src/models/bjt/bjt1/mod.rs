@@ -119,6 +119,10 @@ pub struct Bjt1Options {
     pub xtb: Numeric,
     /// TNOM - nominal temperature (Kelvin).
     pub tnom: Numeric,
+    /// KF - flicker noise coefficient.
+    pub kf: Option<Numeric>,
+    /// AF - flicker noise exponent.
+    pub af: Option<Numeric>,
 }
 
 impl Default for Bjt1Options {
@@ -168,6 +172,8 @@ impl Default for Bjt1Options {
             xti: 3.0,
             xtb: 0.0,
             tnom: 300.15,
+            kf: None,
+            af: None,
         }
     }
 }
@@ -266,6 +272,12 @@ pub fn bjt1_resolve_model(
         }
         if let Some(qco) = model_params.params.get("qco").copied() {
             options.qco = qco;
+        }
+        if let Some(kf) = model_params.params.get("kf").copied() {
+            options.kf = Some(kf);
+        }
+        if let Some(af) = model_params.params.get("af").copied() {
+            options.af = Some(af);
         }
         if let Some(cje) = model_params.params.get("cje").copied() {
             options.cje = Some(cje);

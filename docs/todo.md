@@ -364,7 +364,7 @@ accessors, defaults and serde do not count).
   loop; measure before touching it.
 - [ ] **Temperature coefficients** `TRS1`/`TRS2`, `TBV1`, `TTT1`/`TTT2`, and
   BJT/MOS temperature scaling.
-- [ ] **Noise analysis** - without it `KF`/`AF` mean nothing.
+- [~] **Noise analysis** (`.noise`, MVP landed) - ngspice-style parse/engine/output wired; resistor thermal + diode shot/RS thermal/flicker (KF/AF) + BJT/MOSFET/JFET approximate noise contributions implemented; needs ngspice-reference validation cases and tighter per-device parity.
 - [ ] **Full Gummel-Poon integral charge control**; MOS LEVEL=2/3 refinements.
 - [ ] **Accuracy vs ngspice**: diode reverse recovery, BJT switching
   transient, MOS capacitance (<10% goals).

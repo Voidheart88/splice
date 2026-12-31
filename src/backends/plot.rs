@@ -47,6 +47,7 @@ impl Backend for PlotBackend {
             "dc" => self.plot_dc_data(&data),
             "ac" => self.plot_ac_data(&data),
             "tran" => self.plot_tran_data(&data),
+            "noise" => self.plot_noise_data(&data),
             other => Err(BackendError::ValidationError(format!(
                 "Unknown analysis type: {}",
                 other
@@ -90,6 +91,7 @@ impl PlotBackend {
                 "dc" => Self::draw_dc(&root, data)?,
                 "ac" => Self::draw_ac(&root, data)?,
                 "tran" => Self::draw_tran(&root, data)?,
+                "noise" => Self::draw_noise(&root, data)?,
                 other => return Err(unknown_analysis_type(other)),
             }
             root.present().map_err(draw_error)?;
@@ -131,6 +133,13 @@ impl PlotBackend {
         let filename = format!("{}/{}_ac.svg", self.output_dir, self.prefix);
         let root = self.svg_area(&filename)?;
         Self::draw_ac(&root, data)
+    }
+
+    /// Plot noise analysis data
+    fn plot_noise_data(&self, data: &OutputData) -> Result<(), BackendError> {
+        let filename = format!("{}/{}_noise.svg", self.output_dir, self.prefix);
+        let root = self.svg_area(&filename)?;
+        Self::draw_noise(&root, data)
     }
 
     /// Plot transient analysis data as a time series
@@ -326,6 +335,65 @@ impl PlotBackend {
         Ok(())
     }
 
+    /// Draw noise spectra on any backend.
+    fn draw_noise<DB: DrawingBackend>(
+        root: &DrawingArea<DB, Shift>,
+        data: &OutputData,
+    ) -> Result<(), BackendError>
+    where
+        DB::ErrorType: std::fmt::Debug,
+    {
+        if data.data.is_empty() || data.variables.is_empty() {
+            return Ok(());
+        }
+
+        let Some(Metadata::Noise { frequencies, .. }) = &data.metadata else {
+            return Err(BackendError::ValidationError(
+                "NOISE analysis requires Noise metadata".into(),
+            ));
+        };
+
+        root.fill(&WHITE).map_err(draw_error)?;
+        let (freq_min, freq_max) = find_min_max(frequencies);
+        let data_db: Vec<Vec<f64>> = data
+            .data
+            .iter()
+            .map(|row| row.iter().map(|v| noise_db(*v)).collect())
+            .collect();
+        let db_max = max_value_for_all_vars(&data_db);
+        let db_min = -240.0;
+
+        let mut chart = ChartBuilder::on(root)
+            .caption("Noise Analysis", ("sans-serif", 30).into_font())
+            .x_label_area_size(50)
+            .y_label_area_size(60)
+            .build_cartesian_2d(
+                (freq_min.log10()..freq_max.log10()).log_scale(),
+                db_min..db_max,
+            )
+            .map_err(draw_error)?;
+        chart.configure_mesh().draw().map_err(draw_error)?;
+
+        data.variables.iter().enumerate().try_for_each(
+            |(var_idx, var)| -> Result<(), BackendError> {
+                let points = ac_points(frequencies, &data_db, var_idx);
+                let color = series_color(var_idx);
+                let legend = move |(x, y)| PathElement::new(vec![(x, y), (x + 20, y)], color);
+                let line = LineSeries::new(points, color.stroke_width(2));
+                let series = chart.draw_series(line).map_err(draw_error)?;
+                series.label(var.name.clone()).legend(legend);
+                Ok(())
+            },
+        )?;
+
+        chart
+            .configure_series_labels()
+            .position(SeriesLabelPosition::UpperRight)
+            .draw()
+            .map_err(draw_error)?;
+        Ok(())
+    }
+
     /// Draw the transient time series on any backend.
     fn draw_tran<DB: DrawingBackend>(
         root: &DrawingArea<DB, Shift>,
@@ -444,6 +512,10 @@ fn dc_points(sweep_values: &[f64], data: &[Vec<Numeric>], var_idx: usize) -> Vec
 }
 
 /// Build AC points (log-frequency, dB) for one variable
+fn noise_db(value: Numeric) -> f64 {
+    to_plot_f64(db_scale(value.max(1e-30).sqrt()))
+}
+
 fn ac_points(frequencies: &[Numeric], data_db: &[Vec<f64>], var_idx: usize) -> Vec<(f64, f64)> {
     frequencies
         .iter()

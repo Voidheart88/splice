@@ -94,6 +94,7 @@ pub const TOPICS: &[TopicHelp] = &[
     crate::sim::help::TOPIC_OPTIONS,
     crate::sim::help::TOPIC_TEMP,
     crate::sim::help::TOPIC_STEP,
+    crate::sim::help::TOPIC_NOISE,
     crate::frontends::help::TOPIC_MODEL,
     crate::frontends::help::TOPIC_SUBCKT,
     crate::frontends::help::TOPIC_INCLUDE,

@@ -88,6 +88,19 @@ pub struct DcResult {
     pub second_values: Option<Vec<Numeric>>,
 }
 
+/// Noise analysis results (ngspice-style spectra).
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct NoiseResult {
+    /// Output node name (positive terminal).
+    pub output_node: Arc<str>,
+    /// Optional output reference node (None means ground).
+    pub output_ref: Option<Arc<str>>,
+    /// Input referred source name.
+    pub src: Arc<str>,
+    /// Per-frequency points: (frequency_hz, onoise_spectrum, inoise_spectrum).
+    pub points: Vec<(Numeric, Numeric, Numeric)>,
+}
+
 /// Result IR: variable indices instead of full [`Variable`] objects.
 ///
 /// Indices resolve through [`SimulationResults::variables`].
@@ -101,6 +114,8 @@ pub enum Sim {
     Tran(TranWaveform),
     /// AC Analysis Results
     Ac(Vec<BodeValue>),
+    /// Noise Analysis Results
+    Noise(NoiseResult),
 }
 
 #[derive(Serialize)]
@@ -154,6 +169,16 @@ struct AcWrapper<'a> {
     bode_values: AcSerializedResult<'a>,
 }
 
+#[derive(Serialize)]
+struct NoiseWrapper<'a> {
+    r#type: &'static str,
+    output_node: &'a str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    output_ref: Option<&'a str>,
+    src: &'a str,
+    points: &'a [(Numeric, Numeric, Numeric)],
+}
+
 impl Serialize for Sim {
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
     where
@@ -183,6 +208,14 @@ impl Serialize for Sim {
                 let wrapper = ac_wrapper(bode_values);
                 wrapper.serialize(serializer)
             }
+            Self::Noise(noise) => NoiseWrapper {
+                r#type: "noise",
+                output_node: &noise.output_node,
+                output_ref: noise.output_ref.as_deref(),
+                src: &noise.src,
+                points: &noise.points,
+            }
+            .serialize(serializer),
         }
     }
 }

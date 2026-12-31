@@ -123,6 +123,7 @@ fn data_points(results: &SimulationResults) -> usize {
             Sim::Dc(dc) => dc.steps.len(),
             Sim::Tran(points) => points.len(),
             Sim::Ac(points) => points.len(),
+            Sim::Noise(points) => points.points.len(),
         })
         .sum()
 }

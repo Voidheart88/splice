@@ -14,4 +14,5 @@ pub mod vendor_models;
 
 pub mod help_topics;
 
+pub mod noise;
 pub mod step;

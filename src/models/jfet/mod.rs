@@ -51,6 +51,10 @@ pub struct JfetOptions {
     pub br: Numeric,     // Reverse beta
     pub nrs: Numeric,    // Source resistance multiplier
     pub nrd: Numeric,    // Drain resistance multiplier
+    /// KF - flicker noise coefficient.
+    pub kf: Option<Numeric>,
+    /// AF - flicker noise exponent.
+    pub af: Option<Numeric>,
 }
 
 impl Default for JfetOptions {
@@ -69,6 +73,8 @@ impl Default for JfetOptions {
             br: 0.1,
             nrs: 0.0,
             nrd: 0.0,
+            kf: None,
+            af: None,
         }
     }
 }
@@ -210,6 +216,12 @@ pub fn jfet_resolve_model(
         }
         if let Some(fc) = model_params.params.get("fc").copied() {
             options.fc = fc;
+        }
+        if let Some(kf) = model_params.params.get("kf").copied() {
+            options.kf = Some(kf);
+        }
+        if let Some(af) = model_params.params.get("af").copied() {
+            options.af = Some(af);
         }
     }
 }

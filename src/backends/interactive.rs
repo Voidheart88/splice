@@ -61,6 +61,7 @@ fn build_plot(data: &OutputData) -> Result<Plot, BackendError> {
         "dc" => dc_plot(data),
         "ac" => ac_plot(data),
         "tran" => tran_plot(data),
+        "noise" => noise_plot(data),
         other => Err(BackendError::ValidationError(format!(
             "Unknown analysis type: {other}"
         ))),
@@ -180,6 +181,32 @@ fn ac_plot(data: &OutputData) -> Result<Plot, BackendError> {
             .title(Title::from("AC Analysis (Bode Plot)"))
             .x_axis(frequency_axis)
             .y_axis(Axis::new().title(Title::from("Magnitude (dB)"))),
+    );
+    Ok(plot)
+}
+
+/// Build the noise spectrum plot: log-frequency x axis, noise density (V^2/Hz) in dB.
+fn noise_plot(data: &OutputData) -> Result<Plot, BackendError> {
+    if is_empty(data) {
+        return Ok(titled_plot("Noise Analysis"));
+    }
+    let Some(Metadata::Noise { frequencies, .. }) = &data.metadata else {
+        return Err(BackendError::ValidationError(
+            "NOISE analysis requires Noise metadata".into(),
+        ));
+    };
+    let mut plot = Plot::new();
+    add_line_traces(&mut plot, frequencies, data, |v| {
+        10.0 * v.max(1e-30).log10()
+    });
+    let frequency_axis = Axis::new()
+        .title(Title::from("Frequency (Hz)"))
+        .type_(AxisType::Log);
+    plot.set_layout(
+        Layout::new()
+            .title(Title::from("Noise Analysis"))
+            .x_axis(frequency_axis)
+            .y_axis(Axis::new().title(Title::from("Noise density (dB V^2/Hz)"))),
     );
     Ok(plot)
 }

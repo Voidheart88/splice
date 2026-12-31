@@ -20,6 +20,8 @@ fn create_test_jfet(channel: ChannelType) -> Jfet0Bundle {
         br: 0.1,
         nrs: 0.0,
         nrd: 0.0,
+        kf: None,
+        af: None,
     };
 
     Jfet0Bundle::with_indices(

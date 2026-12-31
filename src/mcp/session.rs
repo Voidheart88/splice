@@ -218,6 +218,7 @@ fn command_name(command: &SimulationCommand) -> String {
         SimulationCommand::Ac(..) => "ac".to_string(),
         SimulationCommand::Tran(..) => "tran".to_string(),
         SimulationCommand::Dc(..) => "dc".to_string(),
+        SimulationCommand::Noise(..) => "noise".to_string(),
     }
 }
 
@@ -315,6 +316,7 @@ fn sweep_column(data: &OutputData) -> Option<(String, Vec<f64>)> {
         Metadata::Dc {
             parameter, values, ..
         } => (parameter.clone(), values.clone()),
+        Metadata::Noise { frequencies, .. } => ("frequency".to_string(), frequencies.clone()),
     };
     let (name, values) = values;
     if values.len() == data.num_points() {

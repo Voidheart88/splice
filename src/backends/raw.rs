@@ -230,6 +230,22 @@ impl RawBackend {
                 writer.write_all(&num_values.to_le_bytes())?;
                 write_numerics(writer, values.iter().copied());
             }
+            Some(Metadata::Noise {
+                frequencies,
+                output_node,
+                output_ref,
+                src,
+                ..
+            }) => {
+                writer.write_all(&[4u8])?; // NOISE metadata
+                let num_freqs = frequencies.len() as u32;
+                writer.write_all(&num_freqs.to_le_bytes())?;
+                write_numerics(writer, frequencies.iter().copied());
+                let out = format!("{output_node},{output_ref},{src}");
+                let out_bytes = out.as_bytes();
+                writer.write_all(&[out_bytes.len() as u8])?;
+                writer.write_all(out_bytes)?;
+            }
         }
         Ok(())
     }

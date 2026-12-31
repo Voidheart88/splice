@@ -248,6 +248,14 @@ fn analysis_series(
                 .for_each(|(f, row)| push(&mut out, *f, ac_magnitudes(results, row)));
             out
         }
+        Sim::Noise(noise) => {
+            let onoise = noise.points.iter().map(|(f, o, _)| (*f, *o)).collect();
+            let inoise = noise.points.iter().map(|(f, _, i)| (*f, *i)).collect();
+            vec![
+                ("onoise_spectrum".to_string(), onoise),
+                ("inoise_spectrum".to_string(), inoise),
+            ]
+        }
     }
 }
 
@@ -871,6 +879,11 @@ fn assert_finite(label: &str, sim: &Sim) {
         Sim::Ac(bode) => bode
             .iter()
             .flat_map(|(_, row)| row.iter().flat_map(|(_, c)| [c.re, c.im]))
+            .collect(),
+        Sim::Noise(noise) => noise
+            .points
+            .iter()
+            .flat_map(|(f, onoise, inoise)| [*f, *onoise, *inoise])
             .collect(),
     };
     assert!(

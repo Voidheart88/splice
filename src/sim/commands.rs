@@ -24,6 +24,8 @@ pub enum SimulationCommand {
         Numeric,                                       // Step Value
         Option<(Arc<str>, Numeric, Numeric, Numeric)>, // Optional second Source
     ),
+    /// Represents a noise analysis command.
+    Noise(NoiseSpec),
 }
 
 /// Represents the ac simulation options
@@ -95,5 +97,35 @@ impl StepSpec {
     /// Create a new step spec.
     pub const fn new(target: StepTarget, values: Vec<Numeric>) -> Self {
         Self { target, values }
+    }
+}
+
+/// One `.noise` analysis specification.
+#[derive(Debug, Clone, PartialEq, PartialOrd)]
+pub struct NoiseSpec {
+    /// Output node name (positive terminal).
+    pub output_node: Arc<str>,
+    /// Optional output reference node (None means ground).
+    pub output_ref: Option<Arc<str>>,
+    /// Input noise source name (independent V/I source).
+    pub src: Arc<str>,
+    /// Frequency sweep (same spacing as AC).
+    pub sweep: AcSweep,
+}
+
+impl NoiseSpec {
+    /// Create a new noise analysis spec.
+    pub const fn new(
+        output_node: Arc<str>,
+        output_ref: Option<Arc<str>>,
+        src: Arc<str>,
+        sweep: AcSweep,
+    ) -> Self {
+        Self {
+            output_node,
+            output_ref,
+            src,
+            sweep,
+        }
     }
 }

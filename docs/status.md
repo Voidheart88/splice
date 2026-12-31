@@ -1,7 +1,7 @@
 # Splice Project Status
 
 **Last Updated:** December 31, 2026
-**Version:** 0.12.0
+**Version:** 0.12.1
 
 ## Project Overview
 
@@ -14,7 +14,7 @@ high-performance simulation of analog and mixed-signal circuits.
 - Modified Nodal Analysis (MNA) with a Newton-Raphson solver and Armijo
   line search for non-linear circuits
 - DC operating point (`.op`, `.dc`), transient (`.tran`, Backward Euler /
-  Trapezoidal / BDF) and AC small-signal (`.ac`) analysis
+  Trapezoidal / BDF), AC small-signal (`.ac`) and noise (`.noise`, MVP) analysis
 - Model capability typestate (`ModelKind`) routes assembly per analysis:
   constant base once, reactive stamps per frequency/timestep, nonlinear
   deltas per Newton iteration

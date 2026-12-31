@@ -98,6 +98,7 @@ impl CsvBackend {
             "dc" => Self::write_dc_data(data, out),
             "ac" => Self::write_ac_data(data, out),
             "tran" => Self::write_tran_data(data, out),
+            "noise" => Self::write_noise_data(data, out),
             other => Err(BackendError::ValidationError(format!(
                 "Unknown analysis type: {}",
                 other
@@ -244,6 +245,36 @@ impl CsvBackend {
             let mut first = true;
             write_step_value(data, out, &mut first)?;
             write_value(out, &time_points[i], &mut first)?;
+            row.iter()
+                .try_for_each(|v| write_value(out, v, &mut first))?;
+            end_row(out)
+        })
+    }
+
+    /// Write noise analysis data in CSV format
+    fn write_noise_data(data: &OutputData, out: &mut impl Write) -> Result<(), BackendError> {
+        if data.data.is_empty() {
+            return Ok(());
+        }
+
+        let frequencies = match &data.metadata {
+            Some(Metadata::Noise { frequencies, .. }) => frequencies,
+            Some(other) => return Err(metadata_error("NOISE", "Noise", other)),
+            None => return Err(missing_metadata("NOISE frequencies missing")),
+        };
+
+        let mut first = true;
+        write_step_header(data, out, &mut first)?;
+        write_value(out, &"frequency", &mut first)?;
+        data.variables
+            .iter()
+            .try_for_each(|v| write_value(out, &v.name, &mut first))?;
+        end_row(out)?;
+
+        data.data.iter().enumerate().try_for_each(|(i, row)| {
+            let mut first = true;
+            write_step_value(data, out, &mut first)?;
+            write_value(out, &frequencies[i], &mut first)?;
             row.iter()
                 .try_for_each(|v| write_value(out, v, &mut first))?;
             end_row(out)

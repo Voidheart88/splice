@@ -343,6 +343,7 @@ COMMAND = {
     CMD_OP
   | CMD_DC
   | CMD_AC
+  | CMD_NOISE
   | CMD_TRAN
   | CMD_INCLUDE
   | CMD_OUT
@@ -404,6 +405,23 @@ CMD_AC_FSTART = { VALUE }
 CMD_AC_FEND   = { VALUE }
 CMD_AC_STEPS  = { VALUE }
 CMD_AC_OPTION = { ^"lin" | ^"dec" | ^"oct" }
+
+// Noise -------------------------------------------------------------------------------------------
+// .noise v(out[,ref]) <src> <dec|lin|oct> <points> <fstart> <fend> [<ptspersum>]
+CMD_NOISE = {
+    ^".noise" ~ WHITE_SPACE+
+    ~ CMD_NOISE_OUTPUT ~ WHITE_SPACE+
+    ~ CMD_NOISE_SRC ~ WHITE_SPACE+
+    ~ CMD_AC_OPTION ~ WHITE_SPACE+
+    ~ CMD_AC_STEPS ~ WHITE_SPACE+
+    ~ CMD_AC_FSTART ~ WHITE_SPACE+
+    ~ CMD_AC_FEND
+    ~ (WHITE_SPACE+ ~ CMD_NOISE_PTSPERSUM)? ~ WHITE_SPACE*
+}
+CMD_NOISE_OUTPUT = { ^"v" ~ "(" ~ WHITE_SPACE* ~ CMD_NOISE_NODE ~ (WHITE_SPACE* ~ "," ~ WHITE_SPACE* ~ CMD_NOISE_NODE)? ~ WHITE_SPACE* ~ ")" }
+CMD_NOISE_NODE = { (ASCII_ALPHANUMERIC | "_" | "." | "-" | "!")+ }
+CMD_NOISE_SRC = { ASCII_ALPHANUMERIC+ }
+CMD_NOISE_PTSPERSUM = { VALUE }
 
 CMD_TRAN = { ^".tran" ~ WHITE_SPACE+ ~ VALUE ~ WHITE_SPACE+ ~ VALUE }
 

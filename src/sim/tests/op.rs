@@ -72,6 +72,9 @@ fn init_sim_rsparse() {
         Sim::Tran(_) => {
             unreachable!("init_sim tests only run OP commands, should not get Tran result")
         }
+        Sim::Noise(_) => {
+            unreachable!("init_sim tests only run OP commands, should not get Noise result")
+        }
     };
 
     // Then: node voltage = 10V, branch current = -1A
@@ -160,6 +163,9 @@ fn init_sim_faer() {
         Sim::Tran(_) => {
             unreachable!("init_sim tests only run OP commands, should not get Tran result")
         }
+        Sim::Noise(_) => {
+            unreachable!("init_sim tests only run OP commands, should not get Noise result")
+        }
     };
 
     // Then: node voltage = 10V, branch current = -1A
@@ -246,6 +252,9 @@ fn init_sim_nalgebra() {
         Sim::Ac(_) => unreachable!("init_sim tests only run OP commands, should not get AC result"),
         Sim::Tran(_) => {
             unreachable!("init_sim tests only run OP commands, should not get Tran result")
+        }
+        Sim::Noise(_) => {
+            unreachable!("init_sim tests only run OP commands, should not get Noise result")
         }
     };
 

@@ -55,3 +55,10 @@ pub const TOPIC_STEP: TopicHelp = TopicHelp {
     aliases: &[".step", "sweep"],
     details: "Syntax:\n  .step <source_name|temp> <start> <stop> <increment>\n  .step <source_name|temp> list <v1> <v2> ...\n\nDescription:\n  Repeats the requested analysis/analyses for each stepped value. Supported targets: independent voltage/current sources (V/I) and simulation temperature (temp).\n\nExamples:\n  .step V1 1 5 1\n  .step I1 list 1m 2m 5m\n  .step temp 0 100 25\n\nNotes:\n  - Source names are matched case-insensitively.\n  - Results are emitted per step and labeled with the step target/value (CSV includes a step_* column).\n  - Multiple .step directives are currently not supported (explicit error).\n  - Original source/temp value is restored after the sweep.",
 };
+pub const TOPIC_NOISE: TopicHelp = TopicHelp {
+    name: "noise",
+    kind: TopicKind::Command,
+    summary: "Noise analysis (.noise)",
+    aliases: &[".noise"],
+    details: "Syntax:\n  .noise v(out[,ref]) <src> <dec|lin|oct> <points> <fstart> <fstop> [ptspersum]\n\nDescription:\n  Runs DC operating point, linearizes the circuit, and computes ngspice-style noise spectra over frequency: output noise density and input-referred noise density.\n\nExamples:\n  .noise v(out) V1 dec 10 1 1e6\n  .noise v(out,0) V1 lin 100 10 10k\n\nNotes:\n  - <src> is an independent V/I source (case-insensitive).\n  - Output columns: frequency, onoise_spectrum, inoise_spectrum (V/rtHz, ngspice-style).\n  - Temperature uses simulation settings temp (Kelvin internally).\n  - Modeled: R thermal; D shot+RS thermal+flicker (KF/AF); BJT shot+RB/RC/RE thermal (and BJT0 flicker KF/AF); MOSFET/JFET channel thermal (approx) + no flicker where params absent. Ideal C/L/K/sources/controlled sources are noiseless. Some device formulas are approximations.",
+};

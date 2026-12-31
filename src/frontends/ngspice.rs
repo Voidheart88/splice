@@ -209,10 +209,10 @@ impl NgspiceFrontend {
                 .for_each(|assignment| apply_option(assignment, &mut state.options)),
             ".temp" => info!("ngspice temperature directive ignored: {substituted}"),
             ".include" => state.netlist.push(unquote(&substituted)),
-            ".step" => state.netlist.push(substituted.clone()),
+            ".step" | ".noise" => state.netlist.push(substituted.clone()),
             ".lib" | ".save" | ".print" | ".plot" | ".probe" | ".measure" | ".meas" | ".four"
-            | ".noise" | ".disto" | ".pz" | ".sens" | ".if" | ".else" | ".endif" | ".width"
-            | ".csparam" | ".func" | ".global" => {
+            | ".disto" | ".pz" | ".sens" | ".if" | ".else" | ".endif" | ".width" | ".csparam"
+            | ".func" | ".global" => {
                 trace!("ngspice directive ignored: {substituted}");
             }
             _ if directive.starts_with('.') && !SPICE_DIRECTIVES.contains(&directive.as_str()) => {

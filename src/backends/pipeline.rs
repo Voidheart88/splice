@@ -24,7 +24,7 @@
 use crate::backends::BackendError;
 use crate::models::Unit;
 use crate::models::Variable;
-use crate::sim::simulation_result::{DcResult, Sim, SimulationResults, VariableTable};
+use crate::sim::simulation_result::{DcResult, NoiseResult, Sim, SimulationResults, VariableTable};
 use crate::spot::Numeric;
 use num::Complex;
 use serde::Serialize;
@@ -113,6 +113,20 @@ pub enum Metadata {
         #[serde(skip_serializing_if = "Option::is_none")]
         second_values: Option<Vec<Numeric>>,
     },
+
+    /// Noise analysis metadata
+    Noise {
+        /// Frequency points in Hz
+        frequencies: Vec<Numeric>,
+        /// Output node name
+        output_node: String,
+        /// Output reference node name
+        output_ref: String,
+        /// Input source name
+        src: String,
+        /// X-axis column name/label
+        x_name: String,
+    },
 }
 
 impl OutputData {
@@ -199,6 +213,7 @@ pub fn prepare_output(results: &SimulationResults) -> Result<Vec<OutputData>, Ba
                 Sim::Dc(data) => prepare_dc_output(data, variables)?,
                 Sim::Tran(data) => prepare_tran_output(data, variables)?,
                 Sim::Ac(data) => prepare_ac_output(data, variables)?,
+                Sim::Noise(data) => prepare_noise_output(data)?,
             };
             let step = results
                 .step_labels
@@ -343,6 +358,53 @@ fn prepare_ac_output(
         output_variables,
         output_data,
         Some(Metadata::Ac { frequencies }),
+    ))
+}
+
+/// Transform noise analysis results
+fn prepare_noise_output(data: &NoiseResult) -> Result<OutputData, BackendError> {
+    if data.points.is_empty() {
+        return Ok(OutputData::new("noise".to_string(), vec![], vec![], None));
+    }
+
+    let frequencies: Vec<Numeric> = data.points.iter().map(|(f, _, _)| *f).collect();
+    let output_variables = vec![
+        OutputVariable {
+            name: "onoise_spectrum".to_string(),
+            unit: "V/rtHz".to_string(),
+        },
+        OutputVariable {
+            name: "inoise_spectrum".to_string(),
+            unit: "V/rtHz".to_string(),
+        },
+    ];
+    let output_data: Vec<Vec<Numeric>> = data
+        .points
+        .iter()
+        .map(|(_, onoise, inoise)| vec![*onoise, *inoise])
+        .collect();
+
+    let x_name = format!(
+        "frequency_hz noise_v({},{}) src={}",
+        data.output_node,
+        data.output_ref.as_deref().unwrap_or("0"),
+        data.src,
+    );
+
+    Ok(OutputData::new(
+        "noise".to_string(),
+        output_variables,
+        output_data,
+        Some(Metadata::Noise {
+            frequencies,
+            output_node: data.output_node.to_string(),
+            output_ref: data
+                .output_ref
+                .as_ref()
+                .map_or_else(|| "0".to_string(), |s| s.to_string()),
+            src: data.src.to_string(),
+            x_name,
+        }),
     ))
 }
 
