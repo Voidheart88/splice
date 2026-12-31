@@ -335,6 +335,10 @@ accessors, defaults and serde do not count).
     default = ground remains supported). Note: may apply to other semiconductor
     devices too (MOSFET bulk/body handling, diode/junction substrate cases) -
     review device-by-device.
+  - [ ] **Parasitic caps as MNA stamps (all models, not model-eval):** move
+    parasitic/companion capacitance handling out of nonlinear model eval into
+    explicit MNA matrix stamps (companion/stamp path) across device models,
+    reducing per-iteration eval work and keeping hot-path allocation-free.
   - [ ] Bjt0/Bjt1 parameter unification rider (shared core options
     struct); Bjt0 is now serde-only.
 - [ ] **Frontend model-statement surprises (2026-12-29 audit)** - model-name
