@@ -691,18 +691,6 @@
   )
 ]
 
-== Line search
-
-== Damping (LM)
-
-== Junction limiting
-
-== gmin stepping
-
-== Step shrinking
-
-== The score
-
 = The linear core
 
 == Splice
@@ -981,6 +969,105 @@ I2 0 3 DC 1m
   The allocator never runs in the loop - *construction* pays once.
 ]
 
+== AoS $arrow.r$ SoA
+
+#align(center + horizon)[
+  #grid(
+    columns: (46%, 50%),
+    column-gutter: 12pt,
+    align: (horizon + center, horizon + left),
+    {
+      let slot = grid(columns: 1, rows: (7pt, 16pt),
+        rect(fill: c-navy, width: 100%, stroke: none),
+        rect(fill: luma(228), width: 100%, stroke: none),
+      )
+      let cells(n, fill) = grid(columns: n, column-gutter: 2pt, ..range(n).map(i => rect(fill: fill, width: 10pt, height: 9pt, stroke: none)))
+      grid(
+        columns: 1,
+        row-gutter: 4pt,
+        grid(columns: 3, column-gutter: 4pt, slot, slot, slot),
+        text(size: 10.5pt, fill: luma(120))[AoS - one 616 B slot per device],
+        v(8pt),
+        cells(9, c-navy),
+        text(size: 10.5pt, fill: c-navy)[SoA - hot values, packed and contiguous],
+        cells(9, luma(215)),
+        text(size: 10.5pt, fill: luma(120))[cold names + options, separated],
+        v(10pt),
+        align(left, text(size: 14pt)[
+          *Before:* a 26-variant enum - every Newton assembly walks
+          every slot: *one cache miss per device*.
+
+          *After:* frontends produce the store directly - the stamp
+          paths never touch the enum.
+        ]),
+      )
+    },
+    [#set text(size: 15pt)
+      #table(
+        columns: 4,
+        align: center,
+        stroke: (bottom: 0.4pt + luma(190)),
+        inset: 8pt,
+        table.header(
+          table.cell(fill: c-navy.lighten(85%), text(weight: "bold")[deck]),
+          table.cell(fill: c-navy.lighten(85%), text(weight: "bold")[AoS]),
+          table.cell(fill: c-navy.lighten(85%), text(weight: "bold")[SoA]),
+          table.cell(fill: c-navy.lighten(85%), text(weight: "bold")[delta]),
+        ),
+        [rd-ladder-1k assembly], [253.1 µs], [71.6 µs], table.cell(fill: c-green.lighten(85%))[*-72%*],
+        [MC n229 assembly], [94.8 µs], [24.3 µs], table.cell(fill: c-green.lighten(85%))[*-74%*],
+        [warm solve (control)], [67.5 µs], [68.4 µs], [unchanged],
+      )
+      #v(8pt)
+      #set text(size: 15pt)
+      #grid(
+        columns: 1,
+        row-gutter: 6pt,
+        align: left,
+        [End-to-end OP: *-57%* - the target was 15%.],
+        [Zero allocations kept, solve untouched as the *control*.],
+        [Full suite + vendor references green.],
+      )],
+  )
+  #v(10pt)
+  #set text(size: 15pt)
+  The hot loop reads only what it needs - shipped in *v0.10.0*.
+]
+
+== Typestate
+
+#align(center + horizon)[
+  #grid(
+    columns: (46%, 50%),
+    column-gutter: 12pt,
+    align: (horizon + center, horizon + left),
+    grid(
+      columns: 1,
+      row-gutter: 6pt,
+      stage-box([`SolverState<SO, Uninitialized>`], [fresh backend, no pattern], c-navy),
+      align(center, text(size: 13pt, fill: luma(140))[with_pattern() $arrow.b$]),
+      stage-box([`SolverState<SO, PatternReady>`], [pattern set - solves allowed], c-navy),
+      align(center, text(size: 13pt, fill: luma(140))[solve(&LinearSystem) $arrow.b$]),
+      stage-box([Solution], [the answer], c-green),
+    ),
+    [
+      #set text(size: 16pt)
+      - Planned as future work - *obsolete on arrival*: the successor
+        already shipped.
+      - `with_pattern` consumes `Uninitialized` and produces
+        `PatternReady` - setup happens *exactly once*.
+      - A solve before the pattern? *Does not compile.*
+      - Zero-sized markers - the safety is *free* at runtime.
+      - `ModelKind` - the capability typestate for models: dispatch
+        skips *provably dead* evaluation.
+    ],
+  )
+  #v(10pt)
+  #set text(size: 15pt)
+  The symbolic-once invariant of the solver - now enforced by the
+  *type system*.
+]
+
 == The elimination structure
 
 #align(center + horizon)[
@@ -1136,8 +1223,6 @@ I2 0 3 DC 1m
 
 = Summary
 
-== The arc
-
 == Coming soon
 
 #align(center + horizon)[
@@ -1152,15 +1237,15 @@ I2 0 3 DC 1m
       - *Benchmarks*: SpliceSolver vs splice-klu vs ngspice vs Xyce -
         the trade-off, *measured*. #text(fill: c-green)[(Xyce is
         already downloading.)]
-      - *Transient analysis*: time steps and integration companion
-        models - the *time conductance* becomes literal.
+      - *Parallel Monte Carlo*: design-space exploration at scale.
     ],
     [
       #set text(size: 16pt)
+      - *Transient analysis*: time steps and integration companion
+        models - the *time conductance* becomes literal.
       - *AC analysis*: the frequency domain.
       - *More compact models*: MOSFETs, BSIM - the nonlinearity
         grows.
-      - *Parallel Monte Carlo*: design-space exploration at scale.
       - *Auto-selector tuning*: learn the thresholds from the
         benchmarks.
     ],
