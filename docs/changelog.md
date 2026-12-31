@@ -2,6 +2,28 @@
 
 All notable changes to Splice will be documented in this file.
 
+## [0.10.5] - 2026-12-31
+
+### Added
+- **Diode high-injection and series resistance (ngspice-validated)** -
+  the diode model resolves/applies `IKF` (forward/recombination high-injection
+  rolloff) and `RS` (series resistance folded via a local Newton solve at the
+  internal junction) across DC, transient and AC. Hand-derived pins and
+  ngspice OP vendor references (`diode_ikf`, `diode_rs`) guard the behavior.
+- **SPICE `.temp` directive** - standalone `.temp <value>` is parsed as a
+  simulation temperature option (same effect as `.options temp=`).
+
+### Fixed
+- **Diode reactive defaults** - unstated `CJO`/`TT` now default to `0.0`
+  (reactive-free), and transient capacitance stamping is skipped when no
+  reactive diode parameters are set.
+- **Case-insensitive SPICE model-name lookup** - model resolution falls back to
+  case-insensitive matching (ngspice compatibility), avoiding silent default
+  fallback for names like `DM` vs `.model dm`.
+- **Parser clarity** - focused tests pin parenthesized `PULSE(...)`/`SIN(...)`
+  acceptance and explicit parse rejection (no silent misparse) for unsupported
+  `EXP(...)`/`PWL(...)`/`SFFM(...)` waveforms and `${...}` value tokens.
+
 ## [0.10.4] - 2026-12-30
 
 ### Added

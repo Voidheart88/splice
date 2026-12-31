@@ -1,7 +1,7 @@
 # Splice Project Status
 
-**Last Updated:** December 30, 2026
-**Version:** 0.10.4
+**Last Updated:** December 31, 2026
+**Version:** 0.10.5
 
 ## Project Overview
 
@@ -26,7 +26,7 @@ high-performance simulation of analog and mixed-signal circuits.
 ### Elements
 - Passive: resistor, capacitor, inductor, coupled inductors
 - Sources: voltage/current sources with DC, step, pulse and sine variants
-- Semiconductors: diode (with breakdown), BJT (Ebers-Moll + Gummel-Poon),
+- Semiconductors: diode (with breakdown, IKF/RS), BJT (Ebers-Moll + Gummel-Poon),
   MOSFET (LEVEL 1-3), JFET
 - Switches (voltage/current controlled), controlled sources (E/G/F/H),
   integrator and summer for control blocks
@@ -35,7 +35,7 @@ high-performance simulation of analog and mixed-signal circuits.
 - Frontends: SPICE netlist, ngspice, KiCad schematic, YAML/JSON
 - SPICE parser is ngspice-compliant on the classic syntax: `+` continuation
   lines, realistic `.include` paths, parenthesized waveforms
-  (`PULSE(...)`/`SIN(...)`/`STEP(...)`), unknown model parameters (warn and
+  (`PULSE(...)`/`SIN(...)`/`STEP(...)`), `.temp`, unknown model parameters (warn and
   continue), leading-dot numbers, `gnd` ground alias, SI-suffixed waveform
   values
 - Vendor-model validation: the 1N4148, BC546B and 2N7000 datasheet models
