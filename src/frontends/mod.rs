@@ -1,4 +1,5 @@
 pub mod frontend_utils;
+pub mod help;
 pub mod kicad;
 pub mod ngspice;
 pub mod serde;

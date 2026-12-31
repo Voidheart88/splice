@@ -4,6 +4,7 @@
 //! body and junction stamps evaluated per Newton iteration, [`reactive`] the
 //! small-signal AC model.
 
+pub mod help;
 pub mod nonlinear;
 pub mod reactive;
 

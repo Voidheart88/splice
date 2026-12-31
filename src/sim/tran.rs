@@ -96,6 +96,21 @@ impl<SO: Solver> TranSimulation<SO> for Simulator<SO> {
     }
 }
 
+const fn timestep_too_small(
+    time: Numeric,
+    timestep: Numeric,
+    max_iter: usize,
+    tol: Numeric,
+) -> SimulatorError {
+    SimulatorError::TimestepTooSmall {
+        phase: "transient analysis",
+        time,
+        timestep,
+        min_timestep: ADAPTIVE_MIN_TIMESTEP,
+        max_iter,
+        tol,
+    }
+}
 /// Advance one timestep, shrinking the step when Newton fails.
 ///
 /// A failed nonlinear solve is much easier on a shorter interval, so the
@@ -120,7 +135,10 @@ fn tran_step_with_retry<SO: Solver>(
                 *step *= TRAN_STEP_SHRINK;
                 info!("tran step failed ({error}) - retrying with dt={step:e}");
             }
-            Err(error) => return Err(error),
+            Err(SimulatorError::NonConvergentMaxIter { max_iter, tol, .. }) => {
+                return Err(timestep_too_small(time + *step, *step, max_iter, tol));
+            }
+            Err(error) => return Err(error.with_phase("transient analysis")),
         }
     }
 }
@@ -156,12 +174,14 @@ impl<SO: Solver> Simulator<SO> {
                 system.truncate(mark);
                 sim.stamp_nonlinear(x, system, &coeffs, x_prev);
             };
-            armijo_solver.solve_with_strategy(
+            let solved = armijo_solver.solve_with_strategy(
                 &mut *self,
                 x_prev.to_vec(),
                 &mut workspace.newton,
                 build,
-            )?
+            );
+            let ctx = format!("t={t} s, dt={timestep} s");
+            solved.map_err(|e| e.with_phase("transient analysis").with_context(ctx))?
         } else {
             // Linear circuit: a single solve of the base system is exact.
             self.solver.solve(&workspace.base)?.to_vec()

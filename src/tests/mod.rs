@@ -11,3 +11,5 @@ pub mod ngspice_compare;
 pub mod regression;
 pub mod runner;
 pub mod vendor_models;
+
+pub mod help_topics;

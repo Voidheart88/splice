@@ -532,15 +532,19 @@ impl From<SimulatorError> for SimError {
     fn from(error: SimulatorError) -> Self {
         use SimulatorError as E;
         match error {
-            E::NonConvergentMaxIter { max_iter, tol } => Self::Convergence {
+            E::NonConvergentMaxIter { max_iter, tol, .. } => Self::Convergence {
                 max_iterations: max_iter,
                 tolerance: tol,
             },
-            E::SolverFailure(solver_error) => Self::Solver(format!("{solver_error}")),
-            E::VoltageSourceNotFound(name) => {
+            E::TimestepTooSmall { max_iter, tol, .. } => Self::Convergence {
+                max_iterations: max_iter,
+                tolerance: tol,
+            },
+            E::SolverFailure { source, .. } => Self::Solver(format!("{source}")),
+            E::VoltageSourceNotFound { name, .. } => {
                 Self::InvalidConfiguration(format!("Voltage source {name} not found"))
             }
-            E::CircuitError(message) => Self::InvalidConfiguration(message),
+            E::CircuitError { message, .. } => Self::InvalidConfiguration(message),
             E::Preparation(error) => Self::InvalidConfiguration(error.to_string()),
         }
     }

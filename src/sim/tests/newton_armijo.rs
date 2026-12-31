@@ -166,7 +166,7 @@ fn test_zero_direction_guard_fails_at_reached_iteration() {
     assert!(
         matches!(
             result,
-            Err(SimulatorError::NonConvergentMaxIter { max_iter: 1, tol }) if tol == 1e-6
+            Err(SimulatorError::NonConvergentMaxIter { max_iter: 1, tol, .. }) if tol == 1e-6
         ),
         "expected the zero-direction guard to fail at iteration 1, got {result:?}"
     );
@@ -230,7 +230,7 @@ fn test_non_improving_direction_fails_the_line_search() {
     assert!(
         matches!(
             result,
-            Err(SimulatorError::NonConvergentMaxIter { max_iter: 3, tol }) if tol == 1e-6
+            Err(SimulatorError::NonConvergentMaxIter { max_iter: 3, tol, .. }) if tol == 1e-6
         ),
         "expected the line search to fail at iteration 3, got {result:?}"
     );

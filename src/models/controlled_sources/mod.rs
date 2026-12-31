@@ -7,6 +7,7 @@
 
 pub mod cccs;
 pub mod ccvs;
+pub mod help;
 pub mod serde;
 pub mod spice;
 pub mod vccs;

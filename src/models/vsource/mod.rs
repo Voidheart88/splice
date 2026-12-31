@@ -7,6 +7,7 @@ pub mod serde;
 pub mod spice;
 
 pub mod constant;
+pub mod help;
 
 use std::sync::Arc;
 

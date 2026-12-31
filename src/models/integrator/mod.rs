@@ -1,5 +1,6 @@
 pub mod reactive;
 
+pub mod help;
 /// The Integrator Module. This module encapsulates everything regarding an integrator block.
 pub mod serde;
 pub mod spice;

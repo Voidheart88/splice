@@ -6,6 +6,7 @@
 
 pub mod serde;
 
+pub mod help;
 pub mod reactive;
 
 use crate::sim::integration::COMPANION_MAX_ORDER;

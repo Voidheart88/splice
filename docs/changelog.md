@@ -2,6 +2,23 @@
 
 All notable changes to Splice will be documented in this file.
 
+## [0.11.0] - 2026-12-31
+
+### Added
+- **Model/command help (`splice models`)** - new CLI subcommand lists supported
+  topics grouped as models, then sources, then commands (`splice models`) and
+  shows colocated per-topic help (`splice models <name>`): syntax, invocation
+  forms/aliases (case-insensitive), parameters/defaults/notes, and examples.
+  Help content lives in per-module `help.rs` files with a central registry and
+  drift-guard tests.
+- **Simulation failure post-mortems** - simulator failures now report a
+  human-readable post-mortem with cause/category, best-effort source, where
+  (analysis/phase, sweep/frequency point, transient time/timestep, iteration/
+  tolerance context), and actionable hints. Covers solver singularity,
+  Newton non-convergence, DC/AC/TRAN point failures, and transient
+  timestep-too-small exhaustion; the same text is surfaced to CLI/MCP/serve
+  error paths.
+
 ## [0.10.5] - 2026-12-31
 
 ### Added

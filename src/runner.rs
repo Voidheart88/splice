@@ -14,6 +14,9 @@ use crate::frontends::Frontend;
 use crate::network::network_loop;
 use crate::prelude::*;
 
+fn render_help_topic(topic: &str) -> Result<String> {
+    crate::help::render_topic(topic).map_err(|message| miette::miette!(message))
+}
 /// Run the Splice CLI.
 ///
 /// # Errors
@@ -24,17 +27,24 @@ pub fn run() -> Result<()> {
     let cli = Cli::parse();
     initialize_logging(cli.verbose)?;
 
-    // The network server loop runs forever and is selected explicitly via
-    // the `serve` subcommand.
-    if cli.command == Some(Command::Serve) {
-        network_loop(cli.solver);
-        return Ok(());
-    }
-
-    // The MCP server reads JSON-RPC from stdin until the client closes it.
-    if cli.command == Some(Command::Mcp) {
-        crate::mcp::mcp_loop()?;
-        return Ok(());
+    match &cli.command {
+        Some(Command::Serve) => {
+            network_loop(cli.solver);
+            return Ok(());
+        }
+        Some(Command::Mcp) => {
+            crate::mcp::mcp_loop()?;
+            return Ok(());
+        }
+        Some(Command::Models { name }) => {
+            let text = match name.as_deref() {
+                Some(topic) => render_help_topic(topic)?,
+                None => crate::help::render_topic_list(),
+            };
+            println!("{text}");
+            return Ok(());
+        }
+        None => {}
     }
 
     info!("Splice - a blazingly fast circuit simulator");

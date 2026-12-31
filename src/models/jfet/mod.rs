@@ -3,6 +3,7 @@
 //! Supports both N-channel (NJF) and P-channel (PJF) devices
 //! using the Shichman-Hodges model.
 
+pub mod help;
 pub mod jfet0;
 pub mod spice;
 #[cfg(test)]

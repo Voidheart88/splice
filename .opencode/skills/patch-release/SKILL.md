@@ -13,6 +13,9 @@ Execute these steps in order before finalizing a patch release on `master`:
    - `docs/notes/README.md`: is every active note still true? Archive landed work.
    - `docs/status.md`: version and feature status current?
    - `scripts/README.md`: any script that no longer runs?
+   - **Stale-item check:** scan `docs/todo.md` (and related status/notes) for
+     items already landed, wrong defaults/limits, outdated "missing/unapplied"
+     claims, and stale version/status text; update or close them with evidence.
 2. Ensure the working tree contains only intended changes and protected files (`scripts/ci.py`, `justfile`) are untouched:
    `git status` and `git diff -- scripts/ci.py justfile`
 3. Run formatting, strict nursery Clippy lints, and the full test suite:

@@ -1,5 +1,6 @@
 pub mod constant;
 
+pub mod help;
 pub mod serde;
 pub mod spice;
 

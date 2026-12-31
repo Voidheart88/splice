@@ -1,7 +1,7 @@
 # Splice Project Status
 
 **Last Updated:** December 31, 2026
-**Version:** 0.10.5
+**Version:** 0.11.0
 
 ## Project Overview
 
@@ -42,6 +42,10 @@ high-performance simulation of analog and mixed-signal circuits.
   load pristine and are compared against committed ngspice references
 - Backends: CSV, SVG plot, HTML (interactive Plotly), raw binary
 - MCP server: `splice mcp` (stdio JSON-RPC) exposing the session as agent tools
+- CLI/model UX: `splice models [name]` lists supported model/source/command
+  topics (case-insensitive aliases) and shows colocated syntax/default/help;
+  simulation failures report a human-readable post-mortem (cause, source,
+  where, hints) in CLI/MCP/serve paths
 
 ### Solvers
 - SpliceSolver (own allocation-free sparse LU, real + complex)

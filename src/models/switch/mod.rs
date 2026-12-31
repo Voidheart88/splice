@@ -8,6 +8,7 @@
 
 pub mod spice;
 
+pub mod help;
 pub mod nonlinear;
 
 use std::collections::HashMap;

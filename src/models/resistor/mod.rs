@@ -1,3 +1,4 @@
+pub mod help;
 /// The Resistor Module. As every module this module encapsulates everything regarding a resistor bundle
 /// This includes parsing from various formats as well as the conductance-behaviour.
 ///

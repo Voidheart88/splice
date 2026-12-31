@@ -334,7 +334,10 @@ fn run_simulation(mut simulation: Simulation, solver: Solvers) -> Result<Sim, Si
         .results
         .into_iter()
         .next()
-        .ok_or_else(|| SimulatorError::CircuitError("simulation returned no results".to_string()))
+        .ok_or_else(|| SimulatorError::CircuitError {
+            phase: "test",
+            message: "simulation returned no results".to_string(),
+        })
 }
 
 // ============================================================================

@@ -127,6 +127,9 @@ provided at evaluation time (the current threading through
 2. **`.tran` UIC (Use Initial Conditions)** - support `uic` on `.tran` to skip the DC OP solve and start from explicit initial conditions (`.ic` / element `ic=` values); unspecified states default to 0. Default (no `uic`) should keep OP-start behavior (now initialized from OP in `src/sim/tran.rs`).
 3. **ngspice expression evaluation** - evaluate `{...}` expressions in `.param` and element values instead of only substituting simple parameters. The ngspice input module (`src/frontends/ngspice.rs`) currently substitutes `{name}`/`${name}` and rejects everything else (e.g. `{1/sqrt(2)}`, `{rv*2}`). Scope: arithmetic operators, parentheses, common math functions (`sqrt`, `sin`, `exp`, `log`, ...), parameter references and SI suffixes; ngspice also supports vectors in control blocks (`.let`, `$&` history references) - decide whether that is in scope. Requires a small expression evaluator (or a dependency) plus tests for precedence, functions and error cases.
 
+4. [x] **Model help text / syntax reference** - DONE 2026-12-31 (v0.11.0): `splice models [name]` lists/shows colocated model/source/command help (grouped models->sources->commands, case-insensitive aliases, variants/invocation forms), with per-module `help.rs` topics, central registry, and drift-guard tests.
+5. [x] **Simulation failure post-mortem** - DONE 2026-12-31 (v0.11.0): simulation failures report human-readable post-mortems (CLI/MCP/serve) with cause/source/where/hints; simulator errors carry phase/context and include DC/AC/TRAN point, Newton non-convergence, and transient timestep-too-small cases (no hot-loop allocs).
+
 ---
 
 ## 🔌 MCP (Model Context Protocol) Integration
@@ -320,15 +323,18 @@ accessors, defaults and serde do not count).
     `xgm=-(gm+go)*sin(TD*omega)` wired into Bjt1 AC (condensed + R-free
     complex path). Hand-derived pin; local ngspice confirms phase shift
     (`TF=1e-6,PTF=30,f=100kHz`: phase delta -0.329 rad, magnitude unchanged).
-    TRAN excess-phase delay not wired (needs ngspice-validated TRAN form).
+  - [x] `PTF` TRAN excess-phase delay - DONE 2026-12-30: ngspice `bjtload.c`
+    Weil `cexbc` runtime state `[cexbc1,cexbc2,deltaPrev]` wired (fixed per
+    device, committed on accepted TRAN step, no hot-loop allocs); ngspice
+    vendor ref `bjt_ptf_tran` exists with measured loose bounds.
   - [x] `EG`/`XTI`/`XTB`/`TNOM` temperature scaling - DONE 2026-12-30:
     ngspice `bjttemp.c` TLEV=0/TLEVC=0 applied to Bjt1 (IS/BF/BR/ISE/ISC +
     junction V/C scaling) via store `apply_temperature()` (DC/AC/TRAN
     consistent). Hand-derived formula pin + local ngspice `.temp 50`
     saturated-operating-point match (`ic/ib`); BC546B no regression.
-  - [ ] GP extensions (remaining): PTF TRAN excess-phase delay,
-    quasisaturation. Parser/resolve/serde surface present; simulator wiring
-    still pending/validated.
+  - [ ] GP extensions (remaining): quasisaturation (full Kull GAMMA/VO/QCO;
+    RCO linear intrinsic series resistance is applied/validated). PTF TRAN
+    excess-phase delay is wired but still has a loose measured bound.
   - [ ] **4-terminal BJT substrate node (`Q` C B E S):** add optional 4th
     substrate terminal (parser + Bjt1/store/builder/stamping/sparsity/serde)
     so CJS/VJS/MJS can attach to a real non-ground substrate (ngspice 3-node
@@ -1020,15 +1026,18 @@ ngspice layer ∩ spice grammar.
 
 - [ ] `{expr}` expressions not evaluated (literal `{name}` substitution
   only; `{rv*2}` hard-errors) - tracked in the Next Steps above.
-- [ ] `.temp` directive ignored while `.options temp=` works.
+- [x] `.temp` directive ignored while `.options temp=` works. - DONE
+  2026-12-31: standalone `.temp <value>` is parsed as `SimulationOption::Temp`.
 - [ ] `.control` command language: only op/tran/ac/dc/option mapped;
   `let/plot/print/meas/set/...` silently ignored (no output
   manipulation).
 - [ ] `.step`, `.measure`, `.four`, `.func`, `.global`, `.if/.else`,
   `.save` accepted silently without effect.
-- [ ] `${name}` substitution is dead code - the `$` inline-comment
-  stripper removes `${name}` before substitution; doc comment claims
-  support, tests only cover `{name}`. Decide: support or delete.
+- [ ] `${name}` substitution (SPICE frontend): no functional `${...}`
+  substitution path is implemented; `${...}` currently fails parse as a value
+  token (explicit, not silent). Decide/implement supported ngspice-compatible
+  substitution semantics with focused tests (ngspice input module has separate
+  `{name}`/`${name}` handling).
 - [x] `.model ... CSW (it=... ih=...)` - DONE (2026-12-26): the catch-all
   `MODEL_PAR_GENERIC` rule accepts `IT`/`IH` (and every other unknown
   parameter), so `CswBundle::resolve_model` can read the

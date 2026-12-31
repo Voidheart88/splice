@@ -132,22 +132,59 @@ use tran::TranSimulation;
 
 #[derive(Debug, Error, Diagnostic)]
 pub enum SimulatorError {
-    #[error("{0}")]
-    SolverFailure(SolverError),
-
-    #[error("The Simulation did not converge after {max_iter} steps (abstol={tol})")]
+    #[error("Simulation failed ({phase}): {source}{context}")]
     #[diagnostic(help(
-        "Try increasing maxiter or abstol (current: {tol}) or check for unstable elements"
+        "Cause: linear solver failure. Source: {source}. Where: {phase}{context}. Hints: check for singular topology (floating nodes, shorted ideal voltage sources, zero-resistance loops) or invalid component values."
     ))]
-    NonConvergentMaxIter { max_iter: usize, tol: Numeric },
+    SolverFailure {
+        phase: &'static str,
+        context: String,
+        #[source]
+        source: SolverError,
+    },
 
-    #[error("Voltage source {0} not found")]
-    #[diagnostic(help("Check the source in your .dc command"))]
-    VoltageSourceNotFound(String),
+    #[error(
+        "Simulation failed ({phase}): Newton did not converge after {max_iter} iterations (abstol={tol}){context}"
+    )]
+    #[diagnostic(help(
+        "Cause: nonlinear Newton iteration did not converge. Where: {phase}{context} (max_iter={max_iter}, abstol={tol}). Hints: increase maxiter/abstol, enable or adjust GMIN/RSHUNT, check model parameters/initial conditions, or simplify source stepping."
+    ))]
+    NonConvergentMaxIter {
+        phase: &'static str,
+        max_iter: usize,
+        tol: Numeric,
+        context: String,
+    },
 
-    #[error("{0}")]
-    #[diagnostic(help("Check your circuit for coupling errors"))]
-    CircuitError(String),
+    #[error(
+        "Simulation failed ({phase}): transient timestep became too small at t={time} s (dt={timestep} s, min_dt={min_timestep} s)"
+    )]
+    #[diagnostic(help(
+        "Cause: transient Newton solve failed and timestep adaptation reached the minimum timestep. Where: {phase} at t={time} s, dt={timestep} s (min_dt={min_timestep} s), max_iter={max_iter}, abstol={tol}. Source: transient integration step (source not isolated). Hints: reduce initial timestep, add initial conditions/parasitics, soften source discontinuities, or relax/check solver settings (maxiter/abstol/GMIN/RSHUNT)."
+    ))]
+    TimestepTooSmall {
+        phase: &'static str,
+        time: Numeric,
+        timestep: Numeric,
+        min_timestep: Numeric,
+        max_iter: usize,
+        tol: Numeric,
+    },
+
+    #[error("Simulation failed ({phase}): voltage source '{name}' not found")]
+    #[diagnostic(help(
+        "Cause: referenced source does not exist. Source: voltage source '{name}'. Where: {phase}. Hints: check the source name in the .dc command and netlist (names are case-sensitive as parsed)."
+    ))]
+    VoltageSourceNotFound { phase: &'static str, name: String },
+
+    #[error("Simulation failed ({phase}): {message}")]
+    #[diagnostic(help(
+        "Cause: invalid circuit/setup. Source: {message}. Where: {phase}. Hints: check circuit connectivity, model references, and command parameters."
+    ))]
+    CircuitError {
+        phase: &'static str,
+        message: String,
+    },
 
     /// Error raised while preparing the parsed simulation.
     #[error(transparent)]
@@ -156,8 +193,111 @@ pub enum SimulatorError {
 }
 
 impl From<SolverError> for SimulatorError {
-    fn from(error: SolverError) -> Self {
-        Self::SolverFailure(error)
+    fn from(source: SolverError) -> Self {
+        Self::SolverFailure {
+            phase: "simulation",
+            context: String::new(),
+            source,
+        }
+    }
+}
+
+impl SimulatorError {
+    /// Build a solver-failure post-mortem.
+    pub const fn solver_failure(phase: &'static str, source: SolverError) -> Self {
+        Self::SolverFailure {
+            phase,
+            context: String::new(),
+            source,
+        }
+    }
+
+    /// Build a non-convergence post-mortem.
+    pub const fn non_convergent(phase: &'static str, max_iter: usize, tol: Numeric) -> Self {
+        Self::NonConvergentMaxIter {
+            phase,
+            max_iter,
+            tol,
+            context: String::new(),
+        }
+    }
+
+    /// Attach/override phase for solver failures.
+    pub fn with_phase(self, phase: &'static str) -> Self {
+        match self {
+            Self::SolverFailure {
+                source, context, ..
+            } => Self::SolverFailure {
+                phase,
+                context,
+                source,
+            },
+            Self::NonConvergentMaxIter {
+                max_iter,
+                tol,
+                context,
+                ..
+            } => Self::NonConvergentMaxIter {
+                phase,
+                max_iter,
+                tol,
+                context,
+            },
+            Self::TimestepTooSmall {
+                time,
+                timestep,
+                min_timestep,
+                max_iter,
+                tol,
+                ..
+            } => Self::TimestepTooSmall {
+                phase,
+                time,
+                timestep,
+                min_timestep,
+                max_iter,
+                tol,
+            },
+            Self::VoltageSourceNotFound { name, .. } => Self::VoltageSourceNotFound { phase, name },
+            Self::CircuitError { message, .. } => Self::CircuitError { phase, message },
+            Self::Preparation(err) => Self::Preparation(err),
+        }
+    }
+
+    /// Add context to an error.
+    pub fn with_context(self, extra: impl Into<String>) -> Self {
+        let extra = extra.into();
+        match self {
+            Self::SolverFailure {
+                phase,
+                context,
+                source,
+            } => Self::SolverFailure {
+                phase,
+                context: append_context(context, &extra),
+                source,
+            },
+            Self::NonConvergentMaxIter {
+                phase,
+                max_iter,
+                tol,
+                context,
+            } => Self::NonConvergentMaxIter {
+                phase,
+                max_iter,
+                tol,
+                context: append_context(context, &extra),
+            },
+            other => other,
+        }
+    }
+}
+
+fn append_context(existing: String, extra: &str) -> String {
+    if existing.is_empty() {
+        extra.to_owned()
+    } else {
+        format!("{existing}; {extra}")
     }
 }
 
@@ -238,7 +378,11 @@ impl<SO: Solver> Simulator<SO> {
     ) -> Result<Vec<(usize, Numeric)>, SimulatorError> {
         if !self.has_nonlinear_elements() {
             let system = self.assemble_dc();
-            let x_vec = self.solver.solve(&system)?.to_vec();
+            let x_vec = self
+                .solver
+                .solve(&system)
+                .map_err(|e| SimulatorError::solver_failure("dc op (linear)", e))?
+                .to_vec();
             return Ok(Self::add_var_name(x_vec));
         }
 
@@ -250,9 +394,10 @@ impl<SO: Solver> Simulator<SO> {
             Err(SimulatorError::NonConvergentMaxIter { .. }) => {
                 // Plain Newton failed: retry along a gmin homotopy.
                 log::info!("operating point did not converge - starting gmin stepping");
-                self.gmin_stepping(&armijo_solver, x)?
+                let stepped = self.gmin_stepping(&armijo_solver, x);
+                stepped.map_err(|e| e.with_phase("dc op (gmin stepping)"))?
             }
-            Err(error) => return Err(error),
+            Err(error) => return Err(error.with_phase("dc op")),
         };
 
         // Profiling builds report the Newton-Raphson statistics of every
@@ -309,8 +454,10 @@ impl<SO: Solver> Simulator<SO> {
 
         if last_good > target {
             return Err(SimulatorError::NonConvergentMaxIter {
+                phase: "dc op (plain newton)",
                 max_iter: self.settings.maxiter,
                 tol: self.settings.abstol,
+                context: String::new(),
             });
         }
         Ok(x)
@@ -915,5 +1062,6 @@ impl<SO: Solver> TryFrom<PreparedSimulation> for Simulator<SO> {
     }
 }
 
+pub mod help;
 #[cfg(test)]
 pub mod tests;

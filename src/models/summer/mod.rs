@@ -1,5 +1,6 @@
 pub mod constant;
 
+pub mod help;
 /// The Summer Module. This module encapsulates everything regarding a summing block.
 pub mod serde;
 pub mod spice;

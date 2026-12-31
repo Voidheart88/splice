@@ -12,6 +12,7 @@
 //! Ib  = IS/BF·(e^(v_be/NF·VT) - 1) + ISE·(e^(v_be/NE·VT) - 1) + (b-c terms)
 //! ```
 
+pub mod help;
 pub mod nonlinear;
 pub mod reactive;
 use super::super::*;

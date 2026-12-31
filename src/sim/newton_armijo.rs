@@ -395,8 +395,10 @@ impl NewtonArmijo {
         Self::update_profile(&stats, total_time, final_residual, false);
 
         Err(SimulatorError::NonConvergentMaxIter {
+            phase: "newton solve",
             max_iter: simulator.settings.maxiter,
             tol: simulator.settings.abstol,
+            context: String::new(),
         })
     }
 
@@ -743,8 +745,10 @@ impl NewtonArmijo {
             ControlFlow::Break(Ok(std::mem::take(x)))
         } else {
             ControlFlow::Break(Err(SimulatorError::NonConvergentMaxIter {
+                phase: "newton solve",
                 max_iter: iterations,
                 tol: abstol,
+                context: String::new(),
             }))
         }
     }

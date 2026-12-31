@@ -41,12 +41,17 @@ pub struct Cli {
 }
 
 /// Optional subcommands
-#[derive(Subcommand, Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Subcommand, Debug, Clone, PartialEq, Eq)]
 pub enum Command {
     /// Run the network simulation server (listens on `SPLICE_NETWORK_ADDR`)
     Serve,
     /// Run the Model Context Protocol server over stdio
     Mcp,
+    /// List or show help for supported models and commands
+    Models {
+        /// Topic name or alias (case-insensitive). Omit to list all topics.
+        name: Option<String>,
+    },
 }
 
 /// Errors raised while interpreting CLI arguments.

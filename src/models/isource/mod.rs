@@ -1,3 +1,4 @@
+pub mod help;
 /// The Isource Module. As every module this module encapsulates everything regarding this bundle
 /// This includes parsing from various formats as well as the conductance-behaviour.
 ///

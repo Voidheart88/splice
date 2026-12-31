@@ -1,4 +1,5 @@
 //! BJT Gummel-Poon model with full NPN/PNP support.
+pub mod help;
 pub mod nonlinear;
 pub mod reactive;
 use std::sync::Arc;

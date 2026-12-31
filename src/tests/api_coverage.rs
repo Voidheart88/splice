@@ -1471,8 +1471,10 @@ fn test_simulate_output_nodes_handling() {
 fn test_simulate_error_conversion() {
     // Given: a non-convergence error with iteration details
     let err = SimError::from(sim::SimulatorError::NonConvergentMaxIter {
+        phase: "test",
         max_iter: 100,
         tol: 1e-3,
+        context: String::new(),
     });
     // Then: mapped to Convergence preserving the details
     match err {
@@ -1487,19 +1489,27 @@ fn test_simulate_error_conversion() {
     }
 
     // Given: a solver backend error
-    let err = SimError::from(sim::SimulatorError::SolverFailure(
-        solver::SolverError::MatrixNonInvertible,
-    ));
+    let err = SimError::from(sim::SimulatorError::SolverFailure {
+        phase: "test",
+        context: String::new(),
+        source: solver::SolverError::MatrixNonInvertible,
+    });
     // Then: mapped to Solver
     assert!(matches!(err, SimError::Solver(_)));
 
     // Given: a missing voltage source
-    let err = SimError::from(sim::SimulatorError::VoltageSourceNotFound("V1".into()));
+    let err = SimError::from(sim::SimulatorError::VoltageSourceNotFound {
+        phase: "test",
+        name: "V1".into(),
+    });
     // Then: mapped to InvalidConfiguration
     assert!(matches!(err, SimError::InvalidConfiguration(_)));
 
     // Given: a generic circuit error
-    let err = SimError::from(sim::SimulatorError::CircuitError("bad".into()));
+    let err = SimError::from(sim::SimulatorError::CircuitError {
+        phase: "test",
+        message: "bad".into(),
+    });
     // Then: mapped to InvalidConfiguration
     assert!(matches!(err, SimError::InvalidConfiguration(_)));
 }

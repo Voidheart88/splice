@@ -22,6 +22,18 @@ struct SweepSources {
     second_family: Option<usize>,
 }
 
+fn missing_dc_source(name: &str) -> SimulatorError {
+    SimulatorError::VoltageSourceNotFound {
+        phase: "dc sweep",
+        name: name.to_string(),
+    }
+}
+fn sweep_point_context(value1: Numeric, value2: Option<Numeric>) -> String {
+    value2.map_or_else(
+        || format!("dc sweep point: source={value1}"),
+        |v2| format!("dc sweep point: source1={value1}, source2={v2}"),
+    )
+}
 /// Generates the values of one sweep: `start, start+step, ... <= stop`.
 fn sweep_values(start: Numeric, stop: Numeric, step: Numeric) -> Vec<Numeric> {
     let steps = ((stop - start) / step).floor() as usize;
@@ -84,7 +96,9 @@ impl<SO: Solver> Simulator<SO> {
             .iter()
             .map(|&(value1, value2)| {
                 self.apply_sweep_point(sources, (value1, value2));
-                let solution = self.find_op_with_guess(warm.take())?;
+                let solved = self.find_op_with_guess(warm.take());
+                let ctx = sweep_point_context(value1, value2);
+                let solution = solved.map_err(|e| e.with_phase("dc sweep").with_context(ctx))?;
                 warm = Some(solution.iter().map(|&(_, value)| value).collect());
                 Ok(solution)
             })
@@ -101,11 +115,12 @@ impl<SO: Solver> DcSimulation<SO> for Simulator<SO> {
         vstep: &Numeric,
         optional: &Option<(Arc<str>, Numeric, Numeric, Numeric)>,
     ) -> Result<Sim, SimulatorError> {
-        let first_family = self
-            .store
-            .vsources
-            .index_of_name(srcnam)
-            .ok_or_else(|| SimulatorError::VoltageSourceNotFound(srcnam.to_string()))?;
+        let first_family = self.store.vsources.index_of_name(srcnam).ok_or_else(|| {
+            SimulatorError::VoltageSourceNotFound {
+                phase: "dc sweep",
+                name: srcnam.to_string(),
+            }
+        })?;
         // The restore reads come from the store - the sweep-written copy the
         // stamp path and the initial guess read.
         let voltage_0 = self.store.vsources.value(first_family);
@@ -115,7 +130,8 @@ impl<SO: Solver> DcSimulation<SO> for Simulator<SO> {
             .map(|(name, ..)| -> Result<usize, SimulatorError> {
                 let vsrc = &self.store.vsources;
                 let idx = vsrc.index_of_name(name);
-                idx.ok_or_else(|| SimulatorError::VoltageSourceNotFound(name.to_string()))
+                let err = missing_dc_source(name.as_ref());
+                idx.ok_or(err)
             })
             .transpose()?;
         let sources = SweepSources {

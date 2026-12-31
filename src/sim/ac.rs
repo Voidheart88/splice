@@ -33,7 +33,9 @@ impl<SO: Solver> AcSimulation<SO> for Simulator<SO> {
         info!("Find operating point");
 
         // Run DC operating point analysis first
-        let op_result = self.find_op()?;
+        let op_result = self
+            .find_op()
+            .map_err(|e| e.with_phase("ac analysis (dc operating point)"))?;
 
         // Extract operating point voltages
         let op_voltages = extract_op_voltages_from_op_result(&op_result, &self.vars)?;
@@ -81,7 +83,10 @@ impl<SO: Solver> Simulator<SO> {
             .into_iter()
             .map(|freq| {
                 self.stamp_ac_reactive(freq, &mut system);
-                let x_new = self.solver.solve_cplx(&system)?.to_vec();
+                let solved = self.solver.solve_cplx(&system);
+                let solved = solved.map_err(|e| SimulatorError::solver_failure("ac analysis", e));
+                let ctx = format!("frequency={freq} Hz");
+                let x_new = solved.map_err(|e| e.with_context(ctx))?.to_vec();
                 system.truncate(base);
                 Ok((freq, Self::add_complex_var_name(x_new)))
             })
