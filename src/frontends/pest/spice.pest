@@ -84,6 +84,7 @@ ELEMENT = {
   | ELE_CCCS
   | ELE_CCVS
   | ELE_XINSTANCE
+  | ELE_TEMPSOURCE
 }
 
 // -------------------------------------------------------------------------------------------------
@@ -237,7 +238,7 @@ ELE_RESISTOR  = {
     ~ ELEMENT_NAME ~ WHITE_SPACE+ 
     ~ NODE ~ WHITE_SPACE+ 
     ~ NODE ~ WHITE_SPACE+ 
-    ~ VALUE ~ WHITE_SPACE*
+    ~ VALUE ~ (WHITE_SPACE+ ~ PARAM_ASSIGNMENT)* ~ WHITE_SPACE*
 }
 ELE_CAPACITOR = {
     ^"c" 
@@ -324,8 +325,16 @@ ELE_CSWITCH = {
     ~ ELEMENT_NAME ~ (WHITE_SPACE+ ~ ELEMENT_NAME)? ~ WHITE_SPACE*
 }
 
+ELE_TEMPSOURCE = {
+    ^"ts"
+    ~ ELEMENT_NAME ~ WHITE_SPACE+
+    ~ NODE ~ WHITE_SPACE+
+    ~ NODE ~ WHITE_SPACE+
+    ~ VALUE ~ WHITE_SPACE*
+}
+
 // -------------------------------------------------------------------------------------------------
-// Gain element – special case of a dependent voltage source
+// Gain element - special case of a dependent voltage source
 // -------------------------------------------------------------------------------------------------
 ELE_GAIN = {
     ^"a" 
@@ -524,6 +533,7 @@ MODEL_PARAM = {
 // use e.g. `XTB`, `XCJC`, switch models `IT`/`IH`).
 MODEL_PAR_GENERIC = { PARAM_NAME ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
 PARAM_NAME = { (ASCII_ALPHANUMERIC | "_")+ }
+PARAM_ASSIGNMENT = { PARAM_NAME ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ (VALUE | NODE) }
 MODEL_PAR_IS = { ^"is" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
 MODEL_PAR_N = { ^"n" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }
 MODEL_PAR_BV = { ^"bv" ~ WHITE_SPACE* ~ "=" ~ WHITE_SPACE* ~ VALUE }

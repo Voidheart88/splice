@@ -22,6 +22,11 @@ pub(super) trait NoiseSimulation<SO: Solver> {
 
 impl<SO: Solver> NoiseSimulation<SO> for Simulator<SO> {
     fn run_noise(&mut self, spec: &NoiseSpec) -> Result<Sim, SimulatorError> {
+        if self.has_active_thermal() {
+            log::warn!(
+                "thermal network is active; electro-thermal coupling is ignored for AC/noise analysis"
+            );
+        }
         log::info!("Run noise analysis");
         let op_result = self
             .find_op()

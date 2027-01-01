@@ -23,6 +23,38 @@ impl ProcessSpiceElement for CapacitorBundle {
         let node1 = parser.parse_node("capacitor", name, "node1")?;
         let value = parser.parse_value("capacitor", name, "value")?;
 
+        let n0_is_kelvin = var_map
+            .get(node0)
+            .and_then(|&i| variables.get(i))
+            .is_some_and(|v| v.unit() == Unit::Kelvin);
+        let n1_is_kelvin = var_map
+            .get(node1)
+            .and_then(|&i| variables.get(i))
+            .is_some_and(|v| v.unit() == Unit::Kelvin);
+        let n0_is_volt = var_map
+            .get(node0)
+            .and_then(|&i| variables.get(i))
+            .is_some_and(|v| v.unit() == Unit::Volt);
+        let n1_is_volt = var_map
+            .get(node1)
+            .and_then(|&i| variables.get(i))
+            .is_some_and(|v| v.unit() == Unit::Volt);
+        if (n0_is_kelvin && n1_is_volt) || (n0_is_volt && n1_is_kelvin) {
+            return Err(FrontendError::ParseError(format!(
+                "capacitor {name}: mixed electrical/thermal nodes"
+            )));
+        }
+        let is_thermal = n0_is_kelvin || n1_is_kelvin;
+        if is_thermal {
+            let cap = crate::models::ThermalCapacitorBundle::new(
+                Arc::from(name),
+                crate::frontends::get_variable_checked(node0, Unit::Kelvin, variables, var_map)?,
+                crate::frontends::get_variable_checked(node1, Unit::Kelvin, variables, var_map)?,
+                value,
+            );
+            return Ok(Element::ThermalCapacitor(cap));
+        }
+
         // Create the capacitor element
         let cap = Self::new(
             Arc::from(name),

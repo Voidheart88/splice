@@ -325,6 +325,8 @@ pub struct Simulator<SO: Solver> {
     pair_scratch: std::cell::RefCell<Vec<(usize, Numeric)>>,
     /// Parameter sweep specs (`.step`).
     steps: Vec<crate::sim::commands::StepSpec>,
+    /// Initial conditions (node name, value).
+    initial_conditions: Vec<(std::sync::Arc<str>, Numeric)>,
 }
 
 #[derive(Debug)]
@@ -514,7 +516,23 @@ impl<SO: Solver> Simulator<SO> {
         }
     }
 
+    fn validate_initial_conditions(&self) -> Result<(), SimulatorError> {
+        let unknown = self
+            .initial_conditions
+            .iter()
+            .find(|(name, _)| !self.vars.iter().any(|v| v.name().as_ref() == name.as_ref()));
+        if let Some((name, _)) = unknown {
+            let message = format!("unknown ic node '{name}'");
+            return Err(SimulatorError::CircuitError {
+                phase: "simulation",
+                message,
+            });
+        }
+        Ok(())
+    }
+
     fn execute_command(&mut self, comm: &SimulationCommand) -> Result<Sim, SimulatorError> {
+        self.validate_initial_conditions()?;
         let res = match comm {
             SimulationCommand::Op => self.run_op()?,
             SimulationCommand::Tran(tstep, tstop) => self.run_tran(tstep, tstop)?,
@@ -529,6 +547,12 @@ impl<SO: Solver> Simulator<SO> {
 
     const fn has_nonlinear_elements(&self) -> bool {
         self.store.has_nonlinear()
+    }
+
+    pub(crate) fn has_active_thermal(&self) -> bool {
+        self.vars
+            .iter()
+            .any(|v| v.unit() == crate::models::Unit::Kelvin)
     }
 
     /// Pair each solution entry with its variable index.
@@ -662,6 +686,7 @@ impl<SO: Solver> Simulator<SO> {
         self.store.vsource_sins.constant_triplets(&mut triplets);
         self.store.vsource_steps.constant_triplets(&mut triplets);
         self.store.vsource_pulses.constant_triplets(&mut triplets);
+        self.store.vsource_pwls.constant_triplets(&mut triplets);
         self.store.gains.constant_triplets(&mut triplets);
         self.store.summers.constant_triplets(&mut triplets);
         self.store.vcvss.constant_triplets(&mut triplets);
@@ -708,6 +733,7 @@ impl<SO: Solver> Simulator<SO> {
         self.store
             .vsource_pulses
             .time_variant_pairs(None, &mut pairs);
+        self.store.vsource_pwls.time_variant_pairs(None, &mut pairs);
         self.store.isource_sins.time_variant_pairs(None, &mut pairs);
         self.store
             .isource_steps
@@ -715,6 +741,8 @@ impl<SO: Solver> Simulator<SO> {
         self.store
             .isource_pulses
             .time_variant_pairs(None, &mut pairs);
+
+        self.store.isource_pwls.time_variant_pairs(None, &mut pairs);
         system.stamp_b_entries(&pairs);
         drop(pairs);
         // The reactive families stamp their DC companion from the store.
@@ -809,6 +837,11 @@ impl<SO: Solver> Simulator<SO> {
         self.store
             .csws
             .nonlinear_stamps(x_vec, &mut triplets, &mut pairs);
+        // Thermal-coupled resistors (electro-thermal, full Jacobian).
+        let tnom = self.settings.temp;
+        self.store
+            .thermal_resistors
+            .nonlinear_stamps(x_vec, tnom, &mut triplets, &mut pairs);
         system.stamp_a_entries(&triplets);
         system.stamp_b_entries(&pairs);
         drop(triplets);
@@ -839,6 +872,9 @@ impl<SO: Solver> Simulator<SO> {
             .vsource_pulses
             .time_variant_pairs(Some(time), &mut pairs);
         self.store
+            .vsource_pwls
+            .time_variant_pairs(Some(time), &mut pairs);
+        self.store
             .isource_sins
             .time_variant_pairs(Some(time), &mut pairs);
         self.store
@@ -846,6 +882,10 @@ impl<SO: Solver> Simulator<SO> {
             .time_variant_pairs(Some(time), &mut pairs);
         self.store
             .isource_pulses
+            .time_variant_pairs(Some(time), &mut pairs);
+
+        self.store
+            .isource_pwls
             .time_variant_pairs(Some(time), &mut pairs);
         system.stamp_b_entries(&pairs);
         drop(pairs);
@@ -1009,6 +1049,25 @@ impl<SO: Solver> Simulator<SO> {
         self.store.vsources.guess_contribution(&mut acc);
         self.store.diodes.guess_contribution(&mut acc);
         self.store.bjt0s.guess_contribution(&mut acc);
+        // Thermal nodes are absolute Kelvin; zero is a bad initial guess.
+        let tnom = self.settings.temp;
+        self.vars.iter().for_each(|v| {
+            if v.unit() == crate::models::Unit::Kelvin {
+                acc[v.idx()] = tnom;
+            }
+        });
+        self.initial_conditions.iter().for_each(|(name, value)| {
+            let Some(v) = self
+                .vars
+                .iter()
+                .find(|v| v.name().as_ref() == name.as_ref())
+            else {
+                return;
+            };
+            if let Some(slot) = acc.get_mut(v.idx()) {
+                *slot = *value;
+            }
+        });
 
         acc
     }
@@ -1193,6 +1252,7 @@ impl<SO: Solver> TryFrom<PreparedSimulation> for Simulator<SO> {
             models,
             mut store,
             steps,
+            initial_conditions,
             ..
         } = sim.into_inner();
 
@@ -1235,6 +1295,7 @@ impl<SO: Solver> TryFrom<PreparedSimulation> for Simulator<SO> {
             triplet_scratch: std::cell::RefCell::new(Vec::new()),
             pair_scratch: std::cell::RefCell::new(Vec::new()),
             steps,
+            initial_conditions,
         })
     }
 }

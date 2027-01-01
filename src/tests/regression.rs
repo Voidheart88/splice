@@ -700,6 +700,40 @@ C1 2 0 0.000001
     assert!(v2.is_finite(), "BDF result should be finite");
 }
 
+/// [Regression] Floating (two non-ground node) capacitor TRAN keeps steady-state DC solution
+///
+/// **Given** a DC circuit where C1 connects two non-ground nodes (node 2 to node 3)
+/// **When** transient simulation runs (BE) from the DC operating point
+/// **Then** node voltages remain at the hand-derived DC steady state
+///
+/// **Characterization**
+/// - Locks the BE capacitor companion-history stamp sign for the two-non-ground-node case
+///   (I = G_eq*v - i_hist => b[n0]+=i_hist, b[n1]-=i_hist). Grounded-cap tests do not cover this.
+///
+/// Tags: [regression,tran,capacitor]
+#[test]
+fn test_tran_floating_two_node_capacitor_keeps_dc_steady_state() {
+    // Given: DC steady state, capacitor floats between two non-ground nodes (2-3)
+    let netlist = r#"
+V1 1 0 DC 5
+R1 1 2 1k
+C1 2 3 1u
+R2 3 0 1k
+.tran 0.1m 10m
+"#;
+
+    let sim = create_simulation_from_spice(netlist).expect("parse");
+    let sim = PreparedSimulation::try_from(sim).expect("prepare");
+    let mut simulator: Simulator<FaerSolver> = Simulator::try_from(sim).expect("conversion");
+    let results = simulator.run().expect("simulate");
+
+    // Then: OP is V2=5V, V3=0V (open capacitor) and TRAN stays there.
+    let v2 = get_tran_final_voltage(&results, "2").expect("node 2 should exist");
+    let v3 = get_tran_final_voltage(&results, "3").expect("node 3 should exist");
+    assert!((v2 - 5.0).abs() < 1e-3, "V(2) should stay at 5V, got {v2}");
+    assert!(v3.abs() < 1e-3, "V(3) should stay at 0V, got {v3}");
+}
+
 // ============================================================================
 // HIGH: AC Analysis Issues
 // ============================================================================

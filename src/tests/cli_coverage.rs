@@ -520,6 +520,7 @@ fn test_all_solver_variants() {
 fn test_all_frontend_variants() {
     // Verify all frontend variants exist and can be matched
     let frontends = [
+        Frontends::Splice,
         Frontends::Spice,
         Frontends::Ngspice,
         Frontends::Yaml,
@@ -529,6 +530,9 @@ fn test_all_frontend_variants() {
     ];
 
     frontends.iter().for_each(|frontend| match frontend {
+        Frontends::Splice => {
+            // Splice arm
+        }
         Frontends::Spice => {
             // Spice arm
         }

@@ -15,4 +15,6 @@ pub mod vendor_models;
 pub mod help_topics;
 
 pub mod noise;
+pub mod splice_frontend;
 pub mod step;
+pub mod thermal;

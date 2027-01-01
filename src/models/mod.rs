@@ -127,6 +127,7 @@ pub mod inductor;
 pub mod integrator;
 pub mod isource;
 pub mod isource_pulse;
+pub mod isource_pwl;
 pub mod isource_sine;
 pub mod isource_step;
 pub mod jfet;
@@ -139,11 +140,15 @@ mod store;
 pub use store::{Elements, NodeRef};
 pub mod summer;
 pub mod switch;
+pub mod temp_source;
 pub mod terminal_utils;
+pub mod thermal_capacitor;
+pub mod thermal_resistor;
 pub mod triples;
 pub mod variable_utils;
 pub mod vsource;
 pub mod vsource_pulse;
+pub mod vsource_pwl;
 pub mod vsource_sine;
 pub mod vsource_step;
 
@@ -168,6 +173,7 @@ pub use self::inductor::InductorBundle;
 pub use self::integrator::IntegratorBundle;
 pub use self::isource::ISourceBundle;
 pub use self::isource_pulse::ISourcePulseBundle;
+pub use self::isource_pwl::ISourcePwlBundle;
 pub use self::isource_sine::ISourceSinBundle;
 pub use self::isource_step::ISourceStepBundle;
 pub use self::jfet::Jfet0Bundle;
@@ -177,9 +183,13 @@ pub use self::pairs::Pairs;
 pub use self::resistor::ResistorBundle;
 pub use self::summer::SummerBundle;
 pub use self::switch::{CswBundle, SwBundle};
+pub use self::temp_source::TempSourceBundle;
+pub use self::thermal_capacitor::ThermalCapacitorBundle;
+pub use self::thermal_resistor::ThermalResistorBundle;
 pub use self::triples::Triples;
 pub use self::vsource::VSourceBundle;
 pub use self::vsource_pulse::VSourcePulseBundle;
+pub use self::vsource_pwl::VSourcePwlBundle;
 pub use self::vsource_sine::VSourceSinBundle;
 pub use self::vsource_step::VSourceStepBundle;
 
@@ -188,6 +198,7 @@ pub use self::vsource_step::VSourceStepBundle;
 pub enum Unit {
     None,
     Volt,
+    Kelvin,
     Ampere,
 }
 
@@ -196,6 +207,7 @@ impl Display for Unit {
         match self {
             Self::Volt => write!(f, "V"),
             Self::Ampere => write!(f, "A"),
+            Self::Kelvin => write!(f, "K"),
             Self::None => write!(f, " "),
         }
     }
@@ -279,13 +291,18 @@ pub enum Element {
     VSourceSin(VSourceSinBundle),
     VSourceStep(VSourceStepBundle),
     VSourcePulse(VSourcePulseBundle),
+    VSourcePwl(VSourcePwlBundle),
     ISource(ISourceBundle),
     ISourcePulse(ISourcePulseBundle),
+    ISourcePwl(ISourcePwlBundle),
     ISourceSin(ISourceSinBundle),
     ISourceStep(ISourceStepBundle),
     Gain(GainBundle),
     Integrator(IntegratorBundle),
     Summer(SummerBundle),
+    TempSource(TempSourceBundle),
+    ThermalResistor(ThermalResistorBundle),
+    ThermalCapacitor(ThermalCapacitorBundle),
     VCVS(VCVSBundle),
     VCCS(VCCSBundle),
     CCCS(CCCSBundle),
@@ -313,7 +330,9 @@ impl Element {
             | Self::VCVS(_)
             | Self::VCCS(_)
             | Self::CCCS(_)
-            | Self::CCVS(_) => ModelKind::Linear,
+            | Self::CCVS(_)
+            | Self::TempSource(_)
+            | Self::ThermalResistor(_) => ModelKind::Linear,
             // Stamps that change with frequency or time step.
             Self::Capacitor(_)
             | Self::Inductor(_)
@@ -322,9 +341,12 @@ impl Element {
             | Self::VSourceSin(_)
             | Self::VSourceStep(_)
             | Self::VSourcePulse(_)
+            | Self::VSourcePwl(_)
             | Self::ISourceSin(_)
             | Self::ISourceStep(_)
-            | Self::ISourcePulse(_) => ModelKind::LinearReactive,
+            | Self::ISourcePulse(_)
+            | Self::ISourcePwl(_)
+            | Self::ThermalCapacitor(_) => ModelKind::LinearReactive,
             // Stamps that depend on the solution.
             Self::Sw(_) | Self::Csw(_) => ModelKind::Nonlinear,
             // Solution-dependent and frequency-dependent (junction capacitance).
@@ -437,9 +459,10 @@ impl Element {
             ele => ele.name();
             all [
                 Capacitor, Inductor, CoupledInductors, Resistor, Diode, Mos0, Bjt0,
-                Bjt1, Jfet0, Sw, Csw, VSource, VSourceSin, VSourceStep, VSourcePulse,
-                ISource, ISourcePulse, ISourceSin, ISourceStep, Gain, Integrator,
+                Bjt1, Jfet0, Sw, Csw, VSource, VSourceSin, VSourceStep, VSourcePulse, VSourcePwl,
+                ISource, ISourcePulse, ISourcePwl, ISourceSin, ISourceStep, Gain, Integrator,
                 Summer, VCVS, VCCS, CCCS, CCVS,
+                TempSource, ThermalResistor, ThermalCapacitor,
             ]
         )
     }

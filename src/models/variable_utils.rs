@@ -33,6 +33,9 @@ pub struct VariableBuilder {
     next_index: usize,
 }
 
+fn domain_conflict_msg(name: &str, existing: super::Unit, requested: super::Unit) -> String {
+    format!("node '{name}' domain conflict: existing {existing:?}, requested {requested:?}")
+}
 impl VariableBuilder {
     /// Create a new variable builder with existing state
     pub const fn with_index(next_index: usize) -> Self {
@@ -54,20 +57,39 @@ impl VariableBuilder {
         var_map: &mut HashMap<Arc<str>, usize>,
         variables: &mut Vec<Variable>,
     ) -> Option<Variable> {
+        self.get_or_create_checked(name, unit, var_map, variables)
+            .expect("node domain conflict")
+    }
+
+    /// Get or create a node variable with domain/unit checking.
+    ///
+    /// Returns `None` for the SPICE ground node "0". Returns an error when an
+    /// existing node is reused with a conflicting unit (e.g. electrical vs
+    /// thermal).
+    pub fn get_or_create_checked(
+        &mut self,
+        name: &str,
+        unit: Unit,
+        var_map: &mut HashMap<Arc<str>, usize>,
+        variables: &mut Vec<Variable>,
+    ) -> Result<Option<Variable>, String> {
         if name == "0" {
-            return None;
+            return Ok(None);
         }
         let name_arc: Arc<str> = name.into();
         if let Some(&idx) = var_map.get(&name_arc) {
-            Some(variables[idx].clone())
-        } else {
-            let idx = self.next_index;
-            let var = Variable::new(name_arc.clone(), unit, idx);
-            var_map.insert(name_arc, idx);
-            self.next_index += 1;
-            variables.push(var.clone());
-            Some(var)
+            let existing = variables[idx].clone();
+            if existing.unit() != unit {
+                return Err(domain_conflict_msg(name, existing.unit(), unit));
+            }
+            return Ok(Some(existing));
         }
+        let idx = self.next_index;
+        let var = Variable::new(name_arc.clone(), unit, idx);
+        var_map.insert(name_arc, idx);
+        self.next_index += 1;
+        variables.push(var.clone());
+        Ok(Some(var))
     }
 
     /// Create a branch variable for MNA (used by voltage sources, controlled sources).

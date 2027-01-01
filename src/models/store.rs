@@ -138,6 +138,7 @@ const fn branch_index(branch: NodeRef) -> usize {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum PatternFamily {
     Resistor,
+    ThermalResistor,
     Diode,
     Capacitor,
     Inductor,
@@ -151,6 +152,7 @@ enum PatternFamily {
     VSourceSin,
     VSourceStep,
     VSourcePulse,
+    VSourcePwl,
     Vccs,
     Cccs,
     Vcvs,
@@ -248,6 +250,108 @@ pub struct ResistorFamily {
     pub(crate) names: Vec<Arc<str>>,
 }
 
+/// Thermal-coupled resistor: electrical R(Tj) + dissipated power injected into thermal node.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ThermalResistorFamily {
+    pub(crate) nodes: Vec<[NodeRef; 2]>,
+    pub(crate) thermal: Vec<NodeRef>,
+    pub(crate) r0: Vec<Numeric>,
+    pub(crate) tc1: Vec<Numeric>,
+    pub(crate) tc2: Vec<Numeric>,
+    pub(crate) names: Vec<Arc<str>>,
+}
+
+impl ThermalResistorFamily {
+    fn push(&mut self, element: &crate::models::ResistorBundle) {
+        self.nodes.push([
+            element.node0_idx().map(node_ref),
+            element.node1_idx().map(node_ref),
+        ]);
+        self.thermal.push(element.thermal_node_idx().map(node_ref));
+        self.r0.push(element.value());
+        self.tc1.push(element.tc1());
+        self.tc2.push(element.tc2());
+        self.names.push(element.name());
+    }
+
+    pub(crate) fn nonlinear_stamps(
+        &self,
+        x_vec: &[Numeric],
+        tnom: Numeric,
+        triplets: &mut Vec<(usize, usize, Numeric)>,
+        pairs: &mut Vec<(usize, Numeric)>,
+    ) {
+        self.nodes.iter().enumerate().for_each(|(i, &nodes)| {
+            self.stamp_one(i, nodes, x_vec, tnom, triplets, pairs);
+        });
+    }
+
+    fn stamp_one(
+        &self,
+        i: usize,
+        nodes: [NodeRef; 2],
+        x_vec: &[Numeric],
+        tnom: Numeric,
+        triplets: &mut Vec<(usize, usize, Numeric)>,
+        pairs: &mut Vec<(usize, Numeric)>,
+    ) {
+        let n0 = nodes[0].map(|n| n.get() as usize - 1);
+        let n1 = nodes[1].map(|n| n.get() as usize - 1);
+        let tj_idx = self.thermal[i].map(|n| n.get() as usize - 1);
+        let r0 = self.r0[i];
+        let tc1 = self.tc1[i];
+        let tc2 = self.tc2[i];
+        let v0 = n0.map_or(0.0, |idx| x_vec[idx]);
+        let v1 = n1.map_or(0.0, |idx| x_vec[idx]);
+        let v = v0 - v1;
+        let tj_raw = tj_idx.map_or(tnom, |idx| x_vec[idx]);
+        let tj = tj_raw.clamp(1.0, 1.0e9);
+        let dt = tj - tnom;
+        let factor_raw = tc2.mul_add(dt * dt, tc1.mul_add(dt, 1.0));
+        let factor = factor_raw.max(1e-3);
+        let r = (r0 * factor).max(1e-9);
+        let g = 1.0 / r;
+        stamp_two_node_conductance(n0, n1, g, triplets);
+        let Some(tidx) = tj_idx else {
+            return;
+        };
+        let p = v * v * g;
+        let drdt = r0 * (2.0 * tc2).mul_add(dt, tc1);
+        let dpdt = -(v * v) / (r * r) * drdt;
+        let dpdv = 2.0 * v * g;
+        pairs.push((tidx, dpdt.mul_add(-tj, dpdv.mul_add(-v, p))));
+        triplets.push((tidx, tidx, -dpdt));
+        n0.inspect(|&a| triplets.push((tidx, a, -dpdv)));
+        n1.inspect(|&b| triplets.push((tidx, b, dpdv)));
+        let didt = -v / (r * r) * drdt;
+        if let Some(a) = n0 {
+            triplets.push((a, tidx, didt));
+            pairs.push((a, didt * tj));
+        }
+        if let Some(b) = n1 {
+            triplets.push((b, tidx, -didt));
+            pairs.push((b, -didt * tj));
+        }
+    }
+}
+
+fn stamp_two_node_conductance(
+    n0: Option<usize>,
+    n1: Option<usize>,
+    g: Numeric,
+    triplets: &mut Vec<(usize, usize, Numeric)>,
+) {
+    match (n0, n1) {
+        (Some(a), Some(b)) => {
+            triplets.push((a, a, g));
+            triplets.push((b, b, g));
+            triplets.push((a, b, -g));
+            triplets.push((b, a, -g));
+        }
+        (Some(a), None) | (None, Some(a)) => triplets.push((a, a, g)),
+        (None, None) => {}
+    }
+}
 impl ResistorFamily {
     /// Appends one resistor from its bundle.
     fn push(&mut self, element: &crate::models::ResistorBundle) {
@@ -1188,6 +1292,16 @@ pub struct VSourcePulseFamily {
     ac_values: Vec<Option<Numeric>>,
 }
 
+/// The PWL voltage source family.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct VSourcePwlFamily {
+    branch: Vec<NodeRef>,
+    nodes: Vec<[NodeRef; 2]>,
+    points: Vec<Vec<(Numeric, Numeric)>>,
+    pub(crate) names: Vec<Arc<str>>,
+    ac_values: Vec<Option<Numeric>>,
+}
+
 impl VSourceSinFamily {
     /// Appends one source from its bundle.
     fn push(&mut self, element: &crate::models::VSourceSinBundle) {
@@ -1323,6 +1437,50 @@ impl VSourceStepFamily {
     }
 }
 
+impl VSourcePwlFamily {
+    fn push(&mut self, element: &crate::models::VSourcePwlBundle) {
+        self.branch.push(Some(node_ref(element.branch_idx())));
+        self.nodes.push([
+            element.node0_idx().map(node_ref),
+            element.node1_idx().map(node_ref),
+        ]);
+        self.points.push(element.points().to_vec());
+        self.names.push(element.name());
+        self.ac_values.push(None);
+    }
+
+    pub(crate) fn constant_triplets(&self, out: &mut Vec<(usize, usize, Numeric)>) {
+        self.branch
+            .iter()
+            .zip(&self.nodes)
+            .for_each(|(&branch, &nodes)| {
+                let b = branch_index(branch);
+                let [n0, n1] = nodes.map(|node| node.map(|n| n.get() as usize - 1));
+                out.extend_from_slice(vsource_branch_triples(b, n0, n1).as_slice());
+            });
+    }
+
+    pub(crate) fn time_variant_pairs(
+        &self,
+        time: Option<&Numeric>,
+        out: &mut Vec<(usize, Numeric)>,
+    ) {
+        self.branch
+            .iter()
+            .zip(&self.points)
+            .for_each(|(&branch, points)| {
+                let value = crate::models::vsource_pwl::reactive::pwl_value(points, time);
+                out.push((branch_index(branch), value));
+            });
+    }
+
+    #[rustfmt::skip]
+    pub(crate) fn ac_pairs(&self, out: &mut Vec<(usize, ComplexNumeric)>) {
+        self.branch.iter().zip(&self.ac_values).filter_map(|(&branch, &ac_value)| ac_value.map(|ac| (branch, ac))).for_each(|(branch, ac)| {
+            out.push((branch_index(branch), ComplexNumeric::new(ac, Numeric::zero())));
+        });
+    }
+}
 impl VSourcePulseFamily {
     /// Appends one source from its bundle.
     fn push(&mut self, element: &crate::models::VSourcePulseBundle) {
@@ -1639,6 +1797,14 @@ pub struct ISourcePulseFamily {
     pub(crate) names: Vec<Arc<str>>,
 }
 
+/// The PWL current source family.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ISourcePwlFamily {
+    nodes: Vec<[NodeRef; 2]>,
+    points: Vec<Vec<(Numeric, Numeric)>>,
+    pub(crate) names: Vec<Arc<str>>,
+}
+
 impl ISourceSinFamily {
     /// Appends one source from its bundle.
     fn push(&mut self, element: &crate::models::ISourceSinBundle) {
@@ -1724,6 +1890,32 @@ impl ISourceStepFamily {
                 let value = step_current_value(initial_value, final_value, delay_time, time);
                 let pairs = isource_pairs([node0, node1], value);
                 out.extend_from_slice(pairs.as_slice());
+            });
+    }
+}
+
+impl ISourcePwlFamily {
+    fn push(&mut self, element: &crate::models::ISourcePwlBundle) {
+        self.nodes.push([
+            element.node0_idx().map(node_ref),
+            element.node1_idx().map(node_ref),
+        ]);
+        self.points.push(element.points().to_vec());
+        self.names.push(element.name());
+    }
+
+    pub(crate) fn time_variant_pairs(
+        &self,
+        time: Option<&Numeric>,
+        out: &mut Vec<(usize, Numeric)>,
+    ) {
+        self.nodes
+            .iter()
+            .zip(&self.points)
+            .for_each(|(&nodes, points)| {
+                let [node0, node1] = nodes.map(|node| node.map(|n| n.get() as usize - 1));
+                let value = crate::models::isource_pwl::reactive::pwl_value(points, time);
+                out.extend_from_slice(isource_pairs([node0, node1], value).as_slice());
             });
     }
 }
@@ -2479,6 +2671,26 @@ fn push_terminal_pairs(out: &mut Vec<(usize, usize)>, terminals: &[Option<usize>
 /// The two-node symmetric conductance pattern (resistor/capacitor/inductor/
 /// diode): the four ordered pairs when both nodes connect, the lone diagonal
 /// for a grounded node.
+fn push_thermal_resistor_pattern(
+    out: &mut Vec<(usize, usize)>,
+    n0: Option<usize>,
+    n1: Option<usize>,
+    t: Option<usize>,
+) {
+    push_two_node(out, n0, n1);
+    let Some(ti) = t else {
+        return;
+    };
+    if let Some(a) = n0 {
+        out.push((a, ti));
+        out.push((ti, a));
+    }
+    if let Some(b) = n1 {
+        out.push((b, ti));
+        out.push((ti, b));
+    }
+    out.push((ti, ti));
+}
 fn push_two_node(out: &mut Vec<(usize, usize)>, n0: Option<usize>, n1: Option<usize>) {
     match (n0, n1) {
         (Some(a), Some(c)) => {
@@ -2885,6 +3097,7 @@ impl Elements {
         push_complex_triplets(out, &real);
         real.clear();
         self.vsource_pulses.constant_triplets(&mut real);
+        self.vsource_pwls.constant_triplets(&mut real);
         push_complex_triplets(out, &real);
         real.clear();
         self.gains.constant_triplets(&mut real);
@@ -2930,6 +3143,7 @@ impl Elements {
         self.vsource_sins.ac_pairs(out);
         self.vsource_steps.ac_pairs(out);
         self.vsource_pulses.ac_pairs(out);
+        self.vsource_pwls.ac_pairs(out);
         self.isource_sins.ac_pairs(out);
     }
 
@@ -3027,6 +3241,8 @@ impl Elements {
 pub struct Elements {
     /// The resistor family.
     pub(crate) resistors: ResistorFamily,
+    /// Thermal-coupled resistor family.
+    pub(crate) thermal_resistors: ThermalResistorFamily,
     /// The diode family.
     pub(crate) diodes: DiodeFamily,
     /// The MOSFET family.
@@ -3047,6 +3263,7 @@ pub struct Elements {
     pub(crate) vsource_steps: VSourceStepFamily,
     /// The pulse voltage source family.
     pub(crate) vsource_pulses: VSourcePulseFamily,
+    pub(crate) vsource_pwls: VSourcePwlFamily,
     /// The voltage source family (the sweep-mutated value lives here).
     pub(crate) vsources: VSourceFamily,
     /// The current source family.
@@ -3057,6 +3274,7 @@ pub struct Elements {
     pub(crate) isource_steps: ISourceStepFamily,
     /// The pulse current source family.
     pub(crate) isource_pulses: ISourcePulseFamily,
+    pub(crate) isource_pwls: ISourcePwlFamily,
     /// The gain block family.
     pub(crate) gains: GainFamily,
     /// The summer block family.
@@ -3107,10 +3325,12 @@ impl Elements {
         ("vsource_sins", ModelKind::LinearReactive),
         ("vsource_steps", ModelKind::LinearReactive),
         ("vsource_pulses", ModelKind::LinearReactive),
+        ("vsource_pwls", ModelKind::LinearReactive),
         ("isources", ModelKind::Linear),
         ("isource_sins", ModelKind::LinearReactive),
         ("isource_steps", ModelKind::LinearReactive),
         ("isource_pulses", ModelKind::LinearReactive),
+        ("isource_pwls", ModelKind::LinearReactive),
         ("gains", ModelKind::Linear),
         ("summers", ModelKind::Linear),
         ("vcvss", ModelKind::Linear),
@@ -3173,11 +3393,13 @@ impl Elements {
             .chain(self.vsource_sins.names.iter())
             .chain(self.vsource_steps.names.iter())
             .chain(self.vsource_pulses.names.iter())
+            .chain(self.vsource_pwls.names.iter())
             .chain(self.vsources.names.iter())
             .chain(self.isources.names.iter())
             .chain(self.isource_sins.names.iter())
             .chain(self.isource_steps.names.iter())
             .chain(self.isource_pulses.names.iter())
+            .chain(self.isource_pwls.names.iter())
             .chain(self.gains.names.iter())
             .chain(self.summers.names.iter())
             .chain(self.vcvss.names.iter())
@@ -3228,11 +3450,13 @@ impl Elements {
             + self.vsource_sins.nodes.len()
             + self.vsource_steps.nodes.len()
             + self.vsource_pulses.nodes.len()
+            + self.vsource_pwls.nodes.len()
             + self.vsources.nodes.len()
             + self.isources.nodes.len()
             + self.isource_sins.nodes.len()
             + self.isource_steps.nodes.len()
             + self.isource_pulses.nodes.len()
+            + self.isource_pwls.nodes.len()
             + self.gains.nodes.len()
             + self.summers.output.len()
             + self.vcvss.nodes.len()
@@ -3251,8 +3475,7 @@ impl Elements {
     }
 
     /// Whether any solution-dependent (nonlinear) family holds a device -
-    /// the store-side twin of the `Element::is_nonlinear` walk: the seven
-    /// nonlinear families are diode, mos0, bjt0, bjt1, jfet0, sw and csw.
+    /// the store-side twin of the `Element::is_nonlinear` walk.
     pub(crate) const fn has_nonlinear(&self) -> bool {
         !self.diodes.nodes.is_empty()
             || !self.mosfets.nodes.is_empty()
@@ -3261,6 +3484,7 @@ impl Elements {
             || !self.jfets.nodes.is_empty()
             || !self.sws.nodes.is_empty()
             || !self.csws.nodes.is_empty()
+            || !self.thermal_resistors.nodes.is_empty()
     }
 
     /// Pushes every family's sparsity-pattern positions into `out`.
@@ -3286,6 +3510,11 @@ impl Elements {
             PatternFamily::Resistor => {
                 let [n0, n1] = self.resistors.nodes[i].map(node_index);
                 push_two_node(out, n0, n1);
+            }
+            PatternFamily::ThermalResistor => {
+                let [n0, n1] = self.thermal_resistors.nodes[i].map(node_index);
+                let t = self.thermal_resistors.thermal[i].map(|n| n.get() as usize - 1);
+                push_thermal_resistor_pattern(out, n0, n1, t);
             }
             PatternFamily::Diode => {
                 let [a, c] = self.diodes.nodes[i].map(node_index);
@@ -3346,6 +3575,11 @@ impl Elements {
             PatternFamily::VSourcePulse => {
                 let branch_idx = branch_index(self.vsource_pulses.branch[i]);
                 let [n0, n1] = self.vsource_pulses.nodes[i].map(node_index);
+                push_vsource_branch(out, branch_idx, n0, n1);
+            }
+            PatternFamily::VSourcePwl => {
+                let branch_idx = branch_index(self.vsource_pwls.branch[i]);
+                let [n0, n1] = self.vsource_pwls.nodes[i].map(node_index);
                 push_vsource_branch(out, branch_idx, n0, n1);
             }
             PatternFamily::Vccs => {
@@ -3507,7 +3741,11 @@ impl Elements {
             self.deck.push(slot);
         }
         if let Element::Resistor(resistor) = element {
-            self.resistors.push(resistor);
+            if resistor.is_thermal() {
+                self.thermal_resistors.push(resistor);
+            } else {
+                self.resistors.push(resistor);
+            }
         }
         if let Element::Diode(diode) = element {
             self.diodes.push(diode);
@@ -3539,6 +3777,9 @@ impl Elements {
         if let Element::VSourcePulse(source) = element {
             self.vsource_pulses.push(source);
         }
+        if let Element::VSourcePwl(source) = element {
+            self.vsource_pwls.push(source);
+        }
         if let Element::VSource(source) = element {
             self.vsources.push(source);
         }
@@ -3553,6 +3794,9 @@ impl Elements {
         }
         if let Element::ISourcePulse(source) = element {
             self.isource_pulses.push(source);
+        }
+        if let Element::ISourcePwl(source) = element {
+            self.isource_pwls.push(source);
         }
         if let Element::Gain(block) = element {
             self.gains.push(block);
@@ -3584,6 +3828,35 @@ impl Elements {
         if let Element::Integrator(integrator) = element {
             self.integrators.push(integrator);
         }
+        if let Element::ThermalResistor(r) = element {
+            let r2 = crate::models::ResistorBundle::new(
+                r.name(),
+                r.node0().cloned(),
+                r.node1().cloned(),
+                r.value(),
+            );
+            self.resistors.push(&r2);
+        }
+        if let Element::ThermalCapacitor(c) = element {
+            let c2 = crate::models::CapacitorBundle::new(
+                c.name(),
+                c.node0().cloned(),
+                c.node1().cloned(),
+                c.value(),
+            );
+            self.capacitors.push(&c2);
+        }
+        if let Element::TempSource(ts) = element {
+            let v = crate::models::VSourceBundle::new(
+                ts.name(),
+                ts.branch().clone(),
+                ts.node0().cloned(),
+                ts.node1().cloned(),
+                ts.value(),
+                None,
+            );
+            self.vsources.push(&v);
+        }
     }
 
     /// The `(family, index)` deck slot an element will occupy, or `None` for
@@ -3592,9 +3865,18 @@ impl Elements {
     /// the index is the element's position within its family array.
     const fn pattern_slot(&self, element: &Element) -> Option<(PatternFamily, usize)> {
         match element {
+            Element::Resistor(r) if r.is_thermal() => Some((
+                PatternFamily::ThermalResistor,
+                self.thermal_resistors.nodes.len(),
+            )),
             Element::Resistor(_) => Some((PatternFamily::Resistor, self.resistors.nodes.len())),
+            Element::ThermalResistor(_) => {
+                Some((PatternFamily::Resistor, self.resistors.nodes.len()))
+            }
             Element::Diode(_) => Some((PatternFamily::Diode, self.diodes.nodes.len())),
-            Element::Capacitor(_) => Some((PatternFamily::Capacitor, self.capacitors.nodes.len())),
+            Element::Capacitor(_) | Element::ThermalCapacitor(_) => {
+                Some((PatternFamily::Capacitor, self.capacitors.nodes.len()))
+            }
             Element::Inductor(_) => Some((PatternFamily::Inductor, self.inductors.nodes.len())),
             Element::Jfet0(_) => Some((PatternFamily::Jfet, self.jfets.nodes.len())),
             Element::Mos0(_) => Some((PatternFamily::Mos, self.mosfets.nodes.len())),
@@ -3602,7 +3884,9 @@ impl Elements {
             Element::Bjt1(_) => Some((PatternFamily::Bjt1, self.bjt1s.nodes.len())),
             Element::Sw(_) => Some((PatternFamily::Sw, self.sws.nodes.len())),
             Element::Csw(_) => Some((PatternFamily::Csw, self.csws.nodes.len())),
-            Element::VSource(_) => Some((PatternFamily::VSource, self.vsources.nodes.len())),
+            Element::VSource(_) | Element::TempSource(_) => {
+                Some((PatternFamily::VSource, self.vsources.nodes.len()))
+            }
             Element::VSourceSin(_) => {
                 Some((PatternFamily::VSourceSin, self.vsource_sins.nodes.len()))
             }
@@ -3611,6 +3895,9 @@ impl Elements {
             }
             Element::VSourcePulse(_) => {
                 Some((PatternFamily::VSourcePulse, self.vsource_pulses.nodes.len()))
+            }
+            crate::models::Element::VSourcePwl(_) => {
+                Some((PatternFamily::VSourcePwl, self.vsource_pwls.nodes.len()))
             }
             Element::VCCS(_) => Some((PatternFamily::Vccs, self.vccss.nodes.len())),
             Element::CCCS(_) => Some((PatternFamily::Cccs, self.cccss.nodes.len())),
@@ -3627,7 +3914,8 @@ impl Elements {
             Element::ISource(_)
             | Element::ISourceSin(_)
             | Element::ISourceStep(_)
-            | Element::ISourcePulse(_) => None,
+            | Element::ISourcePulse(_)
+            | Element::ISourcePwl(_) => None,
         }
     }
 }

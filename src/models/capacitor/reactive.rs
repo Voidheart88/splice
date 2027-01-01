@@ -51,8 +51,9 @@ pub fn capacitor_pairs(
 ) -> Pairs<Numeric, 2> {
     let i_hist = coeffs.capacitor_history_current(value, voltage_history, previous_current);
 
+    // MNA: I = G_eq*v - i_hist flows n0->n1, so b[n0] += i_hist, b[n1] -= i_hist.
     match nodes {
-        [Some(idx0), Some(idx1)] => Pairs::new(&[(idx0, -i_hist), (idx1, i_hist)]),
+        [Some(idx0), Some(idx1)] => Pairs::new(&[(idx0, i_hist), (idx1, -i_hist)]),
         [Some(idx0), None] => Pairs::new(&[(idx0, i_hist)]),
         [None, Some(idx1)] => Pairs::new(&[(idx1, -i_hist)]),
         [None, None] => Pairs::new(&[]),

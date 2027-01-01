@@ -47,7 +47,19 @@ impl<SO: Solver> TranSimulation<SO> for Simulator<SO> {
         info!("Run transient analysis");
 
         // Get initial operating point
-        let x_op: Vec<Numeric> = self.find_op()?.iter().map(|op| op.1).collect();
+        let mut x_op: Vec<Numeric> = self.find_op()?.iter().map(|op| op.1).collect();
+        // ICs provide explicit initial node voltages (UIC-like when present).
+        // Note: inductor/branch-current IC syntax+semantics not supported yet.
+        self.initial_conditions.iter().for_each(|(name, value)| {
+            let idx = self
+                .vars
+                .iter()
+                .find(|v| v.name().as_ref() == name.as_ref())
+                .map(|v| v.idx());
+            if let Some(slot) = idx.and_then(|i| x_op.get_mut(i)) {
+                *slot = *value;
+            }
+        });
 
         // The requested timestep is the initial step. A very small tstep
         // signals adaptive mode: the step may then grow (or shrink) from the
@@ -75,11 +87,12 @@ impl<SO: Solver> TranSimulation<SO> for Simulator<SO> {
 
         let mut time = Numeric::zero();
         loop {
-            if time >= tstop_val {
+            let remaining = tstop_val - time;
+            if remaining <= Numeric::zero() || remaining < ADAPTIVE_MIN_TIMESTEP {
                 break;
             }
             // Never step past the stop time.
-            let mut step = timestep.min(tstop_val - time);
+            let mut step = timestep.min(remaining);
 
             // A failed Newton at this step is retried with a shorter step.
             let x_current = tran_step_with_retry(self, &x_prev, time, &mut step, &mut workspace)?;

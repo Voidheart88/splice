@@ -29,6 +29,11 @@ pub(super) trait AcSimulation<SO: Solver> {
 
 impl<SO: Solver> AcSimulation<SO> for Simulator<SO> {
     fn run_ac(&mut self, sweep: &AcSweep) -> Result<Sim, SimulatorError> {
+        if self.has_active_thermal() {
+            log::warn!(
+                "thermal network is active; electro-thermal coupling is ignored for AC/noise analysis"
+            );
+        }
         info!("Run ac analysis");
         info!("Find operating point");
 

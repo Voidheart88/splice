@@ -18,21 +18,13 @@ pub struct ResistorBundle {
     node0: Option<Variable>,
     node1: Option<Variable>,
     value: Numeric,
+    thermal_node: Option<Variable>,
+    tc1: Numeric,
+    tc2: Numeric,
 }
 
 impl ResistorBundle {
     /// Creates a new `ResistorBundle` object.
-    ///
-    /// # Arguments
-    ///
-    /// * `name` - The name of the resistor bundle.
-    /// * `node0` - The name of the first node.
-    /// * `node1` - The name of the second node.
-    /// * `value` - The value of the resistor.
-    ///
-    /// # Returns
-    ///
-    /// A new `ResistorBundle` object.
     pub const fn new(
         name: Arc<str>,
         node0: Option<Variable>,
@@ -44,6 +36,30 @@ impl ResistorBundle {
             node0,
             node1,
             value,
+            thermal_node: None,
+            tc1: 0.0,
+            tc2: 0.0,
+        }
+    }
+
+    /// Creates a thermal-coupled resistor.
+    pub const fn new_thermal(
+        name: Arc<str>,
+        node0: Option<Variable>,
+        node1: Option<Variable>,
+        value: Numeric,
+        thermal_node: Option<Variable>,
+        tc1: Numeric,
+        tc2: Numeric,
+    ) -> Self {
+        Self {
+            name,
+            node0,
+            node1,
+            value,
+            thermal_node,
+            tc1,
+            tc2,
         }
     }
 
@@ -70,6 +86,19 @@ impl ResistorBundle {
     /// Returns the value of the resistor.
     pub const fn value(&self) -> Numeric {
         self.value
+    }
+
+    pub fn thermal_node_idx(&self) -> Option<usize> {
+        self.thermal_node.as_ref().map(|v| v.idx())
+    }
+    pub const fn tc1(&self) -> Numeric {
+        self.tc1
+    }
+    pub const fn tc2(&self) -> Numeric {
+        self.tc2
+    }
+    pub const fn is_thermal(&self) -> bool {
+        self.thermal_node.is_some()
     }
 }
 

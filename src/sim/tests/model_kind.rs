@@ -166,11 +166,13 @@ fn test_store_model_kind_table() {
     };
 
     // Every family is classified, one entry per capability variant.
-    assert_eq!(Elements::MODEL_KINDS.len(), 26);
+    assert_eq!(Elements::MODEL_KINDS.len(), 28);
     assert_eq!(kind_of("resistors"), Some(ModelKind::Linear));
     assert_eq!(kind_of("capacitors"), Some(ModelKind::LinearReactive));
     assert_eq!(kind_of("bjt1s"), Some(ModelKind::NonlinearReactive));
     assert_eq!(kind_of("diodes"), Some(ModelKind::NonlinearReactive));
+    assert_eq!(kind_of("vsource_pwls"), Some(ModelKind::LinearReactive));
+    assert_eq!(kind_of("isource_pwls"), Some(ModelKind::LinearReactive));
 
     // The table agrees with the live dispatch (no drift).
     assert_eq!(

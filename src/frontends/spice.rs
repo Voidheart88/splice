@@ -1134,6 +1134,59 @@ impl SpiceFrontend {
             .map_or_else(|| format!("{inst_name}_{node}"), |conn| (*conn).to_string())
     }
 
+    fn parse_tempsource_element(
+        element: pest::iterators::Pair<Rule>,
+        state: &mut SpiceState,
+    ) -> Result<Element, FrontendError> {
+        let ele = element.as_str();
+        let offset = element.as_span().start();
+        let mut inner = element.into_inner();
+        let name_pair = inner
+            .next()
+            .ok_or_else(|| FrontendError::ParseError("missing temp source name".into()))?;
+        let name_end = name_pair.as_span().end() - offset;
+        let name = ele[0..name_end].to_string();
+        let n0 = inner
+            .next()
+            .ok_or_else(|| FrontendError::ParseError("missing temp source node+".into()))?
+            .as_str()
+            .to_string();
+        let n1 = inner
+            .next()
+            .ok_or_else(|| FrontendError::ParseError("missing temp source node-".into()))?
+            .as_str()
+            .to_string();
+        let v = inner
+            .next()
+            .ok_or_else(|| FrontendError::ParseError("missing temp source value".into()))?
+            .as_str()
+            .to_string();
+        let value = crate::models::spice_utils::parse_spice_value(&v)
+            .ok_or_else(|| FrontendError::ParseError(format!("invalid temp source value {v}")))?;
+        let name_arc: Arc<str> = Arc::from(name.as_str());
+        let idx = state.variables.len();
+        let branch = crate::models::variable_utils::VariableBuilder::with_index(idx).create_branch(
+            &name,
+            crate::models::Unit::Ampere,
+            &mut state.var_map,
+            &mut state.variables,
+        );
+        let node0 = crate::frontends::get_variable_checked(
+            &n0,
+            crate::models::Unit::Kelvin,
+            &mut state.variables,
+            &mut state.var_map,
+        )?;
+        let node1 = crate::frontends::get_variable_checked(
+            &n1,
+            crate::models::Unit::Kelvin,
+            &mut state.variables,
+            &mut state.var_map,
+        )?;
+        Ok(Element::TempSource(crate::models::TempSourceBundle::new(
+            name_arc, branch, node0, node1, value,
+        )))
+    }
     fn process_element(
         &self,
         element: Pair<Rule>,
@@ -1169,6 +1222,7 @@ impl SpiceFrontend {
             Rule::ELE_ISOURCE_SIN => {
                 ISourceSinBundle::process(element, &mut state.variables, &mut state.var_map)?
             }
+            Rule::ELE_TEMPSOURCE => Self::parse_tempsource_element(element, state)?,
             Rule::ELE_RESISTOR => {
                 ResistorBundle::process(element, &mut state.variables, &mut state.var_map)?
             }

@@ -5,6 +5,7 @@ pub mod ngspice;
 pub mod serde;
 pub mod spice;
 pub mod spice_parser_helpers;
+pub mod splice;
 
 pub use frontend_utils::validate_unique_elements;
 
@@ -25,14 +26,17 @@ use crate::models::*;
 use crate::sim::commands::SimulationCommand;
 use crate::sim::options::SimulationOption;
 use crate::solver::Solvers;
+use crate::spot::Numeric;
 pub use kicad::KicadFrontend;
 pub use ngspice::NgspiceFrontend;
 pub use serde::SerdeFrontend;
 pub use spice::SpiceFrontend;
+pub use splice::SpliceFrontend;
 
 /// Supported frontends for CLI selection.
 #[derive(Copy, Clone, ValueEnum, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Frontends {
+    Splice,
     Spice,
     Ngspice,
     Yaml,
@@ -172,9 +176,10 @@ impl SelectFrontend {
                 serde::SerdeFormat::Json,
             )?)),
             "kicad_sch" => Ok(Box::new(KicadFrontend::try_new_from_path(pth)?)),
-            "cir" => Ok(Box::new(SpiceFrontend::new(pth))),
+            "cir" => Ok(Box::new(SpliceFrontend::new(pth))),
             "lib" => Ok(Box::new(SpiceFrontend::new(pth))),
             "sp" | "net" => Ok(Box::new(NgspiceFrontend::new(pth))),
+            "spl" | "splice" => Ok(Box::new(SpliceFrontend::new(pth))),
             _ => Err(FrontendError::FrontendNotFound),
         }
     }
@@ -193,6 +198,8 @@ pub struct Simulation {
     pub models: HashMap<String, ModelParams>,
     /// Parameter sweep specifications (`.step`).
     pub steps: Vec<crate::sim::commands::StepSpec>,
+    /// Initial conditions (`.ic` / top-level `ic {}`): (node name, value).
+    pub initial_conditions: Vec<(Arc<str>, Numeric)>,
 }
 
 impl Simulation {
@@ -216,6 +223,7 @@ impl Simulation {
             subcircuits,
             models,
             steps: Vec::new(),
+            initial_conditions: Vec::new(),
         }
     }
 
@@ -223,6 +231,13 @@ impl Simulation {
     #[must_use]
     pub fn with_steps(mut self, steps: Vec<crate::sim::commands::StepSpec>) -> Self {
         self.steps = steps;
+        self
+    }
+
+    /// Attach initial conditions.
+    #[must_use]
+    pub fn with_initial_conditions(mut self, initial_conditions: Vec<(Arc<str>, Numeric)>) -> Self {
+        self.initial_conditions = initial_conditions;
         self
     }
 }
@@ -285,6 +300,7 @@ impl TryFrom<&Cli> for Box<dyn Frontend> {
         log::info!("Read schematic");
 
         let frontend: Self = match cli.frontend {
+            Frontends::Splice => Box::new(SpliceFrontend::new(path.clone())),
             Frontends::Spice => Box::new(SpiceFrontend::new(path.clone())),
             Frontends::Ngspice => Box::new(NgspiceFrontend::new(path.clone())),
             Frontends::Yaml => Box::new(SerdeFrontend::try_new_from_path(
@@ -339,6 +355,37 @@ pub fn get_variable(
         inp
     };
     VariableBuilder::with_index(variables.len()).get_or_create(node, unit, var_map, variables)
+}
+
+/// Like `get_variable` but errors on electrical/thermal domain mismatch.
+pub fn get_variable_checked(
+    inp: &str,
+    unit: Unit,
+    variables: &mut Vec<Variable>,
+    var_map: &mut HashMap<Arc<str>, usize>,
+) -> Result<Option<Variable>, FrontendError> {
+    let node = if inp.eq_ignore_ascii_case("gnd") {
+        "0"
+    } else {
+        inp
+    };
+    if node == "0" {
+        return Ok(None);
+    }
+    if let Some(&idx) = var_map.get(node) {
+        let existing = variables[idx].unit();
+        let conflict = matches!(
+            (existing, unit),
+            (Unit::Volt, Unit::Kelvin) | (Unit::Kelvin, Unit::Volt)
+        );
+        if conflict {
+            return Err(FrontendError::ParseError(format!(
+                "node '{node}' used as both electrical and thermal domain"
+            )));
+        }
+        return Ok(Some(variables[idx].clone()));
+    }
+    Ok(VariableBuilder::with_index(variables.len()).get_or_create(node, unit, var_map, variables))
 }
 
 /// Public function to create a Simulation from SPICE code for benchmarking

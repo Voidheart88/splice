@@ -418,6 +418,7 @@ fn unit_to_string(unit: Unit) -> String {
     match unit {
         Unit::Volt => "V".to_string(),
         Unit::Ampere => "A".to_string(),
+        Unit::Kelvin => "K".to_string(),
         Unit::None => "".to_string(),
     }
 }
