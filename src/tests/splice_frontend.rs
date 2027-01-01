@@ -1014,3 +1014,228 @@ sim op
     let msg = format!("{err}");
     assert!(msg.contains("unknown ic node"), "{msg}");
 }
+
+#[test]
+fn splice_frontend_jfet_model_and_instance_override_lowers() {
+    let net = r#"
+model JN njf { beta: 1e-3, vto: -2.0 }
+Vd(d,0){5}
+Vg(g,0){0}
+J1(d,g,0){ model: JN, vto: -1.5 }
+sim op
+"#;
+    let sim = SpliceFrontend::parse(net).expect("parse");
+    let res = SimulationResults::try_from(sim).expect("sim");
+    let Sim::Op(_) = &res.results[0] else {
+        panic!("expected op")
+    };
+}
+
+#[test]
+fn splice_frontend_bjt_model_and_instance_override_lowers() {
+    let net = r#"
+model QN npn { is: 1e-14, bf: 100 }
+Vcc(c,0){5}
+R1(c,b){100k}
+Q1(c,b,0){ model: QN, bf: 200 }
+sim op
+"#;
+    let sim = SpliceFrontend::parse(net).expect("parse");
+    let res = SimulationResults::try_from(sim).expect("sim");
+    let Sim::Op(_) = &res.results[0] else {
+        panic!("expected op")
+    };
+}
+
+#[test]
+fn splice_frontend_rejects_unknown_named_port() {
+    let net = "R1(x: in, n: 0) { 1k }\n";
+    let err = SpliceFrontend::parse(net).unwrap_err();
+    let msg = format!("{err}");
+    assert!(msg.contains("unknown port"), "{msg}");
+}
+
+#[test]
+fn splice_frontend_rejects_missing_required_port() {
+    let net = "R1(in) { 1k }\n";
+    let err = SpliceFrontend::parse(net).unwrap_err();
+    let msg = format!("{err}");
+    assert!(msg.contains("missing port"), "{msg}");
+}
+
+#[test]
+fn splice_frontend_rejects_too_many_ports() {
+    let net = "R1(a,b,c) { 1k }\n";
+    let err = SpliceFrontend::parse(net).unwrap_err();
+    let msg = format!("{err}");
+    assert!(
+        msg.contains("too many ports") || msg.contains("keyword-only"),
+        "{msg}"
+    );
+}
+
+#[test]
+fn splice_frontend_rejects_duplicate_port_binding() {
+    let net = "R1(in, p: in) { 1k }\n";
+    let err = SpliceFrontend::parse(net).unwrap_err();
+    let msg = format!("{err}");
+    assert!(msg.contains("duplicate port"), "{msg}");
+}
+
+#[test]
+fn splice_frontend_rejects_unknown_bjt_param() {
+    let net = r#"
+Vcc(c,0){5}
+R1(c,b){100k}
+Q1(c,b,0){ foo: 1 }
+sim op
+"#;
+    let err = SpliceFrontend::parse(net).unwrap_err();
+    let msg = format!("{err}");
+    assert!(msg.contains("unknown BJT parameter"), "{msg}");
+}
+
+#[test]
+fn splice_frontend_rejects_unknown_diode_param() {
+    let net = r#"
+V1(in,0){1}
+D1(in,0){ foo: 1 }
+sim op
+"#;
+    let err = SpliceFrontend::parse(net).unwrap_err();
+    let msg = format!("{err}");
+    assert!(msg.contains("unknown diode parameter"), "{msg}");
+}
+
+#[test]
+fn splice_frontend_rejects_unknown_mos_param() {
+    let net = r#"
+Vd(d,0){1}
+Vg(g,0){1}
+M1(d,g,0,0){ foo: 1 }
+sim op
+"#;
+    let err = SpliceFrontend::parse(net).unwrap_err();
+    let msg = format!("{err}");
+    assert!(msg.contains("unknown MOSFET parameter"), "{msg}");
+}
+
+#[test]
+fn splice_frontend_rejects_unknown_jfet_param() {
+    let net = r#"
+Vd(d,0){1}
+Vg(g,0){0}
+J1(d,g,0){ foo: 1 }
+sim op
+"#;
+    let err = SpliceFrontend::parse(net).unwrap_err();
+    let msg = format!("{err}");
+    assert!(msg.contains("unknown JFET parameter"), "{msg}");
+}
+
+#[test]
+fn splice_frontend_diode_instance_overrides_tnom() {
+    let net = r#"
+model D0 diode { is: 1e-14, n: 1.0 }
+V1(in,0){1}
+D1(in,0){ model: D0, tnom: 310 }
+sim op
+"#;
+    let sim = SpliceFrontend::parse(net).expect("parse");
+    let diode = sim.store.diodes.options.first().expect("diode");
+    assert!((diode.tnom - 310.0).abs() < 1e-12);
+}
+
+#[test]
+fn splice_frontend_v_temp_primary_sugar_lowers() {
+    let net = r#"
+Vamb(tamb, 0) { 300.15, dom: t }
+Rth(tj, tamb) { 50, dom: t }
+Ih(tj, 0) { 1, dom: t }
+sim op
+"#;
+    let sim = SpliceFrontend::parse(net).expect("parse");
+    let res = SimulationResults::try_from(sim).expect("sim");
+    let Sim::Op(op) = &res.results[0] else {
+        panic!("expected op")
+    };
+    let v = res.variables.resolve(op);
+    let tj = v
+        .iter()
+        .find(|(var, _)| var.name().as_ref() == "tj")
+        .unwrap()
+        .1;
+    assert!(
+        (tj - 350.15).abs() < 1e-3 || (tj - 250.15).abs() < 1e-3,
+        "tj={tj}"
+    );
+}
+
+#[test]
+fn splice_frontend_controlled_sources_lower() {
+    let net = r#"
+V1(in,0){1}
+R1(in,0){1k}
+E1(out1,0,in,0){ gain: 2 }
+G1(out2,0,in,0){ gm: 0.001 }
+R2(out2,0){1k}
+F1(out3,0){ ctrl: V1, gain: 1 }
+R3(out3,0){1k}
+H1(out4,0){ ctrl: V1, gain: 1000 }
+R4(out4,0){1k}
+sim op
+"#;
+    let sim = SpliceFrontend::parse(net).expect("parse");
+    let res = SimulationResults::try_from(sim).expect("sim");
+    let Sim::Op(_) = &res.results[0] else {
+        panic!("expected op")
+    };
+}
+
+#[test]
+fn splice_frontend_rejects_sin_delay_damping_nonzero() {
+    let net = r#"
+V1(in,0){ tran: sin(offset:0, amplitude:1, freq:1k, delay:1u, damping:0, phase:0) }
+R1(in,0){1k}
+sim tran { tstep: 1u, tstop: 1u }
+"#;
+    let err = SpliceFrontend::parse(net).unwrap_err();
+    let msg = format!("{err}");
+    assert!(msg.contains("delay/damping not supported"), "{msg}");
+}
+
+#[test]
+fn splice_frontend_ic_on_thermal_node_applies() {
+    let net = r#"
+Vamb(tamb, 0) { 300.15, dom: t }
+Rth(tj, tamb) { 50, dom: t }
+Cth(tj, tamb) { 10m, dom: t }
+ic { tj: 400 }
+sim tran { tstep: 1m, tstop: 0 }
+"#;
+    let sim = SpliceFrontend::parse(net).expect("parse");
+    let res = SimulationResults::try_from(sim).expect("sim");
+    let Sim::Tran(tran) = &res.results[0] else {
+        panic!("expected tran")
+    };
+    let tj_idx = res
+        .variables
+        .variables
+        .iter()
+        .position(|v| v.name().as_ref() == "tj")
+        .expect("tj idx");
+    let v0 = tran[0]
+        .1
+        .iter()
+        .find(|(i, _)| *i == tj_idx)
+        .map(|(_, v)| *v)
+        .unwrap_or(f64::NAN);
+    assert!((v0 - 400.0).abs() < 1e-6, "v0={v0}");
+}
+
+#[test]
+fn splice_frontend_rejects_semicolon_terminator() {
+    let net = "V1(in,0){1};\nR1(in,0){1k}\n";
+    let err = SpliceFrontend::parse(net).unwrap_err();
+    let _ = format!("{err}");
+}

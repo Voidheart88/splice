@@ -1795,6 +1795,19 @@ fn reject_primary_sugar(inst: &InstanceStmt, kind: &str) -> Result<(), FrontendE
 
 fn lower_bjt(ctx: &mut LCtx, inst: InstanceStmt) -> Result<(), FrontendError> {
     let ports = bind_ports(&inst.ports, &["c", "b", "e"], &["s", "th"], inst.line)?;
+    let allowed = [
+        "model", "is", "bf", "nf", "br", "nr", "vaf", "var", "rb", "re", "rc", "cje", "cjc", "dom",
+    ];
+    let bad = inst
+        .params
+        .iter()
+        .find_map(|p| p.key.as_ref().filter(|k| !allowed.iter().any(|a| a == *k)));
+    if let Some(k) = bad {
+        return Err(FrontendError::ParseError(format!(
+            "unknown BJT parameter '{k}' at line {}",
+            inst.line
+        )));
+    }
     if ports.contains_key("th") {
         return Err(FrontendError::ParseError(format!(
             "th not supported for BJT yet at line {}",
@@ -1929,6 +1942,19 @@ fn lower_bjt(ctx: &mut LCtx, inst: InstanceStmt) -> Result<(), FrontendError> {
 
 fn lower_mosfet(ctx: &mut LCtx, inst: InstanceStmt) -> Result<(), FrontendError> {
     let ports = bind_ports(&inst.ports, &["d", "g", "s", "b"], &["th"], inst.line)?;
+    let allowed = [
+        "model", "w", "l", "vto", "kp", "lambda", "gamma", "phi", "dom",
+    ];
+    let bad = inst
+        .params
+        .iter()
+        .find_map(|p| p.key.as_ref().filter(|k| !allowed.iter().any(|a| a == *k)));
+    if let Some(k) = bad {
+        return Err(FrontendError::ParseError(format!(
+            "unknown MOSFET parameter '{k}' at line {}",
+            inst.line
+        )));
+    }
     if ports.contains_key("th") {
         return Err(FrontendError::ParseError(format!(
             "th not supported for MOSFET yet at line {}",
@@ -2017,6 +2043,17 @@ fn lower_mosfet(ctx: &mut LCtx, inst: InstanceStmt) -> Result<(), FrontendError>
 
 fn lower_jfet(ctx: &mut LCtx, inst: InstanceStmt) -> Result<(), FrontendError> {
     let ports = bind_ports(&inst.ports, &["d", "g", "s"], &["th"], inst.line)?;
+    let allowed = ["model", "beta", "vto", "lambda", "kf", "af", "dom"];
+    let bad = inst
+        .params
+        .iter()
+        .find_map(|p| p.key.as_ref().filter(|k| !allowed.iter().any(|a| a == *k)));
+    if let Some(k) = bad {
+        return Err(FrontendError::ParseError(format!(
+            "unknown JFET parameter '{k}' at line {}",
+            inst.line
+        )));
+    }
     if ports.contains_key("th") {
         return Err(FrontendError::ParseError(format!(
             "th not supported for JFET yet at line {}",
@@ -2111,6 +2148,20 @@ fn lower_jfet(ctx: &mut LCtx, inst: InstanceStmt) -> Result<(), FrontendError> {
 
 fn lower_diode(ctx: &mut LCtx, inst: InstanceStmt) -> Result<(), FrontendError> {
     let ports = bind_ports(&inst.ports, &["a", "c"], &["th"], inst.line)?;
+    let allowed = [
+        "model", "is", "n", "rs", "bv", "ibv", "cjo", "vj", "m", "tt", "eg", "xti", "tnom", "ikf",
+        "isr", "nr", "kf", "af", "dom",
+    ];
+    let bad = inst
+        .params
+        .iter()
+        .find_map(|p| p.key.as_ref().filter(|k| !allowed.iter().any(|a| a == *k)));
+    if let Some(k) = bad {
+        return Err(FrontendError::ParseError(format!(
+            "unknown diode parameter '{k}' at line {}",
+            inst.line
+        )));
+    }
     if ports.contains_key("th") {
         return Err(FrontendError::ParseError(format!(
             "th not supported for diode yet at line {}",
