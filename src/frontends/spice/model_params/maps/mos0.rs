@@ -1,5 +1,34 @@
-use super::super::Mos0ModelParams;
 use crate::spot::Numeric;
+
+/// Typed MOSFET level-0 model parameters.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Mos0ModelParams {
+    pub vto: Option<Numeric>,
+    pub kp: Option<Numeric>,
+    pub lambda: Option<Numeric>,
+    pub level: Option<Numeric>,
+    pub l: Option<Numeric>,
+    pub w: Option<Numeric>,
+    pub gamma: Option<Numeric>,
+    pub phi: Option<Numeric>,
+    pub theta: Option<Numeric>,
+    pub delta: Option<Numeric>,
+    pub tox: Option<Numeric>,
+    pub nsub: Option<Numeric>,
+    pub uo: Option<Numeric>,
+    pub ld: Option<Numeric>,
+    pub rds: Option<Numeric>,
+    pub cgso: Option<Numeric>,
+    pub cgdo: Option<Numeric>,
+    pub cgbo: Option<Numeric>,
+    pub cbd: Option<Numeric>,
+    pub cbs: Option<Numeric>,
+    pub pb: Option<Numeric>,
+    pub mj: Option<Numeric>,
+    pub is: Option<Numeric>,
+    pub kf: Option<Numeric>,
+    pub af: Option<Numeric>,
+}
 
 pub(in crate::frontends::spice::model_params) fn mos0_get(
     p: &Mos0ModelParams,

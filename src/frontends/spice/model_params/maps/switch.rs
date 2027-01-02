@@ -1,5 +1,19 @@
-use super::super::SwitchModelParams;
 use crate::spot::Numeric;
+
+/// Typed switch model parameters (`.model ... SW/CSW`).
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct SwitchModelParams {
+    pub ron: Option<Numeric>,
+    pub roff: Option<Numeric>,
+    pub von: Option<Numeric>,
+    pub voff: Option<Numeric>,
+    pub vt: Option<Numeric>,
+    pub vh: Option<Numeric>,
+    pub ion: Option<Numeric>,
+    pub ioff: Option<Numeric>,
+    pub it: Option<Numeric>,
+    pub ih: Option<Numeric>,
+}
 
 pub(in crate::frontends::spice::model_params) fn switch_get(
     p: &SwitchModelParams,

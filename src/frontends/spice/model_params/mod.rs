@@ -28,6 +28,9 @@ enum TypedKindParams {
 }
 
 mod maps;
+pub use maps::{
+    BjtModelParams, DiodeModelParams, JfetModelParams, Mos0ModelParams, SwitchModelParams,
+};
 use maps::{
     bjt_get, bjt_pairs, bjt_set, diode_get, diode_pairs, diode_set, jfet_get, jfet_pairs, jfet_set,
     mos0_get, mos0_pairs, mos0_set, switch_get, switch_pairs, switch_set,
@@ -113,11 +116,6 @@ impl ModelParams {
         v.into_iter()
     }
 }
-
-mod schemas;
-pub use schemas::{
-    BjtModelParams, DiodeModelParams, JfetModelParams, Mos0ModelParams, SwitchModelParams,
-};
 
 impl ModelParams {
     /// Typed diode view over the parsed model parameters.

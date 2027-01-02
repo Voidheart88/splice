@@ -1,5 +1,20 @@
-use super::super::JfetModelParams;
 use crate::spot::Numeric;
+
+/// Typed JFET model parameters.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct JfetModelParams {
+    pub beta: Option<Numeric>,
+    pub vto: Option<Numeric>,
+    pub lambda: Option<Numeric>,
+    pub is: Option<Numeric>,
+    pub n: Option<Numeric>,
+    pub pb: Option<Numeric>,
+    pub cgd: Option<Numeric>,
+    pub cgs: Option<Numeric>,
+    pub fc: Option<Numeric>,
+    pub kf: Option<Numeric>,
+    pub af: Option<Numeric>,
+}
 
 pub(in crate::frontends::spice::model_params) fn jfet_get(
     p: &JfetModelParams,
