@@ -1348,33 +1348,9 @@ pub struct Elements {
 /// The per-family capability kind lives on the store so it survives the
 /// `Vec<Element>` deletion in slice 4, at which point `Element::model_kind`
 /// (the read-only view's classifier) goes with it. Until then this mirrors
-/// that dispatch family-for-family; the coherence test pins it and checks the
-/// companion/reactive invariant against the live stamping behaviour.
-/// Test-only snapshot of the store's setup-resolved stamp data - the
-/// mutual-inductance resolution the regression tests pin.
-#[cfg(test)]
-pub struct SetupSnapshot {
-    /// K elements: `(nodes, (l1, l2, mutual))` per element, with the node
-    /// references flattened to variable indices (`None` = ground).
-    pub coupled: Vec<([Option<usize>; 4], [Numeric; 3])>,
-    /// Whether each inductor is owned by a coupling (it stamps through its
-    /// K element only).
-    pub inductor_coupled: Vec<bool>,
-    /// The resolved control branch variable index per current-controlled
-    /// switch (`None` = unresolved).
-    pub csw_control: Vec<Option<usize>>,
-}
-
-/// One frequency-independent/dependent noise current source contribution.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct NoiseContribution {
-    /// Positive node index (None = ground).
-    pub p: Option<usize>,
-    /// Negative node index (None = ground).
-    pub n: Option<usize>,
-    /// Current noise spectral density (A^2/Hz).
-    pub si: Numeric,
-}
-
 #[cfg(test)]
 mod test_support;
+mod types;
+pub(super) use types::NoiseContribution;
+#[cfg(test)]
+pub(super) use types::SetupSnapshot;
