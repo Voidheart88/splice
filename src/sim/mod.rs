@@ -96,6 +96,7 @@ pub mod simulation_result;
 mod ac;
 pub mod autotune;
 mod dc;
+mod dispatch;
 mod ic;
 mod noise;
 mod op;
@@ -127,11 +128,6 @@ pub use preparation::PreparedSimulation;
 use crate::sim::newton_profiling::get_profile;
 use crate::solver::{PatternReady, SolverState};
 use crate::spot::*;
-use ac::AcSimulation;
-use dc::DcSimulation;
-use noise::NoiseSimulation;
-use op::OpSimulation;
-use tran::TranSimulation;
 
 #[derive(Debug, Error, Diagnostic)]
 pub enum SimulatorError {
@@ -515,21 +511,6 @@ impl<SO: Solver> Simulator<SO> {
                 self.store.apply_temperature(original_temp);
             }
         }
-    }
-
-    fn execute_command(&mut self, comm: &SimulationCommand) -> Result<Sim, SimulatorError> {
-        self.validate_initial_conditions()?;
-        self.apply_initial_conditions_to_store();
-        let res = match comm {
-            SimulationCommand::Op => self.run_op()?,
-            SimulationCommand::Tran(tstep, tstop, uic) => self.run_tran(tstep, tstop, *uic)?,
-            SimulationCommand::Ac(sweep) => self.run_ac(sweep)?,
-            SimulationCommand::Dc(vs, vstart, vstop, vstep, optional) => {
-                self.run_dc(vs, vstart, vstop, vstep, optional)?
-            }
-            SimulationCommand::Noise(spec) => self.run_noise(spec)?,
-        };
-        Ok(res)
     }
 
     const fn has_nonlinear_elements(&self) -> bool {
