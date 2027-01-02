@@ -1401,7 +1401,7 @@ pub struct SetupSnapshot {
 }
 
 #[cfg(test)]
-impl Elements {
+impl super::Elements {
     /// Test-only: build a store from a parsed element slice - the
     /// mechanical twin of the frontend push loop. This is NOT the deleted
     /// production adapter (the frontends push at creation since slice 4);
