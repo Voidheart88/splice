@@ -1,5 +1,28 @@
 use crate::spot::Numeric;
 
+/// Canonical typed diode model parameters.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct DiodeModelParams {
+    pub is: Option<Numeric>,
+    pub n: Option<Numeric>,
+    pub bv: Option<Numeric>,
+    pub ibv: Option<Numeric>,
+    pub cjo: Option<Numeric>,
+    pub vj: Option<Numeric>,
+    pub m: Option<Numeric>,
+    pub tt: Option<Numeric>,
+    pub eg: Option<Numeric>,
+    pub xti: Option<Numeric>,
+    pub rs: Option<Numeric>,
+    pub ikf: Option<Numeric>,
+    pub isr: Option<Numeric>,
+    pub nr: Option<Numeric>,
+    pub kf: Option<Numeric>,
+    pub af: Option<Numeric>,
+    /// Nominal temperature in Celsius (SPICE `TNOM`).
+    pub tnom_celsius: Option<Numeric>,
+}
+
 /// Typed switch model parameters (`.model ... SW/CSW`).
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct SwitchModelParams {

@@ -5,28 +5,6 @@ use crate::spot::Numeric;
 use super::ModelType;
 
 /// Typed diode model parameters extracted from a `.model D ...` directive.
-#[derive(Debug, Clone, PartialEq, Default)]
-pub struct DiodeModelParams {
-    pub is: Option<Numeric>,
-    pub n: Option<Numeric>,
-    pub bv: Option<Numeric>,
-    pub ibv: Option<Numeric>,
-    pub cjo: Option<Numeric>,
-    pub vj: Option<Numeric>,
-    pub m: Option<Numeric>,
-    pub tt: Option<Numeric>,
-    pub eg: Option<Numeric>,
-    pub xti: Option<Numeric>,
-    pub rs: Option<Numeric>,
-    pub ikf: Option<Numeric>,
-    pub isr: Option<Numeric>,
-    pub nr: Option<Numeric>,
-    pub kf: Option<Numeric>,
-    pub af: Option<Numeric>,
-    /// Nominal temperature in Celsius (SPICE `TNOM`).
-    pub tnom_celsius: Option<Numeric>,
-}
-
 /// Model parameters from a `.model` directive.
 ///
 /// Canonical storage is typed per-device (`TypedKindParams`); a small compat
@@ -137,7 +115,9 @@ impl ModelParams {
 }
 
 mod schemas;
-pub use schemas::{BjtModelParams, JfetModelParams, Mos0ModelParams, SwitchModelParams};
+pub use schemas::{
+    BjtModelParams, DiodeModelParams, JfetModelParams, Mos0ModelParams, SwitchModelParams,
+};
 
 impl ModelParams {
     /// Typed diode view over the parsed model parameters.
