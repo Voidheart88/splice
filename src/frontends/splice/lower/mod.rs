@@ -5,7 +5,6 @@ use super::ast::*;
 use super::parse::*;
 use crate::frontends::spice::{ModelParams, ModelType, SubCircuit};
 use crate::frontends::{FrontendError, Simulation};
-use crate::models::controlled_sources::{CCCSOptions, CCVSOptions, VCCSOptions, VCVSOptions};
 use crate::models::jfet::{ChannelType, JfetOptions};
 use crate::models::variable_utils::VariableBuilder;
 use crate::models::*;
