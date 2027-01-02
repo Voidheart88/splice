@@ -419,7 +419,7 @@ impl KicadFrontend {
         }
         let tstep = parts[1].parse::<Numeric>().unwrap_or(1e-6);
         let tstop = parts[2].parse::<Numeric>().unwrap_or(1e-3);
-        Ok(SimulationCommand::Tran(tstep, tstop))
+        Ok(SimulationCommand::Tran(tstep, tstop, false))
     }
 
     pub(super) fn parse_dc_command(parts: &[&str]) -> Result<SimulationCommand, FrontendError> {

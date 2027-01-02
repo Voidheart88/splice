@@ -335,7 +335,7 @@ impl From<SerdeSimulation> for SimulationCommand {
                 serdeac.fstep,
                 ACMode::Dec,
             )),
-            SerdeSimulation::Tran(serdetran) => Self::Tran(serdetran.tstep, serdetran.tend),
+            SerdeSimulation::Tran(serdetran) => Self::Tran(serdetran.tstep, serdetran.tend, false),
         }
     }
 }

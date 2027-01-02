@@ -103,12 +103,34 @@ impl ModelType {
     }
 }
 
+/// Typed diode model parameters extracted from a `.model D ...` directive.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct DiodeModelParams {
+    pub is: Option<Numeric>,
+    pub n: Option<Numeric>,
+    pub bv: Option<Numeric>,
+    pub ibv: Option<Numeric>,
+    pub cjo: Option<Numeric>,
+    pub vj: Option<Numeric>,
+    pub m: Option<Numeric>,
+    pub tt: Option<Numeric>,
+    pub eg: Option<Numeric>,
+    pub xti: Option<Numeric>,
+    pub rs: Option<Numeric>,
+    pub ikf: Option<Numeric>,
+    pub isr: Option<Numeric>,
+    pub nr: Option<Numeric>,
+    pub kf: Option<Numeric>,
+    pub af: Option<Numeric>,
+    /// Nominal temperature in Celsius (SPICE `TNOM`).
+    pub tnom_celsius: Option<Numeric>,
+}
+
 /// Model parameters from a `.model` directive.
 ///
-/// The parameters stay an untyped name→value bag at the parser boundary:
-/// each device bundle's `resolve_model` picks the entries it understands
-/// and ignores the rest. [`ModelType`] says which device family the
-/// directive describes.
+/// Parameters are stored as a name-value bag at the parser boundary; typed
+/// per-device views (e.g. [`ModelParams::diode`]) provide validated access and
+/// prevent silent key-handling drift in device resolution.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ModelParams {
     /// The device family named by the directive (`D`, `NPN`, `NMOS`, ...).
@@ -116,6 +138,267 @@ pub struct ModelParams {
     /// Every `name=value` parameter, keyed by its lowercase SPICE name
     /// (e.g. `"is"`, `"bf"`, `"cjo"`).
     pub params: HashMap<String, Numeric>,
+}
+
+/// Typed switch model parameters (`.model ... SW/CSW`).
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct SwitchModelParams {
+    pub ron: Option<Numeric>,
+    pub roff: Option<Numeric>,
+    pub von: Option<Numeric>,
+    pub voff: Option<Numeric>,
+    pub vt: Option<Numeric>,
+    pub vh: Option<Numeric>,
+    pub ion: Option<Numeric>,
+    pub ioff: Option<Numeric>,
+    pub it: Option<Numeric>,
+    pub ih: Option<Numeric>,
+}
+
+/// Typed JFET model parameters.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct JfetModelParams {
+    pub beta: Option<Numeric>,
+    pub vto: Option<Numeric>,
+    pub lambda: Option<Numeric>,
+    pub is: Option<Numeric>,
+    pub n: Option<Numeric>,
+    pub pb: Option<Numeric>,
+    pub cgd: Option<Numeric>,
+    pub cgs: Option<Numeric>,
+    pub fc: Option<Numeric>,
+    pub kf: Option<Numeric>,
+    pub af: Option<Numeric>,
+}
+
+/// Typed MOSFET level-0 model parameters.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Mos0ModelParams {
+    pub vto: Option<Numeric>,
+    pub kp: Option<Numeric>,
+    pub lambda: Option<Numeric>,
+    pub level: Option<Numeric>,
+    pub l: Option<Numeric>,
+    pub w: Option<Numeric>,
+    pub gamma: Option<Numeric>,
+    pub phi: Option<Numeric>,
+    pub theta: Option<Numeric>,
+    pub delta: Option<Numeric>,
+    pub tox: Option<Numeric>,
+    pub nsub: Option<Numeric>,
+    pub uo: Option<Numeric>,
+    pub ld: Option<Numeric>,
+    pub rds: Option<Numeric>,
+    pub cgso: Option<Numeric>,
+    pub cgdo: Option<Numeric>,
+    pub cgbo: Option<Numeric>,
+    pub cbd: Option<Numeric>,
+    pub cbs: Option<Numeric>,
+    pub pb: Option<Numeric>,
+    pub mj: Option<Numeric>,
+    pub is: Option<Numeric>,
+    pub kf: Option<Numeric>,
+    pub af: Option<Numeric>,
+}
+
+/// Typed BJT model parameters (union used by BJT0/BJT1 resolution).
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct BjtModelParams {
+    pub bf: Option<Numeric>,
+    pub br: Option<Numeric>,
+    pub nf: Option<Numeric>,
+    pub nr: Option<Numeric>,
+    pub is: Option<Numeric>,
+    pub vaf: Option<Numeric>,
+    pub var: Option<Numeric>,
+    pub ikf: Option<Numeric>,
+    pub ikr: Option<Numeric>,
+    pub ise: Option<Numeric>,
+    pub isc: Option<Numeric>,
+    pub ne: Option<Numeric>,
+    pub nc: Option<Numeric>,
+    pub rb: Option<Numeric>,
+    pub irb: Option<Numeric>,
+    pub rbm: Option<Numeric>,
+    pub re: Option<Numeric>,
+    pub rc: Option<Numeric>,
+    pub rco: Option<Numeric>,
+    pub vo: Option<Numeric>,
+    pub gamma: Option<Numeric>,
+    pub qco: Option<Numeric>,
+    pub cje: Option<Numeric>,
+    pub cjc: Option<Numeric>,
+    pub vje: Option<Numeric>,
+    pub vjc: Option<Numeric>,
+    pub mje: Option<Numeric>,
+    pub mjc: Option<Numeric>,
+    pub tf: Option<Numeric>,
+    pub tr: Option<Numeric>,
+    pub fc: Option<Numeric>,
+    pub xcjc: Option<Numeric>,
+    pub cjs: Option<Numeric>,
+    pub vjs: Option<Numeric>,
+    pub mjs: Option<Numeric>,
+    pub xtf: Option<Numeric>,
+    pub vtf: Option<Numeric>,
+    pub itf: Option<Numeric>,
+    pub ptf: Option<Numeric>,
+    pub eg: Option<Numeric>,
+    pub xti: Option<Numeric>,
+    pub xtb: Option<Numeric>,
+    pub tnom: Option<Numeric>,
+    pub kf: Option<Numeric>,
+    pub af: Option<Numeric>,
+}
+
+impl ModelParams {
+    /// Typed diode view over the parsed model parameters.
+    #[must_use]
+    pub fn diode(&self) -> DiodeModelParams {
+        let get = |k: &str| self.params.get(k).copied();
+        DiodeModelParams {
+            is: get("is"),
+            n: get("n"),
+            bv: get("bv"),
+            ibv: get("ibv"),
+            cjo: get("cjo"),
+            vj: get("vj"),
+            m: get("m"),
+            tt: get("tt"),
+            eg: get("eg"),
+            xti: get("xti"),
+            rs: get("rs"),
+            ikf: get("ikf"),
+            isr: get("isr"),
+            nr: get("nr"),
+            kf: get("kf"),
+            af: get("af"),
+            tnom_celsius: get("tnom"),
+        }
+    }
+
+    /// Typed switch view over the parsed model parameters.
+    #[must_use]
+    pub fn switch(&self) -> SwitchModelParams {
+        let get = |k: &str| self.params.get(k).copied();
+        SwitchModelParams {
+            ron: get("ron"),
+            roff: get("roff"),
+            von: get("von"),
+            voff: get("voff"),
+            vt: get("vt"),
+            vh: get("vh"),
+            ion: get("ion"),
+            ioff: get("ioff"),
+            it: get("it"),
+            ih: get("ih"),
+        }
+    }
+
+    /// Typed JFET view over the parsed model parameters.
+    #[must_use]
+    pub fn jfet(&self) -> JfetModelParams {
+        let get = |k: &str| self.params.get(k).copied();
+        JfetModelParams {
+            beta: get("beta"),
+            vto: get("vto"),
+            lambda: get("lambda"),
+            is: get("is"),
+            n: get("n"),
+            pb: get("pb"),
+            cgd: get("cgd"),
+            cgs: get("cgs"),
+            fc: get("fc"),
+            kf: get("kf"),
+            af: get("af"),
+        }
+    }
+
+    /// Typed MOSFET level-0 view over the parsed model parameters.
+    #[must_use]
+    pub fn mos0(&self) -> Mos0ModelParams {
+        let get = |k: &str| self.params.get(k).copied();
+        Mos0ModelParams {
+            vto: get("vto"),
+            kp: get("kp"),
+            lambda: get("lambda"),
+            level: get("level"),
+            l: get("l"),
+            w: get("w"),
+            gamma: get("gamma"),
+            phi: get("phi"),
+            theta: get("theta"),
+            delta: get("delta"),
+            tox: get("tox"),
+            nsub: get("nsub"),
+            uo: get("uo"),
+            ld: get("ld"),
+            rds: get("rds"),
+            cgso: get("cgso"),
+            cgdo: get("cgdo"),
+            cgbo: get("cgbo"),
+            cbd: get("cbd"),
+            cbs: get("cbs"),
+            pb: get("pb"),
+            mj: get("mj"),
+            is: get("is"),
+            kf: get("kf"),
+            af: get("af"),
+        }
+    }
+
+    /// Typed BJT view over the parsed model parameters.
+    #[must_use]
+    pub fn bjt(&self) -> BjtModelParams {
+        let get = |k: &str| self.params.get(k).copied();
+        BjtModelParams {
+            bf: get("bf"),
+            br: get("br"),
+            nf: get("nf"),
+            nr: get("nr"),
+            is: get("is"),
+            vaf: get("vaf"),
+            var: get("var"),
+            ikf: get("ikf"),
+            ikr: get("ikr"),
+            ise: get("ise"),
+            isc: get("isc"),
+            ne: get("ne"),
+            nc: get("nc"),
+            rb: get("rb"),
+            irb: get("irb"),
+            rbm: get("rbm"),
+            re: get("re"),
+            rc: get("rc"),
+            rco: get("rco"),
+            vo: get("vo"),
+            gamma: get("gamma"),
+            qco: get("qco"),
+            cje: get("cje"),
+            cjc: get("cjc"),
+            vje: get("vje"),
+            vjc: get("vjc"),
+            mje: get("mje"),
+            mjc: get("mjc"),
+            tf: get("tf"),
+            tr: get("tr"),
+            fc: get("fc"),
+            xcjc: get("xcjc"),
+            cjs: get("cjs"),
+            vjs: get("vjs"),
+            mjs: get("mjs"),
+            xtf: get("xtf"),
+            vtf: get("vtf"),
+            itf: get("itf"),
+            ptf: get("ptf"),
+            eg: get("eg"),
+            xti: get("xti"),
+            xtb: get("xtb"),
+            tnom: get("tnom"),
+            kf: get("kf"),
+            af: get("af"),
+        }
+    }
 }
 
 /// Accumulated state while walking a SPICE netlist.
@@ -134,6 +417,7 @@ struct SpiceState {
     pending_x: Vec<String>,
     models: HashMap<String, ModelParams>,
     steps: Vec<crate::sim::commands::StepSpec>,
+    initial_conditions: Vec<crate::frontends::InitialCondition>,
 }
 
 /// Element type prefixes supported inside `.subckt` blocks.
@@ -152,6 +436,7 @@ impl SpiceState {
             self.models,
         )
         .with_steps(self.steps)
+        .with_initial_conditions(self.initial_conditions)
     }
 }
 
@@ -208,12 +493,82 @@ impl SpiceFrontend {
         Self::parse_spice_code_at(spice_code, "")
     }
 
+    fn parse_ic_token(token: &str) -> Result<crate::frontends::InitialCondition, FrontendError> {
+        let t = token.trim();
+        let (kind, body) = if let Some(body) = t.strip_prefix("v(").or_else(|| t.strip_prefix("V("))
+        {
+            (crate::frontends::IcTargetKind::Node, body)
+        } else if let Some(body) = t.strip_prefix("i(").or_else(|| t.strip_prefix("I(")) {
+            (crate::frontends::IcTargetKind::BranchCurrent, body)
+        } else {
+            return Err(FrontendError::ParseError(format!(
+                "unsupported .ic token '{t}'"
+            )));
+        };
+        let Some((name, val)) = body.split_once(")=") else {
+            return Err(FrontendError::ParseError(format!(
+                "unsupported .ic token '{t}'"
+            )));
+        };
+        let name = name.trim();
+        let value: f64 = parse_spice_value(val.trim())
+            .ok_or_else(|| FrontendError::ParseError(format!("invalid .ic value '{t}'")))?;
+        if name.is_empty() {
+            return Err(FrontendError::ParseError(".ic name is empty".into()));
+        }
+        Ok(crate::frontends::InitialCondition {
+            name: std::sync::Arc::from(name),
+            value,
+            kind,
+        })
+    }
+
+    fn parse_ic_line(line: &str) -> Option<Result<SpiceIcList, FrontendError>> {
+        let trimmed = line.trim();
+        let lower = trimmed.to_ascii_lowercase();
+        let b3 = trimmed.as_bytes().get(3).copied();
+        let is_ic = lower.starts_with(".ic")
+            && (trimmed.len() == 3 || b3.is_some_and(|b| b.is_ascii_whitespace()));
+        if !is_ic {
+            return None;
+        }
+        let rest = trimmed[3..].trim();
+        let parsed = rest
+            .split_whitespace()
+            .map(Self::parse_ic_token)
+            .collect::<Result<SpiceIcList, FrontendError>>();
+        Some(parsed)
+    }
+
+    fn push_ic_line(
+        line: &str,
+        out: &mut String,
+        ics: &mut SpiceIcList,
+    ) -> Result<(), FrontendError> {
+        if let Some(parsed) = Self::parse_ic_line(line) {
+            ics.extend(parsed?);
+        } else {
+            out.push_str(line);
+        }
+        out.push('\n');
+        Ok(())
+    }
+
+    fn extract_ic_directives(deck: &str) -> Result<(String, SpiceIcList), FrontendError> {
+        let mut out = String::new();
+        let mut ics: SpiceIcList = Vec::new();
+        deck.lines()
+            .try_for_each(|line| Self::push_ic_line(line, &mut out, &mut ics))?;
+        Ok((out, ics))
+    }
+
     /// Parse SPICE code, resolving relative `.include` paths against `pth`.
     pub(crate) fn parse_spice_code_at(
         spice_code: &str,
         pth: &str,
     ) -> Result<Simulation, FrontendError> {
         let deck = Self::join_continuations(spice_code)?;
+        let (deck, initial_conditions) = Self::extract_ic_directives(&deck)?;
         let parse_result = SpiceParser::parse(Rule::SPICE, &deck)?
             .next()
             .ok_or_else(|| FrontendError::ParseError("unexpected file end".into()))?;
@@ -221,7 +576,10 @@ impl SpiceFrontend {
         let frontend = Self {
             pth: pth.to_string(),
         };
-        let mut state = SpiceState::default();
+        let mut state = SpiceState {
+            initial_conditions,
+            ..SpiceState::default()
+        };
         parse_result
             .into_inner()
             .filter(|pair| pair.as_rule() == Rule::DIRECTIVE)
@@ -254,6 +612,8 @@ impl Frontend for SpiceFrontend {
         Self::parse_spice_code_at(&circuit_string, &self.pth)
     }
 }
+
+type SpiceIcList = Vec<crate::frontends::InitialCondition>;
 
 impl SpiceFrontend {
     pub const fn new(pth: String) -> Self {
@@ -592,6 +952,7 @@ impl SpiceFrontend {
         command: Pair<Rule>,
         commands: &mut Vec<SimulationCommand>,
     ) -> Result<(), FrontendError> {
+        let raw = command.as_str().to_string();
         let mut inner = command.into_inner();
 
         let tstep = parse_spice_value(
@@ -610,7 +971,10 @@ impl SpiceFrontend {
         )
         .ok_or_else(|| FrontendError::ParseError("Invalid tstop value".into()))?;
 
-        commands.push(SimulationCommand::Tran(tstep, tstop));
+        let uic = raw
+            .split_whitespace()
+            .any(|t| t.eq_ignore_ascii_case("uic"));
+        commands.push(SimulationCommand::Tran(tstep, tstop, uic));
         Ok(())
     }
 
@@ -830,6 +1194,130 @@ impl SpiceFrontend {
     }
 
     /// Parse a single SPICE model parameter into the parameter bag.
+    fn process_capacitor_element(
+        &self,
+        element: Pair<Rule>,
+        state: &mut SpiceState,
+    ) -> Result<Element, FrontendError> {
+        let mut parser = crate::frontends::spice_parser_helpers::SpiceElementParser::new(element);
+        let name = parser.parse_name("capacitor")?;
+        let node0 = parser.parse_node("capacitor", name, "node0")?;
+        let node1 = parser.parse_node("capacitor", name, "node1")?;
+        let value = parser.parse_value("capacitor", name, "value")?;
+        let ic = parser.try_parse_value();
+
+        let n0_is_kelvin = state
+            .var_map
+            .get(node0)
+            .and_then(|&i| state.variables.get(i))
+            .is_some_and(|v| v.unit() == Unit::Kelvin);
+        let n1_is_kelvin = state
+            .var_map
+            .get(node1)
+            .and_then(|&i| state.variables.get(i))
+            .is_some_and(|v| v.unit() == Unit::Kelvin);
+        let n0_is_volt = state
+            .var_map
+            .get(node0)
+            .and_then(|&i| state.variables.get(i))
+            .is_some_and(|v| v.unit() == Unit::Volt);
+        let n1_is_volt = state
+            .var_map
+            .get(node1)
+            .and_then(|&i| state.variables.get(i))
+            .is_some_and(|v| v.unit() == Unit::Volt);
+        if (n0_is_kelvin && n1_is_volt) || (n0_is_volt && n1_is_kelvin) {
+            return Err(FrontendError::ParseError(format!(
+                "capacitor {name}: mixed electrical/thermal nodes"
+            )));
+        }
+        let is_thermal = n0_is_kelvin || n1_is_kelvin;
+        if is_thermal {
+            let n0 = crate::frontends::get_variable_checked(
+                node0,
+                Unit::Kelvin,
+                &mut state.variables,
+                &mut state.var_map,
+            )?;
+            let n1 = crate::frontends::get_variable_checked(
+                node1,
+                Unit::Kelvin,
+                &mut state.variables,
+                &mut state.var_map,
+            )?;
+            let cap = crate::models::ThermalCapacitorBundle::new(Arc::from(name), n0, n1, value);
+            return Ok(Element::ThermalCapacitor(cap));
+        }
+
+        let node0_var = crate::frontends::get_variable(
+            node0,
+            Unit::Volt,
+            &mut state.variables,
+            &mut state.var_map,
+        );
+        let node1_var = crate::frontends::get_variable(
+            node1,
+            Unit::Volt,
+            &mut state.variables,
+            &mut state.var_map,
+        );
+        if let Some(icv) = ic {
+            let (target, value) = if node1 == "0" || node1.eq_ignore_ascii_case("gnd") {
+                (Arc::from(node0), icv)
+            } else if node0 == "0" || node0.eq_ignore_ascii_case("gnd") {
+                (Arc::from(node1), -icv)
+            } else {
+                let msg = format!("capacitor {name}: IC requires one node to be ground (4B1)");
+                return Err(FrontendError::ParseError(msg));
+            };
+            let ic = crate::frontends::InitialCondition {
+                name: target,
+                value,
+                kind: crate::frontends::IcTargetKind::Node,
+            };
+            state.initial_conditions.push(ic);
+        }
+        Ok(Element::Capacitor(CapacitorBundle::new(
+            Arc::from(name),
+            node0_var,
+            node1_var,
+            value,
+        )))
+    }
+
+    fn process_inductor_element(
+        &self,
+        element: Pair<Rule>,
+        state: &mut SpiceState,
+    ) -> Result<Element, FrontendError> {
+        let mut parser = crate::frontends::spice_parser_helpers::SpiceElementParser::new(element);
+        let name = parser.parse_name("inductor")?;
+        let node0 = parser.parse_node("inductor", name, "node0")?;
+        let node1 = parser.parse_node("inductor", name, "node1")?;
+        let value = parser.parse_value("inductor", name, "value")?;
+        let ic = parser.try_parse_value();
+        let mut ind = InductorBundle::new(
+            Arc::from(name),
+            crate::frontends::get_variable(
+                node0,
+                Unit::Volt,
+                &mut state.variables,
+                &mut state.var_map,
+            ),
+            crate::frontends::get_variable(
+                node1,
+                Unit::Volt,
+                &mut state.variables,
+                &mut state.var_map,
+            ),
+            value,
+        );
+        if let Some(icv) = ic {
+            ind.previous_current = icv;
+        }
+        Ok(Element::Inductor(ind))
+    }
+
     fn parse_spice_model_param(&self, param: Pair<Rule>, params: &mut HashMap<String, Numeric>) {
         let param_str = param.as_str();
 
@@ -1226,12 +1714,8 @@ impl SpiceFrontend {
             Rule::ELE_RESISTOR => {
                 ResistorBundle::process(element, &mut state.variables, &mut state.var_map)?
             }
-            Rule::ELE_CAPACITOR => {
-                CapacitorBundle::process(element, &mut state.variables, &mut state.var_map)?
-            }
-            Rule::ELE_INDUCTOR => {
-                InductorBundle::process(element, &mut state.variables, &mut state.var_map)?
-            }
+            Rule::ELE_CAPACITOR => self.process_capacitor_element(element, state)?,
+            Rule::ELE_INDUCTOR => self.process_inductor_element(element, state)?,
             Rule::ELE_COUPLED_INDUCTORS => {
                 CoupledInductorsBundle::process(element, &mut state.variables, &mut state.var_map)?
             }

@@ -326,7 +326,7 @@ pub struct Simulator<SO: Solver> {
     /// Parameter sweep specs (`.step`).
     steps: Vec<crate::sim::commands::StepSpec>,
     /// Initial conditions (node name, value).
-    initial_conditions: Vec<(std::sync::Arc<str>, Numeric)>,
+    initial_conditions: Vec<crate::frontends::InitialCondition>,
 }
 
 #[derive(Debug)]
@@ -516,26 +516,57 @@ impl<SO: Solver> Simulator<SO> {
         }
     }
 
-    fn validate_initial_conditions(&self) -> Result<(), SimulatorError> {
-        let unknown = self
-            .initial_conditions
-            .iter()
-            .find(|(name, _)| !self.vars.iter().any(|v| v.name().as_ref() == name.as_ref()));
-        if let Some((name, _)) = unknown {
-            let message = format!("unknown ic node '{name}'");
-            return Err(SimulatorError::CircuitError {
-                phase: "simulation",
-                message,
-            });
+    fn resolve_initial_condition(
+        &self,
+        ic: &crate::frontends::InitialCondition,
+    ) -> Result<Option<usize>, SimulatorError> {
+        use crate::frontends::IcTargetKind;
+        let find = |name: &str| {
+            self.vars
+                .iter()
+                .find(|v| v.name().as_ref() == name)
+                .map(|v| v.idx())
+        };
+        let idx = match ic.kind {
+            IcTargetKind::Node => find(ic.name.as_ref()),
+            IcTargetKind::BranchCurrent => find(&format!("I({})", ic.name)),
+            IcTargetKind::Auto => {
+                find(ic.name.as_ref()).or_else(|| find(&format!("I({})", ic.name)))
+            }
+        };
+        if let Some(i) = idx {
+            return Ok(Some(i));
         }
-        Ok(())
+        // Inductor current ICs are applied to store state (no solver var).
+        if self.store.has_inductor_named(ic.name.as_ref()) {
+            return Ok(None);
+        }
+        Err(SimulatorError::CircuitError {
+            phase: "simulation",
+            message: format!("unknown ic node/target '{}'", ic.name),
+        })
+    }
+
+    fn validate_initial_conditions(&self) -> Result<(), SimulatorError> {
+        self.initial_conditions
+            .iter()
+            .try_for_each(|ic| self.resolve_initial_condition(ic).map(|_| ()))
+    }
+
+    fn apply_initial_conditions_to_store(&mut self) {
+        self.initial_conditions.iter().for_each(|ic| {
+            let _ = self
+                .store
+                .set_inductor_initial_current(ic.name.as_ref(), ic.value);
+        });
     }
 
     fn execute_command(&mut self, comm: &SimulationCommand) -> Result<Sim, SimulatorError> {
         self.validate_initial_conditions()?;
+        self.apply_initial_conditions_to_store();
         let res = match comm {
             SimulationCommand::Op => self.run_op()?,
-            SimulationCommand::Tran(tstep, tstop) => self.run_tran(tstep, tstop)?,
+            SimulationCommand::Tran(tstep, tstop, uic) => self.run_tran(tstep, tstop, *uic)?,
             SimulationCommand::Ac(sweep) => self.run_ac(sweep)?,
             SimulationCommand::Dc(vs, vstart, vstop, vstep, optional) => {
                 self.run_dc(vs, vstart, vstop, vstep, optional)?
@@ -1056,16 +1087,11 @@ impl<SO: Solver> Simulator<SO> {
                 acc[v.idx()] = tnom;
             }
         });
-        self.initial_conditions.iter().for_each(|(name, value)| {
-            let Some(v) = self
-                .vars
-                .iter()
-                .find(|v| v.name().as_ref() == name.as_ref())
-            else {
-                return;
-            };
-            if let Some(slot) = acc.get_mut(v.idx()) {
-                *slot = *value;
+        self.initial_conditions.iter().for_each(|ic| {
+            if let Ok(Some(idx)) = self.resolve_initial_condition(ic)
+                && let Some(slot) = acc.get_mut(idx)
+            {
+                *slot = ic.value;
             }
         });
 

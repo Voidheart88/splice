@@ -207,139 +207,140 @@ pub fn bjt1_resolve_model(
             options.transistor_type = TransistorType::Npn;
         }
 
-        if let Some(bf) = model_params.params.get("bf").copied() {
+        let p = model_params.bjt();
+        if let Some(bf) = p.bf {
             options.beta = bf;
         }
-        if let Some(br) = model_params.params.get("br").copied() {
+        if let Some(br) = p.br {
             options.br = br;
         }
-        if let Some(nf) = model_params.params.get("nf").copied() {
+        if let Some(nf) = p.nf {
             options.n = nf;
         }
-        if let Some(nr) = model_params.params.get("nr").copied() {
+        if let Some(nr) = p.nr {
             options.nr = nr;
         }
-        if let Some(is) = model_params.params.get("is").copied() {
+        if let Some(is) = p.is {
             options.is = is;
         }
-        if let Some(vaf) = model_params.params.get("vaf").copied() {
+        if let Some(vaf) = p.vaf {
             options.va = vaf;
         }
-        if let Some(var) = model_params.params.get("var").copied() {
+        if let Some(var) = p.var {
             options.var = var;
         }
-        if let Some(ikf) = model_params.params.get("ikf").copied() {
+        if let Some(ikf) = p.ikf {
             options.ikf = Some(ikf);
         }
-        if let Some(ikr) = model_params.params.get("ikr").copied() {
+        if let Some(ikr) = p.ikr {
             options.ikr = Some(ikr);
         }
-        if let Some(ise) = model_params.params.get("ise").copied() {
+        if let Some(ise) = p.ise {
             options.ise = Some(ise);
         }
-        if let Some(isc) = model_params.params.get("isc").copied() {
+        if let Some(isc) = p.isc {
             options.isc = Some(isc);
         }
-        if let Some(ne) = model_params.params.get("ne").copied() {
+        if let Some(ne) = p.ne {
             options.ne = ne;
         }
-        if let Some(nc) = model_params.params.get("nc").copied() {
+        if let Some(nc) = p.nc {
             options.nc = nc;
         }
-        if let Some(rb) = model_params.params.get("rb").copied() {
+        if let Some(rb) = p.rb {
             options.rb = Some(rb);
         }
-        if let Some(irb) = model_params.params.get("irb").copied() {
+        if let Some(irb) = p.irb {
             options.irb = Some(irb);
         }
-        if let Some(rbm) = model_params.params.get("rbm").copied() {
+        if let Some(rbm) = p.rbm {
             options.rbm = Some(rbm);
         }
-        if let Some(re) = model_params.params.get("re").copied() {
+        if let Some(re) = p.re {
             options.re = Some(re);
         }
-        if let Some(rc) = model_params.params.get("rc").copied() {
+        if let Some(rc) = p.rc {
             options.rc = Some(rc);
         }
-        if let Some(rco) = model_params.params.get("rco").copied() {
+        if let Some(rco) = p.rco {
             options.rco = Some(rco);
         }
-        if let Some(vo) = model_params.params.get("vo").copied() {
+        if let Some(vo) = p.vo {
             options.vo = vo;
         }
-        if let Some(gamma) = model_params.params.get("gamma").copied() {
+        if let Some(gamma) = p.gamma {
             options.gamma = gamma;
         }
-        if let Some(qco) = model_params.params.get("qco").copied() {
+        if let Some(qco) = p.qco {
             options.qco = qco;
         }
-        if let Some(kf) = model_params.params.get("kf").copied() {
+        if let Some(kf) = p.kf {
             options.kf = Some(kf);
         }
-        if let Some(af) = model_params.params.get("af").copied() {
+        if let Some(af) = p.af {
             options.af = Some(af);
         }
-        if let Some(cje) = model_params.params.get("cje").copied() {
+        if let Some(cje) = p.cje {
             options.cje = Some(cje);
         }
-        if let Some(cjc) = model_params.params.get("cjc").copied() {
+        if let Some(cjc) = p.cjc {
             options.cjc = Some(cjc);
         }
-        if let Some(vje) = model_params.params.get("vje").copied() {
+        if let Some(vje) = p.vje {
             options.vje = vje;
         }
-        if let Some(vjc) = model_params.params.get("vjc").copied() {
+        if let Some(vjc) = p.vjc {
             options.vjc = vjc;
         }
-        if let Some(mje) = model_params.params.get("mje").copied() {
+        if let Some(mje) = p.mje {
             options.mje = mje;
         }
-        if let Some(mjc) = model_params.params.get("mjc").copied() {
+        if let Some(mjc) = p.mjc {
             options.mjc = mjc;
         }
-        if let Some(tf) = model_params.params.get("tf").copied() {
+        if let Some(tf) = p.tf {
             options.tf = Some(tf);
         }
-        if let Some(tr) = model_params.params.get("tr").copied() {
+        if let Some(tr) = p.tr {
             options.tr = Some(tr);
         }
-        if let Some(fc) = model_params.params.get("fc").copied() {
+        if let Some(fc) = p.fc {
             options.fc = fc;
         }
-        if let Some(xcjc) = model_params.params.get("xcjc").copied() {
+        if let Some(xcjc) = p.xcjc {
             options.xcjc = xcjc;
         }
-        if let Some(cjs) = model_params.params.get("cjs").copied() {
+        if let Some(cjs) = p.cjs {
             options.cjs = Some(cjs);
         }
-        if let Some(vjs) = model_params.params.get("vjs").copied() {
+        if let Some(vjs) = p.vjs {
             options.vjs = vjs;
         }
-        if let Some(mjs) = model_params.params.get("mjs").copied() {
+        if let Some(mjs) = p.mjs {
             options.mjs = mjs;
         }
-        if let Some(xtf) = model_params.params.get("xtf").copied() {
+        if let Some(xtf) = p.xtf {
             options.xtf = Some(xtf);
         }
-        if let Some(vtf) = model_params.params.get("vtf").copied() {
+        if let Some(vtf) = p.vtf {
             options.vtf = Some(vtf);
         }
-        if let Some(itf) = model_params.params.get("itf").copied() {
+        if let Some(itf) = p.itf {
             options.itf = Some(itf);
         }
-        if let Some(ptf) = model_params.params.get("ptf").copied() {
+        if let Some(ptf) = p.ptf {
             options.ptf = Some(ptf);
         }
-        if let Some(eg) = model_params.params.get("eg").copied() {
+        if let Some(eg) = p.eg {
             options.eg = eg;
         }
-        if let Some(xti) = model_params.params.get("xti").copied() {
+        if let Some(xti) = p.xti {
             options.xti = xti;
         }
-        if let Some(xtb) = model_params.params.get("xtb").copied() {
+        if let Some(xtb) = p.xtb {
             options.xtb = xtb;
         }
-        if let Some(tnom) = model_params.params.get("tnom").copied() {
+        if let Some(tnom) = p.tnom {
             options.tnom = tnom;
         }
     }

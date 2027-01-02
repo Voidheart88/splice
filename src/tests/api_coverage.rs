@@ -1189,7 +1189,7 @@ fn test_sim_options_tran() {
     assert_eq!(options.commands.len(), 1);
     assert!(matches!(
         options.commands[0],
-        sim::commands::SimulationCommand::Tran(_, _)
+        sim::commands::SimulationCommand::Tran(_, _, _)
     ));
 }
 

@@ -13,7 +13,7 @@ pub enum SimulationCommand {
     /// Represents an operating point analysis command.
     Op,
     /// Represents a transient analysis command.
-    Tran(Numeric, Numeric), //Transient (Timestep, Stop Time)
+    Tran(Numeric, Numeric, bool), //Transient (Timestep, Stop Time, UIC)
     /// Represents an AC analysis command.
     Ac(AcSweep),
     /// Represents a DC analysis command.

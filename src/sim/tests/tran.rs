@@ -40,7 +40,7 @@ fn node_value(results: &SimulationResults, values: &[(usize, Numeric)], name: &s
 #[test]
 fn run_sim_tran() {
     // Given: circuit with 10V constant source and 10Ω resistor, TRAN command
-    let commands = vec![SimulationCommand::Tran(1.0, 10.0)];
+    let commands = vec![SimulationCommand::Tran(1.0, 10.0, false)];
     let options = vec![];
 
     let node_1 = Variable::new(Arc::from("1"), Unit::Volt, 1);
@@ -118,7 +118,7 @@ fn assign_measurement(var: &Variable, val: Numeric, voltage: &mut Numeric, curre
 #[test]
 fn test_vsource_sin_tran() {
     // Given: sinusoidal source with DC offset=10V, amplitude=1V, freq=1Hz, and 10Ω resistor, TRAN command
-    let commands = vec![SimulationCommand::Tran(0.1, 1.0)]; // Small time step for accuracy
+    let commands = vec![SimulationCommand::Tran(0.1, 1.0, false)]; // Small time step for accuracy
     let options = vec![];
 
     let node_1 = Variable::new(Arc::from("1"), Unit::Volt, 1);
@@ -245,7 +245,7 @@ fn test_vsource_sin_tran() {
 #[test]
 fn test_rc_sinusoidal_tran() {
     // Given: RC low-pass filter with R=1kΩ, C=1µF, sinusoidal input at 100Hz, TRAN command
-    let commands = vec![SimulationCommand::Tran(0.00001, 0.1)]; // 10µs step, 100ms total
+    let commands = vec![SimulationCommand::Tran(0.00001, 0.1, false)]; // 10µs step, 100ms total
     let options = vec![];
 
     let node_1 = Variable::new(Arc::from("1"), Unit::Volt, 1); // Input node
@@ -421,7 +421,7 @@ fn test_rc_sinusoidal_tran() {
 #[test]
 fn test_rc_constant_tran() {
     // Given: RC circuit with R=1kΩ, C=1µF, constant 10V input, TRAN command
-    let commands = vec![SimulationCommand::Tran(0.00001, 0.01)]; // 10µs step, 10ms total
+    let commands = vec![SimulationCommand::Tran(0.00001, 0.01, false)]; // 10µs step, 10ms total
     let options = vec![];
 
     let node_1 = Variable::new(Arc::from("1"), Unit::Volt, 1); // Input node
@@ -527,7 +527,7 @@ fn test_rc_constant_tran() {
 #[test]
 fn test_rc_step_response() {
     // Given: RC circuit with R=1kΩ, C=1µF, step input 0V->10V, TRAN command
-    let commands = vec![SimulationCommand::Tran(0.0001, 0.01)]; // 100µs step, 10ms total
+    let commands = vec![SimulationCommand::Tran(0.0001, 0.01, false)]; // 100µs step, 10ms total
     let options = vec![];
 
     let node_1 = Variable::new(Arc::from("1"), Unit::Volt, 1); // Input node
@@ -671,7 +671,7 @@ fn test_adaptive_timestep_detection() {
 #[test]
 fn test_rc_bdf_transient() {
     // Given: RC circuit with R=1kΩ, C=1µF, step input, BDF2 integration, TRAN command
-    let commands = vec![SimulationCommand::Tran(0.0001, 0.005)]; // 100µs step, 5ms total
+    let commands = vec![SimulationCommand::Tran(0.0001, 0.005, false)]; // 100µs step, 5ms total
     let options = vec![SimulationOption::IntegrationMethod(
         IntegrationMethodEnum::GearBdf { order: 2 },
     )];
@@ -930,7 +930,7 @@ fn test_capacitor_voltage_update() {
     let variables = vec![branch_1, node_1, node_2];
 
     let sim = Simulation::new(
-        vec![SimulationCommand::Tran(0.0001, 0.005)],
+        vec![SimulationCommand::Tran(0.0001, 0.005, false)],
         vec![],
         Elements::from_elements(&elements),
         variables,
@@ -1017,7 +1017,7 @@ fn test_timestep_adjustment() {
 
     let sim = Simulation::new(
         // Small timestep
-        vec![SimulationCommand::Tran(0.00001, 0.005)],
+        vec![SimulationCommand::Tran(0.00001, 0.005, false)],
         vec![],
         Elements::from_elements(&elements),
         variables,
@@ -1567,7 +1567,7 @@ fn test_tox_gate_capacitance_sets_the_transient_time_constant() {
     use crate::models::mosfet::Mos0Options;
 
     // Given: a gate-oxide MOSFET in cutoff, driven through RG
-    let commands = vec![SimulationCommand::Tran(2e-6, 20e-6)];
+    let commands = vec![SimulationCommand::Tran(2e-6, 20e-6, false)];
     let options = vec![];
     let node_in = Variable::new(Arc::from("in"), Unit::Volt, 0);
     let node_g = Variable::new(Arc::from("g"), Unit::Volt, 1);

@@ -51,7 +51,7 @@ pub fn analyze_circuit_and_suggest_settings(
     // Analyze simulation commands
     let has_transient = commands
         .iter()
-        .any(|cmd| matches!(cmd, SimulationCommand::Tran(_, _)));
+        .any(|cmd| matches!(cmd, SimulationCommand::Tran(_, _, _)));
     let has_ac = commands
         .iter()
         .any(|cmd| matches!(cmd, SimulationCommand::Ac(_)));

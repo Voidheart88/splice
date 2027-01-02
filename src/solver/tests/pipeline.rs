@@ -135,7 +135,7 @@ fn test_solver_outputs_into_simulation_results() {
 #[test]
 fn test_solver_input_tran_command() {
     // Given: simulation with TRAN command
-    let simulation = one_variable_simulation(vec![SimulationCommand::Tran(0.01, 0.1)]);
+    let simulation = one_variable_simulation(vec![SimulationCommand::Tran(0.01, 0.1, false)]);
 
     // When: SolverInput created
     let input =

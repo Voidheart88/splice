@@ -189,38 +189,38 @@ pub fn jfet_resolve_model(
             *channel = ChannelType::NChannel; // Default to NJF
         }
 
-        // Extract JFET parameters
-        if let Some(beta) = model_params.params.get("beta").copied() {
+        let p = model_params.jfet();
+        if let Some(beta) = p.beta {
             options.beta = beta;
         }
-        if let Some(vto) = model_params.params.get("vto").copied() {
+        if let Some(vto) = p.vto {
             options.vto = vto;
         }
-        if let Some(lambda) = model_params.params.get("lambda").copied() {
+        if let Some(lambda) = p.lambda {
             options.lambda = lambda;
         }
-        if let Some(is) = model_params.params.get("is").copied() {
+        if let Some(is) = p.is {
             options.is = is;
         }
-        if let Some(n) = model_params.params.get("n").copied() {
+        if let Some(n) = p.n {
             options.n = n;
         }
-        if let Some(pb) = model_params.params.get("pb").copied() {
+        if let Some(pb) = p.pb {
             options.pb = pb;
         }
-        if let Some(cgd) = model_params.params.get("cgd").copied() {
+        if let Some(cgd) = p.cgd {
             options.cgd = cgd;
         }
-        if let Some(cgs) = model_params.params.get("cgs").copied() {
+        if let Some(cgs) = p.cgs {
             options.cgs = cgs;
         }
-        if let Some(fc) = model_params.params.get("fc").copied() {
+        if let Some(fc) = p.fc {
             options.fc = fc;
         }
-        if let Some(kf) = model_params.params.get("kf").copied() {
+        if let Some(kf) = p.kf {
             options.kf = Some(kf);
         }
-        if let Some(af) = model_params.params.get("af").copied() {
+        if let Some(af) = p.af {
             options.af = Some(af);
         }
     }

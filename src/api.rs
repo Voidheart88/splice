@@ -204,7 +204,8 @@ impl SimOptions {
     /// * `tstep` - Time step
     /// * `tstop` - Stop time
     pub fn tran(&mut self, tstep: Numeric, tstop: Numeric) -> &mut Self {
-        self.commands.push(SimulationCommand::Tran(tstep, tstop));
+        self.commands
+            .push(SimulationCommand::Tran(tstep, tstop, false));
         self
     }
 

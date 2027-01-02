@@ -25,7 +25,10 @@ fn test_command_names() {
         ))),
         "ac"
     );
-    assert_eq!(command_name(&SimulationCommand::Tran(1e-6, 1e-3)), "tran");
+    assert_eq!(
+        command_name(&SimulationCommand::Tran(1e-6, 1e-3, false)),
+        "tran"
+    );
     assert_eq!(
         command_name(&SimulationCommand::Dc(Arc::from("V1"), 0.0, 1.0, 0.1, None)),
         "dc"

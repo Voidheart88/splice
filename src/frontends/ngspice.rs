@@ -462,7 +462,8 @@ fn parse_arg(args: &[&str], index: usize) -> Result<Numeric, FrontendError> {
 fn parse_tran(args: &[&str]) -> Result<SimulationCommand, FrontendError> {
     let tstep = parse_arg(args, 0)?;
     let tstop = parse_arg(args, 1)?;
-    Ok(SimulationCommand::Tran(tstep, tstop))
+    let uic = args.iter().any(|a| a.eq_ignore_ascii_case("uic"));
+    Ok(SimulationCommand::Tran(tstep, tstop, uic))
 }
 
 /// Parses a control-block `ac` command: `ac <dec|oct|lin> <n> <fstart> <fstop>`.

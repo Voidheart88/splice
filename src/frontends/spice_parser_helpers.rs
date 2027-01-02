@@ -71,6 +71,13 @@ impl<'a> SpiceElementParser<'a> {
             .ok_or_else(|| invalid_value_error(element_type, element_name, value_name))
     }
 
+    /// Parse an optional numeric value (returns None if no token remains).
+    pub fn try_parse_value(&mut self) -> Option<Numeric> {
+        self.inner
+            .next()
+            .and_then(|pair| parse_spice_value(self.span_str(pair.as_span())))
+    }
+
     /// Parse a numeric value with a default if not present
     pub fn parse_value_or_default(
         &mut self,

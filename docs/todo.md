@@ -123,11 +123,11 @@ provided at evaluation time (the current threading through
 
 ## 📋 Next Steps
 
-- [ ] **Splice v2: lower `ic {}` to simulation IR** (user decision 2026-01-01: sim/core addition allowed). IR field + Splice frontend lowering added; still need simulator application/`.ic` semantics wiring and tests.
-- [ ] **Splice v2: PWL waveform IR/lowering** (user decision 2026-01-01: sim/core/models addition allowed). Add PWL source element/IR support and lower named `pwl(pairs:[...])` for V/I tran waveforms.
+- [x] **Splice v2: lower `ic {}` to simulation IR** (user decision 2026-01-01: sim/core addition allowed). DONE (MVP, 2026-01-01): IR field + Splice frontend lowering, unknown-node validation, initial-guess seeding, and TRAN initial-OP override (capacitor initial state follows IC-consistent OP). Out of scope for now: inductor/branch-current IC syntax/semantics and full UIC-mode semantics.
+- [x] **Splice v2: PWL waveform IR/lowering** (user decision 2026-01-01: sim/core/models addition allowed). DONE (2026-01-01): V/I PWL source bundles/IR/store/sim wiring and Splice lowering for named `pwl(pairs:[...])` tran waveforms.
 
 1. [x] **Parameter sweeps (`.step`)** - DONE 2026-12-31 (MVP): linear range and `list` for V/I sources and `temp`, case-insensitive target lookup, per-step labeled results (CSV `step_*` column), explicit errors for invalid/zero increment and multiple `.step` directives (nested/cartesian not yet supported).
-2. **`.tran` UIC (Use Initial Conditions)** - support `uic` on `.tran` to skip the DC OP solve and start from explicit initial conditions (`.ic` / element `ic=` values); unspecified states default to 0. Default (no `uic`) should keep OP-start behavior (now initialized from OP in `src/sim/tran.rs`).
+2. [x] **`.tran` UIC (Use Initial Conditions)** - DONE (2026-01-01, MVP): SPICE/ngspice `.tran ... uic` parsed; TRAN skips DC OP when `uic` is set and starts from zero state then applies existing node-voltage ICs (unspecified states remain 0). Default (no `uic`) keeps OP-start behavior. C/L element `IC=`: capacitor ground-referenced `IC=` mapped to node-voltage IC in SPICE frontend; inductor `IC=` parsed but not applied (no branch-current IC IR).
 3. **ngspice expression evaluation** - evaluate `{...}` expressions in `.param` and element values instead of only substituting simple parameters. The ngspice input module (`src/frontends/ngspice.rs`) currently substitutes `{name}`/`${name}` and rejects everything else (e.g. `{1/sqrt(2)}`, `{rv*2}`). Scope: arithmetic operators, parentheses, common math functions (`sqrt`, `sin`, `exp`, `log`, ...), parameter references and SI suffixes; ngspice also supports vectors in control blocks (`.let`, `$&` history references) - decide whether that is in scope. Requires a small expression evaluator (or a dependency) plus tests for precedence, functions and error cases.
 
 4. [x] **Model help text / syntax reference** - DONE 2026-12-31 (v0.11.0): `splice models [name]` lists/shows colocated model/source/command help (grouped models->sources->commands, case-insensitive aliases, variants/invocation forms), with per-module `help.rs` topics, central registry, and drift-guard tests.
@@ -1001,10 +1001,14 @@ ngspice layer ∩ spice grammar.
   `R1 1 2 RMOD 1k` (element + model name), C/L `IC=`.
 - [ ] Missing elements: `B` behavioral, `E/G` `POLY(n)` and
   `VALUE={...}`, `T`/`O` transmission lines.
-- [ ] Missing directives: `.ic`, `.nodeset`, `.lib`, `.param`, `.func`,
-  `.four`, `.print/.plot`, `.tf`, `.noise`, `.pz`, `.sens`, `.measure`,
-  `.temp`, `.global`; `.options` beyond gmin/rshunt/autotune (reltol/
+- [ ] Missing directives: `.nodeset`, `.lib`, `.param`, `.func`,
+  `.four`, `.print/.plot`, `.tf`, `.pz`, `.sens`, `.measure`,
+  `.global`; `.options` beyond gmin/rshunt/autotune (reltol/
   abstol/temp/maxiter/method exist only in the ngspice layer).
+- [~] `.ic` directive (partial) - SPICE frontend parses `.ic v(node)=...` into
+  `initial_conditions` IR and Splice v2 supports top-level `ic {}` (node-voltage
+  MVP). Full ngspice `.ic` coverage (currents/inductors/UIC interplay) still open.
+- [x] `.temp` directive - DONE (2026-12-31): standalone `.temp <value>` parsed as `SimulationOption::Temp` (ngspice frontend).
 - [x] `.5` leading-dot numbers - DONE (2026-12-26): the `VALUE` rule
   accepts a leading dot (`.5`, `.1u`); locked by a unit test and the
   `leading_dot.cir` corpus deck (ngspice-compared).

@@ -414,8 +414,8 @@ sim op
 "#;
     let sim = SpliceFrontend::parse(net).expect("parse");
     assert_eq!(sim.initial_conditions.len(), 1);
-    assert_eq!(sim.initial_conditions[0].0.as_ref(), "in");
-    assert!((sim.initial_conditions[0].1 - 0.5).abs() < 1e-12);
+    assert_eq!(sim.initial_conditions[0].name.as_ref(), "in");
+    assert!((sim.initial_conditions[0].value - 0.5).abs() < 1e-12);
 }
 
 #[test]
@@ -1238,4 +1238,161 @@ fn splice_frontend_rejects_semicolon_terminator() {
     let net = "V1(in,0){1};\nR1(in,0){1k}\n";
     let err = SpliceFrontend::parse(net).unwrap_err();
     let _ = format!("{err}");
+}
+
+#[test]
+fn splice_frontend_rejects_th_on_inductor() {
+    let net = "L1(p,n,th:1){1m}\nsim op\n";
+    let err = SpliceFrontend::parse(net).unwrap_err();
+    let msg = format!("{err}");
+    assert!(msg.contains("th not supported for inductor"), "{msg}");
+}
+
+#[test]
+fn splice_frontend_sin_named_form_lowers() {
+    let net = "V1(in,0){ sin(offset:0, amplitude:1, freq:1k) }\nR1(in,0){1k}\nsim tran { tstep:1u, tstop:1m }\n";
+    let sim = SpliceFrontend::parse(net).expect("parse");
+    let names: Vec<_> = sim
+        .store
+        .all_names()
+        .map(|n| n.as_ref().to_owned())
+        .collect();
+    assert!(names.iter().any(|n| n == "V1"), "{names:?}");
+}
+
+#[test]
+fn splice_frontend_ac_lin_lowers() {
+    let net = "V1(in,0){1}\nR1(in,0){1k}\nsim ac { mode:lin, points:10, fstart:1, fstop:1k }\n";
+    let sim = SpliceFrontend::parse(net).expect("parse");
+    match &sim.commands[0] {
+        crate::sim::commands::SimulationCommand::Ac(sweep) => {
+            assert_eq!(sweep.mode, crate::sim::commands::ACMode::Lin);
+            assert_eq!(sweep.steps, 10);
+            assert_eq!(sweep.fstart, 1.0);
+            assert_eq!(sweep.fend, 1000.0);
+        }
+        other => panic!("expected ac, got {other:?}"),
+    }
+}
+
+#[test]
+fn splice_frontend_dc_single_source_lowers() {
+    let net = "V1(in,0){1}\nR1(in,0){1k}\nsim dc { src:V1, start:0, stop:1, step:0.1 }\n";
+    let sim = SpliceFrontend::parse(net).expect("parse");
+    match &sim.commands[0] {
+        crate::sim::commands::SimulationCommand::Dc(src, start, stop, step, second) => {
+            assert_eq!(src.as_ref(), "V1");
+            assert_eq!(*start, 0.0);
+            assert_eq!(*stop, 1.0);
+            assert_eq!(*step, 0.1);
+            assert!(second.is_none());
+        }
+        other => panic!("expected dc, got {other:?}"),
+    }
+}
+
+#[test]
+fn splice_frontend_rejects_unknown_subckt_name() {
+    let net = "V1(in,0){1}\nX1(in,0){ subckt: nope }\nsim op\n";
+    let err = SpliceFrontend::parse(net).unwrap_err();
+    let msg = format!("{err}");
+    assert!(msg.contains("unknown subckt 'nope'"), "{msg}");
+}
+
+#[test]
+fn splice_frontend_rejects_unknown_tran_param() {
+    let net = "V1(in,0){1}\nR1(in,0){1k}\nsim tran { tstep:1u, tstop:1m, foo:1 }\n";
+    let err = SpliceFrontend::parse(net).unwrap_err();
+    let msg = format!("{err}");
+    assert!(msg.contains("unknown tran param 'foo'"), "{msg}");
+}
+
+#[test]
+fn splice_frontend_rejects_unknown_ac_param() {
+    let net =
+        "V1(in,0){1}\nR1(in,0){1k}\nsim ac { mode:dec, points:10, fstart:1, fstop:1k, foo:1 }\n";
+    let err = SpliceFrontend::parse(net).unwrap_err();
+    let msg = format!("{err}");
+    assert!(msg.contains("unknown ac param 'foo'"), "{msg}");
+}
+
+#[test]
+fn splice_frontend_rejects_unknown_noise_param() {
+    let net = "V1(in,0){1}\nR1(in,0){1k}\nsim noise { out:in, src:V1, mode:dec, points:10, fstart:1, fstop:1k, foo:1 }\n";
+    let err = SpliceFrontend::parse(net).unwrap_err();
+    let msg = format!("{err}");
+    assert!(msg.contains("unknown noise param 'foo'"), "{msg}");
+}
+
+#[test]
+fn splice_frontend_ic_presence_forces_uic_start() {
+    let net = r#"
+V1(in, 0) { 1 }
+R1(in, out) { 1k }
+R2(out, 0) { 1k }
+C1(out, 0) { 1u }
+ic { in: 1 }
+sim tran { tstep: 1u, tstop: 0 }
+"#;
+    let sim = SpliceFrontend::parse(net).expect("parse");
+    let res = SimulationResults::try_from(sim).expect("sim");
+    let Sim::Tran(tran) = &res.results[0] else {
+        panic!("expected tran")
+    };
+    let out_idx = res
+        .variables
+        .variables
+        .iter()
+        .position(|v| v.name().as_ref() == "out")
+        .expect("out");
+    let v0 = tran[0]
+        .1
+        .iter()
+        .find(|(i, _)| *i == out_idx)
+        .map(|(_, v)| *v)
+        .unwrap();
+    // 1B: any IC present => UIC-like start; unspecified nodes default to 0.
+    assert!(v0.abs() < 1e-6, "v0={v0}");
+}
+
+#[test]
+fn splice_frontend_ic_branch_current_on_inductor_name() {
+    let net = r#"
+V1(in,0){1}
+R1(in,n1){1}
+L1(n1,0){1}
+ic { L1: 2 }
+sim tran { tstep: 1u, tstop: 0 }
+"#;
+    // 2B3: top-level ic name may target an inductor branch current (Auto-resolved).
+    let sim = SpliceFrontend::parse(net).expect("parse");
+    let res = SimulationResults::try_from(sim).expect("sim");
+    assert!(matches!(res.results[0], Sim::Tran(_)));
+}
+
+#[test]
+fn splice_frontend_inductor_element_ic_param_is_accepted() {
+    let net = r#"
+V1(in,0){1}
+R1(in,n1){1}
+L1(n1,0){ l:1, ic:2 }
+sim tran { tstep: 1u, tstop: 0 }
+"#;
+    let sim = SpliceFrontend::parse(net).expect("parse");
+    let res = SimulationResults::try_from(sim).expect("sim");
+    assert!(matches!(res.results[0], Sim::Tran(_)));
+}
+
+#[test]
+fn splice_frontend_rejects_ungrounded_capacitor_ic() {
+    let net = r#"
+V1(in,0){1}
+C1(a,b){ c:1u, ic:1 }
+R1(in,a){1k}
+R2(b,0){1k}
+sim tran { tstep:1u, tstop:1u }
+"#;
+    let err = SpliceFrontend::parse(net).unwrap_err();
+    let msg = format!("{err}");
+    assert!(msg.contains("IC requires one node to be ground"), "{msg}");
 }

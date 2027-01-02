@@ -157,7 +157,7 @@ fn test_ngspice_control_block() {
     assert!(
         simulation
             .commands
-            .contains(&SimulationCommand::Tran(1e-6, 1e-3))
+            .contains(&SimulationCommand::Tran(1e-6, 1e-3, false))
     );
 }
 

@@ -143,7 +143,7 @@ impl SelectFrontend {
     /// - `.yml`, `.yaml` - YAML format (SerdeFrontend)
     /// - `.json` - JSON format (SerdeFrontend)
     /// - `.kicad_sch` - KiCad schematic (KicadFrontend)
-    /// - `.cir`, `.lib` - SPICE netlist (SpiceFrontend)
+    /// - `.spl`, `.splice`, `.cir`, `.lib` - Splice netlist (SpliceFrontend)
     /// - `.sp`, `.net` - ngspice netlist (NgspiceFrontend)
     ///
     /// **Mutation coverage**
@@ -176,13 +176,30 @@ impl SelectFrontend {
                 serde::SerdeFormat::Json,
             )?)),
             "kicad_sch" => Ok(Box::new(KicadFrontend::try_new_from_path(pth)?)),
-            "cir" => Ok(Box::new(SpliceFrontend::new(pth))),
-            "lib" => Ok(Box::new(SpiceFrontend::new(pth))),
+            "cir" | "lib" | "spl" | "splice" => Ok(Box::new(SpliceFrontend::new(pth))),
             "sp" | "net" => Ok(Box::new(NgspiceFrontend::new(pth))),
-            "spl" | "splice" => Ok(Box::new(SpliceFrontend::new(pth))),
             _ => Err(FrontendError::FrontendNotFound),
         }
     }
+}
+
+/// Target kind for an initial condition.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum IcTargetKind {
+    /// Resolve as node voltage first, then as an element branch current (`I(name)`).
+    Auto,
+    /// Node voltage.
+    Node,
+    /// Element branch current (resolved to `I(name)` variable).
+    BranchCurrent,
+}
+
+/// Initial condition entry.
+#[derive(Debug, Clone, PartialEq)]
+pub struct InitialCondition {
+    pub name: Arc<str>,
+    pub value: Numeric,
+    pub kind: IcTargetKind,
 }
 
 #[derive(Debug, Clone)]
@@ -198,8 +215,8 @@ pub struct Simulation {
     pub models: HashMap<String, ModelParams>,
     /// Parameter sweep specifications (`.step`).
     pub steps: Vec<crate::sim::commands::StepSpec>,
-    /// Initial conditions (`.ic` / top-level `ic {}`): (node name, value).
-    pub initial_conditions: Vec<(Arc<str>, Numeric)>,
+    /// Initial conditions (`.ic` / top-level `ic {}`).
+    pub initial_conditions: Vec<InitialCondition>,
 }
 
 impl Simulation {
@@ -236,7 +253,7 @@ impl Simulation {
 
     /// Attach initial conditions.
     #[must_use]
-    pub fn with_initial_conditions(mut self, initial_conditions: Vec<(Arc<str>, Numeric)>) -> Self {
+    pub fn with_initial_conditions(mut self, initial_conditions: Vec<InitialCondition>) -> Self {
         self.initial_conditions = initial_conditions;
         self
     }

@@ -245,14 +245,14 @@ ELE_CAPACITOR = {
     ~ ELEMENT_NAME ~ WHITE_SPACE+ 
     ~ NODE ~ WHITE_SPACE+ 
     ~ NODE ~ WHITE_SPACE+ 
-    ~ VALUE ~ WHITE_SPACE*
+    ~ VALUE ~ (WHITE_SPACE+ ~ ^"ic" ~ WHITE_SPACE* ~ "="? ~ WHITE_SPACE* ~ VALUE)? ~ WHITE_SPACE*
 }
 ELE_INDUCTOR  = {
     ^"l" 
     ~ ELEMENT_NAME ~ WHITE_SPACE+ 
     ~ NODE ~ WHITE_SPACE+ 
     ~ NODE ~ WHITE_SPACE+ 
-    ~ VALUE ~ WHITE_SPACE*
+    ~ VALUE ~ (WHITE_SPACE+ ~ ^"ic" ~ WHITE_SPACE* ~ "="? ~ WHITE_SPACE* ~ VALUE)? ~ WHITE_SPACE*
 }
 
 // -------------------------------------------------------------------------------------------------
@@ -432,7 +432,7 @@ CMD_NOISE_NODE = { (ASCII_ALPHANUMERIC | "_" | "." | "-" | "!")+ }
 CMD_NOISE_SRC = { ASCII_ALPHANUMERIC+ }
 CMD_NOISE_PTSPERSUM = { VALUE }
 
-CMD_TRAN = { ^".tran" ~ WHITE_SPACE+ ~ VALUE ~ WHITE_SPACE+ ~ VALUE }
+CMD_TRAN = { ^".tran" ~ WHITE_SPACE+ ~ VALUE ~ WHITE_SPACE+ ~ VALUE ~ (WHITE_SPACE+ ~ ^"uic")? }
 
 // Misc commands
 // The path also accepts `_ - / \ : ~` so real file names parse

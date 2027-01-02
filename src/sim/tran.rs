@@ -39,25 +39,36 @@ impl TranWorkspace {
 }
 
 pub(super) trait TranSimulation<SO: Solver> {
-    fn run_tran(&mut self, tstep: &Numeric, tstop: &Numeric) -> Result<Sim, SimulatorError>;
+    fn run_tran(
+        &mut self,
+        tstep: &Numeric,
+        tstop: &Numeric,
+        uic: bool,
+    ) -> Result<Sim, SimulatorError>;
 }
 
 impl<SO: Solver> TranSimulation<SO> for Simulator<SO> {
-    fn run_tran(&mut self, tstep: &Numeric, tstop: &Numeric) -> Result<Sim, SimulatorError> {
+    fn run_tran(
+        &mut self,
+        tstep: &Numeric,
+        tstop: &Numeric,
+        uic: bool,
+    ) -> Result<Sim, SimulatorError> {
         info!("Run transient analysis");
 
-        // Get initial operating point
-        let mut x_op: Vec<Numeric> = self.find_op()?.iter().map(|op| op.1).collect();
-        // ICs provide explicit initial node voltages (UIC-like when present).
-        // Note: inductor/branch-current IC syntax+semantics not supported yet.
-        self.initial_conditions.iter().for_each(|(name, value)| {
-            let idx = self
-                .vars
-                .iter()
-                .find(|v| v.name().as_ref() == name.as_ref())
-                .map(|v| v.idx());
-            if let Some(slot) = idx.and_then(|i| x_op.get_mut(i)) {
-                *slot = *value;
+        // Get initial operating point (or zeros when UIC is requested / ICs present).
+        let use_uic = uic || !self.initial_conditions.is_empty();
+        let mut x_op: Vec<Numeric> = if use_uic {
+            vec![0.0; self.vars.len()]
+        } else {
+            self.find_op()?.iter().map(|op| op.1).collect()
+        };
+        // ICs provide explicit initial node voltages / branch currents.
+        self.initial_conditions.iter().for_each(|ic| {
+            if let Ok(Some(idx)) = self.resolve_initial_condition(ic)
+                && let Some(slot) = x_op.get_mut(idx)
+            {
+                *slot = ic.value;
             }
         });
 

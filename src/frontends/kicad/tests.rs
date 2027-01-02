@@ -440,7 +440,7 @@ fn parse_spice_command_dispatches() {
     ));
     assert!(matches!(
         KicadFrontend::parse_spice_command(".tran 1e-6 1e-3"),
-        Ok(SimulationCommand::Tran(_, _))
+        Ok(SimulationCommand::Tran(_, _, _))
     ));
     assert!(matches!(
         KicadFrontend::parse_spice_command(".dc V1 0 5 0.1"),
@@ -471,7 +471,7 @@ fn parse_spice_command_dispatches() {
 #[test]
 fn parse_tran_command_boundary() {
     match KicadFrontend::parse_tran_command(&[".tran", "1e-6", "1e-3"]) {
-        Ok(SimulationCommand::Tran(tstep, tstop)) => {
+        Ok(SimulationCommand::Tran(tstep, tstop, false)) => {
             assert_eq!(tstep, 1e-6);
             assert_eq!(tstop, 1e-3);
         }

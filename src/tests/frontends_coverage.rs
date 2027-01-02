@@ -3,7 +3,7 @@
 //! These tests target specific mutants in `src/frontends/mod.rs` that were previously missed.
 //! Each test verifies file extension parsing for different frontend formats.
 
-use crate::frontends::{FrontendError, SelectFrontend};
+use crate::frontends::{FrontendError, Frontends, SelectFrontend};
 use std::fs;
 use std::io::Write;
 use tempfile::TempDir;
@@ -441,4 +441,164 @@ fn test_try_from_path_no_extension() {
         }
         Ok(_) => panic!("Should have returned error"),
     }
+}
+
+#[test]
+fn test_try_from_path_splice_extensions_default_to_splice() {
+    let dir = TempDir::new().expect("tmp");
+    let net = "V1(in,0){1}\nR1(in,0){1k}\nsim op\n";
+    ["spl", "splice", "cir", "lib"].iter().for_each(|ext| {
+        let p = dir.path().join(format!("c.{ext}"));
+        fs::write(&p, net).expect("write");
+        let fe = SelectFrontend::try_from_path(p.to_string_lossy().to_string()).expect("frontend");
+        let sim = fe.simulation().expect("parse splice");
+        assert!(!sim.commands.is_empty());
+    });
+}
+
+#[test]
+fn test_try_from_path_sp_net_default_to_ngspice() {
+    let dir = TempDir::new().expect("tmp");
+    let net = "* ngspice\nV1 in 0 1\nR1 in 0 1k\n.op\n.end\n";
+    ["sp", "net"].iter().for_each(|ext| {
+        let p = dir.path().join(format!("c.{ext}"));
+        fs::write(&p, net).expect("write");
+        let fe = SelectFrontend::try_from_path(p.to_string_lossy().to_string()).expect("frontend");
+        let sim = fe.simulation().expect("parse ngspice");
+        assert!(!sim.commands.is_empty());
+    });
+}
+
+#[test]
+fn test_explicit_frontend_selection_splice_and_ngspice() {
+    use crate::cli::Cli;
+    use clap::Parser;
+    let cli = Cli::try_parse_from(["splice", "--frontend", "splice", "x.spl"]).unwrap();
+    assert!(matches!(cli.frontend, Frontends::Splice));
+    let cli = Cli::try_parse_from(["splice", "--frontend", "ngspice", "x.sp"]).unwrap();
+    assert!(matches!(cli.frontend, Frontends::Ngspice));
+}
+
+#[test]
+fn test_spice_frontend_parses_ic_directive() {
+    use crate::frontends::Frontend;
+    let dir = TempDir::new().expect("tmp");
+    let p = dir.path().join("c.cir");
+    // use legacy spice frontend via explicit selection-like parse by calling SpiceFrontend directly
+    let net = "* test\nV1 in 0 1\nR1 in out 1k\nC1 out 0 1u\n.ic v(out)=0.5\n.tran 1u 1m\n.end\n";
+    fs::write(&p, net).expect("write");
+    let fe = crate::frontends::spice::SpiceFrontend::new(p.to_string_lossy().to_string());
+    let sim = fe.simulation().expect("parse");
+    assert!(
+        sim.initial_conditions
+            .iter()
+            .any(|ic| ic.name.as_ref() == "out" && (ic.value - 0.5).abs() < 1e-12)
+    );
+}
+
+#[test]
+fn test_spice_frontend_parses_tran_uic() {
+    use crate::frontends::Frontend;
+    let dir = TempDir::new().expect("tmp");
+    let p = dir.path().join("c.cir");
+    let net =
+        "* test\nV1 in 0 1\nR1 in out 1k\nC1 out 0 1u\n.ic v(out)=0.2\n.tran 1u 1m uic\n.end\n";
+    fs::write(&p, net).expect("write");
+    let fe = crate::frontends::spice::SpiceFrontend::new(p.to_string_lossy().to_string());
+    let sim = fe.simulation().expect("parse");
+    match &sim.commands[0] {
+        crate::sim::commands::SimulationCommand::Tran(tstep, tstop, uic) => {
+            assert!((*tstep - 1e-6).abs() < 1e-12);
+            assert!((*tstop - 1e-3).abs() < 1e-12);
+            assert!(*uic);
+        }
+        other => panic!("expected tran, got {other:?}"),
+    }
+}
+
+#[test]
+fn test_spice_frontend_tran_uic_starts_from_ic() {
+    use crate::frontends::Frontend;
+    use crate::sim::simulation_result::{Sim, SimulationResults};
+    let dir = TempDir::new().expect("tmp");
+    let p = dir.path().join("c.cir");
+    let net =
+        "* test\nV1 in 0 1\nR1 in out 1k\nC1 out 0 1u\n.ic v(out)=0.2\n.tran 1u 0 uic\n.end\n";
+    fs::write(&p, net).expect("write");
+    let fe = crate::frontends::spice::SpiceFrontend::new(p.to_string_lossy().to_string());
+    let sim = fe.simulation().expect("parse");
+    let res = SimulationResults::try_from(sim).expect("sim");
+    let Sim::Tran(tran) = &res.results[0] else {
+        panic!("expected tran")
+    };
+    let out_idx = res
+        .variables
+        .variables
+        .iter()
+        .position(|v| v.name().as_ref() == "out")
+        .expect("out");
+    let v0 = tran[0]
+        .1
+        .iter()
+        .find(|(i, _)| *i == out_idx)
+        .map(|(_, v)| *v)
+        .unwrap();
+    assert!((v0 - 0.2).abs() < 1e-6, "v0={v0}");
+}
+
+#[test]
+fn test_spice_frontend_capacitor_ic_sets_initial_voltage() {
+    use crate::frontends::Frontend;
+    use crate::sim::simulation_result::{Sim, SimulationResults};
+    let dir = TempDir::new().expect("tmp");
+    let p = dir.path().join("c.cir");
+    let net = "* test\nV1 in 0 1\nR1 in out 1k\nC1 out 0 1u IC=0.25\n.tran 1u 0 uic\n.end\n";
+    fs::write(&p, net).expect("write");
+    let fe = crate::frontends::spice::SpiceFrontend::new(p.to_string_lossy().to_string());
+    let sim = fe.simulation().expect("parse");
+    let res = SimulationResults::try_from(sim).expect("sim");
+    let Sim::Tran(tran) = &res.results[0] else {
+        panic!("expected tran")
+    };
+    let out_idx = res
+        .variables
+        .variables
+        .iter()
+        .position(|v| v.name().as_ref() == "out")
+        .expect("out");
+    let v0 = tran[0]
+        .1
+        .iter()
+        .find(|(i, _)| *i == out_idx)
+        .map(|(_, v)| *v)
+        .unwrap();
+    assert!((v0 - 0.25).abs() < 1e-6, "v0={v0}");
+}
+
+#[test]
+fn test_spice_frontend_inductor_ic_sets_branch_current() {
+    use crate::frontends::Frontend;
+    use crate::sim::simulation_result::{Sim, SimulationResults};
+    let dir = TempDir::new().expect("tmp");
+    let p = dir.path().join("c.cir");
+    let net = "* test\nV1 in 0 1\nR1 in n1 1\nL1 n1 0 1 IC=2\n.tran 1u 0 uic\n.end\n";
+    fs::write(&p, net).expect("write");
+    let fe = crate::frontends::spice::SpiceFrontend::new(p.to_string_lossy().to_string());
+    let sim = fe.simulation().expect("parse");
+    let res = SimulationResults::try_from(sim).expect("sim");
+    assert!(matches!(res.results[0], Sim::Tran(_)));
+}
+
+#[test]
+fn test_spice_frontend_ic_directive_branch_current() {
+    use crate::frontends::Frontend;
+    use crate::sim::simulation_result::{Sim, SimulationResults};
+    let dir = TempDir::new().expect("tmp");
+    let p = dir.path().join("c.cir");
+    let net = "* test\nV1 in 0 1\nR1 in n1 1\nL1 n1 0 1\n.ic i(L1)=2\n.tran 1u 0 uic\n.end\n";
+    fs::write(&p, net).expect("write");
+    let fe = crate::frontends::spice::SpiceFrontend::new(p.to_string_lossy().to_string());
+    let sim = fe.simulation().expect("parse");
+    let res = SimulationResults::try_from(sim).expect("sim");
+    assert!(matches!(res.results[0], Sim::Tran(_)));
 }

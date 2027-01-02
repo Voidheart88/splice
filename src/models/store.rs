@@ -2346,6 +2346,31 @@ pub struct InductorFamily {
 }
 
 impl InductorFamily {
+    fn has_named(&self, name: &str) -> bool {
+        self.names
+            .iter()
+            .any(|n| n.as_ref().eq_ignore_ascii_case(name))
+    }
+
+    fn set_initial_current(&mut self, name: &str, value: Numeric) -> bool {
+        let Some(i) = self
+            .names
+            .iter()
+            .position(|n| n.as_ref().eq_ignore_ascii_case(name))
+        else {
+            return false;
+        };
+        self.previous_currents[i] = value;
+        if let Some(h) = self.current_histories.get_mut(i) {
+            if h.is_empty() {
+                h.push(value);
+            } else {
+                h[0] = value;
+            }
+        }
+        true
+    }
+
     /// Appends one inductor from its bundle, copying its current state.
     fn push(&mut self, element: &crate::models::InductorBundle) {
         self.nodes.push([
@@ -3071,6 +3096,14 @@ fn csw_ac_mode(
 /// reactive entries per sweep point ([`Elements::ac_reactive_triplets`]),
 /// and clears the modes afterwards ([`Elements::clear_ac_modes`]).
 impl Elements {
+    pub fn has_inductor_named(&self, name: &str) -> bool {
+        self.inductors.has_named(name)
+    }
+
+    pub fn set_inductor_initial_current(&mut self, name: &str, value: Numeric) -> bool {
+        self.inductors.set_initial_current(name, value)
+    }
+
     /// Appends the frequency-independent AC triplets of every family to
     /// `out`: the linear families stamp their DC triplets as complex
     /// entries, the nonlinear families their small-signal models from the

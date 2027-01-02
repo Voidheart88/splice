@@ -260,30 +260,31 @@ pub fn csw_resolve_model(
                 .map(|(_, value)| value)
         })
     {
-        if let Some(ron) = model_params.params.get("ron").copied() {
+        let p = model_params.switch();
+        if let Some(ron) = p.ron {
             options.on_resistance = ron;
         }
-        if let Some(roff) = model_params.params.get("roff").copied() {
+        if let Some(roff) = p.roff {
             options.off_resistance = roff;
         }
         // VT/VH (ngspice standard) takes precedence over ION/IOFF (legacy)
-        if let Some(ion) = model_params.params.get("ion").copied() {
+        if let Some(ion) = p.ion {
             options.vt = ion;
         }
-        if let Some(ioff) = model_params.params.get("ioff").copied() {
+        if let Some(ioff) = p.ioff {
             options.vh = ioff.abs();
         }
-        if let Some(vt) = model_params.params.get("vt").copied() {
+        if let Some(vt) = p.vt {
             options.vt = vt;
         }
-        if let Some(vh) = model_params.params.get("vh").copied() {
+        if let Some(vh) = p.vh {
             options.vh = vh;
         }
         // IT/IH (ngspice CSW threshold/hysteresis current)
-        if let Some(it) = model_params.params.get("it").copied() {
+        if let Some(it) = p.it {
             options.vt = it;
         }
-        if let Some(ih) = model_params.params.get("ih").copied() {
+        if let Some(ih) = p.ih {
             options.vh = ih.abs();
         }
     }

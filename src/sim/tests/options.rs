@@ -398,7 +398,7 @@ fn test_integration_method_option_affects_simulation() {
 
     // Test with BackwardEuler
     let sim_be = Simulation::new(
-        vec![SimulationCommand::Tran(0.0001, 0.005)],
+        vec![SimulationCommand::Tran(0.0001, 0.005, false)],
         vec![SimulationOption::IntegrationMethod(
             IntegrationMethodEnum::BackwardEuler,
         )],
@@ -414,7 +414,7 @@ fn test_integration_method_option_affects_simulation() {
 
     // Test with GearBDF order 2
     let sim_bdf = Simulation::new(
-        vec![SimulationCommand::Tran(0.0001, 0.005)],
+        vec![SimulationCommand::Tran(0.0001, 0.005, false)],
         vec![SimulationOption::IntegrationMethod(
             IntegrationMethodEnum::GearBdf { order: 2 },
         )],
@@ -527,7 +527,7 @@ fn test_settings_integration_returns_default_backward_euler() {
         .step_time(0.0)
         .build();
     let sim_tran = Simulation::new(
-        vec![SimulationCommand::Tran(0.0001, 0.001)],
+        vec![SimulationCommand::Tran(0.0001, 0.001, false)],
         // Default should be BackwardEuler
         vec![],
         Elements::from_elements(&[
@@ -610,7 +610,7 @@ fn test_settings_integration_returns_explicit_gear_bdf() {
     let variables = vec![branch_1, node_1];
 
     let sim = Simulation::new(
-        vec![SimulationCommand::Tran(0.0001, 0.001)],
+        vec![SimulationCommand::Tran(0.0001, 0.001, false)],
         vec![SimulationOption::IntegrationMethod(
             IntegrationMethodEnum::GearBdf { order: 2 },
         )],
@@ -1005,7 +1005,7 @@ fn test_settings_integration_default_backward_euler() {
     let variables = vec![branch_1, node_1];
 
     let sim = Simulation::new(
-        vec![SimulationCommand::Tran(1e-4, 5e-4)],
+        vec![SimulationCommand::Tran(1e-4, 5e-4, false)],
         // No integration method - must use default BackwardEuler
         vec![],
         Elements::from_elements(&elements),
@@ -1083,7 +1083,7 @@ fn test_settings_integration_explicit_gear_bdf_order_3() {
     let variables = vec![branch_1, node_1];
 
     let sim = Simulation::new(
-        vec![SimulationCommand::Tran(1e-4, 5e-4)],
+        vec![SimulationCommand::Tran(1e-4, 5e-4, false)],
         // Explicit GearBDF order 3
         vec![SimulationOption::IntegrationMethod(
             IntegrationMethodEnum::GearBdf { order: 3 },

@@ -283,63 +283,57 @@ pub fn diode_resolve_model(
                 .map(|(_, value)| value)
         })
     {
-        if let Some(is) = model_params.params.get("is").copied() {
+        let p = model_params.diode();
+        if let Some(is) = p.is {
             options.is = is;
         }
-        if let Some(n) = model_params.params.get("n").copied() {
+        if let Some(n) = p.n {
             options.n = n;
         }
-        // Extract breakdown parameters from the parameter bag if present
-        if let Some(bv) = model_params.params.get("bv").copied() {
+        if let Some(bv) = p.bv {
             options.bv = Some(bv);
         }
-        if let Some(ibv) = model_params.params.get("ibv").copied() {
+        if let Some(ibv) = p.ibv {
             options.ibv = Some(ibv);
         }
-        // Extract junction capacitance parameters
-        if let Some(cjo) = model_params.params.get("cjo").copied() {
+        if let Some(cjo) = p.cjo {
             options.cjo = cjo;
         }
-        if let Some(vj) = model_params.params.get("vj").copied() {
+        if let Some(vj) = p.vj {
             options.vj = vj;
         }
-        if let Some(m) = model_params.params.get("m").copied() {
+        if let Some(m) = p.m {
             options.m = m;
         }
-        if let Some(tt) = model_params.params.get("tt").copied() {
+        if let Some(tt) = p.tt {
             options.tt = tt;
         }
-        // Extract temperature parameters
-        if let Some(eg) = model_params.params.get("eg").copied() {
+        if let Some(eg) = p.eg {
             options.eg = eg;
         }
-        if let Some(xti) = model_params.params.get("xti").copied() {
+        if let Some(xti) = p.xti {
             options.xti = xti;
         }
-        // Extract series resistance
-        if let Some(rs) = model_params.params.get("rs").copied() {
+        if let Some(rs) = p.rs {
             options.rs = Some(rs);
         }
-        // Extract high-injection parameters
-        if let Some(ikf) = model_params.params.get("ikf").copied() {
+        if let Some(ikf) = p.ikf {
             options.ikf = Some(ikf);
         }
-        // Extract recombination parameters
-        if let Some(isr) = model_params.params.get("isr").copied() {
+        if let Some(isr) = p.isr {
             options.isr = Some(isr);
         }
-        if let Some(nr) = model_params.params.get("nr").copied() {
+        if let Some(nr) = p.nr {
             options.nr = nr;
         }
-        // Extract noise parameters (stored for future noise analysis)
-        if let Some(kf) = model_params.params.get("kf").copied() {
+        if let Some(kf) = p.kf {
             options.kf = Some(kf);
         }
-        if let Some(af) = model_params.params.get("af").copied() {
+        if let Some(af) = p.af {
             options.af = Some(af);
         }
         // Nominal temperature is a SPICE model parameter given in Celsius.
-        if let Some(tnom_celsius) = model_params.params.get("tnom").copied() {
+        if let Some(tnom_celsius) = p.tnom_celsius {
             options.tnom = tnom_celsius + CELSIUS_OFFSET;
         }
     }

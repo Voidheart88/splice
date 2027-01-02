@@ -282,7 +282,7 @@ fn test_build_time_variant_uses_integration_method() {
 
     // Test with Trapezoidal method
     let sim_trap = Simulation::new(
-        vec![SimulationCommand::Tran(1e-4, 5e-4)],
+        vec![SimulationCommand::Tran(1e-4, 5e-4, false)],
         vec![SimulationOption::IntegrationMethod(
             IntegrationMethodEnum::Trapezoidal,
         )],
@@ -298,7 +298,7 @@ fn test_build_time_variant_uses_integration_method() {
 
     // Test with BDF method
     let sim_bdf = Simulation::new(
-        vec![SimulationCommand::Tran(1e-4, 5e-4)],
+        vec![SimulationCommand::Tran(1e-4, 5e-4, false)],
         vec![SimulationOption::IntegrationMethod(
             IntegrationMethodEnum::GearBdf { order: 2 },
         )],

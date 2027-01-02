@@ -308,97 +308,97 @@ pub fn mos0_resolve_model(
     };
 
     // Core DC parameters
-    let params = &model_params.params;
-    if let Some(vto) = params.get("vto").copied() {
+    let p = model_params.mos0();
+    if let Some(vto) = p.vto {
         options.vt0 = vto;
     }
-    if let Some(kp) = params.get("kp").copied() {
+    if let Some(kp) = p.kp {
         options.kp = kp;
     }
-    if let Some(lambda) = params.get("lambda").copied() {
+    if let Some(lambda) = p.lambda {
         options.lambda = Some(lambda);
     }
-    if let Some(level) = params.get("level").copied() {
+    if let Some(level) = p.level {
         options.level = level;
     }
 
     // Geometry
-    if let Some(length) = params.get("l").copied() {
+    if let Some(length) = p.l {
         options.length = length;
     }
-    if let Some(width) = params.get("w").copied() {
+    if let Some(width) = p.w {
         options.width = width;
     }
 
     // Body effect and capacitances
-    if let Some(gamma) = params.get("gamma").copied() {
+    if let Some(gamma) = p.gamma {
         options.gamma = Some(gamma);
     }
-    if let Some(phi) = params.get("phi").copied() {
+    if let Some(phi) = p.phi {
         options.phi = phi;
     }
-    if let Some(theta) = params.get("theta").copied() {
+    if let Some(theta) = p.theta {
         options.theta = Some(theta);
     }
-    if let Some(delta) = params.get("delta").copied() {
+    if let Some(delta) = p.delta {
         options.delta = Some(delta);
     }
 
     // Oxide, process and capacitance parameters
-    if let Some(tox) = params.get("tox").copied() {
+    if let Some(tox) = p.tox {
         options.tox = Some(tox);
     }
-    if let Some(nsub) = params.get("nsub").copied() {
+    if let Some(nsub) = p.nsub {
         options.nsub = Some(nsub);
     }
-    if let Some(uo) = params.get("uo").copied() {
+    if let Some(uo) = p.uo {
         options.uo = Some(uo);
     }
-    if let Some(ld) = params.get("ld").copied() {
+    if let Some(ld) = p.ld {
         options.ld = Some(ld);
     }
-    if let Some(rds) = params.get("rds").copied() {
+    if let Some(rds) = p.rds {
         options.rds = Some(rds);
     }
-    if let Some(cgso) = params.get("cgso").copied() {
+    if let Some(cgso) = p.cgso {
         options.cgso = Some(cgso);
     }
-    if let Some(cgdo) = params.get("cgdo").copied() {
+    if let Some(cgdo) = p.cgdo {
         options.cgdo = Some(cgdo);
     }
-    if let Some(cgbo) = params.get("cgbo").copied() {
+    if let Some(cgbo) = p.cgbo {
         options.cgbo = Some(cgbo);
     }
-    if let Some(cbd) = params.get("cbd").copied() {
+    if let Some(cbd) = p.cbd {
         options.cbd = Some(cbd);
     }
-    if let Some(cbs) = params.get("cbs").copied() {
+    if let Some(cbs) = p.cbs {
         options.cbs = Some(cbs);
     }
-    if let Some(pb) = params.get("pb").copied() {
+    if let Some(pb) = p.pb {
         options.pb = pb;
     }
-    if let Some(mj) = params.get("mj").copied() {
+    if let Some(mj) = p.mj {
         options.mj = mj;
     }
-    if let Some(is) = params.get("is").copied() {
+    if let Some(is) = p.is {
         options.is = Some(is);
     }
-    if let Some(kf) = params.get("kf").copied() {
+    if let Some(kf) = p.kf {
         options.kf = Some(kf);
     }
-    if let Some(af) = params.get("af").copied() {
+    if let Some(af) = p.af {
         options.af = Some(af);
     }
 
     // Derived process parameters, as ngspice does when the card gives
     // the process (TOX with UO/NSUB) but not the extracted value.
     let cox = options.tox.map(|tox| EPS_OX / tox);
-    if let (Some(uo), Some(cox), None) = (options.uo, cox, params.get("kp")) {
+    if let (Some(uo), Some(cox), None) = (options.uo, cox, p.kp) {
         // UO is cm^2/(V*s) in SPICE.
         options.kp = uo * 1e-4 * cox;
     }
-    if let (Some(nsub), Some(cox), None) = (options.nsub, cox, params.get("gamma")) {
+    if let (Some(nsub), Some(cox), None) = (options.nsub, cox, p.gamma) {
         // NSUB is cm^-3 in SPICE.
         options.gamma = Some((2.0 * ELE_CHRG * EPS_SI * nsub * 1e6).sqrt() / cox);
     }

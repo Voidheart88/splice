@@ -1003,7 +1003,7 @@ struct LCtx {
     steps: Vec<StepSpec>,
     scope: HashMap<String, f64>,
     subckt_defs: HashMap<String, SubcktStmt>,
-    ics: Vec<(Arc<str>, f64)>,
+    ics: Vec<crate::frontends::InitialCondition>,
 }
 
 impl LCtx {
@@ -1092,11 +1092,15 @@ fn lower_stmt(ctx: &mut LCtx, s: Stmt) -> Result<(), FrontendError> {
                 return Err(FrontendError::ParseError(msg));
             }
             let val = ctx.num(&p.value, line)?;
-            if ctx.ics.iter().any(|(n, _)| n.as_ref() == name.as_str()) {
+            if ctx.ics.iter().any(|ic| ic.name.as_ref() == name.as_str()) {
                 let msg = format!("duplicate ic entry '{name}' at line {line}");
                 return Err(FrontendError::ParseError(msg));
             }
-            ctx.ics.push((Arc::from(name.as_str()), val));
+            ctx.ics.push(crate::frontends::InitialCondition {
+                name: Arc::from(name.as_str()),
+                value: val,
+                kind: crate::frontends::IcTargetKind::Auto,
+            });
             Ok(())
         }),
     }
@@ -1361,8 +1365,31 @@ fn lower_capacitor(ctx: &mut LCtx, inst: InstanceStmt) -> Result<(), FrontendErr
     }
     let dom = parse_dom(&inst.params, inst.line)?;
     let c = param_primary(ctx, &inst.params, "c", inst.line)?;
-    let np = resolve_node(ctx, ports.get("p").unwrap(), dom)?;
-    let nn = resolve_node(ctx, ports.get("n").unwrap(), dom)?;
+    let n0 = ports.get("p").unwrap().clone();
+    let n1 = ports.get("n").unwrap().clone();
+    if let Some(icv) = get_param(&inst.params, "ic") {
+        let v = ctx.num(icv, inst.line)?;
+        if n1 == "0" {
+            ctx.ics.push(crate::frontends::InitialCondition {
+                name: Arc::from(n0.as_str()),
+                value: v,
+                kind: crate::frontends::IcTargetKind::Node,
+            });
+        } else if n0 == "0" {
+            ctx.ics.push(crate::frontends::InitialCondition {
+                name: Arc::from(n1.as_str()),
+                value: -v,
+                kind: crate::frontends::IcTargetKind::Node,
+            });
+        } else {
+            return Err(FrontendError::ParseError(format!(
+                "capacitor {}: IC requires one node to be ground (4B1) at line {}",
+                inst.name, inst.line
+            )));
+        }
+    }
+    let np = resolve_node(ctx, &n0, dom)?;
+    let nn = resolve_node(ctx, &n1, dom)?;
     ctx.store
         .push_element(&Element::Capacitor(CapacitorBundle::new(
             Arc::from(inst.name.as_str()),
@@ -1389,15 +1416,16 @@ fn lower_inductor(ctx: &mut LCtx, inst: InstanceStmt) -> Result<(), FrontendErro
         )));
     }
     let l = param_primary(ctx, &inst.params, "l", inst.line)?;
+    let ic = get_param(&inst.params, "ic")
+        .map(|icv| ctx.num(icv, inst.line))
+        .transpose()?;
     let np = resolve_node(ctx, ports.get("p").unwrap(), Dom::E)?;
     let nn = resolve_node(ctx, ports.get("n").unwrap(), Dom::E)?;
-    ctx.store
-        .push_element(&Element::Inductor(InductorBundle::new(
-            Arc::from(inst.name.as_str()),
-            np,
-            nn,
-            l,
-        )));
+    let mut ind = InductorBundle::new(Arc::from(inst.name.as_str()), np, nn, l);
+    if let Some(v) = ic {
+        ind.previous_current = v;
+    }
+    ctx.store.push_element(&Element::Inductor(ind));
     Ok(())
 }
 fn params_first_positional(
@@ -2552,7 +2580,7 @@ fn lower_sim_tran(ctx: &mut LCtx, sim: &SimStmt) -> Result<(), FrontendError> {
     })?;
     let tstep = tstep.ok_or_else(|| FrontendError::ParseError(format!("missing tstep at line {}", sim.line)))?;
     let tstop = tstop.ok_or_else(|| FrontendError::ParseError(format!("missing tstop at line {}", sim.line)))?;
-    ctx.commands.push(SimulationCommand::Tran(tstep, tstop));
+    ctx.commands.push(SimulationCommand::Tran(tstep, tstop, false));
     Ok(())
 }
 
