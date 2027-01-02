@@ -1,13 +1,7 @@
 # ToDos
 
-**Last Updated:** 2026-12-30
-**Status:** v0.10.4 prepared; the BJT GP surface migration landed (spice
-`Q` is Gummel-Poon, ngspice-aligned defaults, GP-lite fast path) and Bjt1
-now folds the extrinsic series resistances `RB`/`IRB`/`RBM`/`RE`/`RC`
-through DC/TRAN/AC (Schur condensation, allocation-free, ngspice-validated;
-BC546B OP matches, AC residual tightened to the RB/RE/RC linearization
-gap). Open track: remaining GP extensions (area/temperature/XTF/ITF/...
-per `model-feature-gap.md`).
+**Last Updated:** 2027-01-02
+**Status:** v0.14.0. Recent landed (evidence: `just check` + `python scripts/ci.py src` green): Splice frontend selection/spec-matrix hardening; SPICE/Splice IC baseline (`.ic` node/branch-current forms, element IC for L, ground-referenced capacitor IC per 4B1) and tran `uic`/1B auto-UIC-when-IC-present behavior (IC plumbing consolidated in sim). Typed per-device model-param canonical storage for diode/BJT/MOS/JFET/SW/CSW (`TypedKindParams`, extras only for unknown keys) with precedence/resolution tests. Store decomposed into real modules (`common/families/ic/stamping/state/mod`). Open track: remaining GP extensions (area/temperature/XTF/ITF/... per `model-feature-gap.md`); Splice parser v2 scope items still needing product decisions remain tracked below.
 
 ## ✅ Code Organisation: DONE (2026-12-03)
 
@@ -123,11 +117,11 @@ provided at evaluation time (the current threading through
 
 ## 📋 Next Steps
 
-- [x] **Splice v2: lower `ic {}` to simulation IR** (user decision 2026-01-01: sim/core addition allowed). DONE (MVP, 2026-01-01): IR field + Splice frontend lowering, unknown-node validation, initial-guess seeding, and TRAN initial-OP override (capacitor initial state follows IC-consistent OP). Out of scope for now: inductor/branch-current IC syntax/semantics and full UIC-mode semantics.
+- [x] **Splice v2: lower `ic {}` to simulation IR** (user decision 2026-01-01: sim/core addition allowed). DONE (MVP, 2026-01-01): IR field + Splice frontend lowering, unknown-node validation, initial-guess seeding, and TRAN initial-OP override (capacitor initial state follows IC-consistent OP). Extended (2027-01-02, evidence: frontend/sim tests + `just check`): 1B auto-UIC when any IC is present; 2B3 top-level `ic {}` auto-resolves node or inductor-name branch target (inductor current applied to inductor state); element `ic` accepted for `L` and ground-referenced `C` (4B1: ungrounded capacitor IC is an error). Remaining open: richer branch-current IC surface beyond inductor-state mapping / no exposed `I(L...)` solver var; explicit Splice UIC syntax.
 - [x] **Splice v2: PWL waveform IR/lowering** (user decision 2026-01-01: sim/core/models addition allowed). DONE (2026-01-01): V/I PWL source bundles/IR/store/sim wiring and Splice lowering for named `pwl(pairs:[...])` tran waveforms.
 
 1. [x] **Parameter sweeps (`.step`)** - DONE 2026-12-31 (MVP): linear range and `list` for V/I sources and `temp`, case-insensitive target lookup, per-step labeled results (CSV `step_*` column), explicit errors for invalid/zero increment and multiple `.step` directives (nested/cartesian not yet supported).
-2. [x] **`.tran` UIC (Use Initial Conditions)** - DONE (2026-01-01, MVP): SPICE/ngspice `.tran ... uic` parsed; TRAN skips DC OP when `uic` is set and starts from zero state then applies existing node-voltage ICs (unspecified states remain 0). Default (no `uic`) keeps OP-start behavior. C/L element `IC=`: capacitor ground-referenced `IC=` mapped to node-voltage IC in SPICE frontend; inductor `IC=` parsed but not applied (no branch-current IC IR).
+2. [x] **`.tran` UIC (Use Initial Conditions)** - DONE (2026-01-01, MVP) + extended (2027-01-02): SPICE/ngspice `.tran ... uic` parsed; TRAN skips DC OP when `uic` is set OR any IC is present (1B) and starts from zero state then applies ICs (unspecified states remain 0). Default (no `uic`, no ICs) keeps OP-start behavior. Element ICs: capacitor ground-referenced `IC=` mapped to node-voltage IC (4B1; ungrounded capacitor IC errors); inductor `IC=` applied to inductor initial current/state. `.ic` supports `v(node)` and `i(Lname)` forms; Splice top-level `ic {}` auto-resolves node/inductor-name targets (2B3).
 3. **ngspice expression evaluation** - evaluate `{...}` expressions in `.param` and element values instead of only substituting simple parameters. The ngspice input module (`src/frontends/ngspice.rs`) currently substitutes `{name}`/`${name}` and rejects everything else (e.g. `{1/sqrt(2)}`, `{rv*2}`). Scope: arithmetic operators, parentheses, common math functions (`sqrt`, `sin`, `exp`, `log`, ...), parameter references and SI suffixes; ngspice also supports vectors in control blocks (`.let`, `$&` history references) - decide whether that is in scope. Requires a small expression evaluator (or a dependency) plus tests for precedence, functions and error cases.
 
 4. [x] **Model help text / syntax reference** - DONE 2026-12-31 (v0.11.0): `splice models [name]` lists/shows colocated model/source/command help (grouped models->sources->commands, case-insensitive aliases, variants/invocation forms), with per-module `help.rs` topics, central registry, and drift-guard tests.
@@ -769,12 +763,7 @@ Further relocated markers (2026-12-15):
   two models is one token stream; each model folder owns its stamps 
   (bjt0/{nonlinear,reactive}.rs, bjt1/nonlinear.rs). Split them only if the parsers 
   actually diverge.
-- [ ] **Typed per-device model parameters** - `frontends::spice::ModelParams`
-  still carries an untyped `params: HashMap<String, Numeric>` bag that each
-  device's `resolve_model` interprets by string key. Split it into per-device
-  payloads (e.g. `ModelParams::Diode(DiodeModelParams)`, `::Bjt(BjtModelParams)`,
-  ...) so unknown or misplaced parameters are rejected at the model boundary
-  instead of being silently ignored.
+- [~] **Typed per-device model parameters** - landed baseline (2027-01-02; evidence: `python scripts/ci.py src` + `just check` green): `ModelParams` stores canonical typed per-device params (`TypedKindParams` for diode/BJT/MOS/JFET/SW/CSW) with a compat extras map only for unknown keys; typed views/accessors (`new/from_map/get/insert/contains_key/iter`) are used, bag field is private, and focused precedence/resolution tests exist for diode/BJT/MOS/JFET/SW/CSW. Remaining: extend typed schema if new model keys are added; keep extras-map compat only where required.
 - [x] **Network frontend/backend placement** - DONE (2026-12-16): the legacy
   two-process network mode was dropped; `NetworkFrontend`/`NetworkBackend`
   were deleted and network operation lives only in `src/network/mod.rs`

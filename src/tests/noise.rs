@@ -291,10 +291,10 @@ fn mosfet_kf_af_flicker_changes_noise() {
     let mut params = std::collections::HashMap::new();
     params.insert("kf".to_string(), 1e-12_f64);
     params.insert("af".to_string(), 1.0_f64);
-    let model = crate::frontends::spice::ModelParams {
-        model_type: crate::frontends::spice::ModelType::Nmos,
+    let model = crate::frontends::spice::ModelParams::from_map(
+        crate::frontends::spice::ModelType::Nmos,
         params,
-    };
+    );
     let mut reg = std::collections::HashMap::new();
     reg.insert("NM".to_string(), model);
     crate::models::mosfet::mos0::mos0_resolve_model(Some("NM"), &reg, &mut opts);
@@ -319,10 +319,10 @@ fn jfet_kf_af_flicker_changes_noise() {
     let mut params = std::collections::HashMap::new();
     params.insert("kf".to_string(), 1e-16_f64);
     params.insert("af".to_string(), 1.0_f64);
-    let model = crate::frontends::spice::ModelParams {
-        model_type: crate::frontends::spice::ModelType::Nfet,
+    let model = crate::frontends::spice::ModelParams::from_map(
+        crate::frontends::spice::ModelType::Nfet,
         params,
-    };
+    );
     let mut reg = std::collections::HashMap::new();
     reg.insert("NJ".to_string(), model);
     crate::models::jfet::jfet_resolve_model(Some("NJ"), &reg, &mut opts, &mut channel);
@@ -345,10 +345,10 @@ fn bjt1_kf_af_flicker_changes_noise() {
     let mut params = std::collections::HashMap::new();
     params.insert("kf".to_string(), 1e-18_f64);
     params.insert("af".to_string(), 2.0_f64);
-    let model = crate::frontends::spice::ModelParams {
-        model_type: crate::frontends::spice::ModelType::Npn,
+    let model = crate::frontends::spice::ModelParams::from_map(
+        crate::frontends::spice::ModelType::Npn,
         params,
-    };
+    );
     let mut reg = std::collections::HashMap::new();
     reg.insert("QN".to_string(), model);
     let mut b = crate::models::bjt::bjt1::Bjt1Bundle::new(

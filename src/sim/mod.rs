@@ -96,6 +96,7 @@ pub mod simulation_result;
 mod ac;
 pub mod autotune;
 mod dc;
+mod ic;
 mod noise;
 mod op;
 mod tran;
@@ -514,51 +515,6 @@ impl<SO: Solver> Simulator<SO> {
                 self.store.apply_temperature(original_temp);
             }
         }
-    }
-
-    fn resolve_initial_condition(
-        &self,
-        ic: &crate::frontends::InitialCondition,
-    ) -> Result<Option<usize>, SimulatorError> {
-        use crate::frontends::IcTargetKind;
-        let find = |name: &str| {
-            self.vars
-                .iter()
-                .find(|v| v.name().as_ref() == name)
-                .map(|v| v.idx())
-        };
-        let idx = match ic.kind {
-            IcTargetKind::Node => find(ic.name.as_ref()),
-            IcTargetKind::BranchCurrent => find(&format!("I({})", ic.name)),
-            IcTargetKind::Auto => {
-                find(ic.name.as_ref()).or_else(|| find(&format!("I({})", ic.name)))
-            }
-        };
-        if let Some(i) = idx {
-            return Ok(Some(i));
-        }
-        // Inductor current ICs are applied to store state (no solver var).
-        if self.store.has_inductor_named(ic.name.as_ref()) {
-            return Ok(None);
-        }
-        Err(SimulatorError::CircuitError {
-            phase: "simulation",
-            message: format!("unknown ic node/target '{}'", ic.name),
-        })
-    }
-
-    fn validate_initial_conditions(&self) -> Result<(), SimulatorError> {
-        self.initial_conditions
-            .iter()
-            .try_for_each(|ic| self.resolve_initial_condition(ic).map(|_| ()))
-    }
-
-    fn apply_initial_conditions_to_store(&mut self) {
-        self.initial_conditions.iter().for_each(|ic| {
-            let _ = self
-                .store
-                .set_inductor_initial_current(ic.name.as_ref(), ic.value);
-        });
     }
 
     fn execute_command(&mut self, comm: &SimulationCommand) -> Result<Sim, SimulatorError> {
@@ -1087,13 +1043,7 @@ impl<SO: Solver> Simulator<SO> {
                 acc[v.idx()] = tnom;
             }
         });
-        self.initial_conditions.iter().for_each(|ic| {
-            if let Ok(Some(idx)) = self.resolve_initial_condition(ic)
-                && let Some(slot) = acc.get_mut(idx)
-            {
-                *slot = ic.value;
-            }
-        });
+        self.apply_initial_conditions_to_solution(&mut acc);
 
         acc
     }

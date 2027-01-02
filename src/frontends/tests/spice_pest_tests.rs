@@ -1122,8 +1122,8 @@ fn diode_model_card_rs_ikf_parsed_and_resolved() {
     let code = "* diode rs ikf\nV1 1 0 5\nR1 1 2 1k\nD1 2 0 DMOD\n.model DMOD D(IS=1e-14 N=1 RS=10 IKF=1e-3)\n.op\n.end\n";
     let sim = SpiceFrontend::parse_spice_code(code).expect("parse");
     let model = sim.models.get("DMOD").expect("model");
-    assert_eq!(model.params.get("rs").copied(), Some(10.0));
-    assert_eq!(model.params.get("ikf").copied(), Some(1e-3));
+    assert_eq!(model.get("rs"), Some(10.0));
+    assert_eq!(model.get("ikf"), Some(1e-3));
 }
 
 /// `.end` terminates a netlist without error

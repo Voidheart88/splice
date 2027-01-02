@@ -711,12 +711,14 @@ fn test_mos0_resolve_model_overrides() {
     use crate::frontends::spice::{ModelParams, ModelType};
     use std::collections::HashMap;
 
-    let card = |model_type: ModelType, params: &[(&str, f64)]| ModelParams {
-        model_type,
-        params: params
-            .iter()
-            .map(|(k, v)| (k.to_string(), *v))
-            .collect::<HashMap<_, _>>(),
+    let card = |model_type: ModelType, params: &[(&str, f64)]| {
+        ModelParams::from_map(
+            model_type,
+            params
+                .iter()
+                .map(|(k, v)| (k.to_string(), *v))
+                .collect::<HashMap<_, _>>(),
+        )
     };
 
     // Full PMOS card: polarity flip plus every override.
@@ -797,12 +799,14 @@ fn test_mos0_resolve_model_derives_process_params() {
     use crate::spot::{ELE_CHRG, EPS_OX, EPS_SI};
     use std::collections::HashMap;
 
-    let card = |params: &[(&str, f64)]| ModelParams {
-        model_type: ModelType::Nmos,
-        params: params
-            .iter()
-            .map(|(k, v)| (k.to_string(), *v))
-            .collect::<HashMap<_, _>>(),
+    let card = |params: &[(&str, f64)]| {
+        ModelParams::from_map(
+            ModelType::Nmos,
+            params
+                .iter()
+                .map(|(k, v)| (k.to_string(), *v))
+                .collect::<HashMap<_, _>>(),
+        )
     };
 
     // KP from TOX + UO.

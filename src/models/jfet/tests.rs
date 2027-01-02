@@ -59,10 +59,7 @@ fn test_jfet_model_resolution() {
     params.insert("vto".to_string(), -1.5);
     models.insert(
         "NJF".to_string(),
-        ModelParams {
-            model_type: ModelType::Nfet,
-            params,
-        },
+        ModelParams::from_map(ModelType::Nfet, params),
     );
 
     jfet.resolve_model(&models);
@@ -96,10 +93,7 @@ fn test_pjf_model_resolution() {
     params.insert("vto".to_string(), 2.0);
     models.insert(
         "PJF".to_string(),
-        ModelParams {
-            model_type: ModelType::Pfet,
-            params,
-        },
+        ModelParams::from_map(ModelType::Pfet, params),
     );
 
     jfet.resolve_model(&models);

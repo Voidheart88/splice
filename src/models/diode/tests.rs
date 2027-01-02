@@ -89,10 +89,7 @@ fn test_model_resolution_with_breakdown() {
     params.insert("n".to_string(), 1.5);
     models.insert(
         "DZENER".to_string(),
-        ModelParams {
-            model_type: ModelType::Diode,
-            params,
-        },
+        ModelParams::from_map(ModelType::Diode, params),
     );
 
     diode.resolve_model(&models);
@@ -190,10 +187,7 @@ fn test_model_resolution_with_recombination() {
     params.insert("n".to_string(), 1.0);
     models.insert(
         "DREC".to_string(),
-        ModelParams {
-            model_type: ModelType::Diode,
-            params,
-        },
+        ModelParams::from_map(ModelType::Diode, params),
     );
 
     diode.resolve_model(&models);
@@ -466,10 +460,7 @@ fn model_name_lookup_is_case_insensitive() {
     let mut registry = HashMap::new();
     registry.insert(
         "dm".to_string(),
-        ModelParams {
-            model_type: ModelType::Diode,
-            params: HashMap::from([("is".to_string(), 1e-8)]),
-        },
+        ModelParams::from_map(ModelType::Diode, HashMap::from([("is".to_string(), 1e-8)])),
     );
     super::diode_resolve_model(Some("DM"), &registry, &mut options);
     assert_eq!(options.is, 1e-8);
@@ -485,10 +476,10 @@ fn diode_model_card_resolves_rs_and_ikf() {
     let mut registry = HashMap::new();
     registry.insert(
         "DMOD".to_string(),
-        ModelParams {
-            model_type: ModelType::Diode,
-            params: HashMap::from([("rs".to_string(), 10.0), ("ikf".to_string(), 1e-3)]),
-        },
+        ModelParams::from_map(
+            ModelType::Diode,
+            HashMap::from([("rs".to_string(), 10.0), ("ikf".to_string(), 1e-3)]),
+        ),
     );
     super::diode_resolve_model(Some("DMOD"), &registry, &mut options);
     assert_eq!(options.rs, Some(10.0));

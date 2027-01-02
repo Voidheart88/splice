@@ -202,6 +202,35 @@ pub struct InitialCondition {
     pub kind: IcTargetKind,
 }
 
+impl InitialCondition {
+    #[must_use]
+    pub fn node(name: impl Into<Arc<str>>, value: Numeric) -> Self {
+        Self {
+            name: name.into(),
+            value,
+            kind: IcTargetKind::Node,
+        }
+    }
+
+    #[must_use]
+    pub fn branch_current(name: impl Into<Arc<str>>, value: Numeric) -> Self {
+        Self {
+            name: name.into(),
+            value,
+            kind: IcTargetKind::BranchCurrent,
+        }
+    }
+
+    #[must_use]
+    pub fn auto(name: impl Into<Arc<str>>, value: Numeric) -> Self {
+        Self {
+            name: name.into(),
+            value,
+            kind: IcTargetKind::Auto,
+        }
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct Simulation {
     pub commands: Vec<SimulationCommand>,

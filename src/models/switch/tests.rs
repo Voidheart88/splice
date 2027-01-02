@@ -50,10 +50,7 @@ fn test_switch_model_resolution() {
     params.insert("voff".to_string(), 0.5);
     models.insert(
         "SW".to_string(),
-        ModelParams {
-            model_type: ModelType::Sw,
-            params,
-        },
+        ModelParams::from_map(ModelType::Sw, params),
     );
 
     sw.resolve_model(&models);
@@ -197,10 +194,7 @@ fn test_csw_model_resolution() {
     params.insert("ron".to_string(), 0.5);
     models.insert(
         "CMOD".to_string(),
-        ModelParams {
-            model_type: ModelType::Csw,
-            params,
-        },
+        ModelParams::from_map(ModelType::Csw, params),
     );
     csw.resolve_model(&models);
     assert_eq!(csw.options.on_resistance, 0.5);

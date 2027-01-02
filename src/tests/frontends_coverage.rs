@@ -602,3 +602,140 @@ fn test_spice_frontend_ic_directive_branch_current() {
     let res = SimulationResults::try_from(sim).expect("sim");
     assert!(matches!(res.results[0], Sim::Tran(_)));
 }
+
+#[test]
+fn test_model_params_typed_views_and_precedence_resolution() {
+    use crate::frontends::spice::{ModelParams, ModelType};
+
+    let mut diode = ModelParams::new(ModelType::Diode);
+    diode.insert("is".into(), 1e-14);
+    diode.insert("n".into(), 2.0);
+    let d = diode.diode();
+    assert_eq!(d.is, Some(1e-14));
+    assert_eq!(d.n, Some(2.0));
+
+    let mut bjt = ModelParams::new(ModelType::Npn);
+    bjt.insert("bf".into(), 200.0);
+    bjt.insert("is".into(), 1e-15);
+    bjt.insert("vaf".into(), 50.0);
+    let b = bjt.bjt();
+    assert_eq!(b.bf, Some(200.0));
+    assert_eq!(b.is, Some(1e-15));
+    assert_eq!(b.vaf, Some(50.0));
+
+    let mut mos = ModelParams::new(ModelType::Nmos);
+    mos.insert("kp".into(), 2e-3);
+    mos.insert("vto".into(), 0.7);
+    let m = mos.mos0();
+    assert_eq!(m.kp, Some(2e-3));
+    assert_eq!(m.vto, Some(0.7));
+
+    let mut jfet = ModelParams::new(ModelType::Nfet);
+    jfet.insert("beta".into(), 1e-3);
+    jfet.insert("vto".into(), -2.0);
+    let j = jfet.jfet();
+    assert_eq!(j.beta, Some(1e-3));
+    assert_eq!(j.vto, Some(-2.0));
+
+    // SW/CSW typed view preserves precedence inputs (VT/VH and legacy VON/VOFF/ION/IOFF/IT/IH).
+    let mut sw = ModelParams::new(ModelType::Sw);
+    sw.insert("ron".into(), 1.0);
+    sw.insert("roff".into(), 1e6);
+    sw.insert("vt".into(), 2.0);
+    sw.insert("vh".into(), 0.2);
+    sw.insert("von".into(), 3.0);
+    sw.insert("voff".into(), 0.3);
+    let s = sw.switch();
+    assert_eq!(s.ron, Some(1.0));
+    assert_eq!(s.roff, Some(1e6));
+    assert_eq!(s.vt, Some(2.0));
+    assert_eq!(s.vh, Some(0.2));
+    assert_eq!(s.von, Some(3.0));
+    assert_eq!(s.voff, Some(0.3));
+
+    let mut csw = ModelParams::new(ModelType::Csw);
+    csw.insert("it".into(), 0.01);
+    csw.insert("ih".into(), 0.001);
+    csw.insert("ion".into(), 0.02);
+    csw.insert("ioff".into(), 0.002);
+    let c = csw.switch();
+    assert_eq!(c.it, Some(0.01));
+    assert_eq!(c.ih, Some(0.001));
+    assert_eq!(c.ion, Some(0.02));
+    assert_eq!(c.ioff, Some(0.002));
+}
+
+#[test]
+fn test_switch_model_resolution_precedence() {
+    use crate::frontends::spice::{ModelParams, ModelType};
+    use crate::models::switch::{SwitchOptions, sw_resolve_model};
+    use std::collections::HashMap;
+
+    let mut p = ModelParams::new(ModelType::Sw);
+    p.insert("von".into(), 3.0);
+    p.insert("voff".into(), 0.3);
+    p.insert("vt".into(), 2.0); // takes precedence over von
+    p.insert("vh".into(), 0.2); // takes precedence over voff
+    p.insert("ron".into(), 5.0);
+    p.insert("roff".into(), 5e6);
+    let mut reg = HashMap::new();
+    reg.insert("SWX".to_string(), p);
+    let mut opts = SwitchOptions::default();
+    sw_resolve_model(Some("swx"), &reg, &mut opts);
+    assert!((opts.vt - 2.0).abs() < 1e-12);
+    assert!((opts.vh - 0.2).abs() < 1e-12);
+    assert!((opts.on_resistance - 5.0).abs() < 1e-12);
+    assert!((opts.off_resistance - 5e6).abs() < 1e-12);
+}
+
+#[test]
+fn test_model_params_resolution_precedence_matrix() {
+    use crate::frontends::spice::{ModelParams, ModelType};
+    use std::collections::HashMap;
+
+    // Diode: model params feed typed view used by resolver.
+    let mut d = ModelParams::new(ModelType::Diode);
+    d.insert("is".into(), 1e-12);
+    d.insert("n".into(), 1.7);
+    let dv = d.diode();
+    assert_eq!(dv.is, Some(1e-12));
+    assert_eq!(dv.n, Some(1.7));
+
+    // BJT
+    let mut b = ModelParams::new(ModelType::Npn);
+    b.insert("bf".into(), 120.0);
+    b.insert("br".into(), 3.0);
+    let bv = b.bjt();
+    assert_eq!(bv.bf, Some(120.0));
+    assert_eq!(bv.br, Some(3.0));
+
+    // MOS
+    let mut m = ModelParams::new(ModelType::Nmos);
+    m.insert("vto".into(), 0.9);
+    m.insert("kp".into(), 0.002);
+    let mv = m.mos0();
+    assert_eq!(mv.vto, Some(0.9));
+    assert_eq!(mv.kp, Some(0.002));
+
+    // JFET
+    let mut j = ModelParams::new(ModelType::Nfet);
+    j.insert("beta".into(), 0.004);
+    j.insert("vto".into(), -2.5);
+    let jv = j.jfet();
+    assert_eq!(jv.beta, Some(0.004));
+    assert_eq!(jv.vto, Some(-2.5));
+
+    // CSW precedence via resolver: IT/IH override ION/IOFF.
+    use crate::models::switch::{SwitchOptions, csw_resolve_model};
+    let mut c = ModelParams::new(ModelType::Csw);
+    c.insert("ion".into(), 0.02);
+    c.insert("ioff".into(), 0.002);
+    c.insert("it".into(), 0.01);
+    c.insert("ih".into(), 0.001);
+    let mut reg = HashMap::new();
+    reg.insert("CSW1".to_string(), c);
+    let mut opts = SwitchOptions::default();
+    csw_resolve_model(Some("csw1"), &reg, &mut opts);
+    assert!((opts.vt - 0.01).abs() < 1e-12);
+    assert!((opts.vh - 0.001).abs() < 1e-12);
+}

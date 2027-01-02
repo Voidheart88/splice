@@ -387,15 +387,14 @@ fn check_vendor_model(
     assert_eq!(model_params.model_type, *family, "{lib}: wrong model type");
     keys.iter().for_each(|key| {
         assert!(
-            model_params.params.contains_key(*key),
+            model_params.contains_key(key),
             "{lib}: vendor parameter {key} missing from the registry"
         );
     });
     // Spot-check vendor values so the file really is the vendor model.
     vendor_values(model).iter().for_each(|(key, expected)| {
         let actual = model_params
-            .params
-            .get(*key)
+            .get(key)
             .unwrap_or_else(|| panic!("{lib}: parameter {key} missing"));
         assert!(
             (actual - expected).abs() <= expected.abs().max(1.0) * 1e-9,

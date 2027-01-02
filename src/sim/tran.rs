@@ -57,20 +57,13 @@ impl<SO: Solver> TranSimulation<SO> for Simulator<SO> {
         info!("Run transient analysis");
 
         // Get initial operating point (or zeros when UIC is requested / ICs present).
-        let use_uic = uic || !self.initial_conditions.is_empty();
-        let mut x_op: Vec<Numeric> = if use_uic {
+        let mut x_op: Vec<Numeric> = if self.use_uic(uic) {
             vec![0.0; self.vars.len()]
         } else {
             self.find_op()?.iter().map(|op| op.1).collect()
         };
         // ICs provide explicit initial node voltages / branch currents.
-        self.initial_conditions.iter().for_each(|ic| {
-            if let Ok(Some(idx)) = self.resolve_initial_condition(ic)
-                && let Some(slot) = x_op.get_mut(idx)
-            {
-                *slot = ic.value;
-            }
-        });
+        self.apply_initial_conditions_to_solution(&mut x_op);
 
         // The requested timestep is the initial step. A very small tstep
         // signals adaptive mode: the step may then grow (or shrink) from the

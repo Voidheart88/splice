@@ -28,6 +28,13 @@ pub enum SimulationCommand {
     Noise(NoiseSpec),
 }
 
+impl SimulationCommand {
+    #[must_use]
+    pub const fn tran(tstep: Numeric, tstop: Numeric, uic: bool) -> Self {
+        Self::Tran(tstep, tstop, uic)
+    }
+}
+
 /// Represents the ac simulation options
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Default)]
 pub enum ACMode {

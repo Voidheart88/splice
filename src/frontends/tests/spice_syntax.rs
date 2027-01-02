@@ -214,9 +214,9 @@ fn unknown_model_parameters_land_in_the_registry() {
         "",
     );
     let model = bjt.models.get("DM").expect("model in registry");
-    assert_eq!(model.params.get("xcjc"), Some(&0.28));
-    assert_eq!(model.params.get("xtb"), Some(&1.5));
-    assert_eq!(model.params.get("is"), Some(&1e-15));
+    assert_eq!(model.get("xcjc"), Some(0.28));
+    assert_eq!(model.get("xtb"), Some(1.5));
+    assert_eq!(model.get("is"), Some(1e-15));
     let results = crate::SimulationResults::try_from(bjt);
     assert!(results.is_ok(), "deck with unknown params must simulate");
 
@@ -225,8 +225,8 @@ fn unknown_model_parameters_land_in_the_registry() {
         "",
     );
     let model = csw.models.get("MSW2").expect("CSW model in registry");
-    assert_eq!(model.params.get("it"), Some(&0.5));
-    assert_eq!(model.params.get("ih"), Some(&0.1));
+    assert_eq!(model.get("it"), Some(0.5));
+    assert_eq!(model.get("ih"), Some(0.1));
 }
 
 /// Parenthesized Waveform Forms Match The Space Form
